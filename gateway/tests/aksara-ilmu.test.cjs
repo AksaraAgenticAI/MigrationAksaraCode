@@ -698,6 +698,7 @@ test("ILMU may search the web for a question, with or without a picture, but not
   assert.equal(seen.provider,"ilmu",seen.text);assert.equal(asked.at(-1).model,Ilmu.REASONING);assert.deepEqual(rule(),[true,false]);
   assert.equal((await post(body({nativeSynthesis:true,contextFallback:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
   assert.equal((await post(body({webSearchEnabled:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
+  process.env.AKSARA_DISABLE_RESEARCH="true";try{assert.equal((await post(body())).provider,"ilmu");assert.deepEqual(rule(),[false,true],"the owner turned research off");}finally{delete process.env.AKSARA_DISABLE_RESEARCH;}
   assert.ok(only(store).spent<40000,"no search is booked when the usage shows none");
  });
  const messages=[{role:"user",content:"hai"}],held=model=>Ilmu.reservation({model,messages,max_tokens:0});
@@ -763,6 +764,19 @@ test("an empty pool that ILMU names only in the body leads to the other pool thr
    return url===API&&model===first?Response.json({error:{code:"billing.token_quota_exhausted"}},{status:429}):planned(model,100);}},async()=>{
    const out=await post(body({},{effort}));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
   });
+ }
+});
+test("a refusal with an oversized or endless body does not hold up the next provider",async()=>{
+ const big="x".repeat(70000),many=()=>new ReadableStream({pull(c){c.enqueue(new TextEncoder().encode("x".repeat(8192)));}});
+ for(const [label,make] of [["declared",()=>new Response(big,{status:429,headers:{"content-length":"70000"}})],["streamed",()=>new Response(many(),{status:429})],
+  ["ordinary",()=>Response.json({error:{code:"rate_limit.exceeded"}},{status:429})]]){
+  let timer;const late=new Promise(resolve=>{timer=setTimeout(()=>resolve("late"),1000);});
+  assert.equal(await Promise.race([Ilmu.closes(Ilmu.PLAN,make()),late]),"",label);clearTimeout(timer);
+  const asked=[],started=Date.now();
+  await using({plan:true,fetch:async(url,options)=>{asked.push(url);return url===API?make():reply(JSON.parse(options.body).model);}},async store=>{
+   const out=await post(body());assert.equal(out.provider,"groq",label+out.text);assert.deepEqual(asked,[API,GROQ],label);assert.deepEqual(only(store).held,{});
+  });
+  assert.ok(Date.now()-started<1000,label);
  }
 });
 test("a pool that turns out to be empty inside an accepted stream is closed, and the question is not asked again there",async()=>{
@@ -898,6 +912,26 @@ test("a slow ledger does not cost the reader an answer that is ready, and is sti
   assert.equal((await reader.read()).done,true);assert.deepEqual(only(store).held,{},"and the ledger before the end");
   assert.equal(text.split('"type":"done"').length,2);
  });
+ // The app closes at the final frame, and Stop closes in the middle: the platform is told to wait for the ledger from the start.
+ for(const until of ['"type":"done"','"type":"delta"']){
+  const lasting=[];
+  await using({plan:true,fetch:async(url,{body:sent,signal})=>{const {model}=JSON.parse(sent);return until.includes("done")?sse([chunk(model,{content:"Siap."}),chunk(model,{},"stop")]):endless(signal);}},async store=>{
+   slow(store);
+   const request=new Request("https://aksara-native-gateway.netlify.app/x",{method:"POST",body:body({},{providers:["ilmu"]})});
+   const reader=(await stream(request,null,"",null,{waitUntil:work=>lasting.push(work)})).body.getReader(),decoder=new TextDecoder();let text="";
+   while(!text.includes(until)){const {value,done}=await reader.read();assert.ok(!done,text);text+=decoder.decode(value);}
+   await reader.cancel();
+   assert.equal(Object.keys(only(store).held).length,1,"the hold counts until then");assert.equal(lasting.length,1);
+   await lasting[0];assert.deepEqual(only(store).held,{},until);
+  });
+ }
+ // Where the platform ends the function all the same, the hold is counted as spent.
+ await using({fetch:async()=>assert.fail("no request")},async store=>{
+  const now=Date.now(),hold=await Ilmu.reserve({model:Ilmu.REASONING,messages:[],max_tokens:8192},now);
+  await Ilmu.settle(await Ilmu.reserve({model:Ilmu.FAST,messages:[],max_tokens:10},now+130000).then(h=>Object.assign(h,{charged:false})),now+130000);
+  assert.equal(only(store).spent,hold.amount);assert.deepEqual(only(store).held,{});
+ });
+ assert.match(require("node:fs").readFileSync(require("node:path").join(__dirname,"../entrypoints/aksara-native-stream.mjs"),"utf8"),/stream\(request,null,"",null,context\)/);
  Ilmu.ledger.library=library;
 });
 test("what is left is told in percent for this caller, never in ringgit, and the plan outlives a calendar month",async()=>{

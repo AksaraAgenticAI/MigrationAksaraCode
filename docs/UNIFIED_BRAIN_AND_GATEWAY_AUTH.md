@@ -129,7 +129,9 @@ any other setup.
   and replaced by the cost computed from the reported usage, even when that is higher. Text and output are reserved at an upper
   bound; pictures and PDFs at an estimate, so the last request before the limit can pass it. Nothing is sent after that. A request
   cut off without a usage report counts at its reservation. If the ledger cannot be read within 2.5 seconds, nothing is sent and Free
-  Fallback answers. The answer goes out before the ledger is written, and the function ends only after that; until then the reservation counts.
+  Fallback answers. The answer goes out before the ledger is written; until it is written the reservation counts.
+  The app closes the connection at the final frame, so the write is handed to Netlify's `context.waitUntil`. How long Netlify honours that after a disconnect has not been measured on the live site. If the write is lost,
+  the reservation stays for two minutes and then counts as spent in full: the ledger can only be too high.
 - A connector task stays with one provider from beginning to end. ILMU is chosen for it only if the ledger shows room for this caller and
   ILMU has not reported an empty balance or a rejected key. If ILMU still refuses its first request, before any connector action, the app picks
   another provider and asks the owner again with that provider's name. After an action the model never changes.
@@ -165,6 +167,6 @@ any other setup.
   limit and the one for the caller's network. The plan's share is what ILMU last reported (`x-ilmu-token-balance`) of 5 million tokens, not a live balance: it is absent until ILMU has reported it and again after 31 days without a report, and 0 once ILMU
   says that it is used up. Requests that are still running count with the amount they hold. The shares come from Aksara's own ledger, which estimates searches and unreported costs; the bill is in the ILMU console. While a limit or an empty balance lasts, the page says that ILMU rests and
   Free Fallback answers, in the language of the app; the status answer also names the reason. The ledger is in Netlify Blobs, the bill in the ILMU console.
-- To stop it at once, set `ILMU_MONTHLY_LIMIT_MYR` to `0` or remove `ILMU_API_KEY`, and deploy.
+- To stop all of ILMU at once, remove `ILMU_API_KEY` and deploy. `ILMU_MONTHLY_LIMIT_MYR` at `0` stops only what is paid; the Claw plan, which costs nothing, still answers.
 - The ILMU terms (read on 2026-12-27) allow use inside an app of one's own. They forbid reselling, going around rate limits, and sending large amounts of
   personal data; that is one more reason why summaries, reflection and memory proposals stay on Free Fallback. The owner reads them again before a public release.

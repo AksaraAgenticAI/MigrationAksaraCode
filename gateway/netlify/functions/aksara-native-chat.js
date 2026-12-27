@@ -203,7 +203,7 @@ async function handler(event){
  // Single prompt owner, same history, memory and tool policies.
  // A provider that can search the web by itself may do so for a question, not while it combines findings already made: those of
  // the app here, and below those of a search that this request has just run.
- const ownSearch=r.webSearchEnabled&&p.nativeSynthesis!==true;
+ const ownSearch=flags.researchEnabled&&r.webSearchEnabled&&p.nativeSynthesis!==true;
  const buildPrompt=(research,calculation,actions="")=>{
   const ctx=contextFor(r,research);
   let context=ctx.context,system=systemFor(r,actions);

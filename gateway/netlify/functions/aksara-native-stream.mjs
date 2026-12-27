@@ -41,7 +41,7 @@ export async function readNativeBody(request,limit=MAX_BODY){
  finally{clearTimeout(timer);request.signal.removeEventListener("abort",stop);reader.releaseLock();}
 }
 export default (request,...grants)=>inLanguage(request.headers,()=>stream(request,...grants));
-async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null){
+async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null){
  const ingressStarted=Date.now();
  const origin=process.env.ALLOWED_ORIGIN||ORIGIN;
  const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
@@ -61,7 +61,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  if(request.signal.aborted)stop();
  const frames=new ReadableStream({
   async start(controller){
-   let lastWrite=Date.now(),heartbeat=null,bookkeeping=null;
+   let lastWrite=Date.now(),heartbeat=null,settled=null;
    const emit=value=>{if(!cancelled&&!abort.signal.aborted){controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));lastWrite=Date.now();}};
    const beat=()=>{heartbeat=setTimeout(()=>{
      if(cancelled||abort.signal.aborted)return;
@@ -80,9 +80,13 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
       emit({type:"error",status:504,code:"STREAM_INTERRUPTED",error:"The provider did not finish within the gateway streaming time limit. Your message is kept; tap Retry.",retryAfterSeconds:3});
       stop();
     },streamBudget);
-    let response;
-    try{response=await Promise.race([main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,streamDeadline,afterAnswer:work=>{bookkeeping=work;},onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})}),stopped]);}
+    let response,bookkeeping=null;
+    const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
+      signal:abort.signal,streamDeadline,afterAnswer:work=>{bookkeeping=work;},onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})});
+    // The app closes the connection as soon as it has the final frame, and Stop closes it at any time. What was spent is still written.
+    settled=answer.catch(()=>{}).then(()=>bookkeeping);
+    context?.waitUntil?.(settled);
+    try{response=await Promise.race([answer,stopped]);}
     finally{clearTimeout(timeout);}
     if(!response)return;
     const data=JSON.parse(response.body||"{}");
@@ -91,8 +95,9 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
    }catch(_){try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
     clearTimeout(heartbeat);
-    // The answer is out. The function may be ended with the stream, so the ledger is written before it closes.
-    await bookkeeping;
+    // The answer is out. The function may be ended with the stream, so the ledger is written before it closes, within bounds.
+    let limit;
+    await Promise.race([settled,new Promise(resolve=>{limit=setTimeout(resolve,3000);})]);clearTimeout(limit);
     request.signal.removeEventListener("abort",stop);
     if(!cancelled){try{controller.close();}catch(_){}}
    }

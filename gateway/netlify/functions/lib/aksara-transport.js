@@ -99,12 +99,13 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
   try{void reader.cancel().catch(()=>{});}finally{reader.releaseLock();}
  }
 }
-// Bound decoded bytes before parsing, including chunked or compressed responses.
+// Bound decoded bytes before parsing, including chunked or compressed responses. Cancelling is never waited for: one half of a
+// cloned response settles it only when the other half has been read or cancelled too.
 async function readBoundedJson(response,maxBytes=2000000){
  if(!Number.isSafeInteger(maxBytes)||maxBytes<1)throw new RangeError("Invalid response budget");
  const body=response.body;
  const oversized=()=>Object.assign(new Error("Provider response exceeds byte budget"),{status:502,reason:"response_too_large"});
- if(Number(response.headers?.get("content-length"))>maxBytes){try{await body?.cancel();}catch(_){}throw oversized();}
+ if(Number(response.headers?.get("content-length"))>maxBytes){void body?.cancel().catch(()=>{});throw oversized();}
  if(!body)throw new Error("Empty provider response");
  const reader=body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
  let bytes=0,text="";
@@ -116,7 +117,7 @@ async function readBoundedJson(response,maxBytes=2000000){
   }
   text+=decoder.decode();
   try{return JSON.parse(text);}catch(_){throw Object.assign(new Error("Provider response is not valid JSON"),{status:502,reason:"malformed_response",conclusive:true});}
- }finally{try{await reader.cancel();}catch(_){}reader.releaseLock();}
+ }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 // Measure the first actual adapter message set after shaping, excluding images,
 // tool schemas, wire overhead and subsequent calls. Numeric metadata only.
