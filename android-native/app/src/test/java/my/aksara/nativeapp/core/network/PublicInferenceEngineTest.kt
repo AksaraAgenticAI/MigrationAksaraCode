@@ -36,6 +36,7 @@ class PublicInferenceEngineTest {
     private val catalogues=HashMap<String,List<PublicProviderCatalog.Model>>()
     private val health=PublicProviderHealth({clock})
     private val prompts=CopyOnWriteArrayList<String>()
+    private val gatewayRoutes=GatewayRouteMemory({clock})
     private lateinit var engine:PublicInferenceEngine
     private lateinit var create:(List<PublicProviderCatalog.Provider>)->PublicInferenceEngine
     /** Narrow the catalogue so a test observes one endpoint. */
@@ -59,7 +60,7 @@ class PublicInferenceEngineTest {
             val directory=PublicModelDirectory({p->catalogues[p.id]?:throw IOException("offline")},CoroutineScope(Dispatchers.Unconfined),{clock})
             PublicInferenceEngine({prepared,notice,frame,actions,full->
                 ("AKSARA"+(if(full)"" else " COMPACT")+" "+prepared.optString("memoryNotes")+notice+frame?.instruction().orEmpty()+actions.joinToString()).also{prompts+=it}
-            },health,directory,PublicInferenceWire(client),providers,{tick},{sharing},{id,model->ratings[id+" "+model]?:(0 to 0)},{clock})
+            },health,directory,PublicInferenceWire(client),providers,{tick},{sharing},{id,model->ratings[id+" "+model]?:(0 to 0)},{clock},gatewayRoutes)
         }
         engine=create(PublicProviderCatalog.providers)
     }
@@ -397,6 +398,22 @@ class PublicInferenceEngineTest {
             assertTrue(done.nativeAudit.toString(),done.nativeAudit["Routes compared"].orEmpty().startsWith("gateway "))
             assertEquals("groq (0.4 s, 5 tries) · gemini (untried)",done.nativeAudit["Gateway providers compared"])
         }
+    }
+    @Test fun theGatewayGetsItsOwnMeasurementsBack()=runBlocking{
+        only("kilo")
+        val sent=CopyOnWriteArrayList<JSONObject>()
+        val client=OkHttpClient.Builder().addInterceptor{chain->
+            sent+=JSONObject(okio.Buffer().also{chain.request().body!!.writeTo(it)}.readUtf8())
+            val body=JSONObject().put("nativeProtocol",1).put("reply","Baik.").put("provider","groq").put("model","m")
+                .put("routing",JSONObject().put("memory",JSONArray("""[{"provider":"groq","ok":1,"fail":0,"ms":700,"firstMs":300,"age":0,"askedAge":700}]""")))
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                .body(okhttp3.ResponseBody.create(null,body.toString())).build()
+        }.build()
+        val api=ChatApi(BackendRoutes.configuredOrigin,client).withPublicInference(engine)
+        repeat(2){withTimeout(15_000){api.chat(payload()).collect{}};clock+=5_000}
+        assertEquals(0,sent[0].getJSONArray("adaptiveRouteMemory").length())
+        val row=sent[1].getJSONArray("adaptiveRouteMemory").getJSONObject(0)
+        assertEquals("groq",row.getString("provider"));assertEquals(300,row.getInt("firstMs"));assertEquals(5_000,row.getInt("age"))
     }
     @Test fun aMalformedProposalInTextIsAnsweredNotEnded(){
         only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=false));prove("llmfaucet");slowGateway()

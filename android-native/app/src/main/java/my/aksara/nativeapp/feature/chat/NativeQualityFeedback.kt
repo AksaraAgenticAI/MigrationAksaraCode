@@ -4,7 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Explicit local owner ratings, metadata only. A rated model weighs a little more or less when Adaptive chooses. */
+/** Explicit owner ratings, metadata only, kept here. A rated model weighs a little more or less when Adaptive chooses;
+ * the gateway is told one number per provider for its own choice, and no provider is told any. */
 internal class NativeQualityFeedback(context:Context){
     private val prefs=context.getSharedPreferences("native_quality_v1",Context.MODE_PRIVATE)
     data class Sample(val id:String,val provider:String,val model:String,val task:String,val good:Boolean,val version:String="unknown")
@@ -16,8 +17,8 @@ internal class NativeQualityFeedback(context:Context){
                 .takeIf{it.id.isNotBlank()&&it.provider in ProviderConnectionStatus.expected}
         }
     }.getOrDefault(emptyList())
-    /** How often the owner marked answers of this model useful and not useful. */
-    fun ratings(provider:String,model:String):Pair<Int,Int> = rows().filter{it.provider==provider&&it.model==model}.let{own->own.count{it.good} to own.count{!it.good}}
+    /** How often the owner marked answers of this model useful and not useful; an empty [model] means every model of the provider. */
+    fun ratings(provider:String,model:String):Pair<Int,Int> = rows().filter{it.provider==provider&&(model.isEmpty()||it.model==model)}.let{own->own.count{it.good} to own.count{!it.good}}
     fun record(trace:NativeRequestTrace,good:Boolean):List<Sample>{
         if(trace.outcome!="done"||trace.requestId.isBlank()||trace.provider !in ProviderConnectionStatus.expected||trace.model.isBlank())return rows()
         val next=(rows().filterNot{it.id==trace.requestId}+Sample(trace.requestId.take(64),trace.provider,trace.model.take(100),trace.task.take(30),good,my.aksara.nativeapp.BuildConfig.SOURCE_COMMIT_SHA.take(12).ifBlank{"unknown"})).takeLast(200)

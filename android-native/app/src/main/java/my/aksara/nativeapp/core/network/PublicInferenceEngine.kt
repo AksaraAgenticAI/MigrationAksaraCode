@@ -87,7 +87,8 @@ internal class PublicInferenceEngine(
     private val sharing:()->Boolean={true},
     /** The owner's own ratings of a model: useful and not useful. */
     private val ratings:(String,String)->Pair<Int,Int> = {_,_->0 to 0},
-    private val clock:()->Long={System.currentTimeMillis()}
+    private val clock:()->Long={System.currentTimeMillis()},
+    internal val gatewayRoutes:GatewayRouteMemory?=null
 ){
     /** What one request needs from a model, derived from its structure and never from its wording. */
     private class Needs(
@@ -565,7 +566,8 @@ internal class PublicInferenceEngine(
                 health=PublicProviderHealth(save={prefs.edit().putString("health",it).apply()},restored=prefs.getString("health",null)),
                 directory=PublicModelDirectory(wire::models,CoroutineScope(SupervisorJob()+Dispatchers.IO),
                     save={id,row->prefs.edit().putString("models."+id,row).apply()},restored={prefs.getString("models."+it,null)}),
-                wire=wire,sharing=sharing,ratings=ratings)
+                wire=wire,sharing=sharing,ratings=ratings,
+                gatewayRoutes=GatewayRouteMemory(save={prefs.edit().putString("gatewayRoutes",it).apply()},restored=prefs.getString("gatewayRoutes",null),ratings={ratings(it,"")}))
         }
     }
 }

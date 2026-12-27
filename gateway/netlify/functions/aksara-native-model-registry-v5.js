@@ -23,13 +23,13 @@ function selectNaraModel(level,stream=false,tool=false,vision=false,now=Date.now
  // Keep the configured exploration route; only exact, fresh evidence can add another model.
  const preferred=feature?[...new Set([...observed,vision?allowed[1]:allowed[0]])]:allowed;
  const ids=preferred.filter(model=>naraEligible(model,tool,vision,now)).map(model=>"nararouter:"+model);
- const ordered=R.order(ids,level,now,"","general",{modelSelection:true});
+ const ordered=R.order(ids,level,now);
  const verified=ordered.find(id=>observed.includes(id.slice("nararouter:".length)));
  return (verified||ordered[0])?.slice("nararouter:".length)||null;
 }
 function orderNaraModels(level,now=Date.now()){
  const ids=require("./aksara-adaptive-mesh").NARA_MODELS.filter(model=>naraEligible(model,false,false,now)).map(model=>"nararouter:"+model);
- return R.order(ids,level,now,"","general",{modelSelection:true}).map(id=>id.slice("nararouter:".length));
+ return R.order(ids,level,now).map(id=>id.slice("nararouter:".length));
 }
 function cooldownUntil(id,now=Date.now()){return R.get(id,now).until||0;}
 function observeNaraModel(model,ok,ms,status,retryAfterSeconds){

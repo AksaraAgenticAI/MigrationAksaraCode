@@ -316,6 +316,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){adaptiveDraft?.let{listOf(it)}?:adaptiveVault?.adaptiveCredentials().orEmpty()}
             }catch(e:CancellationException){throw e}
             catch(_:Exception){throw IOException("Encrypted credential vault unavailable")}
+            if(inference)gatewayRoutes()?.let{memory->
+                body.put("adaptiveRouteMemory",kotlinx.coroutines.withContext(Dispatchers.IO){memory.rows(credentials.associate{it.profile.provider to it.revision})})
+            }
             if(credentials.isNotEmpty()) {
                 val rows=JSONObject()
                 credentials.forEach { credential -> credential.useKey { key ->
@@ -331,12 +334,15 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             .apply{if(adaptiveDispatch)tag(AdaptiveCredentialDispatch::class.java,AdaptiveCredentialDispatch())}
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
     }
+    /** Not while a key is only being tried out: that says nothing about the saved one. */
+    private fun gatewayRoutes()=publicEngine?.gatewayRoutes?.takeIf{adaptiveDraft==null}
     private fun inference(path:String)=path==BackendRoutes.CHAT||path==BackendRoutes.STREAM
     private fun verifyNative(data:JSONObject,path:String,request:Request?=null){
         if(request?.tag(AdaptiveCredentialDispatch::class.java)!=null&&data.optInt("adaptiveCredentialRevision")!=1)
             throw IOException("Adaptive credential gateway unavailable")
         if(inference(path) && data.optInt("nativeProtocol")!=1)
             throw IOException("The gateway answered with another protocol version.")
+        if(inference(path)&&personalSession==null)gatewayRoutes()?.learn(data.optJSONObject("routing")?.optJSONArray("memory"))
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */

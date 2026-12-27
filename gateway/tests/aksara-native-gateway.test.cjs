@@ -168,6 +168,7 @@ test("native routing has no name priority or previous-provider affinity",()=>{
   winners.add(ordered[0]);
  }
  assert.equal(winners.size,ids.length);
+ r.asked("nararouter",2003);
  r.observe("openrouter",true,250,200,2000);
  r.observe("gemini",true,2000,200,2001);
  r.observe("groq",true,1000,200,2002);
@@ -176,11 +177,9 @@ test("native routing has no name priority or previous-provider affinity",()=>{
  assert.ok(!r.order(ids,"low",2005,"openrouter").includes("openrouter"));
  assert.deepEqual(r.order(["gemini"],"low",2005),["gemini"]);
 });
-test("unmeasured eligible providers receive bounded ordinary-request exploration",()=>{
+test("an unmeasured provider is asked once, then judged like the others",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
  for(let i=0;i<7;i++)r.observe("groq",true,100,200,1000+i);
- assert.equal(r.order(["groq","nararouter"],"low",1010)[0],"groq");
- r.observe("groq",true,100,200,1011);
  assert.equal(r.order(["groq","nararouter"],"low",1012)[0],"nararouter");
  r.observe("nararouter",true,2000,200,1013);
  assert.equal(r.order(["groq","nararouter"],"low",1014)[0],"groq");
@@ -189,7 +188,7 @@ test("a previously unused provider receives a route after one historical success
  const runtime=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
  runtime.observe("groq",true,300,200,1000);
  const first=[];
- for(let n=0;n<8;n++)first.push(runtime.order(["groq","nararouter"],"low",2000+n)[0]);
+ for(let n=0;n<8;n++){first.push(runtime.order(["groq","nararouter"],"low",2000+n)[0]);runtime.asked(first.at(-1),2000+n);}
  assert.ok(first.includes("nararouter"));
  assert.ok(first.includes("groq"));
 });
@@ -546,7 +545,7 @@ test("the reported comparison follows the real order and changes nothing",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
  r.observe("groq",true,900,200,1000,0,{effort:"low",task:"general",firstTokenMs:400});r.observe("openrouter",false,50,500,1000);
  const order=r.order(["gemini","openrouter","groq"],"low",20000),before=JSON.stringify(r.diagnostics(20000));
- assert.deepEqual(r.explain(order,"low","general",20000),[{provider:"groq",tries:1,failed:0,responseMs:400},{provider:"gemini",tries:0,failed:0},{provider:"openrouter",tries:1,failed:1}]);
+ assert.deepEqual(r.explain(order,"low","general",20000),[{provider:"gemini",tries:0,failed:0},{provider:"groq",tries:1,failed:0,responseMs:400},{provider:"openrouter",tries:1,failed:1}]);
  assert.equal(JSON.stringify(r.diagnostics(20000)),before);
 });
 test("native long quota cooldown cannot disappear at the metrics TTL",()=>{
@@ -2166,6 +2165,7 @@ test("research execution skips chat-only routes and rejects text without receipt
   await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key"),groq:adaptiveRow()}),async()=>{
    // Record successful research inside the request-local runtime so the real ranker
    // prefers Groq over unmeasured Gemini, independent of the millisecond tie-break.
+   Runtime.asked("gemini");Runtime.asked("workers_ai");
    Runtime.observe("groq",true,100,200,Date.now(),0,{effort:"low",task:"research"});
    assert.equal(Runtime.order(["workers_ai","groq","gemini"],"low",Date.now(),"","research")[0],"groq");
    const result=await G.nativeResearch({q:"public writer research",webQuery:"public writer research",privateContext:true,search:true,url:null,crawl:false},undefined,Date.now()+9000,null,["workers_ai","groq","gemini"]);
@@ -2666,6 +2666,7 @@ test("a turn with a document or picture may use an action and hears its result",
    assert.ok(!(calls[0].tools?.[0]?.function.parameters.properties.action.enum||[]).some(a=>a==="memory.manage"||a==="connector.use"),name);
    const second=await send({allowedNativeHandoffActions:offered,nativeRecipient:"groq",nativeResults:[{action:"today.crypto",content:"BTC 90000"}]});
    assert.equal(second.reply,"Ya, 90000.",name);assert.equal(second.provider,"groq");assert.equal(second.routing.compared[0].tries,1);
+   assert.equal(first.routing.memory[0].ok,1);assert.equal(second.routing.memory[0].ok,2);
   }
  }finally{global.fetch=original;}
 });
