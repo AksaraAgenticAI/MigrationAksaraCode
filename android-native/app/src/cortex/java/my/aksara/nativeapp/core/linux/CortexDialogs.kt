@@ -230,10 +230,12 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                 "Ubuntu","OpenCode" -> {
                     val slot=if(dialog.substringAfter("Settings:")=="Ubuntu")CortexSlot.MAIN else CortexSlot.OPENCODE
                     if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
-                    CortexProfiles(slot,canChange={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null},onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
-                    CortexModalAction("Open "+slot.label,slot.icon){vm.selectSlot(slot);dialog=""}
-                    if(slot!=CortexSlot.MAIN) CortexModalAction("Test Connection","network"){
-                        vm.selectSlot(slot);dialog="";vm.requestNative(slot,"test","")
+                    val idle={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null}
+                    CortexProfiles(slot,canChange=idle,onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
+                    CortexModalAction("Open "+slot.label,slot.icon){vm.selectSlot(slot);dialog="";dialogOrigin=""}
+                    // Offered only while it can start; a running task would refuse it without a word.
+                    if(slot!=CortexSlot.MAIN&&idle()) CortexModalAction("Test Connection","network"){
+                        vm.selectSlot(slot);dialog="";dialogOrigin="";vm.requestNative(slot,"test","")
                     }
                     }
                     // Ubuntu's own lifecycle: reachable whenever an installation exists, also when it fails to start.

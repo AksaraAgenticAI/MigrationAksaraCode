@@ -286,8 +286,8 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     turns=if(req.operation=="run")(s.turns+CortexNativeTurn(old.workspace,req.prompt,result.answer,status,result.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),result.exit)).takeLast(12) else s.turns)}
                 if(req.operation=="run")persistHistory(slot)
             }catch(e:CancellationException){
-                update(slot){s->s.copy(status=when(s.cancelOutcome){"cancelled"->"Cancelled";"completed"->"Completed Before Stop";"failed"->"Failed Before Stop";else->"Outcome Unknown"},
-                    diagnostic=if(s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
+                update(slot){s->s.copy(status=when(s.cancelOutcome){"cancelled"->"Cancelled";"completed"->"Completed Before Stop";"failed"->"Failed Before Stop";else->if(req.operation=="run")"Outcome Unknown" else "Cancelled"},
+                    diagnostic=if(req.operation!="run"||s.cancelOutcome in setOf("cancelled","completed","failed"))"" else "Local client stopped; task cancellation was not confirmed. Inspect the recorded session before resuming.")}
                 if(req.operation=="run"){
                     update(slot){s->s.copy(turns=(s.turns+CortexNativeTurn(old.workspace,req.prompt,s.answer,s.status,s.session.ifEmpty{old.session},(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0L),System.currentTimeMillis(),s.exit)).takeLast(12))}
                     withContext(NonCancellable){persistHistory(slot)}

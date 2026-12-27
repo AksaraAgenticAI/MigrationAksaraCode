@@ -5,6 +5,7 @@ import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
+import my.aksara.nativeapp.core.linux.LinuxPublishOnce
 import org.json.JSONObject
 
 /** In-memory request-bound approval, never stored in history. */
@@ -48,12 +49,8 @@ internal object EngineeringApprovalInbox {
         val temp=File.createTempFile(".native-decision-",".json",dir)
         try{
             temp.writeText(JSONObject().put("job",approval.job).put("nonce",approval.nonce).put("choice",choice).toString())
-            // ATOMIC_MOVE may replace an existing destination on Unix, even
-            // without REPLACE_EXISTING. Publish a fully written inode exactly once.
-            try {
-                Files.createLink(target.toPath(),temp.toPath())
-                true
-            }catch(_:java.nio.file.FileAlreadyExistsException){false}
+            // The first decision stands; a later one never replaces it.
+            LinuxPublishOnce.publish(temp,target)
         }finally{temp.delete()}
     }
 

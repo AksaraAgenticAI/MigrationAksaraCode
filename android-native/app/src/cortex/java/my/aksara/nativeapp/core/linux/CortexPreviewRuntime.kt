@@ -253,10 +253,12 @@ internal object CortexPreviewRuntime {
     }
 
     /** Remove the installer's leftover download and temporary files; the installed rootfs is untouched. */
+    /** Logs of probes and checks. Each is deleted when its check ends, so one that remains was cut off. */
+    private val LEFTOVERS = listOf("cortex-probe-", "cortex-doctor-", "cortex-workstation-", "cortex-health-", "cortex-evidence-", "cortex-panel-", "cortex-inspect-")
     fun cleanInstallerCache(context: Context): Long {
         if (transaction(context).phase == CortexInstallTransaction.Phase.EXTRACT) return 0L
         val targets = listOf(File(context.noBackupFilesDir, "cortex-download")) +
-            context.cacheDir.listFiles { f -> f.name.startsWith("cortex-probe-") || f.name.startsWith("cortex-doctor-") }.orEmpty()
+            context.cacheDir.listFiles { f -> LEFTOVERS.any { f.name.startsWith(it) } }.orEmpty()
         var freed = 0L
         for (target in targets) {
             val size = runCatching { Files.walk(target.toPath()).use { s -> s.filter { Files.isRegularFile(it, java.nio.file.LinkOption.NOFOLLOW_LINKS) }.mapToLong { Files.size(it) }.sum() } }.getOrDefault(0L)

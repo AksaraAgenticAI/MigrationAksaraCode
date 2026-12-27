@@ -79,6 +79,8 @@ internal data class CortexSourceWrite(val relative:String,val expectedSha256:Str
 internal object CortexNativeAgentEngine {
     private const val script="/usr/local/bin/aksara-agents"
     private const val chunk=256*1024
+    /** The event log is read in chunks from disk; this only stops a runaway engine. Free space is watched separately. */
+    private const val MAX_EVENT_LOG=64L*1024*1024
     private val stageIds=setOf("preflight","download","extract","launcher","receipt")
     private val sessionPattern=Regex("[A-Za-z0-9_.:-]{1,160}")
     private fun safeSession(s:String)=s.takeIf{sessionPattern.matches(it)}.orEmpty()
@@ -324,7 +326,7 @@ internal object CortexNativeAgentEngine {
             while(running.isAlive) {
                 ensureActive()
                 val now=SystemClock.elapsedRealtime()
-                if(now-start>deadline||(!install&&(out.length()>8L*1024*1024||err.length()>8L*1024*1024))) return@withContext CortexAgentResult(124,count,false,sid,answer,"Timeout or Output Limit")
+                if(now-start>deadline||(!install&&(out.length()>MAX_EVENT_LOG||err.length()>8L*1024*1024))) return@withContext CortexAgentResult(124,count,false,sid,answer,"Timeout or Output Limit")
                 if(now-lastResourceCheck>=5000){
                     lastResourceCheck=now
                     if(context.cacheDir.usableSpace in 1 until 16L*1024*1024)
@@ -344,7 +346,7 @@ internal object CortexNativeAgentEngine {
                 }
                 delay(250)
             }
-            if(!install&&(out.length()>8L*1024*1024||err.length()>8L*1024*1024))return@withContext CortexAgentResult(124,count,false,sid,answer,"Output Limit")
+            if(!install&&(out.length()>MAX_EVENT_LOG||err.length()>8L*1024*1024))return@withContext CortexAgentResult(124,count,false,sid,answer,"Output Limit")
             drain(true)
             if(err.length()>0){
                 val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
@@ -423,7 +425,7 @@ internal object CortexNativeAgentEngine {
                     if(result.size>=150)break
                     if(path.fileName.toString().startsWith(".")||Files.isSymbolicLink(path))continue
                     val name=path.fileName.toString()
-                    if(name.lowercase().contains("secret")||name.lowercase().contains("credential")||name.endsWith(".key")||name.endsWith(".pem"))continue
+                    if(CortexPreviewRuntime.privateStorageName(name))continue
                     result+=name+if(Files.isDirectory(path,java.nio.file.LinkOption.NOFOLLOW_LINKS))" · Folder" else " · "+path.toFile().length()+" bytes"
                 }
             }

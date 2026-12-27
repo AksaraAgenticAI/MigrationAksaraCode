@@ -225,9 +225,19 @@ test('Installer cancellation at any stage never reports readiness and never repe
   assert.match(install,/runInterruptible\(Dispatchers\.IO\) \{\s+try \{ CortexPreviewRuntime\.quickDoctor\(app\) \}/);
   assert.ok(install.indexOf('check(doctor.completed)')<install.indexOf('completeInstall(app)'));
   assert.match(install,/withContext\(NonCancellable\) \{\s+withContext\(Dispatchers\.IO\) \{ CortexPreviewRuntime\.completeInstall\(app\) \}\s+startSession\(developerReady\)/);
-  // The lease is released when the installation ends without a session; Stop keeps the install busy until its worker stops.
+  // The lease is released when the installation ends without a session; Stop leaves the busy flag to the
+  // worker it cancels (a check, an installation or a removal), so nothing can start over one that still runs.
   assert.match(install,/finally \{[\s\S]*AksaraRuntimeService\.releaseIfIdle\(\)/);
-  assert.match(screen,/val installing = status == "Installing" && runtimeJob\?\.isActive == true[\s\S]*?busy = installing/);
+  const stop=screen.slice(screen.indexOf('private fun stopSession()'),screen.indexOf('internal fun selectSlot('));
+  assert.match(stop,/runtimeJob\?\.cancel\(\)/);
+  assert.doesNotMatch(stop,/busy = /);
+  for(const start of ['fun checkRuntime()','private fun startInstall()','fun uninstallUbuntu()']){
+    const text=screen.slice(screen.indexOf(start));
+    assert.match(text.slice(0,120),/if \(busy/);
+    assert.match(text,/runtimeJob = viewModelScope\.launch \{[\s\S]*?finally \{[\s\S]*?busy = false/);
+  }
+  // Stopping closes the session and the command bar with it, so the page itself offers the way back.
+  assert.match(screen,/vm\.status=="Stopped"&&!vm\.busy\) CortexModalAction\([^\n]*vm\.checkRuntime\(\)/);
   assert.match(service,/internal fun releaseIfIdle\(\) \{\s+if \(terminalCount > 0\) return/);
   assert.match(service,/if \(releaseRequested && terminalCount == 0\) releaseIfIdle\(\)/);
   // An interrupted installation found at startup is explained, not shown as ready or silently reset.

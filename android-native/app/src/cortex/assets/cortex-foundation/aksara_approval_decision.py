@@ -1,4 +1,5 @@
 """Publish one decision to the existing managed agent inbox."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -32,10 +33,24 @@ def main():
         record=json.loads(stream.read(16385))
     if (record.get("job_id"),record.get("session_id"),record.get("state"))!=(job,session,"admitted"):
         return 65
-    with tempfile.NamedTemporaryFile(dir=directory) as temp:
-        temp.write(json.dumps(dict(job=job,nonce=nonce,choice=choice)).encode())
-        temp.flush()
-        os.link(temp.name,directory/(stem+"-decision-"+nonce+".json"))
+    # Hard links are refused by Android and only emulated in the guest. One lock and a rename give the same
+    # result everywhere: the first decision stands and the engine never reads a partial file.
+    target=directory/(stem+"-decision-"+nonce+".json")
+    folder=os.open(directory,os.O_RDONLY|os.O_DIRECTORY)
+    name=None
+    try:
+        fcntl.flock(folder,fcntl.LOCK_EX)
+        if os.path.lexists(target):
+            return 65
+        with tempfile.NamedTemporaryFile(dir=directory,delete=False) as temp:
+            name=temp.name
+            temp.write(json.dumps(dict(job=job,nonce=nonce,choice=choice)).encode())
+        os.replace(name,target)
+        name=None
+    finally:
+        if name:
+            os.unlink(name)
+        os.close(folder)
     return 0
 
 

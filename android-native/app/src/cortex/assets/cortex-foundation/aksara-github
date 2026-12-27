@@ -13,7 +13,7 @@ case "$main" in
     gh auth status --hostname github.com
     ;;
   disconnect)
-    gh auth logout --hostname github.com --yes
+    gh auth logout --hostname github.com
     ;;
   repo)
     repo="${2:-}"

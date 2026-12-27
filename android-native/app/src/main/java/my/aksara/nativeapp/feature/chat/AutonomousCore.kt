@@ -391,7 +391,7 @@ internal object AutonomousHeadlessAgent {
             val events=AutonomousOpenCodeProgress(openCodeJob,interactive=approve!=null)
             while(running.isAlive){
                 ensureActive()
-                require(SystemClock.elapsedRealtime()-start<1_800_000&&stdout.length()<512_000&&stderr.length()<512_000){"The agent timed out or its output is too large."}
+                require(SystemClock.elapsedRealtime()-start<1_800_000&&stdout.length()<=AutonomousOpenCodeProgress.MAX_STREAM&&stderr.length()<512_000){"The agent timed out or its output is too large."}
                 events.drain(stdout,progress)
                 events.takeApproval()?.let{approval->
                     require(!events.failedEvidence()&&running.isAlive)
@@ -403,9 +403,9 @@ internal object AutonomousHeadlessAgent {
                 if(now-resourceChecked>=5000){resourceChecked=now;require(NativeResourceGovernor.allowExtraWork(context)){"Process stopped because device resources are low."}}
                 delay(200)
             }
-            if(stdout.length()<=512_000)events.drain(stdout,progress,final=true)
+            if(stdout.length()<=AutonomousOpenCodeProgress.MAX_STREAM)events.drain(stdout,progress,final=true)
             if(events.settled())events.failure?.let{engineFailure=CortexNativeAgentEngine.engineError(it)}
-            require(running.exitValue()==0&&stdout.length()<=512_000&&stderr.length()<=512_000){
+            require(running.exitValue()==0&&stdout.length()<=AutonomousOpenCodeProgress.MAX_STREAM&&stderr.length()<=512_000){
                 when(running.exitValue()){
                     69 -> "The agent is not executable; use repair in Cortex."
                     75 -> "Another session is using this agent; close that session first."

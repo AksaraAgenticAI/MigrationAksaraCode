@@ -57,6 +57,9 @@ class VerificationTest(unittest.TestCase):
         self.assertEqual(send(),0)
         self.assertEqual(send(choice='once'),65)
         self.assertEqual(json.loads(target.read_text()),dict(job=job,nonce=nonce,choice='deny'))
+        # Nothing is left behind, and no hard link is needed (Android refuses them).
+        self.assertEqual(sorted(p.name for p in root.iterdir()),sorted((record.name,target.name)))
+        self.assertNotIn('os.link',(ASSETS/'aksara_approval_decision.py').read_text())
         record.unlink()
         self.assertEqual(send(nonce='c'*32),65)
 

@@ -123,16 +123,6 @@ case "${1:-}" in
     bash /usr/local/bin/aksara-doctor-functional full gh | grep -v '^Summary:\|^$\|^=== '
     [ "${PIPESTATUS[0]}" -eq 0 ] || failed=1
     execution_probe 'Python subprocess -> FFmpeg' python3 -c 'import subprocess; subprocess.run(["ffmpeg","-version"],stdout=subprocess.DEVNULL,check=True);print("CORTEX_CHILD_OK")'
-    if command -v agy >/dev/null 2>&1; then
-      if timeout --kill-after=3s 25 agy --version >/dev/null 2>&1; then
-        printf '[PASS] Antigravity CLI launcher (version only)\n'
-      else
-        printf '[FAIL] Antigravity CLI launcher\n'; failed=1
-      fi
-      printf '[LIMITED] Antigravity internal command execution requires an authorized, direct CLI test; launcher success is not tool success.\n'
-    else
-      printf '[LIMITED] Antigravity CLI not installed (optional).\n'
-    fi
     printf '[LIMITED] OpenCode inference/tool execution requires a separate authorized agent test.\n'
     exit "$failed"
     ;;

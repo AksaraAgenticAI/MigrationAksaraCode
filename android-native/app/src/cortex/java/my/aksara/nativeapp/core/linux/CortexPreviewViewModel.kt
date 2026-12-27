@@ -52,7 +52,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         private set
     var developerOverlayReady by mutableStateOf<Boolean?>(null)
         private set
-    var detail by mutableStateOf("Menyemak Cortex ARM64…")
+    var detail by mutableStateOf("Checking Cortex ARM64…")
         private set
     // Fixed identities: each slot owns its own lazily launched PTY.
     private val sessions = mutableStateMapOf<CortexSlot,TerminalSession>()
@@ -195,6 +195,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     // Metadata only: never persist commands, transcript, credentials or replay an agent.
     private val sessionJournal = app.getSharedPreferences("cortex_session_lifecycle", Context.MODE_PRIVATE)
     private val interruptedSlots = sessionJournal.getStringSet("active_slots",emptySet()).orEmpty().toSet()
+    private var mainInterrupted = CortexSlot.MAIN.name in interruptedSlots
     private var journalSlots: Set<String> = interruptedSlots
     init {
         for (slot in CortexSlot.entries) {
@@ -221,6 +222,17 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     private fun stopSession() {
+        // A running check, installation or removal is cancelled; it stays busy until its worker has actually stopped,
+        // so nothing can start over it in the meantime. Its own cleanup clears the flag.
+        runtimeJob?.cancel()
+        releaseSessions()
+        status = "Stopped"
+        readySince = 0L
+        detail = "Cortex is stopped. Nothing is running."
+    }
+
+    /** Ends every session, agent and connection, and forgets what only a running session gives meaning. */
+    private fun releaseSessions() {
         composer.dropInterpretation()
         nativeAgents.cancelAll()
         ssh.dismiss()
@@ -232,24 +244,15 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
         projectTerminals.clear()
         hiddenProjectTerminals.clear()
-        // A running installation is cancelled; it stays busy until its worker has actually stopped, so nothing
-        // can start a second installation over it in the meantime. Its own cleanup clears the flag.
-        val installing = status == "Installing" && runtimeJob?.isActive == true
-        runtimeJob?.cancel()
         agentLaunchJob?.cancel()
         agentRefreshJob?.cancel()
         agentRefreshJob=null
         refreshPending=false
         agentLaunchJob=null
-        runtimeJob = null
-        busy = installing
         val closing = sessions.values.toList()
         sessions.clear()
         closing.forEach { it.finishIfRunning() }
         terminal = null
-        status = "Stopped"
-        readySince = 0L
-        detail = "Runtime stopped. Press Enter in Main Session to start it again."
         publishSessions()
     }
 
@@ -419,10 +422,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if (session?.isRunning == true) {
             AksaraRuntimeService.start(getApplication<Application>())
             val current=session ?: return
-            if((selectedSlot!=CortexSlot.MAIN && text.isNotEmpty()) || text.contains('\n')) {
+            if((selectedSlot!=CortexSlot.MAIN && text.isNotEmpty()) || text.contains('\n') || text.contains('\t')) {
                 // Keep the paste event and Enter distinct for interactive agent TUIs. Several lines for the shell go
                 // the same way: a bracketed paste reaches Readline as one edit (no PS2 prompt per line) and Enter
-                // runs it exactly as typed; heredocs and indentation are untouched. Where the program has not
+                // runs it exactly as typed; heredocs and indentation are untouched, and a tab stays a tab instead of
+                // asking Bash to complete the word before it. Where the program has not
                 // enabled bracketed paste, the emulator sends the lines as typed input.
                 current.emulator?.paste(text.trimEnd('\n','\r')) ?: current.write(text)
                 current.write("\r")
@@ -546,11 +550,16 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         status = "Checking"
         runtimeJob = viewModelScope.launch {
             try {
-                nativeAgents.cancelAll()
-                sessions.values.toList().forEach { it.finishIfRunning() }
-                sessions.clear()
-                publishSessions()
+                releaseSessions()
+                // What was selected or known lived in the Ubuntu being removed.
+                selectedSlot = CortexSlot.MAIN
+                automaticEngineering = false
+                lastTaskSlot = null
+                terminalInFront = true
+                readySince = 0L
                 withContext(Dispatchers.IO) { CortexPreviewRuntime.uninstall(getApplication()) }
+                ssh.forget()
+                installedAgents.putAll(CortexSlot.entries.filter { it != CortexSlot.MAIN }.associateWith { "Not Installed" })
                 install = null
                 installIssue = ""
                 maintenanceNotice = "Ubuntu removed"
@@ -585,9 +594,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         publishSessions()
         detail = if(CortexPreviewRuntime.hasWorkstation(app)) "Full Workstation · Ubuntu and OpenCode are available; set up a provider if needed." else if (developerReady) "Ubuntu is ready. OpenCode installs missing tools automatically." else "Ubuntu passed; the glibc development overlay is incomplete. Close the session and run Doctor again."
         CortexPreviewRuntime.workstationWarning?.let { warning ->
-            detail = "Ubuntu sedia · Full Workstation Degraded. " + warning
+            detail = "Ubuntu ready · Full Workstation Degraded. " + warning
         }
-        if (CortexSlot.MAIN.name in interruptedSlots) detail += " The previous session was interrupted; commands were not repeated."
+        if (mainInterrupted) {
+            // Said once, for the first session of this process.
+            mainInterrupted = false
+            detail += " The previous session was interrupted; commands were not repeated."
+        }
     }
 
     private var paletteEmulator:com.termux.terminal.TerminalEmulator?=null

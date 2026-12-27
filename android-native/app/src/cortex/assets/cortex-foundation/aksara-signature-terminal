@@ -41,7 +41,7 @@ _cortex_prompt() {
         # Exit status and background job count are metadata for the agent; command text and output are never recorded.
         local jobs_running
         jobs_running=$(jobs -pr 2>/dev/null | wc -l)
-        { printf 'idle\npid:%s\n' "$$"; printf 'exit:%s\njobs:%s\n' "$rc" "${jobs_running//[^0-9]/}"; [[ $PWD == *$'\n'* ]] || printf 'cwd:%s\n' "$PWD"; compgen -a; compgen -A function; } > "$_cortex_state" 2>/dev/null
+        { printf 'idle\npid:%s\n' "$$"; printf 'exit:%s\njobs:%s\n' "$rc" "${jobs_running//[^0-9]/}"; [[ $PWD == *$'\n'* ]] || printf 'cwd:%s\n' "$PWD"; [[ $PATH == *$'\n'* ]] || printf 'path:%s\n' "$PATH"; compgen -a; compgen -A function; } > "$_cortex_state" 2>/dev/null
     fi
     return "$rc"
 }
@@ -58,3 +58,6 @@ bind 'set enable-active-region off' 2>/dev/null
 # Readline history completion for real shell input (Ctrl-R / Up).
 bind '"\e[A": history-search-backward' 2>/dev/null
 bind '"\e[B": history-search-forward' 2>/dev/null
+# The same keys while the terminal is in application cursor mode, for example after a full-screen program was killed.
+bind '"\eOA": history-search-backward' 2>/dev/null
+bind '"\eOB": history-search-forward' 2>/dev/null

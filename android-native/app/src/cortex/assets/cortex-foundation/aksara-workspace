@@ -346,7 +346,7 @@ def turn(args, project):
                 if not line:
                     break
                 total += len(line)
-                require(len(line) <= 1048576 and total <= 8388608, "Agent event limit")
+                require(len(line) <= 1048576 and total <= 67108864, "Agent event limit")
                 try:
                     row = json.loads(line)
                 except (ValueError, UnicodeError):

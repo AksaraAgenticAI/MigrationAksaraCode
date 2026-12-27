@@ -9,6 +9,10 @@ internal open class AgentOutcomeUnverified(message:String):IllegalStateException
 internal class OpenCodeOutcomeUnverified:AgentOutcomeUnverified("OpenCode outcome unverified: terminal step or tool completion missing. Inspect the workspace before retrying.")
 
 internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,private val interactive:Boolean=false,expectedSession:String="") {
+    companion object {
+        /** Each tool call adds a few kilobytes, so a long project build needs room; this only stops a runaway engine. */
+        const val MAX_STREAM=8L*1024*1024
+    }
     private val identity=openCodeJob?.let{EngineeringReceiptIdentity(it,expectedSession)}
     private var approvalNonce=""
     private var pendingApproval:EngineeringApproval?=null
@@ -32,7 +36,7 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
     fun drain(file:File,emit:(String,String)->Unit,final:Boolean=false){
         if(!file.isFile)return
         val limit=file.length()
-        if(limit>512_000||limit<offset){fatal=true;return}
+        if(limit>MAX_STREAM||limit<offset){fatal=true;return}
         RandomAccessFile(file,"r").use{reader->
             reader.seek(offset)
             val base=offset

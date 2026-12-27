@@ -183,7 +183,8 @@ test('Code and Chat share owned process tracking without crossing cancellation s
  assert.match(engine,/AutonomousProcessSupervisor\.track\(builder\.start\(\),id,owner="code"\)/);
  assert.match(engine,/AutonomousProcessSupervisor\.releaseWithGrace\(running,10\)/);
  assert.match(ownership,/processes\.values\.filter\{it\.owner=="chat"\}/);
- assert.match(engine,/out\.length\(\)>8L\*1024\*1024/);
+ assert.match(engine,/MAX_EVENT_LOG=64L\*1024\*1024/);
+ assert.equal((engine.match(/out\.length\(\)>MAX_EVENT_LOG\|\|err\.length\(\)>8L\*1024\*1024/g)||[]).length,2);
 });
 
 test('Cortex installation and consent labels follow the active locale without changing evidence',()=>{

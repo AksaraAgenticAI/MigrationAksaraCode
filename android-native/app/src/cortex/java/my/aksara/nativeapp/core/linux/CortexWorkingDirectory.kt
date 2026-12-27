@@ -54,6 +54,10 @@ internal object CortexWorkingDirectory {
         return fromGuest(root, guest, aliases)
     }
 
+    /** Like [fromGuest] for a path the shell may name either way: from `/` or under the root's Android path. */
+    fun fromPath(root: File, path: String, aliases: List<File> = emptyList()): Result =
+        fromGuest(root, guestOf(prefixes(root, aliases), path) ?: path, aliases)
+
     /** Resolve a guest absolute path inside [root]; guest symlinks are followed with [root] as `/`. */
     fun fromGuest(root: File, guest: String, aliases: List<File> = emptyList()): Result {
         if (!guest.startsWith("/") || guest.contains('\u0000')) return Result.Unavailable(guest, Reason.UNKNOWN)

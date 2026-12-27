@@ -170,6 +170,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     } else {
                         Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
                         Text(vm.detail,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
+                        // Stopping ends the session and its command bar, so the way back is here.
+                        if(vm.status=="Stopped"&&!vm.busy) CortexModalAction(uiLabel("Start Cortex","Mulakan Cortex"),"terminal"){vm.checkRuntime()}
                         if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text(uiLabel("Try Again","Cuba Lagi"),color=uiAccent()) }
                     }
                 }
