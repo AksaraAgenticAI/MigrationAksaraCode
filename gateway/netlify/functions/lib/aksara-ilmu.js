@@ -58,15 +58,16 @@ function refusal(error,response){
 }
 
 const size=value=>Buffer.byteLength(typeof value==="string"?value:JSON.stringify(value??""),"utf8");
-/** The most a request can cost, in millionths of a ringgit, before it is sent. */
-function worstCase(body){
- let bytes=size(body.tools),files=0;
+/** What a request is held for before it is sent, in millionths of a ringgit. Text is an upper bound, because no token is
+ * shorter than a byte, and output is limited by the request. ILMU documents no size for a picture or PDF in tokens, so that
+ * part is an estimate; the real cost is recorded afterwards even when it is higher. */
+function reservation(body){
+ let bytes=size(body),files=0;
  for(const message of body.messages){
-  if(!Array.isArray(message.content)){bytes+=size(message.content)+size(message.tool_calls);continue;}
-  for(const part of message.content)if(part.type==="text")bytes+=size(part.text);else files++;
+  if(Array.isArray(message.content))for(const part of message.content)if(part.type!=="text"){bytes-=size(part);files++;}
  }
  const price=MODELS[body.model];
- return Math.ceil((bytes/2+files*20000)*price.input+body.max_tokens*price.output);
+ return Math.ceil((bytes+files*20000)*price.input+body.max_tokens*price.output);
 }
 /** The reported cost, or null when the provider reported none. */
 function cost(model,usage){
@@ -95,9 +96,9 @@ async function change(key,action){
  }
  throw refuse(503,"spending_ledger_busy",5);
 }
-/** Holds the worst case of one request. Without a working ledger nothing is spent. */
+/** Holds the reservation of one request. Without a working ledger nothing is spent. */
 async function reserve(body,now=Date.now()){
- const id=randomUUID(),amount=worstCase(body),key=month(now),limit=Math.round(limitMyr()*MICRO);
+ const id=randomUUID(),amount=reservation(body),key=month(now),limit=Math.round(limitMyr()*MICRO);
  try{
   await change(key,row=>{
    // A request whose end was never recorded may have been charged, so its hold counts as spent.
@@ -110,7 +111,7 @@ async function reserve(body,now=Date.now()){
  }catch(error){throw error.preAdmissionHttp?error:refuse(503,"spending_ledger_unavailable",60);}
  return {id,key,amount,model:body.model,usage:null,charged:true};
 }
-/** Replaces the hold with the reported cost. A refused request costs nothing; an unknown one keeps its worst case. */
+/** Replaces the hold with the reported cost. A refused request costs nothing; an unknown one keeps its reservation. */
 async function settle(hold){
  const amount=hold.charged?cost(hold.model,hold.usage)??hold.amount:0;
  // An unrecorded end is safe: the hold itself counts once it expires.
@@ -132,4 +133,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,MODELS,PROVIDER,FAST,REASONING,ownerToken,state,ready,first,leading,modelFor,shape,refusal,worstCase,cost,ledger,reserve,settle,budget,probe};
+module.exports={ID,MODELS,PROVIDER,FAST,REASONING,ownerToken,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,budget,probe};

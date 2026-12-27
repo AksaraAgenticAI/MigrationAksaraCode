@@ -83,13 +83,17 @@ or address list: one shared owner token, on as many of the owner's devices as th
 - ILMU is the main provider, not a dependency. After a refusal it rests, and questions go straight to Free Fallback without asking
   it again: 15 minutes for an empty balance or a used-up quota, an hour for Aksara's own monthly limit, a minute (or the time ILMU
   names) for a rate limit, five minutes for a rejected key, about 20 seconds for an outage. Afterwards the next question tries it first again; nobody has to do anything.
-  The phone keeps the remaining wait and returns it, so a restarted gateway respects it too. Verified with fixtures only
+  The phone keeps the remaining wait and returns it, so a restarted gateway respects it too, for Chat and for the Cortex composer. Verified with fixtures only
   (`gateway/tests/aksara-ilmu.test.cjs`, `PublicInferenceEngineTest`), not against the live service.
 - Chat, selected text and the Cortex composer's question use this route. The OpenCode agent inside Cortex keeps its own
   provider and key, and does not use ILMU.
-- The ledger is a compare-and-swap record in Netlify Blobs per Malaysian calendar month. The worst-case cost is reserved before
-  a request and replaced by the reported usage afterwards. A request cut off without a usage report counts as spent. If the
-  ledger cannot be read, nothing is sent. The amounts are an estimate from the published prices; the ILMU console is the bill.
+- The ledger is a compare-and-swap record in Netlify Blobs per Malaysian calendar month. A reservation is made before a request
+  and replaced by the cost computed from the reported usage, even when that is higher. Text and output are reserved at an upper
+  bound; pictures and PDFs at an estimate, so the last request before the limit can pass it. Nothing is sent after that. A request
+  cut off without a usage report counts at its reservation. If the ledger cannot be read, nothing is sent.
+- The monthly limit is Aksara's own brake and knows nothing about the real balance. Reaching RM10 does not mean that ILMU is
+  empty, and ILMU can be empty before the limit is reached; both lead to Free Fallback. To use up to RM20 a month, set
+  `ILMU_MONTHLY_LIMIT_MYR` to `20` in Netlify and deploy. The amounts follow the published prices; the ILMU console is the bill.
 - Stop closes the connection. It is not proof that ILMU stops charging. There is no automatic top-up.
 - `X-ILMU-No-Capture: true` is sent with every request.
 - To end the trial, remove `ILMU_OWNER_TOKEN`. To shut out a lost phone, change it and connect the others again.

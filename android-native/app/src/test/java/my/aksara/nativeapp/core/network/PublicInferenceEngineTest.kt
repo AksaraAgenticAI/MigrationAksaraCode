@@ -128,30 +128,65 @@ class PublicInferenceEngineTest {
         // Without it the measured choice is unchanged.
         ownerProvider=false;slowGateway();assertEquals("kilo",run().provider)
     }
-    /** The app side of a spent balance: the phone keeps the gateway's wait, returns it with the next question and lets it end by itself. */
-    @Test fun aSpentMainProviderRestsAndLeadsAgainWithoutAnyAction()=runBlocking{
-        ownerProvider=true;prove("kilo")
-        val waits=CopyOnWriteArrayList<Long>()
+    /** A gateway that is restarted before every question: it knows only the wait the phone sends. Returns what it was told. */
+    private fun restartedGateway(waits:MutableList<Long>,reply:String):ChatApi{
         val client=OkHttpClient.Builder().addInterceptor{chain->
-            val sent=JSONObject(okio.Buffer().also{chain.request().body!!.writeTo(it)}.readUtf8()).getJSONArray("adaptiveRouteMemory")
+            val sent=JSONObject(okio.Buffer().also{chain.request().body!!.writeTo(it)}.readUtf8()).optJSONArray("adaptiveRouteMemory")?:JSONArray()
             val wait=(0 until sent.length()).map(sent::getJSONObject).firstOrNull{it.getString("provider")=="ilmu"}?.optLong("wait")?:0
             waits+=wait
-            // The first question meets the empty balance; afterwards the gateway goes by the wait it is told.
+            // The first question meets the empty balance.
             val resting=waits.size==1||wait>0
             val row=JSONObject().put("provider","ilmu").put("ok",0).put("fail",1).put("ms",0).put("firstMs",0).put("age",0)
             if(resting)row.put("wait",if(waits.size==1)900_000 else wait)
-            val body=JSONObject().put("nativeProtocol",1).put("reply","Baik.").put("provider",if(resting)"groq" else "ilmu").put("model","m")
+            val body=JSONObject().put("nativeProtocol",1).put("reply",reply).put("provider",if(resting)"groq" else "ilmu").put("model","m")
                 .put("routing",JSONObject().put("memory",JSONArray().put(row)))
             okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
                 .body(okhttp3.ResponseBody.create(null,body.toString())).build()
         }.build()
-        val api=ChatApi(BackendRoutes.configuredOrigin,client).withPublicInference(engine)
+        return ChatApi(BackendRoutes.configuredOrigin,client).withPublicInference(engine)
+    }
+    @Test fun aSpentMainProviderRestsAndLeadsAgainWithoutAnyAction()=runBlocking{
+        ownerProvider=true;prove("kilo")
+        val waits=CopyOnWriteArrayList<Long>();val api=restartedGateway(waits,"Baik.")
         suspend fun ask():String{val seen=mutableListOf<ChatEvent>();withTimeout(15_000){api.chat(payload()).collect{seen+=it}};return seen.filterIsInstance<ChatEvent.Done>().single().provider}
         assertEquals("groq",ask());clock+=60_000
         assertEquals("groq",ask());clock+=840_000
         assertEquals("ilmu",ask())
         assertEquals(listOf(0L,840_000L,0L),waits.toList())
         assertTrue("the gateway answered every question",calls.isEmpty())
+    }
+    /** The question of the Cortex composer, through the same call it makes. */
+    @Test fun aSingleQuestionKeepsTheRestOfASpentProviderAcrossGatewayRestarts()=runBlocking{
+        ownerProvider=true;prove("kilo")
+        val waits=CopyOnWriteArrayList<Long>();val verdict="{\"input\":\"task\"}";val api=restartedGateway(waits,verdict)
+        suspend fun ask()=withTimeout(15_000){my.aksara.nativeapp.feature.chat.OneQuestion.ask(api,"make the button blue")}
+        assertEquals(verdict,ask());clock+=60_000
+        assertEquals(verdict,ask());clock+=840_000
+        assertEquals(verdict,ask())
+        assertEquals("Chat learns from it as well",listOf(0L,840_000L,0L),waits.toList())
+        assertTrue("one request each, and none to a public endpoint",calls.isEmpty())
+    }
+    /** An action that ran stays done: when no provider can phrase its result, the receipt is the answer. */
+    @Test fun anActionRunsOnceWhateverHappensToTheAnswerAfterIt(){
+        ownerProvider=true;only("kilo");prove("kilo")
+        for(failure in listOf(MockResponse().setResponseCode(402),MockResponse().setResponseCode(503),MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST))){
+            val asked=CopyOnWriteArrayList<JSONObject>();var ran=0;calls.clear()
+            MockWebServer().use{server->
+                server.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse{
+                    asked+=JSONObject(request.body.readUtf8())
+                    if(asked.size>1)return failure
+                    return MockResponse().setHeader("Content-Type","application/json").setBody(JSONObject().put("nativeProtocol",1).put("sources",JSONArray()).put("toolsUsed",JSONArray())
+                        .put("reply","x").put("provider","aksara_local").put("model","native-intent-router").put("researchStatus","native_action_pending")
+                        .put("nativeAction",JSONObject().put("action","live.weather").put("prompt","Ipoh").put("when","current").put("provider","ilmu").put("model","m")).toString())
+                }}
+                val done=converse("Panas tak Ipoh?",server.url("/").toString().trimEnd('/')){ran++;ChatEvent.Done("Ipoh 31 C","aksara_local",emptyList(),toolsUsed=listOf(it.action),researchStatus="native_observation")}
+                assertEquals("the action ran once",1,ran)
+                assertTrue(done.reply,done.reply.contains("Ipoh 31 C"))
+                assertTrue("the result was sent on",asked.size>1)
+                assertTrue("only the result was sent on, never the question again",asked.drop(1).all{it.has("nativeResults")})
+                assertTrue("no other route repeats it",calls.isEmpty())
+            }
+        }
     }
     @Test fun stoppingTheMainProviderAsksNobodyElse()=runBlocking{
         ownerProvider=true;prove("kilo")

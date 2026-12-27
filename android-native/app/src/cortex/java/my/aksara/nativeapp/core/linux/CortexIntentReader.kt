@@ -5,9 +5,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
-import my.aksara.nativeapp.BuildConfig
-import my.aksara.nativeapp.core.network.BackendRoutes
-import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import my.aksara.nativeapp.feature.chat.AdaptiveContextSharing
 import my.aksara.nativeapp.feature.chat.OneQuestion
@@ -66,5 +63,5 @@ internal object CortexIntentReader {
         catch(_:Exception){null}
     /** The selected route only: a personal provider is never replaced by another recipient. */
     private suspend fun infer(app:Context,question:String):String? = OneQuestion.selected(app,question)
-        ?:ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).post(BackendRoutes.CHAT,OneQuestion.payload(question)).optString("reply")
+        ?:OneQuestion.ask(OneQuestion.api(app),question)
 }

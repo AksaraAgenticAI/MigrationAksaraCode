@@ -184,6 +184,73 @@ test("the single question that Cortex and selected text send falls back the same
  }
 });
 
+// What the app sends for an ordinary chat question: history, the memory shared with it, tools, a stream and the open pool.
+const app={...chatting,webSearchEnabled:false,memoryNotes:"Nama kucing aku Tompok",memoryEnabled:true,
+ history:[{role:"user",content:"Kucing aku sakit"},{role:"assistant",content:"Semoga cepat sembuh"}],question:"Apa patut aku buat?"};
+const wide={equalProviderPool:true,contextFallback:true};
+/** The cold start of another gateway instance: it knows nothing except what the phone tells it. */
+const cold=more=>body({...more},TOKEN,wide);
+test("a streamed chat question of the app goes on with its history, identity and tools, and shows one answer",async()=>{
+ const ask=async(json,answer,env={})=>{
+  const sent=[],parts=[];let out,store;
+  await using({env,fetch:async(url,options)=>{
+   const request=JSON.parse(options.body);sent.push({url,request});
+   return url===API?answer():sse([chunk(request.model,{content:"Bawa "}),chunk(request.model,{content:"ke klinik."},"stop")]);
+  }},async s=>{store=s;if(env.ledger)Ilmu.ledger.store=()=>{throw Error("offline");};out=await post(json,{onDelta:t=>parts.push(t),streamDeadline:Date.now()+45000});});
+  return {sent,parts,out,store};
+ };
+ const never=()=>{throw Error("ILMU must not be asked");};
+ // The experience before ILMU: the same question where ILMU does not exist at all.
+ const before=await ask(body(app,"",wide),never,{ILMU_API_KEY:undefined,ILMU_OWNER_TOKEN:undefined});
+ const same=(run,label,asked)=>{
+  assert.deepEqual(run.sent.map(x=>x.url),[...Array(asked).fill(API),GROQ],label);
+  assert.equal(run.out.provider,"groq",label);assert.equal(run.out.reply,"Bawa ke klinik.",label);assert.equal(run.parts.join(""),"Bawa ke klinik.",label);
+  const clean=x=>JSON.stringify(x.request).replace(/\d{1,2}[:.]\d{2}(?:[:.]\d{2})?/g,"");
+  assert.equal(clean(run.sent.at(-1)),clean(before.sent[0]),label+": the free provider receives exactly what it received before ILMU");
+ };
+ same(before,"before ILMU",0);
+ const request=JSON.stringify(before.sent[0].request);
+ for(const part of ["Tompok","Kucing aku sakit","Semoga cepat sembuh","Aksara"])assert.ok(request.includes(part),part);
+ assert.ok(before.sent[0].request.tools?.length);
+ same(await ask(body(app,"",wide),never),"no token",0);
+ same(await ask(body(app,"another-token-that-is-long-enough-000000",wide),never),"wrong token",0);
+ same(await ask(body(app,TOKEN,wide),never,{ledger:"offline"}),"no ledger",0);
+ same(await ask(body(app,TOKEN,wide),never,{ILMU_MONTHLY_LIMIT_MYR:"0"}),"own monthly limit reached",0);
+ for(const [response,label] of [[()=>refused(402,"billing.no_allocation"),"no credit"],[()=>refused(429,"billing.token_quota_exhausted"),"used-up quota"],[()=>refused(429,"rate_limit.exceeded"),"rate limit"]]){
+  const run=await ask(body(app,TOKEN,wide),response);same(run,label,1);
+  // Another instance of the gateway, told by the phone that ILMU rests, does not ask it.
+  same(await ask(cold({...app,adaptiveRouteMemory:run.out.routing.memory}),never),label+", cold gateway",0);
+ }
+ const single={nativeSynthesis:true,contextFallback:false,webSearchEnabled:false};
+ const first=await ask(body(single),()=>refused(402,"billing.no_allocation"));
+ assert.equal(first.out.provider,"groq");
+ const second=await ask(body({...single,adaptiveRouteMemory:first.out.routing.memory}),never);
+ assert.deepEqual(second.sent.map(x=>x.url),[GROQ],"the Cortex question on a cold gateway");
+});
+
+test("a request that costs more than was held is recorded in full, and nothing is sent after the limit",async()=>{
+ const urls=[],dear={prompt_tokens:4000000,completion_tokens:1000,total_tokens:4001000};
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"0.5"},fetch:async(url,options)=>{
+  urls.push(url);const {model}=JSON.parse(options.body);return url===API?reply(model,"Jawapan ILMU",{usage:dear}):reply(model);
+ }},async store=>{
+  assert.equal((await post(body())).provider,"ilmu");
+  assert.equal(only(store).spent,4000000*.2+1000*1.2,"RM0.80 is recorded although less was held");
+  for(let i=0;i<3;i++)assert.equal((await post(body())).provider,"groq");
+  assert.equal(urls.filter(url=>url===API).length,1);
+ });
+ // Room for one reservation only: of three questions at the same moment, one is sent.
+ urls.length=0;let held=0;
+ await using({fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model);}},async store=>{
+  const reserve=store.setJSON;store.setJSON=(key,row,...more)=>{held=Math.max(held,...Object.values(row.held).map(x=>x.amount),0);return reserve(key,row,...more);};
+  await post(body());
+ });
+ urls.length=0;
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:String(held*1.5/1e6)},fetch:async(url,options)=>{urls.push(url);await new Promise(r=>setTimeout(r,40));return reply(JSON.parse(options.body).model);}},async()=>{
+  const out=await Promise.all([1,2,3].map(()=>post(body())));
+  assert.deepEqual(out.map(o=>o.provider).sort(),["groq","groq","ilmu"]);assert.equal(urls.filter(url=>url===API).length,1);
+ });
+});
+
 test("an exhausted balance and a rate limit are told apart",()=>{
  const read=(status,code)=>{const e=Object.assign(Error(),{status});return Ilmu.refusal(e,refused(status,code));};
  assert.equal(read(429,"billing.token_quota_exhausted").reason,"paid_quota_exhausted");

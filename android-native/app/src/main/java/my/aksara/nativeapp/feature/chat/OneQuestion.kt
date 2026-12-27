@@ -17,6 +17,12 @@ internal object OneQuestion {
     fun payload(question:String):JSONObject = ChatPayload.chatPayload(question,emptyList(),"cahaya","",false,"",emptyList())
         .put("nativeSynthesis",true).put("contextFallback",false).put("webSearchEnabled",false)
 
+    /** The Adaptive route with the measurements and waits this phone keeps, so a provider that is resting is not asked again. */
+    fun api(app:Context):ChatApi = ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(AdaptiveContextSharing.engine(app))
+
+    /** One request without a stream through [api]; the gateway alone moves on when a provider refuses. */
+    suspend fun ask(api:ChatApi,question:String):String = api.post(BackendRoutes.CHAT,payload(question)).optString("reply")
+
     /** The answer of the personal provider that is selected, or null when Adaptive answers. */
     suspend fun selected(app:Context,question:String):String?{
         withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}?.let{(access,credential)->
@@ -36,8 +42,7 @@ internal object OneQuestion {
         }
         selected(app,question)?.let{return it.ifBlank{throw IOException("The answer was empty.")}}
         var reply=""
-        ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(AdaptiveContextSharing.engine(app))
-            .chat(payload(question)).collect{event->
+        api(app).chat(payload(question)).collect{event->
                 if(event is ChatEvent.Delta)onDelta(event.text) else if(event is ChatEvent.Done)reply=event.reply
             }
         return reply.ifBlank{throw IOException("The answer was empty.")}
