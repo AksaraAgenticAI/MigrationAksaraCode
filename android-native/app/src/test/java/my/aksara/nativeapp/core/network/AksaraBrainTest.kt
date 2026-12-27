@@ -71,6 +71,18 @@ class AksaraBrainTest {
         assertTrue("dreaming-memory" in brain.select("Boleh terangkan lagi?","Apa itu Dreaming Memory?"))
     }
 
+    @Test fun aNameFoundOnlyInASectionsTextStillFindsThatSection() {
+        for((question,id) in listOf("Bergamot Mozilla" to "live-translation","Macam mana host-key pinning" to "cortex-ssh-ui",
+            "Apa fungsi Matplotlib" to "cortex-workstation","Android Keystore" to "privacy-data")){
+            assertTrue(question,id in brain.select(question))
+            // Fused with E5, also when E5 leans elsewhere.
+            assertTrue(question,id in brain.select(question,semantic=listOf("ai-models","listening","backup-restore")))
+        }
+        // An ordinary word that a section uses once is no evidence.
+        for(question in listOf("kucing aku tak nak makan","umur aku berapa","jelaskan eksistensialisme","hii"))
+            assertEquals(question,emptyList<String>(),brain.select(question))
+    }
+
     @Test fun broadQuestionCannotCollapseIntoOneModule() {
         val domains=brain.sections.associate{it.id to it.domain}
         // Even when the semantic ranking leans towards Cortex, the overview leads and Cortex gets one slot.

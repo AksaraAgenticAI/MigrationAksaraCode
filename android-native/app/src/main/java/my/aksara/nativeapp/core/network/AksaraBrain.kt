@@ -24,15 +24,21 @@ internal class AksaraBrain private constructor(
         /** What retrieval compares a question with: the subject first, then the facts. */
         val passage:String get()=title+"\n"+gist+"\n"+text
     }
-    private class Document(val frequency:Map<String,Int>,val described:Set<String>,val length:Int)
+    private class Document(val frequency:Map<String,Int>,val described:Set<String>,val names:Set<String>,val length:Int)
     private val byId=sections.associateBy{it.id}
     // The overview names every feature, so it is found by its title and description alone: a question about one feature
     // belongs to that feature's own section. Mirrors gateway docs.
     private val documents by lazy{sections.mapIndexed{i,s->
         val list=tokens(listOf(s.title,s.title,s.gist,s.gist,s.text).joinToString(" "))
         val described=tokens(s.title+" "+s.gist).toSet()
-        Document(list.filter{i>0||it in described}.groupingBy{it}.eachCount(),described,list.size)
+        Document(list.filter{i>0||it in described}.groupingBy{it}.eachCount(),described,names(s.text),list.size)
     }}
+    /** Words that a section writes as a name: Bergamot, FFmpeg, host-key, SHA-256. Such a word is about the product also
+     * when title and description leave it out, unlike an ordinary word that a section uses once. Mirrors gateway names(). */
+    private fun names(text:String):Set<String> = nameWord.findAll(text).filter{m->
+        val before=text.substring(0,m.range.first).trimEnd()
+        nameShape.containsMatchIn(m.value)||m.value[0] in 'A'..'Z'&&before.isNotEmpty()&&before.last() !in ".!?:;\""
+    }.flatMap{tokens(it.value)}.toSet()
     private val documentFrequency by lazy{HashMap<String,Int>().apply{documents.forEach{d->d.frequency.keys.forEach{merge(it,1,Int::plus)}}}}
 
     /** Ranked lexical retrieval; mirrors gateway rank(). Always available, so no route depends on a warm E5. */
@@ -44,17 +50,18 @@ internal class AksaraBrain private constructor(
         if(wholeProduct(terms))return listOf(sections.first().id)
         val average=documents.sumOf{it.length}.toDouble()/documents.size
         return cover(documents.mapIndexedNotNull{i,d->
-            val parts=LinkedHashMap<String,Double>();var score=0.0;var hits=0;var described=0;var rare=false
+            val parts=LinkedHashMap<String,Double>();var score=0.0;var hits=0;var described=0;var rare=false;var named=false
             for(t in terms){
                 val f=d.frequency[t]?:continue
                 val df=documentFrequency[t]?:0
                 hits++
                 if(t in d.described)described++
                 if(df<=2)rare=true
+                if(df<=3&&t in d.names)named=true
                 val part=ln(1+(documents.size-df+0.5)/(df+0.5))*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average))
                 parts[t]=part;score+=part
             }
-            if(score>=MIN_SCORE&&described>0&&(hits>=2||rare)||described==terms.size)i to parts else null
+            if(score>=MIN_SCORE&&(if(described>0)hits>=2||rare else named)||described==terms.size)i to parts else null
         }).map{sections[it].id}
     }
 
@@ -135,6 +142,8 @@ internal class AksaraBrain private constructor(
         private const val RANK_FUSION=10
         private const val TOLD=0.05
         private const val OVERVIEW="overview"
+        private val nameWord=Regex("[A-Za-z0-9][A-Za-z0-9-]*")
+        private val nameShape=Regex("[0-9]|.[A-Z]|[A-Za-z]-[A-Za-z]")
         private val suffix=Regex("(?:nya|kan|lah|kah)$")
         private fun stem(word:String)=word.replace(suffix,"").removeSuffix("s")
         // Compared after stemming, so the list is stemmed as well: "jelaskan" arrives here as "jela".

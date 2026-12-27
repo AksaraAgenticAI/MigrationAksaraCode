@@ -35,13 +35,23 @@ function tokens(text){
  return String(text||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").split(/[^a-z0-9]+/)
   .map(stem).filter(t=>t.length>=3&&!STOP.has(t));
 }
+// Words that a section writes as a name: Bergamot, FFmpeg, host-key, SHA-256. Such a word is about the product also when
+// the title and description leave it out, unlike an ordinary word that a section happens to use once.
+function names(text){
+ const out=new Set();
+ for(const m of text.matchAll(/[A-Za-z0-9][A-Za-z0-9-]*/g)){
+  const word=m[0],before=text.slice(0,m.index).trimEnd(),opens=!before||/[.!?:;"]$/.test(before);
+  if(/\d|.[A-Z]|[A-Za-z]-[A-Za-z]/.test(word)||/^[A-Z]/.test(word)&&!opens)for(const t of tokens(word))out.add(t);
+ }
+ return out;
+}
 // The overview names every feature, so it is found by its title and description alone: a question about one feature
 // belongs to that feature's own section.
 const docs=SECTIONS.map((s,i)=>{
  const index=new Set(tokens(s.title+" "+s.gist));
  const list=tokens([s.title,s.title,s.gist,s.gist,s.text].join(" ")),tf=new Map();
  for(const t of list)if(i||index.has(t))tf.set(t,(tf.get(t)||0)+1);
- return {tf,index,length:list.length};
+ return {tf,index,names:names(s.text),length:list.length};
 });
 const average=docs.reduce((n,d)=>n+d.length,0)/docs.length;
 const df=new Map();
@@ -53,21 +63,22 @@ const WHOLE=new Set("aksara app application aplikasi fungsi feature ciri terang 
 function wholeProduct(terms){return terms.includes("aksara")&&terms.every(t=>WHOLE.has(t));}
 // Ranked retrieval fallback. A section is returned only with real lexical evidence:
 // at least two distinct query terms or one term that is rare in the corpus, of which one names the section's own
-// subject, or a short question whose every content word is in the section's own title and description.
+// subject; or a rare name from its text; or a short question whose every content word is in its title and description.
 function rank(query,{limit=4,min=3.2}={}){
  const terms=[...new Set(tokens(query))];
  if(!terms.length)return [];
  if(wholeProduct(terms))return [SECTIONS[0].id];
  const scored=[];
  docs.forEach((d,i)=>{
-  let score=0,hits=0,rare=false,described=0;const parts=new Map();
+  let score=0,hits=0,rare=false,named=false,described=0;const parts=new Map();
   for(const t of terms){
    const f=d.tf.get(t);if(!f)continue;
    hits++;if(d.index.has(t))described++;if((df.get(t)||0)<=2)rare=true;
+   if(d.names.has(t)&&(df.get(t)||0)<=3)named=true;
    const part=idf(t)*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average));
    parts.set(t,part);score+=part;
   }
-  if(score>=min&&described&&(hits>=2||rare)||described===terms.length)scored.push({i,parts});
+  if(score>=min&&(described?hits>=2||rare:named)||described===terms.length)scored.push({i,parts});
  });
  return broaden(cover(scored).map(i=>SECTIONS[i].id),limit);
 }
