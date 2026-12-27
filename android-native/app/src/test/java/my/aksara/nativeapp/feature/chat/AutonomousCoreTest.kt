@@ -30,6 +30,8 @@ class AutonomousCoreTest{
         // A planned video takes the same engine as a typed one, so a request with sound is not sent to the silent renderer.
         assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.semanticPlan("""{"kind":"VIDEO"}""","video pantai dengan muzik").agent)
         assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.semanticPlan("""{"kind":"VIDEO"}""","animasi gelombang sinus tanpa muzik").agent)
+        // The planner can say so itself, in any language and without a listed word.
+        AutonomousCore.semanticPlan("""{"kind":"MEDIA"}""","klip ombak dengan bunyi laut").let{assertEquals(AutonomousCore.Kind.VIDEO to AutonomousCore.Agent.MEDIA_AGENT,it.kind to it.agent)}
         assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.semanticPlan("""{"kind":"EXECUTION"}""","compute").agent)
         assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"EXECUTION","command":"rm"}""","x")}.isFailure)
         // A visual deliverable named without a listed keyword is still the model's image decision.

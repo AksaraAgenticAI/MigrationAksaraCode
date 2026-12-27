@@ -120,6 +120,20 @@ class Test(unittest.TestCase):
         self.assertIn('disk full',tools[5]['state']['output'])
         self.assertLess(max(len(json.dumps(t)) for t in tools),4000)
         self.assertEqual(''.join(e['part']['text'] for k,e in events if k=='text'),'one\n\ntwo')
+    def test_finished_tool_work_needs_no_closing_sentence_but_silence_is_no_outcome(self):
+        done=[('session.tool.called',dict(id='c1',name='write',input={})),('session.tool.success',dict(id='c1')),('session.execution.succeeded',{})]
+        for after,expected in ((done,0),(done[-1:],70)):
+            api=API();api.after=after
+            self.assertEqual(self.scenario(api,'once')[0],expected)
+    def test_a_missed_poll_does_not_end_the_task_and_a_dead_api_does(self):
+        class Slow(API):
+            def __init__(self,failures):super().__init__();self.failures=failures
+            def call(self,method,path,body=None,authenticated=True):
+                if path.endswith('/permission') and self.pending and self.failures:
+                    self.failures-=1;raise TimeoutError('timed out')
+                return super().call(method,path,body,authenticated)
+        self.assertEqual(self.scenario(Slow(2),'once',wait=2.5)[0],0)
+        with self.assertRaises(TimeoutError):self.scenario(Slow(99),None)
     def test_a_provider_failure_is_settled_with_its_kind_and_no_message(self):
         api=API()
         problem=dict(type='provider.auth',status=401,message='Invalid key sk-secret',response='sk-secret')

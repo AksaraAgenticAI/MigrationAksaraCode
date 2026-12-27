@@ -219,4 +219,17 @@ class AutonomousWorkspaceTest {
             assertFalse(AutonomousWorkspace.partial(File(dir,"missing.zip")))
         }finally{dir.deleteRecursively()}
     }
+
+    @Test fun aDamagedFileIsDescribedInsteadOfStoppingTheExport(){
+        val root=java.nio.file.Files.createTempDirectory("finding").toFile()
+        try{
+            fun write(name:String,text:String)=File(root,name).apply{writeText(text)}
+            assertEquals(true to "JSON parsed",AutonomousAgentBundle.finding(write("good.json","{\"a\":1}")))
+            assertEquals(true to "empty file",AutonomousAgentBundle.finding(write("__init__.py","")))
+            for(bad in listOf(write("cut.json","{\"a\":"),write("cut.xlsx","PK"),write("fake.pdf","hello world"))){
+                val (passed,text)=AutonomousAgentBundle.finding(bad)
+                assertFalse(bad.name,passed);assertTrue(text,text.startsWith("check failed: "))
+            }
+        }finally{root.deleteRecursively()}
+    }
 }

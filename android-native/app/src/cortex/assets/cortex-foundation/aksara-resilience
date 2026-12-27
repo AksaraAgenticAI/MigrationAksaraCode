@@ -65,11 +65,12 @@ cortex_agent_state() {
 
 # Only pinned public downloads: partial bytes remain private; checksum gates publication.
 cortex_download_verified() {
-  local url="$1" digest="$2" target="$3" attempt rc=0
+  local url="$1" digest="$2" target="$3" attempt status rc=0
   if printf '%s  %s\n' "$digest" "$target" | sha256sum -c - >/dev/null 2>&1; then return 0; fi
   for attempt in 1 2 3; do
     rc=0
-    curl -fL --retry 2 --retry-delay 3 --connect-timeout 20 --max-time 600 -C - "$url" -o "$target.part" || rc=$?
+    status=$(curl -fL --retry 2 --retry-delay 3 --connect-timeout 20 --max-time 600 -C - -w '%{http_code}' "$url" -o "$target.part") || rc=$?
+    # A partial file that already has every byte gets HTTP 416: check it below, and never keep it if it is wrong.
     if (( rc == 33 || rc == 36 )); then
       # Server does not support resuming this range.
       rm -f -- "$target.part"
@@ -79,7 +80,7 @@ cortex_download_verified() {
       mv -f -- "$target.part" "$target"
       return $?
     fi
-    if (( rc == 0 )); then
+    if (( rc == 0 )) || [[ "$status" == *416 ]]; then
       printf '%s\n' '[AKSARA] Download checksum mismatch; restarting clean' >&2
       rm -f -- "$target.part"
     else

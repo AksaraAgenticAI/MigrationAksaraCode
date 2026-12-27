@@ -140,6 +140,14 @@ class VerificationTest(unittest.TestCase):
         unknown=self.stream('opencode',[{'type':'tool_use','part':{'tool':'shell','id':'call2','state':{'status':'completed','metadata':{'exit':'0'}}}}])
         self.assertIsNone(unknown.tools[0]['exit_code'],'a text exit code is not evidence')
 
+    def test_a_long_answer_or_a_silent_finish_after_real_work_is_still_complete(self):
+        stop={'type':'step_finish','part':{'reason':'stop'}}
+        def tool(status):return {'type':'tool_use','part':{'tool':'write','callID':'c1','state':{'status':status}}}
+        long=self.stream('opencode',[{'type':'text','part':{'text':'x'*70000}},stop])
+        self.assertTrue(long.completed(0));self.assertEqual(65536,len(long.answer))
+        self.assertTrue(self.stream('opencode',[tool('running'),tool('completed'),stop]).completed(0))
+        for events in ([stop],[tool('error'),stop],[tool('completed')]):self.assertFalse(self.stream('opencode',events).completed(0))
+        self.assertFalse(self.stream('opencode',[tool('completed'),stop]).verified(0))
     def test_only_opencode_is_a_known_agent(self):
         for agent in ['','codex','OpenCode']:
             with self.assertRaises(ValueError):VerificationStream(agent)

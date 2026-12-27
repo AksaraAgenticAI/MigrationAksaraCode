@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.core.linux
 
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -80,16 +81,29 @@ class CortexNativeAgentEngineTest {
         assertEquals("Provider Quota / Rate Limit",step("""{"type":"provider.rate-limit","status":429}""")?.label)
         assertNull(step("""{"type":"provider.auth","status":401}"""));assertNull(step("""{"type":"aborted"}"""))
     }
+    @Test fun projectLinesAreReadWholeAndAsUtf8() {
+        val file=java.io.File.createTempFile("turn",".out")
+        try {
+            val command="printf 'siap \u2014 \u201cok\u201d \u2026'"
+            // As aksara-workspace prints it: raw UTF-8, not escapes.
+            val row="""{"type":"system","subtype":"cortex_approval","job_id":"${"a".repeat(32)}","nonce":"${"b".repeat(32)}","sessionID":"ses_abc","prompt_id":"per_1","command":"$command","description":"One-time permission only","always_allowed":false}"""
+            assertTrue(row.toByteArray().any{it<0})
+            file.writeText(row+"\n{\"type\":\"tool_")
+            val (lines,next)=CortexNativeAgentEngine.completeLines(file,0)
+            assertEquals(listOf(row),lines);assertEquals(row.toByteArray().size+1L,next)
+            assertEquals(command,CortexNativeAgentEngine.parse("opencode",lines.single())?.approval?.command)
+            file.appendText("use\",\"count\":1}\n")
+            assertEquals("""{"type":"tool_use","count":1}""",CortexNativeAgentEngine.completeLines(file,next).first.single())
+        } finally {file.delete()}
+    }
     @Test fun invalidModelAndSessionAreRejected() {
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","--auto; echo","","")}
         assertThrows(IllegalArgumentException::class.java){CortexNativeAgentEngine.taskArgs("opencode","hi","plan","","","../bad/")}
     }
     @Test fun emptyTurnNeverPassesAndTestMustMatch() {
-        assertFalse(CortexNativeAgentEngine.successfulTurn(0,false,null,true,""))
-        assertFalse(CortexNativeAgentEngine.successfulTurn(0,true,0,false," "))
-        assertTrue(CortexNativeAgentEngine.successfulTurn(0,false,null,true,"Hi"))
-        assertTrue(CortexNativeAgentEngine.successfulTurn(0,true,0,false,"Hi"))
-        assertFalse(CortexNativeAgentEngine.successfulTurn(1,true,0,false,"Hi"))
+        fun result(answer:String,tools:Int)=CortexNativeAgentEngine.projectResult(listOf(JSONObject().put("type","result").put("session","ses_a").put("answer",answer).put("tools",tools).toString()),"")
+        assertNull(result("",0));assertNull(result(" ",0))
+        assertNotNull(result("Hi",0));assertNotNull(result("",2))
         assertFalse(CortexNativeAgentEngine.verifiedReply("not AKSARA_OK"))
         assertTrue(CortexNativeAgentEngine.verifiedReply("AKSARA_OK\n"))
     }

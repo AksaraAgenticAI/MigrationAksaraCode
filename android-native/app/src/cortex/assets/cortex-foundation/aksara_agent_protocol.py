@@ -61,11 +61,12 @@ class VerificationStream:
                 self.failed = True
             self.events += 1
         if len(self.answer) > 65536:
-            self.failed = True
+            # A long answer is shortened; the task that wrote it is still done.
             self.answer = self.answer[:65536]
 
     def completed(self, exit_code):
-        if exit_code != 0 or self.failed or not self.answer.strip():
+        # A model may finish its tool calls without a closing sentence; one that did nothing proves nothing.
+        if exit_code != 0 or self.failed or not (self.answer.strip() or any(x['status'] == 'completed' for x in self.tools)):
             return False
         return self.step == 'stop'
 

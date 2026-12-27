@@ -110,17 +110,23 @@ internal object CortexNativeAgentEngine {
     internal fun engineError(error:JSONObject):String =
         classifyFailure(error.toString()).ifEmpty{listOfNotNull("Engine Error",error.optString("type").takeIf{Regex("[A-Za-z0-9_.-]{1,80}").matches(it)&&it!="unknown"},
             error.optInt("status").takeIf{it>0}?.let{"HTTP $it"}).joinToString(" · ")}
-    internal fun successfulTurn(exit:Int,terminal:Boolean,finalCode:Int?,step:Boolean,answer:String):Boolean =
-        exit==0&&answer.isNotBlank()&&((terminal&&finalCode==0)||(step&&finalCode==null))
     internal fun completedOpenCodeStep(reason:String):Boolean = my.aksara.nativeapp.feature.chat.EngineeringRoutePolicy.completedOpenCodeStep(reason)
     internal fun verifiedReply(answer:String):Boolean = answer.trim()=="AKSARA_OK"
+    private const val PROJECT_TURN_OUTPUT=16*1024*1024
+    /** Whole lines after [offset] as UTF-8, and where the next read starts. */
+    internal fun completeLines(file:File,offset:Long,limit:Int=4*1024*1024):Pair<List<String>,Long> = RandomAccessFile(file,"r").use{stream->
+        stream.seek(offset)
+        val bytes=ByteArray((stream.length()-offset).coerceIn(0,limit.toLong()).toInt()).also{stream.readFully(it)}
+        val end=bytes.indexOfLast{it==10.toByte()}+1
+        String(bytes,0,end,Charsets.UTF_8).split('\n').filter{it.isNotBlank()} to offset+end
+    }
     internal val projectWorkloads=listOf("runtime","git","gh","python","node","c","cpp","go","rust","java","cmake","ffmpeg","dpkg","network")
     internal fun projectResult(rows:List<String>,expectedSession:String):JSONObject? {
         val row=rows.lastOrNull()?.let{runCatching{JSONObject(it)}.getOrNull()}?:return null
         val session=safeSession(row.optString("session"))
         return row.takeIf{
             it.optString("type")=="result"&&session.isNotEmpty()&&
-                (expectedSession.isEmpty()||session==expectedSession)&&it.optString("answer").isNotBlank()
+                (expectedSession.isEmpty()||session==expectedSession)&&(it.optString("answer").isNotBlank()||it.optInt("tools")>0)
         }
     }
     internal fun projectTools(receipt:JSONObject):List<String> {
@@ -232,7 +238,7 @@ internal object CortexNativeAgentEngine {
         val err=File.createTempFile("cortex-native-",".err",context.cacheDir)
         var p:Process?=null
         var count=0;var terminal=false;var finalCode:Int?=null;var sid="";var answer="";var step=false;var diagnostic=""
-        var offset=0L
+        var offset=0L;var unshown=false
         val evidence=if(install)null else my.aksara.nativeapp.feature.chat.AutonomousOpenCodeProgress(
             openCodeJob=jobId,interactive=operation=="run",expectedSession=if(test)"" else session)
         val silentProgress:(String,String)->Unit={_,_->}
@@ -264,6 +270,7 @@ internal object CortexNativeAgentEngine {
                         if(row!=null)evidence.accept(row,silentProgress)
                         else if(line.trimStart().startsWith("{"))evidence.invalidate()
                     }
+                    if(evidence?.unshownApproval==true)unshown=true
                     val approvalRecord=row?.optString("subtype") in setOf("cortex_approval","cortex_approval_closed")
                     val e=parse(id,line.trim())
                     // Only a request admitted by the shared reader can reach the Code viewer.
@@ -273,7 +280,7 @@ internal object CortexNativeAgentEngine {
                             if(test||accepted==null||evidence?.failedEvidence()!=false||line!=rawLine||
                                 e.approval?.job!=accepted.job||e.approval?.nonce!=accepted.nonce||
                                 e.approval?.session!=accepted.session||e.approval?.agent!=accepted.agent){
-                                evidence?.invalidate();continue
+                                evidence?.invalidate();unshown=true;continue
                             }
                         }else if(e?.type!="approval_closed"||test||evidence?.failedEvidence()!=false){
                             evidence?.invalidate();continue
@@ -339,6 +346,8 @@ internal object CortexNativeAgentEngine {
                     resourcePressure=pressure
                 }
                 drain(false)
+                // The agent would wait for ever on a question that never reached the screen.
+                if(unshown)return@withContext CortexAgentResult(70,count,false,sid,answer,"Permission Request Could Not Be Shown")
                 if(!install&&count==0&&now-start>=30000&&!reportedWait){reportedWait=true;emit(CortexAgentEvent("waiting","Waiting for first engine event"))}
                 if(!install&&count==0&&now-start>=120000){
                     val tail=RandomAccessFile(err,"r").use{file->file.seek((file.length()-8192).coerceAtLeast(0));ByteArray((file.length()-file.filePointer).toInt()).also{file.readFully(it)}}
@@ -356,7 +365,7 @@ internal object CortexNativeAgentEngine {
             }
             val rc=running.exitValue()
             if(evidence?.complete()==true)answer=clean(evidence.finalText())
-            val complete=if(install)rc==0 else rc==0&&evidence?.complete()==true&&answer.isNotBlank()&&(!test||verifiedReply(answer))
+            val complete=if(install)rc==0 else rc==0&&evidence?.complete()==true&&(!test||verifiedReply(answer))
             if(!complete&&diagnostic.isEmpty()&&evidence?.failedEvidence()==true&&!evidence.settled())diagnostic="Execution Receipt Identity Unverified"
             if(!complete&&diagnostic.isEmpty())diagnostic=classifyFailure(answer)
             if(!complete&&diagnostic.isEmpty())diagnostic=when{rc==69->"Agent Executable Requires Repair";rc==75->"Agent Session Busy";rc==126||rc==127->"Native Runtime / Dependency Failure";test&&answer.isNotBlank()->"Verification Reply Did Not Match";!install&&answer.isBlank()->"No Assistant Response";install->"Installer Failed (exit $rc) · View Logs";else->"Engine Did Not Complete"}
@@ -569,29 +578,24 @@ internal object CortexNativeAgentEngine {
                 "skill-audit"->360000L
                 else->if(kind in setOf("engineering","workspace-diagnostics","workspace-symbols","debugger-source"))45000L else 30000L
             }
-            val outputLimit=if(kind=="project-turn")512*1024 else 128*1024
+            val outputLimit=if(kind=="project-turn")PROJECT_TURN_OUTPUT else 128*1024
             var offset=0L
             while(running.isAlive){
                 ensureActive()
                 if(out.length()>outputLimit||SystemClock.elapsedRealtime()-start>timeout)error("Inspection timed out or output limit reached.")
                 if(kind=="project-turn"&&out.length()>offset){
-                    RandomAccessFile(out,"r").use{stream->
-                        stream.seek(offset)
-                        while(stream.filePointer<stream.length()){
-                            val line=stream.readLine()?:break
-                            val next=stream.filePointer
-                            stream.seek(next-1)
-                            if(stream.read()!='\n'.code)break
-                            offset=next
-                            val event=runCatching{JSONObject(line)}.getOrNull()?:continue
-                            if(approvalJob!=null&&event.optString("job_id")==approvalJob){
-                                parse(id,event.toString())?.let{approval->
-                                    withContext(Dispatchers.Main){project?.approval?.invoke(approval)}
-                                }
-                            }
-                            if(event.has("count"))withContext(Dispatchers.Main){
-                                project?.progress?.invoke(event.getString("type"),event.getInt("count"))
-                            }
+                    val (lines,read)=completeLines(out,offset)
+                    offset=read
+                    for(line in lines){
+                        val event=runCatching{JSONObject(line)}.getOrNull()?:continue
+                        if(approvalJob!=null&&event.optString("job_id")==approvalJob){
+                            val approval=parse(id,event.toString())
+                            // Unseen, it would hold the task for ever.
+                            if(approval==null&&event.optString("subtype")=="cortex_approval")error("A permission request could not be shown.")
+                            if(approval!=null)withContext(Dispatchers.Main){project?.approval?.invoke(approval)}
+                        }
+                        if(event.has("count"))withContext(Dispatchers.Main){
+                            project?.progress?.invoke(event.getString("type"),event.getInt("count"))
                         }
                     }
                 }
@@ -609,7 +613,9 @@ internal object CortexNativeAgentEngine {
                 }
                 if(running.exitValue()!=0)return@withContext listOf("Project exit "+running.exitValue()+" · outcome unverified")+
                     listOfNotNull(content.lineSequence().mapNotNull{runCatching{JSONObject(it)}.getOrNull()?.optJSONObject("error")}.lastOrNull()?.let(::engineError))
-                return@withContext content.lineSequence().filter{it.isNotBlank()}.take(1024).toList()
+                val rows=content.lines().filter{it.isNotBlank()}
+                // A turn's result is its last line, however many progress lines came before it.
+                return@withContext if(kind=="project-turn")rows.takeLast(1024) else rows.take(1024)
             }
             if(running.exitValue()!=0&&kind=="skill-audit")listOf("Audit exit "+running.exitValue())+clean(content).lines().filter{it.isNotBlank()}.take(180)
             else if(running.exitValue()!=0)listOf("Inspector exit "+running.exitValue()+". Use official terminal for details.")

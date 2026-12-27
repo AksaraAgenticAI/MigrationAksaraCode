@@ -35,7 +35,7 @@ class AutonomousVideoTest{
         assertEquals(720,portrait.width);assertEquals(1280,portrait.height)
         val fullHdPortrait=AutonomousVideo.spec("buat video bandul 10 saat 9:16 1080p")
         assertEquals(1080,fullHdPortrait.width);assertEquals(1920,fullHdPortrait.height)
-        listOf("buat video promo aksara ai 301 saat","buat video promo aksara ai 120 fps","buat video neuron dengan muzik",
+        listOf("buat video promo aksara ai 301 saat","buat video promo aksara ai 120 fps",
             "buat video neuron potret square","buat video neuron 1:1","buat video neuron 4k","buat video neuron 1440p","buat video neuron 60 fps","buat video neuron 16:9 9:16").forEach{assertTrue(it,runCatching{AutonomousVideo.spec(it)}.isFailure)}
     }
     @Test fun deterministicPresetsAndData(){
@@ -74,6 +74,9 @@ class AutonomousVideoTest{
         assertTrue(AutonomousVideo.valid(s))
         assertEquals(1,AutonomousVideo.spec("buat video neuron 1 saat").seconds)
         assertEquals(30,AutonomousVideo.spec("buat video neuron 10 saat 720p 30 fps").fps)
+        // A subject is not a request for sound: the scene planner decides, not a word. A video asked for with music has its own engine.
+        assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.typed("video","buat video neuron dengan muzik").agent)
+        assertEquals(10,AutonomousVideo.spec("buat video diagram voice recognition 10 saat").seconds)
         assertFalse(AutonomousVideo.valid(s.copy(width=3840,height=2160)))
         assertFalse(AutonomousVideo.valid(s.copy(fps=60)))
         assertFalse(AutonomousVideo.valid(s.copy(width=1080,height=1080)))

@@ -73,8 +73,6 @@ internal object AutonomousVideo {
         requireSupportedProfile(text)
         val duration=durationWords.find(text)?.groupValues?.get(1)?.toInt()?:20
         require(duration in 1..300){appText("The local renderer makes 1 to 300 seconds.","Renderer tempatan menyokong 1 hingga 300 saat.")}
-        val audibleRequest=text.replace(Regex("""\b(?:tanpa|without|no)\s+(?:audio|muzik|music|suara|voice)\b""",RegexOption.IGNORE_CASE),"")
-        require(!Regex("""\b(?:audio|muzik|music|suara|voice|photorealistic|fotorealistik)\b""",RegexOption.IGNORE_CASE).containsMatchIn(audibleRequest)){appText("The local renderer makes silent animation. Ask for one video on its own to include sound or realistic footage.","Renderer tempatan menjana animasi senyap. Minta satu video sahaja untuk suara atau rakaman realistik.")}
         val scene=AutonomousScene.known(text)
         val hd=text.contains("1080p",true)||(scene?.style==AutonomousScene.Style.PROMO&&!text.contains("720p",true))
         val portrait=portraitWords.containsMatchIn(text)
@@ -330,6 +328,7 @@ class AutonomousMediaService:Service(){
         "autonomous.render"->"Linux · FFmpeg"
         "autonomous.verify"->appText("Checking the result","Mengesahkan artifak")
         "autonomous.opencode"->"Cortex"
+        "autonomous.approval"->appText("Waiting for your approval","Menunggu kelulusan anda")
         "autonomous.input"->appText("Preparing attachments","Menyediakan lampiran")
         "autonomous.agent.response"->appText("Cortex · response","Cortex · respons")
         "autonomous.agent.shell"->"Cortex · command"

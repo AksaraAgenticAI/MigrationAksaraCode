@@ -145,6 +145,26 @@ class AutonomousOpenCodeProgressTest {
         val untyped=AutonomousOpenCodeProgress(job);bind(untyped);receipt(untyped,"1");assertFalse(untyped.settled())
     }
 
+    @Test fun finishedToolWorkCountsWithoutAClosingSentenceAndSilenceDoesNot(){
+        fun turn(state:String?)=AutonomousOpenCodeProgress(job).also{p->
+            bind(p)
+            state?.let{p.accept(JSONObject().put("type","tool_use").put("sessionID","session-1").put("part",JSONObject().put("tool","write").put("callID","c1").put("state",JSONObject().put("status",it))),emit)}
+            p.accept(system("cortex_opencode_terminal").put("admission_id","admission-1").put("exit_code",0),emit)
+        }
+        assertTrue(turn("completed").complete())
+        for(state in listOf(null,"running","error"))assertFalse(turn(state).complete())
+    }
+
+    @Test fun aQuestionThatCannotBeShownIsReportedInsteadOfWaitedFor(){
+        val request=system("cortex_approval").put("nonce","b".repeat(32)).put("prompt_id","p1").put("description","d")
+        val hidden=AutonomousOpenCodeProgress(openCodeJob=job,interactive=true,expectedSession="session-1");bind(hidden)
+        hidden.accept(request.put("command","echo \u0085"),emit)
+        assertTrue(hidden.unshownApproval);assertNull(hidden.takeApproval())
+        val shown=AutonomousOpenCodeProgress(openCodeJob=job,interactive=true,expectedSession="session-1");bind(shown)
+        shown.accept(request.put("command","echo ok"),emit)
+        assertFalse(shown.unshownApproval);assertNotNull(shown.takeApproval())
+    }
+
     @Test fun aLongAnswerIsShortenedAndItsTaskStillCompletes(){
         val p=AutonomousOpenCodeProgress(job);bind(p)
         repeat(5){p.accept(JSONObject().put("type","text").put("sessionID","session-1").put("part",JSONObject().put("text","x".repeat(30_000))),emit)}

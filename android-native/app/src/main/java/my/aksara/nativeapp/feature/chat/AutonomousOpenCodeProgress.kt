@@ -19,6 +19,9 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
     internal fun takeApproval():EngineeringApproval?=pendingApproval.takeUnless{fatal}.also{pendingApproval=null}
     internal fun ownsSession(session:String)=identity?.ownsSession(session)==true
     internal fun failedEvidence():Boolean=fatal
+    /** The agent is paused on a question nobody will ever see. */
+    internal var unshownApproval=false
+        private set
     private var settled=false
     /** The engine itself reported how this exact task ended, well or badly. */
     internal fun settled():Boolean=settled
@@ -31,6 +34,8 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
     private var terminal=false
     private var fatal=false
     private val answer=StringBuilder()
+    /** A tool call the engine itself reported as completed: some models end their work without a closing sentence. */
+    private var worked=false
     internal fun finalText():String=answer.toString().trim()
     internal fun complete():Boolean=terminal&&!fatal&&pending.isEmpty()&&approvalNonce.isEmpty()
     fun drain(file:File,emit:(String,String)->Unit,final:Boolean=false){
@@ -59,12 +64,12 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
     }
     private fun approval(j:JSONObject,session:String,job:String,closing:Boolean){
         val nonce=j.opt("nonce") as? String
-        if(fatal||!interactive||terminal||identity?.accepts(session)!=true||j.opt("job_id")!=job||nonce==null||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;pendingApproval=null;return}
+        if(fatal||!interactive||terminal||identity?.accepts(session)!=true||j.opt("job_id")!=job||nonce==null||!Regex("[a-f0-9]{32}").matches(nonce)){fatal=true;pendingApproval=null;unshownApproval=unshownApproval||!closing;return}
         if(closing){
             if(approvalNonce!=nonce)fatal=true else {approvalNonce="";pendingApproval=null}
-        }else if(approvalNonce.isNotEmpty())fatal=true else{
+        }else if(approvalNonce.isNotEmpty()){fatal=true;unshownApproval=true} else{
             val parsed=EngineeringApproval.parse(j,"opencode",session)
-            if(parsed==null){fatal=true;return}
+            if(parsed==null){fatal=true;unshownApproval=true;return}
             approvalNonce=nonce
             pendingApproval=parsed
         }
@@ -80,7 +85,7 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
                 "cortex_opencode_terminal"->{
                     if(!terminal&&(!fatal||failure!=null)&&identity?.accepts(job,session,admission)==true&&j.opt("exit_code") is Int)settled=true
                     if(terminal||identity?.accepts(job,session,admission)!=true||
-                        !EngineeringRoutePolicy.completedExit(j.opt("exit_code"))||answer.isBlank())fatal=true
+                        !EngineeringRoutePolicy.completedExit(j.opt("exit_code"))||answer.isBlank()&&!worked)fatal=true
                     else terminal=true
                 }
                 "cortex_approval","cortex_approval_closed"->approval(j,session,requireNotNull(openCodeJob),j.optString("subtype")=="cortex_approval_closed")
@@ -99,6 +104,7 @@ internal class AutonomousOpenCodeProgress(private val openCodeJob:String?=null,p
                     "tool_use"->{
                         // Private API settlement is authoritative; tool names are not unique call IDs.
                         val state=part?.optJSONObject("state")?.optString("status")
+                        if(state=="completed")worked=true
                         emit("autonomous.agent.tool",when(state){"completed"->"returned";"error"->"unavailable";else->"running"})
                     }
                     else->emit("autonomous.agent.response","running")

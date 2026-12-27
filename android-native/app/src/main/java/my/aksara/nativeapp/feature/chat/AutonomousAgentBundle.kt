@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.linux.CortexPreviewRuntime
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
@@ -61,6 +62,9 @@ internal object AutonomousAgentBundle {
         }
         found
     }
+    /** What the file check found, and whether the file passed it. A damaged file is described, not thrown. */
+    internal fun finding(file:File):Pair<Boolean,String> = runCatchingCancellable{verify(file)}
+        .fold({true to it},{false to "check failed: "+(it.message?:"unreadable").take(160)})
     private fun verify(file:File):String {
         val ext=file.extension.lowercase()
         when {
@@ -89,7 +93,7 @@ internal object AutonomousAgentBundle {
             }
             ext=="pdf"->{require(file.inputStream().use{val b=ByteArray(5);it.read(b)==5&&String(b)=="%PDF-"});return "PDF signature"}
             ext=="json"||ext=="ipynb"->{
-                require(file.length()<=16*1024*1024)
+                if(file.length()>16*1024*1024)return "present; too large to parse here"
                 val p=JSONTokener(file.readText());val v=p.nextValue();require(v is JSONObject||v is JSONArray);require(p.nextClean()==0.toChar())
                 return "JSON parsed"
             }
@@ -143,6 +147,7 @@ internal object AutonomousAgentBundle {
         try{
             val records=JSONArray()
             var copiedTotal=0L
+            var passed=0;val soundFormats=mutableSetOf<String>()
             ZipOutputStream(output.outputStream().buffered()).use{z->
                 for(f in files){
                     currentCoroutineContext().ensureActive()
@@ -164,7 +169,9 @@ internal object AutonomousAgentBundle {
                         }
                         require(count==expected&&checkedSource(root,f).length()==expected&&source.lastModified()==modified){appText("A file changed while it was being copied.","Deliverable berubah semasa disalin.")}
                         if(f.extension.lowercase() !in mediaExtensions+imageExtensions+officeParts.keys&&holdsCredential(staged)){withhold(f,"contains a key or token");continue}
-                        val validation=verify(staged)
+                        // One damaged file is delivered under its own finding; it does not take the rest of the project with it.
+                        val (sound,validation)=finding(staged)
+                        if(sound){passed++;if(expected>0)soundFormats+=f.extension.lowercase()}
                         val md=MessageDigest.getInstance("SHA-256")
                         z.putNextEntry(ZipEntry("deliverables/"+relative))
                         var written=0L
@@ -178,9 +185,11 @@ internal object AutonomousAgentBundle {
                         records.put(JSONObject().put("path",relative).put("bytes",count).put("sha256",digest).put("validation",validation))
                     }finally{staged.delete()}
                 }
-                require(records.length()>0){"No deliverable can be imported."}
+                require(passed>0){"No deliverable can be imported."}
+                val unusable=requiredFormats(objective)-soundFormats
+                require(unusable.isEmpty()){"Requested deliverables could not be opened: "+unusable.joinToString(", ")}
                 z.putNextEntry(ZipEntry("manifest.json"))
-                z.write(JSONObject().put("projectId",id).put("state","imported").put("agentReview","not_requested").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).put("withheld",withheld).toString(2).toByteArray())
+                z.write(JSONObject().put("projectId",id).put("state","imported").put("agentReview","not_requested").put("note","File checks do not independently establish correctness or test claims. Review agent README/logs.").put("files",records).put("failedChecks",records.length()-passed).put("withheld",withheld).toString(2).toByteArray())
                 z.closeEntry()
             }
             ZipFile(output).use{z->require(z.size()==records.length()+1&&z.getEntry("manifest.json")!=null)}

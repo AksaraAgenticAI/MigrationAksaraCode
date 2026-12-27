@@ -362,7 +362,7 @@ internal object AutonomousWorkspace {
         when{
             state=="partial"->appText("Partly finished project: ","Projek separa siap: ")+id
             state=="complete"->appText("Project: ","Projek: ")+id+" · "+(steps?.length()?:0)+appText(" steps completed."," langkah lengkap secara struktur.")
-            state=="imported"->appText("Agent project: ","Projek agent: ")+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported"+((j.optJSONArray("withheld")?.length()?:0).takeIf{it>0}?.let{", $it left out (listed in the manifest)"}.orEmpty())+". Check the README, test results and manifest."
+            state=="imported"->appText("Agent project: ","Projek agent: ")+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported"+((j.optJSONArray("withheld")?.length()?:0).takeIf{it>0}?.let{", $it left out (listed in the manifest)"}.orEmpty())+(j.optInt("failedChecks").takeIf{it>0}?.let{", $it did not pass the file check (listed in the manifest)"}.orEmpty())+". Check the README, test results and manifest."
             else->appText("Check the project's manifest.","Semak manifest projek.")
         }
     }.getOrDefault(appText("The bundle is ready; check its manifest before treating the project as finished.","Bundle tersedia; semak manifest sebelum menganggap projek lengkap."))

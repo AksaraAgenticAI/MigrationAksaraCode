@@ -236,10 +236,10 @@ def run(args):
         # Subscribe first; a turn is attributable only after its exact inbox delivery event.
         admitted=True
         api.call('POST',base+'/prompt',{'id':mid,'text':args.prompt,'delivery':'steer'})
-        delivered=False;requests=[];seen=set();active=None;answered=False;declined=False;calls={};problem=None
+        delivered=False;requests=[];seen=set();active=None;answered=False;worked=False;declined=False;calls={};problem=None;missed=0
         # An attended task lasts until it settles, its owner stops it or its reader is gone.
         unattended=finite or os.environ.get('AKSARA_NATIVE_TEST')=='1'
-        deadline=time.monotonic()+1800 if unattended else float('inf')
+        deadline=time.monotonic()+(6600 if finite else 1800) if unattended else float('inf')
         def ask(req):
             # The event and the poll both report a request, also while it is being decided or already was.
             if req.get('id') not in seen:seen.add(req.get('id'));requests.append(req)
@@ -269,6 +269,7 @@ def run(args):
                     if isinstance(data.get('name'),str) and data['name']:call['tool']=data['name'][:100]
                     if isinstance(data.get('input'),dict):call['input']=data['input']
                     emit('tool_use',sessionID=sid,part={'tool':call['tool'],'callID':str(data.get('id'))[:160],'state':tool_state(kind,call,data)})
+                    worked=worked or kind=='session.tool.success'
                     if kind in ('session.tool.success','session.tool.failed'):calls.pop(str(data.get('id'))[:160],None)
                 if delivered and kind=='session.step.failed':
                     problem=data.get('error')
@@ -280,15 +281,20 @@ def run(args):
                     if declined and not success:emit('error',sessionID=sid,error={'type':'permission.declined'})
                     elif kind=='session.execution.failed':emit('error',sessionID=sid,error=provider_error(data.get('error') or problem))
                     emit('system',subtype='cortex_opencode_terminal',job_id=job,sessionID=sid,admission_id=mid,exit_code=0 if success else 1)
-                    # 1: the engine itself reported how it ended. 70: no usable outcome.
-                    return 1 if not success else 0 if answered else 70
+                    # 1: the engine itself reported how it ended. 70: it did nothing and said nothing.
+                    # A model may finish its tool calls without a closing sentence; that work is done.
+                    return 1 if not success else 0 if answered or worked else 70
             if not delivered:continue
             # Poll authoritative root requests as a second path for missed ephemeral notifications.
             if time.monotonic()>=next_poll:
                 next_poll=time.monotonic()+1
                 if client_gone(watch):raise BridgeError('Client disconnected')
-                for req in api.call('GET',base+'/permission')['data']:
-                    ask(req)
+                # A phone under load can miss one read; this one only looks, so the next second asks again.
+                try:waiting=api.call('GET',base+'/permission')['data'];missed=0
+                except (OSError,http.client.HTTPException):
+                    missed+=1;waiting=[]
+                    if missed>=5:raise
+                for req in waiting:ask(req)
             if active is None and requests:
                 if unattended:
                     emit('system',subtype='cortex_opencode_permission_required',job_id=job,sessionID=sid,admission_id=mid)

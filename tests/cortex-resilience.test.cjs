@@ -58,6 +58,27 @@ test('verified cache is accepted without network; invalid bytes cannot be publis
   assert.equal(fs.existsSync(archive),false);
 });
 
+test('a full-size but damaged partial download is replaced, an interrupted one is resumed', t => {
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  const archive=path.join(tmp,'archive');
+  const hash=require('node:crypto').createHash('sha256').update('payload').digest('hex');
+  // As curl answers -C -: 416 with exit 22 once every byte is there, else the missing rest.
+  fs.writeFileSync(path.join(tmp,'curl'),`#!/bin/bash
+part="\${@: -1}"; have=0; [ ! -f "$part" ] || have=$(wc -c < "$part")
+if [ "$have" -ge 7 ]; then printf 416; exit 22; fi
+printf payload | tail -c +$((have+1)) >> "$part"; printf 200
+`,{mode:0o755});
+  fs.writeFileSync(path.join(tmp,'sleep'),'#!/bin/bash\nexit 0\n',{mode:0o755});
+  for(const partial of ['corrupt','payl']){
+    fs.writeFileSync(archive+'.part',partial);
+    const r=run('cortex_download_verified https://invalid.invalid "$1" "$2"',[hash,archive],{PATH:tmp+':'+process.env.PATH});
+    assert.equal(r.status,0,r.stderr);
+    assert.equal(fs.readFileSync(archive,'utf8'),'payload');
+    fs.unlinkSync(archive);
+  }
+});
+
 test('OpenCode is installed without manual setup, never verified by an old receipt', t => {
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-test-'));
   t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
