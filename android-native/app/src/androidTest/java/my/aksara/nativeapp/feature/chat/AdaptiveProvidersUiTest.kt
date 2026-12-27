@@ -92,6 +92,19 @@ class AdaptiveProvidersUiTest {
         }
     }
 
+    /** What is left of ILMU AI, from a fixture: a name, a share, a bar and when it starts again. No ringgit. */
+    @Test fun usageShowsWhatIsLeftInEveryTheme() {
+        val usage = IlmuUsage(IlmuUsage.Share(82, 59_000), IlmuUsage.Share(9, 345_000), 0, paid = false)
+        scene("default") { Column(Modifier.fillMaxWidth().testTag("usage")) { IlmuUsageBars(IlmuConnection("ready", usage)) } }
+        for (look in listOf("light", "dark", "default")) {
+            compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
+            for (text in listOf("ILMU credit used up, Claw Free answers", "Today", "82% left", "Resets in 17 hr", "This Month", "9% left", "Resets in 4 days", "Claw Free", "Used up"))
+                compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+            compose.onAllNodesWithText("RM", substring = true, useUnmergedTree = true).assertCountEquals(0)
+            keep("usage-$look", compose.onRoot().captureToImage().asAndroidBitmap())
+        }
+    }
+
     /** The real selector panel over the wallpaper, page by page, in each theme. */
     @Test fun everyAdaptivePageFitsAndReturns() {
         scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
@@ -112,10 +125,12 @@ class AdaptiveProvidersUiTest {
             assertEquals("Owner order", tops.sorted(), tops)
             keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
             for (retired in listOf("Alibaba", "ChatGPT", "Adaptive", "BYOK", "Incoming")) compose.onAllNodesWithText(retired).assertCountEquals(0)
-            for ((row, page, expected) in listOf(Triple("ILMU AI", "ILMU AI", "Check"), Triple("Aksara", "Aksara Free Fallback", "Nara Router"),
+            for ((row, page, expected) in listOf(Triple("ILMU AI", "ILMU AI", "ILMU AI"), Triple("Aksara", "Aksara Free Fallback", "Nara Router"),
                 Triple("Askesis", "Askesis Dreaming Memory", "E5-Small Retrieval"), Triple("Thinking Mode", "Thinking Mode", "Thinking Mode"))) {
                 compose.onNodeWithText(row).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected).assertExists()
+                // The page looks by itself; the header holds the only control, and only on this page.
+                compose.onAllNodesWithContentDescription("Refresh").assertCountEquals(if (page == "ILMU AI") 1 else 0)
                 keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())
                 if (page == "Aksara Free Fallback") {
                     // The owner's own keys are one step behind Free Fallback, and Back returns there.

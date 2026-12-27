@@ -31,7 +31,11 @@ import my.aksara.nativeapp.core.network.ChatApi
         catch(_:Exception){check.connection=IlmuConnection.UNREACHABLE}
         finally{check.checking=false}
     }
-    val connection=check.connection
+    IlmuUsageBars(check.connection)
+}
+
+/** [connection] is null until the first answer. */
+@Composable internal fun IlmuUsageBars(connection:IlmuConnection?){
     AksaraSettingsCluster(readable=true){
         Column(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
             val notice=if(connection==null)uiLabel("Checking","Menyemak") else connection.notice()
