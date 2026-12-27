@@ -83,14 +83,23 @@ class MemoryPeopleTest {
         assertTrue(NativeMemoryIntegrity.voiceNotes(notes,LearningSnapshot()).let{it.contains("$age tahun")&&!it.contains("1995")})
     }
 
+    private fun row(text:String,role:String="user")=my.aksara.nativeapp.core.storage.Message(id=text,role=role,text=text)
     @Test fun aFollowUpIsAboutThePersonJustAskedAbout(){
-        val notes="[Pengetahuan pengguna] Individu Jenna => Kakak; umur 25 tahun; tinggal di Ipoh"
-        fun row(text:String,role:String="user")=my.aksara.nativeapp.core.storage.Message(id=text,role=role,text=text)
-        fun sent(q:String,vararg before:String)=ContextPolicy.selectMemory(notes,q,earlier=MemoryPeople.asked(before.flatMap{listOf(row(it),row("Jenna tinggal di Ipoh.","assistant"))})).contains("Jenna")
-        assertTrue(sent("umur dia berapa?","siapa Jenna?"));assertTrue(sent("how old is she?","tell me about my sister"))
-        assertTrue(sent("dia tinggal mana?","siapa Jenna?","umur dia berapa?"));assertTrue(sent("kakakku umur berapa"))
-        assertFalse("someone else",sent("umur dia berapa?","siapa Perdana Menteri Malaysia?"))
-        assertFalse("no longer about them",sent("dia tinggal mana?","siapa Jenna?","siapa Perdana Menteri Malaysia?"))
-        assertFalse("not a follow-up",sent("cuaca hari ini?","siapa Jenna?"));assertFalse(sent("umur dia berapa?"))
+        val notes="[Pengetahuan pengguna] Individu Jenna => Kakak; umur 25 tahun; tinggal di Ipoh\n[Pengetahuan pengguna] Individu Badrul => Kawan; umur 30 tahun; tinggal di Klang"
+        fun sent(q:String,vararg before:String)=ContextPolicy.selectMemory(notes,q,earlier=MemoryPeople.asked(before.flatMap{listOf(row(it),row("Jenna tinggal di Ipoh.","assistant"))}))
+            .let{m->listOf("Jenna","Badrul").filter{it in m}}
+        for(q in listOf("umur dia berapa?","how old is she?","dia tinggal mana?","dan dia suka apa?","tell me more about her"))assertEquals(q,listOf("Jenna"),sent(q,"siapa Jenna?"))
+        assertEquals(listOf("Jenna"),sent("dia tinggal mana?","siapa Jenna?","umur dia berapa?"));assertEquals(listOf("Jenna"),sent("kakakku umur berapa"))
+        assertEquals("the one named now",listOf("Badrul"),sent("Berapa umur Badrul dan dia tinggal mana?","Ceritakan tentang Jenna"))
+        for(q in listOf("Berapa umur Zaki dan dia tinggal mana?","berapa umur zaki dan dia tinggal mana?","Presiden baru tu, dia kata apa?","cuaca hari ini?","cerita pasal watak novel yang dia cipta"))
+            assertEquals(q,emptyList<String>(),sent(q,"siapa Jenna?"))
+        assertEquals("either could be meant",emptyList<String>(),sent("umur dia berapa?","Jenna kenal Badrul?"))
+        assertEquals("someone else",emptyList<String>(),sent("umur dia berapa?","siapa Jenna?","siapa Perdana Menteri Malaysia?"))
+        assertEquals(emptyList<String>(),sent("umur dia berapa?"))
+    }
+    @Test fun aQuestionThatStayedOnThePhoneIsNotUsedForTheCloud(){
+        val history=listOf(row("siapa Jenna?"),row("Kakak kau.","assistant"),row("/local siapa Badrul?"),row("Kawan kau.","assistant"))
+        assertEquals(emptyList<String>(),MemoryPeople.asked(history))
+        assertEquals(2,MemoryPeople.asked(history,onDevice=true).size)
     }
 }

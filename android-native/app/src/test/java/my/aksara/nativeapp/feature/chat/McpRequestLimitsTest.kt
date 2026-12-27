@@ -20,7 +20,7 @@ class McpRequestLimitsTest {
     @Test fun aRefusalCoversTheConnectorItNamesAndNoOther(){
         for(q in listOf("Guna GitHub, jangan guna Notion","Guna GitHub, jangan sentuh Notion","semak GitHub tapi jangan guna Notion","jangan guna Notion, GitHub boleh",
             "Check GitHub without using Notion","Don't use Notion. Use GitHub instead.","jangan baca data dari Notion; semak GitHub","semak isu tanpa Notion","aku tak nak kau guna Notion",
-            "Notion jangan guna, GitHub je","tak payah guna Notion untuk semak GitHub","jangan guna connector Notion","don’t call Notion, read GitHub"))
+            "Notion jangan guna, GitHub je","tak payah guna Notion untuk semak GitHub","jangan guna connector Notion","don’t call Notion, read GitHub","jangan langsung guna Notion","jangan guna langsung Notion, semak GitHub","jangan sekali-kali buka data peribadi dalam Notion"))
             assertEquals(q,every-"notion",allowed(q))
         for(q in listOf("jangan guna Notion atau Sentry","jangan guna Notion, Sentry","never use Notion and Sentry","jangan guna Notion/Sentry"))assertEquals(q,setOf("github","netlify"),allowed(q))
         for(q in listOf("guna GitHub, jangan guna connector lain","use GitHub, don't use other connectors","jangan guna connector selain GitHub"))assertEquals(q,setOf("github"),allowed(q))
@@ -41,11 +41,12 @@ class McpRequestLimitsTest {
 
     @Test fun anyVerbMayLeadToAProposedChange(){
         for(q in listOf("Baiki repo demo/example","Refactor repo demo/example","Kemaskan repo demo/example","Optimumkan modul auth dalam repo demo/example","Migrate repo demo/example to Kotlin",
-            "Semak repo demo/example dan refactor modul auth","Boleh refactor repo demo/example?"))assertTrue(q,writes(q))
+            "Semak repo demo/example dan refactor modul auth","Boleh refactor repo demo/example?","Semak repo demo/example, kemudian baiki ujian","Repo demo/example: refactor modul auth"))assertTrue(q,writes(q))
     }
     @Test fun aRequestToLookStaysReadOnly(){
         for(q in listOf("Semak repo demo/example","Tolong semak repo demo/example, jangan ubah apa-apa","Apa status repo demo/example?","Boleh semak repo demo/example?","Semak dan ringkaskan repo demo/example",
-            "Refactor repo demo/example tanpa ubah","Refactor repo demo/example without making changes","Baiki repo demo/example, jangan push","Baiki repo demo/example, jangan buat perubahan lagi"))assertFalse(q,writes(q))
+            "Refactor repo demo/example tanpa ubah","Refactor repo demo/example without making changes","Baiki repo demo/example, jangan push","Baiki repo demo/example, jangan buat perubahan lagi","Audit repo demo/example, read-only.","Audit repo demo/example, fokus pada regex.","Refactor repo demo/example, read-only",
+            "Repo demo/example: audit kod, fokus pada regex","Guna GitHub untuk semak repo demo/example, baca sahaja","Audit repo demo/example, read-only, kemudian baiki","Refactor repo demo/example, jangan sentuh apa-apa","Refactor repo demo/example, jangan ubah kod atau README.md"))assertFalse(q,writes(q))
         assertFalse("a change needs the repository",McpChatTools.githubToolEligible("Refactor kod",null,"push_files",false))
         assertFalse("nothing is inherited",McpChatTools.githubToolEligible("Refactor repo demo/example",scope,"push_files",true))
     }
@@ -54,7 +55,21 @@ class McpRequestLimitsTest {
         assertTrue(writes(q));assertFalse(writes(q,args(path="README.md")));assertFalse(writes(q,args(path="docs/a.md")))
         val branch="Jangan push ke main, refactor repo demo/example di branch baru"
         assertTrue(writes(branch));assertFalse(writes(branch,args("main")))
-        assertFalse(McpChatTools.discoveredGithubActionAllowed(q,scope,"new_operation",args(),false))
+        for(verb in listOf("sentuh","usik","kacau","libatkan","ubah fail","tukar isi")){
+            val said="Refactor repo demo/example, jangan $verb README.md"
+            assertTrue(said,writes(said));assertFalse(said,writes(said,args(path="README.md")))
+            for(key in listOf("path","new_path","ref","head"))assertFalse(said+key,McpChatTools.githubActionAllowed(said,scope,"create_branch",args().put(key,"README.md"),false))
+            assertFalse("an unknown operation could reach it",McpChatTools.discoveredGithubEligible(said,scope,"new_operation",false))
+        }
+        val pull=JSONObject().put("owner","demo").put("repo","example").put("head","kerja/satu").put("base","main").put("body","lihat README.md")
+        assertTrue("opening a pull request changes nothing on main",McpChatTools.githubActionAllowed("Jangan push ke main, buka PR repo demo/example",scope,"create_pull_request",pull,false))
+        assertFalse(McpChatTools.githubToolEligible("Merge PR 5 repo demo/example, jangan sentuh main",scope,"merge_pull_request",false))
+    }
+    @Test fun anUnknownOperationNeedsARequestForAChange(){
+        for(q in listOf("Audit repo demo/example","Audit repo demo/example, read-only.","Semak GitHub","Guna GitHub untuk semak akaun","Refactor repo demo/example, jangan merge")){
+            assertFalse(q,McpChatTools.discoveredGithubEligible(q,scope,"dispatch_workflow",false));assertFalse(q,McpChatTools.discoveredGithubActionAllowed(q,scope,"dispatch_workflow",args(),false))}
+        assertTrue(McpChatTools.discoveredGithubEligible("Audit repo demo/example",scope,"list_code_alerts",false))
+        assertTrue(McpChatTools.discoveredGithubEligible("Jalankan workflow repo demo/example",scope,"dispatch_workflow",false))
     }
     @Test fun mergingAndDeletingAreNamedByTheOwner(){
         for((q,tool) in listOf("Refactor repo demo/example" to "merge_pull_request","Refactor repo demo/example" to "delete_file","Refactor repo demo/example" to "issue_write",

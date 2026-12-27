@@ -2,9 +2,11 @@ package my.aksara.nativeapp.feature.chat
 
 import java.util.Locale
 import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** What the owner ruled out in their own words, read with its object: "guna GitHub, jangan guna Notion" is about Notion.
+ * Where a refusal is unclear it counts: whatever connector, branch or file it mentions stays out of the request.
  * This only narrows what the model may propose. Which connector or change fits a request is the model's choice, and every
  * change is still approved by hand with its exact arguments. */
 internal object McpRequestLimits {
@@ -14,41 +16,52 @@ internal object McpRequestLimits {
     }
     /** Changes not to be made: all of them, merging, deleting, or those to one named branch or file. */
     data class Changes(val all:Boolean=false,val merge:Boolean=false,val delete:Boolean=false,val targets:Set<String> = emptySet()){
-        val none get()=!all&&!merge&&!delete
+        /** Nothing was ruled out: only then may an operation run whose effect is not known here. */
+        val none get()=!all&&!merge&&!delete&&targets.isEmpty()
+        val protectsMain get()=targets.any{it in branches}
         fun allows(args:JSONObject):Boolean {
-            if(targets.isEmpty())return true
-            val files=args.optJSONArray("files")
-            val touched=listOf(args.optString("branch").lowercase(Locale.ROOT).removePrefix("refs/heads/"),args.optString("path").lowercase(Locale.ROOT))+
-                (0 until (files?.length()?:0)).map{files?.optJSONObject(it)?.optString("path").orEmpty().lowercase(Locale.ROOT)}
-            return touched.none{it.isNotEmpty()&&targets.any{t->it==t||it.endsWith("/$t")||it.startsWith(t.trimEnd('/')+"/")}}
+            fun touches(value:Any?,key:String):Boolean = when(value){
+                is JSONObject->value.keys().asSequence().any{touches(value.opt(it),it)}
+                is JSONArray->(0 until value.length()).any{touches(value.opt(it),key)}
+                // Free text may mention a file, and the base of a pull request is not changed by opening one.
+                is String->key !in prose&&value.trim().lowercase(Locale.ROOT).removePrefix("refs/heads/").removePrefix("./").let{v->
+                    targets.any{t->v==t||v.endsWith("/$t")||v.startsWith(t.trimEnd('/')+"/")}}
+                else->false
+            }
+            return targets.isEmpty()||!touches(args,"")
         }
     }
 
+    private val prose=setOf("content","message","title","body","description","commit_title","commit_message","base")
     private fun words(text:String)=text.split(' ').toSet()
     private val names=McpConnectorCatalog.entries.associate{it.name.lowercase(Locale.ROOT) to it.id}
     private val quoted=Regex("""["“«]([^"”»]{0,400})["”»]|`([^`]{0,400})`""")
     private val token=Regex("""[^\s,;!?:()]+|[,;!?:()\n]""")
     private val stops=words(", ; ! ? : ( ) . \n")
     private val joins=words("dan atau or and mahupun serta")
-    private val turns=words("tapi tetapi but sebaliknya instead untuk to for lepas kemudian then lalu sebelum before")
-    private val fillers=words("kau awak tolong please any making lagi sesekali pernah pun ever")
+    private val turns=words("tapi tetapi but sebaliknya instead untuk to for lepas kemudian then lalu sebelum before when bila semasa while")
+    private val fillers=words("kau awak tolong please any making lagi sesekali pernah pun ever langsung terus directly just even")
     private val uses=words("guna gunakan pakai use using call calling panggil akses access accessing cari search searching read reading baca semak check checking "+
         "sentuh touch touching connect sambung hantar send sending")
-    private val links=words("di dalam dari daripada kat dekat ke to from in on via melalui my the any data apa-apa anything kandungan content akaun account server yang")
+    private val harmless=words("lupa lupakan risau bimbang mind forget worry")
     private val connectorWords=words("connector connectors penyambung mcp")
     private val toolWords=words("tool tools")
     private val others=words("lain other others selain besides except")
     private val merges=words("merge merging gabung gabungkan")
     private val deletes=words("delete deleting padam padamkan buang remove removing hapus")
     private val changes=words("ubah edit editing change changing changes modify modifying write writing tulis push pushing create creating cipta update updating kemas perubahan")
-    private val makes=words("buat make open buka")
+    private val touches=words("sentuh touch touching usik kacau tukar ganti alter altering replace rename")
+    private val makes=words("buat make making open buka")
     private val made=words("perubahan change changes commit commits pr branch cawangan pull apa-apa anything")
     private val places=words("di dalam ke to on in into fail file branch cawangan the any kini")
+    private val reading=words("sahaja saja je only")
     private val branches=words("main master production release")
     private val file=Regex("""[^\s]*(?:/[^\s]*|\.[a-z0-9]{1,8})""")
     private val reads=words("semak cek check inspect audit baca read senaraikan list cari search find review status tunjuk tunjukkan show ringkaskan summarize summarise "+
         "terangkan explain bandingkan compare lihat tengok view apa apakah siapa berapa bila mana kenapa mengapa bagaimana macam what who when where why how which is are adakah")
-    private val asks=words("tolong please aku nak kau cuba boleh can could you just")
+    private val asks=words("tolong please aku nak kau cuba boleh can could you just terus selepas tu itu pastu guna gunakan pakai use using github untuk to dalam di in on repo repository repositori projek project")
+    /** Starts a change in a request that began by looking. Without one of these such a request stays read-only. */
+    private val works=changes+deletes+merges+touches+makes+words("baiki fix betulkan perbaiki refactor kemaskan optimumkan optimize optimise migrate patch apply commit tambah add rerun restart jalankan implement upgrade revert balas reply tutup close")
 
     /** A quotation is what someone wrote, not an order; one quoted name or file still counts. */
     private fun read(text:String):List<String> = token.findAll(quoted.replace(text.replace('’','\'')){m->
@@ -77,8 +90,12 @@ internal object McpRequestLimits {
             val before=t.subList(0,i).lastOrNull{it !in setOf("tu","itu","pula","pun")}
             i+=no
             while(t.getOrNull(i) in fillers)i++
-            val used=t.getOrNull(i) in uses
+            val verb=t.getOrNull(i)
+            // "jangan ubah GitHub" is about changes, "jangan lupa semak GitHub" about nothing.
+            if(verb in works&&verb !in touches||verb in harmless)continue
+            val used=verb in uses||verb in touches
             if(used)i++
+            while(t.getOrNull(i) in fillers)i++
             if(ends(t.getOrNull(i))){
                 // "Notion jangan guna" names it first; "jangan guna" alone rules out every connector.
                 val name=names[before]
@@ -88,17 +105,12 @@ internal object McpRequestLimits {
             var other=false;var group=false;var found=false
             while(i<t.size){
                 val word=t[i];val next=t.getOrNull(i+1)
-                when {
-                    word in names->{if(other)named+=names.getValue(word) else ids+=names.getValue(word);found=true}
-                    word in others->other=true
-                    word in connectorWords->group=true
-                    word in toolWords&&(ends(next)||next in others||next in joins||next in names)->group=true
-                    word in links->Unit
-                    // A list goes on only with another connector: "jangan guna Notion, GitHub boleh" is about Notion.
-                    found&&word==","&&next in names&&(t.getOrNull(i+2).let{ends(it)||it in joins})->Unit
-                    found&&word in joins&&next in names->Unit
-                    else->break
-                }
+                // A list goes on only with another connector: "jangan guna Notion, GitHub boleh" is about Notion.
+                if(word==","){if(!(found&&next in names&&t.getOrNull(i+2).let{ends(it)||it in joins}))break}
+                else if(ends(word)||word in joins&&next in uses+works||negation(t,i)>0)break
+                else if(word in names){if(other)named+=names.getValue(word) else ids+=names.getValue(word);found=true}
+                else if(word in others)other=true
+                else if(word in connectorWords||word in toolWords&&(ends(next)||next in others||next in joins||next in names))group=true
                 i++
             }
             if(group&&other)rest=true else if(group&&!found)all=true
@@ -114,25 +126,34 @@ internal object McpRequestLimits {
             if(no==0){i++;continue}
             i+=no
             while(t.getOrNull(i) in fillers)i++
+            // Whatever the verb, the branches and files of this part are out of bounds.
+            var at=i
+            while(at<t.size&&t[at] !in stops-","&&t[at] !in turns&&negation(t,at)==0&&!(t[at] in joins+","&&t.getOrNull(at+1).let{it in uses||it in works&&it !in changes+deletes+merges})){
+                val word=t[at];if((word in branches||file.matches(word))&&word!=repository.lowercase(Locale.ROOT))targets+=word
+                at++
+            }
             // "jangan ubah, padam atau merge" rules out each of them.
             while(i<t.size){
                 val word=t[i]
                 when {
                     word in merges->{merge=true;i++}
-                    word in makes->{i++;while(t.getOrNull(i) in links)i++;if(t.getOrNull(i) in made||t.getOrNull(i-1) in made)all=true}
-                    word in deletes||word in changes->{
+                    word in makes->{i++;while(t.getOrNull(i) in places)i++;if(t.getOrNull(i) in made||t.getOrNull(i-1) in made)all=true}
+                    word in deletes||word in changes||word in touches->{
                         i++
-                        while(t.getOrNull(i) in places)i++
+                        // "jangan tukar isi README.md" is about that file; "jangan ubah kod atau README.md" about more.
+                        var to=i
+                        while(to<t.size&&t[to] !in stops&&t[to] !in turns&&t[to] !in joins&&t[to] !in targets)to++
+                        if(t.getOrNull(to) in targets)i=to
                         var one=false
                         while(t.getOrNull(i)?.let{it in branches||it!=repository.lowercase(Locale.ROOT)&&file.matches(it)}==true){
-                            targets+=t[i];one=true;i++
+                            one=true;i++
                             if((t.getOrNull(i)==","||t.getOrNull(i) in joins)&&t.getOrNull(i+1)?.let{it in branches||file.matches(it)}==true)i++
                         }
                         if(!one)if(word in deletes)delete=true else all=true
                     }
                     else->break
                 }
-                if((t.getOrNull(i)==","||t.getOrNull(i) in joins)&&t.getOrNull(i+1).let{it in merges||it in deletes||it in changes})i++ else break
+                if((t.getOrNull(i)==","||t.getOrNull(i) in joins)&&t.getOrNull(i+1).let{it in merges||it in deletes||it in changes||it in touches})i++ else break
             }
         }
         return Changes(all,merge,delete,targets)
@@ -141,9 +162,15 @@ internal object McpRequestLimits {
     private fun parts(question:String):List<List<String>> {
         val out=mutableListOf(mutableListOf<String>())
         for(word in read(question))if(word in stops||word in joins||word in setOf("lepas","kemudian","then","lalu"))out+=mutableListOf<String>() else out.last()+=word
-        return out.map{part->part.dropWhile{it in asks}}.filter{it.isNotEmpty()}
+        return out.map{part->part.dropWhile{it in asks||file.matches(it)}}.filter{it.isNotEmpty()}
     }
-    /** Every part asks to look at something. Any other request may lead to a change, whatever verb it uses. */
-    fun readOnly(question:String):Boolean=parts(question).let{all->all.isNotEmpty()&&all.all{it.first() in reads||negation(it,0)>0}}
-    fun opensWithRead(question:String):Boolean=parts(question).firstOrNull()?.first() in reads
+    /** "read-only", "baca sahaja": said as a part of its own or at the end of one. */
+    private fun marked(part:List<String>):Boolean = part.last() in setOf("read-only","readonly")||
+        part.size>=2&&part.last()=="only"&&part[part.size-2] in reads||part.size==2&&part[0] in reads&&part[1] in reading
+    /** The request says so, or it starts by looking and no later part starts a change. A request that starts with anything
+     * else may lead to a change, whatever verb it uses. */
+    fun readOnly(question:String):Boolean {
+        val all=parts(question)
+        return all.any(::marked)||all.firstOrNull{negation(it,0)==0}.let{it==null||it.first() in reads}&&all.none{it.first() in works}
+    }
 }

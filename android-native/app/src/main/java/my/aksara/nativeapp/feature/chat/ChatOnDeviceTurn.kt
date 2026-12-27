@@ -23,7 +23,7 @@ internal class ChatOnDeviceTurn(private val host: ChatTurnHost) {
         val previous=turn.previous
         val pending=stream.text
         var notes=ContextPolicy.selectMemory(savedContext.memoryNotes, localQuestion,
-            savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable,localOnly=true,earlier=MemoryPeople.asked(previous))
+            savedContext.learning, enabled = savedContext.memoryEnabled && contextReadable,localOnly=true,earlier=MemoryPeople.asked(previous,onDevice=true))
         var localHistory = previous
         if (savedContext.memoryEnabled && contextReadable && host.storageReadable &&
             ContextPolicy.canRankHistory(localQuestion, mutable.value.archive.size, savedContext.memoryNotes) &&
@@ -37,7 +37,7 @@ internal class ChatOnDeviceTurn(private val host: ChatTurnHost) {
                     localHistory = retrieval.history
                     notes=ContextPolicy.selectMemory(savedContext.memoryNotes,localQuestion,savedContext.learning,
                         enabled=savedContext.memoryEnabled&&contextReadable,
-                        semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct(),localOnly=true,earlier=MemoryPeople.asked(previous))
+                        semanticFactTopics=(retrieval.memoryTopics+ContextPolicy.semanticFactTopics(savedContext.memoryNotes,retrieval.semanticMatches,savedContext.learning.factStamps)).distinct(),localOnly=true,earlier=MemoryPeople.asked(previous,onDevice=true))
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { derivedContext.resetEngine() }

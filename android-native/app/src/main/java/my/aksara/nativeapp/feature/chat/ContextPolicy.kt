@@ -247,8 +247,8 @@ object ContextPolicy {
         val localFactHints=HashMap<String,Int>().apply{semanticFactTopics.forEach{putIfAbsent(NativeMemoryIntegrity.topicKey(it),size)}}
         fun fit(line:String)=NativeMemoryIntegrity.revisionTopic(line)?.let{localFactHints[NativeMemoryIntegrity.topicKey(it)]}?:Int.MAX_VALUE
         // Someone the owner knows is sent only with a question about that person, whatever else it shares with it.
-        val asked=MemoryPeople.followed(question,earlier)
-        val facts=lines.filter{it.startsWith(factMarker)&&MemoryPeople.of(it)?.let{person->asked.any{MemoryPeople.isAbout(person,it)}}!=false}
+        val meant=MemoryPeople.meant(lines.mapNotNull{line->line.takeIf{it.startsWith(factMarker)}?.let(MemoryPeople::of)},question,earlier)
+        val facts=lines.filter{it.startsWith(factMarker)&&MemoryPeople.of(it)?.let{person->person in meant}!=false}
             .mapIndexed{index,line->
                 val body=line.removePrefix(factMarker)
                 val key=body.substringBefore(" => ").trim()

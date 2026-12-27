@@ -334,7 +334,7 @@ internal class UnifiedContextEngine(
         // even when this engine is called directly rather than through ChatViewModel.
         val allowed=memoryEnabled&&!NativeSemanticRetrieval.isPrivate(question)
         if(!allowed||question.length<3){
-            val notes=if(allowed)ContextPolicy.selectMemory(memoryNotes,question,earlier=MemoryPeople.asked(messages)) else ""
+            val notes=if(allowed)ContextPolicy.selectMemory(memoryNotes,question) else ""
             return@withContext RetrievedContext(ContextPolicy.selectHistory(eligibleMessages,question,maxHistoryChars,maxHistoryTurns), emptyList(), notes, emptyList())
         }
         // Only annotate already-authorized archive hits. Never inject note text
@@ -501,7 +501,7 @@ internal class UnifiedContextEngine(
         RetrievedContext(
             history = combined,
             semanticMatches = semantic,
-            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticTopics=skillTopics,semanticFactTopics=relatedTopics,earlier=MemoryPeople.asked(messages)),
+            selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticTopics=skillTopics,semanticFactTopics=relatedTopics),
             graphMatches = graph,
             memoryTopics=relatedTopics,
             skillTopics=skillTopics

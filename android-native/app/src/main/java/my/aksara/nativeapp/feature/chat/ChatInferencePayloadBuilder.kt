@@ -30,7 +30,8 @@ internal class ChatInferencePayloadBuilder(
         cloudEpisode: Boolean, recalled: List<NativeEpisodicMemory.Hit>, requestId: String,
         semanticFactTopics: List<String> = emptyList(),
         knowledgeIds: List<String> = emptyList(),
-        actionOffer: SemanticNativeActions.Offer = SemanticNativeActions.Offer(personal=personalRoute!=null)
+        actionOffer: SemanticNativeActions.Offer = SemanticNativeActions.Offer(personal=personalRoute!=null),
+        earlierQuestions: List<String> = emptyList()
     ): JSONObject {
         // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
         // Do not add it to persisted history, recall, summary or derived indexes.
@@ -51,6 +52,7 @@ internal class ChatInferencePayloadBuilder(
             learningLedger=if(isolatedContext||!savedContext.memoryEnabled)LearningLedger() else savedContext.learning,
             semanticTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticTopics,
             historyAlreadySelected=historyAlreadySelected,
+            earlierQuestions=if(isolatedContext)emptyList() else earlierQuestions,
             personalContextLimits=personalContextLimits,
             ambientReply=ambientReply,
             semanticFactTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticFactTopics,

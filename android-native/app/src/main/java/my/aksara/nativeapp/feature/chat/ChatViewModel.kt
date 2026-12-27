@@ -711,7 +711,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             completed,notes,passages,turn.input.documentText,turn.input.documentName,
             turn.attachment,skillTopics,context.engine!=null,
             limits,route.personalRoute,turn.nativeEligible,route.archiveRequest!=null,
-            route.archiveRequest?.cloud==true,route.recalled,turn.requestId,context.factTopics,knowledgeIds=brainKnowledgeIds,
+            route.archiveRequest?.cloud==true,route.recalled,turn.requestId,context.factTopics,knowledgeIds=brainKnowledgeIds,earlierQuestions=MemoryPeople.asked(turn.previous),
             actionOffer=SemanticNativeActions.Offer(personal=route.personalRoute!=null,personalMedia=offer.personalMedia,
                 publicSearch=turn.webSearch&&route.personalSession?.publicResearchAllowed==true,
                 attachment=turn.attachment!=null,mediaReference=referenceKind!=null,web=turn.webSearch,

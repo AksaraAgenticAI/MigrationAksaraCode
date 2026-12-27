@@ -101,7 +101,6 @@ internal object McpChatTools {
     private val scopedSearchTools=setOf("search_repositories","search_code","search_commits","search_issues","search_pull_requests")
     private val githubBranchWrite=setOf("push_files","create_or_update_file","create_branch")
     private val githubPrWrite=setOf("create_pull_request","pull_request_create","update_pull_request","pull_request_update")
-    private val writeIntent=Regex("""\b(?:baiki|fix|ubah|edit|modify|create|cipta|buat|buka|bukak|open|push|patch|apply|tulis|write|tambah|add|update|kemas kini|merge|gabung|gabungkan|delete|buang|padam|remove|rerun|restart|jalankan)\b""",RegexOption.IGNORE_CASE)
     private val mergeIntent=Regex("""\b(?:merge|gabung|gabungkan)\b""",RegexOption.IGNORE_CASE)
     private val deleteIntent=Regex("""\b(?:delete|buang|padam|remove|hapus|hapuskan)\b""",RegexOption.IGNORE_CASE)
     private val issueIntent=Regex("""\b(?:issue|issues|isu|comment|komen)\b|(?<![\p{L}\p{N}])#[1-9][0-9]*\b""",RegexOption.IGNORE_CASE)
@@ -120,7 +119,7 @@ internal object McpChatTools {
             tool in githubBranchWrite||tool in githubPrWrite -> true
             // These cannot be taken back or are read by other people, so the request itself has to name them.
             tool=="delete_file" -> !denied.delete&&deleteIntent.containsMatchIn(question)
-            tool in setOf("merge_pull_request","pull_request_merge") -> !denied.merge&&mergeIntent.containsMatchIn(question)
+            tool in setOf("merge_pull_request","pull_request_merge") -> !denied.merge&&!denied.protectsMain&&mergeIntent.containsMatchIn(question)
             tool in setOf("add_issue_comment","issue_write") -> issueIntent.containsMatchIn(question)
             else -> false
         }
@@ -133,6 +132,8 @@ internal object McpChatTools {
      * All such calls require exact user approval and durable write journalling. */
     internal fun discoveredGithubEligible(question:String,scope:RepositoryScope?,tool:String,inherited:Boolean):Boolean {
         if(knownGithubAction(tool)||inherited)return githubToolEligible(question,scope,tool,inherited)
+        // What an unknown operation does is not known here. A request to look gets only those that say they read.
+        if(McpRequestLimits.readOnly(question)&&!Regex("^(?:get|list|search)_").containsMatchIn(tool))return false
         return changesDenied(question,scope).none&&(scope!=null||explicitSyntax(question)||
             Regex("""\bgithub\b""",RegexOption.IGNORE_CASE).containsMatchIn(question))
     }
@@ -143,7 +144,6 @@ internal object McpChatTools {
         // For unscoped account operations, exact arguments are displayed for
         // approval; do not invent an implicit repository or allow branch bypass.
         if(scope==null&&(args.has("owner")||args.has("repo")))return false
-        if(!changesDenied(question,scope).allows(args))return false
         if(args.has("branch")&&(args.opt("branch") !is String||protectedBranch(args.optString("branch"))))return false
         if(args.has("head")&&args.optString("head").contains(':'))return false
         return true
@@ -881,8 +881,7 @@ internal object McpChatTools {
         val gaps=mutableListOf<String>()
         val missing=requested.filter{it !in returned}
         if(missing.isNotEmpty())gaps.add("no returned observation from "+missing.joinToString(", "))
-        val wantsChange=!McpRequestLimits.opensWithRead(question)||writeIntent.containsMatchIn(question)&&!McpRequestLimits.readOnly(question)
-        if(scope!=null&&wantsChange&&!changesDenied(question,scope).all&&!githubWrite)gaps.add("no GitHub write receipt")
+        if(scope!=null&&!McpRequestLimits.readOnly(question)&&!changesDenied(question,scope).all&&!githubWrite)gaps.add("no GitHub write receipt")
         if(githubWrite&&!postWriteRead)gaps.add("no repository read after the last write")
         return gaps
     }

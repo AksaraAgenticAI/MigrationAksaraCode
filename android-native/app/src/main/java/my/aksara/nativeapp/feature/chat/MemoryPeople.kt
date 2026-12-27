@@ -128,14 +128,32 @@ internal object MemoryPeople {
     }
     fun knows(notes:String,name:String)=NativeMemoryIntegrity.consolidate(notes).lines().any{of(it)?.let{p->key(p.name)==key(name)}==true}
 
-    private val pronoun=Regex("""(?<!\p{L})(?:dia|beliau|he|she|him|her|his|hers)(?!\p{L})""",RegexOption.IGNORE_CASE)
-    /** The owner's own earlier questions, newest first. */
-    fun asked(history:List<my.aksara.nativeapp.core.storage.Message>):List<String> = history.asReversed().asSequence().filter{it.role=="user"}.map{it.text}.take(4).toList()
-    /** "Umur dia berapa?" is about whoever the question before it was about, and only then is that question read too. */
-    fun followed(question:String,earlier:List<String>):List<String> {
-        val all=mutableListOf(question)
-        for(before in earlier.take(4)){if(!pronoun.containsMatchIn(all.last()))break;all+=before}
-        return all
+    private val pronouns=setOf("dia","beliau","he","she","him","her","his","hers")
+    private val word=Regex("""[\p{L}\p{N}]+""")
+    // What may stand before "dia" when the question names nobody itself. Any other word there may be someone new.
+    private val asking=("apa apakah berapa berapakah siapa siapakah mana bila bilakah kenapa mengapa macam bagaimana adakah masih lagi sekarang dan lepas tu habis pastu ok okay so then and "+
+        "umur nama rumah kerja tempat tarikh lahir hari jadi birthday hobi alamat asal tinggal duduk suka minat pasal tentang cerita ceritakan bagitahu beritahu tahu ingat kau aku "+
+        "what where when who how why which old is was does do did can tell me more about the age name job").split(' ').toSet()
+    /** The owner's own earlier questions, newest first. For a cloud answer they end at the first one that never left the phone. */
+    fun asked(history:List<my.aksara.nativeapp.core.storage.Message>,onDevice:Boolean=false):List<String> =
+        history.asReversed().asSequence().filter{it.role=="user"}
+            .takeWhile{onDevice||!LocalChatRoute.localUser(it)&&it.researchStatus?.startsWith("mcp_private")!=true&&!NativeSemanticRetrieval.isPrivate(it.text)}
+            .map{it.text}.take(4).toList()
+    /** "Umur dia berapa?": someone is meant, and nobody is named before that word. */
+    private fun unresolved(question:String):Boolean {
+        val words=word.findAll(question.lowercase(Locale.ROOT)).map{it.value}.toList()
+        val at=words.indexOfFirst{it in pronouns}
+        return at>=0&&words.take(at).all{it in asking}
+    }
+    /** The people [question] is about. One it leaves unnamed is the only one the owner had just asked about; never a guess between two. */
+    fun meant(known:List<KnownPerson>,question:String,earlier:List<String>):List<KnownPerson> {
+        var text=question;val before=earlier.take(4).iterator()
+        while(true){
+            val named=known.filter{isAbout(it,text)}
+            if(named.isNotEmpty())return if(text===question)named else named.singleOrNull()?.let(::listOf).orEmpty()
+            if(!unresolved(text)||!before.hasNext())return emptyList()
+            text=before.next()
+        }
     }
 
     /** Whether [question] is about this person: by name, or as the owner's friend, sister and so on. */
