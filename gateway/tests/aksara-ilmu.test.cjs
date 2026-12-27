@@ -510,6 +510,30 @@ test("Thinking Mode decides the ILMU model wherever the owner asks, and size dec
   assert.deepEqual(sent[0],["openai/gpt-oss-120b","medium"]);
  });
 });
+test("an answer says whether ILMU is set up, also when the work was limited to another provider",async()=>{
+ await using({fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{
+  assert.equal((await post(body())).provider,"ilmu");
+  const pinned=body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,adaptiveTaskRoute:{provider:"groq",model:"openai/gpt-oss-120b"}},{equalProviderPool:true,contextFallback:true});
+  const out=await post(pinned);assert.equal(out.provider,"groq",out.text);assert.equal(out.routing.mainReady,true);assert.deepEqual(out.routing.memory.map(row=>row.provider),["groq"]);
+  delete process.env.ILMU_API_KEY;assert.equal((await post(body())).routing.mainReady,false);
+ });
+});
+test("a connector selection names ILMU's own refusal, and no other failure",async()=>{
+ let n=0;
+ const select=(more={},event={})=>Main.handlePinnedMcp({httpMethod:"POST",headers:{"x-nf-client-connection-ip":"10.7.0."+(++n)},body:JSON.stringify({nativeMcpProtocol:2,recipient:"ilmu",model:Ilmu.FAST,disclosureApproved:true,nativeDecision:true,question:"Pilih.\n{}",adaptiveCredentials:{groq:{key:OWN,revision:revision(++device)}},...more}),...event},
+  {reserve:async()=>{},throttleCall:()=>event.throttled===true}).then(out=>[out.statusCode,JSON.parse(out.body).code]);
+ for(const status of [401,402,429,503])await using({fetch:async()=>refused(status,"x")},async()=>assert.equal((await select())[1],"MAIN_PROVIDER_REFUSED",String(status)));
+ await using({fetch:async()=>refused(402,"x")},async()=>{
+  process.env.ILMU_DAILY_LIMIT_MYR="0";assert.equal((await select())[1],"MAIN_PROVIDER_REFUSED","limit");
+  delete process.env.ILMU_API_KEY;assert.equal((await select())[1],"MAIN_PROVIDER_REFUSED","no key");
+ });
+ await using({fetch:async()=>refused(503,"x")},async()=>{
+  assert.deepEqual(await select({},{throttled:true}),[429,undefined]);
+  assert.deepEqual(await select({question:""}),[400,undefined]);
+  assert.equal((await select({recipient:"groq",model:"openai/gpt-oss-120b"}))[1],undefined);
+  assert.deepEqual(await select({},{signal:AbortSignal.abort()}),[499,undefined]);
+ });
+});
 test("a connector task asks for another provider only by name, and never gets ILMU back for it",async()=>{
  const {validatePinnedMcp}=require("../netlify/functions/lib/native-mcp");
  assert.deepEqual(validatePinnedMcp({nativeMcpProtocol:2,discover:true,avoid:"ilmu"}),{discover:true,avoid:"ilmu"});

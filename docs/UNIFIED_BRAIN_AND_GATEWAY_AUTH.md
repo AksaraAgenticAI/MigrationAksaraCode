@@ -105,6 +105,7 @@ any other setup.
   another provider and asks the owner again with that provider's name. After an action the model never changes.
 - A project step uses ILMU too and keeps its model. When ILMU never answers a step (no credit, limit, no key, outage), that step goes on with Free
   Fallback in the same request, and the project records and keeps the model that took over. No other provider can be replaced this way.
+  When the gateway has no free answer for that step either, the phone asks a public provider that suits long work.
 - Thinking Mode selects the ILMU model wherever the owner asks: Chat, selected text and projects. A short verdict of the Cortex composer always uses
   the fast model.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters

@@ -18,7 +18,8 @@ internal class GatewayRouteMemory(
     private class Row(val numbers:JSONObject,val at:Long,val revision:String)
     private val rows=HashMap<String,Row>()
     private var revisions=emptyMap<String,String>()
-    private var heard=0L
+    /** When the gateway last said that it has no main provider. */
+    private var missing:Long?=null
     init{restored?.let{runCatching{val saved=JSONObject(it);saved.keys().forEach{id->
         saved.getJSONObject(id).let{row->if(id in NativeRequestPolicy.memoryProposalProviders)rows[id]=Row(clean(row.getJSONObject("n")),row.getLong("at"),row.optString("rev"))}}}}}
 
@@ -43,7 +44,7 @@ internal class GatewayRouteMemory(
         }}
     }
     /** The gateway's newest measurements, returned with an answer to a request that carried the keys [used]. What an older key experienced says nothing about the one that replaced it. */
-    @Synchronized fun learn(told:JSONArray?,used:Map<String,String>,mainOffered:Boolean=true){
+    @Synchronized fun learn(told:JSONArray?,used:Map<String,String>,mainReady:Boolean){
         val at=now()
         for(i in 0 until minOf(told?.length()?:0,32)){
             val row=told?.optJSONObject(i)?:continue
@@ -52,19 +53,17 @@ internal class GatewayRouteMemory(
             if(revision!=revisions[id].orEmpty())continue
             rows[id]=Row(clean(row),at,revision)
         }
-        // An answer that could have used the main provider and does not mention it comes from a gateway without its key.
-        // Work that may not use it never mentions it, which says nothing.
-        if(mainOffered&&(told?.length()?:0)>0){
-            heard=at
-            if((0 until told!!.length()).none{told.optJSONObject(it)?.optString("provider")==MAIN})rows.remove(MAIN)
-        }
-        if((told?.length()?:0)>0)save(JSONObject().also{o->rows.forEach{(id,row)->o.put(id,JSONObject().put("n",row.numbers).put("at",row.at).put("rev",row.revision))}}.toString())
+        if(told==null)return
+        // Only the gateway knows whether the main provider is set up. Rows that leave it out may come from work that is
+        // limited to another provider, or from an instance that has not asked it yet.
+        if(mainReady)missing=null else{missing=at;rows.remove(MAIN)}
+        save(JSONObject().also{o->rows.forEach{(id,row)->o.put(id,JSONObject().put("n",row.numbers).put("at",row.at).put("rev",row.revision))}}.toString())
     }
     /** Whether the gateway should be asked first because its main provider can answer: not while that rests, and not while
-     * the gateway's recent answers never mention it, which means that it is not set up there. */
+     * the gateway recently said that it is not set up there. */
     @Synchronized fun mainAvailable():Boolean{
         val at=now()
-        val row=rows[MAIN]?.takeIf{at-it.at in 0 until LASTS_MS}?:return at-heard !in 0 until UNMENTIONED_MS
+        val row=rows[MAIN]?.takeIf{at-it.at in 0 until LASTS_MS}?:return missing?.let{at-it !in 0 until MISSING_MS}?:true
         return row.numbers.optLong("wait")<=at-row.at
     }
     private fun clean(row:JSONObject)=JSONObject().also{o->
@@ -76,11 +75,11 @@ internal class GatewayRouteMemory(
         private val NUMBERS=listOf("ok","fail","ms","firstMs")
         private val AGES=listOf("age","askedAge")
         val MAIN=AdaptiveProviders.all.single{it.access==AdaptiveProviders.Access.GATEWAY}.id
-        private const val UNMENTIONED_MS=10*60_000L
+        private const val MISSING_MS=10*60_000L
         /** Older numbers say little about today, and a provider without any is asked once again. */
         const val LASTS_MS=24*3_600_000L
     }
 }
 
-/** The key revisions that one request carried and whether it offered the main provider, kept with that request until its answer. */
-internal class GatewayRouteKeys(val revisions:Map<String,String>,val mainOffered:Boolean)
+/** The key revisions that one request carried, kept with it until its answer. */
+internal class GatewayRouteKeys(val revisions:Map<String,String>)

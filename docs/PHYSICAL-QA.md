@@ -65,7 +65,7 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 | 25 | Connectors → GitHub | Variable `AKSARA_GITHUB_MCP_CLIENT_ID` (sudah digunakan sekarang) | Hanya connector GitHub tidak tersedia |
 | 26 | BYOK | API key kau sendiri | ILMU AI dan Aksara Free Fallback masih berfungsi |
 | 27 | ILMU AI: tanya di Chat pada tiga telefon serentak, kemudian buka maklumat jawapan | Variable `ILMU_API_KEY` di Netlify | Aksara Free Fallback menjawab |
-| 28 | ILMU AI habis had: set `ILMU_DAILY_LIMIT_MYR` kepada `0`, deploy, tanya; kemudian pulihkan nilai, deploy, tunggu sejam, tanya semula | Sama seperti 27 | Free Fallback menjawab tanpa ralat, kemudian ILMU AI kembali sendiri |
+| 28 | ILMU AI habis had: set `ILMU_DAILY_LIMIT_MYR` kepada `0`, deploy, tanya; kemudian pulihkan nilai, deploy, tunggu 15 minit, tanya semula | Sama seperti 27 | Free Fallback menjawab tanpa ralat, kemudian ILMU AI kembali sendiri |
 
 ## D. Dashboard dan aplikasi bersepadu
 

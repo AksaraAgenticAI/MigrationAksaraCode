@@ -55,7 +55,9 @@ open class ApiFailure(val status: Int, message: String, val retryAfter: String? 
     /** A provider may already have worked on this request, so no other route may be asked. */
     val accepted: Boolean = false,
     /** How an accepted request ended without an answer, when the gateway or the stream says so. */
-    val interruption: String = "") : IOException(message)
+    val interruption: String = "",
+    /** The gateway's own name for the failure. */
+    val code: String = "") : IOException(message)
 /** Every eligible route refused or is waiting. */
 internal class RoutesExhausted(status:Int,message:String,retryAfter:String?=null):ApiFailure(status,message,retryAfter)
 /** The connection ended after the request was delivered. The provider may have worked on it, so it is not repeated. */
@@ -321,8 +323,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             catch(_:Exception){throw IOException("Encrypted credential vault unavailable")}
             if(inference)gatewayRoutes()?.let{memory->
                 val used=credentials.associate{it.profile.provider to it.revision}
-                val offered=body.optJSONObject("nativePlan")?.optJSONArray("providers")
-                routeKeys=GatewayRouteKeys(used,(0 until (offered?.length()?:0)).any{offered?.optString(it)==GatewayRouteMemory.MAIN})
+                routeKeys=GatewayRouteKeys(used)
                 body.put("adaptiveRouteMemory",kotlinx.coroutines.withContext(Dispatchers.IO){memory.rows(used)})
             }
             if(credentials.isNotEmpty()) {
@@ -349,7 +350,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(inference(path) && data.optInt("nativeProtocol")!=1)
             throw IOException("The gateway answered with another protocol version.")
         if(inference(path)&&personalSession==null)request?.tag(GatewayRouteKeys::class.java)?.let{
-            gatewayRoutes()?.learn(data.optJSONObject("routing")?.optJSONArray("memory"),it.revisions,it.mainOffered)}
+            val routing=data.optJSONObject("routing")
+            gatewayRoutes()?.learn(routing?.optJSONArray("memory"),it.revisions,routing?.optBoolean("mainReady")==true)}
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */
@@ -363,8 +365,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val recipient get() = "Aksara Native Gateway ($origin) · $provider · $model"
     }
 
-    /** Resolve a single recipient before disclosure. No user or connector data in discovery. */
-    /** [without]: a provider that refused before any connector action. */
+    /** Resolve a single recipient before disclosure. No user or connector data in discovery.
+     * [without]: a provider that refused before any connector action. */
     internal suspend fun adaptiveMcpRoute(vision:Boolean=false,without:String?=null): AdaptiveMcpRoute? {
         if (personalSession != null) return null
         val result = postRaw(BackendRoutes.MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true);if(without!=null)put("avoid",without)})
@@ -448,7 +450,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching {response.use { res ->
                     val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend returned invalid JSON.",e) else JSONObject()}
-                    if(!res.isSuccessful)throw ApiFailure(res.code,if(path==BackendRoutes.CHAT && res.code==404) "The Aksara gateway is not deployed. No other backend was used." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
+                    if(!res.isSuccessful)throw ApiFailure(res.code,if(path==BackendRoutes.CHAT && res.code==404) "The Aksara gateway is not deployed. No other backend was used." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data),code=data.optString("code"))
                     verifyNative(data,path,prepared)
                     data
                 }}

@@ -174,7 +174,7 @@ internal object McpChatTools {
     // Reuse the direct inference lifecycle. Per-call gateway and provider bounds remain authoritative.
     private const val MAX_EXECUTION_MS = my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS
     /** The paid main provider can turn out to be empty only when it is first asked. Before any connector action another one
-     * may be chosen then; after an action, or when it is unclear what happened, the task never changes its model. */
+     * may be chosen then. After an action, a stop, or a failure that is not the provider's own, the task never changes its model. */
     internal fun recipientMayChange(provider:String?,refused:Boolean,actions:Int)=
         refused&&actions==0&&provider==GatewayRouteMemory.MAIN
     internal fun canSelectTool(remainingProviderCalls: Int?, observationChars: Int, elapsedMs: Long): Boolean =
@@ -403,7 +403,40 @@ internal object McpChatTools {
     internal fun completed(result: ChatEvent.Done): Boolean =
         result.researchStatus in setOf("mcp_result", "mcp_private_result") && result.toolsUsed.isNotEmpty()
 
+    /** What a connector task uses of this device. A test supplies its own connectors. */
+    internal interface Host {
+        fun registrations(): List<McpIntegrationService.ServerSummary>
+        suspend fun ensureConnected(id: String): List<StreamableMcpClient.Tool>
+        fun discoveryReport(id: String): StreamableMcpClient.DiscoveryReport?
+        fun eligibleScopedRead(expected: McpIntegrationService.ServerSummary, tool: String): Boolean
+        suspend fun callTool(server: McpIntegrationService.ServerSummary, tool: StreamableMcpClient.Tool, arguments: JSONObject,
+                             scopedRead: ConnectorSharingPolicy.Snapshot?): StreamableMcpClient.ToolResult
+        fun sharing(): ConnectorSharingPolicy.Snapshot
+        fun label(english: String, malay: String): String
+    }
+    private class DeviceHost(private val context: Context) : Host {
+        private val service by lazy { McpIntegrationService.get(context) }
+        override fun registrations() = service.registrations()
+        override suspend fun ensureConnected(id: String) = service.ensureConnected(id)
+        override fun discoveryReport(id: String) = service.discoveryReport(id)
+        override fun eligibleScopedRead(expected: McpIntegrationService.ServerSummary, tool: String) = service.eligibleScopedRead(expected, tool)
+        override suspend fun callTool(server: McpIntegrationService.ServerSummary, tool: StreamableMcpClient.Tool, arguments: JSONObject,
+                                      scopedRead: ConnectorSharingPolicy.Snapshot?) =
+            service.callTool(server.id, tool.name, arguments, userApproved = true, expectedServer = server, expectedTool = tool, scopedRead = scopedRead)
+        override fun sharing() = ConnectorSharingPolicy.read(context)
+        override fun label(english: String, malay: String) = my.aksara.nativeapp.core.design.backgroundUiLabel(context, english, malay)
+    }
+
     suspend fun run(context: Context, api: ChatApi, question: String,
+                    approve: suspend (Approval) -> Boolean,
+                    progress: (String, String) -> Unit,
+                    checkpointWrite:suspend (String)->Boolean = { false },
+                    attachment:ActiveAttachment?=null,
+                     onToolIdentity:(String,String,String)->Unit = {_,_,_->},
+                     targetIds:List<String>): ChatEvent.Done? =
+        run(DeviceHost(context), api, question, approve, progress, checkpointWrite, attachment, onToolIdentity, targetIds)
+
+    internal suspend fun run(host: Host, api: ChatApi, question: String,
                     approve: suspend (Approval) -> Boolean,
                     progress: (String, String) -> Unit,
                     checkpointWrite:suspend (String)->Boolean = { false },
@@ -413,7 +446,7 @@ internal object McpChatTools {
         // A typed connector proposal from the reasoning model selects the connector structurally; it is never an
         // authorization: privacy admission, sharing policy, catalogue limits and per-write approval all still apply.
         when(requestAdmission(question)){
-            RequestAdmission.REFUSE_CONNECTOR -> return unavailable(my.aksara.nativeapp.core.design.backgroundUiLabel(context,"MCP is not used for a sensitive or refused request.","MCP tidak digunakan untuk permintaan sensitif atau ditolak."))
+            RequestAdmission.REFUSE_CONNECTOR -> return unavailable(host.label("MCP is not used for a sensitive or refused request.","MCP tidak digunakan untuk permintaan sensitif atau ditolak."))
             RequestAdmission.PROCEED -> Unit
         }
         val documentContext=attachment?.documentText.orEmpty()
@@ -426,23 +459,22 @@ internal object McpChatTools {
         val repoScope=repositoryScope(question)
         val started = System.nanoTime()
         fun elapsedMs() = (System.nanoTime() - started) / 1_000_000L
-        val service = McpIntegrationService.get(context)
         progress("mcp.scope","running")
-        val registrations = try { withContext(Dispatchers.IO) { service.registrations() } }
+        val registrations = try { withContext(Dispatchers.IO) { host.registrations() } }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { return unavailable(my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The list of MCP connectors is unavailable.","Registry MCP tidak tersedia.")) }
+        catch (_: Exception) { return unavailable(host.label("The list of MCP connectors is unavailable.","Registry MCP tidak tersedia.")) }
         finally { progress("mcp.scope","idle") }
         val ids = typedTargets(question,targetIds,registrations)
-        if (ids.isEmpty()) return unavailable(my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The suggested connector is not registered. No connector action was sent.","Connector yang dicadangkan tidak didaftarkan. Tiada tindakan connector dihantar."))
+        if (ids.isEmpty()) return unavailable(host.label("The suggested connector is not registered. No connector action was sent.","Connector yang dicadangkan tidak didaftarkan. Tiada tindakan connector dihantar."))
         val privateDialogue = requiresPrivateDisclosure(registrations, ids)||attachment!=null
 
-        val sharing=ConnectorSharingPolicy.read(context)
+        val sharing=host.sharing()
         if(privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.LOCAL)return unavailable("Private connector cloud sharing is disabled in Privacy. No data was sent.")
         suspend fun awaitApproval(request: Approval): Boolean =
             withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { approve(request) } == true
         var approvedScope=false
         val singleScopedGithub=ids.singleOrNull()=="connector-github"&&repoScope!=null
-        fun policyCurrent()=ConnectorSharingPolicy.read(context)==sharing&&
+        fun policyCurrent()=host.sharing()==sharing&&
             (attachment==null||attachment.sharingAuthorized)
         fun protectedData(text:String)=NativeSensitiveInput.connectorPayloadDetected(text)
         val personalRecipient = api.pinnedPersonalToolRecipient()
@@ -459,7 +491,7 @@ internal object McpChatTools {
         if (personalRecipient==null&&pinnedRoute==null)
             return unavailable("No compatible pinned MCP provider is available. No connector action submitted.")
         fun disclosureStillAllowed():Boolean = !privateDialogue || (approvedScope&&policyCurrent()&&
-            service.registrations().let{current->ids.all{id->current.firstOrNull{it.id==id}==registrations.firstOrNull{it.id==id}}})
+            host.registrations().let{current->ids.all{id->current.firstOrNull{it.id==id}==registrations.firstOrNull{it.id==id}}})
         val candidates = mutableListOf<Candidate>()
         val discoveryFailures=mutableListOf<String>()
         var discoveredCount=0
@@ -469,7 +501,7 @@ internal object McpChatTools {
             val entry = registrations.firstOrNull { it.id == id } ?: continue
             progress("mcp.discovery", "running")
             try {
-                val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { service.ensureConnected(id) }
+                val tools = withTimeoutOrNull(minOf(22_000L,remainingExecutionMs(elapsedMs()))) { host.ensureConnected(id) }
                 if(tools==null){discoveryFailures.add(entry.name+": discovery timed out");continue}
                 discoveredCount+=tools.size
                 tools.forEach { tool ->
@@ -481,7 +513,7 @@ internal object McpChatTools {
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
                 progress("mcp.discovery", "unavailable")
-                val report=service.discoveryReport(id)
+                val report=host.discoveryReport(id)
                 discoveryFailures.add(entry.name+when{
                     entry.allowedTools.isEmpty()->": OAuth authorized; tool review pending"
                     report!=null&&report.changed>0->": ${report.changed} approved tools changed; review required"
@@ -611,7 +643,7 @@ internal object McpChatTools {
                 approvedScope=true
                 }
                 if(!policyCurrent()){failure="Data Sharing settings changed. No additional data sent.";break}
-                val current = service.registrations()
+                val current = host.registrations()
                 if (ids.any { id -> current.firstOrNull { it.id == id } != registrations.firstOrNull { it.id == id } }) {
                     progress("mcp.disclosure", "unavailable"); failure = "Connector authorization changed before disclosure."; break
                 }
@@ -639,7 +671,7 @@ internal object McpChatTools {
                         } }, requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection,beforeDispatch=beforeDispatch)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: ApiFailure) { refused = true; null }
+            catch (failed: ApiFailure) { refused = failed.code == "MAIN_PROVIDER_REFUSED"; null }
             catch (_: Exception) { null }
             if (privateDialogue) progress("mcp.disclosure", if (response == null) "unavailable" else "returned")
             if (response == null) {
@@ -652,7 +684,7 @@ internal object McpChatTools {
                         continue
                     }
                 }
-                if(failure.isBlank())failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The provider could not prepare the next MCP step.","Provider tidak dapat menyediakan langkah MCP seterusnya.")
+                if(failure.isBlank())failure = host.label("The provider could not prepare the next MCP step.","Provider tidak dapat menyediakan langkah MCP seterusnya.")
                 break
             }
             selectionProvider = response.optString("provider")
@@ -660,7 +692,7 @@ internal object McpChatTools {
             if(response.optBoolean("fallbackUsed"))exchangeUsage.incomplete()
             exchangeUsage.record(ProviderUsage.parse(response.optJSONObject("providerUsage")),selectionProvider,selectionModel)
             val parsed = parse(response.optString("reply"))
-            if (parsed == null) { failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The provider suggested an invalid tool call.","Cadangan tool daripada provider tidak sah."); break }
+            if (parsed == null) { failure = host.label("The provider suggested an invalid tool call.","Cadangan tool daripada provider tidak sah."); break }
             val answer = parsed.opt("answer") as? String
             if (!answer.isNullOrBlank() && used.isNotEmpty() && parsed.length() == 1) {
                 val gaps=completionGaps(question,repoScope,ids,returnedServers,returnedGithubWrite,postWriteRead)
@@ -678,7 +710,7 @@ internal object McpChatTools {
             val index = parsed.opt("index") as? Number
             val args = parsed.optJSONObject("arguments")
             if (index == null || !index.toDouble().isFinite() || index.toDouble() != index.toInt().toDouble() || index.toInt() !in visible || args == null) {
-                failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"There was no valid MCP call to make.","Tiada cadangan panggilan MCP yang sah."); break
+                failure = host.label("There was no valid MCP call to make.","Tiada cadangan panggilan MCP yang sah."); break
             }
             if (adaptiveRoute != null && !freshExchange) {
                 val next = response.optJSONObject("continuation")
@@ -715,7 +747,7 @@ internal object McpChatTools {
             val approvedPublicFetch=publicFetchAllowed(candidate.server,candidate.tool.name,args,publicLinks)
             if (frozen.length > 12000 || (!approvedPublicFetch&&(Regex("https?://",RegexOption.IGNORE_CASE).containsMatchIn(frozen)||if(privateDialogue)protectedData(frozen) else NativeSemanticRetrieval.isPrivate(frozen))) ||
                 runCatching { McpArgumentSchema.validate(args, candidate.tool.inputSchema) }.isFailure) {
-                failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The MCP parameters are invalid or contain protected data.","Parameter MCP tidak sah atau mengandungi data yang dilindungi."); break
+                failure = host.label("The MCP parameters are invalid or contain protected data.","Parameter MCP tidak sah atau mengandungi data yang dilindungi."); break
             }
             if(candidate.server.id=="connector-github"&&repoScope!=null&&!repoScope.admitsRead(candidate.tool.name,args)){
                 failure="GitHub action is outside the explicitly named repository. No action submitted.";break
@@ -737,7 +769,7 @@ internal object McpChatTools {
             onToolIdentity(toolId,candidate.server.name,candidate.tool.name)
             val scopedRead=attachment==null&&privateDialogue&&approvedScope&&sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC&&policyCurrent()&&
                 singleScopedGithub&&repoScope?.admitsRead(candidate.tool.name,args)==true&&
-                service.eligibleScopedRead(candidate.server,candidate.tool.name)
+                host.eligibleScopedRead(candidate.server,candidate.tool.name)
             if(!scopedRead){
                 progress(toolId, "queued")
                 // A different destination after private results is a separate disclosure.
@@ -747,7 +779,7 @@ internal object McpChatTools {
                     if(crossConnector)"Cross-connector action: "+candidate.tool.name else candidate.tool.name, frozen)
                 if (!awaitApproval(approval)) {
                     progress(toolId, "unavailable")
-                    failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The MCP call was not approved.","Panggilan MCP tidak diluluskan."); break
+                    failure = host.label("The MCP call was not approved.","Panggilan MCP tidak diluluskan."); break
                 }
             }
             // Approval can take time; do not start an action after the execution deadline.
@@ -769,7 +801,7 @@ internal object McpChatTools {
             submitted.add(key)
             progress(toolId, "running")
             try {
-                val result = withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { service.callTool(candidate.server.id, candidate.tool.name, JSONObject(frozen), userApproved = true, expectedServer = candidate.server,expectedTool=candidate.tool,scopedRead=if(scopedRead)sharing else null) }
+                val result = withTimeoutOrNull(remainingExecutionMs(elapsedMs())) { host.callTool(candidate.server, candidate.tool, JSONObject(frozen), if(scopedRead)sharing else null) }
                 if(result==null){progress(toolId,"unavailable");failure="Connector deadline reached. Remote action outcome may be unknown; no automatic retry.";break}
                 if((result.isError||result.content.length()==0)&&
                     canReplanRead(journalWrite,failedReads,api.remainingPinnedToolSelections(),observations.toString().length,elapsedMs())){
@@ -780,14 +812,14 @@ internal object McpChatTools {
                     progress(toolId,"unavailable")
                     continue
                 }
-                if (result.isError) { progress(toolId, "unavailable"); failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The MCP server returned an error.","Server MCP memulangkan ralat."); break }
+                if (result.isError) { progress(toolId, "unavailable"); failure = host.label("The MCP server returned an error.","Server MCP memulangkan ralat."); break }
                 if(journalWrite){
                     val returned=ConnectorWriteJournal.entry(toolId,key,"returned")
                     val saved=withContext(NonCancellable){checkpointWrite(returned)}
                     if(!saved){progress(toolId,"unavailable");failure="Connector returned a receipt but local checkpoint failed. Verify remotely before retrying.";break}
                 }
                 if (result.content.length() == 0) {
-                    progress(toolId, "unavailable"); failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The MCP server returned no content.","Server MCP tidak memulangkan kandungan."); break
+                    progress(toolId, "unavailable"); failure = host.label("The MCP server returned no content.","Server MCP tidak memulangkan kandungan."); break
                 }
                 val isGithub=candidate.server.id=="connector-github"
                 val observation=boundedObservation(candidate.server.name,candidate.tool.name,result.content,
@@ -814,12 +846,12 @@ internal object McpChatTools {
                     for(link in returnedPublicLinks(result.content)){if(publicLinks.size>=24)break;publicLinks.add(link)}
                 progress(toolId, "returned")
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { progress(toolId, "unavailable"); failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The MCP call failed. It is not retried automatically.","Panggilan MCP gagal. Tiada percubaan automatik."); break }
+            catch (_: Exception) { progress(toolId, "unavailable"); failure = host.label("The MCP call failed. It is not retried automatically.","Panggilan MCP gagal. Tiada percubaan automatik."); break }
         }
-        if (used.isEmpty()) return unavailable(failure.ifBlank { my.aksara.nativeapp.core.design.backgroundUiLabel(context,"No MCP result was received.","Tiada hasil MCP diterima.") })
+        if (used.isEmpty()) return unavailable(failure.ifBlank { host.label("No MCP result was received.","Tiada hasil MCP diterima.") })
             .copy(usage=exchangeUsage.receipt())
         // A model failure cannot erase successful observations or imply a completed synthesis.
-        return ChatEvent.Done((failure.ifBlank { my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The model's summary is unavailable.","Ringkasan model tidak tersedia.") }) + "\n\n" + localReceiptSummary(observations)+sourceAppendix(publicLinks),
+        return ChatEvent.Done((failure.ifBlank { host.label("The model's summary is unavailable.","Ringkasan model tidak tersedia.") }) + "\n\n" + localReceiptSummary(observations)+sourceAppendix(publicLinks),
             "aksara_local", publicLinks.take(8).map{java.net.URI(it).host to it}, model = "mcp-native", researchStatus = if(privateDialogue) "mcp_private_partial" else "mcp_partial", toolsUsed = used,
             evidenceLevel = "no_external_evidence", usage=exchangeUsage.receipt())
     }

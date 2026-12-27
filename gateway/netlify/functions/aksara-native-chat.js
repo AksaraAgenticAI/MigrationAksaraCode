@@ -150,7 +150,8 @@ async function handler(event){
  const preAdmissionFailures=new Map();
  // What this instance has measured, joined with what the app remembers from others.
  const routes=r.routes=Ilmu.leading(Runtime.turn(r.providers,r.routeMemory));
- const measured=()=>({compared,memory:routes.snapshot(r.providers.filter(id=>id!==Ilmu.ID||Ilmu.ready()))});
+ // [mainReady] is about the gateway, not about this request, which may be limited to other providers.
+ const measured=()=>({compared,mainReady:Ilmu.ready(),memory:routes.snapshot(r.providers.filter(id=>id!==Ilmu.ID||Ilmu.ready()))});
  // Out of time, or the provider's connection broke. The device records it; it is not shown.
  const interruption=error=>control.signal.aborted||error?.interruption==="timeout"||error?.status===504?"timeout":"upstream";
  // The user's Stop says nothing about a provider, and neither does running out of a short remaining window.

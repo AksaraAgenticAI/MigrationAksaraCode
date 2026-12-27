@@ -127,7 +127,11 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
   return response(200,{nativeMcpProtocol:r.version,...(r.media.length?{mediaAccepted:r.media.length}:{}),...(r.mcpNativeDecision?{nativeDecision:true}:{}),
    ...(continuation?{continuation}:{}),provider:r.recipient,model:answer.model,reply:answer.reply,reviewApplied:false,toolsUsed:[],
    ...(usage?{providerUsage:{...usage,calls:usage.calls??1,reportedCalls:usage.reportedCalls??1}}:{})});
- }catch(e){return response(event.signal?.aborted?499:e.status===429?429:503,{error:"Protected MCP inference unavailable. No provider fallback."});}
+ }catch(e){
+  // Said only when ILMU itself gave nothing, so that the app may choose another provider before the first connector action.
+  const refused=r.recipient===Ilmu.ID&&!event.signal?.aborted&&(!Ilmu.ready()||Ilmu.failedHere());
+  return response(event.signal?.aborted?499:e.status===429?429:503,{...(refused?{code:"MAIN_PROVIDER_REFUSED"}:{}),error:"Protected MCP inference unavailable. No provider fallback."});
+ }
  finally{control.close();}
 }
 module.exports={handlePinnedMcp:(event,options)=>follow(safe=>handlePinnedMcp(safe,options))(event),validatePinnedMcp};

@@ -100,7 +100,11 @@ internal class PublicInferenceEngine(
         val contextual:Boolean,
         /** Conversation the device kept, which the owner can stop sharing at any moment. */
         val remembered:Boolean,
-        val effort:String,val structured:Boolean,val work:PublicInferenceAdmission.Work,val task:TaskInferenceRoute?,val turnChars:Int
+        val effort:String,val structured:Boolean,val work:PublicInferenceAdmission.Work,
+        /** The public model this task started on. */
+        val task:TaskInferenceRoute?,
+        /** The task already has a model. Without [task] that is the main provider, which only the gateway can ask. */
+        val bound:Boolean,val turnChars:Int
     ){
         val reasoning get()=effort=="high"
         /** Work that must finish on one model, or that nobody is waiting for, does not spend a small public allowance. */
@@ -129,7 +133,7 @@ internal class PublicInferenceEngine(
         val actions=if(search)(offered+SEARCH+(if(work==PublicInferenceAdmission.Work.CHAT)listOf(READ) else emptyList())).distinct() else offered
         return Needs(prepared,turns,actions,NativePromptAssembler.actionAssets(prepared),connectors,images,
             work!=PublicInferenceAdmission.Work.CHAT||plan.optBoolean("private",true),PublicInferenceAdmission.remembered(prepared),
-            plan.optString("effort"),plan.optString("format")=="json",work,PublicInferenceAdmission.taskRoute(prepared),
+            plan.optString("effort"),plan.optString("format")=="json",work,PublicInferenceAdmission.taskRoute(prepared)?.takeIf{it.direct},prepared.has("adaptiveTaskRoute"),
             (0 until turns.length()).sumOf{turns.getJSONObject(it).getString("content").length})
     }
     /** Whether this endpoint may receive this request now. Read again right before every transmission. */
@@ -205,6 +209,8 @@ internal class PublicInferenceEngine(
         // A task that started on a public model continues there or stops; it never changes model on its own.
         if(needs.task!=null)return direct.firstOrNull()
         val gateway=if(PublicProviderHealth.GATEWAY in skip)null else Route.Gateway
+        // It leaves that model only after a refusal of this very step, never because the gateway failed at something else.
+        if(needs.bound&&gateway!=null)return gateway
         // The main provider answers behind the gateway, which falls back by itself; this device takes over when the gateway cannot.
         if((gatewayFirst||needs.rescueOnly)&&gateway!=null&&!gatewayPaused())return gateway
         val proven=direct.filter{health.verified(it.provider.id)}

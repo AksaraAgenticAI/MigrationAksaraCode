@@ -139,7 +139,7 @@ class PublicInferenceEngineTest {
             val row=JSONObject().put("provider","ilmu").put("ok",0).put("fail",1).put("ms",0).put("firstMs",0).put("age",0)
             if(resting)row.put("wait",if(waits.size==1)900_000 else wait)
             val body=JSONObject().put("nativeProtocol",1).put("reply",reply).put("provider",if(resting)"groq" else "ilmu").put("model","m")
-                .put("routing",JSONObject().put("memory",JSONArray().put(row)))
+                .put("routing",JSONObject().put("mainReady",true).put("memory",JSONArray().put(row)))
             okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
                 .body(okhttp3.ResponseBody.create(null,body.toString())).build()
         }.build()
@@ -157,15 +157,18 @@ class PublicInferenceEngineTest {
     }
     @Test fun aGatewayWithoutTheMainProviderKeepsTheMeasuredChoice(){
         assertTrue("nothing is known yet",gatewayRoutes.mainAvailable())
-        gatewayRoutes.learn(JSONArray("""[{"provider":"groq","ok":1,"age":0}]"""),emptyMap(),mainOffered=false)
-        assertTrue("background work never mentions it",gatewayRoutes.mainAvailable())
-        fun told(row:String)=gatewayRoutes.learn(JSONArray(row),emptyMap())
-        told("""[{"provider":"groq","ok":1,"age":0}]""");assertFalse(gatewayRoutes.mainAvailable())
+        fun told(row:String,ready:Boolean=true)=gatewayRoutes.learn(JSONArray(row),emptyMap(),ready)
+        val groq="""[{"provider":"groq","ok":1,"age":0}]"""
+        told(groq,ready=false);assertFalse(gatewayRoutes.mainAvailable())
         clock+=10*60_000L;assertTrue("asked again in case it was set up since",gatewayRoutes.mainAvailable())
         told("""[{"provider":"ilmu","ok":1,"age":0}]""");assertTrue(gatewayRoutes.mainAvailable())
+        // A project on Groq, a continuation or background work reports only the providers it was limited to.
+        told(groq);assertTrue(gatewayRoutes.mainAvailable())
+        fun known()=gatewayRoutes.rows(emptyMap()).let{rows->(0 until rows.length()).map{rows.getJSONObject(it).getString("provider")}}
+        assertTrue("what is known about it stays","ilmu" in known())
         // Its key is removed after it worked: the measured choice returns at once, and ILMU when the key is back.
-        told("""[{"provider":"groq","ok":1,"age":0}]""");assertFalse(gatewayRoutes.mainAvailable())
-        told("""[{"provider":"ilmu","ok":1,"age":0},{"provider":"groq","ok":1,"age":0}]""");assertTrue(gatewayRoutes.mainAvailable())
+        told(groq,ready=false);assertFalse(gatewayRoutes.mainAvailable());assertFalse("ilmu" in known())
+        told(groq);assertTrue(gatewayRoutes.mainAvailable())
         told("""[{"provider":"ilmu","fail":1,"age":0,"wait":60000}]""");assertFalse(gatewayRoutes.mainAvailable())
         clock+=60_000;assertTrue(gatewayRoutes.mainAvailable())
     }
@@ -427,6 +430,35 @@ class PublicInferenceEngineTest {
         answer={_,_->status(503)}
         assertThrows(ApiFailure::class.java){run(bound)};assertEquals("Never another model, never the gateway",0,gatewayCalls)
         assertThrows(IllegalArgumentException::class.java){TaskInferenceRoute("ai_horde","x",direct=true)}
+    }
+    @Test fun aTaskOnTheMainProviderIsRescuedHereOnlyAfterTheGatewayRefusedThatStep()=runBlocking{
+        mainProvider=true;catalogues["kilo"]=listOf(PublicProviderCatalog.Model("kilo-auto/free"),PublicProviderCatalog.Model("vendor/coder:free"));prove("kilo")
+        val ilmu=TaskInferenceRoute("ilmu","ilmu-glm-5.3-flash");val stored=mutableListOf<TaskInferenceRoute>()
+        val binding=TaskInferenceBinding(ilmu,{stored+=it});val sibling=TaskInferenceBinding(null,{},binding)
+        suspend fun step(on:TaskInferenceBinding,failure:IOException?=null,partial:String?=null)=on.query(payload()){request->
+            val seen=mutableListOf<ChatEvent>()
+            engine.chat(request){flow{
+                gatewayCalls++;partial?.let{emit(ChatEvent.Delta(it))};failure?.let{throw it}
+                emit(ChatEvent.Done("dari gateway",ilmu.provider,emptyList(),model=ilmu.model,adaptiveTaskRouteVerified=true))
+            }}.collect{seen+=it}
+            seen.filterIsInstance<ChatEvent.Done>().single()
+        }
+        // The gateway failed at something else a moment ago: this step still asks for ILMU.
+        health.failure(PublicProviderHealth.GATEWAY,"",503,"http_503",60)
+        assertEquals("ilmu",step(binding).provider);assertTrue(calls.isEmpty())
+        // Stopped, cut off or already begun: nothing is asked again.
+        for((failure,partial) in listOf(ApiFailure(502,"cut",accepted=true) to null,AnswerInterrupted(false) to null,ApiFailure(503,"down") to "Separuh"))
+            assertTrue(runCatching{step(binding,failure,partial)}.isFailure)
+        assertTrue(runCatching{step(binding,IOException("Canceled"))}.isFailure)
+        assertTrue(calls.isEmpty());assertTrue(stored.isEmpty())
+        // ILMU and every free provider of the gateway refused.
+        val rescued=step(binding,ApiFailure(503,"No provider could answer. ilmu HTTP 402, groq HTTP 429."))
+        assertEquals("vendor/coder:free",rescued.model);assertEquals(listOf(TaskInferenceRoute("kilo","vendor/coder:free",direct=true)),stored)
+        gatewayCalls=0
+        assertEquals("vendor/coder:free",step(binding).model);assertEquals("vendor/coder:free",step(sibling).model);assertEquals("it stays there",0,gatewayCalls)
+        // A task on any other gateway provider still stops instead.
+        calls.clear();val groq=TaskInferenceBinding(TaskInferenceRoute("groq","llama"),{})
+        assertTrue(runCatching{step(groq,ApiFailure(503,"down"))}.isFailure);assertTrue(calls.isEmpty())
     }
     private fun toolCall(action:String,arguments:String="{}",id:String="call-1")=MockResponse().setHeader("Content-Type","text/event-stream").setBody(
         "data: "+JSONObject().put("choices",JSONArray().put(JSONObject().put("finish_reason","tool_calls").put("delta",JSONObject().put("tool_calls",JSONArray().put(

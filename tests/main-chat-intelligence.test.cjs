@@ -251,7 +251,7 @@ test("MCP approval is bound to the selected registration and cancellable transpo
  const oauth=read("core/mcp/McpOAuth.kt");
  assert.match(service,/expectedServer: ServerSummary/);
  assert.match(service,/registrations\(\)\.firstOrNull\s*\{\s*it\.id == serverId\s*\} == expectedServer/);
- assert.match(chat,/expectedServer = candidate\.server/);
+ assert.match(chat,/host\.callTool\(candidate\.server, candidate\.tool,/);assert.match(chat,/expectedServer = server, expectedTool = tool/);
  assert.match(dialog,/expectedServer = approvedRegistration/);
  assert.match(client,/invokeOnCancellation\s*\{\s*call\.cancel\(\)/);
  assert.match(client,/McpSseParser\.readResponse/);
