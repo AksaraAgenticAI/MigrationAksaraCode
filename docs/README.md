@@ -49,6 +49,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 - [P2.2 Native Runtime Upstream Audit](archive/P2-NATIVE-RUNTIME-UPSTREAM-AUDIT.md)
 - [Post-Forge Master Repair — evidence ledger](archive/POST-FORGE-MASTER-REPAIR.md)
 - [Aksara Renaissance: global technical debt audit](android-rebuild/AKSARA-RENAISSANCE-TECHNICAL-DEBT-AUDIT.md)
+- [Cortex, OpenCode and terminal audit: checkpoint for an independent reviewer](android-rebuild/CORTEX-AUDIT-CHECKPOINT.md)
 - [Physical failure baseline](archive/CONNECTOR-EXECUTION-REPAIR.md)
 - [Memory Summary regression audit (draft)](archive/MEMORY-SUMMARY-REGRESSION-AUDIT.md)
 - [Native regex and routing audit](archive/NATIVE-REGEX-ROUTING-AUDIT.md)

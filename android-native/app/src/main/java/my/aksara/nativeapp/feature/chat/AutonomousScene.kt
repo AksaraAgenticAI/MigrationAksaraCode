@@ -94,7 +94,7 @@ internal object AutonomousScene {
         val styleName=json.getString("style")
         require(styleName!="UNSUPPORTED"){"This visual is outside the local animation renderer. Generative video needs a model that supports it."}
         val style=Style.valueOf(styleName)
-        require(style!=Style.PROMO||allowPromo){"Promosi Aksara mesti diminta secara jelas."}
+        require(style!=Style.PROMO||allowPromo){"An Aksara promo must be asked for explicitly."}
         val labels=json.optJSONArray("labels")?.let{a->require(a.length()<=24);List(a.length()){a.getString(it)}}?:emptyList()
         val values=json.optJSONArray("values")?.let{a->require(a.length()<=24);List(a.length()){a.getDouble(it)}}?:emptyList()
         val elements=json.optJSONArray("elements")?.let{a->

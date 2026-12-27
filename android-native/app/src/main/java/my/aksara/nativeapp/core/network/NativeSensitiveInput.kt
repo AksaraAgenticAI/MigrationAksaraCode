@@ -20,6 +20,13 @@ internal object NativeSensitiveInput {
     private val cardShape=Regex("""(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)""")
     private val contact=grammar("""[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:nombor telefon|phone[ _]number|alamat rumah|home[ _]address|tarikh lahir|date[ _]of[ _]birth|birth[ _]date)(?:\s+(?:aku|saya|kami|my))?["\']?\s*(?:[:=]|\s(?:ialah|adalah|is)\b)\s*\S+""")
 
+    private val privateKeyBody=Regex("""-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----(?:\s|\\[rn])*[A-Za-z0-9+/=]{40,}""")
+    /**
+     * An issued key or token inside a file. Source code and documentation name such things all the time, so an
+     * example header (`Bearer abc12345`), a PEM marker without a body and a hyphenated class name are not one.
+     */
+    fun credential(text:String):Boolean=privateKeyBody.containsMatchIn(text)||credentialValue.findAll(text).any{
+        !it.value.startsWith("bearer",true)&&!it.value.startsWith("-----")&&it.value.any(Char::isDigit)&&it.value.any(Char::isLetter)}
     /** A key, password, identity, account or card number is in the text. Its owner's own words about them are not. */
     fun protectedMaterial(text:String):Boolean=credentialValue.containsMatchIn(text)||labelled.containsMatchIn(text)||
         stated.containsMatchIn(text)||beside.containsMatchIn(text)||identity.containsMatchIn(text)||

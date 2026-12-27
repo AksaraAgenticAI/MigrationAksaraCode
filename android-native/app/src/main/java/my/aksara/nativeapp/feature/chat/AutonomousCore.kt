@@ -71,7 +71,8 @@ internal object AutonomousCore {
         require(kind !in setOf(Kind.ZIP,Kind.IMAGE,Kind.AUDIO,Kind.SPEECH,Kind.WAV_AUDIO)){"Ask for a project or an image explicitly."}
         // Model cannot authorize external agents, change the user's objective or execute code.
         require(json.keys().asSequence().all{it=="kind"})
-        return Task(kind,if(kind==Kind.VIDEO)Agent.LOCAL else Agent.GATEWAY,objective)
+        // The same choice as a typed video task: sound, people and general 3D are refused by the local silent renderer.
+        return Task(kind,when{kind!=Kind.VIDEO->Agent.GATEWAY;AutonomousVideo.needsMediaAgent(objective)->Agent.MEDIA_AGENT;else->Agent.LOCAL},objective)
     }
     // Semantic fallback is a typed routing decision, not a source of executable commands.
     internal fun semanticPlan(raw:String,objective:String):Task {
@@ -173,8 +174,8 @@ internal object AutonomousCore {
         val numbers=mapOf("satu" to 1,"dua" to 2,"tiga" to 3,"empat" to 4,"lima" to 5,"one" to 1,"two" to 2,"three" to 3,"four" to 4,"five" to 5)
         val matches=Regex("""\b(\d{1,3}|satu|dua|tiga|empat|lima|one|two|three|four|five)\s*(?:halaman|muka\s+surat|pages?)\b""",RegexOption.IGNORE_CASE)
             .findAll(objective.substringBefore("\n\n[PROJECT_CONTEXT]\n")).mapNotNull{it.groupValues[1].toIntOrNull()?:numbers[it.groupValues[1].lowercase()]}.distinct().toList()
-        require(matches.size<=1){"Bilangan halaman PDF bercanggah."}
-        return matches.firstOrNull()?.also{require(it in 1..20){"PDF tempatan menyokong 1 hingga 20 halaman eksplisit."}}
+        require(matches.size<=1){appText("The request names more than one PDF page count.","Bilangan halaman PDF bercanggah.")}
+        return matches.firstOrNull()?.also{require(it in 1..20){appText("A local PDF can have 1 to 20 requested pages.","PDF tempatan menyokong 1 hingga 20 halaman eksplisit.")}}
     }
 
     internal suspend fun executeInline(context:Context,api:ChatApi,id:String,planned:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
@@ -411,7 +412,7 @@ internal object AutonomousHeadlessAgent {
                     75 -> "Another session is using this agent; close that session first."
                     124 -> "Agent timeout."
                     126,127 -> "Runtime or dependency could not be run (exit "+running.exitValue()+")."
-                    else -> "Process failed (exit "+running.exitValue()+"). Semak terminal."
+                    else -> "Process failed (exit "+running.exitValue()+"). Check the terminal."
                 }
             }
             events.finish(progress)

@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 
 ACTIONS = ("status", "battery", "storage", "clipboard-get", "clipboard-set", "notify", "open", "share", "notification-settings", "storage-settings")
+MAX_VALUE = 4096
 
 
 def main():
@@ -22,6 +23,10 @@ def main():
         if action in ("clipboard-set", "notify", "open", "share"):
             command.add_argument("value", help="Text or HTTP(S) URL for this operation")
     args = parser.parse_args()
+    # Counted as Android counts them (UTF-16), before anything is sent.
+    if len(getattr(args, "value", "").encode("utf-16-le", "surrogatepass")) > 2 * MAX_VALUE:
+        print(f"Aksara Native Bridge: text is longer than {MAX_VALUE} characters.", file=sys.stderr)
+        return 2
     root_value = os.environ.get("CORTEX_ROOT")
     if not root_value:
         print("Aksara Native Bridge: CORTEX_ROOT is unavailable.", file=sys.stderr)

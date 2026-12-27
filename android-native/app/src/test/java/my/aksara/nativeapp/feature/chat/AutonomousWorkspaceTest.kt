@@ -155,7 +155,29 @@ class AutonomousWorkspaceTest {
 
     @Test fun deliverableInventoryDoesNotAcceptSecretOrHiddenFiles(){
         listOf("demo.py","report.pdf","slides.pptx","data.xlsx","model.glb","sound.wav","animation.mp4","README.md","index.html").forEach{assertTrue(it,AutonomousAgentBundle.accepted(it))}
-        listOf(".env",".gitignore","id_rsa","private_key.pem","credentials.json","api_token.txt","unknown.bin").forEach{assertFalse(it,AutonomousAgentBundle.accepted(it))}
+        listOf(".env",".gitignore","id_rsa","private_key.pem","credentials.json","release.jks","node_modules").forEach{assertFalse(it,AutonomousAgentBundle.accepted(it))}
+        // A name says nothing about the contents, and an importer that never runs a file needs no list of allowed types.
+        listOf("tokenizer.py","secret_santa.html","credential_form.tsx","api_token.txt","App.vue","schema.prisma","font.woff2","app.apk").forEach{assertTrue(it,AutonomousAgentBundle.accepted(it))}
+    }
+    @Test fun aProjectKeepsAllItsFilesAndNamesTheOnesLeftOut(){
+        val root=java.nio.file.Files.createTempDirectory("deliverables").toFile()
+        try{
+            File(root,"pkg").mkdir()
+            File(root,"pkg/__init__.py").writeText("")
+            File(root,"pkg/tokenizer.py").writeText("import os\nTOKEN=os.environ['API_TOKEN']  # password: read from the environment\n")
+            File(root,"id_rsa").writeText("x")
+            File(root,"node_modules").mkdir();File(root,"node_modules/a.js").writeText("1")
+            val found=AutonomousAgentBundle.inventory(root)
+            assertEquals(listOf("pkg/__init__.py","pkg/tokenizer.py"),found.files.map{it.relativeTo(root).invariantSeparatorsPath})
+            assertEquals(listOf("id_rsa","node_modules"),found.withheld.map{it.name})
+            assertFalse(AutonomousAgentBundle.holdsCredential(File(root,"pkg/tokenizer.py")))
+            File(root,"README.md").writeText("Send `Authorization: Bearer abc12345`; PEM files start with -----BEGIN PRIVATE KEY-----. Class sk-folding-cube-container.")
+            assertFalse(AutonomousAgentBundle.holdsCredential(File(root,"README.md")))
+            // The value is what is protected, in any file and across the edge of a read buffer.
+            val key="ghp_"+"a1B2".repeat(9)
+            val leak=File(root,"notes.txt").apply{writeText("x".repeat(65520)+" "+key+"\n")}
+            assertTrue(AutonomousAgentBundle.holdsCredential(leak))
+        }finally{root.deleteRecursively()}
     }
     @Test fun deliverableSourceCannotFollowSymlinkOrEscapeRoot(){
         val parent=java.nio.file.Files.createTempDirectory("agent-source").toFile()

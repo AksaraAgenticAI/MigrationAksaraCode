@@ -3,6 +3,7 @@ package my.aksara.nativeapp.core.linux
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import org.json.JSONArray
 
 /** Only curated tutorial commands survive process death. Arbitrary terminal/external text stays in RAM. */
@@ -10,9 +11,11 @@ internal object CortexClipboardHistory {
     const val LIMIT=100
     private const val MAX_LENGTH=12000
     private val recent=mutableListOf<String>()
-    private val sensitive=Regex("""(?i)(-----BEGIN [^-]*PRIVATE KEY-----|(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization|bearer|--token|--password|ghp_|github_pat_|sk-[a-z0-9])|https?://[^/\s]+:[^/\s]+@)""")
+    /** What a terminal adds to the shared grammar: a value given to a flag or to a shell variable, but not `$NAME`. */
+    private val shellSecret=Regex("""(?i)(?:--(?:[a-z-]+-)?(?:token|password|passwd|secret|api-key)[=\s]+|\b\w*(?:key|token|password|passwd|secret|credentials?)=)["']?(?![-"'${"$"}<\s])[^\s"']+""")
+    private fun sensitive(value:String)=NativeSensitiveInput.protectedMaterial(value)||shellSecret.containsMatchIn(value)
     internal fun eligible(value:String):Boolean =
-        value.isNotBlank() && value.length<=MAX_LENGTH && !sensitive.containsMatchIn(value) &&
+        value.isNotBlank() && value.length<=MAX_LENGTH && !sensitive(value) &&
             value.none{it!='\n'&&it!='\t'&&it!='\r'&&Character.isISOControl(it)}
     @Synchronized fun merge(current:List<String>,saved:List<String>):List<String> {
         val result=(current+recent+saved).filter(::eligible).distinct().take(LIMIT)

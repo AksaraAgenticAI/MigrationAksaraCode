@@ -27,6 +27,9 @@ class AutonomousCoreTest{
         for(raw in listOf("""{"kind":"PDF","agent":"OPENCODE"}""","""{"kind":"SHELL"}""","""{"kind":"ZIP"}""","""{"kind":"UNSUPPORTED"}""","""{"kind":"VIDEO","command":"run"}""","""{"kind":"AUDIO"}"""))
             assertTrue(raw,runCatching{AutonomousCore.parsePlan(raw,"topic")}.isFailure)
         assertEquals(AutonomousCore.Agent.PROJECT,AutonomousCore.semanticPlan("""{"kind":"WORKSPACE"}""","research").agent)
+        // A planned video takes the same engine as a typed one, so a request with sound is not sent to the silent renderer.
+        assertEquals(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.semanticPlan("""{"kind":"VIDEO"}""","video pantai dengan muzik").agent)
+        assertEquals(AutonomousCore.Agent.LOCAL,AutonomousCore.semanticPlan("""{"kind":"VIDEO"}""","animasi gelombang sinus tanpa muzik").agent)
         assertEquals(AutonomousCore.Agent.PROJECT_AGENT,AutonomousCore.semanticPlan("""{"kind":"EXECUTION"}""","compute").agent)
         assertTrue(runCatching{AutonomousCore.semanticPlan("""{"kind":"EXECUTION","command":"rm"}""","x")}.isFailure)
         // A visual deliverable named without a listed keyword is still the model's image decision.

@@ -7,7 +7,7 @@ if [ "${1:-}" = "--check" ] || [ "$#" -eq 0 ]; then
     printf 'Example: cd %s/Download\n' "$target"
     exit 0
   fi
-  printf '[LIMITED] Storage access is not allowed yet. Allow it in Cortex HUB > Storage > Allow Access.\n' >&2
+  printf '[LIMITED] Storage access is not allowed yet. Allow it in Explore Cortex > Storage > Allow Access.\n' >&2
   exit 1
 fi
 printf 'Usage: termux-setup-storage [--check]\n'

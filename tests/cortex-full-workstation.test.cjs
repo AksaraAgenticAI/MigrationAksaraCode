@@ -151,6 +151,23 @@ test('pkg helper blocks protected full distribution upgrades without invoking su
   assert.equal(result.status,64);
   assert.match(result.stderr,/Blocked: full-upgrade/);
 });
+test('pkg install refreshes the package index only while there is none',()=>{
+  const {spawnSync}=require('node:child_process'),fs=require('node:fs'),path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pkg-'));
+  try{
+    // A stand-in sudo records what would run; the index directory is the only thing the helper looks at.
+    fs.writeFileSync(path.join(dir,'sudo'),'#!/bin/sh\necho "$*" >> "$PKG_LOG"\n',{mode:0o755});
+    const lists=path.join(dir,'lists');fs.mkdirSync(lists);
+    const run=()=>{const log=path.join(dir,'log');fs.writeFileSync(log,'');
+      const r=spawnSync('bash',[root+'assets/cortex-foundation/aksara-pkg','install','jq'],{encoding:'utf8',env:{PATH:dir+':'+process.env.PATH,PKG_LOG:log,AKSARA_APT_LISTS:lists}});
+      assert.equal(r.status,0,r.stderr);return fs.readFileSync(log,'utf8').trim().split('\n');};
+    let calls=run();
+    assert.equal(calls.length,2);assert.match(calls[0],/ update$/);assert.match(calls[1],/--no-remove -y install jq$/);
+    fs.writeFileSync(path.join(lists,'ports.ubuntu.com_main_binary-arm64_Packages.lz4'),'');
+    calls=run();
+    assert.equal(calls.length,1);assert.match(calls[0],/install jq$/);
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
 
 test('existing Ubuntu installations receive full-capability helpers and an explicit non-destructive package migration',()=>{
   const runtime=read(root+'java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt');

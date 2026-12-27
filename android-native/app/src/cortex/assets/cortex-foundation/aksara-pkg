@@ -27,7 +27,12 @@ HELP
     ;;
   update) exec sudo apt-get -o DPkg::Lock::Timeout=30 update ;;
   upgrade) exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y upgrade ;;
-  install) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install "$@" ;;
+  install) need_args "$@"
+    # Ubuntu is delivered without a package index; until there is one, every name is "Unable to locate package".
+    if ! compgen -G "${AKSARA_APT_LISTS:-/var/lib/apt/lists}/*_Packages*" >/dev/null; then
+      sudo apt-get -o DPkg::Lock::Timeout=30 update
+    fi
+    exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install "$@" ;;
   reinstall) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-install-recommends --no-remove -y install --reinstall "$@" ;;
   remove|uninstall) need_args "$@"; exec sudo apt-get -o DPkg::Lock::Timeout=30 --no-auto-remove -y remove "$@" ;;
   search) need_args "$@"; exec apt-cache search "$@" ;;

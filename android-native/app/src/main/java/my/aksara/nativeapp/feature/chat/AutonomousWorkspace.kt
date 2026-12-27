@@ -33,7 +33,7 @@ internal object AutonomousWorkspace {
             var done=emptySet<String>()
             while(done.size<steps.size){
                 val next=ready(steps,done)
-                require(next.isNotEmpty()){"Pelan mempunyai dependency cycle."}
+                require(next.isNotEmpty()){"The project plan depends on itself."}
                 done=done+next.map{it.id}
             }
         }
@@ -230,7 +230,7 @@ internal object AutonomousWorkspace {
             catch(e:CancellationException){throw e}
             catch(e:Exception){failure=e;NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true)}
         }
-        throw IllegalStateException("Langkah "+step.id+" failed after a verification attempt.",failure)
+        throw IllegalStateException("Step "+step.id+" failed after a verification attempt.",failure)
     }
     suspend fun run(context:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
         if(task.agent==AutonomousCore.Agent.PROJECT_AGENT)return AutonomousHeadlessAgent.runProject(context,outputId,task,emit,approve)
@@ -362,7 +362,7 @@ internal object AutonomousWorkspace {
         when{
             state=="partial"->appText("Partly finished project: ","Projek separa siap: ")+id
             state=="complete"->appText("Project: ","Projek: ")+id+" · "+(steps?.length()?:0)+appText(" steps completed."," langkah lengkap secara struktur.")
-            state=="imported"->appText("Agent project: ","Projek agent: ")+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported. Check the README, test results and manifest."
+            state=="imported"->appText("Agent project: ","Projek agent: ")+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported"+((j.optJSONArray("withheld")?.length()?:0).takeIf{it>0}?.let{", $it left out (listed in the manifest)"}.orEmpty())+". Check the README, test results and manifest."
             else->appText("Check the project's manifest.","Semak manifest projek.")
         }
     }.getOrDefault(appText("The bundle is ready; check its manifest before treating the project as finished.","Bundle tersedia; semak manifest sebelum menganggap projek lengkap."))

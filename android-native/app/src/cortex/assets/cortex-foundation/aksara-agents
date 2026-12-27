@@ -210,8 +210,9 @@ case "${1:-status}" in
     work=$(pwd -P)
     [[ "$work" == "$project_root/"* ]] || { step "Run from a project inside aksara-agent-workspace."; exit 2; }
     [ "$#" -le 20 ] || exit 2
+    requirement='^[A-Za-z0-9][A-Za-z0-9._-]{0,79}(\[[A-Za-z0-9,._-]{1,80}\])?((==|>=|<=|~=|!=|>|<)[A-Za-z0-9.*+!]{1,40}(,(==|>=|<=|~=|!=|>|<)[A-Za-z0-9.*+!]{1,40})*)?$'
     for package in "$@"; do
-      [[ "$package" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || { step "Use package names, not shell flags or URLs."; exit 2; }
+      [[ "$package" =~ $requirement ]] || { step "Use package names with an optional [extra] or version, not flags or URLs."; exit 2; }
     done
     command -v uv >/dev/null || { step "UV unavailable; reinstall the Ubuntu Workstation."; exit 69; }
     envdir="$work/.aksara-venv"
