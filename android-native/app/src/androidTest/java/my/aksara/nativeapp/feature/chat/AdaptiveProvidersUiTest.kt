@@ -97,23 +97,24 @@ class AdaptiveProvidersUiTest {
         scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
             ComposerThinkingPopover(ChatState(loaded = true, memoryEnabled = true), {}, {}, {}) } }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
-        assertEquals(listOf("ILMU AI" to "Malaysia", "Aksara Free Fallback" to "", "Askesis Dreaming Memory" to "", "Thinking Mode" to ""), rows)
+        assertEquals(listOf("ILMU AI" to "Malaysia", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->
                 val row = compose.onNodeWithText(name, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-                // The secondary label is a line of its own under the name.
+                // The secondary words follow the name on the same line, and are smaller.
                 detail.ifEmpty { if (name == "Thinking Mode") "Autonomous" else null }?.let {
                     val line = compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-                    assertTrue("$name: $it", line.top >= row.bottom - 2f && line.left == row.left)
+                    assertTrue("$name: $it", line.left >= row.right && line.height < row.height && line.top >= row.top && line.bottom <= row.bottom + 2f)
                 }
                 row.top
             }
             assertEquals("Owner order", tops.sorted(), tops)
             keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
             for (retired in listOf("Alibaba", "ChatGPT", "Adaptive", "BYOK", "Incoming")) compose.onAllNodesWithText(retired).assertCountEquals(0)
-            for ((page, expected) in listOf("ILMU AI" to "Check", "Aksara Free Fallback" to "Nara Router", "Askesis Dreaming Memory" to "E5-Small Retrieval", "Thinking Mode" to "Thinking Mode")) {
-                compose.onNodeWithText(page).performClick(); compose.waitForIdle()
+            for ((row, page, expected) in listOf(Triple("ILMU AI", "ILMU AI", "Check"), Triple("Aksara", "Aksara Free Fallback", "Nara Router"),
+                Triple("Askesis", "Askesis Dreaming Memory", "E5-Small Retrieval"), Triple("Thinking Mode", "Thinking Mode", "Thinking Mode"))) {
+                compose.onNodeWithText(row).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected).assertExists()
                 keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())
                 if (page == "Aksara Free Fallback") {
@@ -125,7 +126,7 @@ class AdaptiveProvidersUiTest {
                     compose.onNodeWithText("Nara Router").assertExists()
                 }
                 compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
-                compose.onNodeWithText("Aksara Free Fallback").assertIsDisplayed()
+                compose.onNodeWithText("Free Fallback", useUnmergedTree = true).assertIsDisplayed()
             }
         }
     }

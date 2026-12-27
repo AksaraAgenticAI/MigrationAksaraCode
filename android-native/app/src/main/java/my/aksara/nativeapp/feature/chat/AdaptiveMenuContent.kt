@@ -28,9 +28,11 @@ internal object AdaptiveMenuRoutes {
     const val DREAMING="adaptive-dreaming"
     /** Visual order only. Routing precedence is decided per request, never by this list. */
     val groups=listOf(ILMU,FREE,DREAMING,THINKING)
-    /** A row's name and the line under it. Thinking Mode shows the chosen mode there. */
+    /** A row's name and the smaller grey words after it on the same line. Thinking Mode shows the chosen mode there. */
     fun identity(id:String):Pair<String,String> = when(id){
         ILMU->"ILMU AI" to "Malaysia"
+        FREE->"Aksara" to "Free Fallback"
+        DREAMING->"Askesis" to "Dreaming Memory"
         else->requireNotNull(title(id)) to ""
     }
     fun freeDetail(id:String)=DETAIL+id
@@ -77,7 +79,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     if(label.trim().lowercase(java.util.Locale.ROOT) in setOf("failed","error","auth error","offline","misconfigured","backend unreachable","runtime / dependency failure","timeout","rate limited","cooldown","install interrupted","interrupted","installed · degraded"))
         AksaraSemanticColour.status(label) else AksaraUnifiedGlass.secondary
 
-/** Four rows with one shared layout: a name and, for two of them, a line under it. How each one stands is on its own page. */
+/** Four rows of one line each: a name and smaller grey words after it. How each one stands is on its own page. */
 @Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
     AksaraSettingsCluster {
         AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
@@ -88,7 +90,7 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
                 else->"thinking-mode"
             }
             val (name,detail)=AdaptiveMenuRoutes.identity(id)
-            ProviderRow(name,if(id==AdaptiveMenuRoutes.THINKING)thinkingModeLabel(state.mode) else detail,
+            ProviderRow(name,if(id==AdaptiveMenuRoutes.THINKING)thinkingModeLabel(state.mode) else detail,inline=true,
                 modifier=Modifier.aksaraBouncyClick(enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}){
                 AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
             }
@@ -96,11 +98,16 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     }
 }
 
-/** The shared row of the AI Models pages: a provider's own mark, its name and one quiet line. */
-@Composable internal fun ProviderRow(name:String,note:String,noteColor:androidx.compose.ui.graphics.Color=AksaraUnifiedGlass.secondary,modifier:Modifier=Modifier,trailing:(@Composable ()->Unit)?=null,icon:@Composable ()->Unit){
+/** The shared row of the AI Models pages: a provider's own mark, its name and one quiet line, or [inline] quiet words after the name. */
+@Composable internal fun ProviderRow(name:String,note:String,noteColor:androidx.compose.ui.graphics.Color=AksaraUnifiedGlass.secondary,modifier:Modifier=Modifier,trailing:(@Composable ()->Unit)?=null,inline:Boolean=false,icon:@Composable ()->Unit){
     Row(modifier.fillMaxWidth().heightIn(min=50.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
         Box(Modifier.size(24.dp),contentAlignment=Alignment.Center){icon()}
-        Column(Modifier.weight(1f)){
+        if(inline)Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            AksaraText(name,Modifier.alignByBaseline(),size=15f,line=20f,weight=600,maxLines=1)
+            // Grey in every theme; the shared secondary ink is white on Dark and Liquid Glass.
+            if(note.isNotBlank())AksaraText(note,Modifier.weight(1f,fill=false).alignByBaseline(),size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,
+                color=uiTextColor(AksaraUnifiedGlass.primary).copy(alpha=.7f),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }else Column(Modifier.weight(1f)){
             AksaraText(name,size=15f,line=20f,weight=600,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if(note.isNotBlank())AksaraText(note,size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,color=noteColor)
         }
