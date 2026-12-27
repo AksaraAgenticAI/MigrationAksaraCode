@@ -116,6 +116,8 @@ any other setup.
   variable in Netlify to a plain number, for example `15`, and deploy. The amounts follow the published prices; the ILMU console is the bill.
 - Stop closes the connection. It is not proof that ILMU stops charging. There is no automatic top-up.
 - `X-ILMU-No-Capture: true` is sent with every request.
+- When ILMU gives no answer, the function log in Netlify says why: a line `[ilmu] no answer` with the status and reason, without the
+  question or the key. `spending_ledger_unavailable` means Aksara itself held the question back, because it could not record the cost.
 - The app and the gateway's status answer show no amounts. While a limit or an empty balance lasts, the page says that ILMU rests and
   Free Fallback answers, in the language of the app; the status answer also names the reason. The ledger is in Netlify Blobs, the bill in the ILMU console.
 - To stop it at once, set `ILMU_MONTHLY_LIMIT_MYR` to `0` or remove `ILMU_API_KEY`, and deploy.

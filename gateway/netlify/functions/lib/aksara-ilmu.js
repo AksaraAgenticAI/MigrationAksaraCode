@@ -88,8 +88,11 @@ function cost(model,usage){
 const IP_LIMIT="ip_daily_limit";
 const refuse=(status,reason,retryAfterSeconds)=>Object.assign(Error("ILMU "+reason),{status,reason,retryAfterSeconds,preAdmissionHttp:true});
 const ledger={
+ // Netlify packs a module function without the packages that only a require() names, so the streaming function
+ // imports the library itself and puts it here.
+ library:()=>require("@netlify/blobs"),
  store(){
-  const {getStore}=require("@netlify/blobs"),event=Credentials.event(),options={name:"aksara-ilmu-spend-v1",consistency:"strong"};
+  const {getStore}=ledger.library(),event=Credentials.event(),options={name:"aksara-ilmu-spend-v1",consistency:"strong"};
   // A Lambda-style function receives its storage access in the event. The library's connectLambda leaves out the uncached
   // address, without which every strongly consistent read is refused.
   if(event?.blobs){
@@ -162,7 +165,7 @@ async function reserve(body,now=Date.now()){
   late=true;
   // A hold that is written after all belongs to a request that was never sent.
   void work.then(()=>settle({...hold,charged:false})).catch(()=>{});
-  throw error.preAdmissionHttp?error:refuse(503,"spending_ledger_unavailable",60);
+  throw error.preAdmissionHttp?error:Object.assign(refuse(503,"spending_ledger_unavailable",60),{errorType:String(error.code||error.name).slice(0,45)});
  }
  return hold;
 }

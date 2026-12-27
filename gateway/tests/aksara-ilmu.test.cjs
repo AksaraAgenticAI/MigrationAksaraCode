@@ -580,6 +580,17 @@ test("the ledger works through Netlify's library in a Lambda-style function and 
  finally{if(old===undefined)delete process.env.NETLIFY_BLOBS_CONTEXT;else process.env.NETLIFY_BLOBS_CONTEXT=old;}
 });
 
+test("the streaming function brings the ledger library itself, because its package holds nothing that only a require() names",async()=>{
+ const Module=require("node:module"),resolve=Module._resolveFilename,context=process.env.NETLIFY_BLOBS_CONTEXT;
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ process.env.NETLIFY_BLOBS_CONTEXT=encoded({edgeURL:"https://cached.blobs.test",uncachedEdgeURL:"https://uncached.blobs.test",token:"t",siteID:"site",deployID:"deploy"});
+ Module._resolveFilename=function(name,...rest){if(name==="@netlify/blobs")throw Object.assign(Error("Cannot find module"),{code:"MODULE_NOT_FOUND"});return resolve.call(this,name,...rest);};
+ try{await edge(async()=>{
+  const out=await stream(new Request("https://aksara.test/",{method:"POST",body:body()}));
+  assert.equal(JSON.parse((await out.text()).trim().split("\n").at(-1)).provider,"ilmu");
+ });}finally{Module._resolveFilename=resolve;if(context===undefined)delete process.env.NETLIFY_BLOBS_CONTEXT;else process.env.NETLIFY_BLOBS_CONTEXT=context;}
+});
+
 test("a storage that never answers does not hold the question back, and a hold it writes later is released",async()=>{
  const asked=[];
  await using({fetch:async(url,options)=>{asked.push(url);return reply(JSON.parse(options.body).model);}},async store=>{

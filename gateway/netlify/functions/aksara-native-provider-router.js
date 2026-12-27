@@ -522,6 +522,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // An answer that came but could not be used in this form is not silence.
    if(provider.id===Ilmu.ID&&!["unified_contract","invalid_json","output_limit","response_too_large"].includes(err.reason)){
     Ilmu.gaveNothing();
+    // The only trace of why the main provider did not answer. Nothing of the question or the key is in it.
+    if(!Ilmu.stopped())console.warn("[ilmu] no answer",{effort:reasoningLevel,status:Number(err.status||0),reason:err.reason||err.name,errorType:err.errorType||err.cause?.code||"",stream:!!onDelta,elapsedMs:Date.now()-attemptStarted});
     // No answer at all: a server error, a broken connection, an empty reply, or a long wait. A short time limit proves nothing.
     const code=Number(err.status||0);
     if(holds.length&&!emitted&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
