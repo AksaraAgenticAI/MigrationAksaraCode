@@ -446,6 +446,22 @@ test("requests that fail together count once, and Stop or a short time limit doe
   assert.equal(only(store).silent,undefined,"short time limit");
  });
 });
+test("what Aksara does on its own never uses ILMU, even when a caller offers it, and questions still do",async()=>{
+ const urls=[],ids=["groq","ilmu"],json='{"entries":[]}';
+ const ask=(more,plan)=>post(body(more,{providers:ids,...plan}));
+ await using({fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model,json);}},async store=>{
+  for(const [label,more,plan] of [
+   ["summary",{summarize:true,maintenancePool:true,history:[{role:"user",content:"Hai"},{role:"assistant",content:"Ya"}]},{purpose:"summary",task:"summary",maintenancePool:true}],
+   ["reflection",{maintenancePool:true},{purpose:"reflection",task:"reflection",format:"json",maintenancePool:true}],
+   ["memory proposal",{nativeSynthesis:true,memoryProposalPool:true},{format:"json",memoryProposalPool:true}]]){
+   urls.length=0;const out=await ask(more,plan);
+   assert.equal(out.status,200,label+": "+out.text.slice(0,200));assert.deepEqual([...new Set(urls)],[GROQ],label);
+  }
+  urls.length=0;const pinned=await ask({nativeSynthesis:true,memoryProposalProvider:"ilmu"},{format:"json",providers:["ilmu"]});
+  assert.equal(pinned.status,400);assert.deepEqual(urls,[]);assert.equal(store.rows.size,0,"nothing was reserved");
+  assert.equal((await ask({},{})).provider,"ilmu");
+ });
+});
 test("after a limit is raised ILMU leads again within fifteen minutes",async t=>{
  t.mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,10,4)});
  await using({env:{ILMU_DAILY_LIMIT_MYR:"0"},fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{

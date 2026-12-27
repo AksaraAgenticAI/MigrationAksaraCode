@@ -845,7 +845,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         // Prefer the already observed recipient when still available. A
         // separate isolated equal-pool grant permits cooperative recovery
         // without exporting history, notes, attachments or tool observations.
-        val provider=answer?.provider?.takeIf{it in NativeRequestPolicy.memoryProposalProviders}
+        val provider=answer?.provider?.takeIf{it in NativeRequestPolicy.backgroundProviders}
         if(provider!=null){
             val pinned=attempt{
                 val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalProvider",provider))
@@ -855,7 +855,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }
         return attempt{
             val result=api.post(BackendRoutes.CHAT,JSONObject(payload.toString()).put("memoryProposalPool",true))
-            result.optString("reply").takeIf{result.optBoolean("direct")||result.optString("provider") in NativeRequestPolicy.memoryProposalProviders}
+            result.optString("reply").takeIf{result.optBoolean("direct")||result.optString("provider") in NativeRequestPolicy.backgroundProviders}
         }
     }
     private data class OwnerCapture(val synthesis:String?=null,val failed:Boolean=false,val receipt:Boolean=false,val savedEntries:List<String> = emptyList())

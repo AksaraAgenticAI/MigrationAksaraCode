@@ -83,6 +83,8 @@ any other setup.
 - `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. ILMU is first in the route order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back.
   One question has several steps; once ILMU gave it nothing, none of the later steps asks or pays ILMU again. After
   visible output or an uncertain tool action nothing is repeated.
+- What Aksara does on its own (conversation summary, reflection, memory proposals) never uses ILMU: the app does not offer it, and the
+  gateway removes it from such a request. Its credit is for questions.
 - ILMU is the main provider, not a dependency. After a refusal it rests, and questions go straight to Free Fallback without asking
   it again: 15 minutes for an empty balance or a used-up quota, at most 15 minutes at a time for
   Aksara's daily and monthly limits, so a raised limit or a new day is noticed by itself, a minute (or the time ILMU

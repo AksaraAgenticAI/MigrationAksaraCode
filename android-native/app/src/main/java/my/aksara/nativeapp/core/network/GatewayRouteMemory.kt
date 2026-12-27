@@ -43,7 +43,7 @@ internal class GatewayRouteMemory(
         }}
     }
     /** The gateway's newest measurements, returned with an answer to a request that carried the keys [used]. What an older key experienced says nothing about the one that replaced it. */
-    @Synchronized fun learn(told:JSONArray?,used:Map<String,String>){
+    @Synchronized fun learn(told:JSONArray?,used:Map<String,String>,mainOffered:Boolean=true){
         val at=now()
         for(i in 0 until minOf(told?.length()?:0,32)){
             val row=told?.optJSONObject(i)?:continue
@@ -52,7 +52,8 @@ internal class GatewayRouteMemory(
             if(revision!=revisions[id].orEmpty())continue
             rows[id]=Row(clean(row),at,revision)
         }
-        if((told?.length()?:0)>0)heard=at
+        // Work that may not use the main provider never mentions it, which says nothing about whether it is there.
+        if(mainOffered&&(told?.length()?:0)>0)heard=at
         if((told?.length()?:0)>0)save(JSONObject().also{o->rows.forEach{(id,row)->o.put(id,JSONObject().put("n",row.numbers).put("at",row.at).put("rev",row.revision))}}.toString())
     }
     /** Whether the gateway should be asked first because its main provider can answer: not while that rests, and not while
@@ -77,5 +78,5 @@ internal class GatewayRouteMemory(
     }
 }
 
-/** The key revisions that one request carried, kept with that request until its answer. */
-internal class GatewayRouteKeys(val revisions:Map<String,String>)
+/** The key revisions that one request carried and whether it offered the main provider, kept with that request until its answer. */
+internal class GatewayRouteKeys(val revisions:Map<String,String>,val mainOffered:Boolean)

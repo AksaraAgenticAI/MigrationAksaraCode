@@ -157,6 +157,8 @@ class PublicInferenceEngineTest {
     }
     @Test fun aGatewayWithoutTheMainProviderKeepsTheMeasuredChoice(){
         assertTrue("nothing is known yet",gatewayRoutes.mainAvailable())
+        gatewayRoutes.learn(JSONArray("""[{"provider":"groq","ok":1,"age":0}]"""),emptyMap(),mainOffered=false)
+        assertTrue("background work never mentions it",gatewayRoutes.mainAvailable())
         fun told(row:String)=gatewayRoutes.learn(JSONArray(row),emptyMap())
         told("""[{"provider":"groq","ok":1,"age":0}]""");assertFalse(gatewayRoutes.mainAvailable())
         clock+=10*60_000L;assertTrue("asked again in case it was set up since",gatewayRoutes.mainAvailable())

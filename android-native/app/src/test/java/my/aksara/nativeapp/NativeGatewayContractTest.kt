@@ -212,6 +212,16 @@ class NativeGatewayContractTest {
             .put("nativeSynthesis",true).put("memoryProposalProvider","groq")
         assertEquals("groq",NativeRequestPolicy.prepare(synthesis).getJSONObject("nativePlan").getJSONArray("providers").getString(0))
     }
+    @Test fun backgroundWorkIsNeverOfferedToThePaidMainProvider(){
+        fun providers(p:JSONObject)=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getJSONArray("providers").let{r->(0 until r.length()).map{r.getString(it)}}
+        val proposal=JSONObject().put("question","Extract fact: Aku suka kopi").put("nativeSynthesis",true).put("memoryProposalPool",true)
+        val summary=JSONObject().put("summarize",true).put("maintenancePool",true).put("history",JSONArray().put(JSONObject().put("role","user").put("content","Hai")))
+        val reflection=my.aksara.nativeapp.feature.chat.AksaraReflection.payload("Terangkan Kotlin","Kotlin ialah bahasa.").put("maintenancePool",true)
+        for(work in listOf(proposal,summary,reflection))assertEquals(NativeRequestPolicy.memoryProposalProviders.minus("ilmu").sorted(),providers(work))
+        assertTrue("ilmu" in providers(JSONObject().put("question","Terangkan Kotlin").put("equalProviderPool",true)))
+        assertTrue("one question of Cortex or selected text","ilmu" in providers(my.aksara.nativeapp.feature.chat.OneQuestion.payload("Terangkan Kotlin")))
+        assertThrows(IllegalArgumentException::class.java){providers(JSONObject().put("question","Extract fact").put("nativeSynthesis",true).put("memoryProposalProvider","ilmu"))}
+    }
     @Test fun scopedAdaptiveTextAndMaintenanceKeepAllEligibleProviders(){
         val base=JSONObject().put("question","Terangkan Kotlin").put("equalProviderPool",true)
             .put("contextFallback",true).put("memoryNotes","owner note")

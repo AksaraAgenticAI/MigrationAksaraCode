@@ -318,7 +318,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }catch(e:CancellationException){throw e}
             catch(_:Exception){throw IOException("Encrypted credential vault unavailable")}
             if(inference)gatewayRoutes()?.let{memory->
-                val used=credentials.associate{it.profile.provider to it.revision};routeKeys=GatewayRouteKeys(used)
+                val used=credentials.associate{it.profile.provider to it.revision}
+                val offered=body.optJSONObject("nativePlan")?.optJSONArray("providers")
+                routeKeys=GatewayRouteKeys(used,(0 until (offered?.length()?:0)).any{offered?.optString(it)==GatewayRouteMemory.MAIN})
                 body.put("adaptiveRouteMemory",kotlinx.coroutines.withContext(Dispatchers.IO){memory.rows(used)})
             }
             if(credentials.isNotEmpty()) {
@@ -345,7 +347,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(inference(path) && data.optInt("nativeProtocol")!=1)
             throw IOException("The gateway answered with another protocol version.")
         if(inference(path)&&personalSession==null)request?.tag(GatewayRouteKeys::class.java)?.let{
-            gatewayRoutes()?.learn(data.optJSONObject("routing")?.optJSONArray("memory"),it.revisions)}
+            gatewayRoutes()?.learn(data.optJSONObject("routing")?.optJSONArray("memory"),it.revisions,it.mainOffered)}
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */

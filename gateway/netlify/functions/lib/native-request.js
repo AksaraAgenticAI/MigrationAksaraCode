@@ -6,6 +6,7 @@ const Brain=require("../aksara-shared-brain");
 const Credentials=require("./adaptive-credentials");
 const Intent=require("../aksara-native-intent");
 const Mesh=require("../aksara-adaptive-mesh");
+const Ilmu=require("./aksara-ilmu");
 const Potential=require("../aksara-native-provider-potential");
 const Upload=require("./aksara-large-upload");
 const {boundedText,nativeReplyLimit}=require("./aksara-transport");
@@ -138,6 +139,8 @@ function validate(p){
  // Benchmarks select their own explicit test recipient; embeddings retain their actual wire contract.
  // Protected context without a sharing grant keeps its one authorized recipient; none is silently added.
  let providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose==="benchmark"?[benchmarkProvider]:purpose==="semantic"?requested.filter(id=>id==="gemini"):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
+ // The owner pays ILMU for the answers to questions. What Aksara does on its own (summary, reflection, memory proposals) stays free.
+ if(pinnedMemoryProvider||memoryProposalPool||["summary","reflection"].includes(purpose))providers=providers.filter(id=>id!==Ilmu.ID);
  if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":say("No provider is selected.","Tiada provider native dipilih."));
  const taskRoute=p.adaptiveTaskRoute??null;
  if(taskRoute&&!taskInference||taskInference&&(purpose!=="chat"||pinnedMemoryProvider||memoryProposalPool||maintenancePool||media.length||files.length))
