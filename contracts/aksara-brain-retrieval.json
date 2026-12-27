@@ -60,8 +60,7 @@
    },
    "ranked": [
     "memory-retrieval",
-    "memory-control",
-    "aksara-overview"
+    "memory-control"
    ]
   },
   {
@@ -72,8 +71,8 @@
    },
    "ranked": [
     "dreaming-memory",
-    "memory-retrieval",
     "askesis-memory",
+    "memory-retrieval",
     "ai-models"
    ]
   },
@@ -96,9 +95,9 @@
    },
    "ranked": [
     "voice-audio",
-    "aksara-overview",
     "privacy-data",
-    "backup-restore"
+    "backup-restore",
+    "conversation-history"
    ]
   },
   {
@@ -147,9 +146,9 @@
    },
    "ranked": [
     "experience-design",
-    "aksara-overview",
     "liquid-touch",
-    "execution-lifecycle"
+    "execution-lifecycle",
+    "listening"
    ]
   },
   {
@@ -233,8 +232,8 @@
    "ranked": [
     "linux-agent",
     "cortex-ssh-ui",
-    "cortex-workstation",
-    "cortex-agents"
+    "cortex-agents",
+    "cortex-workstation"
    ]
   },
   {
@@ -320,7 +319,7 @@
     "product-history",
     "linux-agent",
     "aksara-dashboard",
-    "aksara-overview"
+    "retired-features"
    ]
   },
   {
@@ -437,8 +436,8 @@
    "ranked": [
     "liquid-touch",
     "experience-design",
-    "aksara-overview",
-    "reverse-gravity"
+    "reverse-gravity",
+    "offline-use"
    ]
   },
   {
@@ -490,8 +489,8 @@
    "ranked": [
     "liquid-touch",
     "experience-design",
-    "aksara-overview",
-    "customization"
+    "customization",
+    "reverse-gravity"
    ]
   },
   {
@@ -503,8 +502,8 @@
    "ranked": [
     "liquid-touch",
     "experience-design",
-    "aksara-overview",
-    "reverse-gravity"
+    "reverse-gravity",
+    "offline-use"
    ]
   },
   {
@@ -514,8 +513,7 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity",
-    "aksara-overview"
+    "reverse-gravity"
    ]
   },
   {
@@ -621,10 +619,10 @@
     ]
    },
    "ranked": [
-    "aksara-overview",
     "liquid-touch",
+    "voice-audio",
     "dreaming-memory",
-    "voice-audio"
+    "askesis-memory"
    ]
   },
   {
@@ -648,8 +646,8 @@
    },
    "ranked": [
     "customization",
-    "offline-use",
     "feature-status",
+    "offline-use",
     "studio-antara"
    ]
   },
@@ -672,9 +670,8 @@
    },
    "ranked": [
     "adaptive-providers",
-    "aksara-overview",
-    "android-ownership",
-    "thinking-context"
+    "thinking-context",
+    "android-ownership"
    ]
   },
   {
@@ -749,8 +746,8 @@
    "ranked": [
     "askesis-memory",
     "retired-features",
-    "aksara-overview",
-    "feature-status"
+    "feature-status",
+    "local-runtimes"
    ]
   },
   {
@@ -763,7 +760,7 @@
     "dreaming-memory",
     "askesis-memory",
     "ai-models",
-    "aksara-overview"
+    "local-runtimes"
    ]
   },
   {
@@ -807,7 +804,8 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch"
+    "liquid-touch",
+    "aksara-dashboard"
    ]
   },
   {
@@ -967,7 +965,7 @@
     "dashboard-widgets",
     "privacy-data",
     "writing-studio",
-    "aksara-overview"
+    "listening"
    ]
   },
   {
@@ -989,7 +987,7 @@
    },
    "ranked": [
     "web-research",
-    "aksara-overview"
+    "thinking-context"
    ]
   },
   {
@@ -1078,7 +1076,7 @@
     "execution-editor-debugger",
     "product-history",
     "feature-status",
-    "cortex-workstation"
+    "retired-features"
    ]
   },
   {
@@ -1104,7 +1102,7 @@
     "system-bridge",
     "listening",
     "android-ownership",
-    "aksara-overview"
+    "linux-agent"
    ]
   },
   {
@@ -1257,7 +1255,7 @@
     "askesis-memory",
     "offline-use",
     "memory-retrieval",
-    "aksara-overview"
+    "feature-status"
    ]
   },
   {
@@ -1283,9 +1281,9 @@
    },
    "ranked": [
     "offline-use",
-    "aksara-overview",
+    "feature-status",
     "liquid-touch",
-    "feature-status"
+    "ai-models"
    ]
   },
   {
@@ -1483,8 +1481,8 @@
    "ranked": [
     "app-update",
     "product-history",
-    "aksara-overview",
-    "retired-features"
+    "retired-features",
+    "feature-status"
    ]
   },
   {
@@ -1533,9 +1531,9 @@
    },
    "ranked": [
     "sara-character",
-    "aksara-overview",
     "retired-features",
-    "voice-audio"
+    "voice-audio",
+    "conversation-history"
    ]
   },
   {
@@ -1549,6 +1547,68 @@
     "execution-paid-media",
     "conversation-history",
     "byok-adaptive"
+   ]
+  },
+  {
+   "id": "whole-app-explain",
+   "question": "explain aksara",
+   "expect": {
+    "first": "aksara-overview"
+   },
+   "ranked": [
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "whole-app-ms",
+   "question": "Terangkan Aksara",
+   "expect": {
+    "first": "aksara-overview"
+   },
+   "ranked": [
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "whole-app-what",
+   "question": "apa itu aksara?",
+   "expect": {
+    "first": "aksara-overview"
+   },
+   "ranked": [
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "whole-app-en",
+   "question": "What is Aksara?",
+   "expect": {
+    "first": "aksara-overview"
+   },
+   "ranked": [
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "whole-app-functions",
+   "question": "Apa fungsi aplikasi Aksara",
+   "expect": {
+    "first": "aksara-overview"
+   },
+   "ranked": [
+    "aksara-overview"
+   ]
+  },
+  {
+   "id": "explore-crypto",
+   "question": "Ada harga Bitcoin dalam Aksara?",
+   "expect": {
+    "includes": [
+     "dashboard-widgets"
+    ]
+   },
+   "ranked": [
+    "dashboard-widgets"
    ]
   }
  ]
