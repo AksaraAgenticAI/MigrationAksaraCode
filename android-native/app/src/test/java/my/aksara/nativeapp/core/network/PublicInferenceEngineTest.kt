@@ -460,6 +460,36 @@ class PublicInferenceEngineTest {
         calls.clear();val groq=TaskInferenceBinding(TaskInferenceRoute("groq","llama"),{})
         assertTrue(runCatching{step(groq,ApiFailure(503,"down"))}.isFailure);assertTrue(calls.isEmpty())
     }
+    /** The same through the real client: what the gateway sends decides, not a failure made up by the test. */
+    @Test fun aProjectStepWithoutAnEndIsNotAskedElsewhereAndAnExplicitRefusalIs()=runBlocking{
+        mainProvider=true;catalogues["kilo"]=listOf(PublicProviderCatalog.Model("vendor/coder:free"));prove("kilo")
+        val ilmu=TaskInferenceRoute("ilmu","ilmu-glm-5.3-flash")
+        val started="{\"type\":\"start\"}\n{\"type\":\"stage\",\"stage\":\"provider_connecting\"}\n"
+        fun refusal(status:Int,code:String)=started+JSONObject().put("type","error").put("status",status).put("error","x").put("code",code)+"\n"
+        suspend fun step(status:Int,body:String,type:String="application/x-ndjson"):Pair<ChatEvent.Done?,List<TaskInferenceRoute>>{
+            calls.clear();gatewayCalls=0;val stored=mutableListOf<TaskInferenceRoute>()
+            val client=OkHttpClient.Builder().addInterceptor{chain->
+                gatewayCalls++
+                okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(status).message("x").header("Content-Type",type)
+                    .body(okhttp3.ResponseBody.create(null,body)).build()
+            }.build()
+            val api=ChatApi(BackendRoutes.configuredOrigin,client).withPublicInference(engine).withTaskInference(ilmu){stored+=it}
+            val done=runCatching{withTimeout(15_000){api.withTaskInferencePayload(payload()){request->
+                var last:ChatEvent.Done?=null;api.chat(request).collect{if(it is ChatEvent.Done)last=it};last!!
+            }}}.getOrNull()
+            assertEquals("the gateway was asked once",1,gatewayCalls)
+            return done to stored
+        }
+        for((name,answer) in mapOf("no end" to (200 to started),"nothing at all" to (200 to ""),"interrupted" to (200 to refusal(502,"STREAM_INTERRUPTED")),
+            "a platform timeout" to (504 to "timeout"),"a platform error" to (502 to "{}"))){
+            val (done,stored)=step(answer.first,answer.second)
+            assertNull(name,done);assertTrue(name,stored.isEmpty());assertTrue(name,calls.isEmpty())
+        }
+        for((status,code) in listOf(503 to "NATIVE_PROVIDER_UNAVAILABLE",429 to "NATIVE_PROVIDER_RATE_LIMIT",502 to "NATIVE_PROVIDER_UNAVAILABLE")){
+            val (done,stored)=step(200,refusal(status,code))
+            assertEquals("vendor/coder:free",done?.model);assertEquals(listOf(TaskInferenceRoute("kilo","vendor/coder:free",direct=true)),stored)
+        }
+    }
     private fun toolCall(action:String,arguments:String="{}",id:String="call-1")=MockResponse().setHeader("Content-Type","text/event-stream").setBody(
         "data: "+JSONObject().put("choices",JSONArray().put(JSONObject().put("finish_reason","tool_calls").put("delta",JSONObject().put("tool_calls",JSONArray().put(
             JSONObject().put("index",0).put("id",id).put("function",JSONObject().put("name",NativeActionSchema.functionName(action)).put("arguments",arguments)))))))+"\n\ndata: [DONE]\n\n")

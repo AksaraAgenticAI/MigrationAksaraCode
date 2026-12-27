@@ -117,7 +117,7 @@ object Ndjson {
             "error" -> throw ApiFailure(item.optInt("status", 502), item.optString("error", "The request failed."),
                 item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString(),
                 accepted = item.optString("code").let{code->code=="STREAM_INTERRUPTED"||code.isBlank()&&item.optInt("status",502) !in setOf(429,503)},
-                interruption = item.optString("interruption").take(20))
+                interruption = item.optString("interruption").take(20), code = item.optString("code"))
             else -> null // forward-compatible heartbeat / metadata frames
         }
     }
@@ -350,6 +350,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(inference(path) && data.optInt("nativeProtocol")!=1)
             throw IOException("The gateway answered with another protocol version.")
         if(inference(path)&&personalSession==null)request?.tag(GatewayRouteKeys::class.java)?.let{
+            // A gateway that does not say it is older than its main provider, so it has none.
             val routing=data.optJSONObject("routing")
             gatewayRoutes()?.learn(routing?.optJSONArray("memory"),it.revisions,routing?.optBoolean("mainReady")==true)}
     }
@@ -515,7 +516,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     if (!res.isSuccessful) {
                         val body = runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }.getOrDefault(JSONObject())
                         throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body),
-                            accepted = body.optString("code")=="STREAM_INTERRUPTED")
+                            accepted = body.optString("code")=="STREAM_INTERRUPTED", code = body.optString("code"))
                     }
                     val source = res.body?.source() ?: throw IOException("The response stream was empty.")
                     var done = false; var chars = 0

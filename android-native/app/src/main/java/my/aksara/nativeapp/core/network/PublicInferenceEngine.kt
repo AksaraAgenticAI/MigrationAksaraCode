@@ -269,7 +269,7 @@ internal class PublicInferenceEngine(
                 return@flow
             }catch(e:IOException){
                 currentCoroutineContext().ensureActive()
-                val recovers=!visible&&refused(e)
+                val recovers=!visible&&refused(e)&&!(needs.bound&&route is Route.Gateway&&unexplained(e))
                 emitChatTiming("routeFailed="+(if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY)+" kind="+InferenceFailure.of(e)+" visible="+visible+" recovers="+recovers)
                 if(!recovers)throw e
                 refusal=InferenceFailure.of(e)
@@ -304,6 +304,9 @@ internal class PublicInferenceEngine(
         return JSONObject().put("reply",done.reply).put("provider",done.provider).put("model",done.model).put("direct",true)
             .also{if(payload.optBoolean("summarize"))it.put("summary",done.reply)}
     }
+    /** The gateway ended without saying that its providers gave nothing. The step may have run, and a task that already has
+     * a model does not leave it on a guess. */
+    private fun unexplained(e:IOException)=e is ApiFailure&&e.status in setOf(408,500,502,504)&&!e.code.startsWith("NATIVE_PROVIDER_")
     /** Whether the gateway or a public endpoint certainly produced no answer. */
     private fun refused(e:IOException):Boolean=when(e){
         is RouteRefused->true
