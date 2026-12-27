@@ -119,7 +119,7 @@ internal object McpChatTools {
             tool in githubBranchWrite||tool in githubPrWrite -> true
             // These cannot be taken back or are read by other people, so the request itself has to name them.
             tool=="delete_file" -> !denied.delete&&deleteIntent.containsMatchIn(question)
-            tool in setOf("merge_pull_request","pull_request_merge") -> !denied.merge&&!denied.protectsMain&&mergeIntent.containsMatchIn(question)
+            tool in setOf("merge_pull_request","pull_request_merge") -> !denied.merge&&!denied.protects&&mergeIntent.containsMatchIn(question)
             tool in setOf("add_issue_comment","issue_write") -> issueIntent.containsMatchIn(question)
             else -> false
         }

@@ -18,7 +18,8 @@ internal object McpRequestLimits {
     data class Changes(val all:Boolean=false,val merge:Boolean=false,val delete:Boolean=false,val targets:Set<String> = emptySet()){
         /** Nothing was ruled out: only then may an operation run whose effect is not known here. */
         val none get()=!all&&!merge&&!delete&&targets.isEmpty()
-        val protectsMain get()=targets.any{it in branches}
+        /** A merge names no files, so whether it leaves a protected one alone cannot be checked here. */
+        val protects get()=targets.isNotEmpty()
         fun allows(args:JSONObject):Boolean {
             fun touches(value:Any?,key:String):Boolean = when(value){
                 is JSONObject->value.keys().asSequence().any{touches(value.opt(it),it)}
@@ -51,6 +52,7 @@ internal object McpRequestLimits {
     private val deletes=words("delete deleting padam padamkan buang remove removing hapus")
     private val changes=words("ubah edit editing change changing changes modify modifying write writing tulis push pushing create creating cipta update updating kemas perubahan")
     private val touches=words("sentuh touch touching usik kacau tukar ganti alter altering replace rename")
+    private val deniable=merges+deletes+changes+touches
     private val makes=words("buat make making open buka")
     private val made=words("perubahan change changes commit commits pr branch cawangan pull apa-apa anything")
     private val places=words("di dalam ke to on in into fail file branch cawangan the any kini")
@@ -153,24 +155,40 @@ internal object McpRequestLimits {
                     }
                     else->break
                 }
-                if((t.getOrNull(i)==","||t.getOrNull(i) in joins)&&t.getOrNull(i+1).let{it in merges||it in deletes||it in changes||it in touches})i++ else break
+                // The next verb of the same refusal, also past an object: "jangan merge PR 5 dan padam fail".
+                var to=i
+                while(to<t.size&&t[to] !in stops&&t[to] !in turns&&t[to] !in joins)to++
+                if((t.getOrNull(to)==","||t.getOrNull(to) in joins)&&t.getOrNull(to+1) in deniable)i=to+1 else break
             }
         }
         return Changes(all,merge,delete,targets)
     }
 
-    private fun parts(question:String):List<List<String>> {
-        val out=mutableListOf(mutableListOf<String>())
-        for(word in read(question))if(word in stops||word in joins||word in setOf("lepas","kemudian","then","lalu"))out+=mutableListOf<String>() else out.last()+=word
-        return out.map{part->part.dropWhile{it in asks||file.matches(it)}}.filter{it.isNotEmpty()}
+    private class Part(val words:List<String>,val denied:Boolean)
+    private fun parts(question:String):List<Part> {
+        val out=mutableListOf<Part>();var words=mutableListOf<String>();var by=""
+        fun close(next:String){
+            val part=words.dropWhile{it in asks||file.matches(it)};words=mutableListOf()
+            if(part.isEmpty()){by=next;return}
+            // A refusal goes on through its list: "jangan merge dan padam". Beside a request to look, "dan" always continues it.
+            val goesOn=out.lastOrNull()?.denied==true&&(by==","&&part.first() in deniable||
+                by in joins&&(part.first() in deniable||out.first().let{!it.denied&&it.words.first() in reads}))
+            out+=Part(part,negation(part,0)>0||goesOn);by=next
+        }
+        for(word in read(question))if(word in stops||word in joins||word in setOf("lepas","kemudian","then","lalu"))close(word) else words+=word
+        close("")
+        return out
     }
-    /** "read-only", "baca sahaja": said as a part of its own or at the end of one. */
-    private fun marked(part:List<String>):Boolean = part.last() in setOf("read-only","readonly")||
-        part.size>=2&&part.last()=="only"&&part[part.size-2] in reads||part.size==2&&part[0] in reads&&part[1] in reading
+    /** "read-only", "baca sahaja". Inside a change it may describe what is changed: "baiki bug read-only filesystem". */
+    private fun marked(part:List<String>):Boolean {
+        val said=part.dropLastWhile{it in asks||it in fillers||it in reading&&part.first() !in reads}
+        return said.isNotEmpty()&&(said.any{it in setOf("read-only","readonly")}&&(said.first() !in works||said.last() in setOf("read-only","readonly"))||
+            said.size>=2&&said.last()=="only"&&said[said.size-2] in reads||said.size==2&&said[0] in reads&&said[1] in reading)
+    }
     /** The request says so, or it starts by looking and no later part starts a change. A request that starts with anything
      * else may lead to a change, whatever verb it uses. */
     fun readOnly(question:String):Boolean {
-        val all=parts(question)
-        return all.any(::marked)||all.firstOrNull{negation(it,0)==0}.let{it==null||it.first() in reads}&&all.none{it.first() in works}
+        val asked=parts(question).filterNot{it.denied}.map{it.words}
+        return asked.any(::marked)||(asked.isEmpty()||asked.first().first() in reads)&&asked.none{it.first() in works}
     }
 }

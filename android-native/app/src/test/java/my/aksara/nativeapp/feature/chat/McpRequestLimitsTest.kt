@@ -41,12 +41,15 @@ class McpRequestLimitsTest {
 
     @Test fun anyVerbMayLeadToAProposedChange(){
         for(q in listOf("Baiki repo demo/example","Refactor repo demo/example","Kemaskan repo demo/example","Optimumkan modul auth dalam repo demo/example","Migrate repo demo/example to Kotlin",
-            "Semak repo demo/example dan refactor modul auth","Boleh refactor repo demo/example?","Semak repo demo/example, kemudian baiki ujian","Repo demo/example: refactor modul auth"))assertTrue(q,writes(q))
+            "Semak repo demo/example dan refactor modul auth","Boleh refactor repo demo/example?","Semak repo demo/example, kemudian baiki ujian","Repo demo/example: refactor modul auth",
+            "Baiki bug read-only filesystem dalam repo demo/example","Refactor repo demo/example, jangan merge dan padam","Jangan merge dan refactor repo demo/example","Semak repo demo/example, jangan merge, baiki ujian"))assertTrue(q,writes(q))
     }
     @Test fun aRequestToLookStaysReadOnly(){
         for(q in listOf("Semak repo demo/example","Tolong semak repo demo/example, jangan ubah apa-apa","Apa status repo demo/example?","Boleh semak repo demo/example?","Semak dan ringkaskan repo demo/example",
             "Refactor repo demo/example tanpa ubah","Refactor repo demo/example without making changes","Baiki repo demo/example, jangan push","Baiki repo demo/example, jangan buat perubahan lagi","Audit repo demo/example, read-only.","Audit repo demo/example, fokus pada regex.","Refactor repo demo/example, read-only",
-            "Repo demo/example: audit kod, fokus pada regex","Guna GitHub untuk semak repo demo/example, baca sahaja","Audit repo demo/example, read-only, kemudian baiki","Refactor repo demo/example, jangan sentuh apa-apa","Refactor repo demo/example, jangan ubah kod atau README.md"))assertFalse(q,writes(q))
+            "Repo demo/example: audit kod, fokus pada regex","Guna GitHub untuk semak repo demo/example, baca sahaja","Audit repo demo/example, read-only, kemudian baiki","Refactor repo demo/example, jangan sentuh apa-apa","Refactor repo demo/example, jangan ubah kod atau README.md",
+            "Audit repo demo/example, jangan merge dan padam","Audit repo demo/example, jangan padam, ubah atau merge","Audit repo demo/example, jangan merge dan baiki",
+            "Refactor repo demo/example, read-only please","Refactor repo demo/example read-only sahaja","Audit repo demo/example in read-only mode please"))assertFalse(q,writes(q))
         assertFalse("a change needs the repository",McpChatTools.githubToolEligible("Refactor kod",null,"push_files",false))
         assertFalse("nothing is inherited",McpChatTools.githubToolEligible("Refactor repo demo/example",scope,"push_files",true))
     }
@@ -74,6 +77,10 @@ class McpRequestLimitsTest {
     @Test fun mergingAndDeletingAreNamedByTheOwner(){
         for((q,tool) in listOf("Refactor repo demo/example" to "merge_pull_request","Refactor repo demo/example" to "delete_file","Refactor repo demo/example" to "issue_write",
             "Buka PR repo demo/example, jangan merge" to "merge_pull_request","Kemaskan repo demo/example, jangan padam" to "delete_file"))assertFalse(q+tool,McpChatTools.githubToolEligible(q,scope,tool,false))
+        val merge="Merge PR #5 repo demo/example";val number=JSONObject().put("owner","demo").put("repo","example").put("pullNumber",5)
+        assertTrue(McpChatTools.githubActionAllowed(merge,scope,"merge_pull_request",number,false))
+        for(q in listOf("$merge, jangan sentuh README.md","$merge, jangan ubah branch kerja/dua"))assertFalse("its files are not known here: "+q,McpChatTools.githubActionAllowed(q,scope,"merge_pull_request",number,false))
+        assertFalse(McpChatTools.githubToolEligible("Refactor repo demo/example, jangan merge PR 5 dan padam fail",scope,"delete_file",false))
         assertTrue(McpChatTools.githubToolEligible("Hapus fail lama repo demo/example",scope,"delete_file",false))
         assertTrue(McpChatTools.githubToolEligible("Balas #12 repo demo/example",scope,"add_issue_comment",false))
     }
