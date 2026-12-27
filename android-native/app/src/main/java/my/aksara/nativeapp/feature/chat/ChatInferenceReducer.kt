@@ -34,7 +34,8 @@ internal object ChatInferenceReducer {
                             is ChatEvent.Delta -> m.copy(text = m.text + event.text)
                             is ChatEvent.Done -> m.copy(text = event.reply +
                                 my.aksara.nativeapp.core.network.EvidenceIntegrity.formatSources(
-                                    event.sources,event.evidenceLevel),
+                                    event.sources,event.evidenceLevel,
+                                    question=value.messages.takeWhile{it.id!=assistantId}.lastOrNull{it.role=="user"}?.text.orEmpty(),answer=event.reply),
                                 incomplete = event.partial, failureClass=if(event.partial)"partial" else null, provider = ProviderIdentity.normalize(event.provider),
                                 model = event.model.takeIf { it.isNotBlank() },
                                 researchStatus = event.researchStatus.takeIf { it.isNotBlank() },

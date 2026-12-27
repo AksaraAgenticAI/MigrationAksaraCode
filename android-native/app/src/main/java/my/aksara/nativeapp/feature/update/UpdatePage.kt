@@ -36,17 +36,18 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
 @Composable internal fun UpdatePage(onClose:()->Unit){
     val context=LocalContext.current
     val state by UpdateCenter.state.collectAsStateWithLifecycle()
+    val current by UpdateCenter.current.collectAsStateWithLifecycle()
     var latest by remember{mutableStateOf<TodayCommit?>(null)}
     LaunchedEffect(Unit){UpdateCenter.open(context)}
     LaunchedEffect(Unit){latest=TodayRepository(context).github().value}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME){UpdateCenter.resumed()}
     val actions=remember(context){UpdateActions({UpdateCenter.check(context)},{UpdateCenter.downloadAndInstall(context)},UpdateCenter::cancel,
         {UpdateCenter.confirm(context)},{UpdateCenter.allowInstalls(context)})}
-    UpdateScreen(state,actions,latest,onClose)
+    UpdateScreen(state,actions,latest,current,onClose)
 }
 
 /** The same page for any [state]; it owns nothing. */
-@Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,latest:TodayCommit?=null,onClose:()->Unit){
+@Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,latest:TodayCommit?=null,current:UpdateRelease?=null,onClose:()->Unit){
     val back=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),closes={true},onBack=onClose)
     CompositionLocalProvider(LocalFluidityBackProgress provides back){
         AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){
@@ -54,7 +55,7 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
                 AksaraDialogHeader("Update",onClose)
                 Spacer(Modifier.height(10.dp))
                 AksaraModalPages(Modifier.weight(1f,fill=false).fillMaxWidth().testTag("update-page"),Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
-                    UpdateBody(state,actions)
+                    UpdateBody(state,actions,current)
                     if(latest!=null&&!state.running)LatestChange(latest)
                     Spacer(Modifier.height(10.dp))
                 }
@@ -83,7 +84,7 @@ private val UpdateState.running get()=this is UpdateState.Downloading||this is U
 @Composable private fun currentRelease()=withBuild(uiLabel("Current release","Keluaran semasa"),ReleaseIdentity.build)
 @Composable private fun availableRelease(release:UpdateRelease)=withBuild(uiLabel("Available release","Keluaran tersedia"),release.build)
 
-@Composable private fun UpdateBody(state:UpdateState,actions:UpdateActions){
+@Composable private fun UpdateBody(state:UpdateState,actions:UpdateActions,current:UpdateRelease?){
     val context=LocalContext.current
     val checkLabel=uiLabel("Check for Updates","Semak Kemas Kini")
     val cancel=uiLabel("Cancel","Batal")
@@ -125,6 +126,7 @@ private val UpdateState.running get()=this is UpdateState.Downloading||this is U
         is UpdateState.Downloading,is UpdateState.Verifying,is UpdateState.Installing->Unit
     }
     if(offered){ReleaseNotes(release!!);AksaraText(currentRelease(),Modifier.fillMaxWidth(),size=13f,line=18f,textAlign=TextAlign.Center)}
+    else if(current!=null)ReleaseNotes(current)
 }
 
 /** Download, check and installation in one card, with each finished step staying in sight. */

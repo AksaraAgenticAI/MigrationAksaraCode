@@ -35,7 +35,7 @@ class UpdateEngineTest {
     @Volatile private var description={_:String->metadata(2,bytes).toString()}
     @Volatile private var apk:(RecordedRequest)->MockResponse={request->serve(request)}
     @Volatile private var allowed:(okhttp3.HttpUrl)->Boolean={it.host==web.hostName}
-    private val files by lazy{UpdateFiles(folder.root.resolve("aksara-update"))}
+    private val files by lazy{UpdateFiles(folder.root.resolve("aksara-update"),1)}
     private val base get()=web.url("/files").toString()
     private val downloads=java.util.concurrent.CopyOnWriteArrayList<String?>()
 
@@ -62,7 +62,7 @@ class UpdateEngineTest {
             .setBody(okio.Buffer().write(body,from,body.size-from))
     }
     private fun whole(body:ByteArray=bytes,tag:String?="\"v1\"")=MockResponse().setBody(okio.Buffer().write(body)).apply{if(tag!=null)setHeader("ETag",tag)}
-    private fun engine()=UpdateEngine(UpdateTransport(http,web.url("/releases"),METADATA,UpdateFixtures.PACKAGE,{allowed(it)}),files,device,UpdateFixtures.PACKAGE,key,scope)
+    private fun engine(files:UpdateFiles=this.files)=UpdateEngine(UpdateTransport(http,web.url("/releases"),METADATA,UpdateFixtures.PACKAGE,{allowed(it)}),files,device,UpdateFixtures.PACKAGE,key,scope)
     private suspend inline fun <reified T:UpdateState> UpdateEngine.await():T=withTimeout(10_000){state.first{it is T} as T}
     private suspend fun UpdateEngine.offered():UpdateState.Available{releases=listOf(listed(1,base,bytes));check();return await()}
     private fun run(block:suspend CoroutineScope.()->Unit)=runBlocking(block=block)
@@ -332,6 +332,27 @@ class UpdateEngineTest {
         engine.cancel();engine.await<UpdateState.Available>();withTimeout(10_000){while(files.session!=null)delay(5)}
         // A session that Android has already dropped is not waited for.
         files.session=77;val later=engine();later.open();later.await<UpdateState.Available>()
+    }
+    @Test fun theNewVersionThatHearsOfItsOwnInstallationOffersTheNextCheck()=run{
+        val (_,session)=recreated()
+        device.installed=facts(2)
+        val new=UpdateFiles(folder.root.resolve("aksara-update"),2)
+        val updated=engine(new)
+        assertTrue(updated.installResult(session,InstallOutcome.SUCCESS))
+        assertEquals("Nothing asks for a restart that has already happened",UpdateState.Idle,updated.state.value)
+        assertEquals(0L,files.downloaded)
+        assertEquals("What's New stays",listOf("Fixture note"),updated.current.value!!.notes)
+        updated.check();updated.await<UpdateState.UpToDate>()
+        // It is still there after a restart, and gone once another version runs.
+        val later=engine(new);later.open();withTimeout(10_000){later.current.first{it!=null}}
+        assertNull(UpdateFiles(folder.root.resolve("aksara-update"),3).current)
+    }
+    @Test fun aReleaseInstalledByHandGetsItsNotesWithTheFirstCheck()=run{
+        releases=listOf(listed(1,base,bytes));device.installed=facts(2)
+        val engine=engine(UpdateFiles(folder.root.resolve("aksara-update"),2))
+        engine.open();assertNull(engine.current.value)
+        engine.check();engine.await<UpdateState.UpToDate>()
+        assertEquals(listOf("Fixture note"),engine.current.value!!.notes)
     }
     @Test fun anAnswerThatIsStillOnItsWayWhenTheAppOpensIsKept()=run{
         // Android has ended the session and its broadcast comes after the page has opened.

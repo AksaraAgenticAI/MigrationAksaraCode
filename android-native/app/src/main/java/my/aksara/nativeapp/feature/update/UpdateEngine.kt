@@ -68,6 +68,9 @@ internal class UpdateEngine(
 ) {
     private val mutable=MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state:StateFlow<UpdateState> =mutable.asStateFlow()
+    private val own=MutableStateFlow<UpdateRelease?>(null)
+    /** The release in use, once its notes are known on this phone. */
+    val current:StateFlow<UpdateRelease?> =own.asStateFlow()
     private var turn=0
     private var job:Job?=null
     private var opened=false
@@ -87,6 +90,7 @@ internal class UpdateEngine(
             // here. Its number stays until that answer, a new installation or a new release replaces it.
             device.abandon()
             if(pending==null)files.clear()
+            own.value=files.current
             unsupported(installed)?:pending?.let{UpdateState.Available(it,files.downloaded)}?:UpdateState.Idle
         }
     }
@@ -122,7 +126,10 @@ internal class UpdateEngine(
             val release=transport.latest(installed.versionCode,device.sdk,device.abis)
             when{
                 release==null->{files.clear();UpdateState.NoRelease}
-                release.versionCode<=installed.versionCode->{files.clear();UpdateState.UpToDate(release)}
+                release.versionCode<=installed.versionCode->{
+                    files.clear();files.keepCurrent(release);own.value=files.current
+                    UpdateState.UpToDate(release)
+                }
                 else->{files.prepare(release);UpdateState.Available(release,files.downloaded)}
             }
         }
@@ -183,7 +190,8 @@ internal class UpdateEngine(
         if(!asked&&!ask&&outcome in QUIETLY_REFUSED){ask=true;install(release,UpdateState.Verifying(release));return}
         mutable.value=when(outcome){
             InstallOutcome.CONFIRM->UpdateState.Installing(release,awaitingUser=true)
-            InstallOutcome.SUCCESS->{files.clear();UpdateState.Installed(release)}
+            // Android closes the app it replaces, so its answer usually reaches the new version, which has nothing left to do.
+            InstallOutcome.SUCCESS->{files.clear();own.value=files.current;if(release.versionCode<=files.running)UpdateState.Idle else UpdateState.Installed(release)}
             InstallOutcome.ABORTED->if(asked)UpdateState.Available(release,files.downloaded,cancelled=true)
                 else UpdateState.Failed(UpdateProblem.INSTALL_BLOCKED,release,reason=reason)
             InstallOutcome.DAMAGED->{files.clear();UpdateState.Failed(UpdateProblem.DAMAGED,release)}

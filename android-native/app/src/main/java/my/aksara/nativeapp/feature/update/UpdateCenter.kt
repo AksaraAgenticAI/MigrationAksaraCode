@@ -34,19 +34,25 @@ internal object UpdateCenter {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val mutable=MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state:StateFlow<UpdateState> =mutable.asStateFlow()
+    private val own=MutableStateFlow<UpdateRelease?>(null)
+    /** The release in use, for its What's New. */
+    val current:StateFlow<UpdateRelease?> =own.asStateFlow()
     @Volatile private var engine:UpdateEngine?=null
     @Volatile private var device:AndroidUpdateDevice?=null
 
     fun directory(context:Context)=File(context.noBackupFilesDir,"aksara-update")
 
+    fun files(context:Context)=UpdateFiles(directory(context),BuildConfig.VERSION_CODE.toLong())
+
     private fun engine(context:Context):UpdateEngine=engine?:synchronized(this){
         engine?:run{
             val app=context.applicationContext
             val phone=AndroidUpdateDevice(app).also{device=it}
-            UpdateEngine(UpdateTransport(),UpdateFiles(directory(app)),phone,BuildConfig.RELEASE_APPLICATION_ID,
+            UpdateEngine(UpdateTransport(),files(app),phone,BuildConfig.RELEASE_APPLICATION_ID,
                 BuildConfig.RELEASE_CERTIFICATE_SHA256,scope,report={android.util.Log.w("AksaraUpdate","Update step failed",it)}).also{created->
                 engine=created
                 scope.launch{created.state.collect{mutable.value=it}}
+                scope.launch{created.current.collect{own.value=it}}
             }
         }
     }
@@ -173,7 +179,7 @@ class UpdateReceiver:BroadcastReceiver(){
             Intent.ACTION_MY_PACKAGE_REPLACED->{
                 updated(context)
                 val pending=goAsync()
-                Thread{try{UpdateFiles(UpdateCenter.directory(context)).clear()}finally{pending.finish()}}.start()
+                Thread{try{UpdateCenter.files(context).clear()}finally{pending.finish()}}.start()
             }
         }
     }

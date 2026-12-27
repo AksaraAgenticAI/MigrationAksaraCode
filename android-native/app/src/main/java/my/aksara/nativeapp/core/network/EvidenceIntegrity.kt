@@ -29,8 +29,29 @@ object EvidenceIntegrity {
             else -> "links_only"
         }
     }
-    fun formatSources(sources:List<Pair<String,String>>,evidenceLevel:String):String {
+    /**
+     * Whether a search was about this exchange at all. A model may have searched for an earlier topic; such links say
+     * nothing about the answer above them. One word in common is enough, and writing in another script is not judged.
+     */
+    internal fun concerns(sources:List<Pair<String,String>>,question:String,answer:String):Boolean {
+        val said=words("$question $answer").map{it.take(STEM)}.toSet()
+        val found=sources.flatMap{(title,url)->words(title+" "+url.substringAfter("://"))-WEB}
+        return said.isEmpty()||found.isEmpty()||found.any{word->word.any{it.isLetter()&&it.code>0x24F}||word.take(STEM) in said}
+    }
+    private fun words(text:String)=WORD.findAll(java.text.Normalizer.normalize(text.lowercase(),java.text.Normalizer.Form.NFD)
+        .replace(MARKS,"")).map{it.value}.toList()
+    private val WORD=Regex("""[\p{L}\p{N}]{3,}""")
+    private val MARKS=Regex("""\p{M}+""")
+    /** Part of almost every address. */
+    private val WEB=setOf("www","com","org","net","html","https","http","php","index")
+    /** Long enough to tell topics apart, short enough for Zoroaster and Zoroastrianism to meet. */
+    private const val STEM=6
+
+    /** With [question] and [answer], links of a search about something else are replaced by one honest line. */
+    fun formatSources(sources:List<Pair<String,String>>,evidenceLevel:String,question:String="",answer:String=""):String {
         if(sources.isEmpty())return ""
+        if(evidenceLevel in setOf("grounded_search","search_excerpt")&&answer.isNotBlank()&&!concerns(sources,question,answer))
+            return appText("\n\n_A search was made, but its results were about something else and are not shown._","\n\n_Carian telah dibuat, tetapi hasilnya mengenai perkara lain dan tidak dipaparkan._")
         val valid=sources.filter { (_, url) ->
             runCatching {
                 val uri=java.net.URI(url)
