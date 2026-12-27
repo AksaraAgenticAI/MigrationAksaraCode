@@ -166,7 +166,7 @@ Compared with `fb54d76c`. GA01 to GA12 were repaired in `efd14353`, GA13 to GA22
 
 | ID | Verdict | Repair | Evidence |
 |---|---|---|---|
-| TD01 | Partly confirmed | None yet, the owner decides. `MusicNotificationTest` and `StreamSavedStateDeviceTest` do exercise the `mochy` and `newpipe` integrations, and a change there does not start them. No device test covers `browser`, `look` or `concat`, so an emulator run for those would prove nothing | READ |
+| TD01 | Partly confirmed | None. The owner decided to leave the emulator scope as it is. `MusicNotificationTest` and `StreamSavedStateDeviceTest` do exercise the `mochy` and `newpipe` integrations, and a change there does not start them. No device test covers `browser`, `look` or `concat`, so an emulator run for those would prove nothing | READ |
 | TD02 | Confirmed | A model or tokenizer that differs from its SHA-256 is removed, its runtime is closed, and the next preparation copies it from the APK again. The hash is still required | TEST for the check and the copy, READ for the runtime change |
 | TD03 | Confirmed | Search by meaning never installs. The installation is one job outside the callers' time limits, stops with its owner, and hashes each file once instead of up to three times | TEST for stopping, READ for the job. Hashing and inference inside the first embedding still cannot be interrupted |
 | TD04 | Confirmed as an invariant; no failing pause is known | A capture whose start fails is given back | TEST |

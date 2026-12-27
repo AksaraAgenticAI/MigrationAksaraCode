@@ -340,7 +340,7 @@
    "component": "fonts"
   },
   {
-   "path": "^res:[a-z]+/\\$?(ic_provider_|ic_alibaba|connector_|brand_)|^assets/brand-notices/",
+   "path": "^res:[a-z]+/\\$?(ic_provider_|connector_|brand_)|^assets/brand-notices/",
    "component": "brands"
   },
   {

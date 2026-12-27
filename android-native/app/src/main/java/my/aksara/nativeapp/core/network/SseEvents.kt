@@ -5,7 +5,7 @@ import java.io.IOException
 import okio.BufferedSource
 
 /**
- * The one server-sent-event reader of every direct transport: chat providers, ChatGPT, router music and MCP.
+ * The one server-sent-event reader of every direct transport: chat providers, router music and MCP.
  * It owns framing only (lines, multi-line data, comments, a missing final line break, size limits). What an
  * event means stays with each protocol. `contracts/sse-events.json` is the behaviour shared with the gateway.
  */

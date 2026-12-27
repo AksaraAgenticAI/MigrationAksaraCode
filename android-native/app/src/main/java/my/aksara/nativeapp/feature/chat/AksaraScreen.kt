@@ -407,19 +407,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     var todayDialogVisible by remember { mutableStateOf(false) }
     var linuxDialogVisible by remember { mutableStateOf(false) }
     val ambientLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    // OAuth browser return follows the Activity, not the authentication dialog.
-    DisposableEffect(ambientLifecycle){
-        var left=false
-        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
-            when(event){
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE->left=true
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME->{if(left)ChatGptTrialOwner.browserReturned();left=false}
-                else->Unit
-            }
-        }
-        ambientLifecycle.addObserver(observer)
-        onDispose{ambientLifecycle.removeObserver(observer)}
-    }
     val ambientPresentation by vm.ambient.islandState.collectAsStateWithLifecycle()
     val ambientIsland=ambientPresentation?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L}?.text
     var islandHeight by remember{mutableIntStateOf(0)}

@@ -33,27 +33,16 @@ test("refinement keeps explicit consent and uses neutral SSH progress",()=>{
  assert.ok(!cortex.includes('if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan")'));
  assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=if(AksaraThemeState.isLight)AksaraVisualPolicy.lightPrimary else Color.White,trackColor='));
 });
-test("model tap validates through existing owner and diagnostic does not activate",()=>{
- const gpt=read(chat+"ChatGptPlanContent.kt");
- const activation=gpt.slice(gpt.indexOf("fun select(model:String)"),gpt.indexOf("fun test()"));
- const diagnostic=gpt.slice(gpt.indexOf("fun test()"),gpt.indexOf("fun deactivate()"));
- assert.ok(activation.includes("validateAndActivate(current(),model)"));
- assert.ok(activation.includes("model==chosen&&enabled"));
- assert.ok(diagnostic.includes("ChatGptPlanTrial.test(current(),model)"));
- assert.ok(!diagnostic.includes("validateAndActivate"));
- assert.equal((gpt.match(/AksaraButton\(uiLabel\("Test Connection"/g)||[]).length,1);
-});
-
-
-test("main AI Models shows five rows; their statuses are on their own pages and share one typography",()=>{
- const menu=read(chat+"AdaptiveMenuContent.kt"),health=read(chat+"ProviderHealthContent.kt"),gpt=read(chat+"ChatGptPlanContent.kt");
- assert.ok(menu.includes("val groups=listOf(ALIBABA,CHATGPT,FREE,DREAMING,THINKING)"));
- for(const source of [menu,health])assert.doesNotMatch(source,/Agentic|Cortex Engine/);
- assert.doesNotMatch(menu.slice(menu.indexOf("fun AdaptiveMenuContent"),menu.indexOf("internal fun ProviderRow")),/uiStatusLabel|ProviderStatusPalette|chatGptSyncStatus|\| /);
- assert.ok(health.includes("ProviderStatusPalette.overview(state.providerHealth)"));assert.ok(gpt.includes("AksaraText(uiStatusLabel(chatGptSyncStatus(trial.status)),size=12f,line=17f"));
+test("main AI Models shows four rows; their statuses are on their own pages and share one typography",()=>{
+ const menu=read(chat+"AdaptiveMenuContent.kt"),health=read(chat+"ProviderHealthContent.kt");
+ assert.ok(menu.includes("val groups=listOf(ILMU,FREE,DREAMING,THINKING)"));
+ for(const source of [menu,health])assert.doesNotMatch(source,/Agentic|Cortex Engine|Alibaba|ChatGPT/);
+ // Adaptive and the owner's own keys have no switch above the rows: the keys are behind Free Fallback.
+ assert.doesNotMatch(read(chat+"PersonalProviderContent.kt"),/AksaraModeSegments/);assert.match(menu,/id==BYOK->FREE/);
+ assert.doesNotMatch(menu.slice(menu.indexOf("fun AdaptiveMenuContent"),menu.indexOf("internal fun ProviderRow")),/uiStatusLabel|ProviderStatusPalette|\| /);
+ assert.ok(health.includes("ProviderStatusPalette.overview(state.providerHealth)"));
  const page=menu.slice(menu.indexOf("fun AskesisMemoryContent"));
  assert.ok(page.indexOf('AskesisStateRow("askesis"')>page.indexOf('AskesisStateRow("memory"'),"Askesis comes last on its page");
- assert.ok(gpt.includes('modelStatus?.let{AksaraText(it,size=AksaraTypeRole.STATUS.size,line=14f,weight=AksaraTypeRole.STATUS.weight'));
 });
 test("Cortex Material progress calls specify their tracks instead of inheriting purple defaults",()=>{
  for(const name of ["CortexArtifacts.kt","CortexNativeAgentPanel.kt","CortexInitialization.kt","CortexControls.kt","CortexSshManager.kt"]){

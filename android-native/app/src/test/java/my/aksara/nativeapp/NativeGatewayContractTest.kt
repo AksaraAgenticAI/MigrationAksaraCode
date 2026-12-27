@@ -46,6 +46,11 @@ class NativeGatewayContractTest {
                 api.postAdaptiveMcpSelection(route, "fixture", { error("consent revoked") }, true, null)
             }.isFailure)
             assertEquals(2, server.requestCount)
+            server.enqueue(MockResponse().setBody(receipt.put("model","openai/gpt-oss-120b").toString()))
+            assertEquals("groq",requireNotNull(api.adaptiveMcpRoute(without="ilmu")).provider)
+            assertEquals("ilmu",JSONObject(server.takeRequest().body.readUtf8()).getString("avoid"))
+            server.enqueue(MockResponse().setBody(receipt.toString()))
+            assertTrue("the avoided provider is never accepted again",runCatching{api.adaptiveMcpRoute(without="groq")}.isFailure)
         }
     }
 
@@ -96,17 +101,17 @@ class NativeGatewayContractTest {
         payload.put("contextFallback",true)
         val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
         val providers=plan.getJSONArray("providers")
-        assertEquals(listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","nararouter"),(0 until providers.length()).map{providers.getString(it)})
+        assertEquals(listOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","nararouter","ilmu"),(0 until providers.length()).map{providers.getString(it)})
         assertTrue(plan.getBoolean("private"))
         assertFalse(plan.has("search"))
         assertTrue(plan.getBoolean("contextFallback"))
         payload.put("history",org.json.JSONArray().put(JSONObject().put("role","user").put("content","OTP 123456")))
         val fullHistoryPlan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
-        assertEquals(7,fullHistoryPlan.getJSONArray("providers").length())
+        assertEquals(8,fullHistoryPlan.getJSONArray("providers").length())
         assertTrue(fullHistoryPlan.getBoolean("contextFallback"))
         payload.put("memoryNotes","nota pemilik").put("summary","ringkasan sesi").put("thoughtLedger",org.json.JSONArray().put(JSONObject().put("idea","idea pengguna")))
         val fullMemoryPlan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
-        assertEquals(7,fullMemoryPlan.getJSONArray("providers").length())
+        assertEquals(8,fullMemoryPlan.getJSONArray("providers").length())
         assertTrue(fullMemoryPlan.getBoolean("contextFallback"))
         payload.put("contextFallback",false)
         val optOut=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
@@ -115,7 +120,7 @@ class NativeGatewayContractTest {
     @Test fun fullTextFallbackDoesNotPermitUnsupportedCurrentInput(){
         val base=JSONObject().put("question","kontena").put("memoryNotes","nota pemilik").put("contextFallback",true)
         val plan=NativeRequestPolicy.prepare(base).getJSONObject("nativePlan")
-        assertEquals(7,plan.getJSONArray("providers").length())
+        assertEquals(8,plan.getJSONArray("providers").length())
         assertTrue(plan.getBoolean("contextFallback"))
         for ((key,value) in listOf<Pair<String,Any>>("question" to "kata laluan aku ialah kucing","documentText" to "dokumen","episodicContext" to "arkib","nativeSynthesis" to true,"media" to org.json.JSONArray().put(JSONObject()),"fileUploads" to org.json.JSONArray().put(JSONObject()))){
             val blocked=NativeRequestPolicy.prepare(JSONObject(base.toString()).put(key,value)).getJSONObject("nativePlan")
@@ -211,6 +216,16 @@ class NativeGatewayContractTest {
         val synthesis=JSONObject().put("question","Extract fact: Aku minat kesihatan mental")
             .put("nativeSynthesis",true).put("memoryProposalProvider","groq")
         assertEquals("groq",NativeRequestPolicy.prepare(synthesis).getJSONObject("nativePlan").getJSONArray("providers").getString(0))
+    }
+    @Test fun backgroundWorkIsNeverOfferedToThePaidMainProvider(){
+        fun providers(p:JSONObject)=NativeRequestPolicy.prepare(p).getJSONObject("nativePlan").getJSONArray("providers").let{r->(0 until r.length()).map{r.getString(it)}}
+        val proposal=JSONObject().put("question","Extract fact: Aku suka kopi").put("nativeSynthesis",true).put("memoryProposalPool",true)
+        val summary=JSONObject().put("summarize",true).put("maintenancePool",true).put("history",JSONArray().put(JSONObject().put("role","user").put("content","Hai")))
+        val reflection=my.aksara.nativeapp.feature.chat.AksaraReflection.payload("Terangkan Kotlin","Kotlin ialah bahasa.").put("maintenancePool",true)
+        for(work in listOf(proposal,summary,reflection))assertEquals(NativeRequestPolicy.memoryProposalProviders.minus("ilmu").sorted(),providers(work))
+        assertTrue("ilmu" in providers(JSONObject().put("question","Terangkan Kotlin").put("equalProviderPool",true)))
+        assertTrue("one question of Cortex or selected text","ilmu" in providers(my.aksara.nativeapp.feature.chat.OneQuestion.payload("Terangkan Kotlin")))
+        assertThrows(IllegalArgumentException::class.java){providers(JSONObject().put("question","Extract fact").put("nativeSynthesis",true).put("memoryProposalProvider","ilmu"))}
     }
     @Test fun scopedAdaptiveTextAndMaintenanceKeepAllEligibleProviders(){
         val base=JSONObject().put("question","Terangkan Kotlin").put("equalProviderPool",true)

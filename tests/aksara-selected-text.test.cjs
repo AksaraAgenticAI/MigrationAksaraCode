@@ -19,8 +19,8 @@ test("other apps reach Aksara with selected text only, and it keeps nothing",()=
 
 test("one question outside Chat carries no history, memory, tools or web search",()=>{
  const one=read(base+"feature/chat/OneQuestion.kt");
- assert.match(one,/chatPayload\(question,emptyList\(\),"cahaya","",false,"",emptyList\(\)\)/);
+ assert.match(one,/chatPayload\(question,emptyList\(\),mode,"",false,"",emptyList\(\)\)/);
  assert.match(one,/put\("webSearchEnabled",false\)/);
  // A model activated on the phone is asked before any provider.
- assert.ok(one.indexOf("LocalModelUiCatalog.selectedForChat(app)")<one.indexOf("selected(app,question,role,onDelta)?.let"));
+ assert.ok(one.indexOf("LocalModelUiCatalog.selectedForChat(app)")<one.indexOf("selected(app,question,mode)?.let"));
 });

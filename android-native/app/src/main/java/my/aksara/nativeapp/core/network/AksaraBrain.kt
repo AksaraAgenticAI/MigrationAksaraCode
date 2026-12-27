@@ -106,9 +106,6 @@ internal class AksaraBrain private constructor(
         return ids.mapNotNull(byId::get).takeWhile{used+=it.text.length+1;used<=maxChars}.joinToString("\n"){it.text}
     }
 
-    /** identity() for a caller whose own instruction already opens with the product identity. */
-    fun identityAfterProduct(ids:List<String>?):String=identity(ids).removePrefix(productIdentity).trimStart()
-
     /** Worst-case size of the rendered knowledge block, used by context budgeting. */
     val maxChars:Int get()=core.length+KNOWLEDGE_BUDGET+HEADING.length+2+(if(persona.isEmpty())0 else persona.length+1)
 

@@ -1,7 +1,7 @@
 "use strict";
 // Credentials and ordinary state remain request-local. Explicitly opted-in numeric routing observations may survive in an isolated, process-local cache.
 const {AsyncLocalStorage}=require("node:async_hooks");
-const context=new AsyncLocalStorage();
+const context=new AsyncLocalStorage(),ingress=new AsyncLocalStorage();
 const {createHmac,randomBytes}=require("node:crypto");
 // Never persist, return or log this keyed partition. A revision alone is not authentication.
 const partitionKey=randomBytes(32), retained=new Map(), RETENTION_MS=30*60*1000, MAX_PARTITIONS=128;
@@ -35,6 +35,8 @@ function parse(rows){
  return overrides;
 }
 function revision(id){return context.getStore()?.revisions[id]||"default";}
+/** The request itself, for as long as it is answered. */
+function event(){return ingress.getStore();}
 function env(){return context.getStore()?.env||process.env;}
 // Same existing adapters and state factories, with isolated ephemeral observations for personal requests.
 // Requests without personal credentials retain their original warm-instance state.
@@ -51,7 +53,8 @@ function scoped(factory,{observations=false}={}){
   set(_,key,value){target()[key]=value;return true;}
  });
 }
-async function run(event,handler){
+const run=(event,handler)=>ingress.run(event,()=>scope(event,handler));
+async function scope(event,handler){
  // Keep the ingress size limit before parsing; invalid ordinary payloads use existing error handling.
  if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return handler(event);
  let payload;try{payload=JSON.parse(event.body);}catch(_){return handler(event);}
@@ -63,7 +66,7 @@ async function run(event,handler){
  delete payload.adaptiveCredentials;
  const continuity=payload.adaptiveRuntimeContinuity===true;
  delete payload.adaptiveRuntimeContinuity;
- if(!Object.keys(overrides).length)return handler({...event,body:JSON.stringify(payload)});
+ if(!Object.keys(rows).length)return handler({...event,body:JSON.stringify(payload)});
  return context.run({env:Object.assign(Object.create(process.env),overrides),revisions:Object.fromEntries(Object.entries(rows).map(([id,row])=>[id,row.revision])),states:new Map(),observations:continuity?observationPartition(rows):null},async()=>{
   const secrets=Object.values(rows).map(row=>row.key).sort((a,b)=>b.length-a.length);
   const redact=text=>secrets.reduce((value,key)=>value.split(key).join("[redacted]"),text);
@@ -86,4 +89,4 @@ async function run(event,handler){
   return {...result,body:JSON.stringify(scrub(data))};
  });
 }
-module.exports={env,scoped,run,parse,revision};
+module.exports={env,event,scoped,run,parse,revision};

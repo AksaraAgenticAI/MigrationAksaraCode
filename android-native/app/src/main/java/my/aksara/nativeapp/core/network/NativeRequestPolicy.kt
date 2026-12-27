@@ -8,6 +8,8 @@ import org.json.JSONArray
 internal object NativeRequestPolicy {
     const val VERSION=1
     internal val memoryProposalProviders=AdaptiveCredentialProviders.chatIds
+    /** For what Aksara does on its own (summary, reflection, memory proposals): the paid main provider is kept for questions. */
+    internal val backgroundProviders=AdaptiveCredentialProviders.ids
     // Advertise the complete registered chat pool. The gateway evaluates actual
     // wire compatibility, credentials, model evidence and receipt ownership.
     // Candidate membership never authorizes dispatch by itself.
@@ -64,7 +66,7 @@ internal object NativeRequestPolicy {
             !hasDocument&&!hasMedia&&out.optString("episodicContext").isBlank()&&
             out.optString("memoryNotes").isBlank()&&out.optString("summary").isBlank()&&
             (out.optJSONArray("history")?.length()?:0)==0&&(out.optJSONArray("thoughtLedger")?.length()?:0)==0&&
-            requestedMemoryProvider in memoryProposalProviders){"Invalid isolated memory proposal route."}
+            requestedMemoryProvider in backgroundProviders){"Invalid isolated memory proposal route."}
         // Equal-pool protocol is scoped to ordinary Adaptive chat. Named
         // BYOK/local/connector recipients and internal embedding protocols
         // are independent, never alternate recipients of this payload.
@@ -85,8 +87,8 @@ internal object NativeRequestPolicy {
         val contextFallback=if(equalPool)modernAdmission&&out.optBoolean("contextFallback") else textContextGrant
         val providers=when {
             pinnedMemoryProposal->listOf(requestedMemoryProvider)
-            memoryProposalPool->memoryProposalProviders.sorted()
-            maintenancePool->memoryProposalProviders.sorted()
+            memoryProposalPool->backgroundProviders.sorted()
+            maintenancePool->backgroundProviders.sorted()
             equalPool&&!modernAdmission->emptyList()
             equalPool->memoryProposalProviders.sorted()
             imageConsent->memoryProposalProviders.sorted()

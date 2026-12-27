@@ -30,6 +30,7 @@ const {parsePinnedMcpDecision}=require("./lib/native-mcp-decision");
 const {Pool,gemini,providerWindow,modelFor,streamInterruptedText,geminiErrorDetails}=require("./lib/native-gemini");
 const {semanticRank,dedupeSources,researchAll,nativeResearch,publicResearchRequest,cosine}=require("./lib/native-research");
 const {manualProbeAllowed,healthProbeCacheFresh,providerProbePending,healthProbes,probeProviders,freshProbeRows,statusSnapshot,recent,modelBenchmark,probeIds,probeGeminiConnection,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeBudget}=require("./lib/native-health");
+const Ilmu=require("./lib/aksara-ilmu");
 const {handlePinnedMcp,validatePinnedMcp}=require("./lib/native-mcp");
 
 // Short pause only for failed optional unified dispatch; ordinary routing unchanged.
@@ -123,7 +124,8 @@ async function handler(event){
   }
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
-  return response(200,{...statusSnapshot(ai,freeModels,observations),providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  const rests=target===Ilmu.ID&&Ilmu.ready()?await Ilmu.resting():null;
+  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:rests?{state:"resting",reason:rests}:{state:Ilmu.state()},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
@@ -147,8 +149,9 @@ async function handler(event){
  let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
  const preAdmissionFailures=new Map();
  // What this instance has measured, joined with what the app remembers from others.
- const routes=r.routes=Runtime.turn(r.providers,r.routeMemory);
- const measured=()=>({compared,memory:routes.snapshot(r.providers)});
+ const routes=r.routes=Ilmu.leading(Runtime.turn(r.providers,r.routeMemory));
+ // [mainReady] is about the gateway, not about this request, which may be limited to other providers.
+ const measured=()=>({compared,mainReady:Ilmu.ready(),memory:routes.snapshot(r.providers.filter(id=>id!==Ilmu.ID||Ilmu.ready()))});
  // Out of time, or the provider's connection broke. The device records it; it is not shown.
  const interruption=error=>control.signal.aborted||error?.interruption==="timeout"||error?.status===504?"timeout":"upstream";
  // The user's Stop says nothing about a provider, and neither does running out of a short remaining window.
@@ -156,7 +159,7 @@ async function handler(event){
   const elapsed=Date.now()-started;
   if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000)return;
   recent.delete(provider);
-  routes.observe(provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
+  routes[error?.reason===Ilmu.IP_LIMIT?"observeOwn":"observe"](provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
  };
  if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline,ai));}catch(e){return response(e.status||503,{error:say("The benchmark is unavailable.","Benchmark tidak tersedia.")});}finally{control.close();}}
  if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,say("Semantic search is turned off by the owner.","Semantik dimatikan oleh pemilik."));return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:say("Semantic search is unavailable.","Semantik native tidak tersedia.")});}finally{control.close();}}
@@ -251,7 +254,8 @@ async function handler(event){
     unifiedStreamAccepted=false;
     if(!contract&&!preAdmissionFailures.has(provider))preAdmissionFailures.set(provider,{provider,status:Number(error.status)||502,phase:"unanswered",latencyMs:Date.now()-unifiedStarted});
    }else if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,error,unifiedStarted);
-   if(!contract&&(unifiedStreamAccepted||error?.unanswered||error?.preAdmissionHttp&&!error.modelScoped))observeFailure(provider,error,unifiedStarted);
+   // No later step asks ILMU again in this request, so its silence has to be recorded here.
+   if(!contract&&(unifiedStreamAccepted||error?.unanswered||error?.preAdmissionHttp&&!error.modelScoped)||provider===Ilmu.ID&&Ilmu.failedHere())observeFailure(provider,error,unifiedStarted);
   };
   for(const [index,provider] of unifiedOrder.entries()){
    if(control.signal.aborted||deadline-Date.now()<=15500)break;
@@ -431,6 +435,7 @@ async function handler(event){
   // prefer real provider tool execution over gateway-only calculation.
   if(r.url&&research.status!=="page-read"&&tools.some(t=>t.url_context))order.sort((a,b)=>Number(b==="gemini")-Number(a==="gemini"));
   if(functionTask&&!r.imageFallback)order.sort((a,b)=>Number(Potential.nativeFunctionProvider(b))-Number(Potential.nativeFunctionProvider(a)));
+  const taskRouteFor=provider=>r.taskRoute?.provider===provider?r.taskRoute:null;
   for(const [index,provider] of order.entries()){
    const started=unifiedAnswer?unifiedStarted:Date.now();
    if(control.signal.aborted||!unifiedAnswer&&inferenceDeadline-Date.now()<800)break;
@@ -440,21 +445,21 @@ async function handler(event){
     if(unifiedAnswer){answer=unifiedAnswer;dispatchMetrics=contextMetrics(system+"\n"+Intent.unifiedInstruction,question,r.history);}
     else if(provider==="gemini"){
      dispatchMetrics=contextMetrics(system,question,actual.history);
-     answer=await gemini({...actual,adaptiveFailoverTurn:r.equalPool},system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000)});
+     answer=await gemini({...actual,taskRoute:taskRouteFor(provider),adaptiveFailoverTurn:r.equalPool},system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000)});
     }
     else if(allowed.includes(provider)){
      const reduced=r.maintenancePool?actual:(r.imageFallback||r.nativeMediaGrant||r.documentFallback)&&!r.equalPool?{...r,history:[],notes:"",summary:"",ideas:[],episode:"",doc:r.documentFallback||r.nativeMediaGrant?r.doc:"",documentName:r.documentFallback?r.documentName:"",files:[],url:null,search:false,publicQuery:null}:r;
      const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q:r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:question;
      const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:r.taskRoute,taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");
     if(emitted&&!answer?.reply)throw fail(502,"Partial stream cannot be replayed on another provider.");
     if(answer?.reply&&r.taskInference){
      const verified=provider==="gemini"?MODELS.has(answer.model):answer.taskRouteVerified===true;
-     if(!verified||r.taskRoute&&(answer.provider!==r.taskRoute.provider||answer.model!==r.taskRoute.model))throw fail(502,"Project provider/model continuity could not be verified.");
+     if(!verified||taskRouteFor(provider)&&(answer.provider!==r.taskRoute.provider||answer.model!==r.taskRoute.model))throw fail(502,"Project provider/model continuity could not be verified.");
     }
     if(answer?.reply&&(codeTask&&!answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t))||functionTask&&!answer.toolsUsed?.some(t=>["native_function_calculator","gateway_function_calculator"].includes(t)))){attempted.push({provider,status:200,taskStatus:"missing_execution_receipt",latencyMs:Date.now()-started});answer=null;continue;}
     if(answer?.reply&&r.url&&research.status!=="page-read"&&!(r.semanticWeb&&provider!=="gemini")&&!(provider==="gemini"&&Cap.urlTrace(answer.data,tools,r.url).status==="success")){attempted.push({provider,status:200,taskStatus:"missing_url_evidence",latencyMs:Date.now()-started});answer=null;continue;}

@@ -2,6 +2,7 @@
 const {say}=require("./app-language");
 // Provider diagnostics: connection probes, cached health rows and the owner's model benchmark.
 const Cap=require("../aksara-capabilities");
+const Ilmu=require("./aksara-ilmu");
 const Credentials=require("./adaptive-credentials");
 const Environment=require("../aksara-environment-catalogue");
 const Horde=require("./aksara-horde-queue");
@@ -113,6 +114,7 @@ async function probeOneProvider(ai,id){
    const control=requestControl(budget);
    try{
     if(id==="gemini")return await probeGeminiConnection({signal:control.signal});
+    if(id===Ilmu.ID)return await Ilmu.probe({signal:control.signal});
     if(id==="ai_horde")return await Horde.probe({signal:control.signal});
     const question="Balas dengan perkataan OK sahaja.";
     const system="Ujian sambungan sintetik. Balas OK sahaja.";

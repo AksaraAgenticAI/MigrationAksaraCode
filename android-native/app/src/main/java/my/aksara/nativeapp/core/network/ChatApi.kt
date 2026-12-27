@@ -55,7 +55,9 @@ open class ApiFailure(val status: Int, message: String, val retryAfter: String? 
     /** A provider may already have worked on this request, so no other route may be asked. */
     val accepted: Boolean = false,
     /** How an accepted request ended without an answer, when the gateway or the stream says so. */
-    val interruption: String = "") : IOException(message)
+    val interruption: String = "",
+    /** The gateway's own name for the failure. */
+    val code: String = "") : IOException(message)
 /** Every eligible route refused or is waiting. */
 internal class RoutesExhausted(status:Int,message:String,retryAfter:String?=null):ApiFailure(status,message,retryAfter)
 /** The connection ended after the request was delivered. The provider may have worked on it, so it is not repeated. */
@@ -115,7 +117,7 @@ object Ndjson {
             "error" -> throw ApiFailure(item.optInt("status", 502), item.optString("error", "The request failed."),
                 item.optInt("retryAfterSeconds",0).takeIf { it>0 }?.toString(),
                 accepted = item.optString("code").let{code->code=="STREAM_INTERRUPTED"||code.isBlank()&&item.optInt("status",502) !in setOf(429,503)},
-                interruption = item.optString("interruption").take(20))
+                interruption = item.optString("interruption").take(20), code = item.optString("code"))
             else -> null // forward-compatible heartbeat / metadata frames
         }
     }
@@ -188,6 +190,8 @@ internal data class TaskInferenceRoute(val provider:String,val model:String,val 
     init{require((if(direct)provider in PublicProviderCatalog.ids&&!PublicProviderCatalog.standaloneOnly(provider) else provider in AdaptiveCredentialProviders.taskRouteIds)&&
         model.length<=140&&PersonalProviderCatalog.validModel(model))}
     fun encode()=JSONObject().put("provider",provider).put("model",model).also{if(direct)it.put("direct",true)}
+    /** A project keeps its model. Only the paid main provider can run out between two steps, and then another one takes over. */
+    fun mayBecome(next:TaskInferenceRoute)=this==next||provider==GatewayRouteMemory.MAIN&&next.provider!=GatewayRouteMemory.MAIN
     companion object {
         fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"),row.optBoolean("direct"))
     }
@@ -202,17 +206,17 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
     private suspend fun current():TaskInferenceRoute?=mutex.withLock{selected?:parent?.current()}
     private suspend fun record(route:TaskInferenceRoute):Unit=mutex.withLock{
         val prior=selected
-        check(prior==null||prior==route){"Task inference model changed."}
+        check(prior==null||prior.mayBecome(route)){"Task inference model changed."}
         parent?.record(route)
-        if(prior==null){persist(route);selected=route}
+        if(prior!=route){persist(route);selected=route}
     }
     suspend fun query(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=dispatchMutex.withLock{
         queryLocked(payload,dispatch)
     }
     private suspend fun queryLocked(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=mutex.withLock{
         val inherited=parent?.current()
-        check(selected==null||inherited==null||selected==inherited){"Nested task inference model changed."}
-        if(selected==null&&inherited!=null){persist(inherited);selected=inherited}
+        check(inherited==null||selected?.mayBecome(inherited)!=false||inherited.mayBecome(selected!!)){"Nested task inference model changed."}
+        if(inherited!=null&&selected?.mayBecome(inherited)!=false&&selected!=inherited){persist(inherited);selected=inherited}
         selected?.let{parent?.record(it)}
         val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true).put("equalProviderPool",true)
         selected?.let{request.put("adaptiveTaskRoute",it.encode())}
@@ -221,8 +225,8 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         check(result.adaptiveTaskRouteVerified){"Gateway did not verify a resumable model identity."}
         val observed=TaskInferenceRoute(result.provider,result.model,result.direct)
         val prior=selected
-        if(prior==null){parent?.record(observed);persist(observed);selected=observed}
-        else check(prior==observed){"Project inference model changed; result rejected."}
+        check(prior==null||prior.mayBecome(observed)){"Project inference model changed; result rejected."}
+        if(prior!=observed){parent?.record(observed);persist(observed);selected=observed}
         result
     }
 }
@@ -318,7 +322,8 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             }catch(e:CancellationException){throw e}
             catch(_:Exception){throw IOException("Encrypted credential vault unavailable")}
             if(inference)gatewayRoutes()?.let{memory->
-                val used=credentials.associate{it.profile.provider to it.revision};routeKeys=GatewayRouteKeys(used)
+                val used=credentials.associate{it.profile.provider to it.revision}
+                routeKeys=GatewayRouteKeys(used)
                 body.put("adaptiveRouteMemory",kotlinx.coroutines.withContext(Dispatchers.IO){memory.rows(used)})
             }
             if(credentials.isNotEmpty()) {
@@ -345,7 +350,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(inference(path) && data.optInt("nativeProtocol")!=1)
             throw IOException("The gateway answered with another protocol version.")
         if(inference(path)&&personalSession==null)request?.tag(GatewayRouteKeys::class.java)?.let{
-            gatewayRoutes()?.learn(data.optJSONObject("routing")?.optJSONArray("memory"),it.revisions)}
+            // A gateway that does not say it is older than its main provider, so it has none.
+            val routing=data.optJSONObject("routing")
+            gatewayRoutes()?.learn(routing?.optJSONArray("memory"),it.revisions,routing?.optBoolean("mainReady")==true)}
     }
     /** Tool observations may include private external data. Never apply a general
      * inference fallback policy to the request-local tool selection dialogue. */
@@ -359,14 +366,15 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val recipient get() = "Aksara Native Gateway ($origin) · $provider · $model"
     }
 
-    /** Resolve a single recipient before disclosure. No user or connector data in discovery. */
-    internal suspend fun adaptiveMcpRoute(vision:Boolean=false): AdaptiveMcpRoute? {
+    /** Resolve a single recipient before disclosure. No user or connector data in discovery.
+     * [without]: a provider that refused before any connector action. */
+    internal suspend fun adaptiveMcpRoute(vision:Boolean=false,without:String?=null): AdaptiveMcpRoute? {
         if (personalSession != null) return null
-        val result = postRaw(BackendRoutes.MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true)})
+        val result = postRaw(BackendRoutes.MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true);if(without!=null)put("avoid",without)})
         check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2)
         val provider = result.getString("provider")
         val model = result.getString("model")
-        require(provider in AdaptiveCredentialProviders.chatIds)
+        require(provider in AdaptiveCredentialProviders.chatIds&&provider!=without)
         require(Regex("[@a-zA-Z0-9_./:-]{1,140}").matches(model))
         require(!vision||result.optBoolean("vision"))
         return AdaptiveMcpRoute(provider, model, origin)
@@ -443,7 +451,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             override fun onResponse(call:Call,response:Response){
                 val result=runCatching {response.use { res ->
                     val data=try{JSONObject(res.body?.boundedText(2_000_000).orEmpty())}catch(e:Exception){if(res.isSuccessful)throw IOException("Backend returned invalid JSON.",e) else JSONObject()}
-                    if(!res.isSuccessful)throw ApiFailure(res.code,if(path==BackendRoutes.CHAT && res.code==404) "The Aksara gateway is not deployed. No other backend was used." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data))
+                    if(!res.isSuccessful)throw ApiFailure(res.code,if(path==BackendRoutes.CHAT && res.code==404) "The Aksara gateway is not deployed. No other backend was used." else data.optString("error","HTTP ${res.code}"),retryAfter(res,data),code=data.optString("code"))
                     verifyNative(data,path,prepared)
                     data
                 }}
@@ -508,7 +516,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     if (!res.isSuccessful) {
                         val body = runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }.getOrDefault(JSONObject())
                         throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body),
-                            accepted = body.optString("code")=="STREAM_INTERRUPTED")
+                            accepted = body.optString("code")=="STREAM_INTERRUPTED", code = body.optString("code"))
                     }
                     val source = res.body?.source() ?: throw IOException("The response stream was empty.")
                     var done = false; var chars = 0

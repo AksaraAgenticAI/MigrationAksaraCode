@@ -88,7 +88,9 @@ internal class PublicInferenceEngine(
     /** The owner's own ratings of a model: useful and not useful. */
     private val ratings:(String,String)->Pair<Int,Int> = {_,_->0 to 0},
     private val clock:()->Long={System.currentTimeMillis()},
-    internal val gatewayRoutes:GatewayRouteMemory?=null
+    internal val gatewayRoutes:GatewayRouteMemory?=null,
+    /** Whether the paid main provider, which only the gateway can ask, can answer now. */
+    private val mainProvider:()->Boolean={gatewayRoutes?.mainAvailable()==true}
 ){
     /** What one request needs from a model, derived from its structure and never from its wording. */
     private class Needs(
@@ -98,7 +100,11 @@ internal class PublicInferenceEngine(
         val contextual:Boolean,
         /** Conversation the device kept, which the owner can stop sharing at any moment. */
         val remembered:Boolean,
-        val effort:String,val structured:Boolean,val work:PublicInferenceAdmission.Work,val task:TaskInferenceRoute?,val turnChars:Int
+        val effort:String,val structured:Boolean,val work:PublicInferenceAdmission.Work,
+        /** The public model this task started on. */
+        val task:TaskInferenceRoute?,
+        /** The task already has a model. Without [task] that is the main provider, which only the gateway can ask. */
+        val bound:Boolean,val turnChars:Int
     ){
         val reasoning get()=effort=="high"
         /** Work that must finish on one model, or that nobody is waiting for, does not spend a small public allowance. */
@@ -127,7 +133,7 @@ internal class PublicInferenceEngine(
         val actions=if(search)(offered+SEARCH+(if(work==PublicInferenceAdmission.Work.CHAT)listOf(READ) else emptyList())).distinct() else offered
         return Needs(prepared,turns,actions,NativePromptAssembler.actionAssets(prepared),connectors,images,
             work!=PublicInferenceAdmission.Work.CHAT||plan.optBoolean("private",true),PublicInferenceAdmission.remembered(prepared),
-            plan.optString("effort"),plan.optString("format")=="json",work,PublicInferenceAdmission.taskRoute(prepared),
+            plan.optString("effort"),plan.optString("format")=="json",work,PublicInferenceAdmission.taskRoute(prepared)?.takeIf{it.direct},prepared.has("adaptiveTaskRoute"),
             (0 until turns.length()).sumOf{turns.getJSONObject(it).getString("content").length})
     }
     /** Whether this endpoint may receive this request now. Read again right before every transmission. */
@@ -194,7 +200,7 @@ internal class PublicInferenceEngine(
      * Best route first. A public endpoint leads only after it has answered from this device; until then it can
      * still rescue a request that no proven route could serve.
      */
-    private fun next(needs:Needs,skip:Set<String>,tried:Set<String>,left:Int,compared:(String)->Unit):Route?{
+    private fun next(needs:Needs,gatewayFirst:Boolean,skip:Set<String>,tried:Set<String>,left:Int,compared:(String)->Unit):Route?{
         // Another model of a refused provider may be asked, but never with an attempt that a provider still waiting for its first needs.
         val direct=candidates(needs,skip).let{all->
             val waiting=all.count{it.provider.id !in tried}+if(PublicProviderHealth.GATEWAY in skip)0 else 1
@@ -203,7 +209,10 @@ internal class PublicInferenceEngine(
         // A task that started on a public model continues there or stops; it never changes model on its own.
         if(needs.task!=null)return direct.firstOrNull()
         val gateway=if(PublicProviderHealth.GATEWAY in skip)null else Route.Gateway
-        if(needs.rescueOnly&&gateway!=null&&!gatewayPaused())return gateway
+        // It leaves that model only after a refusal of this very step, never because the gateway failed at something else.
+        if(needs.bound&&gateway!=null)return gateway
+        // The main provider answers behind the gateway, which falls back by itself; this device takes over when the gateway cannot.
+        if((gatewayFirst||needs.rescueOnly)&&gateway!=null&&!gatewayPaused())return gateway
         val proven=direct.filter{health.verified(it.provider.id)}
         val paused=gatewayPaused()
         if(proven.isNotEmpty()){
@@ -232,6 +241,7 @@ internal class PublicInferenceEngine(
             emitAll(gateway());return@flow
         }
         providers.forEach{directory.refresh(it)}
+        val gatewayFirst=mainProvider()
         val skip=HashSet<String>()
         val tried=HashSet<String>()
         var refusals=0
@@ -240,7 +250,7 @@ internal class PublicInferenceEngine(
         var last:IOException?=null
         while(true){
             var compared=""
-            val route=next(needs,skip,tried,MAX_ROUTES-refusals){compared=it}?:break
+            val route=next(needs,gatewayFirst,skip,tried,MAX_ROUTES-refusals){compared=it}?:break
             // Said only when another route is really asked; the last refusal ends the answer itself.
             refusal?.let{emit(ChatEvent.Stage("provider_connecting",refused=it))}
             refusal=null
@@ -259,7 +269,7 @@ internal class PublicInferenceEngine(
                 return@flow
             }catch(e:IOException){
                 currentCoroutineContext().ensureActive()
-                val recovers=!visible&&refused(e)
+                val recovers=!visible&&refused(e)&&!(needs.bound&&route is Route.Gateway&&!exhausted(e))
                 emitChatTiming("routeFailed="+(if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY)+" kind="+InferenceFailure.of(e)+" visible="+visible+" recovers="+recovers)
                 if(!recovers)throw e
                 refusal=InferenceFailure.of(e)
@@ -294,6 +304,9 @@ internal class PublicInferenceEngine(
         return JSONObject().put("reply",done.reply).put("provider",done.provider).put("model",done.model).put("direct",true)
             .also{if(payload.optBoolean("summarize"))it.put("summary",done.reply)}
     }
+    /** The gateway said that none of its providers answered, or never got the request. After any other failure the step may
+     * have run, and a task that already has a model does not leave it on a guess. */
+    private fun exhausted(e:IOException)=if(e is ApiFailure)e.code in EXHAUSTED else BackendNetworkErrors.neverConnected(e)
     /** Whether the gateway or a public endpoint certainly produced no answer. */
     private fun refused(e:IOException):Boolean=when(e){
         is RouteRefused->true
@@ -536,6 +549,8 @@ internal class PublicInferenceEngine(
         private const val COMPACT_PROMPT_CHARS=10_500
         private const val LATENCY_SCALE_MS=4_000.0
         private val QUESTION_REFUSALS=setOf(400,405,413,415,422)
+        /** How the gateway names a request that every provider refused. */
+        private val EXHAUSTED=setOf("NATIVE_PROVIDER_UNAVAILABLE","NATIVE_PROVIDER_RATE_LIMIT")
         private const val NEUTRAL_FIRST_TOKEN_MS=2_500.0
         private const val UNTRIED_FIRST_TOKEN_MS=8_000.0
         private const val SIBLING_MARGIN=1.25

@@ -31,41 +31,12 @@ import my.aksara.nativeapp.core.network.PersonalProviderDiscovery
 import my.aksara.nativeapp.core.network.PersonalProviderVault
 import my.aksara.nativeapp.core.network.ProviderTelemetry
 
-/** Configuration surfaces only until the common inference/permission integration is verified. */
+/** The AI Models pages: four rows, and behind them everything about each. */
 @Composable internal fun AdaptiveAccessContent(
     state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,onMode:((String)->Unit)?=null
 ){
-    val context=LocalContext.current.applicationContext
-    val vault=remember(context){PersonalProviderVault(context)}
-    val scope=rememberCoroutineScope()
-    var access by remember{mutableStateOf(PersonalProviderVault.Access())}
-    var tab by remember{mutableStateOf("Adaptive")}
-    var accessReadable by remember{mutableStateOf(false)}
-    var changing by remember{mutableStateOf(false)}
-    LaunchedEffect(vault){
-        try{access=withContext(Dispatchers.IO){vault.access()};tab=if(access.mode=="BYOK")"BYOK" else "Adaptive";accessReadable=true}
-        catch(e:CancellationException){throw e}
-        catch(_:Exception){accessReadable=false}
-    }
-    val pageScroll=key(tab,expandedId){rememberScrollState()}
-    Column(Modifier.fillMaxWidth().then(if(overviewScrollable||tab!="Adaptive"||expandedId.isNotBlank())Modifier.verticalScroll(pageScroll) else Modifier),
+    Column(Modifier.fillMaxWidth().then(if(overviewScrollable||expandedId.isNotBlank())Modifier.verticalScroll(key(expandedId){rememberScrollState()}) else Modifier),
         verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
-        if(expandedId.isBlank()||AdaptiveMenuRoutes.isByokDetail(expandedId)){
-            val modes=listOf("Adaptive","BYOK")
-            AksaraModeSegments(modes,tab,!state.busy){tab=it;onExpandedChange("")}
-        }
-        if(expandedId.isBlank()&&tab=="Adaptive"&&access.mode=="BYOK"){
-            AksaraButton(uiLabel("Use Adaptive","Guna Adaptive"),{
-                changing=true
-                scope.launch{
-                    try{val a=PersonalProviderVault.Access();withContext(Dispatchers.IO){vault.activate(a)};access=a}
-                    catch(e:CancellationException){throw e}
-                    catch(_:Exception){accessReadable=false}
-                    finally{changing=false}
-                }
-            },Modifier.fillMaxWidth(),height=50.dp,size=14f,enabled=!state.busy&&!changing&&accessReadable)
-        }
-        if(!accessReadable&&expandedId.isBlank())AksaraText(uiLabel("Personal vault not available","Vault peribadi tidak tersedia"),Modifier.padding(horizontal=16.dp),size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
         when {
             expandedId==AdaptiveMenuRoutes.THINKING -> {
                 if(onMode!=null) ThinkingModeSelector(state.mode,!state.busy){ id ->
@@ -73,42 +44,60 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     onExpandedChange("")
                 }
             }
-            AdaptiveMenuRoutes.isByokDetail(expandedId) -> Unit
-            AdaptiveMenuRoutes.isChatGpt(expandedId) -> ProviderPage{ChatGptPlanContent(state.busy,expandedId,onExpandedChange)}
-            expandedId==AdaptiveMenuRoutes.ALIBABA -> ProviderPage{Box(Modifier.fillMaxWidth().height(108.dp),contentAlignment=Alignment.Center){
-                AksaraText(uiLabel("Incoming","Akan Datang"),size=17f,weight=600)
-            }}
+            expandedId==AdaptiveMenuRoutes.ILMU -> ProviderPage{IlmuContent(state.busy)}
             expandedId==AdaptiveMenuRoutes.DREAMING -> ProviderPage{AskesisMemoryContent(state)}
-            expandedId==AdaptiveMenuRoutes.FREE -> ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
-                expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true)
+            expandedId==AdaptiveMenuRoutes.FREE -> {
+                ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
+                    expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true)
+                AksaraSettingsCluster{AksaraSettingsLine("BYOK","key",null,Modifier.aksaraBouncyClick{onExpandedChange(AdaptiveMenuRoutes.BYOK)},true)}
+            }
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderPage{ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={},showRefresh=false)}
-            tab=="Adaptive"&&expandedId.isBlank() -> AdaptiveMenuContent(state,showThinking=onMode!=null,onOpen=onExpandedChange)
-            tab=="Adaptive"||expandedId.isNotBlank() -> ProviderHealthContent(state,onRefresh,
-                Modifier.fillMaxWidth(),expandedId=expandedId,onExpandedChange=onExpandedChange,showRefresh=tab=="Adaptive")
-        }
-        if(tab=="BYOK"&&(expandedId.isBlank()||AdaptiveMenuRoutes.isByokDetail(expandedId))){
-            key(tab){PersonalProviderContent(state.busy,tab,access,{access=it},null,showRefresh=true,
-                hybridSelection=expandedId.takeIf(AdaptiveMenuRoutes::isByokDetail)?.let(AdaptiveMenuRoutes::byokProvider).orEmpty(),
-                onHybridSelection={id->onExpandedChange(if(id.isBlank())"" else AdaptiveMenuRoutes.byokDetail(id))})}
+            expandedId==AdaptiveMenuRoutes.BYOK||AdaptiveMenuRoutes.isByokDetail(expandedId) ->
+                PersonalAccessContent(state.busy,if(expandedId==AdaptiveMenuRoutes.BYOK)"" else AdaptiveMenuRoutes.byokProvider(expandedId)){id->
+                    onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.BYOK else AdaptiveMenuRoutes.byokDetail(id))}
+            else -> AdaptiveMenuContent(state,showThinking=onMode!=null,onOpen=onExpandedChange)
         }
     }
+}
+
+/** The owner's own keys, and the way back to Adaptive while one of them answers instead. */
+@Composable private fun PersonalAccessContent(busy:Boolean,provider:String,onProvider:(String)->Unit){
+    val context=LocalContext.current.applicationContext
+    val vault=remember(context){PersonalProviderVault(context)}
+    val scope=rememberCoroutineScope()
+    var access by remember{mutableStateOf(PersonalProviderVault.Access())}
+    var readable by remember{mutableStateOf(true)}
+    var changing by remember{mutableStateOf(false)}
+    LaunchedEffect(vault){
+        try{access=withContext(Dispatchers.IO){vault.access()}}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){readable=false}
+    }
+    if(provider.isBlank()&&access.mode=="BYOK")AksaraButton(uiLabel("Use Adaptive","Guna Adaptive"),{
+        changing=true
+        scope.launch{
+            try{val a=PersonalProviderVault.Access();withContext(Dispatchers.IO){vault.activate(a)};access=a}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){readable=false}
+            finally{changing=false}
+        }
+    },Modifier.fillMaxWidth(),height=50.dp,size=14f,enabled=!busy&&!changing&&readable)
+    if(!readable)AksaraText(uiLabel("Personal vault not available","Vault peribadi tidak tersedia"),Modifier.padding(horizontal=16.dp),size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
+    PersonalProviderContent(busy,access,{access=it},provider,onProvider)
 }
 
 /** Everything about one provider on one piece of glass. */
 @Composable private fun ProviderPage(content:@Composable ColumnScope.()->Unit)=
     AksaraSettingsCluster(readable=true){Column(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
 
-@Composable private fun PersonalProviderContent(chatBusy:Boolean,tab:String,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,builtInRefresh:(()->Unit)?,showRefresh:Boolean=true,onActivated:()->Unit={},hybridSelection:String?=null,onHybridSelection:(String)->Unit={}){
+@Composable private fun PersonalProviderContent(chatBusy:Boolean,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,selected:String,select:(String)->Unit){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
     val scope=rememberCoroutineScope()
     var profiles by remember{mutableStateOf<List<PersonalProviderVault.Profile>>(emptyList())}
-    var localSelected by remember{mutableStateOf("")}
-    val selected=hybridSelection?:localSelected
-    var usageExpanded by remember(selected,tab){mutableStateOf(false)}
-    var advancedExpanded by remember(selected,tab){mutableStateOf(false)}
-    fun select(id:String){if(hybridSelection!=null)onHybridSelection(id)else localSelected=id}
+    var usageExpanded by remember(selected){mutableStateOf(false)}
+    var advancedExpanded by remember(selected){mutableStateOf(false)}
     var secret by remember{mutableStateOf("")}
     var models by remember{mutableStateOf<List<PersonalProviderCatalog.Model>>(emptyList())}
     var model by remember{mutableStateOf("")}
@@ -130,7 +119,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         catch(e:CancellationException){throw e}
         catch(_:Exception){status="Encrypted vault unavailable"}
     }
-    LaunchedEffect(hybridSelection){if(hybridSelection!=null){secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;model=profiles.firstOrNull{it.provider==hybridSelection}?.model.orEmpty()}}
+    LaunchedEffect(selected){secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;model=profiles.firstOrNull{it.provider==selected}?.model.orEmpty()}
     // Never carry a previous provider's consent or limits into a newly selected provider.
     LaunchedEffect(selected,access){
         val own=access.provider==selected&&selected.isNotBlank()
@@ -147,15 +136,14 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
             AksaraSettingsCluster {
                 // The row itself opens the provider; a line appears only once a key is kept.
-                (if(tab=="BYOK") PersonalProviderCatalog.providers.sortedBy{listOf("anthropic","openrouter","deepseek","groq","openai","mistral","gemini").indexOf(it.id)} else PersonalProviderCatalog.providers).forEach { p ->
+                PersonalProviderCatalog.providers.sortedBy{listOf("anthropic","openrouter","deepseek","groq","openai","mistral","gemini").indexOf(it.id)}.forEach { p ->
                     val saved=profiles.firstOrNull{it.provider==p.id}
                     ProviderRow(p.name,if(saved!=null)uiLabel("Key saved","Kunci disimpan") else "",modifier=Modifier.aksaraBouncyClick(enabled=!busy&&readable){
                         secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;select(p.id);model=saved?.model.orEmpty()
-                    }){ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=tab=="BYOK")}
+                    }){ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=true)}
                 }
             }
-            if(showRefresh)AksaraSettingsCluster { AksaraSettingsLine(uiLabel("Refresh","Muat Semula"),"refresh",null,Modifier.aksaraBouncyClick(enabled=!busy){
-                builtInRefresh?.invoke()
+            AksaraSettingsCluster { AksaraSettingsLine(uiLabel("Refresh","Muat Semula"),"refresh",null,Modifier.aksaraBouncyClick(enabled=!busy){
                 working=true
                 scope.launch{
                     try{profiles=withContext(Dispatchers.IO){vault.profiles()};readable=true;status=""}
@@ -171,7 +159,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             val provider=PersonalProviderCatalog.provider(selected)
             val saved=profiles.firstOrNull{it.provider==selected}
             Row(verticalAlignment=Alignment.CenterVertically){
-                ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=tab=="BYOK")
+                ProviderBrandIcon(provider.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=true)
                 Spacer(Modifier.width(6.dp))
                 AksaraText(provider.name,Modifier.weight(1f),size=13f,weight=650)
             }
@@ -180,7 +168,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             },password=true,enabled=!busy)
             if(saved!=null&&secret.isBlank()){
                 AksaraText(uiLabel("Saved key","Kunci disimpan"),size=10f,color=AksaraColors.muted)
-                if(tab=="BYOK"&&saved.model.isNotBlank()) AksaraText(uiLabel("Model: ","Model: ")+saved.model,size=11f,color=AksaraUnifiedGlass.secondary)
+                if(saved.model.isNotBlank()) AksaraText(uiLabel("Model: ","Model: ")+saved.model,size=11f,color=AksaraUnifiedGlass.secondary)
             }
             AksaraButton(uiLabel("Verify Connection","Sahkan sambungan"),{
                 val id=selected;val draft=secret
@@ -233,8 +221,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }
             },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy&&checkedKey&&models.any{it.id==model})
             if(saved!=null&&secret.isBlank()&&!checkedKey){
-                if(tab=="BYOK") AksaraButton(uiLabel("Usage & Balance","Penggunaan & Baki"),{usageExpanded=!usageExpanded},Modifier.fillMaxWidth(),height=36.dp,icon=if(usageExpanded)"close" else "add")
-                if(tab!="BYOK"||usageExpanded){
+                AksaraButton(uiLabel("Usage & Balance","Penggunaan & Baki"),{usageExpanded=!usageExpanded},Modifier.fillMaxWidth(),height=36.dp,icon=if(usageExpanded)"close" else "add")
+                if(usageExpanded){
                 ProviderTelemetryContent("byok_"+selected)
                 if(selected in setOf("deepseek","openrouter"))AksaraButton(uiLabel("Refresh Balance","Muat Semula Baki"),{
                     val id=selected;working=true
@@ -254,8 +242,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                         finally{working=false}
                     }
                 },Modifier.fillMaxWidth(),height=36.dp,enabled=!busy)
-                if(tab=="BYOK") AksaraButton(uiLabel("Advanced Settings","Tetapan Lanjutan"),{advancedExpanded=!advancedExpanded},Modifier.fillMaxWidth(),height=36.dp,icon=if(advancedExpanded)"close" else "add")
-                if(tab!="BYOK"||advancedExpanded){
+                AksaraButton(uiLabel("Advanced Settings","Tetapan Lanjutan"),{advancedExpanded=!advancedExpanded},Modifier.fillMaxWidth(),height=36.dp,icon=if(advancedExpanded)"close" else "add")
+                if(advancedExpanded){
                 PersonalProviderField("Output token allowance",budget,{budget=it.filter(Char::isDigit).take(6);confirm=false},enabled=!busy)
                 PersonalProviderField("Maximum model calls per task",calls,{calls=it.filter(Char::isDigit).take(2);confirm=false},enabled=!busy)
                 AksaraButton(uiLabel("Public Research: ","Kajian Awam: ")+if(publicResearch)uiLabel("On","Aktif") else uiLabel("Off","Tidak Aktif"),{
@@ -283,7 +271,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     val next=PersonalProviderVault.Access(if(automaticAccess)"Hybrid" else "BYOK",selected,requireNotNull(allowedBudget),requireNotNull(allowedCalls),publicResearch,billingFallback,automaticAccess&&billingFallback)
                     working=true
                     scope.launch{
-                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status=if(next.mode=="Hybrid")"Active: Adaptive" else "Active: BYOK";onActivated()}
+                        try{withContext(Dispatchers.IO){vault.activate(next)};onAccess(next);confirm=false;status=if(next.mode=="Hybrid")"Active: Adaptive" else "Active: BYOK"}
                         catch(e:CancellationException){throw e}
                         catch(_:Exception){status="Access not enabled"}
                         finally{working=false}
@@ -313,7 +301,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         },size=10f,color=AksaraColors.muted)
     }
 }
-@Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true){
+@Composable private fun PersonalProviderField(label:String,value:String,onValue:(String)->Unit,password:Boolean=false,enabled:Boolean=true,hint:String=uiLabel("Enter your API key","Masukkan kunci API")){
     ProtectSensitiveCapture(password&&value.isNotBlank())
     val requester=remember{BringIntoViewRequester()}
     var focused by remember{mutableStateOf(false)}
@@ -329,7 +317,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             visualTransformation=if(password)PasswordVisualTransformation() else VisualTransformation.None,
             textStyle=TextStyle(color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp),
             decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterStart){
-                if(password&&value.isEmpty()) AksaraText(uiLabel("Enter your API key","Masukkan kunci API"),Modifier.fillMaxWidth(),size=12f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+                if(password&&value.isEmpty()) AksaraText(hint,Modifier.fillMaxWidth(),size=12f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
                 inner()
             }})
     }
@@ -421,4 +409,20 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             else->uiLabel("Key removal failed","Gagal membuang kunci")
         },size=10f,color=AksaraColors.muted)
     }
+}
+
+/** The paid main provider. Aksara's gateway holds its API key, so this device has nothing to set up. */
+@Composable private fun IlmuContent(chatBusy:Boolean){
+    val origin=my.aksara.nativeapp.BuildConfig.API_ORIGIN
+    var checks by remember{mutableIntStateOf(0)}
+    var connection by remember{mutableStateOf<IlmuConnection?>(null)}
+    LaunchedEffect(checks){
+        connection=null
+        // Lists models, which costs nothing.
+        connection=try{IlmuConnection.check(my.aksara.nativeapp.core.network.ChatApi(origin))}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){IlmuConnection.UNREACHABLE}
+    }
+    AksaraText(connection?.label()?:uiLabel("Checking","Menyemak"),size=15f,line=20f,weight=600)
+    AksaraButton(uiLabel("Check","Semak"),{checks++},Modifier.fillMaxWidth(),height=36.dp,enabled=!chatBusy&&connection!=null)
 }

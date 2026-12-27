@@ -6,6 +6,7 @@ const Brain=require("../aksara-shared-brain");
 const Credentials=require("./adaptive-credentials");
 const Intent=require("../aksara-native-intent");
 const Mesh=require("../aksara-adaptive-mesh");
+const Ilmu=require("./aksara-ilmu");
 const Potential=require("../aksara-native-provider-potential");
 const Upload=require("./aksara-large-upload");
 const {boundedText,nativeReplyLimit}=require("./aksara-transport");
@@ -138,6 +139,8 @@ function validate(p){
  // Benchmarks select their own explicit test recipient; embeddings retain their actual wire contract.
  // Protected context without a sharing grant keeps its one authorized recipient; none is silently added.
  let providers=pinnedMemoryProvider?[pinnedMemoryProvider]:memoryProposalPool?requested:maintenancePool?requested:equalPool?requested:purpose==="benchmark"?[benchmarkProvider]:purpose==="semantic"?requested.filter(id=>id==="gemini"):imageFallback?requested:protectedRoute?requested.filter(id=>id==="gemini"):requested;
+ // The owner pays ILMU for the answers to questions. What Aksara does on its own (summary, reflection, memory proposals) stays free.
+ if(pinnedMemoryProvider||memoryProposalPool||["summary","reflection"].includes(purpose))providers=providers.filter(id=>id!==Ilmu.ID);
  if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":say("No provider is selected.","Tiada provider native dipilih."));
  const taskRoute=p.adaptiveTaskRoute??null;
  if(taskRoute&&!taskInference||taskInference&&(purpose!=="chat"||pinnedMemoryProvider||memoryProposalPool||maintenancePool||media.length||files.length))
@@ -145,7 +148,9 @@ function validate(p){
  if(taskRoute){
   if(typeof taskRoute!=="object"||!providers.includes(taskRoute.provider)||typeof taskRoute.model!=="string"||!/^[A-Za-z0-9@._:/-]{1,140}$/.test(taskRoute.model)||taskRoute.provider==="gemini"&&!MODELS.has(taskRoute.model))
    throw fail(403,"Project model is not admitted.");
-  providers=[taskRoute.provider];
+  // A project keeps its model. Only the paid one can run out between two steps; a step it never answered goes on elsewhere,
+  // and the app records the model that takes over.
+  providers=taskRoute.provider===Ilmu.ID?providers:[taskRoute.provider];
  }
  const semanticWeb=equalPool&&p.nativeIntentRouting===true&&!p.nativeIntentResolved&&!p.nativeSynthesis;
  let observations=null;
@@ -178,7 +183,8 @@ function validate(p){
     (!doc||p.documentFallbackConsent===true)&&(!(media.length||files.length)||p.imageFallbackConsent===true)&&
     p.nativeSynthesis!==true&&p.calculatorOnly!==true&&!q.startsWith("/");
  const task=(providerContextAnswer||semanticWeb)&&!search?"general":n.task==="research"&&!search?"general":n.task;
- const effort=(providerContextAnswer||semanticWeb)&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
+ // The owner's Thinking Mode counts wherever they ask. Memory proposals carry no choice of theirs, so their size decides.
+ const effort=purpose==="chat"&&EFFORT.has(n.effort)&&!memoryProposalPool&&!pinnedMemoryProvider?n.effort:Mesh.effort(q,{...n,task},purpose);
  const reasoning=!providerContextAnswer&&["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
  const format=!providerContextAnswer&&["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
  const preferred=history.length&&providers.includes(n.preferredProvider)?n.preferredProvider:"";

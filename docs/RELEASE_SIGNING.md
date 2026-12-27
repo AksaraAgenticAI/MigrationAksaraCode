@@ -105,7 +105,6 @@ Installing Aksara, Main Chat, the thirteen Adaptive providers, BYOK keys, Voice,
 |---|---|---|
 | GitHub connector | The GitHub App client ID only. Sign-in uses a device code | None. Keep the variable `AKSARA_GITHUB_MCP_CLIENT_ID` |
 | Other MCP connectors | The redirect `my.aksara.nativeapp.mcp:/oauth/callback`, registered by the application itself | None. Remove an older experimental Aksara first: it claims the same address, and Android would ask which application should receive the answer |
-| ChatGPT / Codex account | A temporary address on the phone | None |
 | Gateway | An anonymous installation token | None. A new installation gets a new token |
 | BYOK keys | The key's own restrictions at its provider | Only if you restricted a key to an Android application: add `io.renaissance` and the certificate there |
 | Links that open Aksara (App Links), push, maps, Play Integrity | Not used | None |

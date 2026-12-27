@@ -13,12 +13,13 @@ import org.junit.Test
 class AdaptiveCredentialContractTest {
     @Test fun onlyKeyedAdaptiveProvidersAreEligibleAndCloudflareRequiresAccount(){
         assertEquals(setOf("gemini","groq","workers_ai","openrouter","sealion","crowllm","nararouter"),AdaptiveCredentialProviders.ids)
+        assertEquals("the main provider has no key a device could hold",AdaptiveCredentialProviders.ids+"ilmu",AdaptiveCredentialProviders.chatIds)
         for(id in AdaptiveCredentialProviders.ids){
             assertTrue(AdaptiveCredentialProviders.valid(id,"synthetic-key",if(id=="workers_ai")"a".repeat(32) else ""))
             assertFalse(AdaptiveCredentialProviders.valid(id,"bad\nkey"))
         }
         assertFalse(AdaptiveCredentialProviders.valid("workers_ai","synthetic-key"))
-        for(id in listOf("apisfreellm","chatgpt_plan","alibaba","openai"))assertFalse(AdaptiveCredentialProviders.valid(id,"synthetic-key"))
+        for(id in listOf("apisfreellm","chatgpt_plan","openai"))assertFalse(AdaptiveCredentialProviders.valid(id,"synthetic-key"))
     }
     @Test fun dispatchAddsCredentialsOnlyToConfiguredGatewayAndNeverMutatesCallerPayload()=runBlocking {
         val key="synthetic-personal-key"

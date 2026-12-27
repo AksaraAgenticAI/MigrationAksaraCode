@@ -1,5 +1,11 @@
 [
  {
+  "id": "ilmu",
+  "name": "ILMU AI",
+  "access": "Aksara Gateway",
+  "gatewayOrder": 9
+ },
+ {
   "id": "nararouter",
   "name": "Nara Router",
   "access": "API Key",

@@ -38,7 +38,7 @@ private const val LIMIT_MS=90_000L
 /** [answer] is a parameter so a test can reply without a network. */
 @Composable internal fun SelectedTextSheet(text:String,editable:Boolean,locked:Boolean,onUnlock:(()->Unit,(String)->Unit)->Unit,
     onClose:()->Unit,onReplace:(String)->Unit,onChat:(String)->Unit,
-    answer:suspend (Application,String,(String)->Unit)->String={app,question,delta->OneQuestion.answer(app,question,SelectedText.ROLE,delta)}) {
+    answer:suspend (Application,String,(String)->Unit)->String={app,question,delta->OneQuestion.answer(app,question,delta)}) {
     val context=LocalContext.current
     val appearance=remember(context.applicationContext){AksaraAppearanceController(context)}
     val photo=rememberAksaraWallpaperPhoto(appearance)

@@ -36,7 +36,7 @@ data class ProviderHealthSnapshot(
 
 /** Only exact-model recent completed chat evidence, never capability claims from metadata. */
 internal fun ProviderHealthSnapshot.withObservedChat(provider:String,model:String,at:Long,now:Long):ProviderHealthSnapshot {
-    if(provider !in ProviderConnectionStatus.expected||model.isBlank()||at<=0||at>now||now-at>15*60_000L)return this
+    if(provider !in ProviderConnectionStatus.served||model.isBlank()||at<=0||at>now||now-at>15*60_000L)return this
     val row=providers.firstOrNull{it.id==provider}?:return this
     if(row.model!=model||row.status !in setOf("ready","online"))return this
     return copy(potential=potential.map{group->
@@ -52,7 +52,7 @@ internal fun ProviderHealthSnapshot.withConcurrentChatEvidence(prior:ProviderHea
     val id=provider?:return this
     val evidence=prior?.providers?.firstOrNull{it.id==id}?.lastInference?:return this
     val at=evidence.checkedAt?:return this
-    if(id !in ProviderConnectionStatus.expected||evidence.reason!="session_inference"||evidence.http!=200||
+    if(id !in ProviderConnectionStatus.served||evidence.reason!="session_inference"||evidence.http!=200||
         evidence.model.isBlank()||at<=0||at>now||now-at>15*60_000L)return this
     val current=providers.firstOrNull{it.id==id}?:return this
     if(current.credentialRevision!=prior?.providers?.firstOrNull{it.id==id}?.credentialRevision||current.status!="ready"||current.model!=evidence.model||

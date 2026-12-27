@@ -24,14 +24,10 @@ test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",(
  assert.match(transport,/if\(hasPersonalSession&&!collaborate\|\|!hasPersonalSession&&api\.usesPublicInference\(\)\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
  const core=path.join(path.dirname(vmPath),"../../core/network");
  const personal=fs.readFileSync(path.join(core,"PersonalInferenceSession.kt"),"utf8");
- const plan=fs.readFileSync(path.join(core,"ChatGptPlanTrial.kt"),"utf8");
  assert.match(personal,/readTimeout\(165,TimeUnit.SECONDS\)/);
  assert.match(personal,/streamClient=client\.newBuilder\(\)\.callTimeout\(0,TimeUnit.SECONDS\)/);
  assert.match(personal,/val call=streamClient\.newCall\(request\)/);
  assert.match(personal,/val call=\(if\(longInference\)inferenceClient else client\)\.newCall\(request\)/);
- assert.match(plan,/readTimeout\(120,TimeUnit.SECONDS\)/);
- assert.match(plan,/streamHttp=http\.newBuilder\(\)\.callTimeout\(0,TimeUnit.SECONDS\)/);
- assert.match(plan,/val call=\(if\(inference\)streamHttp else http\)\.newCall\(request\)/);
  assert.match(api,/DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L \* 60L/);
  assert.match(api,/DIRECT_COLLECTION_TIMEOUT_MS = \(DIRECT_INFERENCE_TIMEOUT_SECONDS \+ 20L\) \* 1000L/);
  assert.match(api,/callTimeout\(ChatTransportBudget\.CALL_TIMEOUT_SECONDS, TimeUnit\.SECONDS\)/);
@@ -124,9 +120,9 @@ test("Main Chat and OpenCode bubbles use a fixed 3dp backdrop blur with no IME o
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,32);
+ assert.equal(B.REVISION,33);
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
-  ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter"]);
+  ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter","ilmu"]);
  for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
   assert.ok(all.includes(fact),fact);
  assert.match(all,/Kilo digunakan oleh Adaptive dalam Chat, bukan oleh agent Cortex/);
@@ -141,7 +137,7 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V32/);
+ assert.match(brain,/AKSARA SHARED BRAIN V33/);
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/BATAS VOICE GEMINI LIVE/);
  assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);

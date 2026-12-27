@@ -20,7 +20,7 @@ Keep these correct when the behaviour they describe changes.
 | [Release identity and in-app update](RELEASE_UPDATES.md) | Release name, metadata asset, version order, updater security |
 | [CI pipeline](CI-PIPELINE-AUDIT.md) | Workflows, release stages and caches |
 | [Build and device testing](android-rebuild/TESTING.md) | Building, automated checks and the phone checklist |
-| [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies and gateway installation identity |
+| [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies, gateway installation identity and the ILMU AI trial |
 | [Session storage v2 and E5-first episodic recall](SESSION_STORAGE_AND_EPISODIC_RECALL.md) | Conversation storage format and recall |
 | [Aksara Ambient Intelligence](AMBIENT_INTELLIGENCE.md) | Dynamic Island ambient messages |
 | [Cortex Unified Engine — capability comparison (PR #257)](CORTEX_UNIFIED_ENGINE.md) | Cortex engine capabilities |

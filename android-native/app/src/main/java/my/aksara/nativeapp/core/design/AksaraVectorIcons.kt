@@ -116,6 +116,8 @@ internal object AksaraVectorIcons {
         "info" to listOf("M12 22a10 10 0 1 0 0-20a10 10 0 1 0 0 20Z", "M12 11v6M12 7v.2"),
         "inspector" to listOf("M3 5h18v14H3zM8 5v14M12 9h5M12 13h3M12 16h5"),
         "journal" to listOf("M5 3h14v18H5ZM8 7h8M8 11h8M8 15h8"),
+        // "Ilmu" is knowledge: an open book under a light. Drawn here; not the service's own logo.
+        "ilmu" to listOf("M12 10C10 8.6 7 8.1 3 8.5V19.5c4-.4 7 .1 9 1.5 2-1.4 5-1.9 9-1.5V8.5C17 8.1 14 8.6 12 10ZM12 10v11", "M12 2.5v3.2M7.4 3.7l1.4 2.4M16.6 3.7l-1.4 2.4"),
         "key" to listOf("M15 3a5 5 0 1 1-3 9L4 20H2v-4l8-7a5 5 0 0 1 5-6Z", "M15 7h.1"),
         "keyboard" to listOf("M3 5h18v14H3Z", "M6 9h1m3 0h1m3 0h1m3 0h1M6 13h1m3 0h1m3 0h1m3 0h1M8 16h8"),
         "kilo-gateway" to listOf("M4 4v16m0-8 8-8m-8 8 8 8m2-8h6"),
@@ -257,7 +259,6 @@ internal object AksaraVectorIcons {
     val drawables: Map<String, Int> = mapOf(
         // Askesis reuses the original Qwen logo geometry; the shared renderer applies the current ink.
         "askesis" to R.drawable.adaptive_qwen,
-        "alibaba-cloud-navigation" to R.drawable.ic_alibaba_cloud_navigation,
         // Marks of the services themselves; sources in THIRD_PARTY_NOTICES.md.
         "nararouter" to R.drawable.ic_provider_nararouter,
         "openrouter" to R.drawable.ic_provider_openrouter,

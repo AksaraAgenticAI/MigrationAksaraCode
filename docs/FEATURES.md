@@ -10,7 +10,8 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 - **Attachments**: a photo from the phone's own camera app, pictures, documents, connector content and Smart Clipboard. DOCX and text are read on the device; OCR covers the first three pages of a scanned PDF.
 - **Web Search** for questions that need current information, and **Deep Research**, which studies a topic from three angles and writes a report with its sources.
 - **Thinking modes**: Quick Thinking, Autonomous and Deep Reasoning change the effort, not the personality.
-- **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI, or connect ChatGPT Codex.
+- **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI.
+- **ILMU AI**: the paid main provider from Malaysia, on trial. It answers first without any setup, within daily and monthly spending limits shared by everyone; otherwise the free providers answer.
 - **Askesis**, a small language model of about 105 MB that you can download to chat without internet.
 - **Connectors** for GitHub, Netlify, Sentry and Notion. Actions that change data ask for approval.
 
@@ -74,7 +75,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 | Depends on the device | Living wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
 | Depends on a provider or account | Cloud models, Voice Chat, image and video generation, quotas |
 | Experimental | OCR of scanned documents |
-| Not active | Alibaba Cloud (listed as Incoming) |
+| Trial | ILMU AI (needs its key on the gateway) |
 
 A provider or model appearing in a list does not mean it is online.
 
@@ -90,7 +91,9 @@ A provider or model appearing in a list does not mean it is online.
 
 ## How Aksara handles a request
 
-**Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key or connect ChatGPT Codex. Available tools depend on the selected model and account.
+**Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from AI Models, Aksara Free Fallback, BYOK. Available tools depend on the selected model and account.
+
+**ILMU AI** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a daily and a monthly spending limit and sends nothing once either is reached. A refusal before the answer begins goes on to the free providers; an answer that has begun is never repeated elsewhere. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-ai-trial).
 
 **Aksara Free Fallback** has 13 providers. Nara Router, Open Router, Groq, Gemini, SEA Lion, Cloud Flare and Crow LLM are served by the Aksara Native Gateway. ApisFree LLM, Faucet LLM, Kilo, Horde, OVH Cloud and Block Run are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
 
@@ -100,7 +103,7 @@ Adaptive weighs observed speed against observed quality: finished answers, valid
 
 **On-device inference** runs locally with an installed model. Askesis is a separate download and answers short text chats on the CPU. Start a message with `/local` to keep that request on the device, even if the local model is unavailable.
 
-**Shared Brain** is the single source of Aksara’s identity and product knowledge for every route, including your own API keys, ChatGPT and voice. Each request carries a compact map of the whole app plus the few sections relevant to the question. It is separate from your personal memory.
+**Shared Brain** is the single source of Aksara’s identity and product knowledge for every route, including your own API keys and voice. Each request carries a compact map of the whole app plus the few sections relevant to the question. It is separate from your personal memory.
 
 **Unified Memory** is local-first. On-device E5 retrieval finds related facts by meaning, and Dreaming Memory turns completed conversations into notes you can inspect while the device is idle. Notes from earlier AI answers are used only when a question is about them, marked as unverified, and never from a private, on-device or deleted chat. Context Sharing controls what saved context Adaptive AI can receive.
 

@@ -24,7 +24,7 @@ internal object ChatInferenceReducer {
             return updated?.let { value.copy(messages = it) } ?: value
         }
         val completed=event as? ChatEvent.Done
-        val observed=completed?.takeIf{it.provider in ProviderConnectionStatus.expected&&
+        val observed=completed?.takeIf{it.provider in ProviderConnectionStatus.served&&
             it.model.isNotBlank()&&it.reply.isNotBlank()&&it.nativeAction==null&&!it.partial&&
             it.researchStatus !in setOf("native_unavailable","native_partial","research_partial")}
         val now=wallMs()

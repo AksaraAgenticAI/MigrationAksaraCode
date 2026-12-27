@@ -64,7 +64,7 @@ class AksaraBrainTest {
     }
 
     @Test fun coldSemanticEngineStillDeliversTheRelevantKnowledge() {
-        // No E5 ids: this is what BYOK, ChatGPT and local routes receive just after app start.
+        // No E5 ids: this is what BYOK and local routes receive just after app start.
         assertTrue(brain.identity(brain.select("How do I delete a memory permanently?")).contains("KAWALAN MEMORI"))
         assertTrue(brain.select("Apakah maksud fotosintesis?").isEmpty())
         // A follow-up keeps the subject of the previous user turn.
@@ -95,12 +95,5 @@ class AksaraBrainTest {
         val first=brain.sections.first{it.id=="live-translation"}.text
         assertEquals(first,brain.excerpt(ids,first.length+1))
         assertEquals("",brain.excerpt(ids,10))
-    }
-
-    @Test fun identityAfterProductDoesNotRepeatTheProductIdentity() {
-        val rest=brain.identityAfterProduct(null)
-        assertFalse(rest.startsWith("You are Aksara"))
-        assertTrue(brain.core.endsWith(rest.substringBefore(brain.persona).trim()))
-        assertTrue(rest.contains(brain.persona))
     }
 }

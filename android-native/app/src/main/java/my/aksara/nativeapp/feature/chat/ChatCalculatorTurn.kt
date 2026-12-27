@@ -43,20 +43,15 @@ internal class ChatCalculatorTurn(private val host: ChatTurnHost) {
     }
 
     /** The owner asked for a real function call: the selected model requests the calculator and the gateway computes. */
-    suspend fun answerThroughModel(turn: ChatTurn, expression: String, personalRoute: PersonalRoute?, plan: ChatGptPlanModel) {
+    suspend fun answerThroughModel(turn: ChatTurn, expression: String, personalRoute: PersonalRoute) {
         val started = SystemClock.elapsedRealtime()
-        val requested = personalRoute?.second?.profile?.let { "byok_" + it.provider } ?: "chatgpt_plan"
-        val requestedModel = personalRoute?.second?.profile?.model ?: plan.id
+        val (access, credential) = personalRoute
+        val profile = credential.profile
         state.update { it.copy(responsePhase = "native_tool", executionTools = mapOf("provider_function_request" to "running"),
             nativeTrace = NativeRequestTrace("technical", "model default", "default", "direct", 0, 0, false, false, 1,
-                requestId = turn.requestId, mode = turn.mode, audit = mapOf("Requested provider" to requested, "Requested model" to requestedModel))) }
+                requestId = turn.requestId, mode = turn.mode, audit = mapOf("Requested provider" to "byok_" + profile.provider, "Requested model" to profile.model))) }
         val selection = try {
-            if (personalRoute != null) {
-                val (access, credential) = personalRoute
-                NativeInferenceScheduler.runNetwork { PersonalInferenceSession(host.app, access, credential).requestCalculator(expression) }
-            } else if (ChatGptTrialOwner.blocked.isBlank() && plan.supports("function_calling"))
-                NativeInferenceScheduler.runNetwork { ChatGptTrialOwner.requestCalculator(expression) }
-            else null
+            NativeInferenceScheduler.runNetwork { PersonalInferenceSession(host.app, access, credential).requestCalculator(expression) }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         currentCoroutineContext().ensureActive()
         if (!turn.isCurrent) return

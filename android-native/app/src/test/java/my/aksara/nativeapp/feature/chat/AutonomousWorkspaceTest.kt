@@ -40,6 +40,29 @@ class AutonomousWorkspaceTest {
         assertTrue(runCatching{binding.query(org.json.JSONObject()){answer("another-model")}}.isFailure)
         assertEquals(listOf(route),stored)
     }
+    @Test fun aProjectLeavesOnlyThePaidMainProviderAndRecordsTheModelThatTakesOver()=kotlinx.coroutines.runBlocking{
+        val ilmu=my.aksara.nativeapp.core.network.TaskInferenceRoute("ilmu","ilmu-glm-5.3-flash")
+        val groq=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
+        val nara=my.aksara.nativeapp.core.network.TaskInferenceRoute("nararouter","x")
+        val task=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>();val step=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>();val sibling=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()
+        val outer=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{task.add(it)})
+        val inner=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{step.add(it)},outer)
+        val other=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{sibling.add(it)},outer)
+        fun done(route:my.aksara.nativeapp.core.network.TaskInferenceRoute)=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=route.model,adaptiveTaskRouteVerified=true)
+        inner.query(org.json.JSONObject()){done(ilmu)};other.query(org.json.JSONObject()){done(ilmu)}
+        assertTrue("another ILMU model is not a takeover",runCatching{inner.query(org.json.JSONObject()){done(ilmu.copy(model="ilmu-mini-v3.3"))}}.isFailure)
+        inner.query(org.json.JSONObject()){request->
+            assertEquals(ilmu,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")));done(groq)
+        }
+        assertEquals(listOf(ilmu,groq),step);assertEquals(listOf(ilmu,groq),task)
+        // Every other part of the project follows, and it neither changes again nor goes back.
+        other.query(org.json.JSONObject()){request->
+            assertEquals(groq,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")));done(groq)
+        }
+        assertEquals(listOf(ilmu,groq),sibling)
+        for(wrong in listOf(nara,ilmu))assertTrue(runCatching{inner.query(org.json.JSONObject()){done(wrong)}}.isFailure)
+        assertEquals(listOf(ilmu,groq),step)
+    }
     @Test fun nestedProjectKeepsTheSameVerifiedModel()=kotlinx.coroutines.runBlocking{
         val route=my.aksara.nativeapp.core.network.TaskInferenceRoute("groq","openai/gpt-oss-120b")
         val parent=mutableListOf<my.aksara.nativeapp.core.network.TaskInferenceRoute>()

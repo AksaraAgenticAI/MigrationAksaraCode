@@ -6,6 +6,7 @@ const Cloudflare=require("../aksara-cloudflare-rest");
 const Credentials=require("./adaptive-credentials");
 const GlobalGuard=require("../aksara-global-guard-v5");
 const Potential=require("../aksara-native-provider-potential");
+const Ilmu=require("./aksara-ilmu");
 const Router=require("../aksara-native-provider-router");
 const Security=require("../aksara-security-shield");
 const {requestControl}=require("./aksara-transport");
@@ -29,9 +30,12 @@ function validateMcpImages(media){
  return media;
 }
 function validateAdaptiveMcp(p){
- if(p.discover===true&&p.vision===true&&Object.keys(p).sort().join(",")==="discover,nativeMcpProtocol,vision")
-  return {discover:true,vision:true};
- if(p.discover===true&&Object.keys(p).sort().join(",")==="discover,nativeMcpProtocol")return {discover:true};
+ if(p.discover===true){
+  // [avoid]: ILMU refused before any connector action, so the app chooses another provider and asks the owner again.
+  const {discover,nativeMcpProtocol,vision,avoid,...rest}=p;
+  if(Object.keys(rest).length||vision!==undefined&&vision!==true||avoid!==undefined&&avoid!==Ilmu.ID)throw fail(400,"Invalid protected discovery.");
+  return {discover:true,...(vision?{vision}:{}),...(avoid?{avoid}:{})};
+ }
  const {model,recipient,continuation,nativeMcpProtocol,media,...body}=p;
  if(!PROVIDERS.includes(recipient)||recipient==="apisfreellm"||typeof model!=="string"||!/^[@a-zA-Z0-9_./:-]{1,140}$/.test(model))
   throw fail(400,"Invalid protected route.");
@@ -59,10 +63,10 @@ function validateAdaptiveMcp(p){
  }
  return r;
 }
-async function adaptiveMcpRoute(signal,vision=false){
+async function adaptiveMcpRoute(signal,vision=false,avoid){
  const model=modelFor("low");
  const geminiReady=Pool.snapshot(Credentials.env(),model).some(slot=>slot.status!=="offline");
- return Router.mcpRoute(Cloudflare.create({env:Credentials.env()}),signal,geminiReady?model:null,vision);
+ return Router.mcpRoute(Cloudflare.create({env:Credentials.env()}),signal,geminiReady?model:null,vision,avoid);
 }
 async function compatibleMcp(r,system,signal,deadline){
  const declaration=pinnedMcpDecisionTool().functionDeclarations[0];
@@ -100,7 +104,7 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
  }
  if(r.discover){
   try{
-   const route=await discover(event.signal,r.vision===true);
+   const route=await discover(event.signal,r.vision===true,r.avoid);
    if(route&&!event.signal?.aborted)return response(200,{nativeMcpProtocol:2,...(r.vision?{vision:true}:{}),provider:route.provider,model:route.model});
   }catch(_){}
   return response(503,{error:"No protected function route available."});
@@ -123,7 +127,11 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
   return response(200,{nativeMcpProtocol:r.version,...(r.media.length?{mediaAccepted:r.media.length}:{}),...(r.mcpNativeDecision?{nativeDecision:true}:{}),
    ...(continuation?{continuation}:{}),provider:r.recipient,model:answer.model,reply:answer.reply,reviewApplied:false,toolsUsed:[],
    ...(usage?{providerUsage:{...usage,calls:usage.calls??1,reportedCalls:usage.reportedCalls??1}}:{})});
- }catch(e){return response(event.signal?.aborted?499:e.status===429?429:503,{error:"Protected MCP inference unavailable. No provider fallback."});}
+ }catch(e){
+  // Said only when ILMU itself gave nothing, so that the app may choose another provider before the first connector action.
+  const refused=r.recipient===Ilmu.ID&&!event.signal?.aborted&&(!Ilmu.ready()||Ilmu.failedHere());
+  return response(event.signal?.aborted?499:e.status===429?429:503,{...(refused?{code:"MAIN_PROVIDER_REFUSED"}:{}),error:"Protected MCP inference unavailable. No provider fallback."});
+ }
  finally{control.close();}
 }
 module.exports={handlePinnedMcp:(event,options)=>follow(safe=>handlePinnedMcp(safe,options))(event),validatePinnedMcp};

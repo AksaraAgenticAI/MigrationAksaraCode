@@ -46,7 +46,7 @@ internal class ChatLocalEraseCoordinator(
         incrementEraseEpoch()
         try {
             LocalModelOperationOwner.cancelAndJoin()
-            ChatGptTrialOwner.erase(app)
+            withContext(Dispatchers.IO) { my.aksara.nativeapp.core.network.RetiredChatGptAccount.erase(app) }
             withContext(Dispatchers.IO) { my.aksara.nativeapp.core.mcp.McpIntegrationService.get(app).clearRegistrations() }
             withContext(Dispatchers.IO){
                 val notes=java.io.File(app.filesDir,"voice-notes")

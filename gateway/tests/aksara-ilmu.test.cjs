@@ -1,0 +1,613 @@
+"use strict";
+// ILMU AI: the paid main provider. Every response here is a fixture; nothing reaches the network.
+const test=require("node:test"),assert=require("node:assert/strict");
+const Ilmu=require("../netlify/functions/lib/aksara-ilmu");
+const Credentials=require("../netlify/functions/lib/adaptive-credentials");
+const Router=require("../netlify/functions/aksara-native-provider-router");
+const Intent=require("../netlify/functions/aksara-native-intent");
+const Main=require("../netlify/functions/aksara-native-chat");
+
+const KEY="fixture-ilmu-api-key-0001",OWN="fixture-groq-of-this-device";
+const API="https://api.ilmu.ai/v1/chat/completions",GROQ="https://api.groq.com/openai/v1/chat/completions";
+const ENV={ILMU_API_KEY:KEY,AKSARA_FREE_FALLBACKS:"true",GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
+ ILMU_MONTHLY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_PER_IP_MYR:undefined,ILMU_MAX_CONCURRENT:undefined,AKSARA_UNIFIED_INTENT_ENABLED:undefined,AKSARA_DISABLE_AI:undefined,
+ AKSARA_DISABLE_TOOLS:undefined,AKSARA_V5_GLOBAL_GUARD:undefined,AKSARA_IMAGE_FALLBACK_ENABLED:undefined,GEMINI_API_KEY:undefined};
+/** The compare-and-swap store that Netlify provides, in memory. */
+function memoryStore(){
+ const rows=new Map();let tag=0;
+ return {rows,
+  async getWithMetadata(key){const row=rows.get(key);return row?{data:structuredClone(row.data),etag:row.etag}:null;},
+  async setJSON(key,data,{onlyIfMatch,onlyIfNew}={}){
+   await new Promise(setImmediate);
+   const row=rows.get(key);
+   if(onlyIfNew&&row||onlyIfMatch&&row?.etag!==onlyIfMatch)return {modified:false};
+   rows.set(key,{data:structuredClone(data),etag:"e"+(++tag)});return {modified:true};
+  }};
+}
+const only=store=>[...store.rows.values()][0].data;
+async function using({env={},fetch:fetchFn},block){
+ const all={...ENV,...env},old=Object.fromEntries(Object.keys(all).map(k=>[k,process.env[k]])),originalFetch=global.fetch,originalStore=Ilmu.ledger.store,store=memoryStore();
+ const set=values=>{for(const [k,v] of Object.entries(values))if(v===undefined)delete process.env[k];else process.env[k]=v;};
+ set(all);global.fetch=fetchFn;Ilmu.ledger.store=()=>store;
+ try{return await block(store);}finally{set(old);global.fetch=originalFetch;Ilmu.ledger.store=originalStore;}
+}
+const revision=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+let device=0;
+/** A key of the device's own for another provider gives each request routing numbers of its own, like a cold gateway. */
+function body(more={},plan={}){
+ const n=++device;
+ return JSON.stringify({nativeProtocol:1,question:"Terangkan lubang hitam",history:[],...more,
+  adaptiveCredentials:{groq:{key:OWN,revision:revision(n)}},
+  nativePlan:{purpose:"chat",task:"general",effort:"low",format:"default",providers:["groq","ilmu"],...plan}});
+}
+const post=(json,more={})=>Main.handler({httpMethod:"POST",headers:{"x-nf-client-connection-ip":"10.9."+(device>>8)+"."+(device&255)},body:json,...more})
+ .then(r=>({status:r.statusCode,text:r.body,...JSON.parse(r.body)}));
+const usage={prompt_tokens:1000,completion_tokens:100,total_tokens:1100,prompt_tokens_details:{cached_tokens:400}};
+const reply=(model,content="Jawapan ILMU",more={})=>Response.json({model,usage,choices:[{index:0,message:{content},finish_reason:"stop"}],...more});
+const sse=(frames,done=true)=>new Response(frames.map(f=>"data: "+JSON.stringify(f)+"\n\n").join("")+(done?"data: [DONE]\n\n":""),{headers:{"content-type":"text/event-stream"}});
+const chunk=(model,delta,finish_reason=null)=>({model,choices:[{index:0,delta,finish_reason}],...(finish_reason?{usage}:{})});
+const refused=(status,code,headers={})=>Response.json({error:{message:"refused",code}},{status,headers:{"x-ilmu-error-code":code,...headers}});
+
+test("a request asks ILMU first with the documented private request, and the key never comes back",async()=>{
+ const sent=[];
+ await using({fetch:async(url,options)=>{
+  sent.push({url,options});const model=JSON.parse(options.body).model;
+  return reply(model);
+ }},async store=>{
+  const out=await post(body());
+  assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu");assert.equal(out.model,Ilmu.FAST);
+  assert.deepEqual(sent.map(x=>x.url),[API]);
+  const {headers}=sent[0].options,request=JSON.parse(sent[0].options.body);
+  assert.equal(headers.Authorization,"Bearer "+KEY);assert.equal(headers["X-ILMU-No-Capture"],"true");
+  assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,undefined);
+  assert.ok(!sent[0].options.body.includes(OWN));assert.ok(!out.text.includes(KEY));
+  // 600 new and 400 cached input tokens and 100 output tokens of the fast model.
+  const {day,ips,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.deepEqual(Object.values(ips),[ledger.today]);
+  assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
+  assert.deepEqual(ledger,{spent:600*.2+400*.02+100*1.2,today:600*.2+400*.02+100*1.2,held:{}});
+ });
+});
+
+test("an ordinary request needs nothing from the device, and no caller can bring an ILMU key of its own",async()=>{
+ const plain=JSON.parse(body());delete plain.adaptiveCredentials;let seen;
+ await using({fetch:async(url,options)=>{assert.equal(url,API);return reply(JSON.parse(options.body).model);}},async store=>{
+  Ilmu.ledger.store=()=>{seen=Credentials.event();return store;};
+  assert.equal((await post(JSON.stringify(plain),{blobs:"fixture-blobs"})).provider,"ilmu");
+  assert.equal(seen.blobs,"fixture-blobs","the ledger is reached through the request's own storage access");
+  const own=await post(JSON.stringify({...plain,adaptiveCredentials:{ilmu:{key:"somebody-elses-key",revision:revision(1)}}}));
+  assert.equal(own.status,400);
+ });
+});
+
+test("thinking depth selects the model by its documented abilities",async()=>{
+ const sent=[];
+ await using({fetch:async(url,options)=>{sent.push(JSON.parse(options.body));return reply(sent.at(-1).model);}},async()=>{
+  for(const effort of ["low","high"])await Credentials.run({body:body(),headers:{}},async()=>{
+   await Router.complete({system:"s",history:[],question:"q",maxTokens:1000,only:["ilmu"],reasoningLevel:effort,attachIdentity:false});return {body:"{}"};
+  });
+  assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort,b.max_tokens]),[[Ilmu.FAST,undefined,1000],[Ilmu.REASONING,"high",8192]]);
+ });
+});
+
+test("streaming answers arrive in parts, end once, and record the reported cost",async()=>{
+ await using({fetch:async(url,options)=>{
+  const {model,stream}=JSON.parse(options.body);assert.equal(stream,true);
+  return sse([chunk(model,{role:"assistant",reasoning_content:"tersembunyi"}),chunk(model,{content:"Hai "}),chunk(model,{content:"dunia"},"stop")]);
+ }},async store=>{
+  const parts=[],out=await post(body(),{onDelta:t=>parts.push(t),streamDeadline:Date.now()+40000});
+  assert.equal(out.reply,"Hai dunia");assert.equal(parts.join(""),"Hai dunia");assert.equal(out.provider,"ilmu");
+  assert.ok(only(store).spent>0);assert.deepEqual(only(store).held,{});
+ });
+});
+
+const chatting={equalProviderPool:true,nativeIntentRouting:true,contextFallback:true,allowedNativeHandoffActions:["studio.generate","linux.probe"]};
+test("structured tool calls keep their ids, and unusable arguments run nothing",async()=>{
+ const name=Intent.unifiedDeclaration().name;let args='{"action":"studio.generate","prompt":"A cat"}',urls=[],offered=0;
+ await using({fetch:async(url,options)=>{
+  urls.push(url);const request=JSON.parse(options.body);
+  if(!request.tools)return reply(request.model,"Jawapan biasa");
+  offered++;assert.equal(request.tool_choice,"auto");
+  const half=Math.floor(args.length/2);
+  return sse([chunk(request.model,{tool_calls:[{index:0,id:"call-ilmu-1",type:"function",function:{name,arguments:args.slice(0,half)}}]}),
+   chunk(request.model,{tool_calls:[{index:0,function:{arguments:args.slice(half)}}]}),chunk(request.model,{},"tool_calls")]);
+ }},async()=>{
+  const ask=()=>post(body(chatting,{equalProviderPool:true,contextFallback:true}),{onDelta(){},streamDeadline:Date.now()+45000});
+  const good=await ask();
+  assert.equal(good.status,200,good.text);assert.equal(good.nativeAction?.action,"studio.generate",good.text);
+  assert.ok(good.text.includes("call-ilmu-1"));assert.deepEqual(urls,[API]);
+  args='{"action":"studio.generate","prompt":""}';offered=0;
+  const bad=await ask();
+  assert.equal(bad.status,200,bad.text);assert.equal(bad.nativeAction,undefined);assert.equal(bad.nativeCalls,undefined);assert.equal(bad.reply,"Jawapan biasa");
+  assert.equal(offered,1,"the tool is not offered again after a broken proposal");
+ });
+});
+
+test("a refusal before the answer falls back once; an interrupted answer is never repeated or doubled",async()=>{
+ for(const [response,label] of [[()=>refused(402,"billing.no_allocation"),"balance"],[()=>refused(429,"billing.token_quota_exhausted"),"quota"],
+  [()=>refused(429,"rate_limit.exceeded",{"retry-after":"7"}),"rate"],[()=>refused(401,"auth.invalid_key"),"auth"],[()=>refused(503,"upstream.unavailable"),"outage"]]){
+  const urls=[];
+  await using({fetch:async(url,options)=>{urls.push(url);return url===API?response():reply(JSON.parse(options.body).model,"Jawapan percuma");}},async store=>{
+   const out=await post(body());
+   assert.equal(out.provider,"groq",label+": "+out.text);assert.deepEqual(urls,[API,GROQ],label);
+   assert.equal(only(store).spent+only(store).today,0,label+": a refused request costs nothing");assert.deepEqual(only(store).held,{});
+  });
+ }
+ const urls=[],parts=[];
+ await using({fetch:async(url,options)=>{
+  urls.push(url);const {model}=JSON.parse(options.body);
+  return sse([chunk(model,{content:"Separuh"}),{error:{message:"model unavailable",ilmu_status:503}}]);
+ }},async store=>{
+  const out=await post(body(),{onDelta:t=>parts.push(t),streamDeadline:Date.now()+40000});
+  assert.equal(out.code,"STREAM_INTERRUPTED");assert.deepEqual(urls,[API]);assert.equal(parts.join(""),"Separuh");
+  assert.ok(only(store).spent>0,"an interrupted answer may have been charged");
+ });
+});
+
+test("spent credit rests ILMU without repeated requests, and it leads again by itself once the credit is back",async t=>{
+ // One phone: the same credential revision each time, and the route memory the app keeps between requests.
+ const phone=revision(900);
+ for(const [response,rest,label] of [[()=>refused(402,"billing.no_allocation"),15*60000,"no credit"],[()=>refused(429,"billing.token_quota_exhausted"),15*60000,"used-up quota"],
+  [()=>refused(429,"rate_limit.exceeded",{"retry-after":"60"}),60000,"rate limit"],[()=>refused(503,"upstream.unavailable"),15000,"outage"]]){
+  t.mock.timers.enable({apis:["Date"],now:Date.now()+3600000});
+  let working=false,urls=[],memory=[],kept=0;
+  await using({fetch:async(url,options)=>{urls.push(url);return url===API&&!working?response():reply(JSON.parse(options.body).model);}},async()=>{
+   const ask=async()=>{
+    // The app sends how long ago each number was observed and what is left of a wait, as GatewayRouteMemory does.
+    const since=Date.now()-kept,aged=memory.map(({wait,...row})=>({...row,...(row.age>=0?{age:row.age+since}:{}),...(row.askedAge>=0?{askedAge:row.askedAge+since}:{}),...(wait>since?{wait:wait-since}:{})}));
+    urls=[];const json=JSON.parse(body({adaptiveRouteMemory:aged}));json.adaptiveCredentials.groq.revision=phone;
+    const out=await post(JSON.stringify(json));assert.ok(out.routing.memory.length,label);memory=out.routing.memory;kept=Date.now();return out.provider;
+   };
+   assert.equal(await ask(),"groq",label);assert.deepEqual(urls,[API,GROQ],label);
+   for(let i=0;i<3;i++){t.mock.timers.tick(1000);assert.equal(await ask(),"groq",label);assert.deepEqual(urls,[GROQ],label+": not asked while it rests");}
+   working=true;t.mock.timers.tick(rest);
+   assert.equal(await ask(),"ilmu",label+": main again without any action");assert.deepEqual(urls,[API],label);
+  });
+  t.mock.timers.reset();
+ }
+});
+
+test("the single question that Cortex and selected text send falls back the same way, once",async()=>{
+ // The shape of OneQuestion.payload in the app: no history, no context sharing, no web, no stream.
+ const single=()=>body({nativeSynthesis:true,contextFallback:false,webSearchEnabled:false});
+ for(const [response,expected] of [[()=>reply(Ilmu.FAST),"ilmu"],[()=>refused(402,"billing.no_allocation"),"groq"],[()=>refused(429,"rate_limit.exceeded"),"groq"],
+  [()=>refused(503,"upstream.unavailable"),"groq"],[()=>{throw Error("connect refused");},"groq"]]){
+  const urls=[];
+  await using({fetch:async(url,options)=>{urls.push(url);return url===API?response():reply(JSON.parse(options.body).model);}},async()=>{
+   const out=await post(single());assert.equal(out.provider,expected,out.text);
+   assert.deepEqual(urls,expected==="ilmu"?[API]:[API,GROQ]);
+  });
+ }
+});
+
+// What the app sends for an ordinary chat question: history, the memory shared with it, tools, a stream and the open pool.
+const app={...chatting,webSearchEnabled:false,memoryNotes:"Nama kucing aku Tompok",memoryEnabled:true,
+ history:[{role:"user",content:"Kucing aku sakit"},{role:"assistant",content:"Semoga cepat sembuh"}],question:"Apa patut aku buat?"};
+const wide={equalProviderPool:true,contextFallback:true};
+/** The cold start of another gateway instance: it knows nothing except what the phone tells it. */
+const cold=more=>body({...more},wide);
+test("a streamed chat question of the app goes on with its history, identity and tools, and shows one answer",async()=>{
+ const ask=async(json,answer,env={})=>{
+  const sent=[],parts=[];let out,store;
+  await using({env,fetch:async(url,options)=>{
+   const request=JSON.parse(options.body);sent.push({url,request});
+   return url===API?answer():sse([chunk(request.model,{content:"Bawa "}),chunk(request.model,{content:"ke klinik."},"stop")]);
+  }},async s=>{store=s;if(env.ledger)Ilmu.ledger.store=()=>{throw Error("offline");};out=await post(json,{onDelta:t=>parts.push(t),streamDeadline:Date.now()+45000});});
+  return {sent,parts,out,store};
+ };
+ const never=()=>{throw Error("ILMU must not be asked");};
+ // The experience before ILMU: the same question where ILMU does not exist at all.
+ const before=await ask(body(app,wide),never,{ILMU_API_KEY:undefined});
+ const same=(run,label,asked)=>{
+  assert.deepEqual(run.sent.map(x=>x.url),[...Array(asked).fill(API),GROQ],label);
+  assert.equal(run.out.provider,"groq",label);assert.equal(run.out.reply,"Bawa ke klinik.",label);assert.equal(run.parts.join(""),"Bawa ke klinik.",label);
+  const clean=x=>JSON.stringify(x.request).replace(/\d{1,2}[:.]\d{2}(?:[:.]\d{2})?/g,"");
+  assert.equal(clean(run.sent.at(-1)),clean(before.sent[0]),label+": the free provider receives exactly what it received before ILMU");
+ };
+ same(before,"before ILMU",0);
+ const request=JSON.stringify(before.sent[0].request);
+ for(const part of ["Tompok","Kucing aku sakit","Semoga cepat sembuh","Aksara"])assert.ok(request.includes(part),part);
+ assert.ok(before.sent[0].request.tools?.length);
+ same(await ask(body(app,wide),never,{ledger:"offline"}),"no ledger",0);
+ same(await ask(body(app,wide),never,{ILMU_MONTHLY_LIMIT_MYR:"0"}),"own monthly limit reached",0);
+ for(const [response,label] of [[()=>refused(402,"billing.no_allocation"),"no credit"],[()=>refused(429,"billing.token_quota_exhausted"),"used-up quota"],[()=>refused(429,"rate_limit.exceeded"),"rate limit"]]){
+  const run=await ask(body(app,wide),response);same(run,label,1);
+  // Another instance of the gateway, told by the phone that ILMU rests, does not ask it.
+  same(await ask(cold({...app,adaptiveRouteMemory:run.out.routing.memory}),never),label+", cold gateway",0);
+ }
+ const single={nativeSynthesis:true,contextFallback:false,webSearchEnabled:false};
+ const first=await ask(body(single),()=>refused(402,"billing.no_allocation"));
+ assert.equal(first.out.provider,"groq");
+ const second=await ask(body({...single,adaptiveRouteMemory:first.out.routing.memory}),never);
+ assert.deepEqual(second.sent.map(x=>x.url),[GROQ],"the Cortex question on a cold gateway");
+});
+
+test("ILMU and the free provider behind it receive one and the same Aksara identity",async()=>{
+ const Brain=require("../netlify/functions/aksara-shared-brain"),system={};
+ await using({fetch:async(url,options)=>{
+  const {messages,model}=JSON.parse(options.body);system[url]=messages.filter(x=>x.role==="system").map(x=>x.content).join("\n").replace(/\d{1,2}[:.]\d{2}(?:[:.]\d{2})?/g,"");
+  return url===API?refused(402,"billing.no_allocation"):reply(model);
+ }},async()=>{assert.equal((await post(body())).provider,"groq");});
+ assert.ok(system[API].startsWith(Brain.PRODUCT_IDENTITY+"\n"));
+ assert.ok(system[API].includes(Brain.MARKER));
+ assert.equal(system[API],system[GROQ]);
+});
+
+test("a request that costs more than was held is recorded in full, and nothing is sent after the limit",async()=>{
+ const urls=[],dear={prompt_tokens:4000000,completion_tokens:1000,total_tokens:4001000};
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"0.5"},fetch:async(url,options)=>{
+  urls.push(url);const {model}=JSON.parse(options.body);return url===API?reply(model,"Jawapan ILMU",{usage:dear}):reply(model);
+ }},async store=>{
+  assert.equal((await post(body())).provider,"ilmu");
+  assert.equal(only(store).spent,4000000*.2+1000*1.2,"RM0.80 is recorded although less was held");
+  for(let i=0;i<3;i++)assert.equal((await post(body())).provider,"groq");
+  assert.equal(urls.filter(url=>url===API).length,1);
+ });
+ // Room for one reservation only: of three questions at the same moment, one is sent.
+ urls.length=0;let held=0;
+ await using({fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model);}},async store=>{
+  const reserve=store.setJSON;store.setJSON=(key,row,...more)=>{held=Math.max(held,...Object.values(row.held).map(x=>x.amount),0);return reserve(key,row,...more);};
+  await post(body());
+ });
+ urls.length=0;
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:String(held*1.5/1e6)},fetch:async(url,options)=>{urls.push(url);await new Promise(r=>setTimeout(r,40));return reply(JSON.parse(options.body).model);}},async()=>{
+  const out=await Promise.all([1,2,3].map(()=>post(body())));
+  assert.deepEqual(out.map(o=>o.provider).sort(),["groq","groq","ilmu"]);assert.equal(urls.filter(url=>url===API).length,1);
+ });
+});
+
+test("an exhausted balance and a rate limit are told apart",()=>{
+ const read=(status,code)=>{const e=Object.assign(Error(),{status});return Ilmu.refusal(e,refused(status,code));};
+ assert.equal(read(429,"billing.token_quota_exhausted").reason,"paid_quota_exhausted");
+ assert.equal(read(402,"billing.no_allocation").status,402);
+ assert.equal(read(429,"rate_limit.exceeded").status,429);assert.equal(read(429,"rate_limit.exceeded").reason,undefined);
+});
+
+test("Stop ends the request, asks nobody else and keeps the possible cost",async()=>{
+ const urls=[],stop=new AbortController();
+ await using({fetch:async(url,options)=>{
+  urls.push(url);const {model}=JSON.parse(options.body);
+  return new Response(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode("data: "+JSON.stringify(chunk(model,{content:"Mula"}))+"\n\n"));}}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const out=await post(body(),{signal:stop.signal,onDelta:()=>setTimeout(()=>stop.abort(),5),streamDeadline:Date.now()+40000});
+  assert.ok(out.status>=400);assert.deepEqual(urls,[API]);
+  assert.deepEqual(only(store).held,{});assert.ok(only(store).spent>0);
+ });
+});
+
+test("three phones work at the same time; the limit on requests at once and the budget hold",async()=>{
+ let live=0,peak=0;const urls=[];
+ const slow=async(url,options)=>{urls.push(url);live++;peak=Math.max(peak,live);await new Promise(r=>setTimeout(r,60));live--;return reply(JSON.parse(options.body).model);};
+ await using({fetch:slow},async store=>{
+  const out=await Promise.all([1,2,3].map(()=>post(body())));
+  assert.deepEqual(out.map(o=>o.provider),["ilmu","ilmu","ilmu"]);assert.equal(peak,3);
+  assert.deepEqual(only(store).held,{});assert.equal(only(store).spent,3*(600*.2+400*.02+100*1.2));
+ });
+ urls.length=0;
+ await using({env:{ILMU_MAX_CONCURRENT:"1"},fetch:slow},async()=>{
+  const out=await Promise.all([1,2,3].map(()=>post(body())));
+  assert.equal(urls.filter(u=>u===API).length,1);assert.deepEqual(out.map(o=>o.provider).sort(),["groq","groq","ilmu"]);
+ });
+ urls.length=0;
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"0"},fetch:slow},async()=>{
+  assert.equal((await post(body())).provider,"groq");assert.ok(!urls.includes(API),"nothing is sent once the budget is used");
+ });
+});
+
+test("a used-up day stops ILMU until midnight in Malaysia and leaves the rest of the month",async()=>{
+ const text={model:Ilmu.FAST,messages:[{role:"user",content:"x"}],max_tokens:1000},million={prompt_tokens:0,completion_tokens:1e6};
+ const evening=Date.UTC(2026,11,10,15,30),refusal=reason=>error=>error.status===402&&error.reason===reason&&error.preAdmissionHttp===true;
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"19"},fetch:async()=>assert.fail()},async store=>{
+  const spend=async(millions,now)=>{const hold=await Ilmu.reserve(text,now);hold.model=Ilmu.FAST;hold.usage={...million,completion_tokens:millions*1e6};await Ilmu.settle(hold,now);};
+  await spend(4,evening);assert.equal(only(store).today,4.8e6,"RM4.80 of RM5 by default");
+  await spend(.5,evening);
+  await assert.rejects(Ilmu.reserve(text,evening),error=>refusal("daily_limit")(error)&&error.retryAfterSeconds===900);
+  await assert.rejects(Ilmu.reserve(text,evening+25*60000),error=>error.retryAfterSeconds===300,"asked again at midnight, not later");
+  const next=evening+30*60000;
+  await spend(4,next);assert.equal(only(store).today,4.8e6,"a new day starts at zero");assert.equal(only(store).spent,10.2e6);
+  for(const days of [1,2])await spend(4,next+days*86400000);
+  await assert.rejects(Ilmu.reserve(text,next+3*86400000),refusal("monthly_limit"));
+ });
+ const urls=[];
+ await using({env:{ILMU_DAILY_LIMIT_MYR:"0"},fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model);}},async()=>{
+  assert.equal((await post(body())).provider,"groq");assert.deepEqual(urls,[GROQ]);
+ });
+});
+
+test("one network that used up its day does not take ILMU from the others",async()=>{
+ const urls=[],plain=JSON.parse(body());delete plain.adaptiveCredentials;
+ const dear={prompt_tokens:0,completion_tokens:4200000,total_tokens:4200000};
+ const from=(ip,more={})=>post(JSON.stringify({...plain,...more}),{headers:{"x-nf-client-connection-ip":ip}});
+ // The ordinary routing numbers are shared by everybody this instance serves, so this also proves that they stay untouched.
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"100",ILMU_DAILY_LIMIT_MYR:"100"},fetch:async(url,options)=>{
+  urls.push(url);return reply(JSON.parse(options.body).model,"Jawapan",url===API?{usage:dear}:{});
+ }},async()=>{
+  assert.equal((await from("203.0.113.7")).provider,"ilmu","RM5.04 is spent by this network");
+  const spent=await from("203.0.113.7");
+  assert.equal(spent.provider,"groq");assert.ok(spent.routing.memory.find(row=>row.provider==="ilmu").wait>0,"its phone is told to wait");
+  assert.equal((await from("203.0.113.8")).provider,"ilmu","another network goes on");
+  assert.equal((await from("2001:db8:1:2:aaaa::1")).provider,"ilmu");
+  assert.equal((await from("2001:db8:1:2::9")).provider,"groq","one IPv6 network is one caller");
+  assert.equal((await from("2001:db8:1:3::9")).provider,"ilmu");
+  assert.equal(urls.filter(url=>url===API).length,4);
+ });
+});
+
+test("without a working ledger nothing is spent",async()=>{
+ const urls=[];
+ await using({fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model);}},async()=>{
+  Ilmu.ledger.store=()=>{throw Error("offline");};
+  assert.equal((await post(body())).provider,"groq");assert.ok(!urls.includes(API));
+ });
+});
+
+test("a hold that was never settled counts as spent when it expires",async()=>{
+ await using({fetch:async()=>assert.fail()},async store=>{
+  const request={model:Ilmu.FAST,messages:[{role:"user",content:"x".repeat(2000)}],max_tokens:1000},now=Date.UTC(2026,11,10);
+  const lost=await Ilmu.reserve(request,now);
+  await Ilmu.settle(await Ilmu.reserve(request,now+121000));
+  assert.equal(only(store).spent,lost.amount*2);
+  await Ilmu.settle(lost);assert.equal(only(store).spent,lost.amount*2,"counted once");
+ });
+});
+
+test("pictures and PDFs use the documented content part, and long conversations stay whole",async()=>{
+ let sent;
+ await using({fetch:async(url,options)=>{assert.equal(url,API);sent=JSON.parse(options.body);return reply(sent.model);}},async()=>{
+  const png=Buffer.from("fixture-picture").toString("base64"),pdf=Buffer.from("fixture-pdf!").toString("base64");
+  const history=Array.from({length:24},(_,i)=>({role:i%2?"assistant":"user",content:i+" "+"panjang ".repeat(600)}));
+  await Credentials.run({body:body(),headers:{}},async()=>{
+   const out=await Router.complete({system:"s",history,question:"Baca",maxTokens:1000,only:["ilmu"],reasoningLevel:"low",attachIdentity:false,
+    mediaInputs:[{mimeType:"image/png",data:png},{mimeType:"application/pdf",data:pdf}]});
+   assert.equal(out.mediaAccepted,2);return {body:"{}"};
+  });
+  assert.deepEqual(sent.messages.at(-1).content.slice(1).map(p=>[p.type,p.image_url.url.slice(0,21)]),[["image_url","data:image/png;base64"],["image_url","data:application/pdf;"]]);
+  assert.equal(sent.messages.length,26);assert.equal(sent.messages[1].content,history[0].content);
+ });
+});
+
+test("a connection check costs nothing and tells nobody what was spent",async()=>{
+ const urls=[];
+ const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}));
+ await using({fetch:async url=>{urls.push(url);return url.endsWith("/models")?Response.json({data:[{id:Ilmu.FAST}]}):assert.fail(url);}},async()=>{
+  const out=await health();
+  assert.deepEqual(out.ilmu,{state:"ready"});assert.ok(!out.text.includes(KEY));
+  assert.equal(out.providers.find(p=>p.id==="ilmu").status,"ready");
+  assert.ok(urls.every(url=>url.endsWith("/models")));
+  process.env.ILMU_DAILY_LIMIT_MYR="0";
+  assert.deepEqual((await health()).ilmu,{state:"resting",reason:"daily_limit"},"no amount, only why it rests");
+  assert.ok(urls.every(url=>url.endsWith("/models")));
+ });
+ await using({env:{ILMU_API_KEY:undefined},fetch:async()=>Response.json({data:[]})},async()=>
+  assert.deepEqual((await health()).ilmu,{state:"server_not_configured"}));
+});
+
+test("one question asks ILMU once, however it fails, and what follows is what Free Fallback did before ILMU",async()=>{
+ const failures={
+  "a broken connection":()=>{throw new TypeError("fetch failed");},
+  "an empty answer":(url,{body})=>{const {model,stream}=JSON.parse(body);return stream?sse([]):reply(model,"");},
+  "an outage":()=>refused(503,"server_error"),
+  "silence":(url,{signal})=>new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError"))))
+ };
+ const question={...chatting,question:"Terangkan lubang hitam"};
+ for(const [label,fail] of Object.entries(failures))for(const streaming of label==="silence"?[true]:[false,true]){
+  let asked=0,memory;
+  await using({fetch:async(url,options)=>{if(url===API){asked++;return fail(url,options);}
+   const {model,stream}=JSON.parse(options.body);return stream?sse([chunk(model,{content:"Jawapan "}),chunk(model,{content:"percuma."},"stop")]):reply(model,"Jawapan percuma.");}},async store=>{
+   const out=await post(body(question,{equalProviderPool:true,contextFallback:true}),streaming?{onDelta(){},streamDeadline:Date.now()+(label==="silence"?18000:45000)}:{});
+   assert.equal(out.provider,"groq",label);assert.equal(asked,1,label+(streaming?", streamed":""));
+   memory=out.routing.memory;assert.deepEqual(only(store).held,{},label);
+  });
+  assert.ok(memory.find(row=>row.provider==="ilmu").wait>0,label+": the phone learns that ILMU rests");
+ }
+});
+
+/** One phone that keeps what the gateway tells it between questions, as GatewayRouteMemory does. */
+function phone(number){
+ const key=revision(number);let memory=[],kept=0;
+ return async()=>{
+  const since=Date.now()-kept,aged=memory.map(({wait,...row})=>({...row,...(row.age>=0?{age:row.age+since}:{}),...(row.askedAge>=0?{askedAge:row.askedAge+since}:{}),...(wait>since?{wait:wait-since}:{})}));
+  const json=JSON.parse(body({adaptiveRouteMemory:aged}));json.adaptiveCredentials.groq.revision=key;
+  const out=await post(JSON.stringify(json));memory=out.routing.memory;kept=Date.now();return out.provider;
+ };
+}
+test("ILMU rests longer while it stays silent, never more than five minutes, and leads again by itself on every phone",async t=>{
+ t.mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,10,4)});
+ let working=false,asked=0;const minute=60000;
+ await using({fetch:async(url,options)=>{if(url===API){asked++;if(!working)throw new TypeError("fetch failed");}return reply(JSON.parse(options.body).model);}},async store=>{
+  const first=phone(910),second=phone(911);
+  const go=async(ask,expected,calls,label)=>{asked=0;assert.equal(await ask(),expected,label);assert.equal(asked,calls,label);};
+  await go(first,"groq",1,"first failure");t.mock.timers.tick(15000);
+  await go(first,"groq",1,"second failure");t.mock.timers.tick(15000);
+  await go(first,"groq",0,"rests a minute");await go(second,"groq",0,"another phone does not wait for it either");
+  t.mock.timers.tick(minute);
+  for(let round=0;round<4;round++){
+   await go(first,"groq",1,"asked again after the rest");
+   t.mock.timers.tick(5*minute-1000);await go(first,"groq",0,"rests five minutes");await go(second,"groq",0,"rests five minutes");
+   t.mock.timers.tick(15000);
+  }
+  // It works again: the very next question after the rest goes to ILMU, and so does every one after it.
+  await go(first,"groq",1,"last failure");working=true;t.mock.timers.tick(5*minute);
+  for(const ask of [first,second,first,second])await go(ask,"ilmu",1,"main again");
+  assert.equal(only(store).silent,undefined);assert.equal(only(store).rest,undefined);
+  // The count starts over: one new failure is a short rest again.
+  working=false;await go(first,"groq",1,"a new failure");working=true;t.mock.timers.tick(15000);await go(first,"ilmu",1,"back after 15 seconds");
+ });
+ t.mock.timers.reset();
+});
+test("requests that fail together count once, and Stop or a short time limit does not count",async()=>{
+ const silent=(url,{signal})=>new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError"))));
+ await using({fetch:async(url,options)=>{if(url===API){await new Promise(r=>setTimeout(r,30));throw new TypeError("fetch failed");}return reply(JSON.parse(options.body).model);}},async store=>{
+  await Promise.all([1,2,3].map(()=>post(body())));assert.equal(only(store).silent,1);
+ });
+ await using({fetch:silent},async store=>{
+  const stop=new AbortController();setTimeout(()=>stop.abort(),50);await post(body(),{signal:stop.signal});
+  assert.equal(only(store).silent,undefined,"Stop");
+  await Credentials.run({headers:{},body:body()},()=>Router.complete({system:"s",question:"q",history:[],maxTokens:100,only:["ilmu"],deadline:Date.now()+600,timeoutMs:600}).catch(()=>{}));
+  assert.equal(only(store).silent,undefined,"short time limit");
+ });
+});
+test("what Aksara does on its own never uses ILMU, even when a caller offers it, and questions still do",async()=>{
+ const urls=[],ids=["groq","ilmu"],json='{"entries":[]}';
+ const ask=(more,plan)=>post(body(more,{providers:ids,...plan}));
+ await using({fetch:async(url,options)=>{urls.push(url);return reply(JSON.parse(options.body).model,json);}},async store=>{
+  for(const [label,more,plan] of [
+   ["summary",{summarize:true,maintenancePool:true,history:[{role:"user",content:"Hai"},{role:"assistant",content:"Ya"}]},{purpose:"summary",task:"summary",maintenancePool:true}],
+   ["reflection",{maintenancePool:true},{purpose:"reflection",task:"reflection",format:"json",maintenancePool:true}],
+   ["memory proposal",{nativeSynthesis:true,memoryProposalPool:true},{format:"json",memoryProposalPool:true}]]){
+   urls.length=0;const out=await ask(more,plan);
+   assert.equal(out.status,200,label+": "+out.text.slice(0,200));assert.deepEqual([...new Set(urls)],[GROQ],label);
+  }
+  urls.length=0;const pinned=await ask({nativeSynthesis:true,memoryProposalProvider:"ilmu"},{format:"json",providers:["ilmu"]});
+  assert.equal(pinned.status,400);assert.deepEqual(urls,[]);assert.equal(store.rows.size,0,"nothing was reserved");
+  assert.equal((await ask({},{})).provider,"ilmu");
+ });
+});
+test("a gateway whose ILMU key was removed no longer mentions it, whatever the phone remembers",async()=>{
+ const memory=[{provider:"ilmu",ok:3,fail:0,ms:900,age:1000}],named=out=>out.routing.memory.map(row=>row.provider);
+ const answer=async(url,options)=>reply(JSON.parse(options.body).model);
+ await using({fetch:answer},async()=>assert.ok(named(await post(body({adaptiveRouteMemory:memory}))).includes("ilmu")));
+ await using({env:{ILMU_API_KEY:undefined},fetch:answer},async()=>{
+  const out=await post(body({adaptiveRouteMemory:memory}));assert.equal(out.provider,"groq");assert.ok(!named(out).includes("ilmu"));
+ });
+});
+test("the free providers keep the exact order they have without ILMU",()=>{
+ const {createRuntime}=require("../netlify/functions/aksara-native-runtime-v5"),free=["groq","nararouter","gemini","openrouter","sealion"];
+ for(const measured of [0,3,5])for(let step=0;step<40;step++){
+  const plain=createRuntime(),now=1e6+step*7919;
+  free.slice(0,measured).forEach((id,i)=>plain.observe(id,i!==1,500+i*1500,i===1?500:200,now-60000-i));
+  assert.deepEqual(Ilmu.leading(plain).order([...free,"ilmu"],"low",now),["ilmu",...plain.order(free,"low",now)]);
+  plain.observe("ilmu",false,10,402,now,900);
+  assert.deepEqual(Ilmu.leading(plain).order([...free,"ilmu"],"low",now),plain.order(free,"low",now));
+ }
+});
+test("a project uses ILMU, and a step that ILMU never answers goes on with another provider, once",async()=>{
+ const step=route=>body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,...(route?{adaptiveTaskRoute:route}:{})},{effort:"high",equalProviderPool:true,contextFallback:true});
+ const failures={credit:()=>refused(402,"billing.no_allocation"),key:()=>refused(401,"auth.invalid_key"),rate:()=>refused(429,"rate_limit.exceeded"),outage:()=>refused(503,"x"),connection:()=>{throw new TypeError("fetch failed");}};
+ for(const [label,fail] of [...Object.entries(failures),["no key"],["limit"],["ledger"]]){
+  let working=true;const urls=[];
+  await using({fetch:async(url,options)=>{urls.push(url);if(url===API&&!working)return fail();return reply(JSON.parse(options.body).model);}},async()=>{
+   const first=await post(step());assert.equal(first.provider,"ilmu",label);assert.equal(first.model,Ilmu.REASONING);assert.equal(first.adaptiveTaskRouteVerified,true);
+   const route={provider:first.provider,model:first.model};assert.equal((await post(step(route))).provider,"ilmu","it stays while ILMU answers");
+   working=false;urls.length=0;
+   if(label==="no key")delete process.env.ILMU_API_KEY;else if(label==="limit")process.env.ILMU_DAILY_LIMIT_MYR="0";else if(label==="ledger")Ilmu.ledger.store=()=>{throw Error("offline");};
+   const next=await post(step(route));
+   assert.equal(next.provider,"groq",label+": "+next.text.slice(0,200));assert.equal(next.adaptiveTaskRouteVerified,true);
+   assert.deepEqual(urls,fail?[API,GROQ]:[GROQ],label);
+   // The model that took over is kept like any other: ILMU is not asked again for this project.
+   working=true;urls.length=0;assert.equal((await post(step({provider:next.provider,model:next.model}))).provider,"groq");assert.deepEqual(urls,[GROQ]);
+  });
+ }
+});
+test("Thinking Mode decides the ILMU model wherever the owner asks, and size decides for memory proposals",async()=>{
+ const sent=[],long="Terangkan. ".repeat(60);
+ const shapes={chat:[{...chatting},{equalProviderPool:true,contextFallback:true}],resolved:[{...chatting,nativeIntentResolved:true},{equalProviderPool:true,contextFallback:true}],
+  "selected text":[{nativeSynthesis:true},{}],project:[{adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true},{equalProviderPool:true,contextFallback:true}]};
+ await using({fetch:async(url,options)=>{const b=JSON.parse(options.body);sent.push([b.model,b.reasoning_effort]);return reply(b.model);}},async()=>{
+  for(const [label,[more,plan]] of Object.entries(shapes))for(const [effort,question,expected] of [["low",long,[Ilmu.FAST,undefined]],["medium","Hai",[Ilmu.REASONING,"medium"]],["high","Hai",[Ilmu.REASONING,"high"]]]){
+   sent.length=0;await post(body({...more,question},{...plan,effort}));assert.deepEqual(sent[0],expected,label+" "+effort);
+  }
+  sent.length=0;await post(body({nativeSynthesis:true,memoryProposalPool:true,question:long},{format:"json",memoryProposalPool:true,effort:"low"}));
+  assert.deepEqual(sent[0],["openai/gpt-oss-120b","medium"]);
+ });
+});
+test("an answer says whether ILMU is set up, also when the work was limited to another provider",async()=>{
+ await using({fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{
+  assert.equal((await post(body())).provider,"ilmu");
+  const pinned=body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,adaptiveTaskRoute:{provider:"groq",model:"openai/gpt-oss-120b"}},{equalProviderPool:true,contextFallback:true});
+  const out=await post(pinned);assert.equal(out.provider,"groq",out.text);assert.equal(out.routing.mainReady,true);assert.deepEqual(out.routing.memory.map(row=>row.provider),["groq"]);
+  delete process.env.ILMU_API_KEY;assert.equal((await post(body())).routing.mainReady,false);
+ });
+});
+test("a connector selection names ILMU's own refusal, and no other failure",async()=>{
+ let n=0;
+ const select=(more={},event={})=>Main.handlePinnedMcp({httpMethod:"POST",headers:{"x-nf-client-connection-ip":"10.7.0."+(++n)},body:JSON.stringify({nativeMcpProtocol:2,recipient:"ilmu",model:Ilmu.FAST,disclosureApproved:true,nativeDecision:true,question:"Pilih.\n{}",adaptiveCredentials:{groq:{key:OWN,revision:revision(++device)}},...more}),...event},
+  {reserve:async()=>{},throttleCall:()=>event.throttled===true}).then(out=>[out.statusCode,JSON.parse(out.body).code]);
+ for(const status of [401,402,429,503])await using({fetch:async()=>refused(status,"x")},async()=>assert.equal((await select())[1],"MAIN_PROVIDER_REFUSED",String(status)));
+ await using({fetch:async()=>refused(402,"x")},async()=>{
+  process.env.ILMU_DAILY_LIMIT_MYR="0";assert.equal((await select())[1],"MAIN_PROVIDER_REFUSED","limit");
+  delete process.env.ILMU_API_KEY;assert.equal((await select())[1],"MAIN_PROVIDER_REFUSED","no key");
+ });
+ await using({fetch:async()=>refused(503,"x")},async()=>{
+  assert.deepEqual(await select({},{throttled:true}),[429,undefined]);
+  assert.deepEqual(await select({question:""}),[400,undefined]);
+  assert.equal((await select({recipient:"groq",model:"openai/gpt-oss-120b"}))[1],undefined);
+  assert.deepEqual(await select({},{signal:AbortSignal.abort()}),[499,undefined]);
+ });
+});
+test("a connector task asks for another provider only by name, and never gets ILMU back for it",async()=>{
+ const {validatePinnedMcp}=require("../netlify/functions/lib/native-mcp");
+ assert.deepEqual(validatePinnedMcp({nativeMcpProtocol:2,discover:true,avoid:"ilmu"}),{discover:true,avoid:"ilmu"});
+ for(const wrong of [{avoid:"groq"},{avoid:true},{vision:false},{question:"x"}])assert.throws(()=>validatePinnedMcp({nativeMcpProtocol:2,discover:true,...wrong}));
+ await using({env:{SEALION_API_KEY:"fixture-sea"},fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{
+  assert.equal((await Router.mcpRoute(null,undefined,null)).provider,"ilmu");
+  const other=await Router.mcpRoute(null,undefined,null,false,"ilmu");assert.ok(other&&other.provider!=="ilmu");
+ });
+});
+test("after a limit is raised ILMU leads again within fifteen minutes",async t=>{
+ t.mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,10,4)});
+ await using({env:{ILMU_DAILY_LIMIT_MYR:"0"},fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{
+  const ask=phone(912);assert.equal(await ask(),"groq");
+  process.env.ILMU_DAILY_LIMIT_MYR="5";t.mock.timers.tick(15*60000);assert.equal(await ask(),"ilmu");
+ });
+ t.mock.timers.reset();
+});
+
+/** Netlify's own library against a stand-in of its storage, reached the way each kind of function reaches it. */
+async function edge(block){
+ const rows=new Map(),hosts=new Set();let tag=0;
+ const fetch=async(url,{method="GET",headers,body:value}={})=>{
+  const {host,pathname}=new URL(url),sent=new Headers(headers),row=rows.get(pathname);
+  if(!host.endsWith(".blobs.test"))return host==="api.ilmu.ai"?reply(Ilmu.FAST,"Jawapan ILMU"):reply("openai/gpt-oss-120b");
+  hosts.add(host);
+  if(method.toLowerCase()==="get")return row?new Response(row.value,{headers:{etag:row.etag}}):new Response(null,{status:404});
+  if(sent.get("if-none-match")&&row||sent.get("if-match")&&row?.etag!==sent.get("if-match"))return new Response(null,{status:412});
+  rows.set(pathname,{value,etag:'"'+(++tag)+'"'});return new Response(null,{headers:{etag:'"'+tag+'"'}});
+ };
+ const real=Ilmu.ledger.store;
+ await using({fetch},async()=>{Ilmu.ledger.store=real;await block({rows,hosts});});
+}
+const encoded=value=>Buffer.from(JSON.stringify(value)).toString("base64");
+test("the ledger works through Netlify's library in a Lambda-style function and in a streaming one",async()=>{
+ const headers={"x-nf-site-id":"site","x-nf-deploy-id":"deploy","x-nf-client-connection-ip":"10.8.0.1"};
+ await edge(async({rows,hosts})=>{
+  const out=await post(body(),{headers,blobs:encoded({url:"https://cached.blobs.test",url_uncached:"https://uncached.blobs.test",token:"t"})});
+  assert.equal(out.provider,"ilmu");assert.deepEqual([...hosts],["uncached.blobs.test"]);
+  assert.ok(JSON.parse([...rows.values()][0].value).spent>0);
+ });
+ const old=process.env.NETLIFY_BLOBS_CONTEXT;
+ process.env.NETLIFY_BLOBS_CONTEXT=encoded({edgeURL:"https://cached.blobs.test",uncachedEdgeURL:"https://uncached.blobs.test",token:"t",siteID:"site",deployID:"deploy"});
+ try{await edge(async()=>assert.equal((await post(body(),{headers})).provider,"ilmu"));}
+ finally{if(old===undefined)delete process.env.NETLIFY_BLOBS_CONTEXT;else process.env.NETLIFY_BLOBS_CONTEXT=old;}
+});
+
+test("a storage that never answers does not hold the question back, and a hold it writes later is released",async()=>{
+ const asked=[];
+ await using({fetch:async(url,options)=>{asked.push(url);return reply(JSON.parse(options.body).model);}},async store=>{
+  let open;const gate=new Promise(resolve=>{open=resolve;});
+  Ilmu.ledger.store=()=>({...store,getWithMetadata:store.getWithMetadata,setJSON:async(...a)=>{await gate;return store.setJSON(...a);}});
+  const started=Date.now();
+  assert.equal((await post(body())).provider,"groq");
+  assert.ok(Date.now()-started<4000);assert.deepEqual(asked,[GROQ]);
+  open();await new Promise(resolve=>setTimeout(resolve,50));
+  assert.deepEqual(only(store).held,{});assert.equal(only(store).spent,0,"nothing was sent, so nothing is spent");
+ });
+});
+
+test("a connector task, which stays with one provider, is never given to ILMU when it would refuse this caller",async()=>{
+ const as=(ip,run)=>Credentials.run({headers:{"x-nf-client-connection-ip":ip},body:"{}"},run);
+ const chosen=ip=>as(ip,()=>Router.mcpRoute(null,undefined,null)).then(route=>route?.provider);
+ const spend=(ip,rm)=>as(ip,async()=>{const hold=await Ilmu.reserve({model:Ilmu.FAST,messages:[],max_tokens:10});hold.usage={prompt_tokens:rm*5e6,completion_tokens:0};await Ilmu.settle(hold);});
+ const quiet={fetch:async()=>assert.fail("choosing a route asks no provider")};
+ await using({...quiet,env:{ILMU_DAILY_LIMIT_MYR:"9",ILMU_DAILY_LIMIT_PER_IP_MYR:"1"}},async()=>{
+  assert.equal(await chosen("10.7.0.1"),"ilmu");await spend("10.7.0.1",1);
+  assert.notEqual(await chosen("10.7.0.1"),"ilmu");assert.equal(await chosen("10.7.0.2"),"ilmu","other callers keep it");
+ });
+ await using({...quiet,env:{ILMU_DAILY_LIMIT_MYR:"1"}},async()=>{await spend("10.7.0.1",1);assert.notEqual(await chosen("10.7.0.2"),"ilmu");});
+ await using(quiet,async()=>{Ilmu.ledger.store=()=>{throw Error("offline");};assert.notEqual(await chosen("10.7.0.1"),"ilmu");});
+ // An empty balance found by one question is known to every instance of the gateway, and ends by itself.
+ await using({fetch:async url=>url===API?refused(402,"billing.no_allocation"):reply("openai/gpt-oss-120b")},async store=>{
+  assert.equal((await post(body())).provider,"groq");
+  assert.ok(only(store).rest>Date.now()+800000);assert.equal(only(store).spent,0);
+  assert.equal(await Ilmu.resting(),"resting_after_failure");assert.equal(await Ilmu.resting(only(store).rest+1),null);
+ });
+});

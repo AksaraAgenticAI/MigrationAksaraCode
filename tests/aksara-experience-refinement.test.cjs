@@ -137,7 +137,7 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  const thinking=read(chat+'NativeThinkingContent.kt'),screen=read(chat+'AksaraScreen.kt');
  const popup=thinking.slice(thinking.indexOf('fun ComposerThinkingPopover'));
  assert.equal((popup.match(/AksaraGlassSurface\(/g)||[]).length,1);
- assert.match(popup,/AksaraDialogHeader\("AI Models",onBack=/);
+ assert.match(popup,/AksaraDialogHeader\(AdaptiveMenuRoutes\.title\(expandedId\)\?:"AI Models",onBack=/);
  const access=read(chat+"PersonalProviderContent.kt");
  assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
  assert.match(access,/ThinkingModeSelector\(state.mode,!state.busy\)/);
@@ -234,9 +234,9 @@ test('approved glass refinement preserves reference sheets and wraps the island 
  assert.doesNotMatch(attachment,/refinedWallpaperOptics/);
  assert.match(nav,/size=14f,weight=550,softWrap=true,color=if\(display.label/);
  assert.doesNotMatch(nav,/surfaceTint=AksaraUnifiedGlass.userBubble/);
- assert.match(byok,/if\(tab!="BYOK"\|\|usageExpanded\)/);
- assert.match(byok,/if\(tab!="BYOK"\|\|advancedExpanded\)/);
- assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=tab=="BYOK"\)/);
+ assert.match(byok,/if\(usageExpanded\)/);
+ assert.match(byok,/if\(advancedExpanded\)/);
+ assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=true\)/);
 });
 
 test('Settings and About are open pages: every group is a lens of its own over the blurred scene',()=>{

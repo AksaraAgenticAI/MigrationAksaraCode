@@ -50,7 +50,7 @@ internal object AutonomousRuntimeCatalog {
             val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence)
             require(result.reply.isNotBlank()){appText("The gateway returned no content.","Gateway tidak mengembalikan kandungan.")}
             NativeRuntimeBus.publish(metric,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
-            if(result.provider in ProviderConnectionStatus.expected)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
+            if(result.provider in ProviderConnectionStatus.served)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             return result
         }catch(e:TimeoutCancellationException){NativeRuntimeBus.publish(metric,"timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
         catch(e:CancellationException){throw e}

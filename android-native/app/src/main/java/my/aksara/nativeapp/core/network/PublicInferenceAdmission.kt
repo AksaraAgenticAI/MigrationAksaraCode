@@ -53,7 +53,8 @@ internal object PublicInferenceAdmission{
         if((prepared.optJSONArray("fileUploads")?.length()?:0)>0)return GatewayOnly.GATEWAY_UPLOAD
         if(has("coarseLocation"))return GatewayOnly.LOCATION
         val work=work(prepared)
-        if(has("adaptiveTaskRoute")&&(work!=Work.TASK||taskRoute(prepared)?.direct!=true))return GatewayOnly.TASK_BOUND_TO_GATEWAY
+        // Only the paid main provider can run out between two steps, and then this device may take the task over.
+        if(has("adaptiveTaskRoute")&&(work!=Work.TASK||taskRoute(prepared)?.let{it.direct||it.provider==GatewayRouteMemory.MAIN}!=true))return GatewayOnly.TASK_BOUND_TO_GATEWAY
         val purpose=plan.optString("purpose")
         val shared=(plan.optJSONArray("providers")?.length()?:0)>0&&when(work){
             Work.CHAT,Work.TASK->purpose=="chat"&&plan.optBoolean("equalProviderPool")

@@ -55,7 +55,7 @@ class WorkspaceTouchRegressionTest {
                     }
                 }
             }
-            compose.onNodeWithText("Askesis",useUnmergedTree=true).performTouchInput{click()}
+            compose.onNodeWithText("Dreaming Memory",useUnmergedTree=true).performTouchInput{click()}
             compose.waitUntil(timeoutMillis=10_000){
                 compose.onAllNodes(download).fetchSemanticsNodes().size==1
             }
@@ -80,7 +80,7 @@ class WorkspaceTouchRegressionTest {
             compose.runOnUiThread { chatBusy=true }
             compose.onNode(download).assertIsNotEnabled()
             compose.runOnUiThread { chatBusy=false; expanded="" }
-            for(name in listOf("Alibaba","ChatGPT","Aksara","Askesis"))
+            for(name in listOf("ILMU AI","Malaysia","Aksara","Free Fallback","Askesis","Dreaming Memory"))
                 compose.onNodeWithText(name,useUnmergedTree=true).assertIsDisplayed()
             for(retired in listOf("On-Device LLM","Agentic","E5-Small Retrieval"))
                 compose.onNodeWithText(retired,useUnmergedTree=true).assertDoesNotExist()

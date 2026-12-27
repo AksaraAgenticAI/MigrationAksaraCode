@@ -12,7 +12,7 @@ import my.aksara.nativeapp.core.network.*
 /** Answers "are my providers healthy?" from observed state. What was not executed is always reported as not tested. */
 internal class ProviderDiagnosticReport(private val host: ChatTurnHost, private val refresh: ChatProviderRefreshCoordinator) {
     /** [request] argument: "full" is the unified diagnostic, otherwise empty or one provider id. */
-    suspend fun answer(request: NativeToolRouter.Request, planSelected: Boolean, progress: (String, String) -> Unit): ChatEvent.Done {
+    suspend fun answer(request: NativeToolRouter.Request, progress: (String, String) -> Unit): ChatEvent.Done {
         progress(HEALTH, "running")
         val unified = request.argument == "full"
         val target = if (unified) "" else request.argument
@@ -23,7 +23,7 @@ internal class ProviderDiagnosticReport(private val host: ChatTurnHost, private 
         val calculator = if (unified && snapshot?.sharedTools?.get("calculator") == true) checkCalculator(progress) else null
         currentCoroutineContext().ensureActive()
         val report = if (target.isNotBlank()) targetedProviderReport(snapshot, target, request.refresh)
-            else overview(snapshot, state.providers) + (if (unified) coverage(snapshot, planSelected, calculator) else "") +
+            else overview(snapshot, state.providers) + (if (unified) coverage(snapshot, calculator) else "") +
                 appText("\nNative tools and Cloud Studio use separate routes. Degraded does not mean that every provider failed.","\nNative tools dan Cloud Studio mempunyai laluan berasingan. Degraded tidak semestinya semua provider gagal.")
         val observed = snapshot != null && (target.isBlank() || snapshot.providers.any { it.id == target })
         return ChatEvent.Done(report, "aksara_local", emptyList(), model = "native-system-bridge-v6",
@@ -41,7 +41,7 @@ internal class ProviderDiagnosticReport(private val host: ChatTurnHost, private 
         return passed
     }
 
-    private suspend fun coverage(snapshot: ProviderHealthSnapshot?, planSelected: Boolean, calculator: Boolean?): String {
+    private suspend fun coverage(snapshot: ProviderHealthSnapshot?, calculator: Boolean?): String {
         val models = attempt { withTimeoutOrNull(3000L) { LocalChatRuntime.models(host.app) } }
         val vault = PersonalProviderVault(host.app)
         val profiles = attempt { withContext(Dispatchers.IO) { vault.profiles() } }
@@ -50,7 +50,6 @@ internal class ProviderDiagnosticReport(private val host: ChatTurnHost, private 
         val notes = host.savedContext
         return buildString {
             append("\n**Account and personal routes**\n")
-            append("- ChatGPT (Codex): " + chatGptSyncStatus(ChatGptTrialOwner.status) + "; " + (if (planSelected) "selected route" else "not selected") + "; execution not tested\n")
             val reported = snapshot?.providers.orEmpty().map { it.id }.toSet()
             ProviderConnectionStatus.expected.filterNot { it in reported }.forEach { append("- " + (ProviderIdentity.of(it)?.name ?: it) + ": No status reported\n") }
             append("- On-device LLM: " + when {

@@ -15,6 +15,7 @@ const Brain=require("./aksara-shared-brain");
 const Capabilities=require("./aksara-capabilities");
 const Potential=require("./aksara-native-provider-potential");
 const Intent=require("./aksara-native-intent");
+const Ilmu=require("./lib/aksara-ilmu");
 const naraStreamRejected=Credentials.scoped(()=>new Map(),{observations:true});
 function cooldownUntil(id){return Registry.cooldownUntil(id);}
 function naraStreamingAllowed(model,now=Date.now()){return (naraStreamRejected.get(model)||0)<=now;}
@@ -31,7 +32,8 @@ const PROVIDERS=[
  {id:"groq",key:"GROQ_API_KEY",allow:"GROQ_FREE_CONFIRMED",url:"https://api.groq.com/openai/v1/chat/completions",model:"openai/gpt-oss-120b"},
  {id:"workers_ai",key:null,allow:null,url:null,model:"@cf/zai-org/glm-4.7-flash"},
  {id:"openrouter",key:"OPENROUTER_API_KEY",allow:null,url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"},
- ...Mesh.NEW_PROVIDERS
+ ...Mesh.NEW_PROVIDERS,
+ Ilmu.PROVIDER
 ];
 // OpenRouter chooses from its current free chat-model pool; no stale hardcoded model list.
 const classifierModel=model=>/(?:guard|moderation|classifier|safety)/i.test(String(model||""));
@@ -102,7 +104,7 @@ async function runWorkersAI(ai,model,body,signal){
 function envEnabled(name){return String(Credentials.env()[name]||"").trim().toLowerCase()==="true";}
 function configured(cloudflareAI=null){
  const sharedEnabled=envEnabled("AKSARA_FREE_FALLBACKS");
- return PROVIDERS.filter(p=>sharedEnabled||Credentials.revision(p.id)!=="default").filter(p=>p.id==="workers_ai"
+ return PROVIDERS.filter(p=>p.id===Ilmu.ID?Ilmu.ready():sharedEnabled||Credentials.revision(p.id)!=="default").filter(p=>p.id==="workers_ai"
   ? !!(cloudflareAI&&typeof cloudflareAI.run==="function")
   : (p.key===null||!!Credentials.env()[p.key])&&(p.allow===null||Credentials.env()[p.allow]==="true"));
 }
@@ -142,6 +144,7 @@ async function resolveMediaRoute(provider,media,files,{signal,format="default"}=
  if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
  let model=null;
  if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
+ else if(adapter.catalogue==="ilmu")model={id:Ilmu.FAST};
  else if(adapter.catalogue==="workers_vision")model=media.length===1&&inline.modalities.every(m=>["text","image"].includes(m))?{id:require("./aksara-cloudflare-rest").VISION_MODEL}:null;
  else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
  else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
@@ -211,6 +214,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining)),signal);
   let emitted=false,acceptedStream=false,responseEnded=false;
+  const holds=[]; // what this attempt reserved from the paid allowance
   try{
    const headers={"Content-Type":"application/json"};
    // Anonymous free gateways must never inherit an optional/global credential.
@@ -239,7 +243,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
-   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||provider.model);
+   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(format==="json"?"low":reasoningLevel):provider.model));
+   if(provider.id===Ilmu.ID&&!Object.hasOwn(Ilmu.MODELS,model))continue;
    let taskCatalogModel=null;
    if(taskRoute){
     if(provider.id==="openrouter"){
@@ -258,7 +263,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(model!==unifiedIntent.model||!dynamic&&!await eligibleMcpModel(provider,model,control.signal))continue;
     // The exact selected alias may use SSE; a documented refusal only affects that alias.
    }
-   const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","nararouter"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
+   const localFunction=!!functionTask&&(["groq","workers_ai","openrouter","nararouter","ilmu"].includes(provider.id)||crowTool||provider.id==="sealion"&&model===Mesh.SEA_INSTRUCT)&&format!=="json";
    const sharedFunction=!!functionTask&&!localFunction?Potential.executeFunction("aksara_calculate",functionTask,functionTask):null;
    if(sharedFunction)providerMessages=[...providerMessages,{role:"user",content:"Gateway telah menjalankan fungsi kalkulator yang diminta. Gunakan hasil ini, bukan rekaan: "+JSON.stringify(sharedFunction)}];
    let functionExecuted=false,firstFunctionUsage=null,finalQuotaHeaders=null;
@@ -283,7 +288,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(unifiedIntent){body.tool_choice="auto";if(provider.id==="openrouter")body.provider={require_parameters:true};}
    if(localFunction||pinnedMcp?.tool)body.tool_choice=["sealion","crowllm","nararouter"].includes(provider.id)?"auto":"required";
    if(provider.id==="groq"&&builtTools.some(t=>t.type==="browser_search"||t.type==="code_interpreter"))body.tool_choice="required";
-   if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai"].includes(provider.id))body.response_format={type:"json_object"};}
+   if(format==="json"&&!builtTools.length){delete body.stream;if(["groq","openrouter","workers_ai","ilmu"].includes(provider.id))body.response_format={type:"json_object"};}
    if(provider.id==="openrouter")openRouterBody(body,["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"low");
    if(mediaModel){
     body.model=mediaModel.id;
@@ -312,6 +317,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=async()=>{
+    if(provider.id===Ilmu.ID){
+     Ilmu.shape(body,reasoningLevel);
+     headers["X-ILMU-No-Capture"]="true";
+     holds.push(await Ilmu.reserve(body));
+     if(control.signal.aborted){holds.at(-1).charged=false;throw new DOMException("Dihentikan","AbortError");}
+    }
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
     const alternate=provider.id==="apisfreellm"&&allowAlternateEndpoint&&!synthetic&&!images.length&&!inline&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
@@ -340,6 +351,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     }
    }
    if(!res.ok){
+    if(holds.length)holds.at(-1).charged=false;
     const e=new Error("Provider HTTP "+res.status);e.status=res.status;e.preAdmissionHttp=true;
     const details=rejectedDetails??await readBoundedJson(res,65536).catch(()=>({}));
     const message=String(details?.error?.message||details?.message||"");
@@ -349,8 +361,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       e.reason="free_quota_exhausted";e.quotaKind="free_exhausted";
       // No upstream reset promise: back off instead of hammering provider.
     }
+    if(provider.id===Ilmu.ID)Ilmu.refusal(e,res);
     if(res.status===503||res.status===408)e.retryAfterSeconds=retrySeconds(res,15);
-    if(res.status===429){
+    if(e.status===429){
       e.quotaKind=quotaKind(message);
       e.retryAfterSeconds=retrySeconds(res,e.quotaKind==="daily"?3600:30);
       const values=message.match(/Limit[: ]+(\d+).*?Used[: ]+([\d.]+).*?Requested[: ]+(\d+)/i);
@@ -376,7 +389,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      }
      if(provider.id==="nararouter"&&model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
     if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
-     if(chunk.usage)usage=chunk.usage;
+     if(chunk.usage){usage=chunk.usage;if(holds.length)holds.at(-1).usage=usage;}
      else if(chunk.x_groq?.usage)usage=chunk.x_groq.usage;
      if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
         chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
@@ -396,7 +409,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       }
      }
      // Accept optional trailing usage within a single short terminal window.
-     return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter"].includes(provider.id));
+     return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter","ilmu"].includes(provider.id));
     },{signal:control.signal,afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
     responseEnded=true;
     // Several compatible servers close with the terminal marker alone, without a finish reason.
@@ -416,7 +429,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
     if(!acceptedStream)control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
-    data=await readBoundedJson(res);responseEnded=true;
+    data=await readBoundedJson(res);responseEnded=true;if(holds.length)holds.at(-1).usage=data?.usage;
     modelReported=typeof data?.model==="string"&&!!data.model.trim();
    }
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
@@ -465,8 +478,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     body.messages=[...body.messages,{role:"assistant",content:message.content||null,tool_calls:calls,...(message.reasoning_details?{reasoning_details:message.reasoning_details}:{})},{role:"tool",tool_call_id:call.id,content:JSON.stringify(result)}];
     if(["sealion","crowllm","nararouter"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
     responseEnded=false;
-    const second=await send();if(!second.ok){try{await second.body?.cancel();}catch(_){}throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});}
-    data=await readBoundedJson(second);responseEnded=true;modelReported=modelReported&&typeof data?.model==="string"&&!!data.model.trim();finalQuotaHeaders=second.headers;functionExecuted=true;
+    const second=await send();if(!second.ok){if(holds.length)holds.at(-1).charged=false;try{await second.body?.cancel();}catch(_){}throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});}
+    data=await readBoundedJson(second);responseEnded=true;if(holds.length)holds.at(-1).usage=data?.usage;modelReported=modelReported&&typeof data?.model==="string"&&!!data.model.trim();finalQuotaHeaders=second.headers;functionExecuted=true;
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
@@ -504,8 +517,15 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // A real answer is stronger evidence than a cached synthetic health probe.
    }
    return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,task,attempts,elapsedMs:Date.now()-attemptStarted,
-     reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
+     reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||provider.id===Ilmu.ID&&!!body.reasoning_effort||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(err){
+   // An answer that came but could not be used in this form is not silence.
+   if(provider.id===Ilmu.ID&&!["unified_contract","invalid_json","output_limit","response_too_large"].includes(err.reason)){
+    Ilmu.gaveNothing();
+    // No answer at all: a server error, a broken connection, an empty reply, or a long wait. A short time limit proves nothing.
+    const code=Number(err.status||0);
+    if(holds.length&&!emitted&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
+   }
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
    // broke or ran out of time is different, because the request may still be running there; it is not repeated.
@@ -528,13 +548,15 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!modelScoped)failedProviders.add(provider.id);
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=standardWait;
+    // An empty balance or a rejected key concerns every caller; Aksara's own limits are already in the ledger.
+    if(holds.at(-1)?.charged===false&&[401,402].includes(status))holds.at(-1).rest=Math.ceil(wait/1000);
    if(!synthetic){
-    if(observeRuntime&&!modelScoped&&!formatOnly)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(observeRuntime&&!modelScoped&&!formatOnly&&err.reason!==Ilmu.IP_LIMIT)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }
    attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(unanswered?{unanswered:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
-  }finally{control.close();}
+  }finally{control.close();for(const hold of holds)await Ilmu.settle(hold);}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
 }
@@ -581,10 +603,12 @@ async function eligibleMcpModel(provider,model,signal,vision=false){
   if(!Potential.imageProvider(provider.id))return false;
   if(provider.id==="groq")return model==="qwen/qwen3.8-27b"&&Potential.evidence("groq","functionCalling",true,Date.now(),model).verified;
   if(provider.id==="nararouter")return Registry.naraEligible(model,true,false)&&Registry.naraEligible(model,false,true);
+  if(provider.id===Ilmu.ID)return Object.hasOwn(Ilmu.MODELS,model);
   if(provider.id!=="openrouter")return false;
  }
  switch(provider.id){
   case "groq":case "workers_ai":return model===provider.model;
+  case "ilmu":return Object.hasOwn(Ilmu.MODELS,model);
   case "sealion":return model===Mesh.SEA_INSTRUCT&&model===provider.model;
   case "nararouter":return Registry.naraEligible(model,true,false);
   case "crowllm":return model===Mesh.CROW_TOOL_MODEL&&await Mesh.crowFree(model,{signal});
@@ -606,22 +630,24 @@ async function unifiedIntentRoute(id,ai,signal,effort,streaming,{cachedOnly=fals
   const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
   return allowedModels.length?{model:provider.model,allowedModels}:null;
  }
- const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):provider.model;
+ const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor(effort):provider.model;
  if(!model)return null;
  return await eligibleMcpModel(provider,model,signal)?{model}:null;
 }
 function freeToolModel(row){
  return /^[a-z0-9._/-]+:free$/i.test(row.id)&&["tools","tool_choice"].every(k=>row.supportedParameters.includes(k));
 }
-async function mcpRoute(ai,signal,geminiModel,vision=false){
- const available=configured(ai).filter(p=>p.id!=="apisfreellm");
+async function mcpRoute(ai,signal,geminiModel,vision=false,avoid=""){
+ const available=configured(ai).filter(p=>p.id!=="apisfreellm"&&p.id!==avoid);
  if(geminiModel)available.push({id:"gemini",model:geminiModel});
- const Runtime=require("./aksara-native-runtime-v5").sharedRuntime,order=Runtime.order(available.map(p=>p.id),"low");
+ const Runtime=Ilmu.leading(require("./aksara-native-runtime-v5").sharedRuntime),order=Runtime.order(available.map(p=>p.id),"low");
  for(const id of order){
   const p=available.find(row=>row.id===id);
   if(id==="gemini"){Runtime.asked(id);return {provider:id,model:p.model};}
   if(signal?.aborted||Date.now()<cooldownUntil(p.id))continue;
   if(vision&&!Potential.imageProvider(p.id))continue;
+  // This task stays with the provider chosen here, so one that would refuse the caller must not be chosen.
+  if(p.id===Ilmu.ID&&await Ilmu.resting())continue;
   const model=p.id==="openrouter"?(await freeCatalog()).models.find(row=>freeToolModel(row)&&(!vision||row.modalities.includes("image")))?.id:
    vision&&p.id==="groq"?"qwen/qwen3.8-27b":
    vision&&p.id==="nararouter"?Mesh.NARA_MODELS.find(id=>Registry.naraEligible(id,true,false)&&Registry.naraEligible(id,false,true)):

@@ -12,6 +12,10 @@ internal object NativeCognitivePlan {
     fun effortFor(thoughtMode:String)=when(thoughtMode){"gelap"->"high";"cahaya"->"low";else->"medium"}
     fun reasoningFor(effort:String,thoughtMode:String)=if(thoughtMode=="gelap"&&effort!="low")"analysis" else "direct"
 
+    /** The mode the owner chose under Thinking Mode. */
+    fun savedMode(context:android.content.Context)=context.getSharedPreferences("aksara_native_thinking",android.content.Context.MODE_PRIVATE)
+        .getString("mode",null)?.takeIf{it in setOf("cahaya","adaptive","gelap")}?:"adaptive"
+
     /** "adaptive" thinking: the provider receives the owner's mode; only message size is used locally. */
     fun resolveMode(mode:String,question:String,history:JSONArray?):String {
         if(mode!="adaptive")return if(mode=="gelap")"gelap" else "cahaya"

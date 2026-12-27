@@ -5,7 +5,7 @@ import my.aksara.nativeapp.core.network.PublicInferenceEngine
 
 /** Whether ordinary Adaptive chat may carry saved conversation and memory to the provider that answers.
  * Never a grant for Connector results, separately protected data or attachments, and it does not decide which
- * providers take part: all thirteen do. */
+ * providers take part: all of them do. */
 internal object AdaptiveContextSharing {
     // Earlier versions wrote the switch here. An OFF recorded then still holds.
     private const val STORE="aksara_adaptive_pool_approval"
