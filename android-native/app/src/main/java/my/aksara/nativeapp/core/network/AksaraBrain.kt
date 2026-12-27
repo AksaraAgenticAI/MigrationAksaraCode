@@ -26,9 +26,12 @@ internal class AksaraBrain private constructor(
     }
     private class Document(val frequency:Map<String,Int>,val described:Set<String>,val length:Int)
     private val byId=sections.associateBy{it.id}
-    private val documents by lazy{sections.map{s->
+    // The overview names every feature, so it is found by its title and description alone: a question about one feature
+    // belongs to that feature's own section. Mirrors gateway docs.
+    private val documents by lazy{sections.mapIndexed{i,s->
         val list=tokens(listOf(s.title,s.title,s.gist,s.gist,s.text).joinToString(" "))
-        Document(list.groupingBy{it}.eachCount(),tokens(s.title+" "+s.gist).toSet(),list.size)
+        val described=tokens(s.title+" "+s.gist).toSet()
+        Document(list.filter{i>0||it in described}.groupingBy{it}.eachCount(),described,list.size)
     }}
     private val documentFrequency by lazy{HashMap<String,Int>().apply{documents.forEach{d->d.frequency.keys.forEach{merge(it,1,Int::plus)}}}}
 
@@ -38,6 +41,7 @@ internal class AksaraBrain private constructor(
     private fun rankAll(query:String):List<String>{
         val terms=tokens(query).distinct()
         if(terms.isEmpty())return emptyList()
+        if(wholeProduct(terms))return listOf(sections.first().id)
         val average=documents.sumOf{it.length}.toDouble()/documents.size
         return cover(documents.mapIndexedNotNull{i,d->
             val parts=LinkedHashMap<String,Double>();var score=0.0;var hits=0;var described=0;var rare=false
@@ -53,6 +57,10 @@ internal class AksaraBrain private constructor(
             if(score>=MIN_SCORE&&(hits>=2||rare)||described==terms.size)i to parts else null
         }).map{sections[it].id}
     }
+
+    /** "Explain Aksara" names the product and nothing in it: the answer is the overview, not whichever section repeats
+     * the name most. Mirrors gateway wholeProduct(). */
+    private fun wholeProduct(terms:List<String>)="aksara" in terms&&terms.all(whole::contains)
 
     /** One question can ask about several features. A term that a chosen section is about counts for less when the next
      * one is chosen, so each named subject gets its own section. Mirrors gateway cover(); ties keep contract order. */
@@ -85,6 +93,7 @@ internal class AksaraBrain private constructor(
      * either alone is sufficient. An unrelated question selects nothing and sends the compact core only.
      */
     fun select(question:String,previousUser:String="",semantic:List<String> = emptyList(),limit:Int=DEFAULT_SECTIONS):List<String>{
+        if(wholeProduct(tokens(question)))return listOf(sections.first().id)
         val score=LinkedHashMap<String,Double>()
         for(ranking in listOf(semantic.filter(byId::containsKey),rankAll(question+" "+previousUser.take(400))))
             ranking.forEachIndexed{i,id->score[id]=(score[id]?:0.0)+1.0/(RANK_FUSION+i)}
@@ -132,6 +141,7 @@ internal class AksaraBrain private constructor(
         private val stop=("yang dan atau dengan untuk dalam pada dari ini itu ada adalah apa siapa mana bila macam bagaimana kenapa boleh tidak tak saya aku kau kita kami anda "+
             "sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+
             "the and for with that this what who how why can are was were you your about from into have has not there does did tell give please explain when which any some").split(" ").toSet()
+        private val whole="aksara app application aplikasi fungsi feature ciri terang explain describe introduce cerita kenal semua all ringka penuh lengkap".split(" ").toSet()
         private val marks=Regex("[\\u0300-\\u036f]")
         private val separators=Regex("[^a-z0-9]+")
         private val suffix=Regex("(?:nya|kan|lah|kah)$")

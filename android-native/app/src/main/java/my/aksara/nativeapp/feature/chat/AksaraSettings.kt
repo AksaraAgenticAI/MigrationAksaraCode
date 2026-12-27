@@ -29,7 +29,7 @@ internal fun AksaraSettings(
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"privacy","Privacy"->"";"Memori & Privasi","memory-summary"->"Chat & Lampiran";else->initialSection}) }
+    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"privacy","Privacy"->"";"Memori & Privasi"->"Chat & Lampiran";"memory-summary"->"Dreaming Memory";else->initialSection}) }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
     var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")MemoryPages.HOME else "") }
@@ -39,7 +39,7 @@ internal fun AksaraSettings(
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";memoryPage.isNotBlank()->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank())expanded=""};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
@@ -51,7 +51,8 @@ internal fun AksaraSettings(
                         expanded=="customize"->AksaraCustomizeTitle(customizePage)
                         privacyPage->uiLabel("Privacy","Privasi")
                         else->when(expanded){
-                            "Chat & Lampiran"->if(memoryPage.isBlank())"Chat" else MemoryPages.title(memoryPage)
+                            "Chat & Lampiran"->"Chat"
+                            "Dreaming Memory"->MemoryPages.title(memoryPage)
                             "Tentang Aksara"->uiLabel("About","Tentang")
                             "Licences"->uiLabel("Licences","Lesen")
                             "Notification"->uiLabel("Notification","Notifikasi")
@@ -78,6 +79,9 @@ internal fun AksaraSettings(
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
+                            AksaraSettingsRow("Dreaming Memory","dreaming-memory",{notice="";memoryPage=MemoryPages.HOME;expanded="Dreaming Memory"})
+                        }
+                        AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"customize",{expanded="customize";customizePage=""})
                             AksaraSettingsRow("Audio","headphones",{notice="";expanded="Voice & Audio"})
                             AksaraSettingsRow("Chat","chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
@@ -85,46 +89,44 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)
                             AksaraSettingsRow("Update","download",{notice="";expanded="Update"})
-                            AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
                             AksaraSettingsRow(uiLabel("About","Tentang"),"info",{notice="";expanded="Tentang Aksara"})
+                            AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{notice="";expanded="Report a Problem"})
                         }
 
                     } else {
                         when(expanded) {
+                                "Dreaming Memory" -> {
+                                    val canEdit=state.loaded&&!state.busy
+                                    AksaraMemoryContent(state,memoryPage,{memoryPage=it},onMemory)
+                                    if(memoryPage==MemoryPages.HOME)AksaraSettingsCluster {
+                                        AksaraSettingsLine(uiLabel("Clear Memory","Kosongkan Memori"),"trash",null,Modifier.aksaraBouncyClick(enabled=canEdit){confirmClearMemory=true},canEdit,AksaraSemanticColour.error)
+                                    }
+                                }
                                 "Chat & Lampiran" -> {
                                     val draftSaved=uiLabel("Draft encrypted on this device.","Draf disulitkan pada peranti.")
                                     val draftSaveFailed=uiLabel("Empty draft, active request, or save failed.","Teks kosong, request aktif, atau simpanan tidak berjaya.")
                                     val draftDeleteFailed=uiLabel("Could not delete draft.","Gagal memadam draf.")
                                     val canEdit=state.loaded&&!state.busy
-                                    if(memoryPage.isNotBlank())AksaraMemoryContent(state,memoryPage,{memoryPage=it},onMemory)
-                                    else {
-                                        AksaraGroupLabel(uiLabel("Memory","Memori"))
-                                        AksaraSettingsCluster {
-                                            AksaraSettingsSwitch(uiLabel("Memory","Memori"),state.memoryEnabled,{onMemory(it,state.memoryNotes)},canEdit,"memory")
-                                            AksaraSettingsRow("Dreaming Memory","dreaming-memory",{memoryPage=MemoryPages.HOME})
-                                            AksaraSettingsLine(uiLabel("Session","Sesi"),"history",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onSessions),canEdit)
-                                        }
-                                        AksaraGroupLabel(uiLabel("Files","Fail"))
-                                        AksaraSettingsCluster {
-                                            AksaraSettingsLine(uiLabel("Export JSON","Eksport JSON"),"upload",null,Modifier.aksaraBouncyClick(enabled=canEdit){confirmExport=true},canEdit)
-                                            AksaraSettingsLine(uiLabel("Import JSON","Import JSON"),"download",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onImport),canEdit)
-                                            val ready=composerDraft.isNotBlank()&&!state.busy
-                                            AksaraSettingsLine(uiLabel("Save Draft","Simpan Draf"),"save",if(ready)null else uiLabel("Available when the composer has text","Tersedia apabila kotak mesej ada teks"),
-                                                Modifier.aksaraBouncyClick(enabled=ready){scope.launch{notice=if(onSaveDraft(composerDraft))draftSaved else draftSaveFailed}},ready)
-                                        }
-                                        state.pendingDrafts.reversed().take(20).forEach { item ->
-                                            AksaraSettingsCluster(readable=true) {
-                                                Column(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                                    AksaraText(item.text.take(130),size=13f,line=19f)
-                                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                                        AksaraButton(uiLabel("Use draft","Guna draf"),{onUseDraft(item.text)},Modifier.weight(1f))
-                                                        AksaraButton(uiLabel("Delete","Padam"),{scope.launch{if(!onRemoveDraft(item.id))notice=draftDeleteFailed}},Modifier.weight(1f),contentColor=AksaraSemanticColour.error)
-                                                    }
+                                    AksaraSettingsCluster {
+                                        AksaraSettingsLine(uiLabel("Session","Sesi"),"history",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onSessions),canEdit)
+                                    }
+                                    AksaraGroupLabel(uiLabel("Files","Fail"))
+                                    AksaraSettingsCluster {
+                                        AksaraSettingsLine(uiLabel("Export JSON","Eksport JSON"),"upload",null,Modifier.aksaraBouncyClick(enabled=canEdit){confirmExport=true},canEdit)
+                                        AksaraSettingsLine(uiLabel("Import JSON","Import JSON"),"download",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onImport),canEdit)
+                                        val ready=composerDraft.isNotBlank()&&!state.busy
+                                        AksaraSettingsLine(uiLabel("Save Draft","Simpan Draf"),"save",null,
+                                            Modifier.aksaraBouncyClick(enabled=ready){scope.launch{notice=if(onSaveDraft(composerDraft))draftSaved else draftSaveFailed}},ready)
+                                    }
+                                    state.pendingDrafts.reversed().take(20).forEach { item ->
+                                        AksaraSettingsCluster(readable=true) {
+                                            Column(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                                AksaraText(item.text.take(130),size=13f,line=19f)
+                                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                                    AksaraButton(uiLabel("Use draft","Guna draf"),{onUseDraft(item.text)},Modifier.weight(1f))
+                                                    AksaraButton(uiLabel("Delete","Padam"),{scope.launch{if(!onRemoveDraft(item.id))notice=draftDeleteFailed}},Modifier.weight(1f),contentColor=AksaraSemanticColour.error)
                                                 }
                                             }
-                                        }
-                                        AksaraSettingsCluster {
-                                            AksaraSettingsLine(uiLabel("Clear Memory","Kosongkan Memori"),"trash",null,Modifier.aksaraBouncyClick(enabled=canEdit){confirmClearMemory=true},canEdit,AksaraSemanticColour.error)
                                         }
                                     }
                                 }

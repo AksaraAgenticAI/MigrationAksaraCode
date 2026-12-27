@@ -124,6 +124,9 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate\(\)\)/);
   assert.match(s,/LaunchedEffect\(permissionLocation\)/);
   assert.match(s,/if\(forceReload\)PageRefresh\.run/);
+  // A refresh of Crypto is over when its chart is too, and fails when the chart does.
+  assert.match(fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/crypto/CryptoExperience.kt"),"utf8"),
+    /PageRefresh\.run\(\{model\.load\(context,true\)\},\{model\.chart\(context,range,true\)\}\)/);
   assert.match(c,/TodayScreen\(active=true/);
   assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
   assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);

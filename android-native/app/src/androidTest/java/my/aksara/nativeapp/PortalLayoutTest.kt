@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,18 @@ class PortalLayoutTest {
         }
         compose.onNodeWithContentDescription("Dashboard").performClick()
         compose.onNodeWithTag("dashboard-panel").assertIsDisplayed()
+    }
+
+    /** Glass asks where the scene lies in it. After the page has grown out of the gear, every answer is the same: life size. */
+    @Test fun theGlassOfSettingsShowsTheSceneInItsOwnSize(){
+        compose.setContent { AksaraScreen(ChatState(loaded=true)) }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+        val card=compose.onNodeWithTag("aksara-glass-modal").fetchSemanticsNode().layoutInfo.coordinates
+        repeat(3){
+            val scene=Matrix();compose.runOnIdle{card.transformFrom(card.findRootCoordinates(),scene)}
+            assertEquals(1f,scene[0,0],0f);assertEquals(1f,scene[1,1],0f)
+        }
     }
 
     @Test fun gutenbergHasDiscoverAndDownloadedWithoutNetwork(){

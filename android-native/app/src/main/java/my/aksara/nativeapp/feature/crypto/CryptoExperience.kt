@@ -81,8 +81,11 @@ internal class CryptoViewModel:ViewModel() {
         }
         return priced&&read
     }
-    suspend fun chart(context:Context,range:CryptoRange,force:Boolean) {
-        history[range]=TodayDetailRepository(context).btcHistory(range,force)
+    /** Whether the history came back new. */
+    suspend fun chart(context:Context,range:CryptoRange,force:Boolean):Boolean {
+        val feed=TodayDetailRepository(context).btcHistory(range,force)
+        history[range]=feed
+        return feed.freshness==TodayFreshness.LIVE
     }
     private companion object { const val STALE_MS=30*60_000L }
 }
@@ -112,7 +115,6 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
     var shown by rememberSaveable{mutableStateOf<String?>(null)}
     var refresh by remember{mutableIntStateOf(0)}
     var served by remember{mutableIntStateOf(0)}
-    var charted by remember{mutableIntStateOf(0)}
     var clock by remember{mutableStateOf(Instant.now())}
     // Each source keeps its own refresh interval, so this tick costs nothing while data is fresh.
     LaunchedEffect(refresh,lifecycle){
@@ -120,16 +122,15 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
             while(true){
                 clock=Instant.now()
                 val force=refresh>served;served=refresh
-                if(force)PageRefresh.run{model.load(context,true)} else model.load(context,false)
+                if(force)PageRefresh.run({model.load(context,true)},{model.chart(context,range,true)}) else model.load(context,false)
                 delay(TodayRefreshCoordinator.ACTIVE_TICK_MS)
             }
         }
     }
-    LaunchedEffect(range,refresh,lifecycle){
+    LaunchedEffect(range,lifecycle){
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
             while(true){
-                val force=refresh>charted;charted=refresh
-                model.chart(context,range,force)
+                model.chart(context,range,false)
                 delay(TodayRefreshCoordinator.ACTIVE_TICK_MS)
             }
         }

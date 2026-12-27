@@ -28,6 +28,12 @@ test("Malay, English and mixed questions retrieve the knowledge they are about",
  }
 });
 
+test("a question about Aksara itself gets the overview, also after another subject",()=>{
+ for(const q of ["explain aksara","Terangkan Aksara","apa itu aksara?"])
+  assert.ok(B.identityFor({purpose:"chat",q,history:[{role:"user",content:"Apa itu Liquid Touch?"},{role:"assistant",content:"Air pada wallpaper."}]}).includes("\n"+section("aksara-overview").text),q);
+ assert.notDeepEqual(B.rank("puisi aksara"),["aksara-overview"]);
+});
+
 test("every section can be found by a natural question and reaches the prompt",()=>{
  const wanted=new Set();
  for(const {id,question,expect} of fixture){
@@ -120,6 +126,10 @@ test("knowledge matches the implemented product",()=>{
  const cards=read(app+"feature/dashboard/DashboardModules.kt");
  for(const name of ["Browser","Literature","Today"]){assert.ok(cards.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
  assert.match(dashboard,/Aksara HUB sudah tiada/);
+ // A card added to Explore AKSARA is known to the always-on map and the overview, so "explain Aksara" names it.
+ const explore=[...cards.matchAll(/DashboardModule\("[a-z]+","([^"]+)"/g)].map(m=>m[1]);
+ assert.ok(explore.length>=12);
+ for(const name of explore)for(const [where,text] of Object.entries({core:B.CORE,overview:section("aksara-overview").text,dashboard}))assert.ok(text.includes(name),name+" is missing from the "+where);
  // The provider list, its order and the spelling come from the registry every screen reads.
  const {providers}=JSON.parse(fs.readFileSync(path.join(root,"contracts/aksara-providers.json"),"utf8"));
  const names=Object.fromEntries(providers.map(p=>[p.id,p.name])),listed=providers.map(p=>p.id);

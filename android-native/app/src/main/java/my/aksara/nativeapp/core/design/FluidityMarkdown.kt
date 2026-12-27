@@ -196,7 +196,7 @@ private data class MarkdownPiece(val text:String,val parsed:Spanned?)
 
 /**
  * A reply while it is written. Only its last piece is parsed and laid out again for new words; the pieces before it are
- * finished, so a long answer costs no more for each word than a short one.
+ * finished. Finding where the pieces end still reads the whole text, which is little beside parsing and layout.
  */
 @Composable private fun GrowingMarkdownText(value:String,growing:Boolean,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current

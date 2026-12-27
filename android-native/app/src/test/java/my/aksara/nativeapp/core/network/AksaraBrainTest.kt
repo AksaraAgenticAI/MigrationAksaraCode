@@ -57,6 +57,12 @@ class AksaraBrainTest {
         }
     }
 
+    @Test fun aQuestionAboutAksaraItselfGetsTheOverviewWhateverE5Suggests() {
+        for(question in listOf("explain aksara","Terangkan Aksara","apa itu aksara?"))
+            assertEquals(question,listOf("aksara-overview"),brain.select(question,"Apa itu Liquid Touch?",listOf("forge-product","product-history")))
+        assertTrue("creator-philosophy" in brain.select("siapa bina aksara",semantic=listOf("creator-philosophy")))
+    }
+
     @Test fun coldSemanticEngineStillDeliversTheRelevantKnowledge() {
         // No E5 ids: this is what BYOK, ChatGPT and local routes receive just after app start.
         assertTrue(brain.identity(brain.select("How do I delete a memory permanently?")).contains("KAWALAN MEMORI"))
