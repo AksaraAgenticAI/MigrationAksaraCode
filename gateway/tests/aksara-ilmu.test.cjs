@@ -691,6 +691,25 @@ test("ILMU may search the web for a question, with or without a picture, but not
  const messages=[{role:"user",content:"hai"}],held=model=>Ilmu.reservation({model,messages,max_tokens:0});
  assert.ok(held(Ilmu.REASONING)>=40000,"there is room for a search before one can run");assert.ok(held(Ilmu.FAST)<1000);
 });
+test("every place that searches the web prefers Malaysian and original sources over Indonesian pages",async()=>{
+ const Guide=require("../netlify/functions/lib/search-guide"),name=Intent.unifiedDeclaration().name,own=[],searchers=[];
+ await using({env:{AKSARA_GROQ_BROWSER_ENABLED:"true"},fetch:async(url,options)=>{
+  const request=JSON.parse(options.body||"{}"),system=request.messages?.[0]?.content||"";
+  if(url===GROQ){searchers.push(request.messages.filter(m=>m.role==="system").map(m=>m.content).join("\n"));return Response.json({model:request.model,usage,choices:[{index:0,finish_reason:"stop",message:{content:"Ringkasan carian",executed_tools:[{type:"browser_search",search_results:{results:[{url:"https://example.org/berita",title:"Berita"}]}}]}}]});}
+  if(url!==API)return new Response("",{status:503});
+  own.push(system);
+  return request.tools?sse([chunk(request.model,{tool_calls:[{index:0,id:"c1",type:"function",function:{name,arguments:JSON.stringify({action:"web.search",prompt:"latest AI news"})}}]}),chunk(request.model,{},"tool_calls")])
+   :sse([chunk(request.model,{content:"Berita AI"}),chunk(request.model,{},"stop")]);
+ }},async()=>{
+  const out=await post(body({...chatting,webSearchEnabled:true,question:"search berita ai latest"},{equalProviderPool:true,contextFallback:true,effort:"medium"}),{onDelta:()=>{},streamDeadline:Date.now()+27000});
+  assert.equal(out.provider,"ilmu",out.text);assert.equal(out.reply,"Berita AI");
+ });
+ assert.equal(own.length,2);assert.equal(searchers.length,1);
+ for(const rule of [Guide.QUERY,Guide.SOURCES,Guide.TELLING])assert.ok(own[0].includes(rule),rule);
+ assert.ok(own[1].includes(Guide.TELLING),"the answer from the findings");
+ assert.ok(searchers[0].includes(Guide.SOURCES)&&searchers[0].includes(Guide.TELLING));
+ assert.ok(Intent.SYSTEM.includes(Guide.QUERY),"search words written by any provider");
+});
 test("a picture that has to be answered in JSON goes to the ILMU model that documents JSON",async()=>{
  let sent;
  await using({fetch:async(url,options)=>{assert.equal(url,API);sent=JSON.parse(options.body);return reply(sent.model,'{"haiwan":"kucing"}');}},()=>Credentials.run({body:body(),headers:{}},async()=>{
