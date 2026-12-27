@@ -31,7 +31,13 @@ Direct API smoke tests from Cortex on phone build 801 (not integrated app verifi
 - Use the observed X-ILMU-No-Capture: true request header where supported; verify provider logging configuration, avoid sensitive prompt/response logging and avoid unapproved external data access. Add bounded usage/concurrency, spend ceiling and clear exhaustion behavior; no automatic top-up, no billable test unless authorized. Do not claim that cancellation necessarily stops upstream billing.
 
 ### Checkpoint 3 — UI and regression scope
-- Display primary **ILMU AI**, secondary **Malaysia** in place of Alibaba in the existing main-provider UI. Preserve Aksara branding, Liquid Glass, current UI style and responsive orientation.
+- **Locked UI contract: AI Models must contain exactly four top-level rows, in this order.** Primary and secondary labels are separate text lines wherever a secondary label is specified:
+  1. **ILMU AI** — secondary: **Malaysia**
+  2. **Aksara Free Fallback**
+  3. **Askesis Dreaming Memory**
+  4. **Thinking Mode** — secondary: **Autonomous** (the intended baseline selection; reflect actual selection if the user changes mode).
+- No additional top-level provider rows, standalone Adaptive/BYOK tabs, duplicate settings or placeholder items. Retain existing functional details/controls within the four appropriate rows; preserve other Thinking Mode options and underlying behavior. Adaptive and fallback continue to operate, not as redundant standalone top-level entries. Preserve Aksara branding, Liquid Glass, current UI style and responsive orientation.
+- Acceptance: screenshot and UI test of the four-row layout in the applicable AI Models surface(s), in the exact order and with the specified labels. Check underlying settings still function.
 - Remove **ChatGPT Codex** as a standalone provider entry; remove the redundant Adaptive/BYOK top-level switch. Keep **Aksara Free Fallback** and **Adaptive** working, including existing keys, provider controls and capability routing. Verify no orphaned UI, settings references or exclusive dead code remain. Do not add unnecessary prompts, duplicated screens or new authentication UX for a personal trial.
 - Preserve Chat and Cortex, memory, native tools, existing free providers, user-owned credentials, and the rest of the app. No unrelated media/features or major redesign.
 
