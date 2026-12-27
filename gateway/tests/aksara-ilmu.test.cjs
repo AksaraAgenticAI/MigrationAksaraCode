@@ -271,9 +271,9 @@ test("ILMU and the free provider behind it receive one and the same Aksara ident
  }},async()=>{assert.equal((await post(body())).provider,"groq");});
  assert.ok(system[API].startsWith(Brain.PRODUCT_IDENTITY+"\n"));
  assert.ok(system[API].includes(Brain.MARKER));
- // One line more: the model must not start ILMU's own paid search, which Aksara neither sees nor controls.
+ // One line more: ILMU can search the web by itself, and is told so.
  assert.ok(system[API].startsWith(system[GROQ]));
- assert.match(system[API].slice(system[GROQ].length),/^\nDo not use any web_search tool that is built into your own service;[^\n]+$/);
+ assert.match(system[API].slice(system[GROQ].length),/^\nYour service gives you a web_search of its own, and you may use it[^\n]+$/);
 });
 
 test("a request that costs more than was held is recorded in full, and nothing is sent after the limit",async()=>{
@@ -675,6 +675,29 @@ test("a search that ILMU ran by itself is booked although ILMU does not report i
  assert.equal(Ilmu.cost(Ilmu.REASONING,grown,19000),5500+40000);
  assert.equal(Ilmu.cost(Ilmu.FAST,grown,19000),2000,"the fast model never searches");
  assert.equal(Ilmu.cost(Ilmu.REASONING,grown,0),5500,"the size of a picture says nothing about its tokens");
+});
+test("ILMU may search the web for a question, with or without a picture, but not while it combines findings",async()=>{
+ const asked=[],picture=[{mimeType:"image/png",data:Buffer.from("fixture-picture").toString("base64")}];
+ const rule=()=>{const text=asked.at(-1).messages[0].content;return [/you may use it in this turn/.test(text),/do not use the web_search of your own service/.test(text)];};
+ await using({env:{AKSARA_IMAGE_FALLBACK_ENABLED:"true"},fetch:async(url,options)=>{assert.equal(url,API);asked.push(JSON.parse(options.body));return reply(asked.at(-1).model);}},async store=>{
+  assert.equal((await post(body())).provider,"ilmu");assert.deepEqual(rule(),[true,false]);
+  assert.match(asked.at(-1).messages[0].content,/never put the user's name, saved memory, documents, private data or credentials in a query/);
+  const seen=await post(body({media:picture,imageFallbackConsent:true}));
+  assert.equal(seen.provider,"ilmu",seen.text);assert.equal(asked.at(-1).model,Ilmu.REASONING);assert.deepEqual(rule(),[true,false]);
+  assert.equal((await post(body({nativeSynthesis:true,contextFallback:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
+  assert.equal((await post(body({webSearchEnabled:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
+  assert.ok(only(store).spent<40000,"no search is booked when the usage shows none");
+ });
+ const messages=[{role:"user",content:"hai"}],held=model=>Ilmu.reservation({model,messages,max_tokens:0});
+ assert.ok(held(Ilmu.REASONING)>=40000,"there is room for a search before one can run");assert.ok(held(Ilmu.FAST)<1000);
+});
+test("a picture that has to be answered in JSON goes to the ILMU model that documents JSON",async()=>{
+ let sent;
+ await using({fetch:async(url,options)=>{assert.equal(url,API);sent=JSON.parse(options.body);return reply(sent.model,'{"haiwan":"kucing"}');}},()=>Credentials.run({body:body(),headers:{}},async()=>{
+  const out=await Router.complete({system:"s",history:[],question:"Senaraikan sebagai JSON",maxTokens:500,only:["ilmu"],format:"json",attachIdentity:false,
+   mediaInputs:[{mimeType:"image/png",data:Buffer.from("fixture-picture").toString("base64")}]});
+  assert.equal(out.reply,'{"haiwan":"kucing"}');assert.equal(sent.model,Ilmu.FAST);assert.deepEqual(sent.response_format,{type:"json_object"});return {body:"{}"};
+ }));
 });
 test("an answer about a picture is shown while it is written",async()=>{
  const seen=[];let sent;

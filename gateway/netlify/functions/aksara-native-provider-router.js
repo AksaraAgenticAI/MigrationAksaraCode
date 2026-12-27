@@ -144,7 +144,7 @@ async function resolveMediaRoute(provider,media,files,{signal,format="default"}=
  if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
  let model=null;
  if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
- else if(adapter.catalogue==="ilmu")model={id:Ilmu.modelFor()};
+ else if(adapter.catalogue==="ilmu")model={id:Ilmu.modelFor({structured:format==="json"})};
  else if(adapter.catalogue==="workers_vision")model=media.length===1&&inline.modalities.every(m=>["text","image"].includes(m))?{id:require("./aksara-cloudflare-rest").VISION_MODEL}:null;
  else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
  else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
@@ -165,7 +165,7 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null,firstTextDeadline=0}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null,firstTextDeadline=0,ownSearch=false}){
  if(unifiedIntent&&(!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
  if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
   throw new Error("Invalid project model selection");
@@ -319,7 +319,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=async()=>{
     if(provider.id===Ilmu.ID){
-     Ilmu.shape(body,reasoningLevel);
+     Ilmu.shape(body,reasoningLevel,ownSearch);
      headers["X-ILMU-No-Capture"]="true";
      holds.push(await Ilmu.reserve(body));
      if(control.signal.aborted){holds.at(-1).charged=false;throw new DOMException("Dihentikan","AbortError");}

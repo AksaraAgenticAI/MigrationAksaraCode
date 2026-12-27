@@ -64,9 +64,9 @@ internal object AutonomousRuntimeCatalog {
         if((!agent||linux&&opencode)&&(!nativeVideo||linux&&ffmpeg))return null
         return buildString{
             append(appText("This task needs some setup first. Nothing was run.\n\n","Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada operasi execution dimulakan.\n\n"))
-            if(!linux)append(appText("• Open Settings → Cortex and select Install Ubuntu.\n","1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n"))
+            if(!linux)append(appText("• Choose Code at the top of Main Chat and tap Install Ubuntu.\n","• Pilih Code di atas Main Chat dan tekan Pasang Ubuntu.\n"))
             if(agent&&!opencode)append(appText("• Open Cortex → OpenCode → Launch, install OpenCode and set up a provider if needed.\n","• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider jika perlu.\n"))
-            if(nativeVideo&&!ffmpeg)append(appText("• Install FFmpeg in Ubuntu: sudo apt-get install -y ffmpeg\n","• Pasang FFmpeg dalam Aksara Linux: sudo apt-get install -y ffmpeg\n"))
+            if(nativeVideo&&!ffmpeg)append(appText("• Install FFmpeg in Ubuntu: sudo apt-get install -y ffmpeg\n","• Pasang FFmpeg dalam Ubuntu: sudo apt-get install -y ffmpeg\n"))
             append(appText("\nTry again after the setup. An installed OpenCode does not prove that its provider works.","\nSemak Runtime Readiness dan cuba semula selepas setup. Pengesanan binari bukan bukti konfigurasi provider berjaya."))
         }
     }

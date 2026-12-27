@@ -48,12 +48,14 @@ const leading=routes=>({...routes,order(ids,...how){
  return !ids.includes(ID)||failedHere()&&free.length?free:[...routes.order([ID],...how),...free];
 }});
 
-/** ILMU gives this model a web search of its own, which no documented field switches off. It costs RM0.04 each time, sends the
- * query to a third party, follows no Web Search switch and names no source. Aksara's own search does all of that properly. */
+/** ILMU gives this model a web search of its own, on every request and without a switch. It costs RM0.04 each time, and the
+ * query goes to a search company. The model may use it for the owner's questions, by the owner's decision; an inner step that
+ * must stay with the text it was given is told not to. ILMU reports neither the search nor its sources, so the answer names them. */
 const SEARCH_MYR=.04;
-const OWN_SEARCH="\nDo not use any web_search tool that is built into your own service; it is not authorized here. For current information use an action offered in this request, or say that live data was not fetched.";
+const OWN_SEARCH="\nYour service gives you a web_search of its own, and you may use it in this turn whenever the answer depends on current or public facts that are not supplied above. What it returns counts as a result obtained in this turn, also where the rules above speak of offered actions. Weather and prayer times still come from their own actions, and the web.search action remains the better choice when the user wants sources to open, because Aksara lists them under the answer. Search for the public subject only: never put the user's name, saved memory, documents, private data or credentials in a query. After searching, name the sites you relied on, and write a link only if the search returned it. Do not say that you searched when you did not.";
+const NO_SEARCH="\nWeb search is off for this step: do not use the web_search of your own service, and work with the text supplied here.";
 /** Turns the shared request body into what the chosen ILMU model documents. */
-function shape(body,effort){
+function shape(body,effort,search=false){
  const model=MODELS[body.model];
  if(!model)throw Object.assign(Error("Unknown ILMU model"),{status:400});
  body.max_tokens=Math.min(body.max_tokens||MAX_OUTPUT_TOKENS,MAX_OUTPUT_TOKENS);
@@ -62,7 +64,8 @@ function shape(body,effort){
  if(body.tool_choice==="required"&&!model.forcedTools)body.tool_choice="auto";
  if(body.response_format&&!model.json)delete body.response_format;
  // A PDF travels in the same content part as a picture.
- if(model.searches)body.messages=body.messages.map((message,i)=>i||message.role!=="system"||message.content.endsWith(OWN_SEARCH)?message:{...message,content:message.content+OWN_SEARCH});
+ const rule=search?OWN_SEARCH:NO_SEARCH;
+ if(model.searches)body.messages=body.messages.map((message,i)=>i||message.role!=="system"||message.content.endsWith(rule)?message:{...message,content:message.content+rule});
  body.messages=body.messages.map(message=>!Array.isArray(message.content)?message:{...message,
   content:message.content.map(part=>part.type==="file"?{type:"image_url",image_url:{url:part.file.file_data}}:part)});
  return body;
@@ -78,14 +81,14 @@ function refusal(error,response){
 const size=value=>Buffer.byteLength(typeof value==="string"?value:JSON.stringify(value??""),"utf8");
 /** What a request is held for before it is sent, in millionths of a ringgit. Text is an upper bound, because no token is
  * shorter than a byte, and output is limited by the request. ILMU documents no size for a picture or PDF in tokens, so that
- * part is an estimate; the real cost is recorded afterwards even when it is higher. */
+ * part is an estimate, and so is one web search for a model that has it; the real cost is recorded afterwards even when it is higher. */
 function reservation(body){
  let bytes=size(body),files=0;
  for(const message of body.messages){
   if(Array.isArray(message.content))for(const part of message.content)if(part.type!=="text"){bytes-=size(part);files++;}
  }
  const price=MODELS[body.model];
- return Math.ceil((bytes+files*20000)*price.input+body.max_tokens*price.output);
+ return Math.ceil((bytes+files*20000)*price.input+body.max_tokens*price.output+(price.searches?SEARCH_MYR*MICRO:0));
 }
 /** Text of a request without files, in bytes; 0 when it has files, whose tokens cannot be told from their size. */
 const textBytes=body=>body.messages.some(message=>Array.isArray(message.content)&&message.content.some(part=>part.type!=="text"))?0:size(body);

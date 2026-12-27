@@ -687,8 +687,8 @@
    "ranked": [
     "provider-access",
     "byok-adaptive",
-    "ilmu-ai",
-    "execution-paid-media"
+    "execution-paid-media",
+    "ilmu-ai"
    ]
   },
   {
@@ -1290,7 +1290,7 @@
     "offline-use",
     "integrated-apps",
     "memory-retrieval",
-    "local-runtimes"
+    "web-research"
    ]
   },
   {

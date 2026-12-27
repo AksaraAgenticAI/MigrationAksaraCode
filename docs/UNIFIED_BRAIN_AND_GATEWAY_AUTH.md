@@ -127,9 +127,13 @@ any other setup.
   keeps the mode it was sent with; Retry, Edit and Regenerate use the mode that is chosen then.
 - While another provider can still answer, ILMU is left 12 seconds before the end if it has shown nothing and proposed nothing. That
   does not count as a failure of ILMU. An answer after a search or about a picture is shown while it is written, like any other.
-- ILMU gives its reasoning model a web search of its own: RM0.04 each, no report in the usage, no source, no regard for Web Search being
-  off, and no documented switch. Each request therefore tells the model not to use it. That is an instruction, not a guarantee. An
-  input far larger than what was sent is booked as one such search; the ILMU console shows the real number.
+- ILMU gives its reasoning model a web search of its own, without a switch. By the owner's decision the model may use it in Chat, with or
+  without pictures. It costs RM0.04 each time and the query goes to a search company, so the model is told to search for the public subject only and
+  to name the sites it used. ILMU reports neither the search nor its sources: the source list under an answer comes from Aksara's own Web
+  Search alone. Steps that must stay with the text they were given (combining research, selected text, the Cortex composer's question) are
+  told not to search; that is an instruction, not a guarantee.
+- Each request to that model holds room for one search. An input far larger than what was sent is booked as one; several searches in one answer,
+  or one beside a picture, are not recognised. The ILMU console shows the real number. The usage of 2026-12-27 (21 requests to this model) holds no search.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
   when it is lower than the shared limit; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
   blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.
