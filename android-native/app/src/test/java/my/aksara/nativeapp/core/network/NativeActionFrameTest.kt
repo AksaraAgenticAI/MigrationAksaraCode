@@ -139,6 +139,11 @@ class NativeActionFrameTest {
         assertNotNull(parse("""{"action":"today.crypto","prompt":"BTC,ETH"}"""))
         assertNull(parse("""{"action":"linux.probe","prompt":"bash"}"""))
         assertNull(parse("""{"action":"linux.inventory","prompt":"gcc; rm -rf /"}"""))
-        assertNull(parse("""{"action":"system.monitor","prompt":"anything"}"""))
+        // Words, or "now", cannot change what these do.
+        assertEquals("",parse("""{"action":"system.monitor","prompt":"battery","when":"current"}""")!!.prompt)
+        assertNotNull(parse("""{"action":"today.crypto","prompt":"BTC","when":"current"}"""))
+        assertNull(parse("""{"action":"today.crypto","prompt":"BTC","when":"tomorrow"}"""))
+        assertNull(parse("""{"action":"system.monitor","prompt":"","mode":"pdf"}"""))
+        assertNull(parse("""{"action":"memory.manage","prompt":"x","op":"delete","target":"kucing"}"""))
     }
 }

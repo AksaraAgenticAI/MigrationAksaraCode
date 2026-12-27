@@ -58,7 +58,9 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
   if(data==="[DONE]"){marked=true;return false;}
   if(!data)return true;
   let parsed;try{parsed=JSON.parse(data);}catch(_){throw Object.assign(new Error(say("The AI stream is not valid.","Aliran AI tidak sah.")),{reason:"malformed_stream",conclusive:true});}
-  if(parsed.error)throw Object.assign(new Error("Aliran AI terhenti."),{status:Number(parsed.error.code)||502,reason:"provider_error",conclusive:true});
+  // ILMU names the failure in [code] and gives the status it would have answered with in [ilmu_status].
+  if(parsed.error)throw Object.assign(new Error("Aliran AI terhenti."),{status:Number(parsed.error.ilmu_status)||Number(parsed.error.code)||502,reason:"provider_error",
+   errorType:String(parsed.error.code||"").replace(/[^a-z0-9_-]/gi,"").slice(0,45),conclusive:true});
   try{return consume(parsed)!==false;}
   catch(error){if(error?.name!=="AbortError")error.conclusive=true;throw error;}
  };

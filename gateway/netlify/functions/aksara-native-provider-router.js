@@ -362,7 +362,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       // No upstream reset promise: back off instead of hammering provider.
     }
     if(provider.id===Ilmu.ID)Ilmu.refusal(e,res);
-    if(res.status===503||res.status===408)e.retryAfterSeconds=retrySeconds(res,15);
+    if(res.status===503||res.status===408){e.retryAfterSeconds=retrySeconds(res,15);e.retryStated=!!res.headers?.get?.("retry-after");}
     if(e.status===429){
       e.quotaKind=quotaKind(message);
       e.retryAfterSeconds=retrySeconds(res,e.quotaKind==="daily"?3600:30);
@@ -526,7 +526,11 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(!Ilmu.stopped())console.warn("[ilmu] no answer",{effort:reasoningLevel,status:Number(err.status||0),reason:err.reason||err.name,errorType:err.errorType||err.cause?.code||"",stream:!!onDelta,elapsedMs:Date.now()-attemptStarted});
     // No answer at all: a server error, a broken connection, an empty reply, or a long wait. A short time limit proves nothing.
     const code=Number(err.status||0);
-    if(holds.length&&!emitted&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
+    // ILMU says it charges nothing when no output came before its own deadline.
+    if(holds.length&&err.errorType==="ttft_timeout")holds.at(-1).charged=false;
+    // When ILMU says how long it is busy, that is how long it rests; nothing has to be guessed.
+    if(holds.length&&err.retryStated)holds.at(-1).rest=Math.min(300,err.retryAfterSeconds);
+    else if(holds.length&&!emitted&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
    }
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that

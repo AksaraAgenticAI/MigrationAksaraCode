@@ -32,7 +32,7 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
         fun parse(json:JSONObject?):NativeActionDirective?{
             if(json==null)return null
             val action=json.optString("action")
-            val prompt=(json.opt("prompt") as? String)?.trim()?:return null
+            val prompt=NativeActionSchema.promptOf(action,(json.opt("prompt") as? String)?.trim()?:return null)
             val args=NativeActionSchema.args(action,json)?:return null
             if(!NativeActionSchema.validPrompt(action,prompt))return null
             return NativeActionDirective(action,prompt,json.optString("provider").take(64),json.optString("model").take(100),args)

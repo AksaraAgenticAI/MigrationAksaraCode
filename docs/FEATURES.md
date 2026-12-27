@@ -11,7 +11,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 - **Web Search** for questions that need current information, and **Deep Research**, which studies a topic from three angles and writes a report with its sources.
 - **Thinking modes**: Quick Thinking, Autonomous and Deep Reasoning change the effort, not the personality.
 - **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI.
-- **ILMU AI**: the paid main provider from Malaysia, on trial. It answers first without any setup, within daily and monthly spending limits shared by everyone; otherwise the free providers answer.
+- **ILMU AI**: the paid main provider by YTL Labs in Malaysia, on trial. It answers first without any setup, within daily and monthly spending limits shared by everyone; otherwise the free providers answer.
 - **Askesis**, a small language model of about 105 MB that you can download to chat without internet.
 - **Connectors** for GitHub, Netlify, Sentry and Notion. Actions that change data ask for approval.
 

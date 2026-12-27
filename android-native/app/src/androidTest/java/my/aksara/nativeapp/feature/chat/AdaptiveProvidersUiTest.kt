@@ -97,7 +97,7 @@ class AdaptiveProvidersUiTest {
         scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
             ComposerThinkingPopover(ChatState(loaded = true, memoryEnabled = true), {}, {}, {}) } }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
-        assertEquals(listOf("ILMU AI" to "Malaysia", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
+        assertEquals(listOf("ILMU AI" to "YTL Labs", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->

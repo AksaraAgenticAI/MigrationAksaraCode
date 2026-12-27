@@ -2310,6 +2310,11 @@ test("typed task, media and device proposals are validated as closed schemas",()
  assert.equal(I.parse(JSON.stringify({action:"today.crypto",prompt:"DOGE"}),q),null);
  assert.equal(I.parse(JSON.stringify({action:"linux.probe",prompt:"bash"}),q),null);
  assert.equal(I.parse(JSON.stringify({action:"system.monitor",prompt:"",mode:"pdf"}),q),null);
+ // ILMU answered "bateri telefon aku berapa" with the right action and a stray word, and it was refused.
+ assert.deepEqual(I.parse(JSON.stringify({action:"system.monitor",prompt:"battery",when:"current"}),q),{action:"system.monitor",prompt:""});
+ assert.deepEqual(I.parse(JSON.stringify({action:"today.crypto",prompt:"BTC",when:"current"}),q),{action:"today.crypto",prompt:"BTC"});
+ assert.equal(I.parse(JSON.stringify({action:"today.crypto",prompt:"BTC",when:"tomorrow"}),q),null);
+ assert.equal(I.parse(JSON.stringify({action:"linux.probe",prompt:"battery"}),q),null);
  // Function-calling arguments accept the same typed fields.
  assert.deepEqual(I.parseUnifiedCall("aksara_propose_native_action",{action:"live.weather",when:"tomorrow",prompt:""},q),{action:"live.weather",prompt:"",when:"tomorrow"});
  assert.equal(I.parseUnifiedCall("aksara_propose_native_action",{action:"live.weather",when:"tomorrow",prompt:"",shell:"ls"},q),null);

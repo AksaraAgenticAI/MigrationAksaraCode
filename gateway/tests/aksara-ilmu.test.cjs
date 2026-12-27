@@ -143,6 +143,33 @@ test("a refusal before the answer falls back once; an interrupted answer is neve
  });
 });
 
+test("what ILMU says in the middle of a stream is taken at its word",async()=>{
+ const question={...chatting,question:"Terangkan lubang hitam"};
+ const ask=async(error,check)=>using({fetch:async(url,options)=>{
+  const {model,stream}=JSON.parse(options.body);
+  if(url===API)return sse([{error}]);
+  return stream?sse([chunk(model,{content:"Jawapan percuma."},"stop")]):reply(model,"Jawapan percuma.");
+ }},async store=>{
+  const out=await post(body(question,{equalProviderPool:true,contextFallback:true}),{onDelta(){},streamDeadline:Date.now()+45000});
+  assert.equal(out.provider,"groq",out.text);check(only(store));
+ });
+ // The question was too long: that says nothing about ILMU, so nobody else has to wait for it.
+ await ask({message:"too long",code:"invalid_request",ilmu_status:400},row=>{assert.equal(row.silent,undefined);assert.ok(row.spent>0);});
+ // No output before its own deadline: a failure, and by its own documentation free of charge.
+ await ask({message:"no output",code:"ttft_timeout",ilmu_status:504},row=>{assert.equal(row.silent,1);assert.equal(row.spent,0);});
+ await ask({message:"unavailable",code:"service_unavailable",ilmu_status:503},row=>{assert.equal(row.silent,1);assert.ok(row.spent>0);});
+});
+
+test("when ILMU says how long it is busy, everybody waits that long and not longer",async()=>{
+ await using({fetch:async(url,options)=>url===API?refused(503,"service_at_capacity",{"retry-after":"4"}):reply(JSON.parse(options.body).model)},async store=>{
+  const before=Date.now();assert.equal((await post(body())).provider,"groq");
+  const row=only(store);assert.equal(row.silent,undefined);assert.ok(row.rest-before>=4000&&row.rest-Date.now()<=4000);assert.equal(row.spent,0);
+ });
+ await using({fetch:async(url,options)=>url===API?refused(503,"service_unavailable",{"retry-after":"86400"}):reply(JSON.parse(options.body).model)},async store=>{
+  await post(body());assert.ok(only(store).rest-Date.now()<=300000);
+ });
+});
+
 test("spent credit rests ILMU without repeated requests, and it leads again by itself once the credit is back",async t=>{
  // One phone: the same credential revision each time, and the route memory the app keeps between requests.
  const phone=revision(900);

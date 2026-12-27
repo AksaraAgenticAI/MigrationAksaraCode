@@ -29,6 +29,9 @@ internal object NativeActionSchema {
     private val pageAddress=Regex("https://[^\\s<>\"]{4,1000}")
     private fun text(prompt:String,max:Int,required:Boolean)=(!required||prompt.isNotBlank())&&prompt.length<=max
 
+    /** A status that takes no words stays the same whatever a model adds, for example "battery" (mirrors the gateway). */
+    fun promptOf(action:String,prompt:String)=if(action in withoutWords)"" else prompt
+
     /** Argument grammar per typed action. Values are closed sets or bounded text; never a command line. */
     fun validPrompt(action:String,prompt:String):Boolean {
         if(action !in all||prompt.any{it.isISOControl()&&it!='\n'})return false
@@ -63,8 +66,10 @@ internal object NativeActionSchema {
     /** Typed arguments; unknown keys, wrong types or out-of-range values reject the whole proposal. */
     fun args(action:String,json:JSONObject):JSONObject?{
         val known=setOf("action","prompt","provider","model","uncertain")
-        // A field left empty says nothing, also one of another action.
-        val extra=json.keys().asSequence().filter{it !in known&&!json.isNull(it)&&json.opt(it)!=""}.toSet()
+        // A field left empty says nothing, also one of another action. Neither does "current" or "today" on
+        // something that only knows now (mirrors the gateway).
+        val extra=json.keys().asSequence().filter{it !in known&&!json.isNull(it)&&json.opt(it)!=""&&
+            !(it=="when"&&(action in withoutWords||action=="today.crypto")&&json.opt(it) in setOf("today","current"))}.toSet()
         val out=JSONObject()
         val allowed:Set<String> = when(action){
             "live.weather","live.prayer"->setOf("when","prayer")
@@ -137,7 +142,7 @@ internal object NativeActionSchema {
         "studio.history"->"studio.history (recent Studio images; prompt empty)"
         "explorer.list"->"explorer.list (workspace files; prompt empty)"
         "media.control"->"media.control (the song or video already open in Aksara's own Mochy or Stream player; prompt: now (what is playing), play, pause, next, previous, or a signed number of seconds to jump such as +30 or -10)"
-        "media.play"->"media.play (find and start music in Aksara's own Mochy player; prompt: only the song, artist, album or playlist the user named, without words such as play, at most 200 characters; use it only when the user asks to play something they name)"
+        "media.play"->"media.play (find and start music in Aksara's own Mochy player; prompt: only the song, artist, album or playlist the user named, without words such as play, at most 200 characters; use it only when the user asks to play something they name; in Malay \"pasang lagu\" and \"buka lagu\" mean play it, not install or download it)"
         else->"$a (prompt empty)"
     }}
 
@@ -145,7 +150,8 @@ internal object NativeActionSchema {
     fun functionName(action:String)="aksara_"+action.replace('.','_')
     fun actionForFunction(name:String,offered:Collection<String>)=offered.firstOrNull{functionName(it)==name}
     private val promptRequired=setOf("web.read","studio.generate","deep_research","media.generate","task.run","connector.use","media.control","media.play")
-    private val promptless=setOf("system.monitor","system.registry","studio.history","explorer.list","memory.manage")
+    private val withoutWords=setOf("system.monitor","system.registry","studio.history","explorer.list")
+    private val promptless=withoutWords+"memory.manage"
     private fun str(description:String)=JSONObject().put("type","string").put("description",description)
     private fun enum(values:Collection<String>,description:String)=str(description).put("enum",org.json.JSONArray(values.toList()))
     /** JSON schema of one action's arguments; the same grammar [validPrompt] and [args] enforce afterwards. */

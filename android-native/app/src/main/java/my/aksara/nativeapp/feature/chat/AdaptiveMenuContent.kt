@@ -30,7 +30,7 @@ internal object AdaptiveMenuRoutes {
     val groups=listOf(ILMU,FREE,DREAMING,THINKING)
     /** A row's name and the smaller grey words after it on the same line. Thinking Mode shows the chosen mode there. */
     fun identity(id:String):Pair<String,String> = when(id){
-        ILMU->"ILMU AI" to "Malaysia"
+        ILMU->"ILMU AI" to "YTL Labs"
         FREE->"Aksara" to "Free Fallback"
         DREAMING->"Askesis" to "Dreaming Memory"
         else->requireNotNull(title(id)) to ""
