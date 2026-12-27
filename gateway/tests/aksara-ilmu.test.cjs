@@ -376,3 +376,63 @@ test("a connection check costs nothing and tells nobody what was spent",async()=
  await using({env:{ILMU_API_KEY:undefined},fetch:async()=>Response.json({data:[]})},async()=>
   assert.deepEqual((await health()).ilmu,{state:"server_not_configured"}));
 });
+
+/** Netlify's own library against a stand-in of its storage, reached the way each kind of function reaches it. */
+async function edge(block){
+ const rows=new Map(),hosts=new Set();let tag=0;
+ const fetch=async(url,{method="GET",headers,body:value}={})=>{
+  const {host,pathname}=new URL(url),sent=new Headers(headers),row=rows.get(pathname);
+  if(!host.endsWith(".blobs.test"))return host==="api.ilmu.ai"?reply(Ilmu.FAST,"Jawapan ILMU"):reply("openai/gpt-oss-120b");
+  hosts.add(host);
+  if(method.toLowerCase()==="get")return row?new Response(row.value,{headers:{etag:row.etag}}):new Response(null,{status:404});
+  if(sent.get("if-none-match")&&row||sent.get("if-match")&&row?.etag!==sent.get("if-match"))return new Response(null,{status:412});
+  rows.set(pathname,{value,etag:'"'+(++tag)+'"'});return new Response(null,{headers:{etag:'"'+tag+'"'}});
+ };
+ const real=Ilmu.ledger.store;
+ await using({fetch},async()=>{Ilmu.ledger.store=real;await block({rows,hosts});});
+}
+const encoded=value=>Buffer.from(JSON.stringify(value)).toString("base64");
+test("the ledger works through Netlify's library in a Lambda-style function and in a streaming one",async()=>{
+ const headers={"x-nf-site-id":"site","x-nf-deploy-id":"deploy","x-nf-client-connection-ip":"10.8.0.1"};
+ await edge(async({rows,hosts})=>{
+  const out=await post(body(),{headers,blobs:encoded({url:"https://cached.blobs.test",url_uncached:"https://uncached.blobs.test",token:"t"})});
+  assert.equal(out.provider,"ilmu");assert.deepEqual([...hosts],["uncached.blobs.test"]);
+  assert.ok(JSON.parse([...rows.values()][0].value).spent>0);
+ });
+ const old=process.env.NETLIFY_BLOBS_CONTEXT;
+ process.env.NETLIFY_BLOBS_CONTEXT=encoded({edgeURL:"https://cached.blobs.test",uncachedEdgeURL:"https://uncached.blobs.test",token:"t",siteID:"site",deployID:"deploy"});
+ try{await edge(async()=>assert.equal((await post(body(),{headers})).provider,"ilmu"));}
+ finally{if(old===undefined)delete process.env.NETLIFY_BLOBS_CONTEXT;else process.env.NETLIFY_BLOBS_CONTEXT=old;}
+});
+
+test("a storage that never answers does not hold the question back, and a hold it writes later is released",async()=>{
+ const asked=[];
+ await using({fetch:async(url,options)=>{asked.push(url);return reply(JSON.parse(options.body).model);}},async store=>{
+  let open;const gate=new Promise(resolve=>{open=resolve;});
+  Ilmu.ledger.store=()=>({...store,getWithMetadata:store.getWithMetadata,setJSON:async(...a)=>{await gate;return store.setJSON(...a);}});
+  const started=Date.now();
+  assert.equal((await post(body())).provider,"groq");
+  assert.ok(Date.now()-started<4000);assert.deepEqual(asked,[GROQ]);
+  open();await new Promise(resolve=>setTimeout(resolve,50));
+  assert.deepEqual(only(store).held,{});assert.equal(only(store).spent,0,"nothing was sent, so nothing is spent");
+ });
+});
+
+test("a connector task, which stays with one provider, is never given to ILMU when it would refuse this caller",async()=>{
+ const as=(ip,run)=>Credentials.run({headers:{"x-nf-client-connection-ip":ip},body:"{}"},run);
+ const chosen=ip=>as(ip,()=>Router.mcpRoute(null,undefined,null)).then(route=>route?.provider);
+ const spend=(ip,rm)=>as(ip,async()=>{const hold=await Ilmu.reserve({model:Ilmu.FAST,messages:[],max_tokens:10});hold.usage={prompt_tokens:rm*5e6,completion_tokens:0};await Ilmu.settle(hold);});
+ const quiet={fetch:async()=>assert.fail("choosing a route asks no provider")};
+ await using({...quiet,env:{ILMU_DAILY_LIMIT_MYR:"9",ILMU_DAILY_LIMIT_PER_IP_MYR:"1"}},async()=>{
+  assert.equal(await chosen("10.7.0.1"),"ilmu");await spend("10.7.0.1",1);
+  assert.notEqual(await chosen("10.7.0.1"),"ilmu");assert.equal(await chosen("10.7.0.2"),"ilmu","other callers keep it");
+ });
+ await using({...quiet,env:{ILMU_DAILY_LIMIT_MYR:"1"}},async()=>{await spend("10.7.0.1",1);assert.notEqual(await chosen("10.7.0.2"),"ilmu");});
+ await using(quiet,async()=>{Ilmu.ledger.store=()=>{throw Error("offline");};assert.notEqual(await chosen("10.7.0.1"),"ilmu");});
+ // An empty balance found by one question is known to every instance of the gateway, and ends by itself.
+ await using({fetch:async url=>url===API?refused(402,"billing.no_allocation"):reply("openai/gpt-oss-120b")},async store=>{
+  assert.equal((await post(body())).provider,"groq");
+  assert.ok(only(store).rest>Date.now()+800000);assert.equal(only(store).spent,0);
+  assert.equal(await Ilmu.available(),false);assert.equal(await Ilmu.available(only(store).rest+1),true);
+ });
+});

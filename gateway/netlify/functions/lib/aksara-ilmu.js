@@ -75,9 +75,14 @@ const IP_LIMIT="ip_daily_limit";
 const refuse=(status,reason,retryAfterSeconds)=>Object.assign(Error("ILMU "+reason),{status,reason,retryAfterSeconds,preAdmissionHttp:true});
 const ledger={
  store(){
-  const {connectLambda,getStore}=require("@netlify/blobs"),event=Credentials.event();
-  if(event?.blobs)connectLambda(event);
-  return getStore({name:"aksara-ilmu-spend-v1",consistency:"strong"});
+  const {getStore}=require("@netlify/blobs"),event=Credentials.event(),options={name:"aksara-ilmu-spend-v1",consistency:"strong"};
+  // A Lambda-style function receives its storage access in the event. The library's connectLambda leaves out the uncached
+  // address, without which every strongly consistent read is refused.
+  if(event?.blobs){
+   const access=JSON.parse(Buffer.from(event.blobs,"base64").toString("utf8"));
+   Object.assign(options,{siteID:event.headers["x-nf-site-id"],token:access.token,edgeURL:access.url,uncachedEdgeURL:access.url_uncached});
+  }
+  return getStore(options);
  }
 };
 // Months follow Malaysia time, like the provider's own billing.
@@ -108,30 +113,64 @@ async function change(key,action){
  }
  throw refuse(503,"spending_ledger_busy",5);
 }
+/** The library retries a failing storage for many seconds. A question must not wait for that: Free Fallback can answer it. */
+const LEDGER_WAIT_MS=2500;
+async function within(work){
+ let timer;
+ try{return await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(refuse(503,"spending_ledger_unavailable",60)),LEDGER_WAIT_MS);})]);}
+ finally{clearTimeout(timer);}
+}
+/** Refuses when [amount] more would pass a limit. */
+function admit(row,amount,ip,now){
+ // A request whose end was never recorded may have been charged, so its hold counts as spent.
+ for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
+ const held=Object.values(row.held),today=row.day===day(now),micro=myr=>Math.round(myr*MICRO);
+ if(held.length>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
+ const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
+ if(row.spent+more>micro(limitMyr()))throw refuse(402,"monthly_limit",3600);
+ if((today?row.today:0)+more>micro(dailyMyr()))throw refuse(402,"daily_limit",Math.min(3600,untilTomorrow(now)));
+ const own=held.reduce((sum,value)=>sum+(value.ip===ip?value.amount:0),0)+amount;
+ if((today?row.ips[ip]||0:0)+own>micro(perIpMyr()))throw refuse(402,IP_LIMIT,Math.min(3600,untilTomorrow(now)));
+}
 /** Holds the reservation of one request. Without a working ledger nothing is spent. */
 async function reserve(body,now=Date.now()){
- const id=randomUUID(),amount=reservation(body),ip=network(now),perIp=Math.round(perIpMyr()*MICRO),key=month(now),limit=Math.round(limitMyr()*MICRO),daily=Math.round(dailyMyr()*MICRO);
- try{
-  await change(key,row=>{
-   // A request whose end was never recorded may have been charged, so its hold counts as spent.
-   for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
-   const held=Object.values(row.held);
-   if(held.length>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
-   const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
-   if(row.spent+more>limit)throw refuse(402,"monthly_limit",3600);
-   if((row.day===day(now)?row.today:0)+more>daily)throw refuse(402,"daily_limit",Math.min(3600,untilTomorrow(now)));
-   const own=held.reduce((sum,value)=>sum+(value.ip===ip?value.amount:0),0)+amount;
-   if((row.day===day(now)?row.ips[ip]||0:0)+own>perIp)throw refuse(402,IP_LIMIT,Math.min(3600,untilTomorrow(now)));
-   row.held[id]={amount,ip,until:now+MAX_LEASE_MS};
-  });
- }catch(error){throw error.preAdmissionHttp?error:refuse(503,"spending_ledger_unavailable",60);}
- return {id,key,ip,amount,model:body.model,usage:null,charged:true};
+ const id=randomUUID(),amount=reservation(body),ip=network(now),key=month(now);
+ const hold={id,key,ip,amount,model:body.model,usage:null,charged:true};
+ let late=false;
+ const work=(async()=>change(key,row=>{
+  if(late)throw refuse(503,"spending_ledger_unavailable",60);
+  admit(row,amount,ip,now);
+  row.held[id]={amount,ip,until:now+MAX_LEASE_MS};
+ }))();
+ try{await within(work);}
+ catch(error){
+  late=true;
+  // A hold that is written after all belongs to a request that was never sent.
+  void work.then(()=>settle({...hold,charged:false})).catch(()=>{});
+  throw error.preAdmissionHttp?error:refuse(503,"spending_ledger_unavailable",60);
+ }
+ return hold;
 }
+/** Whether ILMU can take a task that must stay with one provider, for this caller and for any instance of the gateway. */
+async function available(now=Date.now()){
+ try{
+  const row=(await within((async()=>ledger.store().getWithMetadata(month(now),{type:"json",consistency:"strong"}))()))?.data||{spent:0,held:{}};
+  if((row.rest||0)>now)return false;
+  admit(row,TASK,network(now),now);return true;
+ }catch(_){return false;}
+}
+/** Room that one step of a connector task needs, in millionths of a ringgit. */
+const TASK=30000;
 /** Replaces the hold with the reported cost. A refused request costs nothing; an unknown one keeps its reservation. */
 async function settle(hold,now=Date.now()){
  const amount=hold.charged?cost(hold.model,hold.usage)??hold.amount:0;
  // An unrecorded end is safe: the hold itself counts once it expires.
- await change(hold.key,row=>{if(!row.held[hold.id])return;delete row.held[hold.id];spend(row,amount,now,hold.ip);}).catch(()=>{});
+ // [rest] is how long ILMU itself said, or implied, that it will refuse everybody.
+ await within((async()=>change(hold.key,row=>{
+  if(hold.rest)row.rest=now+hold.rest*1000;
+  if(!row.held[hold.id])return;
+  delete row.held[hold.id];spend(row,amount,now,hold.ip);
+ }))()).catch(()=>{});
 }
 /** Checks the key against the model list, which runs no model and costs nothing. */
 async function probe({signal,fetchFn=fetch}={}){
@@ -142,4 +181,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,available,probe};

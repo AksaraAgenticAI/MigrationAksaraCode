@@ -89,7 +89,7 @@ internal class PublicInferenceEngine(
     private val ratings:(String,String)->Pair<Int,Int> = {_,_->0 to 0},
     private val clock:()->Long={System.currentTimeMillis()},
     internal val gatewayRoutes:GatewayRouteMemory?=null,
-    /** Whether the owner connected the paid main provider, which only the gateway can ask. Reads encrypted storage. */
+    /** Whether the paid main provider, which only the gateway can ask, can answer now. */
     private val mainProvider:()->Boolean={gatewayRoutes?.mainAvailable()==true}
 ){
     /** What one request needs from a model, derived from its structure and never from its wording. */

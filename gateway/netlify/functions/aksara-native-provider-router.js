@@ -541,6 +541,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(!modelScoped)failedProviders.add(provider.id);
     const standardWait=quotaExhausted?FREE_QUOTA_RECHECK_MS:(err.retryAfterSeconds?err.retryAfterSeconds*1000:errorToCooldown(status));
     const wait=standardWait;
+    // An empty balance or a rejected key concerns every caller; Aksara's own limits are already in the ledger.
+    if(holds.at(-1)?.charged===false&&[401,402].includes(status))holds.at(-1).rest=Math.ceil(wait/1000);
    if(!synthetic){
     if(observeRuntime&&!modelScoped&&!formatOnly&&err.reason!==Ilmu.IP_LIMIT)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
@@ -637,6 +639,8 @@ async function mcpRoute(ai,signal,geminiModel,vision=false){
   if(id==="gemini"){Runtime.asked(id);return {provider:id,model:p.model};}
   if(signal?.aborted||Date.now()<cooldownUntil(p.id))continue;
   if(vision&&!Potential.imageProvider(p.id))continue;
+  // This task stays with the provider chosen here, so one that would refuse the caller must not be chosen.
+  if(p.id===Ilmu.ID&&!await Ilmu.available())continue;
   const model=p.id==="openrouter"?(await freeCatalog()).models.find(row=>freeToolModel(row)&&(!vision||row.modalities.includes("image")))?.id:
    vision&&p.id==="groq"?"qwen/qwen3.8-27b":
    vision&&p.id==="nararouter"?Mesh.NARA_MODELS.find(id=>Registry.naraEligible(id,true,false)&&Registry.naraEligible(id,false,true)):

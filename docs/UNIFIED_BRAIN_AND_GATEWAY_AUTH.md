@@ -93,7 +93,10 @@ any other setup.
 - The ledger is a compare-and-swap record in Netlify Blobs per Malaysian calendar month. A reservation is made before a request
   and replaced by the cost computed from the reported usage, even when that is higher. Text and output are reserved at an upper
   bound; pictures and PDFs at an estimate, so the last request before the limit can pass it. Nothing is sent after that. A request
-  cut off without a usage report counts at its reservation. If the ledger cannot be read, nothing is sent.
+  cut off without a usage report counts at its reservation. If the ledger cannot be read within 2.5 seconds, nothing is sent and Free
+  Fallback answers.
+- A connector task stays with one provider from beginning to end. ILMU is chosen for it only if the ledger shows room for this caller and
+  ILMU has not reported an empty balance or a rejected key.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
   when it is lower than the shared limit; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
   blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.
