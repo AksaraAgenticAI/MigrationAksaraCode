@@ -243,7 +243,9 @@ object ContextPolicy {
             else line to (exact*20+related*4+(if(semantic>=0)12-semantic*3 else 0)+(record?.let{(it.positive-it.negative).coerceIn(-4,4)-(if(it.updatedAt>0&&System.currentTimeMillis()-it.updatedAt>90L*86400000L)2 else 0)}?:0))
         }.sortedByDescending{it.second}.distinctBy{it.first.substringBefore(" => ").trim().lowercase(Locale.ROOT)}.map{it.first}
         val profileRecall=AksaraMemoryProfile.isProfileRecall(question)
-        val localFactHints=semanticFactTopics.map(NativeMemoryIntegrity::topicKey).toSet()
+        // Best match first. When memory has more than fits, equally scored facts go by this order.
+        val localFactHints=HashMap<String,Int>().apply{semanticFactTopics.forEach{putIfAbsent(NativeMemoryIntegrity.topicKey(it),size)}}
+        fun fit(line:String)=NativeMemoryIntegrity.revisionTopic(line)?.let{localFactHints[NativeMemoryIntegrity.topicKey(it)]}?:Int.MAX_VALUE
         // Someone the owner knows is sent only with a question about that person, whatever else it shares with it.
         val facts=lines.filter{it.startsWith(factMarker)&&MemoryPeople.of(it)?.let{person->MemoryPeople.isAbout(person,question)}!=false}
             .mapIndexed{index,line->
@@ -254,13 +256,13 @@ object ContextPolicy {
                 val semantic=if(NativeMemoryIntegrity.topicKey(key) in localFactHints)3 else 0
                 Triple(index,line,topic.count{it in target}*4+value.count{it in target}+semantic+(if(MemoryPeople.of(line)!=null)8 else 0))
             }.filter{profileRecall||it.third>0}
-            .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
+            .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenBy{fit(it.second)}.thenByDescending{it.first})
             .map{it.second}
         val preferenceRecall=preferenceWords.containsMatchIn(question)
         val preferences=lines.filter{it.startsWith("[Pilihan pengguna] ")}
             .mapIndexed{index,line->Triple(index,line,conceptTokens(line).count{it in target}+
                 if(NativeMemoryIntegrity.revisionTopic(line)?.let(NativeMemoryIntegrity::topicKey) in localFactHints)3 else 0)}
-            .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenByDescending{it.first})
+            .sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenBy{fit(it.second)}.thenByDescending{it.first})
             .filter{profileRecall||preferenceRecall||it.third>0||
                 it.second.substringBefore(" => ").removePrefix("[Pilihan pengguna] ").lowercase(Locale.ROOT) in setOf("bahasa","gaya jawapan","gaya","panjang","tahap teknikal","format")}.map{it.second}
         // Archived assistant snippets are evidence, not a free-form owner note.

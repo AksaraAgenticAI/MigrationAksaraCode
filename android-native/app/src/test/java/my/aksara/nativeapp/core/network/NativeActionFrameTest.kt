@@ -107,6 +107,11 @@ class NativeActionFrameTest {
     }
     @Test fun instructionNamesOnlyOfferedActionsAndTheNonce(){
         val text=frame("live.weather","media.generate").instruction()
+        // The token changes every turn; everything before it can be reused.
+        val again=NativeActionFrame(listOf("live.weather","media.generate")).instruction()
+        val shared=text.indexOf("[[AKSARA_ACTION_")
+        assertEquals(text.substring(0,shared),again.substring(0,shared))
+        assertTrue(text.substring(0,shared).contains(NativeActionSchema.LIVE_GROUNDING))
         assertTrue(text.contains(marker))
         assertTrue(text.contains("live.weather"))
         assertTrue(text.contains("media.generate"))

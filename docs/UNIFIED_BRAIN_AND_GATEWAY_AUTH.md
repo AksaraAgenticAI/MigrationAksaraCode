@@ -13,9 +13,13 @@
   clock last. Providers with prefix caching, ILMU among them, reuse only the identical beginning. Do not put text that depends on
   the question before the fixed part.
 - The user's own words close the turn under `[Mesej pengguna]`. Memory, summary, documents and results come before them as labelled
-  reference. A message without reference material travels alone.
-- E5 scores of short texts all lie between about 0.77 and 0.85, so a fixed level admits everything. Saved facts and sections are
-  selected by how far they lead the median of the others for the same question (`UnifiedContextEngine.standingOut`).
+  reference. A message without reference material travels alone. Reference and message share one user turn, because not every
+  provider accepts two in a row: the boundary is text, not a separate role. Labels inside saved or attached text are defused, and
+  typed actions on memory accept only words of the message itself.
+- E5 scores of short texts all lie between about 0.77 and 0.85. Product sections are selected by how far they lead the median section
+  (`UnifiedContextEngine.leadingSections`). Saved facts are only ordered by score, and the room for memory decides: every level that
+  left out half of them also lost needed ones. A fact is not recited because the prompt says so, not because it was withheld.
+- A per-turn control token closes the action instructions, so the text before it repeats.
 - Selection (`AksaraBrain.select`) fuses the local E5 ranking with a lexical BM25 ranking. Either is sufficient, so a cold E5
   engine never removes knowledge. The gateway runs the same BM25 ranking when Android supplies no usable ids. An explicit empty
   list is honoured; a list containing only unknown ids counts as no selection.

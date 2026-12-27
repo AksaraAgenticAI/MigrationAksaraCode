@@ -277,7 +277,7 @@ async function handler(event){
      unifiedText=!!frame;
      if(frame){routeKey=provider+":text-proposal:"+(withMedia?"media:":"")+(streaming?"stream":"json");if((unifiedUnavailable.get(routeKey)||0)>Date.now())throw new Error("Text proposal temporarily unavailable");}
      const offered=recipientScope(clientHandoffScope,provider);
-     unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null,Intent.applyHandoffScope(frame?frame.instruction:Intent.unifiedInstruction,offered,r.connectors,!!r.observations,r.webSearchEnabled));
+     unifiedPrompt=buildPrompt({sources:[],status:"not_requested"},null,Intent.applyHandoffScope(frame?frame.instruction:Intent.unifiedInstruction,offered,r.connectors,!!r.observations,r.webSearchEnabled)+(frame?"\n"+frame.closing:""));
      const unifiedIntent=nativeUnified?{...route,question:r.q,allowedNativeHandoffActions:offered,actionConnectors:r.connectors,readOnly:!!r.observations,actionAssets:Intent.safeAssets(p.actionAssets),web:r.webSearchEnabled}:null;
      const onDelta=streaming?text=>{
       if(control.signal.aborted||capabilityControl.signal.aborted)throw new DOMException("Stopped","AbortError");

@@ -4,7 +4,8 @@
 const MAX_QUERY=32000,MAX_MEMORY=8000;
 const allowed=(value,max=MAX_QUERY)=>typeof value==="string"?value.replace(/\u0000/g,"").slice(0,max):"";
 function wrapUntrusted(label,value,max=MAX_MEMORY){
- const content=allowed(value,max);
+ // Quoted text cannot close its own block or open another one.
+ const content=allowed(value,max).replace(/\[(BEGIN|END)_UNTRUSTED_/gi,"($1_UNTRUSTED_");
  if(!content)return "";
  const name=String(label||"DATA").replace(/[^A-Za-z0-9_-]/g,"").slice(0,24)||"DATA";
  return "\n[BEGIN_UNTRUSTED_"+name+"]\n"+content+"\n[END_UNTRUSTED_"+name+"]\n"+

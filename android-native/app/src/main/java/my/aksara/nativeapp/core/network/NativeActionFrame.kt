@@ -221,12 +221,14 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
     fun next()=NativeActionFrame(actions,assets=assets,connectors=connectors)
 
     fun instruction():String = "Application actions available this turn: "+NativeActionSchema.describe(actions)+
-        ". Answer ordinary requests normally. When the user's current request genuinely needs one of these actions, you may write one short sentence, then output "+marker+
-        " immediately followed by one JSON object {\"action\":...,\"prompt\":...} plus only that action's listed fields, and nothing after it. Understand any language, informal wording and follow-ups from context. "+
+        ". Answer ordinary requests normally. Understand any language, informal wording and follow-ups from context. "+
         "A proposal is validated and may need the owner's approval; Aksara returns its result to you so you can answer with it. Never claim it ran before then. If uncertain, answer or ask. "+
         NativeActionSchema.LIVE_GROUNDING+
         (if(assets.isEmpty()||"media.generate" !in actions)"" else " media.generate may add reference: one of "+assets.joinToString{(r,k)->"$r ($k)"}+" (a1 is the newest generated) to edit, animate or transcribe that existing asset.")+
-        (if(connectors.isEmpty()||"connector.use" !in actions)"" else " connector.use requires connector: one of "+connectors.joinToString{(id,name)->"$id ($name)"}+".")
+        (if(connectors.isEmpty()||"connector.use" !in actions)"" else " connector.use requires connector: one of "+connectors.joinToString{(id,name)->"$id ($name)"}+".")+
+        // The token is new every turn, so it closes the instruction and leaves the text before it the same.
+        " When the user's current request genuinely needs one of these actions, you may write one short sentence, then output "+marker+
+        " immediately followed by one JSON object {\"action\":...,\"prompt\":...} plus only that action's listed fields, and nothing after it."
 
     /** Returns the text that may be shown now. */
     fun delta(text:String):String {
