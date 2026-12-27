@@ -128,6 +128,38 @@ class PublicInferenceEngineTest {
         // Without it the measured choice is unchanged.
         ownerProvider=false;slowGateway();assertEquals("kilo",run().provider)
     }
+    /** The app side of a spent balance: the phone keeps the gateway's wait, returns it with the next question and lets it end by itself. */
+    @Test fun aSpentMainProviderRestsAndLeadsAgainWithoutAnyAction()=runBlocking{
+        ownerProvider=true;prove("kilo")
+        val waits=CopyOnWriteArrayList<Long>()
+        val client=OkHttpClient.Builder().addInterceptor{chain->
+            val sent=JSONObject(okio.Buffer().also{chain.request().body!!.writeTo(it)}.readUtf8()).getJSONArray("adaptiveRouteMemory")
+            val wait=(0 until sent.length()).map(sent::getJSONObject).firstOrNull{it.getString("provider")=="ilmu"}?.optLong("wait")?:0
+            waits+=wait
+            // The first question meets the empty balance; afterwards the gateway goes by the wait it is told.
+            val resting=waits.size==1||wait>0
+            val row=JSONObject().put("provider","ilmu").put("ok",0).put("fail",1).put("ms",0).put("firstMs",0).put("age",0)
+            if(resting)row.put("wait",if(waits.size==1)900_000 else wait)
+            val body=JSONObject().put("nativeProtocol",1).put("reply","Baik.").put("provider",if(resting)"groq" else "ilmu").put("model","m")
+                .put("routing",JSONObject().put("memory",JSONArray().put(row)))
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                .body(okhttp3.ResponseBody.create(null,body.toString())).build()
+        }.build()
+        val api=ChatApi(BackendRoutes.configuredOrigin,client).withPublicInference(engine)
+        suspend fun ask():String{val seen=mutableListOf<ChatEvent>();withTimeout(15_000){api.chat(payload()).collect{seen+=it}};return seen.filterIsInstance<ChatEvent.Done>().single().provider}
+        assertEquals("groq",ask());clock+=60_000
+        assertEquals("groq",ask());clock+=840_000
+        assertEquals("ilmu",ask())
+        assertEquals(listOf(0L,840_000L,0L),waits.toList())
+        assertTrue("the gateway answered every question",calls.isEmpty())
+    }
+    @Test fun stoppingTheMainProviderAsksNobodyElse()=runBlocking{
+        ownerProvider=true;prove("kilo")
+        val started=kotlinx.coroutines.CompletableDeferred<Unit>()
+        val job=launch(Dispatchers.IO){engine.chat(payload()){flow{started.complete(Unit);kotlinx.coroutines.awaitCancellation()}}.collect{}}
+        withTimeout(5_000){started.await();job.cancelAndJoin()}
+        assertTrue(calls.isEmpty())
+    }
     @Test fun unprovenEndpointNeverLeadsButCanRescue(){
         assertEquals("groq",run().provider)
         assertEquals(0,calls.size)

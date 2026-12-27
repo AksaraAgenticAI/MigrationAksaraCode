@@ -80,6 +80,13 @@ or address list: one shared owner token, on as many of the owner's devices as th
 - `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. With a valid token ILMU is first in the route
   order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back once per route. After
   visible output or an uncertain tool action nothing is repeated.
+- ILMU is the main provider, not a dependency. After a refusal it rests, and questions go straight to Free Fallback without asking
+  it again: 15 minutes for an empty balance or a used-up quota, an hour for Aksara's own monthly limit, a minute (or the time ILMU
+  names) for a rate limit, five minutes for a rejected key, about 20 seconds for an outage. Afterwards the next question tries it first again; nobody has to do anything.
+  The phone keeps the remaining wait and returns it, so a restarted gateway respects it too. Verified with fixtures only
+  (`gateway/tests/aksara-ilmu.test.cjs`, `PublicInferenceEngineTest`), not against the live service.
+- Chat, selected text and the Cortex composer's question use this route. The OpenCode agent inside Cortex keeps its own
+  provider and key, and does not use ILMU.
 - The ledger is a compare-and-swap record in Netlify Blobs per Malaysian calendar month. The worst-case cost is reserved before
   a request and replaced by the reported usage afterwards. A request cut off without a usage report counts as spent. If the
   ledger cannot be read, nothing is sent. The amounts are an estimate from the published prices; the ILMU console is the bill.

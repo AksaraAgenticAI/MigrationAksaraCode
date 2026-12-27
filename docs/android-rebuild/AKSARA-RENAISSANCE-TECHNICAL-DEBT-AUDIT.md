@@ -3,7 +3,7 @@
 Baseline: `main` at `be032dd46149b6f9db11ed2eb6b95b1026da86a5` (merge of PR #272), audited 2026-12-22.
 Mode: read-only. Nothing listed here was changed by the audit; every action is a proposal for a later, separately approved PR.
 
-> **Since then (2026-12-24).** The first five findings are closed: releases are signed with one certificate and update in place, the minified release builds in every pull request, pull requests compile the application with Cortex, the Kali/PRoot runtime is gone, `ChatViewModel.send` is split into small parts, and Camera Vision is removed. The rest of this report is a record of 22 December and is not updated.
+> **Since then (2026-12-24).** The first five findings are closed: releases are signed with one certificate and update in place, the minified release builds in every pull request, pull requests compile the application with Cortex, the Kali/PRoot runtime is gone, `ChatViewModel.send` is split into small parts, and Camera Vision is removed. The rest of this report is a record of 22 December and is not updated. On 27 December the ChatGPT Codex route and the Alibaba entry named below were removed as well, and ILMU AI (Malaysia) became the main provider.
 
 ## How to read this report
 

@@ -148,6 +148,42 @@ test("a refusal before the answer falls back once; an interrupted answer is neve
  });
 });
 
+test("spent credit rests ILMU without repeated requests, and it leads again by itself once the credit is back",async t=>{
+ // One phone: the same credential revision each time, and the route memory the app keeps between requests.
+ const phone=revision(900);
+ for(const [response,rest,label] of [[()=>refused(402,"billing.no_allocation"),15*60000,"no credit"],[()=>refused(429,"billing.token_quota_exhausted"),15*60000,"used-up quota"],
+  [()=>refused(429,"rate_limit.exceeded",{"retry-after":"60"}),60000,"rate limit"],[()=>refused(503,"upstream.unavailable"),15000,"outage"]]){
+  t.mock.timers.enable({apis:["Date"],now:Date.now()+3600000});
+  let working=false,urls=[],memory=[],kept=0;
+  await using({fetch:async(url,options)=>{urls.push(url);return url===API&&!working?response():reply(JSON.parse(options.body).model);}},async()=>{
+   const ask=async()=>{
+    // The app sends how long ago each number was observed and what is left of a wait, as GatewayRouteMemory does.
+    const since=Date.now()-kept,aged=memory.map(({wait,...row})=>({...row,...(row.age>=0?{age:row.age+since}:{}),...(row.askedAge>=0?{askedAge:row.askedAge+since}:{}),...(wait>since?{wait:wait-since}:{})}));
+    urls=[];const json=JSON.parse(body({adaptiveRouteMemory:aged}));json.adaptiveCredentials.ilmu.revision=phone;
+    const out=await post(JSON.stringify(json));assert.ok(out.routing.memory.length,label);memory=out.routing.memory;kept=Date.now();return out.provider;
+   };
+   assert.equal(await ask(),"groq",label);assert.deepEqual(urls,[API,GROQ],label);
+   for(let i=0;i<3;i++){t.mock.timers.tick(1000);assert.equal(await ask(),"groq",label);assert.deepEqual(urls,[GROQ],label+": not asked while it rests");}
+   working=true;t.mock.timers.tick(rest);
+   assert.equal(await ask(),"ilmu",label+": main again without any action");assert.deepEqual(urls,[API],label);
+  });
+  t.mock.timers.reset();
+ }
+});
+
+test("the single question that Cortex and selected text send falls back the same way, once",async()=>{
+ // The shape of OneQuestion.payload in the app: no history, no context sharing, no web, no stream.
+ const single=()=>body({nativeSynthesis:true,contextFallback:false,webSearchEnabled:false});
+ for(const [response,expected] of [[()=>reply(Ilmu.FAST),"ilmu"],[()=>refused(402,"billing.no_allocation"),"groq"],[()=>refused(429,"rate_limit.exceeded"),"groq"],
+  [()=>refused(503,"upstream.unavailable"),"groq"],[()=>{throw Error("connect refused");},"groq"]]){
+  const urls=[];
+  await using({fetch:async(url,options)=>{urls.push(url);return url===API?response():reply(JSON.parse(options.body).model);}},async()=>{
+   const out=await post(single());assert.equal(out.provider,expected,out.text);
+   assert.deepEqual(urls,expected==="ilmu"?[API]:[API,GROQ]);
+  });
+ }
+});
+
 test("an exhausted balance and a rate limit are told apart",()=>{
  const read=(status,code)=>{const e=Object.assign(Error(),{status});return Ilmu.refusal(e,refused(status,code));};
  assert.equal(read(429,"billing.token_quota_exhausted").reason,"paid_quota_exhausted");
