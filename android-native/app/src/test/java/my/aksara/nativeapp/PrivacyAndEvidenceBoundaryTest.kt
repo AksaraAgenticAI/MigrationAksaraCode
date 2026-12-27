@@ -7,6 +7,18 @@ import org.junit.Test
 
 class PrivacyAndEvidenceBoundaryTest {
     /** The gateway runs the same cases in gateway/tests/aksara-native-gateway.test.cjs. */
+    @Test fun linksOfASearchAboutSomethingElseAreNotPutUnderTheAnswer() {
+        val answer="Zarathustra (Zoroaster) ialah pengasas kepercayaan purba dari Parsi."
+        fun shown(question:String,answer:String,vararg sources:Pair<String,String>)=EvidenceIntegrity.formatSources(sources.toList(),"search_excerpt",question,answer)
+        val stray=shown("zarahtrusta",answer,"Fixture Person - sound director" to "https://example.org/fixture-person","m4nj4r0" to "https://example.net/m4nj4r0")
+        assertFalse(stray.contains("https://"));assertTrue(stray.contains("something else"))
+        // One related source keeps them all, in whichever word or language it meets the answer.
+        for((title,url) in listOf("Zoroastrianism | Britannica" to "https://example.org/z","Artikel" to "https://example.org/wiki/Zoroaster","\u30be\u30ed\u30a2\u30b9\u30bf\u30fc\u6559" to "https://example.org/x"))
+            assertTrue(title,shown("zarahtrusta",answer,"m4nj4r0" to "https://example.net/m",title to url).contains(url))
+        assertTrue(shown("harga bitcoin","Sekitar 90000 sekarang.","Bitcoin price" to "https://example.org/b").contains("https://example.org/b"))
+        // A page the owner asked for is never judged by its words.
+        assertTrue(EvidenceIntegrity.formatSources(listOf("m4nj4r0" to "https://example.net/m"),"page_text","baca ini",answer).contains("https://example.net/m"))
+    }
     @Test fun valuesAreProtectedAndTheWordsOfATopicNeverAre(){
         val cases=org.json.JSONObject(java.io.File("../../tests/privacy-cases.json").readText())
         fun of(kind:String)=cases.getJSONArray(kind).let{a->(0 until a.length()).map{a.getString(it)}}
