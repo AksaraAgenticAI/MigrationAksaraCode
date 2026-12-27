@@ -353,7 +353,7 @@ internal object AutonomousWorkspace {
         require(e.size in 1..2_000_000)
         JSONObject(z.getInputStream(e).bufferedReader().use{it.readText()})
     }
-    fun partial(file:File):Boolean=runCatching{manifest(file).optString("state")=="partial"}.getOrDefault(false)
+    fun partial(file:File):Boolean=runCatching{manifest(file).let{it.optString("state")=="partial"||it.optInt("failedChecks")>0}}.getOrDefault(false)
     fun bundleSummary(file:File):String=runCatching{
         val j=manifest(file)
         val state=j.optString("state")
@@ -362,7 +362,7 @@ internal object AutonomousWorkspace {
         when{
             state=="partial"->appText("Partly finished project: ","Projek separa siap: ")+id
             state=="complete"->appText("Project: ","Projek: ")+id+" · "+(steps?.length()?:0)+appText(" steps completed."," langkah lengkap secara struktur.")
-            state=="imported"->appText("Agent project: ","Projek agent: ")+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported"+((j.optJSONArray("withheld")?.length()?:0).takeIf{it>0}?.let{", $it left out (listed in the manifest)"}.orEmpty())+(j.optInt("failedChecks").takeIf{it>0}?.let{", $it did not pass the file check (listed in the manifest)"}.orEmpty())+". Check the README, test results and manifest."
+            state=="imported"->appText("Agent project: ","Projek agent: ")+id+" · "+(j.optJSONArray("files")?.length()?:0)+" files imported"+(j.optInt("withheldTotal",j.optJSONArray("withheld")?.length()?:0).takeIf{it>0}?.let{", $it left out (see the manifest)"}.orEmpty())+(j.optInt("failedChecks").takeIf{it>0}?.let{", $it did not pass the file check (listed in the manifest)"}.orEmpty())+(j.optJSONArray("formatsNotFound")?.takeIf{it.length()>0}?.let{a->". No usable "+(0 until a.length()).joinToString{a.getString(it).uppercase()}+" file was found"}.orEmpty())+". Check the README, test results and manifest."
             else->appText("Check the project's manifest.","Semak manifest projek.")
         }
     }.getOrDefault(appText("The bundle is ready; check its manifest before treating the project as finished.","Bundle tersedia; semak manifest sebelum menganggap projek lengkap."))

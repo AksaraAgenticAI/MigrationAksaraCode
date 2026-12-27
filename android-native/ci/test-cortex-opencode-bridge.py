@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app/src/cortex/assets/cortex-foundation'))
 import aksara_opencode_bridge as bridge
+import aksara_approval_decision as publisher
 
 class Process:
     def __init__(self):self.stdin=io.BytesIO()
@@ -170,10 +171,34 @@ class Test(unittest.TestCase):
         with self.assertRaises(ValueError):bridge.API('http://example.com:1234','x')
         with self.assertRaises(ValueError):bridge.approval_fields(dict(API().req,resources=['x'*8001]))
         with self.assertRaises(ValueError):bridge.approval_fields(dict(API().req,id='../other'))
-    def test_one_use_receipt(self):
-        job='a'*32;nonce='b'*32
-        path=bridge.path_for(job,nonce);path.write_text(json.dumps(dict(job=job,nonce=nonce,choice='always')))
-        self.assertEqual(bridge.read_decision(job,nonce),'always')
-        self.assertIsNone(bridge.read_decision(job,nonce))
+    def test_length_is_counted_as_android_counts_it(self):
+        fields=lambda n,save=0:bridge.approval_fields(dict(API().req,action='bash',resources=['\U0001f600'*n],save=['\U0001f600'*save] if save else []))
+        # 'bash:' and a line break are six characters; an emoji is two UTF-16 units. Android shows at most 8000.
+        self.assertEqual(len(fields(3997)[-2].encode('utf-16-le'))//2,8000)
+        with self.assertRaises(ValueError):fields(3998)
+        with self.assertRaises(ValueError):fields(4500)
+        head=len('Saved permission patterns:\n')
+        fields(1,(2000-head)//2)
+        with self.assertRaises(ValueError):fields(1,(2000-head)//2+1)
+    def test_half_a_character_is_refused_instead_of_breaking_the_output(self):
+        with self.assertRaises(ValueError):bridge.approval_fields(dict(API().req,resources=['echo \ud800']))
+    def test_a_decision_stays_taken_until_the_task_ends(self):
+        def publish(job,nonce,choice):
+            row=dict(agent='opencode',job=job,nonce=nonce,session='ses_test',choice=choice)
+            with patch.object(sys,'stdin',SimpleNamespace(buffer=io.BytesIO(json.dumps(row).encode()))):
+                try:return publisher.main()
+                except OSError:return 65 # As its command line reports it.
+        job='a'*32;late=[]
+        original=bridge.read_decision
+        def read(j,n):
+            choice=original(j,n)
+            if choice is not None:late.append(publish(j,n,'deny'))
+            return choice
+        with patch.object(bridge,'read_decision',side_effect=read):rc,events=self.scenario(API(),'once')
+        self.assertEqual(rc,0)
+        self.assertEqual(late,[65])
+        nonce=next(e['nonce'] for _,e in events if e.get('subtype')=='cortex_approval')
+        self.assertEqual(publish(job,nonce,'deny'),65)
+        self.assertEqual(list(bridge.path_for(job).parent.iterdir()),[])
 
 if __name__=='__main__':unittest.main()

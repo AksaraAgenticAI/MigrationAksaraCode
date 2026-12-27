@@ -113,8 +113,10 @@ internal object CortexTaskActivity {
 internal object CortexTaskOutcome {
     enum class Deliverable { NONE_REQUESTED, OBSERVED, EXISTING_UNCHANGED, NOT_OBSERVED, SCAN_INCOMPLETE, NO_FILE_CREATED }
     data class Result(val status:String,val deliverable:Deliverable,val formats:Set<String> = emptySet()) {
-        /** A queue may start its next task only when this one finished and nothing requested is unaccounted for. */
-        val settled get()=status=="Completed"&&deliverable in setOf(Deliverable.NONE_REQUESTED,Deliverable.OBSERVED,Deliverable.EXISTING_UNCHANGED)
+        /** A queue starts its next task when this one finished. What was seen of its files is shown, not judged. */
+        val settled get()=status=="Completed"
+        /** File formats the task named that were not seen afterwards. The task may only have read or mentioned them. */
+        val unseen get()=if(deliverable in setOf(Deliverable.NOT_OBSERVED,Deliverable.SCAN_INCOMPLETE,Deliverable.NO_FILE_CREATED))formats else emptySet()
     }
 
     fun deliverable(prompt:String,changed:List<String>,existing:List<String>,toolCalls:Int,scanComplete:Boolean):Pair<Deliverable,Set<String>> {
@@ -131,12 +133,12 @@ internal object CortexTaskOutcome {
         }
     }
 
-    fun run(exit:Int,terminal:Boolean,events:Int,answer:String,engineStatus:String,changes:Int,deliverable:Pair<Deliverable,Set<String>>):Result {
+    fun run(exit:Int,terminal:Boolean,events:Int,answer:String,engineStatus:String,changes:Int,toolsDone:Int,deliverable:Pair<Deliverable,Set<String>>):Result {
         val status=when {
             !terminal&&!(events==0&&exit in setOf(69,75,126,127))->"Outcome Unknown"
             exit!=0->engineStatus
-            // The engine settled but said and changed nothing, or a requested file is demonstrably absent.
-            answer.isBlank()&&changes==0||deliverable.first==Deliverable.NOT_OBSERVED->"Partial / Unverified"
+            // The engine settled but said nothing, changed nothing and completed no tool call.
+            answer.isBlank()&&changes==0&&toolsDone==0->"Partial / Unverified"
             else->engineStatus
         }
         return Result(status,deliverable.first,deliverable.second)

@@ -232,4 +232,24 @@ class AutonomousWorkspaceTest {
             }
         }finally{root.deleteRecursively()}
     }
+
+    @Test fun aBundleReportsDamagedMissingAndEveryLeftOutFile(){
+        val file=File.createTempFile("bundle",".zip")
+        try{
+            fun write(failed:Int,left:Int,formats:List<String>){
+                java.util.zip.ZipOutputStream(file.outputStream()).use{z->
+                    z.putNextEntry(java.util.zip.ZipEntry("manifest.json"))
+                    z.write(org.json.JSONObject().put("projectId","p").put("state","imported").put("files",org.json.JSONArray(listOf(1,2)))
+                        .put("failedChecks",failed).put("withheldTotal",left).put("withheld",org.json.JSONArray(List(minOf(left,200)){it}))
+                        .put("formatsNotFound",org.json.JSONArray(formats)).toString().toByteArray());z.closeEntry()
+                }
+            }
+            write(1,201,listOf("csv"))
+            assertTrue(AutonomousWorkspace.partial(file))
+            val text=AutonomousWorkspace.bundleSummary(file)
+            assertTrue(text,"201 left out" in text&&"1 did not pass" in text&&"No usable CSV" in text)
+            // A format the wording named is only a note; it does not make the result partial.
+            write(0,0,listOf("csv"));assertFalse(AutonomousWorkspace.partial(file))
+        }finally{file.delete()}
+    }
 }

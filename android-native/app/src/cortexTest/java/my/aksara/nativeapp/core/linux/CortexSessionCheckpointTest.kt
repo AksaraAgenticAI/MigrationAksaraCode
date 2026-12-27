@@ -52,9 +52,10 @@ class CortexSessionCheckpointTest {
     }
     @Test fun nativeQueueRoundtripAndRecoveryNeverReplayStartedTask() {
         val state=CortexNativeState(workspace="project",model="provider/model",provider="provider")
-        val queue=CortexNativeQueue.create(state,"first task\nsecond task\nthird task").mark(0,"Completed").mark(1,"Running")
+        val queue=CortexNativeQueue.create(state,"first task\nsecond task\nthird task").mark(0,"Completed",setOf("pdf")).mark(1,"Running")
         val restored=CortexNativeQueue.decode(queue.encode()).recover()
         assertEquals(listOf("Completed","Interrupted","Queued"),restored.tasks.map{it.state})
+        assertEquals(listOf(setOf("pdf"),emptySet(),emptySet()),restored.tasks.map{it.unseen})
         assertEquals(2,restored.next())
         assertTrue(restored.matches(state))
         assertFalse(restored.matches(state.copy(workspace="other")))

@@ -39,7 +39,7 @@ Workstation build inputs were locked. On 2026-12-27 the owner opened them where 
 | Tool rows lost name, command or output; two calls of one tool overwrote each other | `aksara_agent_protocol.py`, `CortexTaskActivity` | TEST |
 | Approvals expired after 90 s while a person was still reading | Expiry removed for watched tasks; the task ends when its client disconnects | REAL for the disconnect; READ for the expiry |
 | Chat answered "Deny" for the owner after 70 s, although the engine itself waits | `AutonomousHeadlessAgent`, `ChatMcpApprovalCoordinator`: an agent's question stays until it is answered or its task ends. Connector and paid offers still expire after 120 s | TEST for the coordinator; READ for the loop |
-| A Chat project was cut off after 30 min although its service allows 2 h, and any five-second dip in memory, Battery Saver or a battery under 20% ended a running build | 110 min of working time, not counting the wait for an approval; a running task stops only when memory or heat stays critical for a minute. Battery still decides whether one may start | READ |
+| A Chat project was cut off after 30 min although its service allows 2 h, and any five-second dip in memory, Battery Saver or a battery under 20% ended a running build | 110 min of working time, not counting the wait for an approval; a running task stops only when Android itself reports low memory or severe heat without a break for a minute, sampled every five seconds. Battery still decides whether one may start | READ |
 | A task whose model ended without a closing sentence was reported as unverified, although its tools had finished | Bridge, `aksara_agent_protocol.py`, `AutonomousOpenCodeProgress`, `CortexNativeAgentEngine`: a completed tool call counts. A turn that did nothing and said nothing still fails, and Test Connection still needs its exact reply | TEST |
 | One slow answer to the once-a-second permission poll (15 s) ended a long task | Five in a row are needed; the poll only reads | TEST |
 | Project turns: a command holding a dash, curly quote or other non-ASCII character was decoded as Latin-1. Its bytes became control characters, the approval was rejected without a word and the task waited for ever | `CortexNativeAgentEngine.completeLines` reads UTF-8. A question that still cannot be shown ends the task with that reason, here and in Code and Chat | TEST for the reader; READ for the ending |
@@ -69,9 +69,9 @@ Workstation build inputs were locked. On 2026-12-27 the owner opened them where 
 | GitHub Disconnect failed: `gh auth logout` has no `--yes` | `aksara-github` | REAL (the message of `gh`) |
 | Save Copy used the same hard link | `CortexArtifacts` with `LinuxPublishOnce` | POLICY, TEST |
 | Refused `aksara-native` requests ended in a 20 s timeout | `CortexNativeCommandBridge.refusal`; the script also checks the length before sending | TEST; the script's check run by hand |
-| `pkg install` on a new Ubuntu: "Unable to locate package", because the image has no package index | `aksara-pkg` runs `update` first, only while there is no index | TEST with a stand-in `sudo`; not with APT on a device |
+| `pkg install` on a new Ubuntu: "Unable to locate package", because the image has no package index | `aksara-pkg` runs `update` first, only while there is no index; also for `search`, `show`, `list-all` and `reinstall`. A partly filled or old index is left to `pkg update` | TEST with a stand-in `sudo`; not with APT on a device |
 | `aksara-setup-storage` named a page that no longer exists | Text | READ |
-| `aksara-agents project-python` refused versions and extras such as `pandas==2.2.3` | Names with `[extra]` and version limits; flags, URLs and paths stay refused | Pattern run by hand on ten cases |
+| `aksara-agents project-python` refused versions and extras such as `pandas==2.2.3` | `uv` judges the requirement, markers included; only flags, URLs, `name @ …` and paths are refused | Check run by hand on ten cases |
 
 ### Decisions made from words
 
@@ -87,20 +87,40 @@ The owner's rule: protect the secret value, not the word. These places decided f
 
 - An automatically planned video always went to the silent local renderer, which then refused any request with sound, people or general 3D. It now takes the same engine as a typed video request (`AutonomousCore.parsePlan`). TEST for the choice, not for a real render.
 - The planner can now answer `MEDIA` for a video that needs sound, people or footage. The silent renderer no longer refuses a step because of a word such as "voice"; its scene planner reads the request and answers UNSUPPORTED for what it cannot draw. TEST for the choices, not with a real model.
-- One damaged JSON, image or Office file no longer fails the whole project export. It is delivered with its finding in the manifest and counted in the reply. The export still fails when no file passes, or when a requested format has no sound file. TEST for the finding, READ for the export.
+- One damaged JSON, image or Office file no longer fails the whole project export. It is delivered with its finding in the manifest and counted in the reply. The result is then marked partial. The export fails when no file with content passes. TEST for the finding and the summary, READ for the export.
 - Malay sentences in the English interface were given both languages or put into English. READ.
 
 ## Please challenge these
 
 1. **The hard link.** Confirm on a phone: does "Allow Once" now reach the engine, and did build 800 really fail there?
 2. **`AutonomousVideo.needsMediaAgent` still reads words** when the planner has not said `MEDIA`. It can only pick the more capable engine or ask the scene planner; it refuses nothing.
-3. **`AutonomousAgentBundle.requiredFormats`** reads "csv" and "png" from the request. It only checks that a promised file exists.
+3. **`AutonomousAgentBundle.requiredFormats`** reads "csv" and "png" from the request. It only adds "no usable CSV file was found" to the reply; it no longer stops an export.
 4. **`NativeSensitiveInput.credential`** scans project files for known key shapes. It does not look inside archives, media or Office files, and does not know every vendor's key format. Example keys in documentation can be withheld; they are named in the manifest.
 5. **`accepted` no longer has a list of types.** The importer never runs a file, but a shared project ZIP can now contain programs. Is a visible note needed when it is shared?
 6. **`context_fingerprint`** compares file size and time, not contents. A same-size edit within one timestamp step is missed.
 7. **Personal keys for OpenAI, Google Gemini and Mistral.** Requests were seen to go to each provider. No real inference was made.
-8. **`CortexTaskEvidence.expected` reads file formats from the prompt.** "Make a script that reads data.csv" expects a CSV. When none appears, a finished task is called "Partial / Unverified" and a queue stops. It exists so that a claimed file is not believed without evidence; is a separate note enough?
-9. **An approval in Chat now waits up to the task's own two hours.** The running notification says so, but nothing alerts a user who has left the app.
+8. **`CortexTaskEvidence.expected` still reads file formats from the prompt**, only for a note beside the result and in the queue. A structured contract of promised files does not exist yet; the engine reports none.
+9. **An approval in Chat can wait four hours.** The running notification says so, but nothing alerts a user who has left the app.
+
+## Independent review 01
+
+Codex reviewed `92d2685f`. Every finding was accepted. The first two bridge rows were reproduced with tests that failed on that commit.
+
+| Finding | Repair | Proof |
+|---|---|---|
+| CX03 The bridge counted code points and Android UTF-16 units, so a long request with emoji was refused by the app and ended the task | The bridge counts UTF-16 units and refuses half characters; the app also checks characters above U+FFFF | TEST on both sides, at 8,000 and just above |
+| CX04 A second decision was accepted once the first had been read and removed | The decision file stays until the task ends. The end removes the job and its decisions under the lock the publisher takes, and the publisher checks the job under it | TEST for a late duplicate and for one after the end. The app does not take that lock |
+| CX01 A task that finished tool calls without a sentence or a changed file still stopped the queue | A completed tool call is enough (`CortexTaskOutcome.run`) | TEST |
+| CX02 Words about file formats decided success, the queue and the export | They only add a note; see items 3 and 8 above | TEST for input only, negation and mixed language |
+| CX05 After Stop, a log above 8 MB was not read to its end | The same 64 MB limit | Source check only; not run at 9 or 64 MB |
+| CX06 An empty file could carry an export of damaged files; at most 200 left-out files were counted | Empty files are kept but do not count as a result; damaged files make it partial; the total is stored | TEST for the summary and the partial mark; READ for the export |
+| CX07 The service's two hours included approval time | `AutonomousWorkClock`: two hours of work, and at most four hours of approvals beside it, within Android's six-hour limit for the service. Memory pressure uses Android's own signal instead of 384 MB | TEST at the limits, with 55, 60 and 65 s of pressure and a break |
+
+Also read in full: Backup and the functional Doctor probes. No fault was found; neither was run on ARM64.
+
+Not done: `context_fingerprint` still compares size and time (item 6). Reading every byte of a project at the start and end of each turn costs more on a phone than the case it catches.
+
+Not run: Cortex QA on ARM64, and every phone check below.
 
 ## Checks to run
 
@@ -127,3 +147,5 @@ Results for the exact commit are in the pull request, not here.
 7. Update from build 800: Ubuntu, projects and profiles are kept, and `pkg` behaves as in step 5.
 8. Chat: ask for a project that needs approval and wait more than two minutes before answering. It goes on with your answer.
 9. Chat: ask for a small Python project with a `tokenizer.py` and an empty `__init__.py`. Both are in the ZIP.
+10. Code: Stop a task whose output is above 9 MB, then start another. The first ends as Cancelled.
+11. Code: start a task, leave the app during an approval, return and answer.

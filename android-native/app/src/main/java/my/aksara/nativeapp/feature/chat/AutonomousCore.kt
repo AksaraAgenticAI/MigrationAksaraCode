@@ -397,7 +397,7 @@ internal object AutonomousHeadlessAgent {
             NativeRuntimeBus.publishHeadlessState("opencode","running")
             val start=SystemClock.elapsedRealtime()
             var resourceChecked=start
-            var pressureSince=0L
+            val pressure=SustainedCondition(PRESSURE_LIMIT_MS)
             var waitedMs=0L
             var asked:AskedApproval?=null
             val events=AutonomousOpenCodeProgress(openCodeJob,interactive=approve!=null)
@@ -424,8 +424,7 @@ internal object AutonomousHeadlessAgent {
                 if(now-resourceChecked>=5000){
                     resourceChecked=now
                     // Battery decides whether a task starts. One that is running keeps its work unless memory or heat stays critical.
-                    if(NativeResourceGovernor.allowEffects(context))pressureSince=0L else if(pressureSince==0L)pressureSince=now
-                    require(pressureSince==0L||now-pressureSince<PRESSURE_LIMIT_MS){"Process stopped because device memory or temperature stayed critical."}
+                    require(!pressure.held(NativeResourceGovernor.critical(context),now)){"Process stopped because device memory or temperature stayed critical."}
                 }
                 delay(200)
             }}finally{asked?.decision?.cancel()}

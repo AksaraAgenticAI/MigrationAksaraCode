@@ -25,21 +25,22 @@ def main():
         if directory.is_symlink() or not directory.is_dir():
             return 65
     stem=agent+"-"+job
-    fd=os.open(directory/(stem+".json"),os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-    with os.fdopen(fd,"rb") as stream:
-        info=os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or not 0<info.st_size<=16384:
-            return 65
-        record=json.loads(stream.read(16385))
-    if (record.get("job_id"),record.get("session_id"),record.get("state"))!=(job,session,"admitted"):
-        return 65
     # Hard links are refused by Android and only emulated in the guest. One lock and a rename give the same
-    # result everywhere: the first decision stands and the engine never reads a partial file.
+    # result everywhere: the first decision stands, and the engine never reads a partial file. The job is checked
+    # under the same lock, so a decision cannot arrive after its task ended.
     target=directory/(stem+"-decision-"+nonce+".json")
     folder=os.open(directory,os.O_RDONLY|os.O_DIRECTORY)
     name=None
     try:
         fcntl.flock(folder,fcntl.LOCK_EX)
+        fd=os.open(directory/(stem+".json"),os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,"rb") as stream:
+            info=os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or not 0<info.st_size<=16384:
+                return 65
+            record=json.loads(stream.read(16385))
+        if (record.get("job_id"),record.get("session_id"),record.get("state"))!=(job,session,"admitted"):
+            return 65
         if os.path.lexists(target):
             return 65
         with tempfile.NamedTemporaryFile(dir=directory,delete=False) as temp:

@@ -182,6 +182,8 @@ test('Code and Chat share owned process tracking without crossing cancellation s
  assert.match(engine,/AutonomousProcessSupervisor\.releaseWithGrace\(running,10\)/);
  assert.match(ownership,/processes\.values\.filter\{it\.owner=="chat"\}/);
  assert.match(engine,/MAX_EVENT_LOG=64L\*1024\*1024/);
+ // The last events after Stop are read up to the same limit.
+ assert.match(engine,/if\(out\.length\(\)<=MAX_EVENT_LOG\|\|install\)runCatchingCancellable\{drain\(true\)\}/);
  assert.equal((engine.match(/out\.length\(\)>MAX_EVENT_LOG\|\|err\.length\(\)>8L\*1024\*1024/g)||[]).length,2);
 });
 

@@ -163,6 +163,12 @@ class AutonomousOpenCodeProgressTest {
         val shown=AutonomousOpenCodeProgress(openCodeJob=job,interactive=true,expectedSession="session-1");bind(shown)
         shown.accept(request.put("command","echo ok"),emit)
         assertFalse(shown.unshownApproval);assertNotNull(shown.takeApproval())
+        // Both sides count UTF-16 units: 8,000 fit, and an emoji is two of them.
+        for((command,fits) in listOf("\uD83D\uDE00".repeat(4000) to true,"\uD83D\uDE00".repeat(4001) to false,"tag \uDB40\uDC41" to false,"half \uD800" to false)){
+            val p=AutonomousOpenCodeProgress(openCodeJob=job,interactive=true,expectedSession="session-1");bind(p)
+            p.accept(request.put("command",command),emit)
+            assertEquals(fits,p.takeApproval()!=null);assertEquals(!fits,p.unshownApproval)
+        }
     }
 
     @Test fun aLongAnswerIsShortenedAndItsTaskStillCompletes(){

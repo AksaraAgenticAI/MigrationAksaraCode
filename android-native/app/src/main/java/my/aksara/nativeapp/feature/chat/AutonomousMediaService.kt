@@ -407,7 +407,7 @@ class AutonomousMediaService:Service(){
             val type=if(work.media&&Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             startForeground(NOTIFICATION,notification(work,running()),type)
             wake=(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Aksara:Autonomous").apply{
-                setReferenceCounted(false);acquire(work.timeoutMs+30_000)
+                setReferenceCounted(false);acquire(work.timeoutMs+AutonomousWorkClock.APPROVAL_LIMIT_MS+30_000)
             }
         }catch(e:Exception){
             finish(work,"failed");work.result.completeExceptionally(e);return START_NOT_STICKY
@@ -421,7 +421,9 @@ class AutonomousMediaService:Service(){
                     error("Running task checkpoint could not be persisted.")
                 }
                 mutable.value=Snapshot(work.id,"running",startedAtElapsedMs=AksaraMonotonicClock.nowMillis())
-                val file=withTimeout(work.timeoutMs){work.execute{step,state->
+                val clock=AutonomousWorkClock(work.timeoutMs,SystemClock::elapsedRealtime)
+                val file=clock.limit(appText("The task reached its time limit. Check its checkpoint.","Had masa runtime dicapai; semak checkpoint.")){work.execute{step,state->
+                    clock.step(step,state)
                     val snapshot=mutable.value
                     if(snapshot?.id==work.id){
                         mutable.update{old->if(old?.id==work.id)old.copy(steps=old.steps+(step to state))else old}
@@ -452,7 +454,7 @@ class AutonomousMediaService:Service(){
         if(wake?.isHeld==true)wake?.release()
         wake=null
         stopForeground(STOP_FOREGROUND_REMOVE)
-        val message=when(state){"complete"->"Result ready. Open Aksara to view the files.";"partial"->"Partial result ready. Continue the project from its checkpoint.";"cancelled"->"Task stopped. Check the checkpoint." ;else->"Task failed or was interrupted. Check the project status."}
+        val message=when(state){"complete"->"Result ready. Open Aksara to view the files.";"partial"->"Partial result ready. Open Aksara to see what is missing.";"cancelled"->"Task stopped. Check the checkpoint." ;else->"Task failed or was interrupted. Check the project status."}
         runCatching{UnifiedNotificationEngine.notify(this,work.id.hashCode(),notification(work,message,true))}
         current=null
         stopSelf()

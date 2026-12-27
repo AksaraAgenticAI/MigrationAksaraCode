@@ -5,6 +5,7 @@ No global permission overrides, no shared server attach, no automatic replay.
 """
 import argparse
 import base64
+import fcntl
 import http.client
 import json
 import os
@@ -53,7 +54,18 @@ def write_job(job,sid):
     try:os.replace(tmp,path)
     finally:tmp.unlink(missing_ok=True)
 
+def close_job(job):
+    """End the job: no decision is accepted for it any more, and none of its decisions stay behind."""
+    path=path_for(job)
+    folder=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY)
+    try:
+        fcntl.flock(folder,fcntl.LOCK_EX)
+        path.unlink(missing_ok=True)
+        for old in path.parent.glob(path.stem+'-decision-*.json'):old.unlink(missing_ok=True)
+    finally:os.close(folder)
+
 def read_decision(job,nonce):
+    """The decision file stays until the job ends, so a late second answer finds its place taken."""
     import stat
     path=path_for(job,nonce)
     try:fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -66,7 +78,7 @@ def read_decision(job,nonce):
             raise ValueError('Invalid decision')
         return row['choice']
     finally:
-        os.close(fd);path.unlink(missing_ok=True)
+        os.close(fd)
 
 def clipped(value,head,tail):
     return value if len(value)<=head+tail else value[:head]+'\n…\n'+value[-tail:]
@@ -110,6 +122,10 @@ def output_watch():
         watch=select.poll();watch.register(fd,0);return watch
     except (OSError,ValueError):return None
 
+def shown_length(value):
+    """Android counts UTF-16 units; its limits are the ones a request has to fit."""
+    return len(value.encode('utf-16-le','surrogatepass'))//2
+
 def approval_fields(req):
     sid=req.get('sessionID');rid=req.get('id');action=req.get('action')
     resources=req.get('resources');save=req.get('save',[])
@@ -119,7 +135,7 @@ def approval_fields(req):
         raise ValueError('Unsupported permission request')
     command=action+':\n'+'\n'.join(resources)
     description=('Saved permission patterns:\n'+'\n'.join(save)) if save else 'One-time permission only'
-    if len(command)>8000 or len(description)>2000 or any(unicodedata.category(c) in ('Cc','Cf') and c not in '\n\t' for c in command+description):
+    if shown_length(command)>8000 or shown_length(description)>2000 or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\t' for c in command+description):
         raise ValueError('Permission cannot be displayed completely')
     return sid,rid,action,tuple(resources),tuple(save),command,description
 
@@ -199,7 +215,7 @@ def run(args):
     env.pop('OPENCODE_SERVER_PASSWORD',None)
     proc=subprocess.Popen(['opencode','serve','--stdio','--hostname','127.0.0.1','--port','0'],
         env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
-    api=None;sid=None;admitted=False;settled=False;nonce=None
+    api=None;sid=None;admitted=False;settled=False
     stop=[False]
     def cancel(sig,frame):stop[0]=True
     previous={s:signal.signal(s,cancel) for s in (signal.SIGINT,signal.SIGTERM)}
@@ -327,10 +343,9 @@ def run(args):
                         api.call('POST',endpoint+'/reply',{'decision':'reject' if choice=='deny' else choice})
                     except Gone:pass # Already settled; the session's own events say how it went on.
                     active=None;declined=declined or choice=='deny'
-                    emit('system',subtype='cortex_approval_closed',job_id=job,nonce=n,sessionID=sid);nonce=None
+                    emit('system',subtype='cortex_approval_closed',job_id=job,nonce=n,sessionID=sid)
         return 130 if stop[0] else 124
     finally:
-        if nonce:path_for(job,nonce).unlink(missing_ok=True)
         if api and sid and admitted and not settled:
             try:api.call('POST','/api/session/'+sid+'/interrupt?resume=false')
             except Exception:pass
@@ -340,7 +355,7 @@ def run(args):
             proc.terminate()
             try:proc.wait(timeout=3)
             except subprocess.TimeoutExpired:proc.kill();proc.wait()
-        if sid:path_for(job).unlink(missing_ok=True)
+        if sid:close_job(job)
         for sig,handler in previous.items():signal.signal(sig,handler)
 
 def main():

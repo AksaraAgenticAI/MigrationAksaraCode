@@ -376,7 +376,7 @@ internal object CortexNativeAgentEngine {
                 val running=p
                 if(running!=null&&running.isAlive) {
                     val stopped=my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.releaseWithGrace(running,10)
-                    if(out.length()<=8L*1024*1024||install)runCatchingCancellable{drain(true)}
+                    if(out.length()<=MAX_EVENT_LOG||install)runCatchingCancellable{drain(true)}
                     emit(CortexAgentEvent("cancel",if(!install&&stopped&&running.exitValue() in setOf(130,143))"cancelled" else "unknown"))
                 }
                 my.aksara.nativeapp.feature.chat.AutonomousProcessSupervisor.release(p)

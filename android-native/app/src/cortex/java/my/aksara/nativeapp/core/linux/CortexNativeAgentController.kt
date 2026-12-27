@@ -276,7 +276,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                 timeline.mark("artifacts")
                 // How much of the directory was seen is its own fact; it never decides whether the engine succeeded.
                 val partial=req.operation=="run"&&(before==null||after==null||before.partial||after.partial||artifacts.size>30)
-                val outcome=if(req.operation=="run")CortexTaskOutcome.run(result.exit,result.terminal,result.events,result.answer,engineStatus,artifacts.size,
+                val outcome=if(req.operation=="run")CortexTaskOutcome.run(result.exit,result.terminal,result.events,result.answer,engineStatus,artifacts.size,state(slot).toolEvidence.count{it.state in setOf("completed","Returned")},
                     if(result.exit==0)CortexTaskOutcome.deliverable(req.prompt,artifacts.filter{it.entry.bytes>0}.map{it.entry.relative},
                         after?.let{CortexArtifacts.within(it,project)}.orEmpty(),state(slot).toolEvidence.size,after!=null&&!after.partial)
                     else CortexTaskOutcome.Deliverable.NONE_REQUESTED to emptySet()) else null
@@ -479,7 +479,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
                     receipt.await()
                     val done=state(slot)
                     val success=done.exit==0&&done.outcome?.settled==true&&done.diagnostic.isBlank()
-                    q=q.mark(current,if(success)"Completed" else "Stopped").copy(model=done.model)
+                    q=q.mark(current,if(success)"Completed" else "Stopped",done.outcome?.unseen.orEmpty()).copy(model=done.model)
                     persistQueue(slot,q);current=-1
                     if(!success)break
                 }

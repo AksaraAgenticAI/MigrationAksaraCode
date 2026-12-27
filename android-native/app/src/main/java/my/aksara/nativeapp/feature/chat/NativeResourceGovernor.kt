@@ -101,6 +101,8 @@ internal object NativeResourceGovernor{
 
     /** The same memory and thermal limits as other optional work, without its battery limits. */
     fun allowEffects(context:Context):Boolean=hasHeadroom(context,384L*1024*1024)
+    /** Android itself reports low memory or severe heat. Neither the battery nor a fixed amount of free memory counts. */
+    fun critical(context:Context):Boolean=!hasHeadroom(context,0L)
 
     private fun allowWork(context:Context, minimumAvailableBytes:Long):Boolean=hasHeadroom(context,minimumAvailableBytes)&&
         !heavyWorkBatteryWarning(context)&&runCatching{context.getSystemService(PowerManager::class.java)?.isPowerSaveMode!=true}.getOrDefault(false)
