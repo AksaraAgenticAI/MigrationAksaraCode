@@ -19,7 +19,7 @@ Direct API smoke tests from Cortex on phone build 801 (not integrated app verifi
 
 ### Checkpoint 1 — inventory and plan
 - Inspect current main and active work; identify actual main chat, Cortex, gateway, configuration, UI, router, persistence and tests. Record baseline SHA and architecture. Do not assume the build 801 source corresponds to main.
-- Locate Alibaba placeholder/integration and redundant top-level provider entries. Replace Alibaba with ILMU AI; remove only obsolete planned-provider UI/config after identifying shared dependencies. Keep user BYOK keys and existing free provider adapters available through the existing fallback/settings mechanism. Do not delete the ChatGPT/Codex-related developer runtime or other unrelated functionality; if an unrelated UI cleanup is needed, document it separately for the maintainer.
+- Locate Alibaba placeholder/integration and redundant top-level provider entries. Replace Alibaba with ILMU AI. Explicitly remove the **ChatGPT Codex** provider/clone entry and its dedicated obsolete integration, UI, configuration and dead code once dependency checks establish that they are exclusive to that entry. Remove the redundant top-level Adaptive/BYOK segmented switch; retain Adaptive as the routing system and preserve user BYOK keys and existing free provider adapters through Aksara Free Fallback/settings. Do not delete Cortex's actual coding runtime, shared agent/tool infrastructure, or other unrelated functionality.
 - Verify official API, exact model catalog, billing/limits, privacy logging and terms: https://docs.ilmu.ai/ and https://console.ilmu.ai/. Do not infer model capabilities solely from names. Distinguish PAYG from coding subscription plans.
 
 ### Checkpoint 2 — shared integration
@@ -32,7 +32,7 @@ Direct API smoke tests from Cortex on phone build 801 (not integrated app verifi
 
 ### Checkpoint 3 — UI and regression scope
 - Display primary **ILMU AI**, secondary **Malaysia** in place of Alibaba in the existing main-provider UI. Preserve Aksara branding, Liquid Glass, current UI style and responsive orientation.
-- Keep **Aksara Free Fallback** and **Adaptive** working; simplify redundant provider presentation only where it does not remove user controls or capabilities. Do not add unnecessary prompts, duplicated screens or new authentication UX for a personal trial.
+- Remove **ChatGPT Codex** as a standalone provider entry; remove the redundant Adaptive/BYOK top-level switch. Keep **Aksara Free Fallback** and **Adaptive** working, including existing keys, provider controls and capability routing. Verify no orphaned UI, settings references or exclusive dead code remain. Do not add unnecessary prompts, duplicated screens or new authentication UX for a personal trial.
 - Preserve Chat and Cortex, memory, native tools, existing free providers, user-owned credentials, and the rest of the app. No unrelated media/features or major redesign.
 
 ### Checkpoint 4 — validation
