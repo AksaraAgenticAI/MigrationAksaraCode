@@ -193,8 +193,12 @@ internal class PublicInferenceEngine(
      * Best route first. A public endpoint leads only after it has answered from this device; until then it can
      * still rescue a request that no proven route could serve.
      */
-    private fun next(needs:Needs,skip:Set<String>,compared:(String)->Unit={}):Route?{
-        val direct=candidates(needs,skip)
+    private fun next(needs:Needs,skip:Set<String>,tried:Set<String>,left:Int,compared:(String)->Unit):Route?{
+        // Another model of a refused provider may be asked, but never with an attempt that a provider still waiting for its first needs.
+        val direct=candidates(needs,skip).let{all->
+            val waiting=all.count{it.provider.id !in tried}+if(PublicProviderHealth.GATEWAY in skip)0 else 1
+            if(left>waiting)all else all.filter{it.provider.id !in tried}
+        }
         // A task that started on a public model continues there or stops; it never changes model on its own.
         if(needs.task!=null)return direct.firstOrNull()
         val gateway=if(PublicProviderHealth.GATEWAY in skip)null else Route.Gateway
@@ -228,13 +232,14 @@ internal class PublicInferenceEngine(
         }
         providers.forEach{directory.refresh(it)}
         val skip=HashSet<String>()
+        val tried=HashSet<String>()
         var refusals=0
         var refusal:InferenceFailure?=null
         var gatewayFailure:IOException?=null
         var last:IOException?=null
         while(true){
             var compared=""
-            val route=next(needs,skip){compared=it}?:break
+            val route=next(needs,skip,tried,MAX_ROUTES-refusals){compared=it}?:break
             // Said only when another route is really asked; the last refusal ends the answer itself.
             refusal?.let{emit(ChatEvent.Stage("provider_connecting",refused=it))}
             refusal=null
@@ -248,7 +253,7 @@ internal class PublicInferenceEngine(
                     if(event is ChatEvent.Done||event is ChatEvent.Delta&&event.text.isNotEmpty())visible=true
                     emit(if(event is ChatEvent.Done)event.copy(nativeAudit=event.nativeAudit+
                         (if(refusals>0&&route is Route.Gateway)mapOf("Fallback used" to "true") else emptyMap())+
-                        (if(compared.isNotEmpty())mapOf("Routes compared" to compared) else emptyMap())) else event)
+                        (if(compared.isNotEmpty())mapOf(NativeResponseAudit.ROUTES to compared) else emptyMap())) else event)
                 }
                 return@flow
             }catch(e:IOException){
@@ -260,7 +265,7 @@ internal class PublicInferenceEngine(
                 last=e
                 when(route){
                     is Route.Gateway->{gatewayFailure=e;skip+=PublicProviderHealth.GATEWAY}
-                    is Route.Direct->skip+=key(route.provider,route.model)
+                    is Route.Direct->{tried+=route.provider.id;skip+=key(route.provider,route.model)}
                 }
             }
             if(++refusals>=MAX_ROUTES)break
@@ -520,7 +525,7 @@ internal class PublicInferenceEngine(
         private const val FUNCTIONS="functions"
         private const val SEARCH="web.search"
         private const val READ="web.read"
-        /** Every admitted route may refuse once: the gateway and each public endpoint. */
+        /** Attempts one question may use: enough for the gateway and every public provider to be asked once. */
         val MAX_ROUTES=PublicProviderCatalog.ids.size+1
         const val MAX_CONTINUATIONS=4
         private const val COMPARABLE=0.8

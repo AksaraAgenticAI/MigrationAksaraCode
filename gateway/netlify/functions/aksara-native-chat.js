@@ -81,7 +81,7 @@ function recipientScope(scope,provider){
  return provider==="apisfreellm"?scope.filter(a=>a!=="connector.use"):scope;
 }
 const nativeHandoff=Intent.NATIVE_HANDOFF_ACTIONS;
-function handoff(decision,calls=null){return {reply:say("An app action was chosen; it is not confirmed yet.","Laluan modul native dikenal pasti; pelaksanaan belum disahkan."),provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision,...(calls?.length?{nativeCalls:calls}:{})};}
+function handoff(decision,calls=null,compared=null){return {...(compared?{routing:{compared}}:{}),reply:say("An app action was chosen; it is not confirmed yet.","Laluan modul native dikenal pasti; pelaksanaan belum disahkan."),provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision,...(calls?.length?{nativeCalls:calls}:{})};}
 // Each provider call keeps its id. A call outside this turn's offer stays in the list as rejected, so the
 // device returns an honest "not executed" result for it instead of the call disappearing.
 function scopeCalls(calls,offered,connectors){
@@ -231,11 +231,14 @@ async function handler(event){
   !Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!Potential.calculation(r,flags)&&
   Credentials.env().AKSARA_UNIFIED_INTENT_ENABLED!=="false";
  let mediaAdmission=null;
+ // The first choice of this turn, as it stood before the answer changed any measurement.
+ let compared=null;
  if(combinedAllowed&&deadline-Date.now()>15500){
   const configured=Router.configured(ai).map(row=>row.id);
   const candidates=r.providers.filter(id=>id==="gemini"?Pool.configured().length>0:configured.includes(id));
   if(withMedia)mediaAdmission=await Router.evaluateMediaPool(r.providers,r.media,r.files,{cloudflareAI:ai,geminiConfigured:Pool.configured().length>0,signal:control.signal,format:r.format});
   unifiedOrder=Runtime.order(mediaAdmission?candidates.filter(id=>mediaAdmission.some(row=>row.provider===id&&row.eligible)):candidates,r.effort,Date.now(),"",r.task);
+  compared=Runtime.explain(unifiedOrder,r.effort,r.task);
   // Every failed attempt counts, also here: an unrecorded one would lead the next request, and a manual Retry,
   // straight back to the provider that just failed.
   const unifiedFailed=(provider,error)=>{
@@ -352,13 +355,13 @@ async function handler(event){
   if(r.semanticWeb&&decision?.action==="calculator.call")r.calculatorExpression=decision.prompt;
   if(decision&&nativeHandoff.has(decision.action)){
    // The action runs on the device that asked; handing it back discloses nothing.
-   control.close();return response(200,handoff(decision,calls));
+   control.close();return response(200,handoff(decision,calls,compared));
   }
   if(decision&&flags.researchEnabled&&Intent.publicWebAllowed(r,r.q,p)){
    // No place and no consented coordinates: the device answers from its own authorized location.
    // A client that negotiated live actions executes them and returns the result to this provider for the answer.
    if(Intent.DEVICE_LOCATION_ACTIONS.has(decision.action)&&clientHandoffScope.includes(decision.action)){
-     control.close();return response(200,handoff(decision,calls));
+     control.close();return response(200,handoff(decision,calls,compared));
    }
    // Gateway-run calls of the same turn: every live fact (two places to compare) and every search query run.
    const liveCalls=(calls||[decision]).filter(c=>!c.rejected&&(c.action==="live.weather"||c.action==="live.prayer"));
@@ -419,6 +422,7 @@ async function handler(event){
   const codeScopeAuthorized=!r.privateContext||r.equalPool&&r.contextFallback;
   const codeToolIntent={question:r.q,calculate:codeTask&&codeScopeAuthorized&&!PublicQuery.hasPrivateMaterial(r.q),privateContext:false};
   const order=(unifiedAnswer?unifiedOrder:Runtime.order(configured,r.effort,Date.now(),"",r.task)).filter(id=>!preAdmissionFailures.has(id)&&(!functionTask||id==="gemini"||allowed.includes(id))&&(!codeTask||(id==="gemini"?tools.some(t=>t.code_execution):Cap.offered(id,codeToolIntent).some(t=>t.type==="code_interpreter"))));
+  compared??=Runtime.explain(order,r.effort,r.task);
   // Authorized image routes use existing health/capability ordering; function requests
   // prefer real provider tool execution over gateway-only calculation.
   if(r.url&&research.status!=="page-read"&&tools.some(t=>t.url_context))order.sort((a,b)=>Number(b==="gemini")-Number(a==="gemini"));
@@ -483,7 +487,7 @@ async function handler(event){
   // Buffered text only: recover a misrouted tool request before any answer is committed.
   if(recoveryEligible&&!emitted&&!r.url&&!r.search&&deadline-Date.now()>700&&!control.signal.aborted){
    const recovered=await resolveIntent(r,ai,control.signal,Math.min(deadline,Date.now()+3800),{avoid:intentDecision?.provider||answer.provider,recovery:true,preAdmissionFailures,clientHandoffScope}).catch(()=>null);
-   if(recovered&&nativeHandoff.has(recovered.action))return response(200,handoff(recovered));
+   if(recovered&&nativeHandoff.has(recovered.action))return response(200,handoff(recovered,null,compared));
    if(recovered&&["web.read","web.crawl"].includes(recovered.action)&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled)return response(200,{reply:say("I need the exact public HTTPS address to read or crawl that site. No page has been opened.","Aku perlukan URL HTTPS awam yang tepat untuk baca atau crawl laman itu. Tiada halaman dibuka lagi."),provider:"aksara_local",model:"native-intent-router",researchStatus:"target_missing",sources:[],toolsUsed:[]});
    if(r.webSearchEnabled&&recovered?.action==="web.search"&&Intent.publicWebAllowed(r,r.q,p)&&flags.researchEnabled&&deadline-Date.now()>1200){
     const retryRoute={...r,search:true,webQuery:recovered.prompt||r.q};
@@ -531,7 +535,7 @@ async function handler(event){
   const trace=r.url&&answer.provider==="gemini"?Cap.urlTrace(answer.data,tools,r.url):null;
   if(trace?.status==="success"){Potential.observe("gemini","urlContext",Date.now(),answer.model);used.push("url_context");if(!sources.some(x=>x.url===r.url))sources.push({title:"Halaman dibaca melalui URL Context",url:r.url});}
   if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
-  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1||(research.researchAttempts||[]).length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":"standalone",order,attempts:attempted,researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null,intentElapsedMs,unifiedIntentMs,intentMode:unifiedAnswer?(unifiedText?(emitted?"unified_text_stream":"unified_text_answer"):(emitted?"unified_stream":"unified_answer")):unifiedAttempted?"unified_then_legacy":p.nativeIntentResolved===true?"already_resolved":intentEligible?"semantic_preflight":"not_needed",contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:Runtime.get(id).until>Date.now()?"cooldown":"not_admitted_for_task",status:Runtime.get(id).status||0}))},sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),...(trace?{urlTrace:trace}:{})};
+  const output={reply:answer.reply,provider:answer.provider,model:answer.model,...(r.taskInference?{adaptiveTaskRouteVerified:true}:{}),...(answer.outputBudget?{outputBudget:answer.outputBudget}:{}),...(answer.partial===true?{partial:true}:{}),providerUsage:answer.normalizedUsage??require("./lib/aksara-provider-usage").normalize(answer.provider,answer.provider==="gemini"?answer.data?.usageMetadata:answer.usage),providerQuota:answer.quota||null,fallbackUsed:attempted.length>1||(research.researchAttempts||[]).length>1,routing:{policy:"observed_health_latency",equalProviderPool:r.equalPool===true,maintenancePool:r.maintenancePool===true,admission:r.maintenancePool?"authorized_maintenance":r.nativeMediaGrant&&!r.imageFallback?"native_media_capability":r.scopedTextGrant?"explicit_text_scope":r.privateContext&&!r.contextFallback&&!r.imageFallback&&!r.documentFallback?"protected_context":r.imageFallback?"consented_image":r.documentFallback?"consented_document":r.contextFallback?"consented_context":"standalone",order,compared,attempts:attempted,researchAttempts:research.researchAttempts||[],researchProvider:research.researchProvider||null,intentElapsedMs,unifiedIntentMs,intentMode:unifiedAnswer?(unifiedText?(emitted?"unified_text_stream":"unified_text_answer"):(emitted?"unified_stream":"unified_answer")):unifiedAttempted?"unified_then_legacy":p.nativeIntentResolved===true?"already_resolved":intentEligible?"semantic_preflight":"not_needed",contextMode:r.equalPool?"full":r.nativeMediaGrant&&!r.imageFallback&&answer.provider!=="gemini"?"consented_inline_media_only":r.imageFallback&&answer.provider!=="gemini"?"consented_image_only":r.documentFallback&&answer.provider!=="gemini"?"consented_document_only":"full",elapsedMs:Date.now()-routeStarted,...(mediaAdmission?{mediaAdmission:mediaAdmission.map(({provider,eligible,reason,wire,model})=>({provider,eligible,reason,wire,model:model?.id}))}:{}),skipped:configured.filter(id=>!order.includes(id)).map(id=>({provider:id,reason:Runtime.get(id).until>Date.now()?"cooldown":"not_admitted_for_task",status:Runtime.get(id).status||0}))},sources,toolsUsed:[...new Set(used)],researchStatus:research.status,...(research.webReadReport?{webReadReport:research.webReadReport}:{}),researchCacheHit:research.cacheHit===true,researchGapRetry:research.gapRetry===true,reasoningRequested:r.effort,...(answer.reasoningParameterSent!==undefined?{reasoningParameterSent:answer.reasoningParameterSent}:{}),...(trace?{urlTrace:trace}:{})};
   if(r.url&&research.status!=="page-read"&&trace?.status!=="success"){const notice=say("I tried to read ","Aku cuba membaca ")+r.url+say(" but its content could not be confirmed ("," tetapi kandungan belum berjaya disahkan (")+research.status+say("). I will not make up what the page says.","). Aku tidak akan mereka hasil audit halaman.");output.reply=r.semanticWeb&&answer.provider!=="gemini"?notice+"\n\n"+answer.reply:notice;}
   else if(r.search&&!sources.length)output.reply=say("The search gave no source that can be confirmed, so current information is not certain.","Carian belum memberikan sumber yang boleh disahkan. Maklumat semasa belum dapat dipastikan.");
   if(research.webReadReport&&(r.crawl||research.webReadReport.failed>0||research.webReadReport.pages.some(p=>p.redirects>0)))output.reply+="\n\n"+WebReader.reportText(research.webReadReport);

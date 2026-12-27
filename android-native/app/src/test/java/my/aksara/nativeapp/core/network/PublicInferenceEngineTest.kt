@@ -218,6 +218,15 @@ class PublicInferenceEngineTest {
         try{run(failure=ApiFailure(503,"gateway down"));fail()}catch(e:IOException){assertTrue(e is ApiFailure)}
         assertEquals(PublicInferenceEngine.MAX_ROUTES,calls.size+gatewayCalls)
     }
+    @Test fun aProviderWithManyFailingModelsNeverUsesUpTheTurnOfAnother(){
+        catalogues["kilo"]=(1..20).map{PublicProviderCatalog.Model("m$it:free")}
+        prove("kilo");repeat(5){health.success("kilo","m1:free",100)}
+        // A model that is gone says nothing about its siblings, so the provider itself stays available.
+        answer={id,_->if(id=="llmfaucet")reply("aku boleh") else status(404)}
+        assertEquals("aku boleh",run(failure=ApiFailure(503,"down")).reply)
+        assertTrue("Within the stated bound",calls.size+gatewayCalls<=PublicInferenceEngine.MAX_ROUTES)
+        assertEquals(1,calls.count{it.provider=="llmfaucet"})
+    }
     @Test fun visibleOrUncertainOutputIsNeverReplayed(){
         prove("kilo")
         answer={_,_->MockResponse().setHeader("Content-Type","text/event-stream").setBody(delta("Separuh"))}
@@ -335,14 +344,14 @@ class PublicInferenceEngineTest {
         return out
     }
     /** The whole turn as the chat runs it: this engine, the action loop and the state the owner sees. */
-    private fun converse(question:String,handler:suspend (NativeActionDirective)->ChatEvent.Done?):ChatEvent.Done=runBlocking{
+    private fun converse(question:String,origin:String="http://127.0.0.1:9",handler:suspend (NativeActionDirective)->ChatEvent.Done?):ChatEvent.Done=runBlocking{
         val state=kotlinx.coroutines.flow.MutableStateFlow(my.aksara.nativeapp.feature.chat.ChatState())
         val unsafe=Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").also{it.isAccessible=true}.get(null) as sun.misc.Unsafe
         val bridge=unsafe.allocateInstance(my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge::class.java) as my.aksara.nativeapp.feature.chat.AksaraNativeSystemBridge
         var context=my.aksara.nativeapp.core.storage.SavedConversationContext()
         val transport=my.aksara.nativeapp.feature.chat.ChatInferenceTransport(state,{context},{context=it},{kotlinx.coroutines.Job().also{j->j.complete()}},{english,_->english})
         val pending=my.aksara.nativeapp.feature.chat.ChatStreamCoordinator(state,"a",{0L},{true},{},{0L},Dispatchers.Unconfined)
-        withTimeout(15_000){transport.collect(ChatApi("http://127.0.0.1:9").withPublicInference(engine),bridge,
+        withTimeout(15_000){transport.collect(ChatApi(origin).withPublicInference(engine),bridge,
             offering(question).put("webSearchEnabled",true),question,question,false,false,false,"a",pending,{true},{0L},
             adaptiveSharingAllowed={true},actionHandler=handler)}.finished!!
     }
@@ -361,6 +370,33 @@ class PublicInferenceEngineTest {
         calls.clear();asked.clear();clock+=60_000
         answer={_,_->if(calls.size==1)toolCall("web.search",JSONObject().put("prompt",link).toString()) else reply("Aku tak dapat buka.")}
         assertEquals("Aku tak dapat buka.",converse("tengok $link"){null}.reply);assertTrue(asked.isEmpty())
+    }
+    @Test fun theReasonForTheRouteSurvivesAnAction(){
+        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("llmfaucet");slowGateway()
+        answer={_,_->if(calls.size==1)toolCall("web.read",JSONObject().put("prompt",link).toString()) else reply("Ini repo Aksara.")}
+        val done=converse("ni link repo github $link"){ChatEvent.Done("A repository.","aksara_local",emptyList(),toolsUsed=listOf(it.action),researchStatus="native_observation")}
+        assertEquals("Ini repo Aksara.",done.reply);assertEquals(2,calls.size)
+        assertTrue(done.nativeAudit.toString(),done.nativeAudit["Routes compared"].orEmpty().startsWith("llmfaucet "))
+    }
+    @Test fun theReasonForTheRouteSurvivesAnActionThroughTheGateway(){
+        only("kilo");prove("kilo",firstTokenMs=60_000);repeat(3){health.success(PublicProviderHealth.GATEWAY,"m",300)}
+        val asked=CopyOnWriteArrayList<JSONObject>()
+        MockWebServer().use{server->
+            server.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse{
+                asked+=JSONObject(request.body.readUtf8())
+                val base=JSONObject().put("nativeProtocol",1).put("sources",JSONArray()).put("toolsUsed",JSONArray())
+                val compared=if(asked.size==1)"""[{"provider":"groq","tries":5,"responseMs":400},{"provider":"gemini","tries":0}]""" else """[{"provider":"groq","tries":6,"responseMs":400}]"""
+                base.put("routing",JSONObject().put("compared",JSONArray(compared)))
+                if(asked.size==1)base.put("reply","x").put("provider","aksara_local").put("model","native-intent-router").put("researchStatus","native_action_pending")
+                    .put("nativeAction",JSONObject().put("action","live.weather").put("prompt","Ipoh").put("when","current").put("provider","groq").put("model","m"))
+                else base.put("reply","Ya, 31 C.").put("provider","groq").put("model","m")
+                return MockResponse().setHeader("Content-Type","application/json").setBody(base.toString())
+            }}
+            val done=converse("Panas tak Ipoh?",server.url("/").toString().trimEnd('/')){ChatEvent.Done("Ipoh 31 C","aksara_local",emptyList(),toolsUsed=listOf(it.action),researchStatus="native_observation")}
+            assertEquals("Ya, 31 C.",done.reply);assertEquals(2,asked.size);assertTrue(asked[1].has("nativeResults"))
+            assertTrue(done.nativeAudit.toString(),done.nativeAudit["Routes compared"].orEmpty().startsWith("gateway "))
+            assertEquals("groq (0.4 s, 5 tries) · gemini (untried)",done.nativeAudit["Gateway providers compared"])
+        }
     }
     @Test fun aMalformedProposalInTextIsAnsweredNotEnded(){
         only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=false));prove("llmfaucet");slowGateway()

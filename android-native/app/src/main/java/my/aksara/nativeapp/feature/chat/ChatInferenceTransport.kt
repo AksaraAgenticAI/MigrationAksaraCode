@@ -156,6 +156,8 @@ internal class ChatInferenceTransport(
         while(next!=null&&isCurrentRequest()){
             val current:ChatEvent.Done=next
             next=null
+            // The first choice stands: a continuation returns to the same provider and compares nothing.
+            turnRun.audit=my.aksara.nativeapp.core.network.NativeResponseAudit.choice(current.nativeAudit)+turnRun.audit
             val gateway=!hasPersonalSession&&!current.direct
             val turn=current.actionTurn?:current.nativeAction?.let{d->
                 NativeActionTurn(listOf(NativeActionTurn.Call("call-0",NativeActionSchema.functionName(d.action),d)),null)}
@@ -344,7 +346,7 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
         results.isNotEmpty()->conclude(preface,current,gateway)
         // A provider answer that merely carried an unusable proposal is still an answer.
         current.provider!="aksara_local"&&current.reply.isNotBlank()&&current.researchStatus!="native_action_pending"&&current.toolsUsed.isEmpty()->
-            current.copy(nativeAction=null,actionTurn=null)
+            current.copy(nativeAction=null,actionTurn=null,nativeAudit=current.nativeAudit+audit)
         preface.isNotEmpty()->ChatEvent.Done(preface+"\n\n_"+unusable()+"_",
             current.nativeAction?.provider?.ifBlank{null}?:current.provider,emptyList(),model=current.nativeAction?.model?.ifBlank{null}?:current.model,
             researchStatus="native_unavailable",nativeAudit=current.nativeAudit+audit)

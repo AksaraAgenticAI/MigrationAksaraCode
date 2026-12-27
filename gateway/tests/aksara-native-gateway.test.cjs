@@ -542,6 +542,13 @@ test("native Gemini rate limit expires instead of leaving the slot permanently d
   assert.equal(p.pick(env).slot,1);
  }finally{Date.now=old;}
 });
+test("the reported comparison follows the real order and changes nothing",()=>{
+ const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
+ r.observe("groq",true,900,200,1000,0,{effort:"low",task:"general",firstTokenMs:400});r.observe("openrouter",false,50,500,1000);
+ const order=r.order(["gemini","openrouter","groq"],"low",20000),before=JSON.stringify(r.diagnostics(20000));
+ assert.deepEqual(r.explain(order,"low","general",20000),[{provider:"groq",tries:1,failed:0,responseMs:400},{provider:"gemini",tries:0,failed:0},{provider:"openrouter",tries:1,failed:1}]);
+ assert.equal(JSON.stringify(r.diagnostics(20000)),before);
+});
 test("native long quota cooldown cannot disappear at the metrics TTL",()=>{
  const r=require("../netlify/functions/aksara-native-runtime-v5").createRuntime();
  r.observe("gemini",false,5,429,1000,3600);
@@ -2646,18 +2653,19 @@ test("a turn with a document or picture may use an action and hears its result",
     if(first&&fn)return unifiedSSE([{model,choices:[{index:0,delta:{tool_calls:[{index:0,id:"c1",type:"function",function:{name:fn.name,arguments:JSON.stringify(proposal)}}]},finish_reason:null}]},{model,choices:[{index:0,delta:{},finish_reason:"tool_calls"}]}]);
     return unifiedSSE([{model,choices:[{index:0,delta:{content},finish_reason:null}]},{model,choices:[{index:0,delta:{},finish_reason:"stop"}]}]);
    };
-   const send=async extra=>{const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("fixture-attached-"+name)},adaptiveChat({question:"Betul ke harga ni?",...file,...extra})),
+   const send=async extra=>{const response=await G.handler({...adaptiveEvent({groq:adaptiveRow("fixture-attached-"+name)},adaptiveChat({adaptiveRuntimeContinuity:true,question:"Betul ke harga ni?",...file,...extra})),
     headers:{"x-nf-client-connection-ip":"attached-"+name},streamDeadline:Date.now()+45000,onDelta:()=>{}});
     assert.equal(response.statusCode,200,name+response.body.slice(0,300));return JSON.parse(response.body);};
    const offered=["today.crypto","memory.manage","connector.use"];
    const first=await send({allowedNativeHandoffActions:offered});
    assert.equal(first.nativeAction?.action,"today.crypto",name+JSON.stringify(first).slice(0,300));
    assert.equal(calls.length,1);
+   assert.deepEqual(first.routing.compared.map(x=>x.provider),["groq"]);
    // The file reached the provider with the offer; nothing that changes memory or uses an account was offered with it.
    assert.ok(JSON.stringify(calls[0]).includes(name==="document"?"dilaporkan 90000":"iVBORw0KGgo="),name);
    assert.ok(!(calls[0].tools?.[0]?.function.parameters.properties.action.enum||[]).some(a=>a==="memory.manage"||a==="connector.use"),name);
    const second=await send({allowedNativeHandoffActions:offered,nativeRecipient:"groq",nativeResults:[{action:"today.crypto",content:"BTC 90000"}]});
-   assert.equal(second.reply,"Ya, 90000.",name);assert.equal(second.provider,"groq");
+   assert.equal(second.reply,"Ya, 90000.",name);assert.equal(second.provider,"groq");assert.equal(second.routing.compared[0].tries,1);
   }
  }finally{global.fetch=original;}
 });

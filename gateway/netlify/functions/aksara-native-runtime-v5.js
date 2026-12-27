@@ -55,8 +55,13 @@ function createRuntime(){
   };
   return ranked.sort((a,b)=>score(a)-score(b)||a.x.at-b.x.at||tie.get(a.id)-tie.get(b.id)).map(v=>v.id);
  }
+ // What an order was based on, for the owner's inspector: public provider names and numbers only.
+ function explain(ids,effort,task="general",now=Date.now()){
+  return ids.slice(0,6).map(id=>{const x=get(id,now),p=profile(id,effort,task,now),ms=p?.firstMs||p?.ms||x.firstMs||x.ms;
+   return {provider:id,tries:x.ok+x.fail,failed:x.fail,...(ms>0?{responseMs:Math.round(ms)}:{})};});
+ }
  function diagnostics(now=Date.now()){return [...rows.keys()].map(id=>({id,...get(id,now)}));}
- return {get,observe,order,diagnostics};
+ return {get,observe,order,explain,diagnostics};
 }
 // One observed native routing state per warm gateway process. Factory remains for isolated tests.
 const sharedRuntime=require("./lib/adaptive-credentials").scoped(createRuntime,{observations:true});
