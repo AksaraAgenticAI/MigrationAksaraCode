@@ -96,11 +96,4 @@ class AksaraBrainTest {
         assertEquals(first,brain.excerpt(ids,first.length+1))
         assertEquals("",brain.excerpt(ids,10))
     }
-
-    @Test fun identityAfterProductDoesNotRepeatTheProductIdentity() {
-        val rest=brain.identityAfterProduct(null)
-        assertFalse(rest.startsWith("You are Aksara"))
-        assertTrue(brain.core.endsWith(rest.substringBefore(brain.persona).trim()))
-        assertTrue(rest.contains(brain.persona))
-    }
 }

@@ -80,7 +80,8 @@ any other setup.
 - The key stays on the gateway. A caller cannot send an ILMU key of its own, and the app holds none.
 - The app asks the gateway first while ILMU can answer. While it rests, or when the gateway has no key, the app chooses between
   the gateway and the public endpoints by measurement, exactly as it does without ILMU.
-- `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. ILMU is first in the route order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back once per route. After
+- `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. ILMU is first in the route order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back.
+  One question has several steps; once ILMU gave it nothing, none of the later steps asks or pays ILMU again. After
   visible output or an uncertain tool action nothing is repeated.
 - ILMU is the main provider, not a dependency. After a refusal it rests, and questions go straight to Free Fallback without asking
   it again: 15 minutes for an empty balance or a used-up quota, until midnight in Malaysia for
@@ -105,6 +106,7 @@ any other setup.
   variable in Netlify to a plain number, for example `15`, and deploy. The amounts follow the published prices; the ILMU console is the bill.
 - Stop closes the connection. It is not proof that ILMU stops charging. There is no automatic top-up.
 - `X-ILMU-No-Capture: true` is sent with every request.
-- The app and the gateway's status answer show no amounts. The ledger is in Netlify Blobs, the bill in the ILMU console.
+- The app and the gateway's status answer show no amounts. While a limit or an empty balance lasts, the page says that ILMU rests and
+  Free Fallback answers, in the language of the app; the status answer also names the reason. The ledger is in Netlify Blobs, the bill in the ILMU console.
 - To stop it at once, set `ILMU_MONTHLY_LIMIT_MYR` to `0` or remove `ILMU_API_KEY`, and deploy.
 - The ILMU terms have not been read for use by other people. The owner reads them before a public release.

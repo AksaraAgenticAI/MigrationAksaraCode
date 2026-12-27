@@ -16,6 +16,17 @@ class IlmuConnectionTest {
         assertFalse("the provider refused the gateway's key",read("ready","offline").connected)
         for(state in listOf("server_not_configured",""))assertFalse(state,read(state).connected)
     }
+    /** A limit or an empty balance is a rest that ends by itself, not a refusal of the key. */
+    @Test fun aRestIsNamedInTheLanguageOfTheApp(){
+        fun state(own:String,row:String)=IlmuConnection.parse(JSONObject("""{"ilmu":{"state":"$own"},"providers":[{"id":"ilmu",$row}]}"""))
+        val rests=listOf(state("resting",""""status":"ready""""),state("ready",""""status":"offline","reason":"cooldown","http":402"""))
+        for(rest in rests){
+            assertEquals("resting",rest.state);assertFalse(rest.connected)
+            assertEquals("Resting, Free Fallback answers",rest.label{english,_->english})
+            assertEquals("Berehat, Free Fallback menjawab",rest.label{_,malay->malay})
+        }
+        assertEquals("provider_unavailable",state("resting",""""status":"offline","reason":"cooldown","http":401""").state)
+    }
     /** A gateway from before ILMU, never looks like a connection. */
     @Test fun missingEvidenceIsNeverAConnection(){
         assertFalse(IlmuConnection.parse(JSONObject("""{"providers":[{"id":"ilmu","status":"online"}]}""")).connected)

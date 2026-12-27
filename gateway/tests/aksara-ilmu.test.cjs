@@ -10,7 +10,7 @@ const Main=require("../netlify/functions/aksara-native-chat");
 const KEY="fixture-ilmu-api-key-0001",OWN="fixture-groq-of-this-device";
 const API="https://api.ilmu.ai/v1/chat/completions",GROQ="https://api.groq.com/openai/v1/chat/completions";
 const ENV={ILMU_API_KEY:KEY,AKSARA_FREE_FALLBACKS:"true",GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
- ILMU_MONTHLY_LIMIT_MYR:undefined,ILMU_MAX_CONCURRENT:undefined,AKSARA_UNIFIED_INTENT_ENABLED:undefined,AKSARA_DISABLE_AI:undefined,
+ ILMU_MONTHLY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_PER_IP_MYR:undefined,ILMU_MAX_CONCURRENT:undefined,AKSARA_UNIFIED_INTENT_ENABLED:undefined,AKSARA_DISABLE_AI:undefined,
  AKSARA_DISABLE_TOOLS:undefined,AKSARA_V5_GLOBAL_GUARD:undefined,AKSARA_IMAGE_FALLBACK_ENABLED:undefined,GEMINI_API_KEY:undefined};
 /** The compare-and-swap store that Netlify provides, in memory. */
 function memoryStore(){
@@ -372,9 +372,32 @@ test("a connection check costs nothing and tells nobody what was spent",async()=
   assert.deepEqual(out.ilmu,{state:"ready"});assert.ok(!out.text.includes(KEY));
   assert.equal(out.providers.find(p=>p.id==="ilmu").status,"ready");
   assert.ok(urls.every(url=>url.endsWith("/models")));
+  process.env.ILMU_DAILY_LIMIT_MYR="0";
+  assert.deepEqual((await health()).ilmu,{state:"resting",reason:"daily_limit"},"no amount, only why it rests");
+  assert.ok(urls.every(url=>url.endsWith("/models")));
  });
  await using({env:{ILMU_API_KEY:undefined},fetch:async()=>Response.json({data:[]})},async()=>
   assert.deepEqual((await health()).ilmu,{state:"server_not_configured"}));
+});
+
+test("one question asks ILMU once, however it fails, and what follows is what Free Fallback did before ILMU",async()=>{
+ const failures={
+  "a broken connection":()=>{throw new TypeError("fetch failed");},
+  "an empty answer":(url,{body})=>{const {model,stream}=JSON.parse(body);return stream?sse([]):reply(model,"");},
+  "an outage":()=>refused(503,"server_error"),
+  "silence":(url,{signal})=>new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError"))))
+ };
+ const question={...chatting,question:"Terangkan lubang hitam"};
+ for(const [label,fail] of Object.entries(failures))for(const streaming of label==="silence"?[true]:[false,true]){
+  let asked=0,memory;
+  await using({fetch:async(url,options)=>{if(url===API){asked++;return fail(url,options);}
+   const {model,stream}=JSON.parse(options.body);return stream?sse([chunk(model,{content:"Jawapan "}),chunk(model,{content:"percuma."},"stop")]):reply(model,"Jawapan percuma.");}},async store=>{
+   const out=await post(body(question,{equalProviderPool:true,contextFallback:true}),streaming?{onDelta(){},streamDeadline:Date.now()+(label==="silence"?18000:45000)}:{});
+   assert.equal(out.provider,"groq",label);assert.equal(asked,1,label+(streaming?", streamed":""));
+   memory=out.routing.memory;assert.deepEqual(only(store).held,{},label);
+  });
+  assert.ok(memory.find(row=>row.provider==="ilmu").wait>0,label+": the phone learns that ILMU rests");
+ }
 });
 
 /** Netlify's own library against a stand-in of its storage, reached the way each kind of function reaches it. */
@@ -433,6 +456,6 @@ test("a connector task, which stays with one provider, is never given to ILMU wh
  await using({fetch:async url=>url===API?refused(402,"billing.no_allocation"):reply("openai/gpt-oss-120b")},async store=>{
   assert.equal((await post(body())).provider,"groq");
   assert.ok(only(store).rest>Date.now()+800000);assert.equal(only(store).spent,0);
-  assert.equal(await Ilmu.available(),false);assert.equal(await Ilmu.available(only(store).rest+1),true);
+  assert.equal(await Ilmu.resting(),"refused_by_ilmu");assert.equal(await Ilmu.resting(only(store).rest+1),null);
  });
 });

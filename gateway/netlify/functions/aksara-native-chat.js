@@ -124,7 +124,8 @@ async function handler(event){
   }
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
-  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:{state:Ilmu.state()},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  const rests=target===Ilmu.ID&&Ilmu.ready()?await Ilmu.resting():null;
+  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:rests?{state:"resting",reason:rests}:{state:Ilmu.state()},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
@@ -252,7 +253,8 @@ async function handler(event){
     unifiedStreamAccepted=false;
     if(!contract&&!preAdmissionFailures.has(provider))preAdmissionFailures.set(provider,{provider,status:Number(error.status)||502,phase:"unanswered",latencyMs:Date.now()-unifiedStarted});
    }else if(!unifiedStreamAccepted)rememberPreAdmissionFailure(preAdmissionFailures,provider,error,unifiedStarted);
-   if(!contract&&(unifiedStreamAccepted||error?.unanswered||error?.preAdmissionHttp&&!error.modelScoped))observeFailure(provider,error,unifiedStarted);
+   // No later step asks ILMU again in this request, so its silence has to be recorded here.
+   if(!contract&&(unifiedStreamAccepted||error?.unanswered||error?.preAdmissionHttp&&!error.modelScoped)||provider===Ilmu.ID&&Ilmu.failedHere())observeFailure(provider,error,unifiedStarted);
   };
   for(const [index,provider] of unifiedOrder.entries()){
    if(control.signal.aborted||deadline-Date.now()<=15500)break;

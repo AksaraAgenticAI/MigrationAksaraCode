@@ -25,7 +25,15 @@ const state=(env=process.env)=>String(env.ILMU_API_KEY||"").trim()?"ready":"serv
 const ready=()=>state()==="ready";
 /** The main provider goes first when the ordinary order still contains it: configured, admitted and not cooling down. */
 const first=ids=>ids.includes(ID)?[ID,...ids.filter(id=>id!==ID)]:ids;
-const leading=routes=>({...routes,order:(...args)=>first(routes.order(...args))});
+const unanswered=new WeakSet();
+/** ILMU gave this request nothing: refused, broken, silent or empty. One question has several steps, and none of the later
+ * ones waits for ILMU, or pays it, a second time. */
+const gaveNothing=()=>{const event=Credentials.event();if(event)unanswered.add(event);};
+const failedHere=()=>unanswered.has(Credentials.event());
+const leading=routes=>({...routes,order(...args){
+ const ids=routes.order(...args);
+ return failedHere()&&ids.length>1?ids.filter(id=>id!==ID):first(ids);
+}});
 const modelFor=effort=>effort==="medium"||effort==="high"?REASONING:FAST;
 
 /** Turns the shared request body into what the chosen ILMU model documents. */
@@ -151,13 +159,13 @@ async function reserve(body,now=Date.now()){
  }
  return hold;
 }
-/** Whether ILMU can take a task that must stay with one provider, for this caller and for any instance of the gateway. */
-async function available(now=Date.now()){
+/** Why ILMU would not answer this caller now, for any instance of the gateway, or null when it can. Sends nothing to ILMU. */
+async function resting(now=Date.now()){
  try{
   const row=(await within((async()=>ledger.store().getWithMetadata(month(now),{type:"json",consistency:"strong"}))()))?.data||{spent:0,held:{}};
-  if((row.rest||0)>now)return false;
-  admit(row,TASK,network(now),now);return true;
- }catch(_){return false;}
+  if((row.rest||0)>now)return "refused_by_ilmu";
+  admit(row,TASK,network(now),now);return null;
+ }catch(error){return error.reason||"spending_ledger_unavailable";}
 }
 /** Room that one step of a connector task needs, in millionths of a ringgit. */
 const TASK=30000;
@@ -181,4 +189,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,available,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,first,leading,gaveNothing,failedHere,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};
