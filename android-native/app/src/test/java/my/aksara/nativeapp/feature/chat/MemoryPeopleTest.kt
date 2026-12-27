@@ -82,4 +82,15 @@ class MemoryPeopleTest {
         assertTrue(AksaraMemoryProfile.recall("bila tarikh lahir aku?",notes,true)!!.contains("14/3/1995"))
         assertTrue(NativeMemoryIntegrity.voiceNotes(notes,LearningSnapshot()).let{it.contains("$age tahun")&&!it.contains("1995")})
     }
+
+    @Test fun aFollowUpIsAboutThePersonJustAskedAbout(){
+        val notes="[Pengetahuan pengguna] Individu Jenna => Kakak; umur 25 tahun; tinggal di Ipoh"
+        fun row(text:String,role:String="user")=my.aksara.nativeapp.core.storage.Message(id=text,role=role,text=text)
+        fun sent(q:String,vararg before:String)=ContextPolicy.selectMemory(notes,q,earlier=MemoryPeople.asked(before.flatMap{listOf(row(it),row("Jenna tinggal di Ipoh.","assistant"))})).contains("Jenna")
+        assertTrue(sent("umur dia berapa?","siapa Jenna?"));assertTrue(sent("how old is she?","tell me about my sister"))
+        assertTrue(sent("dia tinggal mana?","siapa Jenna?","umur dia berapa?"));assertTrue(sent("kakakku umur berapa"))
+        assertFalse("someone else",sent("umur dia berapa?","siapa Perdana Menteri Malaysia?"))
+        assertFalse("no longer about them",sent("dia tinggal mana?","siapa Jenna?","siapa Perdana Menteri Malaysia?"))
+        assertFalse("not a follow-up",sent("cuaca hari ini?","siapa Jenna?"));assertFalse(sent("umur dia berapa?"))
+    }
 }

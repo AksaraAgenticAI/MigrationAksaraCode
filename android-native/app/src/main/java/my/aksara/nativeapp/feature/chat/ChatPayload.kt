@@ -69,7 +69,7 @@ internal object ChatPayload {
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
         // Allocate selected memory before history, not only what history leaves.
         val memoryRoom=personalContextLimits?.chars
-        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom,dreamingSources=dreamingSources)
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom,dreamingSources=dreamingSources,earlier=MemoryPeople.asked(completed))
         val boundedHistory=personalContextLimits?.let{limit->
             val room=(limit.chars-notes.length).coerceAtLeast(0)
             if(transportHistory.sumOf{it.text.length}<=room)transportHistory else {

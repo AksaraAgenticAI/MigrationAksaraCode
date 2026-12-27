@@ -128,12 +128,22 @@ internal object MemoryPeople {
     }
     fun knows(notes:String,name:String)=NativeMemoryIntegrity.consolidate(notes).lines().any{of(it)?.let{p->key(p.name)==key(name)}==true}
 
+    private val pronoun=Regex("""(?<!\p{L})(?:dia|beliau|he|she|him|her|his|hers)(?!\p{L})""",RegexOption.IGNORE_CASE)
+    /** The owner's own earlier questions, newest first. */
+    fun asked(history:List<my.aksara.nativeapp.core.storage.Message>):List<String> = history.asReversed().asSequence().filter{it.role=="user"}.map{it.text}.take(4).toList()
+    /** "Umur dia berapa?" is about whoever the question before it was about, and only then is that question read too. */
+    fun followed(question:String,earlier:List<String>):List<String> {
+        val all=mutableListOf(question)
+        for(before in earlier.take(4)){if(!pronoun.containsMatchIn(all.last()))break;all+=before}
+        return all
+    }
+
     /** Whether [question] is about this person: by name, or as the owner's friend, sister and so on. */
     fun isAbout(person:KnownPerson,question:String):Boolean {
         fun says(text:String)=Regex("""(?<![\p{L}\p{N}])"""+Regex.escape(text)+"""(?![\p{L}\p{N}])""",RegexOption.IGNORE_CASE).containsMatchIn(question)
         if(says(person.name)||person.name.substringBefore(' ').let{it.length>=3&&says(it)})return true
         return relations.firstOrNull{key(person.relation) in it}?.any{word->
-            Regex("""(?<!\p{L})(?:"""+Regex.escape(word)+"""s?\s+(?:aku|saya|ku)|my\s+"""+Regex.escape(word)+"""s?)(?!\p{L})""",RegexOption.IGNORE_CASE).containsMatchIn(question)}==true
+            Regex("""(?<!\p{L})(?:"""+Regex.escape(word)+"""(?:s?\s+(?:aku|saya|ku)|ku)|my\s+"""+Regex.escape(word)+"""s?)(?!\p{L})""",RegexOption.IGNORE_CASE).containsMatchIn(question)}==true
     }
 }
 

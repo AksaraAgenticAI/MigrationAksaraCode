@@ -453,4 +453,26 @@ class AksaraMemoryProfileTest{
         assertFalse(AksaraMemoryProfile.factTopics("Aku sekarang tinggal di hotel sampai esok").contains("Lokasi"))
         assertTrue(AksaraMemoryProfile.learn(corrected,"My current residence is Penang").contains("Lokasi => Penang"))
     }
+
+    @Test fun aConditionDoesNotTakeTheFactBesideItAway(){
+        val q="Kalau esok hujan, kita duduk rumah. Aku tinggal di Melaka."
+        assertTrue(AksaraMemoryProfile.learn("",q).contains("Melaka"))
+        assertTrue(AksaraMemoryProfile.factTopics(q).isNotEmpty())
+        val prompt=requireNotNull(AksaraMemoryProfile.synthesisPrompt(q))
+        assertTrue(prompt.contains("Melaka"));assertFalse(prompt.substringAfter("Statement (JSON data)").contains("hujan"))
+        assertEquals(listOf("Aku tinggal di Melaka."),AksaraMemoryProfile.synthesisSlices(q))
+        fun proposal(topic:String,value:String,evidence:String)="{\"facts\":[{\"topic\":\"$topic\",\"value\":\"$value\",\"kind\":\"fact\",\"evidence\":\"$evidence\",\"operation\":\"add\"}]}"
+        assertTrue(AksaraMemoryProfile.groundedProposal(q,proposal("Location","Melaka","tinggal di Melaka")))
+        assertFalse("the condition is no evidence",AksaraMemoryProfile.groundedProposal(q,proposal("Plan","duduk rumah","kita duduk rumah")))
+        assertTrue(AksaraMemoryProfile.learn("","If it rains we stay in. Actually, aku tinggal di Melaka.").contains("Melaka"))
+        assertTrue(AksaraMemoryProfile.learn("","Aku suka durian. Misalnya musang king. Aku tinggal di Melaka.").contains("Melaka"))
+    }
+    @Test fun examplesAndSuppositionsStayOutOfMemory(){
+        for(q in listOf("Kalau aku tinggal di Melaka, aku gembira.","Andaikan aku orang kaya. Aku tinggal di Melaka.","Hai semua. Andaikan aku raja. Aku tinggal di Melaka.","Contoh:\n\nAku tinggal di Melaka.",
+            "Example: I live in Melaka. My name is Ari.","Jika hujan, tutup tingkap. Kalau panas, buka."))
+            {assertEquals(q,"",AksaraMemoryProfile.learn("",q));assertTrue(q,AksaraMemoryProfile.factTopics(q).isEmpty())}
+        assertNull(AksaraMemoryProfile.synthesisPrompt("Andaikan aku orang kaya. Aku tinggal di Melaka."))
+        assertEquals("private material still keeps the whole message out","",AksaraMemoryProfile.learn("","Kalau lupa, password aku fixture-secret-9. Aku tinggal di Melaka."))
+        assertTrue("a paragraph of its own is not part of the example",AksaraMemoryProfile.learn("","Contohnya aku suka kopi.\n\nAku tinggal di Melaka.").contains("Melaka"))
+    }
 }

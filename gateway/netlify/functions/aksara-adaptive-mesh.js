@@ -12,12 +12,9 @@ const NEW_PROVIDERS=Object.freeze([
  {id:"nararouter",key:"NARA_API_KEY",allow:null,url:"https://router.bynara.id/v1/chat/completions",model:NARA_MODELS[0]}
 ]);
 function effort(q,n={},purpose="chat"){
- // Structural signals only: the plan's own task and message size.
- // No phrase or keyword list decides how much reasoning a turn deserves.
+ // The plan's own task decides. Neither the wording nor the length of a message says how much reasoning it deserves.
  if(purpose!=="chat")return n.effort||"low";
- q=String(q||"").trim();
- if(n.task==="research"||n.task==="technical"||n.task==="critical"||q.length>220)return "medium";
- return "low";
+ return ["research","technical","critical"].includes(n.task)?"medium":"low";
 }
 function budget(level,format="default",requested){
  const cap=level==="high"?4400:level==="medium"?2500:1600;
