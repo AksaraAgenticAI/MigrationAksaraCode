@@ -468,7 +468,7 @@ async function handler(event){
     if(emitted&&!answer?.reply)throw fail(502,"Partial stream cannot be replayed on another provider.");
     if(answer?.reply&&r.taskInference){
      const verified=provider==="gemini"?MODELS.has(answer.model):answer.taskRouteVerified===true;
-     if(!verified||taskRouteFor(provider)&&(answer.provider!==r.taskRoute.provider||answer.model!==r.taskRoute.model))throw fail(502,"Project provider/model continuity could not be verified.");
+     if(!verified||taskRouteFor(provider)&&(answer.provider!==r.taskRoute.provider||!Ilmu.continuing(r.taskRoute).includes(answer.model)))throw fail(502,"Project provider/model continuity could not be verified.");
     }
     if(answer?.reply&&(codeTask&&!answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t))||functionTask&&!answer.toolsUsed?.some(t=>["native_function_calculator","gateway_function_calculator"].includes(t)))){attempted.push({provider,status:200,taskStatus:"missing_execution_receipt",latencyMs:Date.now()-started});answer=null;continue;}
     if(answer?.reply&&r.url&&research.status!=="page-read"&&!(r.semanticWeb&&provider!=="gemini")&&!(provider==="gemini"&&Cap.urlTrace(answer.data,tools,r.url).status==="success")){attempted.push({provider,status:200,taskStatus:"missing_url_evidence",latencyMs:Date.now()-started});answer=null;continue;}

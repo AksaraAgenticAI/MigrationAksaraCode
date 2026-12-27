@@ -100,12 +100,13 @@ any other setup.
   | Quick Thinking | plan | `ilmu-glm-5.3-flash` |
   | Inner steps with JSON or forced tools, connector tasks | plan | `ilmu-mini-v3.3` (credit) |
   | Pictures | as without the plan | plan |
-  | Project steps | `ilmu-mini-v3.3` | Free Fallback |
+  | Project steps | `ilmu-mini-v3.3` | plan |
 
   A pool is empty when one of Aksara's limits is reached (credit only) or ILMU answers `402`, `billing.no_allocation` or `billing.token_quota_exhausted`; for the
   plan also `403` or `404`, an account without it. Only then is the other pool asked, once, before any answer exists. A rate limit, an outage or a
   rejected key never leads to the other model: ILMU as a whole rests, and Free Fallback answers. The plan is tried again after an hour, the credit after 15 minutes.
   The plan's model thinks only from effort `medium` up, so Quick Thinking and inner steps get its direct answer.
+  Free Fallback comes after both, for every kind of work (owner, 2026-12-27). A project that moved to the plan does not go back; an app from before this change cannot record the move, so its running project goes on with Free Fallback.
   Speed and quality of the plan's model have not been measured against the paid ones yet.
 - The app asks the gateway first while ILMU can answer. While it rests, or when the gateway has no key, the app chooses between
   the gateway and the public endpoints by measurement, exactly as it does without ILMU.

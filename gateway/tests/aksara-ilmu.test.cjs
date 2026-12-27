@@ -758,14 +758,28 @@ test("a used-up limit in ringgit leaves the plan, also for a streamed question o
    const out=await post(body(chatting,{equalProviderPool:true,contextFallback:true,effort:"medium"}),{onDelta:text=>shown.push(text),streamDeadline:Date.now()+27000});
    assert.deepEqual([out.provider,out.model,out.reply],["ilmu",Ilmu.PLAN,"Hai kau."],out.text);
    assert.deepEqual(asked,[Ilmu.PLAN]);assert.deepEqual(shown,["Hai ","kau."]);
-   assert.equal(await Ilmu.resting(),null);assert.deepEqual(await Ilmu.open({project:true}).then(x=>x.model),undefined,"a project keeps its own model");
+   assert.equal(await Ilmu.resting(),null);assert.equal((await Ilmu.open({project:true})).model,Ilmu.PLAN);
   });
  }
 });
-test("a project that finds its pool empty does not send the owner's questions elsewhere",async()=>{
+test("a project goes on with the plan when the credit is empty, then with Free Fallback, and never back",async()=>{
+ const asked=[];let credit=true,plan=true;
+ const step=(route,more={})=>post(body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,...(route?{adaptiveTaskRoute:{provider:route.provider,model:route.model,...more}}:{})},{effort:"high",equalProviderPool:true,contextFallback:true}));
+ await using({plan:true,fetch:async(url,options)=>{const request=JSON.parse(options.body),{model}=request;asked.push(model);
+  if(url!==API)return reply(model);if(model===Ilmu.PLAN){assert.equal(request.reasoning_effort,"low");return plan?planned(model,100):refused(429,"billing.token_quota_exhausted");}
+  return credit?reply(model):refused(402,"billing.no_allocation");}},async()=>{
+  const first=await step();assert.equal(first.model,Ilmu.FAST);
+  credit=false;asked.length=0;
+  const next=await step(first,{planTakeover:true});assert.equal(next.model,Ilmu.PLAN,next.text);assert.equal(next.adaptiveTaskRouteVerified,true);assert.deepEqual(asked,[Ilmu.FAST,Ilmu.PLAN]);
+  assert.equal((await step()).model,Ilmu.PLAN,"a new project starts there");
+  credit=true;asked.length=0;assert.equal((await step(next)).model,Ilmu.PLAN);assert.deepEqual(asked,[Ilmu.PLAN]);
+  plan=false;assert.equal((await step(next)).provider,"groq");
+ });
+});
+test("a project of an app that cannot record the plan does not send the owner's questions elsewhere",async()=>{
  const asked=[];
  await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);return url!==API?reply(model):model===Ilmu.PLAN?planned(model,100):refused(402,"billing.no_allocation");}},async()=>{
-  const step=await post(body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true},{effort:"high",equalProviderPool:true,contextFallback:true}));
+  const step=await post(body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,adaptiveTaskRoute:{provider:"ilmu",model:Ilmu.FAST}},{effort:"high",equalProviderPool:true,contextFallback:true}));
   assert.equal(step.provider,"groq",step.text);assert.equal(asked[0],Ilmu.FAST);assert.ok(!asked.includes(Ilmu.PLAN));
   asked.length=0;assert.equal((await post(body({},{effort:"high"}))).model,Ilmu.PLAN);assert.deepEqual(asked,[Ilmu.PLAN]);
  });

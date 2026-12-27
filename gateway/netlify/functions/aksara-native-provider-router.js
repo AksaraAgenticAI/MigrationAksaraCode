@@ -322,9 +322,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(provider.id===Ilmu.ID){
      headers["X-ILMU-No-Capture"]="true";
      // A task that is bound to one model, or a second round of the same question, stays with it.
-     const models=taskRoute||pinnedMcp||holds.some(hold=>hold.usage)?[body.model]:Ilmu.modelsFor(ownKind);
-     // An inner step has to be quick and exact: the plan's model answers it without thinking first, as the fast model does.
-     return Ilmu.ask(body,models,{effort:ownKind.structured||pinnedMcp?"low":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
+     const models=pinnedMcp||holds.some(hold=>hold.usage)?[body.model]:taskRoute?Ilmu.continuing(taskRoute):Ilmu.modelsFor(ownKind);
+     // An inner step or a part of a project has to be quick and complete: the plan's model answers it without thinking first, as the fast model does.
+     return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
       send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
     }
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
@@ -502,7 +502,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      taskRouteVerified=modelReported&&typeof observed==="string"&&observed.endsWith(":free")&&
        (taskCatalogModel?observed===taskCatalogModel.id:catalog?.status==="ready"&&catalog.models.some(row=>row.id===observed));
     }else taskRouteVerified=provider.id!=="apisfreellm"&&observed===body.model;
-    if(!taskRouteVerified||taskRoute&&observed!==taskRoute.model)throw Object.assign(new Error("Project model identity unavailable"),{status:502,reason:"task_model_unverified"});
+    if(!taskRouteVerified||taskRoute&&!Ilmu.continuing(taskRoute).includes(observed))throw Object.assign(new Error("Project model identity unavailable"),{status:502,reason:"task_model_unverified"});
    }
    const finalChoice=singleChoice(data);
    if(!["stop","length"].includes(finalChoice.finish_reason))throw Object.assign(new Error("Provider reply has no supported terminal reason"),{status:502,reason:"invalid_finish"});

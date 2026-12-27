@@ -19,11 +19,13 @@ const MODELS=Object.freeze({
 /** The ILMU models for one kind of work, best first. The next one is asked only when the allowance of the one before is used up.
  * Autonomous and Deep Reasoning belong to the reasoning model. Quick Thinking and the inner steps that need forced tools or JSON,
  * which that model does not document, use the plan first. A picture stays with the models it was tried on. The steps of a project keep
- * the fast model: such a step counts only when it is complete, and within Netlify's 30 seconds a four-page report was ready after 8
- * on it and never on the reasoning model (2026-12-27); the plan's model has not been timed. */
-const modelsFor=({structured=false,project=false,picture=false,effort=""}={})=>project?[FAST]:picture?[structured?FAST:REASONING,PLAN]:
+ * the fast model first: such a step counts only when it is complete, and within Netlify's 30 seconds a four-page report was ready after
+ * 8 on it and never on the reasoning model (2026-12-27); the plan's model has not been timed. */
+const modelsFor=({structured=false,project=false,picture=false,effort=""}={})=>project?[FAST,PLAN]:picture?[structured?FAST:REASONING,PLAN]:
  structured?[PLAN,FAST]:effort==="low"?[PLAN,REASONING]:[REASONING,PLAN];
 const modelFor=kind=>modelsFor(kind)[0];
+/** The models a project may go on with. It keeps its own; once the credit is empty the plan takes over, if the app can record that. */
+const continuing=route=>[...new Set([route.model,...(route.provider===ID&&route.planTakeover===true?[PLAN]:[])])];
 const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://api.ilmu.ai/v1/chat/completions",model:FAST});
 // More than ILMU can write before a function has to end (measured: up to some 230 tokens a second). It is not a limit
 // on answers, but an interrupted answer is booked at this size.
@@ -217,11 +219,11 @@ async function reserve(body,now=Date.now()){
 const telling=refusals=>refusals.find(error=>error.reason!=="plan_unavailable")||refusals[0];
 /** Asks the models in order until one is not refused for an empty pool, and returns its answer. Such a refusal comes before any answer
  * and costs nothing, so nothing is repeated. [holds] receives every reservation; [send] posts [body] as it then stands. */
-async function ask(body,models,{effort,search=false,holds,stopped=()=>false,send}){
+async function ask(body,models,{effort,planEffort=effort,search=false,holds,stopped=()=>false,send}){
  const plain={...body},refusals=[];
  for(const model of models){
   for(const name of Object.keys(body))delete body[name];
-  shape(Object.assign(body,plain,{model}),effort,search);
+  shape(Object.assign(body,plain,{model}),model===PLAN?planEffort:effort,search);
   let hold;
   try{hold=await reserve(body);}
   catch(error){if(!CLOSED.has(error.reason))throw error;refusals.push(error);continue;}
@@ -301,4 +303,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,PLAN,state,ready,leading,gaveNothing,stopped,failedHere,modelsFor,modelFor,shape,closes,reservation,cost,ledger,reserve,settle,ask,open,resting,usage,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,PLAN,state,ready,leading,gaveNothing,stopped,failedHere,modelsFor,modelFor,continuing,shape,closes,reservation,cost,ledger,reserve,settle,ask,open,resting,usage,probe};
