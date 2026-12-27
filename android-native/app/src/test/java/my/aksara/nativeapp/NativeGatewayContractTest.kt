@@ -46,6 +46,11 @@ class NativeGatewayContractTest {
                 api.postAdaptiveMcpSelection(route, "fixture", { error("consent revoked") }, true, null)
             }.isFailure)
             assertEquals(2, server.requestCount)
+            server.enqueue(MockResponse().setBody(receipt.put("model","openai/gpt-oss-120b").toString()))
+            assertEquals("groq",requireNotNull(api.adaptiveMcpRoute(without="ilmu")).provider)
+            assertEquals("ilmu",JSONObject(server.takeRequest().body.readUtf8()).getString("avoid"))
+            server.enqueue(MockResponse().setBody(receipt.toString()))
+            assertTrue("the avoided provider is never accepted again",runCatching{api.adaptiveMcpRoute(without="groq")}.isFailure)
         }
     }
 

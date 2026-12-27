@@ -14,7 +14,8 @@ import java.io.IOException
  * history, memory, tools or web search, and nothing is stored.
  */
 internal object OneQuestion {
-    fun payload(question:String):JSONObject = ChatPayload.chatPayload(question,emptyList(),"cahaya","",false,"",emptyList())
+    /** [mode]: a short verdict needs no long thought; an answer the owner reads follows their Thinking Mode. */
+    fun payload(question:String,mode:String="cahaya"):JSONObject = ChatPayload.chatPayload(question,emptyList(),mode,"",false,"",emptyList())
         .put("nativeSynthesis",true).put("contextFallback",false).put("webSearchEnabled",false)
 
     /** The Adaptive route with the measurements and waits this phone keeps, so a provider that is resting is not asked again. */
@@ -24,9 +25,9 @@ internal object OneQuestion {
     suspend fun ask(api:ChatApi,question:String):String = api.post(BackendRoutes.CHAT,payload(question)).optString("reply")
 
     /** The answer of the personal provider that is selected, or null when Adaptive answers. */
-    suspend fun selected(app:Context,question:String):String?{
+    suspend fun selected(app:Context,question:String,mode:String="cahaya"):String?{
         withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}?.let{(access,credential)->
-            return NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload(question))}.optString("reply")
+            return NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload(question,mode))}.optString("reply")
         }
         return null
     }
@@ -40,9 +41,10 @@ internal object OneQuestion {
             }
             return result.answer?.takeIf(String::isNotBlank)?:throw IOException(result.error?:"Local inference failed.")
         }
-        selected(app,question)?.let{return it.ifBlank{throw IOException("The answer was empty.")}}
+        val mode=withContext(Dispatchers.IO){NativeCognitivePlan.savedMode(app)}
+        selected(app,question,mode)?.let{return it.ifBlank{throw IOException("The answer was empty.")}}
         var reply=""
-        api(app).chat(payload(question)).collect{event->
+        api(app).chat(payload(question,mode)).collect{event->
                 if(event is ChatEvent.Delta)onDelta(event.text) else if(event is ChatEvent.Done)reply=event.reply
             }
         return reply.ifBlank{throw IOException("The answer was empty.")}

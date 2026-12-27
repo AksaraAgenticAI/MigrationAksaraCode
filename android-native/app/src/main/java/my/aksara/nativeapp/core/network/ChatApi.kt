@@ -188,6 +188,8 @@ internal data class TaskInferenceRoute(val provider:String,val model:String,val 
     init{require((if(direct)provider in PublicProviderCatalog.ids&&!PublicProviderCatalog.standaloneOnly(provider) else provider in AdaptiveCredentialProviders.taskRouteIds)&&
         model.length<=140&&PersonalProviderCatalog.validModel(model))}
     fun encode()=JSONObject().put("provider",provider).put("model",model).also{if(direct)it.put("direct",true)}
+    /** A project keeps its model. Only the paid main provider can run out between two steps, and then another one takes over. */
+    fun mayBecome(next:TaskInferenceRoute)=this==next||provider==GatewayRouteMemory.MAIN&&next.provider!=GatewayRouteMemory.MAIN
     companion object {
         fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"),row.optBoolean("direct"))
     }
@@ -202,17 +204,17 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
     private suspend fun current():TaskInferenceRoute?=mutex.withLock{selected?:parent?.current()}
     private suspend fun record(route:TaskInferenceRoute):Unit=mutex.withLock{
         val prior=selected
-        check(prior==null||prior==route){"Task inference model changed."}
+        check(prior==null||prior.mayBecome(route)){"Task inference model changed."}
         parent?.record(route)
-        if(prior==null){persist(route);selected=route}
+        if(prior!=route){persist(route);selected=route}
     }
     suspend fun query(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=dispatchMutex.withLock{
         queryLocked(payload,dispatch)
     }
     private suspend fun queryLocked(payload:JSONObject,dispatch:suspend (JSONObject)->ChatEvent.Done):ChatEvent.Done=mutex.withLock{
         val inherited=parent?.current()
-        check(selected==null||inherited==null||selected==inherited){"Nested task inference model changed."}
-        if(selected==null&&inherited!=null){persist(inherited);selected=inherited}
+        check(inherited==null||selected?.mayBecome(inherited)!=false||inherited.mayBecome(selected!!)){"Nested task inference model changed."}
+        if(inherited!=null&&selected?.mayBecome(inherited)!=false&&selected!=inherited){persist(inherited);selected=inherited}
         selected?.let{parent?.record(it)}
         val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true).put("equalProviderPool",true)
         selected?.let{request.put("adaptiveTaskRoute",it.encode())}
@@ -221,8 +223,8 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         check(result.adaptiveTaskRouteVerified){"Gateway did not verify a resumable model identity."}
         val observed=TaskInferenceRoute(result.provider,result.model,result.direct)
         val prior=selected
-        if(prior==null){parent?.record(observed);persist(observed);selected=observed}
-        else check(prior==observed){"Project inference model changed; result rejected."}
+        check(prior==null||prior.mayBecome(observed)){"Project inference model changed; result rejected."}
+        if(prior!=observed){parent?.record(observed);persist(observed);selected=observed}
         result
     }
 }
@@ -362,13 +364,14 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
 
     /** Resolve a single recipient before disclosure. No user or connector data in discovery. */
-    internal suspend fun adaptiveMcpRoute(vision:Boolean=false): AdaptiveMcpRoute? {
+    /** [without]: a provider that refused before any connector action. */
+    internal suspend fun adaptiveMcpRoute(vision:Boolean=false,without:String?=null): AdaptiveMcpRoute? {
         if (personalSession != null) return null
-        val result = postRaw(BackendRoutes.MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true)})
+        val result = postRaw(BackendRoutes.MCP, JSONObject().put("nativeMcpProtocol", 2).put("discover", true).apply{if(vision)put("vision",true);if(without!=null)put("avoid",without)})
         check(result.optInt("nativeProtocol") == 1 && result.optInt("nativeMcpProtocol") == 2)
         val provider = result.getString("provider")
         val model = result.getString("model")
-        require(provider in AdaptiveCredentialProviders.chatIds)
+        require(provider in AdaptiveCredentialProviders.chatIds&&provider!=without)
         require(Regex("[@a-zA-Z0-9_./:-]{1,140}").matches(model))
         require(!vision||result.optBoolean("vision"))
         return AdaptiveMcpRoute(provider, model, origin)

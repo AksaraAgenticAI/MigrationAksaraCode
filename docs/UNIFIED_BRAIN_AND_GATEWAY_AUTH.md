@@ -101,7 +101,12 @@ any other setup.
   cut off without a usage report counts at its reservation. If the ledger cannot be read within 2.5 seconds, nothing is sent and Free
   Fallback answers.
 - A connector task stays with one provider from beginning to end. ILMU is chosen for it only if the ledger shows room for this caller and
-  ILMU has not reported an empty balance or a rejected key.
+  ILMU has not reported an empty balance or a rejected key. If ILMU still refuses its first request, before any connector action, the app picks
+  another provider and asks the owner again with that provider's name. After an action the model never changes.
+- A project step uses ILMU too and keeps its model. When ILMU never answers a step (no credit, limit, no key, outage), that step goes on with Free
+  Fallback in the same request, and the project records and keeps the model that took over. No other provider can be replaced this way.
+- Thinking Mode selects the ILMU model wherever the owner asks: Chat, selected text and projects. A short verdict of the Cortex composer always uses
+  the fast model.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
   when it is lower than the shared limit; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
   blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.

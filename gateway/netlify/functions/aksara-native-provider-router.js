@@ -637,8 +637,8 @@ async function unifiedIntentRoute(id,ai,signal,effort,streaming,{cachedOnly=fals
 function freeToolModel(row){
  return /^[a-z0-9._/-]+:free$/i.test(row.id)&&["tools","tool_choice"].every(k=>row.supportedParameters.includes(k));
 }
-async function mcpRoute(ai,signal,geminiModel,vision=false){
- const available=configured(ai).filter(p=>p.id!=="apisfreellm");
+async function mcpRoute(ai,signal,geminiModel,vision=false,avoid=""){
+ const available=configured(ai).filter(p=>p.id!=="apisfreellm"&&p.id!==avoid);
  if(geminiModel)available.push({id:"gemini",model:geminiModel});
  const Runtime=Ilmu.leading(require("./aksara-native-runtime-v5").sharedRuntime),order=Runtime.order(available.map(p=>p.id),"low");
  for(const id of order){

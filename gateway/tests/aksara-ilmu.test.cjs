@@ -480,6 +480,45 @@ test("the free providers keep the exact order they have without ILMU",()=>{
   assert.deepEqual(Ilmu.leading(plain).order([...free,"ilmu"],"low",now),plain.order(free,"low",now));
  }
 });
+test("a project uses ILMU, and a step that ILMU never answers goes on with another provider, once",async()=>{
+ const step=route=>body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,...(route?{adaptiveTaskRoute:route}:{})},{effort:"high",equalProviderPool:true,contextFallback:true});
+ const failures={credit:()=>refused(402,"billing.no_allocation"),key:()=>refused(401,"auth.invalid_key"),rate:()=>refused(429,"rate_limit.exceeded"),outage:()=>refused(503,"x"),connection:()=>{throw new TypeError("fetch failed");}};
+ for(const [label,fail] of [...Object.entries(failures),["no key"],["limit"],["ledger"]]){
+  let working=true;const urls=[];
+  await using({fetch:async(url,options)=>{urls.push(url);if(url===API&&!working)return fail();return reply(JSON.parse(options.body).model);}},async()=>{
+   const first=await post(step());assert.equal(first.provider,"ilmu",label);assert.equal(first.model,Ilmu.REASONING);assert.equal(first.adaptiveTaskRouteVerified,true);
+   const route={provider:first.provider,model:first.model};assert.equal((await post(step(route))).provider,"ilmu","it stays while ILMU answers");
+   working=false;urls.length=0;
+   if(label==="no key")delete process.env.ILMU_API_KEY;else if(label==="limit")process.env.ILMU_DAILY_LIMIT_MYR="0";else if(label==="ledger")Ilmu.ledger.store=()=>{throw Error("offline");};
+   const next=await post(step(route));
+   assert.equal(next.provider,"groq",label+": "+next.text.slice(0,200));assert.equal(next.adaptiveTaskRouteVerified,true);
+   assert.deepEqual(urls,fail?[API,GROQ]:[GROQ],label);
+   // The model that took over is kept like any other: ILMU is not asked again for this project.
+   working=true;urls.length=0;assert.equal((await post(step({provider:next.provider,model:next.model}))).provider,"groq");assert.deepEqual(urls,[GROQ]);
+  });
+ }
+});
+test("Thinking Mode decides the ILMU model wherever the owner asks, and size decides for memory proposals",async()=>{
+ const sent=[],long="Terangkan. ".repeat(60);
+ const shapes={chat:[{...chatting},{equalProviderPool:true,contextFallback:true}],resolved:[{...chatting,nativeIntentResolved:true},{equalProviderPool:true,contextFallback:true}],
+  "selected text":[{nativeSynthesis:true},{}],project:[{adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true},{equalProviderPool:true,contextFallback:true}]};
+ await using({fetch:async(url,options)=>{const b=JSON.parse(options.body);sent.push([b.model,b.reasoning_effort]);return reply(b.model);}},async()=>{
+  for(const [label,[more,plan]] of Object.entries(shapes))for(const [effort,question,expected] of [["low",long,[Ilmu.FAST,undefined]],["medium","Hai",[Ilmu.REASONING,"medium"]],["high","Hai",[Ilmu.REASONING,"high"]]]){
+   sent.length=0;await post(body({...more,question},{...plan,effort}));assert.deepEqual(sent[0],expected,label+" "+effort);
+  }
+  sent.length=0;await post(body({nativeSynthesis:true,memoryProposalPool:true,question:long},{format:"json",memoryProposalPool:true,effort:"low"}));
+  assert.deepEqual(sent[0],["openai/gpt-oss-120b","medium"]);
+ });
+});
+test("a connector task asks for another provider only by name, and never gets ILMU back for it",async()=>{
+ const {validatePinnedMcp}=require("../netlify/functions/lib/native-mcp");
+ assert.deepEqual(validatePinnedMcp({nativeMcpProtocol:2,discover:true,avoid:"ilmu"}),{discover:true,avoid:"ilmu"});
+ for(const wrong of [{avoid:"groq"},{avoid:true},{vision:false},{question:"x"}])assert.throws(()=>validatePinnedMcp({nativeMcpProtocol:2,discover:true,...wrong}));
+ await using({env:{SEALION_API_KEY:"fixture-sea"},fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{
+  assert.equal((await Router.mcpRoute(null,undefined,null)).provider,"ilmu");
+  const other=await Router.mcpRoute(null,undefined,null,false,"ilmu");assert.ok(other&&other.provider!=="ilmu");
+ });
+});
 test("after a limit is raised ILMU leads again within fifteen minutes",async t=>{
  t.mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,10,4)});
  await using({env:{ILMU_DAILY_LIMIT_MYR:"0"},fetch:async(url,options)=>reply(JSON.parse(options.body).model)},async()=>{

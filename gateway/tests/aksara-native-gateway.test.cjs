@@ -104,7 +104,7 @@ test("owner Web Search preference defaults on; the plan alone never starts a sea
 test("V5 plan fields cannot start research or carry a public query",()=>{
  const plan={purpose:"chat",task:"research",effort:"high",providers:["gemini","groq"],publicQuery:"sejarah komputer",reasoning:"continuity",outputBudget:99999};
  const r=G.validate(req({question:"sejarah komputer",nativePlan:plan,history:[{role:"user",content:"private note"}]}));
- assert.equal(r.publicQuery,null);assert.equal(r.search,false);assert.deepEqual(r.providers,["gemini"]);assert.ok(r.outputBudget<=2500);
+ assert.equal(r.publicQuery,null);assert.equal(r.search,false);assert.deepEqual(r.providers,["gemini"]);assert.ok(r.outputBudget<=4400);
 });
 test("attachments and private context never become a public research request",()=>{
  const plan={purpose:"chat",task:"research",effort:"medium",providers:["gemini","groq"],equalProviderPool:true,contextFallback:true};

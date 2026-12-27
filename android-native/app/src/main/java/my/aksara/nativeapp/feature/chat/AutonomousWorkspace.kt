@@ -96,7 +96,7 @@ internal object AutonomousWorkspace {
         val file=File(folder,"project.json")
         val saved=read(file)
         require(routeMatches(saved.optString("routeBinding"),route))
-        saved.optJSONObject("inferenceRoute")?.let{require(TaskInferenceRoute.decode(it)==selected)}
+        saved.optJSONObject("inferenceRoute")?.let{require(TaskInferenceRoute.decode(it).mayBecome(selected))}
         write(file,saved.put("inferenceRoute",selected.encode()))
     }
     private fun hash(file:File):String {

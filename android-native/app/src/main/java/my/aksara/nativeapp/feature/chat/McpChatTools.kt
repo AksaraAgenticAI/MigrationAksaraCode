@@ -10,8 +10,10 @@ import my.aksara.nativeapp.core.mcp.McpIntegrationService
 import my.aksara.nativeapp.core.mcp.McpPublicCatalog
 import my.aksara.nativeapp.core.mcp.McpConnectorCatalog
 import my.aksara.nativeapp.core.mcp.StreamableMcpClient
+import my.aksara.nativeapp.core.network.ApiFailure
 import my.aksara.nativeapp.core.network.ChatApi
 import my.aksara.nativeapp.core.network.ChatEvent
+import my.aksara.nativeapp.core.network.GatewayRouteMemory
 import my.aksara.nativeapp.core.network.ProviderUsage
 import my.aksara.nativeapp.core.network.PersonalInferenceWire
 import my.aksara.nativeapp.core.mcp.ConnectorSharingPolicy
@@ -171,6 +173,10 @@ internal object McpChatTools {
     private const val MAX_OBSERVATION_CHARS = 240000
     // Reuse the direct inference lifecycle. Per-call gateway and provider bounds remain authoritative.
     private const val MAX_EXECUTION_MS = my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS
+    /** The paid main provider can turn out to be empty only when it is first asked. Before any connector action another one
+     * may be chosen then; after an action, or when it is unclear what happened, the task never changes its model. */
+    internal fun recipientMayChange(provider:String?,refused:Boolean,actions:Int)=
+        refused&&actions==0&&provider==GatewayRouteMemory.MAIN
     internal fun canSelectTool(remainingProviderCalls: Int?, observationChars: Int, elapsedMs: Long): Boolean =
         (remainingProviderCalls == null || remainingProviderCalls > 1) &&
             observationChars < MAX_OBSERVATION_CHARS - 12000 && elapsedMs < MAX_EXECUTION_MS
@@ -442,21 +448,16 @@ internal object McpChatTools {
         val personalRecipient = api.pinnedPersonalToolRecipient()
         // Both public and private Adaptive exchanges use the same request-pinned
         // function route; never switch models after a connector action.
-        val adaptiveRoute = if (personalRecipient == null) {
-            try {
-                withTimeoutOrNull(minOf(10_000L, remainingExecutionMs(elapsedMs()))) { api.adaptiveMcpRoute(vision=images!=null) }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { null }
-        } else null
-        val adaptiveRecipient = adaptiveRoute?.recipient
+        suspend fun discover(without:String?=null) = try {
+            withTimeoutOrNull(minOf(10_000L, remainingExecutionMs(elapsedMs()))) { api.adaptiveMcpRoute(vision=images!=null,without=without) }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { null }
+        var pinnedRoute = if (personalRecipient == null) discover() else null
         val directSelection=personalRecipient!=null
         var continuation: JSONObject? = null
         val callIds = mutableSetOf<String>()
-        val privateRecipient = if(privateDialogue) (personalRecipient ?: adaptiveRecipient) else null
-        if (personalRecipient==null&&adaptiveRoute==null)
+        if (personalRecipient==null&&pinnedRoute==null)
             return unavailable("No compatible pinned MCP provider is available. No connector action submitted.")
-        if (privateDialogue && privateRecipient == null)
-            return unavailable("No protected MCP provider is available. No connector data was sent.")
         fun disclosureStillAllowed():Boolean = !privateDialogue || (approvedScope&&policyCurrent()&&
             service.registrations().let{current->ids.all{id->current.firstOrNull{it.id==id}==registrations.firstOrNull{it.id==id}}})
         val candidates = mutableListOf<Candidate>()
@@ -573,7 +574,8 @@ internal object McpChatTools {
             val nativePersonalSelection = api.nativeMcpSelectionAvailable()
             val freshExchange=catalogueChanged||privateDialogue&&sharing.mode==ConnectorSharingPolicy.Mode.ASK
             if((freshExchange||!nativePersonalSelection)&&boundedObservations.length()<observations.length())truncated=true
-            val selectionPolicy = if ((nativePersonalSelection || adaptiveRecipient!=null) && toolsAllowed)
+            val adaptiveRoute = pinnedRoute
+            val selectionPolicy = if ((nativePersonalSelection || adaptiveRoute!=null) && toolsAllowed)
                 "Use aksara_mcp_decision to select one listed index with exact arguments or answer from verified observations. Never invent evidence. For Context7 resolve the library ID before query-docs."
             else if (!toolsAllowed)
                 "Return JSON only: {\"answer\":\"answer based only on supplied observations; cite actual source URLs when present\"}. No more tools."
@@ -596,8 +598,8 @@ internal object McpChatTools {
                 if(decision==ConnectorSharingPolicy.Decision.BLOCK){failure="Private connector cloud sharing is disabled.";break}
                 if(decision==ConnectorSharingPolicy.Decision.ASK){
                 progress("mcp.disclosure", "queued")
-                val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(privateRecipient),
-                    if(adaptiveRecipient!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC,
+                val disclosure = Approval(java.util.UUID.randomUUID().toString(), requireNotNull(personalRecipient ?: adaptiveRoute?.recipient),
+                    if(adaptiveRoute!=null) "Protected Adaptive route · no fallback" else "Direct personal provider", if(images==null)"Private connector data disclosure" else "Private connector data and ${images.length()} selected image(s)", providerQuestion, disclosure = true,requestDisclosure=sharing.mode==ConnectorSharingPolicy.Mode.AUTOMATIC,
                     disclosureSummary="Request: "+question+"\nConnectors: "+registrations.filter{it.id in ids}.joinToString(", "){it.name}+
                         (if(singleScopedGithub&&repoScope!=null)"\nRepository: "+repoScope.owner+"/"+repoScope.repo else "")+
                         "\nReturned observations: "+boundedObservations.length()+
@@ -615,6 +617,7 @@ internal object McpChatTools {
                 }
                 progress("mcp.disclosure", "running")
             }
+            var refused = false
             val response = try {
                 withTimeoutOrNull(selectionWaitMs(directSelection,elapsedMs())) {
                     val beforeDispatch={
@@ -636,10 +639,19 @@ internal object McpChatTools {
                         } }, requirePersonal = privateDialogue, nativeMcp = nativePersonalSelection,beforeDispatch=beforeDispatch)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: ApiFailure) { refused = true; null }
             catch (_: Exception) { null }
             if (privateDialogue) progress("mcp.disclosure", if (response == null) "unavailable" else "returned")
             if (response == null) {
                 exchangeUsage.incomplete()
+                if (recipientMayChange(adaptiveRoute?.provider,refused,submitted.size+observations.length())) {
+                    val next = discover(adaptiveRoute?.provider)
+                    if (next != null) {
+                        // What the owner approved was the first recipient, so the new one is asked for by name.
+                        pinnedRoute = next; approvedScope = false
+                        continue
+                    }
+                }
                 if(failure.isBlank())failure = my.aksara.nativeapp.core.design.backgroundUiLabel(context,"The provider could not prepare the next MCP step.","Provider tidak dapat menyediakan langkah MCP seterusnya.")
                 break
             }

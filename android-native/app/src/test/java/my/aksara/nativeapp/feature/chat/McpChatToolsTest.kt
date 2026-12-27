@@ -389,6 +389,13 @@ class McpChatToolsTest {
         assertTrue(gate.connectorPayloadDetected("OTP 123456"))
     }
 
+    @Test fun onlyAnUnusedMainProviderGivesItsConnectorTaskToAnother(){
+        assertTrue(McpChatTools.recipientMayChange("ilmu",refused=true,actions=0))
+        assertFalse("after a connector action the model never changes",McpChatTools.recipientMayChange("ilmu",refused=true,actions=1))
+        assertFalse("unclear what happened",McpChatTools.recipientMayChange("ilmu",refused=false,actions=0))
+        assertFalse(McpChatTools.recipientMayChange("groq",refused=true,actions=0))
+        assertFalse(McpChatTools.recipientMayChange(null,refused=true,actions=0))
+    }
     @Test fun duplicateActionIdentityIgnoresKeyOrderButNotActualValues(){
         val a=JSONObject("""{"query":"fixture","nested":{"a":1,"b":true}}""")
         val b=JSONObject("""{"nested":{"b":true,"a":1.0},"query":"fixture"}""")
