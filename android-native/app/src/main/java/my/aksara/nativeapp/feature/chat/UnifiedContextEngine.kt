@@ -296,9 +296,10 @@ internal class UnifiedContextEngine(
         val byId=entries.associateBy{it.first}
         val average=entries.map{it.third.length.coerceAtLeast(1).toLong()}.average().toInt().coerceAtLeast(1)
         val limit=(budget/average).coerceIn(1,entries.size)
-        val seeds=vectorIndex.search(queryVector,canonicalNamespace,limit)
-            .filter{it.similarity.isFinite()&&it.similarity>=MIN_SEMANTIC_SIMILARITY&&it.similarity<=1f}
-            .mapNotNull{byHash[it.sourceIdHash]}.distinctBy{it.first}
+        val scored=vectorIndex.search(queryVector,canonicalNamespace,Int.MAX_VALUE)
+            .filter{it.sourceIdHash in byHash&&it.similarity.isFinite()&&it.similarity>=MIN_SEMANTIC_SIMILARITY&&it.similarity<=1f}
+        val seeds=standingOut(scored,NOTE_LEAD){it.similarity}
+            .mapNotNull{byHash[it.sourceIdHash]}.distinctBy{it.first}.take(limit)
         // Only extend an E5 match when a neighbor has independent subject
         // overlap. Never treat a similar value alone as the same person/fact.
         val related=seeds.flatMap{seed->
@@ -692,8 +693,7 @@ internal class UnifiedContextEngine(
                 val scored=brain.sections.map{it.id to VectorMath.cosineNormalized(query,brainVectors.getValue(it.id))}
                     .sortedByDescending{it.second}
                 val best=scored.firstOrNull()?.second?:return@withContext emptyList<String>()
-                if(best<BRAIN_MIN_SIMILARITY)emptyList()
-                else scored.filter{it.second>=BRAIN_MIN_SIMILARITY&&it.second>=best-BRAIN_MARGIN}.take(4).map{it.first}
+                standingOut(scored,BRAIN_LEAD){it.second}.filter{it.second>=best-BRAIN_MARGIN}.take(4).map{it.first}
             }
         }.orEmpty()
 
@@ -706,8 +706,20 @@ internal class UnifiedContextEngine(
     companion object {
         private const val TURN_NODE = "turn:"
         private const val MIN_SEMANTIC_SIMILARITY = 0.62f
-        // Product-knowledge selection thresholds. Uncalibrated on device; see PR validation notes.
-        private const val BRAIN_MIN_SIMILARITY = 0.80f
+        // E5 scores any two short texts between about 0.77 and 0.85, so a fixed level admits everything, also for a
+        // greeting. What tells a related row apart is how far it leads the others for the same question. Measured with
+        // the bundled model on labelled Malay, English and mixed questions; see the PR that introduced this.
+        private const val NOTE_LEAD = 0.008f
+        private const val BRAIN_LEAD = 0.03f
+        /** Too few rows to say what is ordinary: then all of them are candidates. */
+        private const val MIN_COMPARABLE = 8
+        /** The rows of [scored] (best first) that lead the median row by [lead]. */
+        internal fun <T> standingOut(scored:List<T>,lead:Float,score:(T)->Float):List<T>{
+            if(scored.size<MIN_COMPARABLE)return scored
+            val ordered=scored.map(score).sorted()
+            val middle=(ordered[(ordered.size-1)/2]+ordered[ordered.size/2])/2f
+            return scored.filter{score(it)>=middle+lead}
+        }
         private const val BRAIN_MARGIN = 0.04f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"
         private const val ARCHIVE_ANCHOR_MARKER = "[Anchor kronologi arkib setempat · mesej terawal atau terkini yang masih tersimpan · bukan fakta runtime semasa]"

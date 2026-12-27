@@ -8,6 +8,14 @@
 - Prompt shape: `core` is always sent and includes a compact map of the whole product, so a question with no selected
   section still describes all of Aksara rather than one module. Detailed sections are sent only when selected for the request
   (at most 4 by default, 6 accepted, 6,000 characters).
+- Prompt order, on the gateway (`native-prompt.js`) and on Android (`NativePromptAssembler`): what is the same for every question
+  comes first (core, persona, fixed rules, action instructions), then product knowledge and the rules of this question, and the
+  clock last. Providers with prefix caching, ILMU among them, reuse only the identical beginning. Do not put text that depends on
+  the question before the fixed part.
+- The user's own words close the turn under `[Mesej pengguna]`. Memory, summary, documents and results come before them as labelled
+  reference. A message without reference material travels alone.
+- E5 scores of short texts all lie between about 0.77 and 0.85, so a fixed level admits everything. Saved facts and sections are
+  selected by how far they lead the median of the others for the same question (`UnifiedContextEngine.standingOut`).
 - Selection (`AksaraBrain.select`) fuses the local E5 ranking with a lexical BM25 ranking. Either is sufficient, so a cold E5
   engine never removes knowledge. The gateway runs the same BM25 ranking when Android supplies no usable ids. An explicit empty
   list is honoured; a list containing only unknown ids counts as no selection.

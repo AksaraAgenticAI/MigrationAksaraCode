@@ -30,7 +30,7 @@ test("Malay, English and mixed questions retrieve the knowledge they are about",
 
 test("a question about Aksara itself gets the overview, also after another subject",()=>{
  for(const q of ["explain aksara","Terangkan Aksara","apa itu aksara?"])
-  assert.ok(B.identityFor({purpose:"chat",q,history:[{role:"user",content:"Apa itu Liquid Touch?"},{role:"assistant",content:"Air pada wallpaper."}]}).includes("\n"+section("aksara-overview").text),q);
+  assert.ok(B.knowledgeFor({purpose:"chat",q,history:[{role:"user",content:"Apa itu Liquid Touch?"},{role:"assistant",content:"Air pada wallpaper."}]}).includes("\n"+section("aksara-overview").text),q);
  assert.notDeepEqual(B.rank("puisi aksara"),["aksara-overview"]);
 });
 
@@ -106,7 +106,7 @@ test("every client route uses the shared Brain and leaves the user's words uncha
  const vm=read(app+"feature/chat/ChatViewModel.kt"),builder=read(app+"feature/chat/ChatInferencePayloadBuilder.kt");
  assert.match(vm,/val brainKnowledgeIds=productKnowledge\(question,turn\.previous\)\.second/,"Adaptive and BYOK");
  assert.match(read(app+"feature/chat/ChatOnDeviceTurn.kt"),/host\.productKnowledge\(/,"on-device");
- assert.match(read(app+"core/network/NativePromptAssembler.kt"),/brain\.identity\([\s\S]{0,80}prepared\.optJSONArray\("knowledgeIds"\)/);
+ assert.match(read(app+"core/network/NativePromptAssembler.kt"),/append\(brain\.identity\)[\s\S]*brain\.knowledge\(prepared\.optJSONArray\("knowledgeIds"\)/);
  for(const route of ["PersonalInferenceSession.kt","PublicInferenceEngine.kt"])assert.match(read(app+"core/network/"+route),/NativePromptAssembler\.system\(/,route);
  assert.match(read(app+"feature/voice/VoiceContent.kt"),/AksaraBrain\.load\(context\)\.core/);
  assert.match(builder,/val promptQuestion = if\(publicOnly\) publicQuestion else question\n/);

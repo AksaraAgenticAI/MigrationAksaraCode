@@ -247,6 +247,34 @@ class UnifiedContextEngineTest {
         }
     }
 
+    /** Similarities of the bundled E5 model for thirty invented notes: everything lies between 0.77 and 0.85. */
+    @Test fun aGreetingSelectsNoNotesAndAQuestionSelectsItsOwn() {
+        fun leading(scores:List<Float>)=UnifiedContextEngine.standingOut(scores.sortedDescending(),0.008f){it}
+        val greeting=listOf(.831f,.828f,.828f,.828f,.827f,.826f,.825f,.824f,.824f,.823f,.822f,.821f,.819f,.818f,.815f)
+        assertTrue(leading(greeting).isEmpty())
+        val cat=listOf(.805f,.797f,.795f,.783f,.778f,.776f,.775f,.773f,.773f,.772f,.770f,.768f,.765f,.760f,.757f)
+        assertEquals(listOf(.805f,.797f,.795f,.783f),leading(cat))
+        assertEquals("Too few notes to tell what is ordinary: all of them stay",greeting.take(5),leading(greeting.take(5)))
+    }
+
+    @Test fun onlyTheNoteAQuestionIsAboutIsRecalledFromManyThatScoreAlmostAsHigh()=runBlocking{
+        val index=FakeIndex()
+        // Every vector is close to every other one, as E5 vectors are; only the note about the pet leads for "haiwan".
+        val embedding=object:TextEmbeddingRuntime {
+            override fun embed(text:String,purpose:EmbeddingPurpose):FloatArray {
+                val tilt=when{"haiwan" in text->.60f;"Tompok" in text->.55f;else->.66f+(text.sumOf{it.code}%7)*.0005f}
+                val sign=if("haiwan" in text||"Tompok" in text)1f else -1f
+                return floatArrayOf(1f,sign*(tilt-.5f))
+            }
+        }
+        val notes=(listOf("[Pengetahuan pengguna] Kucing => Tompok")+(1..14).map{"[Pengetahuan pengguna] perkara$it => butiran$it"}).joinToString("\n")
+        val asked=UnifiedContextEngine(index,embedding,"e5-test-v1").retrieve(emptyList(),"haiwan peliharaan demam",notes,true)
+        assertEquals(listOf("Kucing"),asked.memoryTopics)
+        assertTrue(asked.selectedMemory.contains("Tompok"));assertFalse(asked.selectedMemory.contains("butiran"))
+        val greeted=UnifiedContextEngine(index,embedding,"e5-test-v1").retrieve(emptyList(),"apa khabar",notes,true)
+        assertFalse(greeted.selectedMemory.contains("Tompok"))
+    }
+
     @Test fun canonicalNotesUseExistingIndexWithoutArchiveAndRemoveObsoleteVectors()=runBlocking{
         val index=FakeIndex()
         val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")

@@ -20,10 +20,7 @@
     "first": "aksara-overview"
    },
    "ranked": [
-    "aksara-overview",
-    "cortex-workstation",
-    "ilmu-ai",
-    "feature-status"
+    "aksara-overview"
    ]
   },
   {
@@ -59,8 +56,7 @@
     ]
    },
    "ranked": [
-    "memory-retrieval",
-    "memory-control"
+    "memory-retrieval"
    ]
   },
   {
@@ -73,7 +69,7 @@
     "dreaming-memory",
     "memory-retrieval",
     "askesis-memory",
-    "ai-models"
+    "memory-control"
    ]
   },
   {
@@ -95,9 +91,9 @@
    },
    "ranked": [
     "voice-audio",
-    "backup-restore",
     "conversation-history",
-    "privacy-data"
+    "sara-character",
+    "mcp-connectors"
    ]
   },
   {
@@ -108,8 +104,7 @@
    },
    "ranked": [
     "voice-audio",
-    "offline-use",
-    "retired-features"
+    "offline-use"
    ]
   },
   {
@@ -135,7 +130,7 @@
     "customization",
     "sara-character",
     "offline-use",
-    "experience-design"
+    "execution-local-media"
    ]
   },
   {
@@ -146,9 +141,7 @@
    },
    "ranked": [
     "experience-design",
-    "liquid-touch",
-    "execution-lifecycle",
-    "listening"
+    "liquid-touch"
    ]
   },
   {
@@ -159,9 +152,9 @@
    },
    "ranked": [
     "byok-adaptive",
-    "execution-local-media",
     "provider-access",
-    "execution-paid-media"
+    "execution-paid-media",
+    "customization"
    ]
   },
   {
@@ -186,8 +179,7 @@
     "first": "thinking-context"
    },
    "ranked": [
-    "thinking-context",
-    "adaptive-providers"
+    "thinking-context"
    ]
   },
   {
@@ -294,7 +286,7 @@
     "integrated-apps",
     "product-history",
     "camera-media",
-    "retired-features"
+    "sara-character"
    ]
   },
   {
@@ -331,7 +323,7 @@
     "product-history",
     "byok-adaptive",
     "linux-agent",
-    "retired-features"
+    "aksara-dashboard"
    ]
   },
   {
@@ -434,9 +426,7 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design",
-    "reverse-gravity",
-    "offline-use"
+    "experience-design"
    ]
   },
   {
@@ -446,10 +436,7 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch",
-    "reverse-gravity",
-    "experience-design",
-    "feature-status"
+    "liquid-touch"
    ]
   },
   {
@@ -459,10 +446,7 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch",
-    "reverse-gravity",
-    "experience-design",
-    "feature-status"
+    "liquid-touch"
    ]
   },
   {
@@ -487,9 +471,7 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design",
-    "customization",
-    "reverse-gravity"
+    "experience-design"
    ]
   },
   {
@@ -500,9 +482,7 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design",
-    "reverse-gravity",
-    "offline-use"
+    "experience-design"
    ]
   },
   {
@@ -525,7 +505,7 @@
     "reverse-gravity",
     "linux-agent",
     "sara-character",
-    "aksara-dashboard"
+    "backup-restore"
    ]
   },
   {
@@ -535,9 +515,7 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity",
-    "liquid-touch",
-    "experience-design"
+    "reverse-gravity"
    ]
   },
   {
@@ -549,8 +527,7 @@
    "ranked": [
     "reverse-gravity",
     "customization",
-    "integrated-apps",
-    "selected-text"
+    "sara-character"
    ]
   },
   {
@@ -560,9 +537,7 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity",
-    "liquid-touch",
-    "execution-lifecycle"
+    "reverse-gravity"
    ]
   },
   {
@@ -632,9 +607,8 @@
    },
    "ranked": [
     "customization",
-    "integrated-apps",
     "sara-character",
-    "feature-status"
+    "retired-features"
    ]
   },
   {
@@ -645,9 +619,9 @@
    },
    "ranked": [
     "customization",
-    "feature-status",
     "offline-use",
-    "studio-antara"
+    "studio-antara",
+    "retired-features"
    ]
   },
   {
@@ -682,8 +656,7 @@
    "ranked": [
     "adaptive-providers",
     "offline-use",
-    "execution-editor-debugger",
-    "provider-access"
+    "execution-editor-debugger"
    ]
   },
   {
@@ -695,8 +668,7 @@
    "ranked": [
     "provider-access",
     "byok-adaptive",
-    "execution-paid-media",
-    "ilmu-ai"
+    "execution-paid-media"
    ]
   },
   {
@@ -709,7 +681,7 @@
     "provider-access",
     "byok-adaptive",
     "execution-paid-media",
-    "ai-models"
+    "creator-philosophy"
    ]
   },
   {
@@ -733,7 +705,7 @@
     "askesis-memory",
     "local-runtimes",
     "offline-use",
-    "retired-features"
+    "dreaming-memory"
    ]
   },
   {
@@ -745,8 +717,7 @@
    "ranked": [
     "askesis-memory",
     "retired-features",
-    "feature-status",
-    "local-runtimes"
+    "feature-status"
    ]
   },
   {
@@ -758,7 +729,6 @@
    "ranked": [
     "dreaming-memory",
     "askesis-memory",
-    "ai-models",
     "memory-control"
    ]
   },
@@ -791,8 +761,7 @@
    },
    "ranked": [
     "linux-agent",
-    "product-history",
-    "retired-features"
+    "product-history"
    ]
   },
   {
@@ -803,9 +772,7 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch",
-    "aksara-dashboard",
-    "mcp-connectors"
+    "liquid-touch"
    ]
   },
   {
@@ -838,7 +805,6 @@
    "ranked": [
     "mcp-connectors",
     "askesis-memory",
-    "feature-status",
     "conversation-history"
    ]
   },
@@ -860,7 +826,6 @@
    },
    "ranked": [
     "writing-studio",
-    "today-library",
     "offline-use"
    ]
   },
@@ -884,8 +849,7 @@
    },
    "ranked": [
     "backup-restore",
-    "dreaming-memory",
-    "today-library"
+    "dreaming-memory"
    ]
   },
   {
@@ -895,8 +859,7 @@
     "first": "backup-restore"
    },
    "ranked": [
-    "backup-restore",
-    "aksara-dashboard"
+    "backup-restore"
    ]
   },
   {
@@ -909,8 +872,7 @@
    },
    "ranked": [
     "writing-studio",
-    "today-library",
-    "aksara-dashboard"
+    "today-library"
    ]
   },
   {
@@ -921,8 +883,7 @@
    },
    "ranked": [
     "conversation-history",
-    "memory-control",
-    "customization"
+    "memory-control"
    ]
   },
   {
@@ -975,8 +936,7 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models",
-    "cortex-agents"
+    "ai-models"
    ]
   },
   {
@@ -986,10 +946,7 @@
     "first": "ilmu-ai"
    },
    "ranked": [
-    "ilmu-ai",
-    "feature-status",
-    "adaptive-providers",
-    "byok-adaptive"
+    "ilmu-ai"
    ]
   },
   {
@@ -1032,9 +989,7 @@
    },
    "ranked": [
     "execution-lifecycle",
-    "listening",
-    "execution-cortex-receipts",
-    "ilmu-ai"
+    "listening"
    ]
   },
   {
@@ -1044,10 +999,7 @@
     "first": "privacy-data"
    },
    "ranked": [
-    "privacy-data",
-    "connectors-catalogue",
-    "backup-restore",
-    "app-update"
+    "privacy-data"
    ]
   },
   {
@@ -1060,9 +1012,8 @@
    },
    "ranked": [
     "android-ownership",
-    "live-translation",
     "sara-character",
-    "thinking-context"
+    "creator-philosophy"
    ]
   },
   {
@@ -1072,9 +1023,7 @@
     "first": "evaluation-benchmark"
    },
    "ranked": [
-    "evaluation-benchmark",
-    "android-ownership",
-    "thinking-context"
+    "evaluation-benchmark"
    ]
   },
   {
@@ -1086,8 +1035,8 @@
    "ranked": [
     "cortex-ssh-ui",
     "byok-adaptive",
-    "aksara-dashboard",
-    "execution-editor-debugger"
+    "execution-editor-debugger",
+    "mcp-connectors"
    ]
   },
   {
@@ -1098,9 +1047,7 @@
    },
    "ranked": [
     "execution-editor-debugger",
-    "product-history",
-    "feature-status",
-    "aksara-dashboard"
+    "cortex-workstation"
    ]
   },
   {
@@ -1111,7 +1058,6 @@
    },
    "ranked": [
     "execution-cortex-receipts",
-    "execution-paid-media",
     "cortex-agents",
     "cortex-ssh-ui"
    ]
@@ -1125,8 +1071,8 @@
    "ranked": [
     "system-bridge",
     "listening",
-    "android-ownership",
-    "linux-agent"
+    "linux-agent",
+    "voice-audio"
    ]
   },
   {
@@ -1183,8 +1129,7 @@
    },
    "ranked": [
     "retired-features",
-    "ai-models",
-    "askesis-memory"
+    "ai-models"
    ]
   },
   {
@@ -1205,9 +1150,7 @@
    },
    "ranked": [
     "integrated-apps",
-    "camera-media",
-    "product-history",
-    "retired-features"
+    "camera-media"
    ]
   },
   {
@@ -1226,8 +1169,7 @@
    },
    "ranked": [
     "conversation-history",
-    "sara-character",
-    "dreaming-memory"
+    "sara-character"
    ]
   },
   {
@@ -1251,7 +1193,7 @@
     "reverse-gravity",
     "liquid-touch",
     "byok-adaptive",
-    "sara-character"
+    "customization"
    ]
   },
   {
@@ -1280,7 +1222,7 @@
     "askesis-memory",
     "offline-use",
     "memory-retrieval",
-    "feature-status"
+    "dreaming-memory"
    ]
   },
   {
@@ -1294,8 +1236,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "retired-features",
-    "experience-design"
+    "memory-control",
+    "aksara-dashboard"
    ]
   },
   {
@@ -1306,9 +1248,9 @@
    },
    "ranked": [
     "offline-use",
-    "feature-status",
     "liquid-touch",
-    "ai-models"
+    "local-runtimes",
+    "cortex-agents"
    ]
   },
   {
@@ -1319,9 +1261,9 @@
    },
    "ranked": [
     "reverse-gravity",
-    "integrated-apps",
     "product-history",
-    "camera-media"
+    "system-bridge",
+    "execution-lifecycle"
    ]
   },
   {
@@ -1332,8 +1274,7 @@
    },
    "ranked": [
     "offline-use",
-    "memory-retrieval",
-    "local-runtimes"
+    "memory-retrieval"
    ]
   },
   {
@@ -1372,8 +1313,7 @@
    "ranked": [
     "offline-use",
     "linux-agent",
-    "customization",
-    "studio-antara"
+    "customization"
    ]
   },
   {
@@ -1396,8 +1336,7 @@
    },
    "ranked": [
     "local-runtimes",
-    "feature-status",
-    "listening"
+    "feature-status"
    ]
   },
   {
@@ -1438,8 +1377,7 @@
    "ranked": [
     "adaptive-providers",
     "provider-access",
-    "android-ownership",
-    "retired-features"
+    "android-ownership"
    ]
   },
   {
@@ -1477,8 +1415,7 @@
    "ranked": [
     "integrated-apps",
     "aksara-dashboard",
-    "camera-media",
-    "feature-status"
+    "customization"
    ]
   },
   {
@@ -1505,8 +1442,8 @@
    "ranked": [
     "app-update",
     "product-history",
-    "ilmu-ai",
-    "retired-features"
+    "retired-features",
+    "integrated-apps"
    ]
   },
   {
@@ -1529,7 +1466,6 @@
    },
    "ranked": [
     "listening",
-    "experience-design",
     "dashboard-widgets",
     "execution-lifecycle"
    ]
@@ -1543,8 +1479,7 @@
    "ranked": [
     "listening",
     "sara-character",
-    "voice-audio",
-    "ai-models"
+    "voice-audio"
    ]
   },
   {

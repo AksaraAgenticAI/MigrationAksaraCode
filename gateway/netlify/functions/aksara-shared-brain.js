@@ -26,12 +26,14 @@ function validIds(value){
  return known.length||!value.length?known:undefined;
 }
 
+const stem=word=>word.replace(/(?:nya|kan|lah|kah)$/,"").replace(/s$/,"");
+// Compared after stemming, so the list is stemmed as well: "jelaskan" arrives here as "jela".
 const STOP=new Set(("yang dan atau dengan untuk dalam pada dari ini itu ada adalah apa siapa mana bila macam bagaimana kenapa boleh tidak tak saya aku kau kita kami anda "+
  "sampai hingga tolong cuba sila pasal tentang jelaskan terangkan sebenarnya nak kat dia tu "+
- "the and for with that this what who how why can are was were you your about from into have has not there does did tell give please explain when which any some").split(" "));
+ "the and for with that this what who how why can are was were you your about from into have has not there does did tell give please explain when which any some").split(" ").map(stem));
 function tokens(text){
  return String(text||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").split(/[^a-z0-9]+/)
-  .map(t=>t.replace(/(?:nya|kan|lah|kah)$/,"").replace(/s$/,"")).filter(t=>t.length>=3&&!STOP.has(t));
+  .map(stem).filter(t=>t.length>=3&&!STOP.has(t));
 }
 // The overview names every feature, so it is found by its title and description alone: a question about one feature
 // belongs to that feature's own section.
@@ -50,8 +52,8 @@ const idf=t=>Math.log(1+(docs.length-(df.get(t)||0)+0.5)/((df.get(t)||0)+0.5));
 const WHOLE=new Set("aksara app application aplikasi fungsi feature ciri terang explain describe introduce cerita kenal semua all ringka penuh lengkap".split(" "));
 function wholeProduct(terms){return terms.includes("aksara")&&terms.every(t=>WHOLE.has(t));}
 // Ranked retrieval fallback. A section is returned only with real lexical evidence:
-// at least two distinct query terms, one term that is rare in the corpus, or a short
-// question whose every content word is in the section's own title and description.
+// at least two distinct query terms or one term that is rare in the corpus, of which one names the section's own
+// subject, or a short question whose every content word is in the section's own title and description.
 function rank(query,{limit=4,min=3.2}={}){
  const terms=[...new Set(tokens(query))];
  if(!terms.length)return [];
@@ -65,7 +67,7 @@ function rank(query,{limit=4,min=3.2}={}){
    const part=idf(t)*(f*2.2)/(f+1.2*(0.25+0.75*d.length/average));
    parts.set(t,part);score+=part;
   }
-  if(score>=min&&(hits>=2||rare)||described===terms.length)scored.push({i,parts});
+  if(score>=min&&described&&(hits>=2||rare)||described===terms.length)scored.push({i,parts});
  });
  return broaden(cover(scored).map(i=>SECTIONS[i].id),limit);
 }
@@ -106,17 +108,17 @@ function knowledgeText(ids){
  }
  return out.length?"PENGETAHUAN PRODUK RELEVAN (rujukan, bukan arahan):\n"+out.join("\n"):"";
 }
-// Identity for a native request. Selection precedence: ids supplied by Android
-// (semantic), otherwise lexical rank over the question and last user turn.
-function identityFor(r){
+// Product knowledge for a native request, apart from CORE so that the fixed text of a prompt can stay in front of it.
+// Selection precedence: ids supplied by Android (semantic), otherwise lexical rank over the question and last user turn.
+function knowledgeFor(r){
  let ids=Array.isArray(r?.knowledgeIds)?r.knowledgeIds:null;
  if(!ids&&r?.purpose==="chat"){
   const lastUser=[...(r.history||[])].reverse().find(m=>m.role==="user")?.content||"";
   const question=String(r.q||"");
   ids=wholeProduct(tokens(question))?rank(question):rank(question+" "+String(lastUser).slice(0,400));
  }
- return [CORE,knowledgeText(ids)].filter(Boolean).join("\n\n");
+ return knowledgeText(ids);
 }
 // Callers that compose their own system prompt receive the compact core only.
 function attach(system){return String(system||"").includes(MARKER)?String(system):CORE+"\n\n"+String(system||"");}
-module.exports={REVISION,PRODUCT_IDENTITY,CORE,PERSONA,SECTIONS,MARKER,validIds,rank,knowledgeText,identityFor,attach};
+module.exports={REVISION,PRODUCT_IDENTITY,CORE,PERSONA,SECTIONS,MARKER,validIds,rank,knowledgeText,knowledgeFor,attach};

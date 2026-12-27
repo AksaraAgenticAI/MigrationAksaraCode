@@ -1177,19 +1177,19 @@ test("dispatch text accounting counts UTF-8 bytes without inferring token counts
 test("native brain sends compact identity and only relevant product knowledge",()=>{
  const B=require("../netlify/functions/aksara-shared-brain");
  const full=B.CORE+B.SECTIONS.map(x=>x.text).join("\n");
- const plain=B.identityFor(G.validate(req({question:"Apakah maksud fotosintesis?"})));
- assert.equal(plain,B.CORE,"an unrelated question receives the compact core only");
- assert.ok(plain.length<full.length/8);
- assert.match(plain,/PRINSIP KESELAMATAN/);
+ const plain=B.knowledgeFor(G.validate(req({question:"Apakah maksud fotosintesis?"})));
+ assert.equal(plain,"","an unrelated question receives the compact core only");
+ assert.ok(B.CORE.length<full.length/8);
+ assert.match(B.CORE,/PRINSIP KESELAMATAN/);
  // Semantic selection from Android is authoritative, validated and bounded.
- const picked=B.identityFor(G.validate(req({question:"hello",knowledgeIds:["memory-retrieval","nonexistent","memory-retrieval"]})));
+ const picked=B.knowledgeFor(G.validate(req({question:"hello",knowledgeIds:["memory-retrieval","nonexistent","memory-retrieval"]})));
  assert.match(picked,/MEMORY DAN RETRIEVAL/);
  assert.doesNotMatch(picked,/UNIFIED EXECUTION:/);
- assert.equal(B.identityFor(G.validate(req({question:"Terangkan Aksara Cortex",knowledgeIds:[]}))),B.CORE,"an explicit empty selection is honoured");
+ assert.equal(B.knowledgeFor(G.validate(req({question:"Terangkan Aksara Cortex",knowledgeIds:[]}))),"","an explicit empty selection is honoured");
  // Without a client selection the lexical ranker finds the relevant section.
- assert.match(B.identityFor(G.validate(req({question:"Bagaimana LSP, debugger GDB dan Save Original berfungsi dalam Cortex?"}))),/Source Editor mengedit buffer UTF-8/);
+ assert.match(B.knowledgeFor(G.validate(req({question:"Bagaimana LSP, debugger GDB dan Save Original berfungsi dalam Cortex?"}))),/Source Editor mengedit buffer UTF-8/);
  // Follow-ups keep continuity through the previous user turn.
- const followUp=B.identityFor(G.validate(req({question:"Boleh terangkan lagi?",history:[{role:"user",content:"Apa itu Dreaming E5 dan Knowledge Graph?"},{role:"assistant",content:"..."}]})));
+ const followUp=B.knowledgeFor(G.validate(req({question:"Boleh terangkan lagi?",history:[{role:"user",content:"Apa itu Dreaming E5 dan Knowledge Graph?"},{role:"assistant",content:"..."}]})));
  assert.match(followUp,/E5-Small/);
  for(const request of [{question:"x".repeat(10),knowledgeIds:Array.from({length:50},(_,i)=>B.SECTIONS[i%B.SECTIONS.length].id)}])
   assert.ok(G.validate(req(request)).knowledgeIds.length<=6);
@@ -2339,6 +2339,47 @@ test("live fact lookup is deterministic, isolated and honours the Web Search swi
  const bad=JSON.parse((await call(req({question:"live.weather",liveFact:{kind:"stocks",when:"today",place:"Ipoh"}}))).body);
  assert.equal(bad.researchStatus,"research_unavailable");
  assert.match(bad.reply,/Tiada jawapan diteka/);
+});
+
+test("the user's own words close the turn, apart from memory and every other reference",()=>{
+ const notes="[Pilihan pengguna] Panggilan => Zed\n[Pengetahuan pengguna] Kucing => Tompok";
+ for(const question of ["hii","assalamualaikum bro","jelaskan eksistensialisme","kucing aku tak nak mkn, pehal eh"]){
+  const turn=G.contextFor(G.validate(req({question,memoryNotes:notes,summary:"PRIOR_SUMMARY",documentText:"DOC_TEXT",documentName:"a.txt"})),{}).question;
+  assert.ok(turn.endsWith("\n[Mesej pengguna]\n"+question),question);
+  for(const part of ["Tompok","PRIOR_SUMMARY","DOC_TEXT"]){
+   assert.ok(turn.includes(part),"nothing the app selected is withheld: "+part);
+   assert.ok(turn.indexOf(part)<turn.indexOf("[Mesej pengguna]"),part);
+  }
+  assert.match(turn,/^\[Rujukan latar daripada aplikasi Aksara/);
+ }
+ assert.equal(G.contextFor(G.validate(req({question:"hii"})),{}).question,"hii","without reference material the message travels alone");
+});
+
+test("the instructions of two unrelated questions differ only after everything they share",()=>{
+ const actions="ACTION_INSTRUCTIONS";
+ const ask=extra=>G.systemFor(G.validate(req(extra)),actions);
+ const plain=ask({question:"hii"}),product=ask({question:"macam mana Dreaming Memory simpan ingatan",memoryNotes:"[Pengetahuan pengguna] Kucing => Tompok"});
+ assert.ok(product.includes("PENGETAHUAN PRODUK RELEVAN")&&!plain.includes("PENGETAHUAN PRODUK RELEVAN"));
+ let shared=0;while(shared<plain.length&&plain[shared]===product[shared])shared++;
+ const common=plain.slice(0,shared);
+ for(const fixed of [require("../netlify/functions/aksara-shared-brain").CORE,"PERBUALAN: ",actions])assert.ok(common.includes(fixed),fixed.slice(0,40));
+ assert.ok(shared>plain.length*0.8,"most of the prompt can be reused: "+shared+" of "+plain.length);
+});
+
+test("ordinary conversation carries no product knowledge, also when it says explain, write or change",()=>{
+ const B=require("../netlify/functions/aksara-shared-brain");
+ for(const question of ["hii","jelaskan eksistensialisme","terangkan inflasi","resepi kari ayam untuk 4 orang","kucing aku tak nak makan, apa patut aku buat","weh td aku mkn mee udang pastu gatal2 satu badan, pehal eh"])
+  assert.deepEqual(B.rank(question),[],question);
+ assert.ok(B.rank("siapa buat kau").includes("creator-philosophy"));
+ assert.equal(B.rank("macam mana nak tukar tema")[0],"customization");
+});
+
+test("how much is said follows intent and saved facts are recited only when asked",()=>{
+ const text=G.systemFor(G.validate(req({question:"hii",memoryNotes:"[Pengetahuan pengguna] Kucing => Tompok"})));
+ assert.match(text,/Kedalaman jawapan ikut niat dan kerumitan, bukan panjang mesej/);
+ assert.match(text,/recite saved facts only when the user asks/);
+ assert.match(text,/Use another saved fact whenever it makes this answer more correct, safer or more useful/);
+ assert.doesNotMatch(text,/say it is unverified/);
 });
 
 test("server clock reaches chat system text after the stable prefix",()=>{

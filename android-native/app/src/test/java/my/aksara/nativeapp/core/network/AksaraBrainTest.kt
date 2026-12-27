@@ -17,9 +17,9 @@ class AksaraBrainTest {
         assertTrue(brain.sections.size>=20)
     }
 
-    @Test fun noSelectionRendersCoreOnly() {
-        assertEquals(brain.core,brain.render(null))
-        assertEquals(brain.core,brain.render(emptyList()))
+    @Test fun noSelectionAddsNothing() {
+        assertEquals("",brain.knowledge(null))
+        assertEquals("",brain.knowledge(emptyList()))
     }
 
     @Test fun unknownAndDuplicateIdsAreIgnoredAndSelectionIsCapped() {
@@ -29,7 +29,7 @@ class AksaraBrainTest {
     }
 
     @Test fun renderedKnowledgeIsBoundedAndMatchesGatewayHeading() {
-        val out=brain.render(brain.sections.map{it.id})
+        val out=brain.knowledge(brain.sections.map{it.id})
         assertTrue(out.contains(AksaraBrain.HEADING))
         assertTrue(out.length<=brain.maxChars)
         assertFalse(out.contains("REKONSILIASI"))
@@ -39,10 +39,10 @@ class AksaraBrainTest {
         val gateway=org.json.JSONObject(listOf("src/main/assets/aksara-brain.json","app/src/main/assets/aksara-brain.json","android-native/app/src/main/assets/aksara-brain.json")
             .map{File(it)}.first{it.exists()}.readText()).getJSONArray("persona")
         assertTrue(brain.persona.isNotBlank())
-        val identity=brain.identity(null)
+        val identity=brain.identity
         assertTrue(identity.startsWith(brain.core))
         for(i in 0 until gateway.length())assertTrue(identity.contains(gateway.getString(i)))
-        assertTrue(brain.identity(brain.sections.map{it.id}).length<=brain.maxChars)
+        assertTrue(identity.length+1+brain.knowledge(brain.sections.map{it.id}).length<=brain.maxChars)
     }
 
     private val fixture=org.json.JSONObject(listOf("../../contracts/aksara-brain-retrieval.json","contracts/aksara-brain-retrieval.json")
@@ -65,7 +65,7 @@ class AksaraBrainTest {
 
     @Test fun coldSemanticEngineStillDeliversTheRelevantKnowledge() {
         // No E5 ids: this is what BYOK and local routes receive just after app start.
-        assertTrue(brain.identity(brain.select("How do I delete a memory permanently?")).contains("KAWALAN MEMORI"))
+        assertTrue(brain.knowledge(brain.select("How do I delete a memory permanently?")).contains("KAWALAN MEMORI"))
         assertTrue(brain.select("Apakah maksud fotosintesis?").isEmpty())
         // A follow-up keeps the subject of the previous user turn.
         assertTrue("dreaming-memory" in brain.select("Boleh terangkan lagi?","Apa itu Dreaming Memory?"))

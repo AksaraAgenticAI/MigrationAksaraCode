@@ -114,6 +114,12 @@ class UnifiedMemoryDeliveryTest {
         assertEquals("", payload(false).getString("memoryNotes"))
         val turns = my.aksara.nativeapp.core.network.NativePromptAssembler.turns(my.aksara.nativeapp.core.network.NativeRequestPolicy.prepare(payload(true)))
         assertTrue(turns.toString().contains("Orchid"))
+        // The owner's own words close the turn; the memory comes before them, as on the gateway.
+        val asked = turns.getJSONObject(turns.length() - 1).getString("content")
+        assertTrue(asked.endsWith("\n[Mesej pengguna]\n$question"))
+        assertTrue(asked.indexOf("Orchid") < asked.indexOf("[Mesej pengguna]"))
+        val plain = my.aksara.nativeapp.core.network.NativePromptAssembler.turns(my.aksara.nativeapp.core.network.NativeRequestPolicy.prepare(payload(false)))
+        assertEquals(question, plain.getJSONObject(plain.length() - 1).getString("content"))
         assertFalse(my.aksara.nativeapp.core.network.NativePromptAssembler.turns(my.aksara.nativeapp.core.network.NativeRequestPolicy.prepare(payload(false)))
             .toString().contains("Orchid"))
     }
