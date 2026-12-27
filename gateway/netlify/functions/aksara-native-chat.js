@@ -100,6 +100,8 @@ function firstCall(calls){
  const {id:_,...decision}=first;
  return decision;
 }
+/** What is left for another provider when the first one is still thinking. */
+const TAKEOVER_MS=12000;
 async function handler(event){
  const origin=event.headers?.origin||event.headers?.Origin;
  if(origin&&origin!==(Credentials.env().ALLOWED_ORIGIN||ORIGIN))return response(403,{error:say("This origin is not allowed.","Origin tidak dibenarkan.")});
@@ -157,7 +159,8 @@ async function handler(event){
  // The user's Stop says nothing about a provider, and neither does running out of a short remaining window.
  const observeFailure=(provider,error,started)=>{
   const elapsed=Date.now()-started;
-  if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000)return;
+  // A hard question that used up its time says nothing about the next one either.
+  if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000||error?.reason==="no_text_in_time")return;
   recent.delete(provider);
   routes[error?.reason===Ilmu.IP_LIMIT?"observeOwn":"observe"](provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
  };
@@ -293,7 +296,7 @@ async function handler(event){
      unifiedStarted=Date.now();
      const result=provider==="gemini"?
       await gemini({...r,unifiedIntent,adaptiveFailoverTurn:true},unifiedPrompt.system,unifiedPrompt.question,nativeUnified?[{functionDeclarations:[Intent.unifiedGeminiDeclaration(offered,Intent.safeAssets(p.actionAssets),r.connectors,!!r.observations,r.webSearchEnabled)]}]:[],{signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},deadline:streaming?deadline:attemptDeadline,firstBudget:Math.max(1,attemptDeadline-Date.now())}):
-      await Router.complete({system:unifiedPrompt.system,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent,
+      await Router.complete({system:unifiedPrompt.system,history:r.history,question:unifiedPrompt.question,maxTokens:r.outputBudget,replyLimit:r.replyLimit,only:[provider],observeRuntime:false,cloudflareAI:ai,deadline:streaming?deadline:attemptDeadline,timeoutMs:Math.max(1,attemptDeadline-Date.now()),signal:capabilityControl.signal,onDelta,onAccepted:()=>{unifiedStreamAccepted=true;capabilityControl.extend(deadline-Date.now());},reasoningLevel:r.effort,format:r.format,task:r.task==="critical"?"critique":r.task,unifiedIntent,firstTextDeadline:streaming&&index<unifiedOrder.length-1?deadline-TAKEOVER_MS:0,
        ...(withMedia?{mediaInputs:r.media,admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider)}:{})});
      if(withMedia&&result?.reply&&result.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");
      if(!result?.reply&&!result?.nativeAction)unifiedFailed(provider,result?.attempts?.findLast(row=>row.provider===provider)??result);
@@ -398,7 +401,9 @@ async function handler(event){
  }
  const intentElapsedMs=unifiedAnswer?0:Date.now()-intentStarted;
  const recoveryEligible=!r.observations&&!attached&&Intent.needsRecovery(intentEligible,p.nativeIntentResolved===true||!!unifiedAnswer,intentDecision);
- const emit=!r.taskInference&&!recoveryEligible&&typeof event.onDelta==="function"&&!r.search&&!r.url&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(text);}:null;
+ // Shown while it is written once its evidence is in hand; an answer whose evidence is still open is checked first.
+ const evidenceReady=(research,ctx)=>(!r.search||ctx.refs.length>0)&&(!r.url||research.status==="page-read");
+ const writer=!r.taskInference&&!recoveryEligible&&typeof event.onDelta==="function"&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(text);}:null;
  try{
   const calculation=Potential.calculation(r,flags);
   if(calculation&&r.format==="default"){const output={reply:String(calculation.value),provider:"aksara_local",model:"native-calculator",sources:[],toolsUsed:["native_calculator"],calculation,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
@@ -414,6 +419,7 @@ async function handler(event){
    return response(200,{...output,evidenceProfile:Evidence.summarize(output)});
   }
   const {ctx,question,system}=unifiedAnswer?unifiedPrompt:buildPrompt(research,calculation);
+  const emit=evidenceReady(research,ctx)?writer:null;
   const actual=r.purpose==="summary"?{...r,history:[]}:r;
   const tools=p.nativeSynthesis===true||r.observations?[]:Potential.geminiTools(r,research,flags);
   const allowed=Router.configured(ai).map(x=>x.id);
@@ -451,7 +457,7 @@ async function handler(event){
      const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q:r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:question;
      const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");

@@ -29,7 +29,11 @@ internal object DeepResearchEngine {
             searched(api,answer(if(publicEvidence&&api.usesPersonalInference())api.publicEvidenceChat(question)else api.chat(request)),::answer)
         }
         check(result.nativeAction==null){"Gateway returned a module instruction instead of research findings."}
-        return result
+        return if(synthesis||publicEvidence)result else whole(result)
+    }
+    /** Findings may stop early and still inform. A plan or the content of a file may not: it would be saved as finished. */
+    internal fun whole(result:ChatEvent.Done)=result.also{
+        if(it.partial)throw java.io.IOException(appText("The provider stopped before the content was complete.","Provider berhenti sebelum kandungan lengkap."))
     }
     /**
      * The gateway searches inside one request. A model this device asks directly requests the search instead, and

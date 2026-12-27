@@ -119,10 +119,17 @@ any other setup.
 - A project step uses ILMU too and keeps its model. When ILMU never answers a step (no credit, limit, no key, outage), that step goes on with Free
   Fallback in the same request, and the project records and keeps the model that took over. No other provider can be replaced this way.
   When the gateway has no free answer for that step either, the phone asks a public provider that suits long work.
-- Thinking Mode selects the depth of the same ILMU model wherever the owner asks: Chat with or without pictures, selected text, the plan
-  and the content of a project (effort `low`, `medium`, which ILMU rounds up to `high`, and `high`). Deep Research is always deep; a short
-  verdict of the Cortex composer always uses the lowest. The fast model does connector tasks and inner steps that need JSON. A question
-  keeps the mode it was sent with; Retry, Edit and Regenerate use the mode that is chosen then. A project begun on the fast model keeps it.
+- Thinking Mode selects the depth of the same ILMU model wherever the owner asks: Chat with or without pictures, selected text
+  (effort `low`, `medium`, which ILMU rounds up to `high`, and `high`). Deep Research is always deep; a short
+  verdict of the Cortex composer always uses the lowest. The fast model does connector tasks, inner steps that need JSON or forced tools, and
+  the steps of a project: a file must be complete within one request, and on 2026-12-27 the same four-page report took 8 seconds on the fast
+  model and did not finish on the other. Thinking Mode still guides the plan and content of a project, on every provider. A question
+  keeps the mode it was sent with; Retry, Edit and Regenerate use the mode that is chosen then.
+- While another provider can still answer, ILMU is left 12 seconds before the end if it has shown nothing and proposed nothing. That
+  does not count as a failure of ILMU. An answer after a search or about a picture is shown while it is written, like any other.
+- ILMU gives its reasoning model a web search of its own: RM0.04 each, no report in the usage, no source, no regard for Web Search being
+  off, and no documented switch. Each request therefore tells the model not to use it. That is an instruction, not a guarantee. An
+  input far larger than what was sent is booked as one such search; the ILMU console shows the real number.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
   when it is lower than the shared limit; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
   blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.

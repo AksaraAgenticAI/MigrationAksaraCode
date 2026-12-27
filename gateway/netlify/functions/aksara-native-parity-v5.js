@@ -4,7 +4,7 @@ function guidance(r){
  if(r.purpose!=="chat")return "";
  const history=Array.isArray(r.history)?r.history:[];
  const corrections=history.filter(m=>m.role==="user"&&/\b(jangan|kekalkan|pembetulan|revert|batalkan|maksud aku|aku pilih|sebenarnya)\b/i.test(m.content)).length;
- return ["Jawab mengikut keperluan, bukan panjang soalan.",corrections?"Utamakan keputusan terbaru pengguna dalam sejarah tersedia; jangan mereka konteks.":"",r.mode==="gelap"?"Semak hujah apabila relevan; tidak wajib membantah.":""].filter(Boolean).join("\n");
+ return ["Jawab mengikut keperluan, bukan panjang soalan.",corrections?"Utamakan keputusan terbaru pengguna dalam sejarah tersedia; jangan mereka konteks.":"",r.effort==="high"?"Semak hujah apabila relevan; tidak wajib membantah.":""].filter(Boolean).join("\n");
 }
 function audit(reply,r){
  const s=String(reply||"").trim(),issues=[];
