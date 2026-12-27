@@ -62,7 +62,7 @@ internal interface UpdateDevice {
 /** Owns the only update operation of the process. Screens observe [state]; leaving or rotating them changes nothing. */
 internal class UpdateEngine(
     private val transport:UpdateTransport,private val files:UpdateFiles,private val device:UpdateDevice,
-    private val applicationId:String,private val certificate:String,
+    private val applicationId:String,private val certificate:String,/** The version code of this very process. */ private val running:Long,
     private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val clock:()->Long=System::nanoTime,
     private val report:(Exception)->Unit={}
 ) {
@@ -183,7 +183,8 @@ internal class UpdateEngine(
         if(!asked&&!ask&&outcome in QUIETLY_REFUSED){ask=true;install(release,UpdateState.Verifying(release));return}
         mutable.value=when(outcome){
             InstallOutcome.CONFIRM->UpdateState.Installing(release,awaitingUser=true)
-            InstallOutcome.SUCCESS->{files.clear();UpdateState.Installed(release)}
+            // Android closes the app it replaces, so its answer usually reaches the new version, which has nothing left to do.
+            InstallOutcome.SUCCESS->{files.clear();if(release.versionCode<=running)UpdateState.Idle else UpdateState.Installed(release)}
             InstallOutcome.ABORTED->if(asked)UpdateState.Available(release,files.downloaded,cancelled=true)
                 else UpdateState.Failed(UpdateProblem.INSTALL_BLOCKED,release,reason=reason)
             InstallOutcome.DAMAGED->{files.clear();UpdateState.Failed(UpdateProblem.DAMAGED,release)}
