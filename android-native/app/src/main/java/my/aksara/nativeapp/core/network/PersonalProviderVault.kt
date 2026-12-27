@@ -31,6 +31,8 @@ internal class PersonalProviderVault(context:Context) {
             require((mode=="Adaptive")==provider.isBlank())
             require(!transientFallback||(mode=="Hybrid"&&billingFallback))
         }
+        /** With automatic access the owner's account is spent in Deep Reasoning only. */
+        fun answers(thinkingMode:String)=mode=="BYOK"||mode=="Hybrid"&&NativeCognitivePlan.effortFor(thinkingMode)=="high"
     }
     internal class Credential(val profile:Profile,private val secret:String,val accountId:String="",val revision:String=""){
         init{require(PersonalProviderCatalog.validKey(secret))}
@@ -138,15 +140,13 @@ internal class PersonalProviderVault(context:Context) {
         require(access.mode=="Adaptive"||stored.profiles.any{it.profile.provider==access.provider})
         persist(stored.copy(access=access))
     }
-    fun route(question:String):Pair<Access,Credential>?=synchronized(lock){
+    /** The personal provider that answers in this Thinking Mode, or null when Adaptive does. */
+    fun route(thinkingMode:String):Pair<Access,Credential>?=synchronized(lock){
         val stored=load();val a=stored.access
-        if(a.mode=="Adaptive")return@synchronized null
-        val plan=NativeRequestPolicy.prepare(JSONObject().put("question",question)).getJSONObject("nativePlan")
-        // Hybrid spends only for explicitly opted-in deep or high-effort turns.
+        if(!a.answers(thinkingMode))return@synchronized null
         // No paid-on-error fallback. Explicitly permitted billing fallback uses only the Adaptive route.
         val credential=requireNotNull(stored.profiles.firstOrNull{it.profile.provider==a.provider})
         // Media requests are typed proposals executed through mediaRoute() after inference, whichever route reasoned.
-        if(a.mode=="Hybrid"&&plan.optString("effort")!="high")return@synchronized null
         a to credential
     }
     /** The owner's active personal account, for continuing a task that was started on it. */

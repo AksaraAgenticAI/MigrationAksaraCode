@@ -26,7 +26,7 @@ internal object OneQuestion {
 
     /** The answer of the personal provider that is selected, or null when Adaptive answers. */
     suspend fun selected(app:Context,question:String,mode:String="cahaya"):String?{
-        withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}?.let{(access,credential)->
+        withContext(Dispatchers.IO){PersonalProviderVault(app).route(mode)}?.let{(access,credential)->
             return NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload(question,mode))}.optString("reply")
         }
         return null

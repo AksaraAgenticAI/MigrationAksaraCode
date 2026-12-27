@@ -313,11 +313,12 @@ internal object AutonomousCore {
                 AutonomousJournal.write(context,id,"running",null)
                 try{
                     emit("autonomous.content","running")
+                    val mode=withContext(Dispatchers.IO){my.aksara.nativeapp.core.network.NativeCognitivePlan.savedMode(context)}
                     val content=staged?.content?:withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,90_000L)){AutonomousRuntimeCatalog.query(api,
                         "Produce the actual requested "+kind.name+" content, not instructions for making the file. "+
                         (if(kind==Kind.CODE)"Return raw Python source only, no fences. Source will NOT be executed. " else AutonomousExtraFormats.instructions(kind))+
                         (pdfPages?.let{"Use plain text with about "+(it*25)+" short lines, enough for exactly "+it+" pages; do not use page-number headers. "}?: "")+
-                        "User request: "+planned.objective).reply}
+                        "User request: "+planned.objective,mode=mode).reply}
                     require(content.isNotBlank()&&content.length<=100_000){"Content is empty or too large."}
                     withContext(Dispatchers.IO){AutonomousJournal.stage(context,id,kind,content,pdfPages)}
                     emit("autonomous.content","returned")

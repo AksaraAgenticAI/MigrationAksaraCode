@@ -144,7 +144,7 @@ async function resolveMediaRoute(provider,media,files,{signal,format="default"}=
  if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
  let model=null;
  if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
- else if(adapter.catalogue==="ilmu")model={id:Ilmu.FAST};
+ else if(adapter.catalogue==="ilmu")model={id:Ilmu.REASONING};
  else if(adapter.catalogue==="workers_vision")model=media.length===1&&inline.modalities.every(m=>["text","image"].includes(m))?{id:require("./aksara-cloudflare-rest").VISION_MODEL}:null;
  else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
  else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
@@ -243,7 +243,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
-   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(format==="json"?"low":reasoningLevel):provider.model));
+   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||(format==="json"?Ilmu.FAST:Ilmu.REASONING):provider.model));
    if(provider.id===Ilmu.ID&&!Object.hasOwn(Ilmu.MODELS,model))continue;
    let taskCatalogModel=null;
    if(taskRoute){
@@ -637,7 +637,7 @@ async function unifiedIntentRoute(id,ai,signal,effort,streaming,{cachedOnly=fals
   const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
   return allowedModels.length?{model:provider.model,allowedModels}:null;
  }
- const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor(effort):provider.model;
+ const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.REASONING:provider.model;
  if(!model)return null;
  return await eligibleMcpModel(provider,model,signal)?{model}:null;
 }

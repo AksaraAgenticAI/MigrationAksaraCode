@@ -43,11 +43,11 @@ internal object AutonomousRuntimeCatalog {
     // Parent task cancellation and the actual provider transport remain authoritative.
     fun inferenceWait(api:ChatApi,legacyMs:Long):Long =
         if(api.usesPersonalInference())my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else legacyMs
-    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
+    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap"):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
         val metric=if(api.usesPersonalInference()&&!publicEvidence)"autonomous.provider.personal" else "autonomous.provider.gateway"
         try{
-            val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence)
+            val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence,mode)
             require(result.reply.isNotBlank()){appText("The gateway returned no content.","Gateway tidak mengembalikan kandungan.")}
             NativeRuntimeBus.publish(metric,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             if(result.provider in ProviderConnectionStatus.served)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)

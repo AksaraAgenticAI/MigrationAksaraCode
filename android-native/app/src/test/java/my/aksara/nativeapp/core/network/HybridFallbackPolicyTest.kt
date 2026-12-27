@@ -5,6 +5,12 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 
 class HybridFallbackPolicyTest {
+    @Test fun automaticAccessUsesThePersonalProviderInDeepReasoningOnly(){
+        fun modes(access:PersonalProviderVault.Access)=listOf("cahaya","adaptive","gelap").filter(access::answers)
+        assertEquals(listOf("gelap"),modes(PersonalProviderVault.Access("Hybrid","gemini")))
+        assertEquals(listOf("cahaya","adaptive","gelap"),modes(PersonalProviderVault.Access("BYOK","gemini")))
+        assertEquals(emptyList<String>(),modes(PersonalProviderVault.Access()))
+    }
     @Test fun acceptedResponseCannotFallBackEvenWithoutVisibleOutput(){
         val timeout=SocketTimeoutException()
         assertEquals("Timeout",HybridFallbackPolicy.reason(HybridFallbackPolicy.transport(timeout)))

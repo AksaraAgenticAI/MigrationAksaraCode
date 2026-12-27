@@ -119,8 +119,10 @@ any other setup.
 - A project step uses ILMU too and keeps its model. When ILMU never answers a step (no credit, limit, no key, outage), that step goes on with Free
   Fallback in the same request, and the project records and keeps the model that took over. No other provider can be replaced this way.
   When the gateway has no free answer for that step either, the phone asks a public provider that suits long work.
-- Thinking Mode selects the ILMU model wherever the owner asks: Chat, selected text and projects. A short verdict of the Cortex composer always uses
-  the fast model.
+- Thinking Mode selects the depth of the same ILMU model wherever the owner asks: Chat with or without pictures, selected text, the plan
+  and the content of a project (effort `low`, `medium`, which ILMU rounds up to `high`, and `high`). Deep Research is always deep; a short
+  verdict of the Cortex composer always uses the lowest. The fast model does connector tasks and inner steps that need JSON. A question
+  keeps the mode it was sent with; Retry, Edit and Regenerate use the mode that is chosen then. A project begun on the fast model keeps it.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
   when it is lower than the shared limit; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
   blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.

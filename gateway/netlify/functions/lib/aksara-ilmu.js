@@ -13,6 +13,8 @@ const MODELS=Object.freeze({
  [FAST]:Object.freeze({input:.20,cached:.02,output:1.20,reasoning:false,forcedTools:true,json:true}),
  [REASONING]:Object.freeze({input:.55,cached:.10,output:1.85,reasoning:true,forcedTools:false,json:false})
 });
+// Every Thinking Mode is answered by the reasoning model, at its own depth. The fast one does the inner steps that need
+// forced tools or JSON, which the other does not document.
 const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://api.ilmu.ai/v1/chat/completions",model:FAST});
 // More than ILMU can write before a function has to end (measured: up to some 230 tokens a second). It is not a limit
 // on answers, but an interrupted answer is booked at this size.
@@ -43,7 +45,6 @@ const leading=routes=>({...routes,order(ids,...how){
  const free=routes.order(ids.filter(id=>id!==ID),...how);
  return !ids.includes(ID)||failedHere()&&free.length?free:[...routes.order([ID],...how),...free];
 }});
-const modelFor=effort=>effort==="medium"||effort==="high"?REASONING:FAST;
 
 /** Turns the shared request body into what the chosen ILMU model documents. */
 function shape(body,effort){
@@ -208,4 +209,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,leading,gaveNothing,stopped,failedHere,modelFor,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,state,ready,leading,gaveNothing,stopped,failedHere,shape,refusal,reservation,cost,ledger,reserve,settle,resting,probe};

@@ -55,16 +55,16 @@ test("a request asks ILMU first with the documented private request, and the key
   return reply(model);
  }},async store=>{
   const out=await post(body());
-  assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu");assert.equal(out.model,Ilmu.FAST);
+  assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu");assert.equal(out.model,Ilmu.REASONING);
   assert.deepEqual(sent.map(x=>x.url),[API]);
   const {headers}=sent[0].options,request=JSON.parse(sent[0].options.body);
   assert.equal(headers.Authorization,"Bearer "+KEY);assert.equal(headers["X-ILMU-No-Capture"],"true");
-  assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,undefined);
+  assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,"low");
   assert.ok(!sent[0].options.body.includes(OWN));assert.ok(!out.text.includes(KEY));
-  // 600 new and 400 cached input tokens and 100 output tokens of the fast model.
+  // 600 new and 400 cached input tokens and 100 output tokens of the reasoning model.
   const {day,ips,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.deepEqual(Object.values(ips),[ledger.today]);
   assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
-  assert.deepEqual(ledger,{spent:600*.2+400*.02+100*1.2,today:600*.2+400*.02+100*1.2,held:{}});
+  assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{}});
  });
 });
 
@@ -79,13 +79,13 @@ test("an ordinary request needs nothing from the device, and no caller can bring
  });
 });
 
-test("thinking depth selects the model by its documented abilities",async()=>{
+test("every thinking depth reaches the reasoning model as its own effort",async()=>{
  const sent=[];
  await using({fetch:async(url,options)=>{sent.push(JSON.parse(options.body));return reply(sent.at(-1).model);}},async()=>{
-  for(const effort of ["low","high"])await Credentials.run({body:body(),headers:{}},async()=>{
+  for(const effort of ["low","medium","high"])await Credentials.run({body:body(),headers:{}},async()=>{
    await Router.complete({system:"s",history:[],question:"q",maxTokens:1000,only:["ilmu"],reasoningLevel:effort,attachIdentity:false});return {body:"{}"};
   });
-  assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort,b.max_tokens]),[[Ilmu.FAST,undefined,1000],[Ilmu.REASONING,"high",8192]]);
+  assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort,b.max_tokens]),["low","medium","high"].map(effort=>[Ilmu.REASONING,effort,8192]));
  });
 });
 
@@ -280,7 +280,7 @@ test("a request that costs more than was held is recorded in full, and nothing i
   urls.push(url);const {model}=JSON.parse(options.body);return url===API?reply(model,"Jawapan ILMU",{usage:dear}):reply(model);
  }},async store=>{
   assert.equal((await post(body())).provider,"ilmu");
-  assert.equal(only(store).spent,4000000*.2+1000*1.2,"RM0.80 is recorded although less was held");
+  assert.equal(only(store).spent,4000000*.55+1000*1.85,"RM2.20 is recorded although less was held");
   for(let i=0;i<3;i++)assert.equal((await post(body())).provider,"groq");
   assert.equal(urls.filter(url=>url===API).length,1);
  });
@@ -322,7 +322,7 @@ test("three phones work at the same time; the limit on requests at once and the 
  await using({fetch:slow},async store=>{
   const out=await Promise.all([1,2,3].map(()=>post(body())));
   assert.deepEqual(out.map(o=>o.provider),["ilmu","ilmu","ilmu"]);assert.equal(peak,3);
-  assert.deepEqual(only(store).held,{});assert.equal(only(store).spent,3*(600*.2+400*.02+100*1.2));
+  assert.deepEqual(only(store).held,{});assert.equal(only(store).spent,3*(600*.55+400*.1+100*1.85));
  });
  urls.length=0;
  await using({env:{ILMU_MAX_CONCURRENT:"1"},fetch:slow},async()=>{
@@ -398,11 +398,12 @@ test("pictures and PDFs use the documented content part, and long conversations 
   const png=Buffer.from("fixture-picture").toString("base64"),pdf=Buffer.from("fixture-pdf!").toString("base64");
   const history=Array.from({length:24},(_,i)=>({role:i%2?"assistant":"user",content:i+" "+"panjang ".repeat(600)}));
   await Credentials.run({body:body(),headers:{}},async()=>{
-   const out=await Router.complete({system:"s",history,question:"Baca",maxTokens:1000,only:["ilmu"],reasoningLevel:"low",attachIdentity:false,
+   const out=await Router.complete({system:"s",history,question:"Baca",maxTokens:1000,only:["ilmu"],reasoningLevel:"high",attachIdentity:false,
     mediaInputs:[{mimeType:"image/png",data:png},{mimeType:"application/pdf",data:pdf}]});
    assert.equal(out.mediaAccepted,2);return {body:"{}"};
   });
   assert.deepEqual(sent.messages.at(-1).content.slice(1).map(p=>[p.type,p.image_url.url.slice(0,21)]),[["image_url","data:image/png;base64"],["image_url","data:application/pdf;"]]);
+  assert.deepEqual([sent.model,sent.reasoning_effort],[Ilmu.REASONING,"high"],"a picture does not take the chosen depth away");
   assert.equal(sent.messages.length,26);assert.equal(sent.messages[1].content,history[0].content);
  });
 });
@@ -540,12 +541,12 @@ test("a project uses ILMU, and a step that ILMU never answers goes on with anoth
   });
  }
 });
-test("Thinking Mode decides the ILMU model wherever the owner asks, and size decides for memory proposals",async()=>{
+test("Thinking Mode decides the depth of ILMU wherever the owner asks, and size decides for memory proposals",async()=>{
  const sent=[],long="Terangkan. ".repeat(60);
  const shapes={chat:[{...chatting},{equalProviderPool:true,contextFallback:true}],resolved:[{...chatting,nativeIntentResolved:true},{equalProviderPool:true,contextFallback:true}],
   "selected text":[{nativeSynthesis:true},{}],project:[{adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true},{equalProviderPool:true,contextFallback:true}]};
  await using({fetch:async(url,options)=>{const b=JSON.parse(options.body);sent.push([b.model,b.reasoning_effort]);return reply(b.model);}},async()=>{
-  for(const [label,[more,plan]] of Object.entries(shapes))for(const [effort,question,expected] of [["low",long,[Ilmu.FAST,undefined]],["medium","Hai",[Ilmu.REASONING,"medium"]],["high","Hai",[Ilmu.REASONING,"high"]]]){
+  for(const [label,[more,plan]] of Object.entries(shapes))for(const [effort,question,expected] of [["low",long,[Ilmu.REASONING,"low"]],["medium","Hai",[Ilmu.REASONING,"medium"]],["high","Hai",[Ilmu.REASONING,"high"]]]){
    sent.length=0;await post(body({...more,question},{...plan,effort}));assert.deepEqual(sent[0],expected,label+" "+effort);
   }
   sent.length=0;await post(body({nativeSynthesis:true,memoryProposalPool:true,question:long},{format:"json",memoryProposalPool:true,effort:"low"}));
