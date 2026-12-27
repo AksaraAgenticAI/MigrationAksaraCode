@@ -22,7 +22,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
 | 8 | Attachments → Camera, benarkan, ambil satu gambar | Aplikasi kamera telefon terbuka; gambar masuk sebagai lampiran | Kamera tidak terbuka, gambar hilang selepas kembali ke Aksara, atau crash |
-| 10 | Settings → Cortex → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
+| 10 | Code → Install Ubuntu, dengan Wi-Fi | Muat turun ±1.8 GB, SHA-256 disahkan, terminal terbuka | HTTP 404, digest tak sama, atau muat turun berulang dari kosong |
 | 11 | Terminal: `uname -m`, `cat /etc/os-release`, `python3 --version`, `git --version` | `aarch64`, Ubuntu 26.04, dan versi sebenar | "Exec format error", "not found", atau terminal mati |
 | 12 | `sudo apt update && sudo apt install -y tree`, kemudian `tree --version` | Pakej dipasang dan boleh dijalankan | Ralat dpkg atau pakej separuh dipasang |
 | 13 | `echo ok > ~/ujian.txt`, tutup paksa aplikasi, buka semula, `cat ~/ujian.txt` | `ok`, tanpa pasang semula Ubuntu | Fail hilang atau Ubuntu diminta semula |
@@ -49,7 +49,7 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| P1 | Buka Settings → Cortex dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
+| P1 | Buka Code dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
 | P2 | Tekan composer, taip `ls`, hantar, kemudian tutup keyboard | Composer duduk di atas keyboard, output terakhir masih nampak, dan composer kembali ke tempat asal | Composer terlindung, melompat, atau ada ruang kosong |
 | P3 | Dalam Cortex, ikon menu → Explore Cortex → Keyboard, hidupkan Terminal Extra Keys | Extra keys di antara terminal dan composer | Bertindih |
 | P4 | Settings → Customize | Kumpulan **Visual Effects**: Liquid Touch dan Gravity Chat, kedua-duanya On | Tiada, atau Off pada pemasangan baharu |
