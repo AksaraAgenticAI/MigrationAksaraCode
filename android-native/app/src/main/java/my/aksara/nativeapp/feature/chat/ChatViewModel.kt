@@ -255,7 +255,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             }
         }
     }
-    fun setMode(mode: String) { if(!archiveMutation&&!state.value.busy&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
+    /** A question being answered keeps the mode it was sent with; this counts from the next one. */
+    fun setMode(mode: String) { if(!archiveMutation&&mode in listOf("cahaya","adaptive","gelap")) { thinkingPrefs.edit().putString("mode",mode).apply(); mutable.update { it.copy(mode = mode) } } }
     private suspend fun persistContext() = persistence.persistContext()
     private suspend fun commitOwnerMemory(before:SavedConversationContext,next:SavedConversationContext) =
         persistence.commitOwnerMemory(before,next){savedContext=it}
@@ -450,7 +451,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         send(my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),"Continue the task","Sambung tugasan"),continues=messageId)
 
     fun send(rawQuestion: String, documentText: String = "", documentName: String = "", media: JSONArray? = null,
-             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, replayMode:String?=null, continues:String?=null): Boolean {
+             uploadedFiles: JSONArray? = null, attachmentNames: List<String> = emptyList(), ambientContext:String = "", forceLocal:Boolean = false, attachmentSharing:Boolean = false, displayQuestion:String?=null, continues:String?=null): Boolean {
         val app=getApplication<Application>()
         val question=rawQuestion
         if(question.isBlank()||archiveMutation||!state.value.loaded)return false
@@ -479,7 +480,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 return refuse(decision.message)
             }
         }
-        val mode=replayMode?.takeIf{it in setOf("cahaya","adaptive","gelap")}?:state.value.mode
+        val mode=state.value.mode
         val privateModel=if(nativeDeterministic)NativeExecutionIntent.MODEL else if(localOnly)LocalChatRoute.MODEL else null
         val user=Message(UUID.randomUUID().toString(),"user",(displayQuestion?.takeIf{it.isNotBlank()}?:question)+ChatTurnAttachments.note(input),
             provider=privateModel?.let{"aksara_local"},model=privateModel,routingMode=mode)
@@ -597,7 +598,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         // with no personal route), so recall never silently disappears behind a privacy setting, and where no
         // validated network exists, so saved facts stay answerable offline instead of failing at the provider.
         val notesStayLocal=turn.localOnly||offline||!AdaptiveContextSharing.allowed(app)&&
-            withContext(Dispatchers.IO){runCatching{PersonalProviderVault(app).route(question)==null}.getOrDefault(true)}
+            withContext(Dispatchers.IO){runCatching{PersonalProviderVault(app).route(turn.mode)==null}.getOrDefault(true)}
         if(notesStayLocal&&turn.nativeEligible)
             AksaraMemoryProfile.recall(memoryQuestion,savedContext.memoryNotes,turnHost.memoryAvailable)
                 ?.let{finishLocally(it,"native-profile-recall-v1");return}
@@ -662,7 +663,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     /** The owner's own provider for this turn, if one is authorized for it. */
     private suspend fun personalRoute(turn:ChatTurn):PersonalRoute? {
-        return withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(turn.sentQuestion)}
+        return withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(turn.mode)}
     }
 
     /** The routes and grants a provider answer works with, settled before its context is built. */
@@ -702,7 +703,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val offer=actionOffer(turn,route,isolated)
         val referenceKind=if(ChatTurnAttachments.isReferenceImage(turn.attachment))"image" else if(ChatTurnAttachments.isReferenceAudio(turn.attachment))"audio" else null
         val asked=route.functionExpression?.let{"guna function calling: kira "+it}
-        val payload=inferencePayload.build(
+        val payload=inferencePayload.build(turn.mode,
             asked?:question,asked?:turn.publicQuestion,turn.publicOnly,isolated,route.ambientReply,context.history,
             completed,notes,passages,turn.input.documentText,turn.input.documentName,
             turn.attachment,skillTopics,context.engine!=null,
@@ -831,7 +832,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         }catch(e:CancellationException){throw e}catch(_:Exception){null}
         val payload=ChatPayload.chatPayload(prompt,emptyList(),"cahaya","",false,"",emptyList())
             .put("nativeSynthesis",true).put("contextFallback",false)
-        val personal=withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}
+        val personal=withContext(Dispatchers.IO){PersonalProviderVault(app).route("cahaya")}
         if(personal!=null){
             val (access,credential)=personal
             // Never send an extraction to an unselected stored API key.
@@ -1126,7 +1127,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val originalAmbient=ambient.replyForRetry(userId)
         val replyContext=originalAmbient.takeIf{question==original.text.trim()}.orEmpty()
         openBranch(prefix)
-        return send(question,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages),replayMode=original.routingMode)
+        return send(question,ambientContext=replyContext,forceLocal=LocalChatRoute.privateReplay(original,snapshot.messages))
     }
 
     /** Regeneration creates an independent answer to the original user question. */
@@ -1162,7 +1163,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             val prefix=ChatBranching.prefix(snapshot.messages,original.id,includeSelected=false)?:return false
             if(prompt.isBlank())return false
             openBranch(prefix)
-            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized,replayMode=original.routingMode)
+            return send(prompt,retained.documentText,retained.documentName,JSONArray(retained.mediaJson),JSONArray(retained.receiptsJson),retained.names,attachmentSharing=retained.sharingAuthorized)
         }
         val question = ChatBranching.questionForRegeneration(state.value.messages, answerId)
         if(question==null) {

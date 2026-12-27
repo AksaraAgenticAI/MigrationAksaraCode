@@ -1,12 +1,12 @@
 # Aksara
 
-Aksara is a native Android app that brings AI, personal memory, voice, creative work, reading and software development into one place. Use **Chat** for conversation, documents, images and research. Open **Code** when you want an Ubuntu workspace on the same device.
+Aksara is a native Android app that brings AI, personal memory, voice, creative tools, reading and software development into one place. **Chat** is for conversation, documents, images and research. **Code** is an Ubuntu workspace on the same phone.
 
-The app owns your sessions, memory and permissions. Models are interchangeable engines behind it, so switching provider does not change who you are talking to or what Aksara remembers.
+The app owns your conversations, memory and permissions. AI models are interchangeable engines behind it: changing the provider does not change who you are talking to or what Aksara remembers.
 
 Developed by **Shaiful Ridhwan** · Android 12+ · ARM64 · Kotlin · Jetpack Compose
 
-[Releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) · [Screens](#screens) · [Features](#features) · [Build from source](#build-from-source) · [License](#license) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) · [Screens](#screens) · [Get started](#get-started) · [Features](#features) · [Privacy](#privacy) · [Build from source](#build-from-source) · [License](#license)
 
 ### Why hide your agents? Ours have commit history.
 
@@ -14,36 +14,80 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 
 ## Screens
 
-Every screen comes in three themes: Liquid Glass, Light and Dark, shown here in that order.
+| Main Chat | Explore Aksara | Cortex | Explore Cortex |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat with the Chat and Code switch above and the message bar below, over the living kitten wallpaper"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
+| Ask, attach a file or talk | Twelve applications and your chats | Ubuntu in the terminal | Tools and tutorials for the workspace |
 
-**Main Chat**: ask a question, attach a file or start talking.
-
-![Main Chat in the Liquid Glass, Light and Dark themes](docs/screenshots/main-chat.webp)
-
-**Cortex**: an Ubuntu terminal and coding agents on the phone.
-
-![Cortex in the Liquid Glass, Light and Dark themes](docs/screenshots/cortex.webp)
+The screens show the default Liquid Glass theme and A Parliament of Kittens, a living wallpaper that looks around and follows your finger. Light and Dark themes are in Settings, Customize.
 
 ## Get started
 
-1. Install `Aksara-Basic-arm64.apk` from [Releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) on an ARM64 Android device.
-2. Open **Chat** and ask something.
-3. For Linux, open **Settings**, **Cortex** and select **Install Ubuntu**. Chat works without it.
+1. Install `Aksara-Basic-arm64.apk` from [Releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) on an ARM64 phone with Android 12 or later.
+2. Open **Chat** and ask something. No account or API key is needed.
+3. If you want Linux, choose **Code** at the top of the screen and tap **Install Ubuntu**. Use Wi-Fi: the download is about 1.8 GB and needs about 10 GB of free space. Chat works without it.
 
-Later versions install from **Settings**, **Update**. Aksara checks only when you ask.
+Later versions install from **Settings**, **Update**. Aksara looks for one only when you ask.
 
 ## Features
 
-- **Chat**: attachments, web search, Deep Research, connectors and three levels of thinking. ILMU AI from Malaysia answers first, with free providers behind it, or use your own API key.
-- **Memory**: facts and preferences stay on the device, across sessions and providers. Read, correct or delete them at any time.
-- **Voice**: dictation, live voice chat, voice notes and translation.
-- **Offline**: Askesis, a small language model of about 105 MB, answers without internet.
-- **Applications**: Mochy, Stream, Editor, Studio, Today, Crypto, Browser, Warden, Gutenberg, Philosophy, Typewriter and Literature. Nothing else needs installing.
-- **Cortex**: Ubuntu 26.04 with a terminal, development tools and OpenCode, without root.
-- **Interface**: Liquid Glass, Light and Dark themes, Dynamic Island and living wallpapers, in English or Malay.
-- **Privacy**: history and memory are encrypted on the device, and actions that change data ask first. Text sent to a cloud provider falls under that provider's policy.
+### Chat and AI
 
-Every feature, its limits and what happens to a request are in [Features and how they work](docs/FEATURES.md).
+- **ILMU AI by YTL Labs, Malaysia** answers first, with nothing to set up. It is a paid provider on trial with a spending limit shared by everyone.
+- **Aksara Free Fallback** takes over when ILMU AI cannot answer: 13 free providers, chosen by how well and how fast they have been answering.
+- **Thinking Mode**: Quick Thinking, Autonomous or Deep Reasoning. It changes the depth of an answer, not the personality.
+- **Web Search** for current facts, and **Deep Research** for a report with its sources.
+- **Files and pictures**: attach photos, PDF, DOCX and tables, or ask for a PDF, document, slides, spreadsheet, web page or picture.
+- **Actions in plain words**: the weather, prayer times, a song to play, the phone's battery or something to remember. Actions that change data ask first.
+- **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI.
+- **Connectors** for GitHub, Netlify, Sentry and Notion.
+- **Askesis**, an optional language model of about 105 MB, answers short text chats on the phone without internet.
+
+### Memory
+
+Aksara keeps facts and preferences on the phone, across conversations and providers. **Dreaming Memory** turns finished conversations into notes while the app is open and quiet. You can read, correct or forget every note, and see which ones an answer used.
+
+### Voice
+
+Dictation, live **Voice Chat**, **Voice Notes** with transcripts, **Listening Mode** and on-device translation between ten languages. **Sara**, a 3D character, gives the voice a face.
+
+### Explore Aksara
+
+| Application | What it is for |
+| --- | --- |
+| Mochy | Music, with lyrics |
+| Stream | Videos and channels |
+| Editor | Video projects |
+| Studio | Pictures from a description; video needs a compatible provider |
+| Today | Weather, prayer times and the date |
+| Crypto | Bitcoin prices and news, nothing to buy or sell |
+| Browser | The web, with ads blocked |
+| Warden | Network protection for each app |
+| Gutenberg | Classic books, also read aloud |
+| Philosophy | Words of Wisdom, with their sources |
+| Typewriter | Drafts and pages |
+| Literature | Puisi Gaya Bebas and the novel *Antara Cahaya dan Gelap* |
+
+All of them are part of Aksara. Nothing else needs installing.
+
+### Cortex
+
+Ubuntu 26.04 ARM64 runs inside the app's own sandbox, without root or a virtual machine. One terminal takes Bash commands, and **OpenCode** takes engineering tasks in everyday language after you approve them. It comes with C/C++, Rust, Go, Java, Python, Node.js, Git and FFmpeg, and has pages for SSH, GitHub, Projects, Backup, Packages, Doctor, Keyboard and Storage.
+
+Android still sets the limits: there is no systemd or full container support, and the system may stop processes when memory is low.
+
+### Interface
+
+Liquid Glass panels that bend the wallpaper behind them, **Dynamic Island** for running work and media, living wallpapers, **Liquid Touch** and **Gravity** in Main Chat, and home-screen widgets. The app is in English or Malay and adapts to landscape, tablets and split screen. Living wallpapers and the full glass effect need Android 13 or later.
+
+Every feature, its limits and the way a request is handled are in [Features and how they work](docs/FEATURES.md).
+
+## Privacy
+
+- Conversations, drafts and memory are encrypted on the phone, and keys are protected by the Android Keystore.
+- A question to a cloud model leaves the phone, with the parts of your history and memory that it needs. **Context Sharing** in Privacy turns that extra context off. The provider's own policy applies to what it receives.
+- A web search sends its search words to a search service.
+- Aksara can be locked with the phone's own fingerprint, face or PIN. **Backup & Restore** makes one file, encrypted with your password.
 
 ## Build from source
 
@@ -54,17 +98,21 @@ cd android-native
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The gateway and contract tests need Node 22; see [Running the Node tests](docs/FEATURES.md#running-the-node-tests).
 
 ## Repository guide
 
 | Directory | Contents |
 | --- | --- |
 | [android-native/](android-native/) | Android app, Compose interface and runtime modules |
-| [gateway/](gateway/) | Native Gateway, provider routing and API handlers |
-| [contracts/](contracts/) | Shared product and knowledge definitions |
+| [gateway/](gateway/) | Native Gateway: provider routing, ILMU AI and web search |
+| [contracts/](contracts/) | Shared Brain, provider list and release definitions |
 | [forge/](forge/) | Development and verification tools kept outside the APK |
+| [scripts/](scripts/) | Generators and source checks |
+| [tests/](tests/) | Contract tests across the app and the gateway |
 | [docs/](docs/README.md) | Engineering references and design notes |
+
+Before changing anything, read the [repository instructions](AGENTS.md).
 
 ## License
 

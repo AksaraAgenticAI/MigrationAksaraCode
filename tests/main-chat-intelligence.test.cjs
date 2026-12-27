@@ -229,7 +229,7 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.match(api,/e.status===402|e.status==402/);
  assert.match(api,/!visible\)personal.billingFallbackPayload\(payload\)/);
  assert.match(wire,/access.billingFallback&&attempts.get\(\)==1/);
- assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(turn\.sentQuestion\)/);
+ assert.match(vm,/PersonalProviderVault\(getApplication<Application>\(\)\)\.route\(turn\.mode\)/);
  assert.match(vm,/val media=!turn\.publicOnly&&runCatching\{PersonalProviderVault\(app\)\.personalMediaAvailable\(\)\}/);
  const transport=read("feature/chat/ChatInferenceTransport.kt");
  assert.match(vm,/turn\.publicOnly,route\.personalSession!=null,\s*route\.archiveRequest!=null/);

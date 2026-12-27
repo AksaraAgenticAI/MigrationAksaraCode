@@ -9,6 +9,11 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class AutonomousWorkspaceTest {
+    @Test fun contentThatWasCutOffIsNeverSavedAsAFinishedFile(){
+        val done=my.aksara.nativeapp.core.network.ChatEvent.Done("print(1)","groq",emptyList())
+        assertSame(done,DeepResearchEngine.whole(done))
+        assertTrue(runCatching{DeepResearchEngine.whole(done.copy(partial=true))}.exceptionOrNull() is java.io.IOException)
+    }
     @Test fun persistentExecutionRequiresExactRouteAndDoesNotAutoResumeOwnedCredentials(){
         val adaptive="adaptive:"+"a".repeat(64)
         val owned="adaptive-owned:"+"b".repeat(64)

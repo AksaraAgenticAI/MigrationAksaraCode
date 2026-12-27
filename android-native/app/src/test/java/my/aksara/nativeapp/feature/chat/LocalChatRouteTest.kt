@@ -155,7 +155,7 @@ class LocalChatRouteTest {
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
         assertEquals(listOf(AdaptiveMenuRoutes.ILMU,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.DREAMING,AdaptiveMenuRoutes.THINKING),
             AdaptiveMenuRoutes.groups)
-        assertEquals(listOf("ILMU AI" to "Malaysia","Aksara" to "Free Fallback","Askesis" to "Dreaming Memory","Thinking Mode" to ""),
+        assertEquals(listOf("ILMU AI" to "YTL Labs","Aksara" to "Free Fallback","Askesis" to "Dreaming Memory","Thinking Mode" to ""),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
         assertEquals(listOf("ILMU AI","Aksara Free Fallback","Askesis Dreaming Memory","Thinking Mode"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})

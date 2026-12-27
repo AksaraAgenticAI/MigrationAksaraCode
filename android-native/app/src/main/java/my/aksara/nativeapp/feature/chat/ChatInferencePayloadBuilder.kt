@@ -18,6 +18,7 @@ internal class ChatInferencePayloadBuilder(
     private val savedContext get() = readContext()
 
     suspend fun build(
+        mode: String,
         question: String, publicQuestion: String, publicOnly: Boolean, isolatedContext: Boolean,
         acceptedAmbient: String, inferenceHistory: List<Message>, completed: List<Message>,
         inferenceMemoryNotes: String, documentTextForInference: String, documentText: String,
@@ -40,7 +41,7 @@ internal class ChatInferencePayloadBuilder(
             question = promptQuestion, completed = ContextPolicy.withoutSupersededPairs(
                 inferenceHistory, savedContext.learning.factStamps).map { row ->
                 if(row.role=="assistant")row.copy(text=NativeActionFrame.stripControl(row.text)) else row
-            }, thoughtMode = mutable.value.mode,
+            }, thoughtMode = mode,
             summary = if(isolatedContext||!savedContext.memoryEnabled) "" else savedContext.summary, memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
             memoryNotes = if(isolatedContext||!savedContext.memoryEnabled) "" else inferenceMemoryNotes, thoughtLedger = if(isolatedContext||!savedContext.memoryEnabled) emptyList() else savedContext.thoughtLedger,
             documentText = documentTextForInference,

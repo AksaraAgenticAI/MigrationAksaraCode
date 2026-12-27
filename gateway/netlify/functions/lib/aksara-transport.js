@@ -58,7 +58,9 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
   if(data==="[DONE]"){marked=true;return false;}
   if(!data)return true;
   let parsed;try{parsed=JSON.parse(data);}catch(_){throw Object.assign(new Error(say("The AI stream is not valid.","Aliran AI tidak sah.")),{reason:"malformed_stream",conclusive:true});}
-  if(parsed.error)throw Object.assign(new Error("Aliran AI terhenti."),{status:Number(parsed.error.code)||502,reason:"provider_error",conclusive:true});
+  // ILMU names the failure in [code] and gives the status it would have answered with in [ilmu_status].
+  if(parsed.error)throw Object.assign(new Error("Aliran AI terhenti."),{status:Number(parsed.error.ilmu_status)||Number(parsed.error.code)||502,reason:"provider_error",
+   errorType:String(parsed.error.code||"").replace(/[^a-z0-9_-]/gi,"").slice(0,45),conclusive:true});
   try{return consume(parsed)!==false;}
   catch(error){if(error?.name!=="AbortError")error.conclusive=true;throw error;}
  };
@@ -144,7 +146,10 @@ function visibleContent(content){
 function finalizeReply(text,limit,partial=false,format="default"){
  if(format==="json"&&(partial||text.length>limit))throw Object.assign(new Error("Structured reply exceeds output envelope or is incomplete"),{status:502,reason:"output_limit"});
  if(text.length<=limit&&!partial)return {reply:text,partial:false};
- const marker=say("\n\n[The output or session limit was reached; the answer is incomplete.]","\n\n[Had output provider atau stor sesi dicapai; jawapan belum lengkap.]");
+ const marker=say("\n\n[The time, output or session limit was reached; the answer is incomplete.]","\n\n[Had masa, output atau sesi dicapai; jawapan belum lengkap.]");
  return {reply:replyPrefix(text,limit-marker.length)+marker,partial:true};
 }
-module.exports={LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
+/** An answer that is still being written this close to the end is closed properly, as an incomplete one that is kept. */
+const CLOSING_MS=1000;
+const timeIsUp=deadline=>deadline-Date.now()<CLOSING_MS;
+module.exports={timeIsUp,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};

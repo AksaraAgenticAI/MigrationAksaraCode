@@ -8,10 +8,10 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 - **Conversation** with streamed answers. Stop, retry an incomplete answer, undo the last turn, or long-press a message for its details.
 - **Attachments**: a photo from the phone's own camera app, pictures, documents, connector content and Smart Clipboard. DOCX and text are read on the device; OCR covers the first three pages of a scanned PDF.
-- **Web Search** for questions that need current information, and **Deep Research**, which studies a topic from three angles and writes a report with its sources.
+- **Web Search** for questions that need current information, with its sources listed under the answer. ILMU AI can also search the web by itself and names the sites it used. **Deep Research** studies a topic from three angles and writes a report with its sources.
 - **Thinking modes**: Quick Thinking, Autonomous and Deep Reasoning change the effort, not the personality.
 - **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI.
-- **ILMU AI**: the paid main provider from Malaysia, on trial. It answers first without any setup, within daily and monthly spending limits shared by everyone; otherwise the free providers answer.
+- **ILMU AI**: the paid main provider by YTL Labs in Malaysia, on trial. It answers first without any setup, within daily and monthly spending limits shared by everyone; otherwise the free providers answer.
 - **Askesis**, a small language model of about 105 MB that you can download to chat without internet.
 - **Connectors** for GitHub, Netlify, Sentry and Notion. Actions that change data ask for approval.
 
@@ -83,17 +83,17 @@ A provider or model appearing in a list does not mean it is online.
 
 **Explore Aksara**: open the menu to reach every application, with your chats below.
 
-![Explore Aksara in the Liquid Glass, Light and Dark themes](screenshots/explore-aksara.webp)
+![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
 
 **Explore Cortex**: accounts, packages, health checks and storage for the workspace.
 
-![Explore Cortex in the Liquid Glass, Light and Dark themes](screenshots/explore-cortex.webp)
+![The Explore Cortex menu with its ten cards and the tutorials](screenshots/explore-cortex.webp)
 
 ## How Aksara handles a request
 
 **Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from AI Models, Aksara Free Fallback, BYOK. Available tools depend on the selected model and account.
 
-**ILMU AI** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a daily and a monthly spending limit and sends nothing once either is reached. A refusal before the answer begins goes on to the free providers; an answer that has begun is never repeated elsewhere. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-ai-trial).
+**ILMU AI** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a daily and a monthly spending limit and sends nothing once either is reached. A refusal before the answer begins, or a question it is still thinking about when the time is nearly over, goes on to the free providers; an answer that has begun is never repeated elsewhere. The three thinking modes use one ILMU model at different depths, and project steps use a faster one. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-ai-trial).
 
 **Aksara Free Fallback** has 13 providers. Nara Router, Open Router, Groq, Gemini, SEA Lion, Cloud Flare and Crow LLM are served by the Aksara Native Gateway. ApisFree LLM, Faucet LLM, Kilo, Horde, OVH Cloud and Block Run are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
 

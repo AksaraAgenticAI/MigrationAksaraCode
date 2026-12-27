@@ -15,8 +15,9 @@ import my.aksara.nativeapp.core.network.NativeActionTurn
 internal object DeepResearchEngine {
     data class Finding(val angle:String,val answer:ChatEvent.Done)
     val angles=listOf("Fakta utama dan konteks", "Bukti primer dan semakan silang", "Percanggahan, batasan dan ketidakpastian")
-    suspend fun query(api:ChatApi, question:String, synthesis:Boolean=false,publicEvidence:Boolean=false):ChatEvent.Done {
-        val payload=ChatPayload.chatPayload(question,emptyList(),"gelap","",false,"",emptyList())
+    /** [mode]: research is always deep; the plan and the content of a project follow the owner's Thinking Mode. */
+    suspend fun query(api:ChatApi, question:String, synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap"):ChatEvent.Done {
+        val payload=ChatPayload.chatPayload(question,emptyList(),mode,"",false,"",emptyList())
         if(synthesis)payload.put("nativeSynthesis",true)
         require(!synthesis||!publicEvidence){"Research synthesis must stay on the selected inference route."}
         suspend fun answer(events:Flow<ChatEvent>):ChatEvent.Done{
@@ -28,7 +29,11 @@ internal object DeepResearchEngine {
             searched(api,answer(if(publicEvidence&&api.usesPersonalInference())api.publicEvidenceChat(question)else api.chat(request)),::answer)
         }
         check(result.nativeAction==null){"Gateway returned a module instruction instead of research findings."}
-        return result
+        return if(synthesis||publicEvidence)result else whole(result)
+    }
+    /** Findings may stop early and still inform. A plan or the content of a file may not: it would be saved as finished. */
+    internal fun whole(result:ChatEvent.Done)=result.also{
+        if(it.partial)throw java.io.IOException(appText("The provider stopped before the content was complete.","Provider berhenti sebelum kandungan lengkap."))
     }
     /**
      * The gateway searches inside one request. A model this device asks directly requests the search instead, and

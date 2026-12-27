@@ -8,6 +8,19 @@
 - Prompt shape: `core` is always sent and includes a compact map of the whole product, so a question with no selected
   section still describes all of Aksara rather than one module. Detailed sections are sent only when selected for the request
   (at most 4 by default, 6 accepted, 6,000 characters).
+- Prompt order, on the gateway (`native-prompt.js`) and on Android (`NativePromptAssembler`): what is the same for every question
+  comes first (core, persona, fixed rules, action instructions), then product knowledge and the rules of this question, and the
+  clock last. Providers with prefix caching, ILMU among them, reuse only the identical beginning. Do not put text that depends on
+  the question before the fixed part.
+- The user's own words close the turn under `[Mesej pengguna]`. Memory, summary, documents and results come before them as labelled
+  reference. A message without reference material travels alone. Reference and message share one user turn, because not every
+  provider accepts two in a row: the boundary is text, not a separate role. Labels inside saved or attached text get one `~` after
+  the bracket (removing one gives the original, and the provider is told), and
+  typed actions on memory accept only words of the message itself.
+- E5 scores of short texts all lie between about 0.77 and 0.85. Product sections are selected by how far they lead the median section
+  (`UnifiedContextEngine.leadingSections`). Saved facts are only ordered by score, and the room for memory decides: every level that
+  left out half of them also lost needed ones. A fact is not recited because the prompt says so, not because it was withheld.
+- A per-turn control token closes the action instructions, so the text before it repeats.
 - Selection (`AksaraBrain.select`) fuses the local E5 ranking with a lexical BM25 ranking. Either is sufficient, so a cold E5
   engine never removes knowledge. The gateway runs the same BM25 ranking when Android supplies no usable ids. An explicit empty
   list is honoured; a list containing only unknown ids counts as no selection.
@@ -76,7 +89,7 @@ any other setup.
   bounds the loss are the daily and monthly limits below, the number of requests at once and the gateway's ordinary rate limits.
 - Netlify variables: `ILMU_API_KEY` (the key from the ILMU console). Optional: `ILMU_DAILY_LIMIT_MYR` (default 5), `ILMU_DAILY_LIMIT_PER_IP_MYR` (default 5),
   `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
-  `ILMU_MAX_CONCURRENT` (default 6). Set them for Production only. A deploy must follow a change.
+  `ILMU_MAX_CONCURRENT` (default 6), `AKSARA_STREAM_LIMIT_SECONDS` (default 30, at most 60: how long Netlify lets the streaming function run. Netlify documents 60, but on 2026-12-27 it ended this site's at 30; raise it only once a longer answer is seen to arrive). Set them for Production only. A deploy must follow a change.
 - The key stays on the gateway. A caller cannot send an ILMU key of its own, and the app holds none.
 - The app asks the gateway first while ILMU can answer. While it rests, or when the gateway has no key, the app chooses between
   the gateway and the public endpoints by measurement, exactly as it does without ILMU.
@@ -106,8 +119,21 @@ any other setup.
 - A project step uses ILMU too and keeps its model. When ILMU never answers a step (no credit, limit, no key, outage), that step goes on with Free
   Fallback in the same request, and the project records and keeps the model that took over. No other provider can be replaced this way.
   When the gateway has no free answer for that step either, the phone asks a public provider that suits long work.
-- Thinking Mode selects the ILMU model wherever the owner asks: Chat, selected text and projects. A short verdict of the Cortex composer always uses
-  the fast model.
+- Thinking Mode selects the depth of the same ILMU model wherever the owner asks: Chat with or without pictures, selected text
+  (effort `low`, `medium`, which ILMU rounds up to `high`, and `high`). Deep Research is always deep; a short
+  verdict of the Cortex composer always uses the lowest. The fast model does connector tasks, inner steps that need JSON or forced tools, and
+  the steps of a project: a file must be complete within one request, and on 2026-12-27 the same four-page report took 8 seconds on the fast
+  model and did not finish on the other. Thinking Mode still guides the plan and content of a project, on every provider. A question
+  keeps the mode it was sent with; Retry, Edit and Regenerate use the mode that is chosen then.
+- While another provider can still answer, ILMU is left 12 seconds before the end if it has shown nothing and proposed nothing. That
+  does not count as a failure of ILMU. An answer after a search or about a picture is shown while it is written, like any other.
+- ILMU gives its reasoning model a web search of its own, without a switch. By the owner's decision the model may use it in Chat, with or
+  without pictures. It costs RM0.04 each time and the query goes to a search company, so the model is told to search for the public subject only and
+  to name the sites it used. ILMU reports neither the search nor its sources: the source list under an answer comes from Aksara's own Web
+  Search alone. Steps that must stay with the text they were given (combining research, selected text, the Cortex composer's question) are
+  told not to search; that is an instruction, not a guarantee.
+- Each request to that model holds room for one search. An input far larger than what was sent is booked as one; several searches in one answer,
+  or one beside a picture, are not recognised. The ILMU console shows the real number. The usage of 2026-12-27 (21 requests to this model) holds no search.
 - The daily limit is shared by everybody. The limit per IP address (per /64 for IPv6) has the same default, so it only matters
   when it is lower than the shared limit; phones on one Wi-Fi share it. It is a spending limit, not an address list: nobody is
   blocked, and Free Fallback answers. The ledger holds a keyed hash that changes daily, never the address.

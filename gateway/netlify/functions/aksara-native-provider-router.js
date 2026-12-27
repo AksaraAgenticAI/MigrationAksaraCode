@@ -6,7 +6,7 @@ const Credentials=require("./lib/adaptive-credentials");
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
-const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,visibleContent,replyPrefix}=require("./lib/aksara-transport");
+const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,visibleContent,replyPrefix,timeIsUp}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 // Attribution header only; deployments may override it without code changes.
 function openRouterReferer(){return String(Credentials.env().OPENROUTER_REFERER||"").trim()||String(Credentials.env().ALLOWED_ORIGIN||"").trim()||"https://aksara-native-gateway.netlify.app";}
@@ -144,7 +144,7 @@ async function resolveMediaRoute(provider,media,files,{signal,format="default"}=
  if(adapter.wire==="native_parts")return {provider:provider.id,eligible:true,wire:adapter.wire};
  let model=null;
  if(adapter.catalogue==="free")model=Potential.inlineMediaModel(await freeCatalog(),inline.modalities,format);
- else if(adapter.catalogue==="ilmu")model={id:Ilmu.FAST};
+ else if(adapter.catalogue==="ilmu")model={id:Ilmu.modelFor({structured:format==="json"})};
  else if(adapter.catalogue==="workers_vision")model=media.length===1&&inline.modalities.every(m=>["text","image"].includes(m))?{id:require("./aksara-cloudflare-rest").VISION_MODEL}:null;
  else if(adapter.catalogue==="documented_vision")model=inline.modalities.every(m=>["text","image"].includes(m))?{id:"qwen/qwen3.8-27b"}:null;
  else if(adapter.catalogue==="admitted_free"&&inline.modalities.every(m=>["text","image"].includes(m))){
@@ -165,7 +165,7 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null,firstTextDeadline=0,ownSearch=false}){
  if(unifiedIntent&&(!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
  if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
   throw new Error("Invalid project model selection");
@@ -213,7 +213,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptBudget=!onDelta?bufferedTimeoutMs:timeoutMs;
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining)),signal);
-  let emitted=false,acceptedStream=false,responseEnded=false;
+  let emitted=false,acceptedStream=false,responseEnded=false,acting=false,textless=false,textTimer;
   const holds=[]; // what this attempt reserved from the paid allowance
   try{
    const headers={"Content-Type":"application/json"};
@@ -243,7 +243,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
-   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(format==="json"?"low":reasoningLevel):provider.model));
+   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor({structured:format==="json"||!!functionTask,project:taskInference}):provider.model));
    if(provider.id===Ilmu.ID&&!Object.hasOwn(Ilmu.MODELS,model))continue;
    let taskCatalogModel=null;
    if(taskRoute){
@@ -292,7 +292,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="openrouter")openRouterBody(body,["low","medium","high"].includes(reasoningLevel)?reasoningLevel:"low");
    if(mediaModel){
     body.model=mediaModel.id;
-    delete body.stream;
+    // Waiting for a whole answer about a picture can take longer than one attempt has.
+    if(provider.id!==Ilmu.ID)delete body.stream;
     if(mediaRoute.policy==="free"){
      body.provider={allow_fallbacks:false,require_parameters:true};
      if(!mediaModel.supportedParameters?.includes("reasoning"))delete body.reasoning;
@@ -318,7 +319,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
    const send=async()=>{
     if(provider.id===Ilmu.ID){
-     Ilmu.shape(body,reasoningLevel);
+     Ilmu.shape(body,reasoningLevel,ownSearch);
      headers["X-ILMU-No-Capture"]="true";
      holds.push(await Ilmu.reserve(body));
      if(control.signal.aborted){holds.at(-1).charged=false;throw new DOMException("Dihentikan","AbortError");}
@@ -362,7 +363,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       // No upstream reset promise: back off instead of hammering provider.
     }
     if(provider.id===Ilmu.ID)Ilmu.refusal(e,res);
-    if(res.status===503||res.status===408)e.retryAfterSeconds=retrySeconds(res,15);
+    if(res.status===503||res.status===408){e.retryAfterSeconds=retrySeconds(res,15);e.retryStated=!!res.headers?.get?.("retry-after");}
     if(e.status===429){
       e.quotaKind=quotaKind(message);
       e.retryAfterSeconds=retrySeconds(res,e.quotaKind==="daily"?3600:30);
@@ -374,7 +375,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // HTTP 200 establishes provider admission. Give accepted streaming
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
-   if(onDelta){acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();}
+   if(onDelta){
+    acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();
+    // A model may think until the time is gone. While somebody else can still answer, it is left before that. Nothing was shown
+    // and no action was proposed, so nothing is repeated.
+    if(firstTextDeadline)textTimer=setTimeout(()=>{if(!emitted&&!acting&&!responseEnded){textless=true;control.extend(1);}},Math.max(1,firstTextDeadline-Date.now()));
+   }
    let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
     Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
@@ -397,6 +403,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      const choice=chunk.choices[0];
      if(unified&&finish&&choice&&(choice.delta?.content||choice.delta?.tool_calls?.length||choice.delta?.function_call||choice.delta?.refusal||choice.finish_reason&&choice.finish_reason!==finish))throw Object.assign(new Error("Unified stream data after terminal frame"),{status:502});
      if(choice?.finish_reason)finish=choice.finish_reason;
+     if(choice?.delta?.tool_calls?.length)acting=true;
      const delta=unified&&choice?unified.openAI(choice.delta??{}):visibleContent(choice?.delta?.content);
      if(typeof delta==="string"&&delta){
       if(full.length+delta.length>replyLimit){
@@ -406,6 +413,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       // Guard classifier prefixes, but do not hold 160 characters of an ordinary answer.
       if((!unified||modelReported||boundUnifiedModel)&&!blockedClassifierPrefix(full)&&full.length>sent){
        emitted=true;onDelta(full.slice(sent));sent=full.length;
+       if(format!=="json"&&timeIsUp(deadline))localOutputLimit=true;
       }
      }
      // Accept optional trailing usage within a single short terminal window.
@@ -518,7 +526,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    }
    return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||provider.id===Ilmu.ID&&!!body.reasoning_effort||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
-  }catch(err){
+  }catch(failure){
+   const err=textless?Object.assign(new Error("No text in time"),{status:504,reason:"no_text_in_time"}):failure;
    // An answer that came but could not be used in this form is not silence.
    if(provider.id===Ilmu.ID&&!["unified_contract","invalid_json","output_limit","response_too_large"].includes(err.reason)){
     Ilmu.gaveNothing();
@@ -526,12 +535,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(!Ilmu.stopped())console.warn("[ilmu] no answer",{effort:reasoningLevel,status:Number(err.status||0),reason:err.reason||err.name,errorType:err.errorType||err.cause?.code||"",stream:!!onDelta,elapsedMs:Date.now()-attemptStarted});
     // No answer at all: a server error, a broken connection, an empty reply, or a long wait. A short time limit proves nothing.
     const code=Number(err.status||0);
-    if(holds.length&&!emitted&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
+    // ILMU says it charges nothing when no output came before its own deadline.
+    if(holds.length&&err.errorType==="ttft_timeout")holds.at(-1).charged=false;
+    // When ILMU says how long it is busy, that is how long it rests; nothing has to be guessed.
+    if(holds.length&&err.retryStated)holds.at(-1).rest=Math.min(300,err.retryAfterSeconds);
+    else if(holds.length&&!emitted&&!textless&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
    }
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
    // broke or ran out of time is different, because the request may still be running there; it is not repeated.
-   const unanswered=acceptedStream&&!emitted&&!control.signal.aborted&&(responseEnded||err.conclusive===true);
+   const unanswered=acceptedStream&&!emitted&&(textless||!control.signal.aborted&&(responseEnded||err.conclusive===true));
    if(emitted||acceptedStream&&!unanswered){
     err.code="STREAM_INTERRUPTED";err.provider=provider.id;
     err.interruption=err.name==="AbortError"?"timeout":"upstream";
@@ -553,12 +566,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     // An empty balance or a rejected key concerns every caller; Aksara's own limits are already in the ledger.
     if(holds.at(-1)?.charged===false&&[401,402].includes(status))holds.at(-1).rest=Math.ceil(wait/1000);
    if(!synthetic){
-    if(observeRuntime&&!modelScoped&&!formatOnly&&err.reason!==Ilmu.IP_LIMIT)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
+    if(observeRuntime&&!modelScoped&&!formatOnly&&!textless&&err.reason!==Ilmu.IP_LIMIT)Registry.observe(provider.id,{ok:false,latencyMs:Date.now()-attemptStarted,status,retryAfterSeconds:Math.ceil(wait/1000)});
     if(naraModel)Registry.observeNaraModel(naraModel,false,Date.now()-attemptStarted,status,Math.ceil(wait/1000));
     if(quotaExhausted)freeQuotaFailures.set(provider.id,Date.now()+wait);
    }
    attempts.push({provider:provider.id,...(err.preAdmissionHttp?{preAdmissionHttp:true}:{}),...(unanswered?{unanswered:true}:{}),...(modelScoped?{model:naraModel,modelScoped:true}:{}),status:status||"unavailable",reason:err.reason||(err.name==="AbortError"?"timeout":status===429?"rate_limit":status>=500?"upstream":"request_failed"),...(err.quota?{quota:err.quota}:{}),...(err.quotaKind?{quotaKind:err.quotaKind}:{}),...(err.fieldIssue?{fieldIssue:err.fieldIssue}:{}),...(err.errorType?{errorType:err.errorType}:{}),...(err.reason==="empty_output"?{finishReason:err.finishReason,outputTokens:err.outputTokens}:{}),elapsedMs:Date.now()-attemptStarted,retryAfterSeconds:Math.ceil(wait/1000)});
-  }finally{control.close();for(const hold of holds)await Ilmu.settle(hold);}
+  }finally{clearTimeout(textTimer);control.close();for(const hold of holds)await Ilmu.settle(hold);}
  }
  return {error:"all_providers_unavailable",attempts,retryAfterSeconds:retryAfterSeconds()};
 }
@@ -632,7 +645,7 @@ async function unifiedIntentRoute(id,ai,signal,effort,streaming,{cachedOnly=fals
   const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
   return allowedModels.length?{model:provider.model,allowedModels}:null;
  }
- const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor(effort):provider.model;
+ const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor():provider.model;
  if(!model)return null;
  return await eligibleMcpModel(provider,model,signal)?{model}:null;
 }

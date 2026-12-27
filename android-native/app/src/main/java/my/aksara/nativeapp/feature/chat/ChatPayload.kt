@@ -79,15 +79,11 @@ internal object ChatPayload {
             }
         }?:transportHistory
         val serializedHistory = safeHistory(boundedHistory)
-        // Fixed modes ignore history. Adaptive mode uses the pre-greeting history;
-        // reuse its already filtered JSON only when the same list is transported.
-        val modeHistory = if(thoughtMode!="adaptive") null
-            else if(boundedHistory === recent) serializedHistory else safeHistory(recent)
         val result = JSONObject()
             // Preserve the on-screen user turn; opt-in writing stages affect only inference.
             .put("question", WritingWorkflow.forInference(question))
             .put("history", serializedHistory)
-            .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.resolveMode(thoughtMode,question,modeHistory))
+            .put("thoughtMode", my.aksara.nativeapp.core.network.NativeCognitivePlan.known(thoughtMode))
             .put("contextFallback", false)
             .put("summary", if(memoryEnabled)summary.take(4000) else "")
             .put("memoryNotes", notes)

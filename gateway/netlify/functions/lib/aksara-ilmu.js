@@ -11,10 +11,17 @@ const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash";
 /** RM for one million tokens. */
 const MODELS=Object.freeze({
  [FAST]:Object.freeze({input:.20,cached:.02,output:1.20,reasoning:false,forcedTools:true,json:true}),
- [REASONING]:Object.freeze({input:.55,cached:.10,output:1.85,reasoning:true,forcedTools:false,json:false})
+ [REASONING]:Object.freeze({input:.55,cached:.10,output:1.85,reasoning:true,forcedTools:false,json:false,searches:true})
 });
+/** Every Thinking Mode is answered by the reasoning model, at its own depth. The fast one does the inner steps that need forced
+ * tools or JSON, which the other does not document, and the steps of a project: such a step counts only when it is complete, and
+ * within Netlify's 30 seconds a four-page report was ready after 8 on the fast model and never on the other (2026-12-27). */
+const modelFor=({structured=false,project=false}={})=>structured||project?FAST:REASONING;
 const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://api.ilmu.ai/v1/chat/completions",model:FAST});
-const MAX_OUTPUT_TOKENS=32768,MAX_LEASE_MS=120000,MICRO=1e6;
+// More than ILMU can write before a function has to end (measured: up to some 230 tokens a second). It is not a limit
+// on answers, but an interrupted answer is booked at this size.
+const MAX_OUTPUT_TOKENS=16384;
+const MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
 const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
 const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,5,0,10000);
@@ -40,10 +47,15 @@ const leading=routes=>({...routes,order(ids,...how){
  const free=routes.order(ids.filter(id=>id!==ID),...how);
  return !ids.includes(ID)||failedHere()&&free.length?free:[...routes.order([ID],...how),...free];
 }});
-const modelFor=effort=>effort==="medium"||effort==="high"?REASONING:FAST;
 
+/** ILMU gives this model a web search of its own, on every request and without a switch. It costs RM0.04 each time, and the
+ * query goes to a search company. The model may use it for the owner's questions, by the owner's decision; an inner step that
+ * must stay with the text it was given is told not to. ILMU reports neither the search nor its sources, so the answer names them. */
+const SEARCH_MYR=.04;
+const OWN_SEARCH="\nYour service gives you a web_search of its own, and you may use it in this turn whenever the answer depends on current or public facts that are not supplied above. What it returns counts as a result obtained in this turn, also where the rules above speak of offered actions. Weather and prayer times still come from their own actions, and the web.search action remains the better choice when the user wants sources to open, because Aksara lists them under the answer. Search for the public subject only: never put the user's name, saved memory, documents, private data or credentials in a query. After searching, name the sites you relied on, and write a link only if the search returned it. Do not say that you searched when you did not.";
+const NO_SEARCH="\nWeb search is off for this step: do not use the web_search of your own service, and work with the text supplied here.";
 /** Turns the shared request body into what the chosen ILMU model documents. */
-function shape(body,effort){
+function shape(body,effort,search=false){
  const model=MODELS[body.model];
  if(!model)throw Object.assign(Error("Unknown ILMU model"),{status:400});
  body.max_tokens=Math.min(body.max_tokens||MAX_OUTPUT_TOKENS,MAX_OUTPUT_TOKENS);
@@ -52,6 +64,8 @@ function shape(body,effort){
  if(body.tool_choice==="required"&&!model.forcedTools)body.tool_choice="auto";
  if(body.response_format&&!model.json)delete body.response_format;
  // A PDF travels in the same content part as a picture.
+ const rule=search?OWN_SEARCH:NO_SEARCH;
+ if(model.searches)body.messages=body.messages.map((message,i)=>i||message.role!=="system"||message.content.endsWith(rule)?message:{...message,content:message.content+rule});
  body.messages=body.messages.map(message=>!Array.isArray(message.content)?message:{...message,
   content:message.content.map(part=>part.type==="file"?{type:"image_url",image_url:{url:part.file.file_data}}:part)});
  return body;
@@ -67,21 +81,25 @@ function refusal(error,response){
 const size=value=>Buffer.byteLength(typeof value==="string"?value:JSON.stringify(value??""),"utf8");
 /** What a request is held for before it is sent, in millionths of a ringgit. Text is an upper bound, because no token is
  * shorter than a byte, and output is limited by the request. ILMU documents no size for a picture or PDF in tokens, so that
- * part is an estimate; the real cost is recorded afterwards even when it is higher. */
+ * part is an estimate, and so is one web search for a model that has it; the real cost is recorded afterwards even when it is higher. */
 function reservation(body){
  let bytes=size(body),files=0;
  for(const message of body.messages){
   if(Array.isArray(message.content))for(const part of message.content)if(part.type!=="text"){bytes-=size(part);files++;}
  }
  const price=MODELS[body.model];
- return Math.ceil((bytes+files*20000)*price.input+body.max_tokens*price.output);
+ return Math.ceil((bytes+files*20000)*price.input+body.max_tokens*price.output+(price.searches?SEARCH_MYR*MICRO:0));
 }
-/** The reported cost, or null when the provider reported none. */
-function cost(model,usage){
+/** Text of a request without files, in bytes; 0 when it has files, whose tokens cannot be told from their size. */
+const textBytes=body=>body.messages.some(message=>Array.isArray(message.content)&&message.content.some(part=>part.type!=="text"))?0:size(body);
+/** The reported cost, or null when the provider reported none. ILMU charges its own web search without reporting it. The results are
+ * counted as input, so an input far above what was sent (measured: 3.6 to 4.1 bytes a token) is booked as one search. */
+function cost(model,usage,sent=0){
  const input=usage?.prompt_tokens,output=usage?.completion_tokens;
  if(!Number.isSafeInteger(input)||!Number.isSafeInteger(output)||input<0||output<0)return null;
  const cached=Math.min(input,Math.max(0,Number(usage.prompt_tokens_details?.cached_tokens)||0)),price=MODELS[model];
- return Math.ceil((input-cached)*price.input+cached*price.cached+output*price.output);
+ const searched=price.searches&&sent>0&&input*2.5>sent?SEARCH_MYR*MICRO:0;
+ return Math.ceil((input-cached)*price.input+cached*price.cached+output*price.output+searched);
 }
 
 /** Only this caller's share is used up: ILMU still answers everybody else. */
@@ -153,7 +171,7 @@ function admit(row,amount,ip,now){
 /** Holds the reservation of one request. Without a working ledger nothing is spent. */
 async function reserve(body,now=Date.now()){
  const id=randomUUID(),amount=reservation(body),ip=network(now),key=month(now);
- const hold={id,key,ip,amount,model:body.model,at:now,usage:null,charged:true};
+ const hold={id,key,ip,amount,sent:textBytes(body),model:body.model,at:now,usage:null,charged:true};
  let late=false;
  const work=(async()=>change(key,row=>{
   if(late)throw refuse(503,"spending_ledger_unavailable",60);
@@ -180,7 +198,7 @@ async function resting(now=Date.now()){
 const TASK=30000;
 /** Replaces the hold with the reported cost. A refused request costs nothing; an unknown one keeps its reservation. */
 async function settle(hold,now=Date.now()){
- const amount=hold.charged?cost(hold.model,hold.usage)??hold.amount:0;
+ const amount=hold.charged?cost(hold.model,hold.usage,hold.sent)??hold.amount:0;
  // An unrecorded end is safe: the hold itself counts once it expires.
  // [rest] is how long ILMU itself said, or implied, that it will refuse everybody.
  await within((async()=>change(hold.key,row=>{

@@ -34,6 +34,8 @@ internal object NativeToolRouter {
         if(action=="live.weather")json.put("when","current")
         if(action=="live.prayer")json.put("when","today")
         val directive=my.aksara.nativeapp.core.network.NativeActionDirective.parse(json)?:return null
+        // A model's stray word is dropped, but a typed shortcut means exactly what it says.
+        if(directive.prompt!=json.getString("prompt"))return null
         return SemanticNativeActions.request(directive)
     }
     fun resolve(text:String,@Suppress("UNUSED_PARAMETER") previous:List<Message>):Request? = explicit(text)

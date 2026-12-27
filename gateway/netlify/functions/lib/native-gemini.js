@@ -4,7 +4,7 @@ const {say}=require("./app-language");
 const Credentials=require("./adaptive-credentials");
 const Intent=require("../aksara-native-intent");
 const Potential=require("../aksara-native-provider-potential");
-const {requestControl,readSSE,LEGACY_REPLY_CHARS,replyPrefix,finalizeReply}=require("./aksara-transport");
+const {requestControl,readSSE,LEGACY_REPLY_CHARS,replyPrefix,finalizeReply,timeIsUp}=require("./aksara-transport");
 const {MODELS,fail}=require("./native-request");
 const {MCP_DECISION_NAME,parsePinnedMcpDecision}=require("./native-mcp-decision");
 
@@ -114,6 +114,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
      const accepted=replyPrefix(text,remaining);reply+=accepted;if(accepted){shown=true;onDelta(accepted);}localOutputLimit=true;return false;
     }
     reply+=text;shown=true;onDelta(text);
+    if(r.format!=="json"&&!candidate.finishReason&&timeIsUp(deadline)){localOutputLimit=true;return false;}
    }return !candidate.finishReason;},{signal:control.signal});
    responseEnded=true;
    if(!candidate.finishReason&&!localOutputLimit)throw fail(502,"Aliran Gemini terputus.");

@@ -107,6 +107,11 @@ class NativeActionFrameTest {
     }
     @Test fun instructionNamesOnlyOfferedActionsAndTheNonce(){
         val text=frame("live.weather","media.generate").instruction()
+        // The token changes every turn; everything before it can be reused.
+        val again=NativeActionFrame(listOf("live.weather","media.generate")).instruction()
+        val shared=text.indexOf("[[AKSARA_ACTION_")
+        assertEquals(text.substring(0,shared),again.substring(0,shared))
+        assertTrue(text.substring(0,shared).contains(NativeActionSchema.LIVE_GROUNDING))
         assertTrue(text.contains(marker))
         assertTrue(text.contains("live.weather"))
         assertTrue(text.contains("media.generate"))
@@ -134,6 +139,11 @@ class NativeActionFrameTest {
         assertNotNull(parse("""{"action":"today.crypto","prompt":"BTC,ETH"}"""))
         assertNull(parse("""{"action":"linux.probe","prompt":"bash"}"""))
         assertNull(parse("""{"action":"linux.inventory","prompt":"gcc; rm -rf /"}"""))
-        assertNull(parse("""{"action":"system.monitor","prompt":"anything"}"""))
+        // Words, or "now", cannot change what these do.
+        assertEquals("",parse("""{"action":"system.monitor","prompt":"battery","when":"current"}""")!!.prompt)
+        assertNotNull(parse("""{"action":"today.crypto","prompt":"BTC","when":"current"}"""))
+        assertNull(parse("""{"action":"today.crypto","prompt":"BTC","when":"tomorrow"}"""))
+        assertNull(parse("""{"action":"system.monitor","prompt":"","mode":"pdf"}"""))
+        assertNull(parse("""{"action":"memory.manage","prompt":"x","op":"delete","target":"kucing"}"""))
     }
 }

@@ -43,11 +43,11 @@ internal object AutonomousRuntimeCatalog {
     // Parent task cancellation and the actual provider transport remain authoritative.
     fun inferenceWait(api:ChatApi,legacyMs:Long):Long =
         if(api.usesPersonalInference())my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else legacyMs
-    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false):my.aksara.nativeapp.core.network.ChatEvent.Done{
+    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap"):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
         val metric=if(api.usesPersonalInference()&&!publicEvidence)"autonomous.provider.personal" else "autonomous.provider.gateway"
         try{
-            val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence)
+            val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence,mode)
             require(result.reply.isNotBlank()){appText("The gateway returned no content.","Gateway tidak mengembalikan kandungan.")}
             NativeRuntimeBus.publish(metric,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
             if(result.provider in ProviderConnectionStatus.served)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
@@ -64,9 +64,9 @@ internal object AutonomousRuntimeCatalog {
         if((!agent||linux&&opencode)&&(!nativeVideo||linux&&ffmpeg))return null
         return buildString{
             append(appText("This task needs some setup first. Nothing was run.\n\n","Setup diperlukan sebelum tugasan ini boleh dimulakan. Tiada operasi execution dimulakan.\n\n"))
-            if(!linux)append(appText("• Open Settings → Cortex and select Install Ubuntu.\n","1. Buka Aksara Linux dan taip setuju untuk memasang distro.\n"))
+            if(!linux)append(appText("• Choose Code at the top of Main Chat and tap Install Ubuntu.\n","• Pilih Code di atas Main Chat dan tekan Pasang Ubuntu.\n"))
             if(agent&&!opencode)append(appText("• Open Cortex → OpenCode → Launch, install OpenCode and set up a provider if needed.\n","• Buka Cortex → OpenCode → Launch, pasang OpenCode dan konfigurasi provider jika perlu.\n"))
-            if(nativeVideo&&!ffmpeg)append(appText("• Install FFmpeg in Ubuntu: sudo apt-get install -y ffmpeg\n","• Pasang FFmpeg dalam Aksara Linux: sudo apt-get install -y ffmpeg\n"))
+            if(nativeVideo&&!ffmpeg)append(appText("• Install FFmpeg in Ubuntu: sudo apt-get install -y ffmpeg\n","• Pasang FFmpeg dalam Ubuntu: sudo apt-get install -y ffmpeg\n"))
             append(appText("\nTry again after the setup. An installed OpenCode does not prove that its provider works.","\nSemak Runtime Readiness dan cuba semula selepas setup. Pengesanan binari bukan bukti konfigurasi provider berjaya."))
         }
     }

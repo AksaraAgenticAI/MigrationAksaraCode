@@ -55,16 +55,16 @@ test("a request asks ILMU first with the documented private request, and the key
   return reply(model);
  }},async store=>{
   const out=await post(body());
-  assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu");assert.equal(out.model,Ilmu.FAST);
+  assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu");assert.equal(out.model,Ilmu.REASONING);
   assert.deepEqual(sent.map(x=>x.url),[API]);
   const {headers}=sent[0].options,request=JSON.parse(sent[0].options.body);
   assert.equal(headers.Authorization,"Bearer "+KEY);assert.equal(headers["X-ILMU-No-Capture"],"true");
-  assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,undefined);
+  assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,"low");
   assert.ok(!sent[0].options.body.includes(OWN));assert.ok(!out.text.includes(KEY));
-  // 600 new and 400 cached input tokens and 100 output tokens of the fast model.
+  // 600 new and 400 cached input tokens and 100 output tokens of the reasoning model.
   const {day,ips,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.deepEqual(Object.values(ips),[ledger.today]);
   assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
-  assert.deepEqual(ledger,{spent:600*.2+400*.02+100*1.2,today:600*.2+400*.02+100*1.2,held:{}});
+  assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{}});
  });
 });
 
@@ -79,13 +79,13 @@ test("an ordinary request needs nothing from the device, and no caller can bring
  });
 });
 
-test("thinking depth selects the model by its documented abilities",async()=>{
+test("every thinking depth reaches the reasoning model as its own effort",async()=>{
  const sent=[];
  await using({fetch:async(url,options)=>{sent.push(JSON.parse(options.body));return reply(sent.at(-1).model);}},async()=>{
-  for(const effort of ["low","high"])await Credentials.run({body:body(),headers:{}},async()=>{
+  for(const effort of ["low","medium","high"])await Credentials.run({body:body(),headers:{}},async()=>{
    await Router.complete({system:"s",history:[],question:"q",maxTokens:1000,only:["ilmu"],reasoningLevel:effort,attachIdentity:false});return {body:"{}"};
   });
-  assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort,b.max_tokens]),[[Ilmu.FAST,undefined,1000],[Ilmu.REASONING,"high",8192]]);
+  assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort,b.max_tokens]),["low","medium","high"].map(effort=>[Ilmu.REASONING,effort,8192]));
  });
 });
 
@@ -140,6 +140,48 @@ test("a refusal before the answer falls back once; an interrupted answer is neve
   const out=await post(body(),{onDelta:t=>parts.push(t),streamDeadline:Date.now()+40000});
   assert.equal(out.code,"STREAM_INTERRUPTED");assert.deepEqual(urls,[API]);assert.equal(parts.join(""),"Separuh");
   assert.ok(only(store).spent>0,"an interrupted answer may have been charged");
+ });
+});
+
+test("what ILMU says in the middle of a stream is taken at its word",async()=>{
+ const question={...chatting,question:"Terangkan lubang hitam"};
+ const ask=async(error,check)=>using({fetch:async(url,options)=>{
+  const {model,stream}=JSON.parse(options.body);
+  if(url===API)return sse([{error}]);
+  return stream?sse([chunk(model,{content:"Jawapan percuma."},"stop")]):reply(model,"Jawapan percuma.");
+ }},async store=>{
+  const out=await post(body(question,{equalProviderPool:true,contextFallback:true}),{onDelta(){},streamDeadline:Date.now()+45000});
+  assert.equal(out.provider,"groq",out.text);check(only(store));
+ });
+ // The question was too long: that says nothing about ILMU, so nobody else has to wait for it.
+ await ask({message:"too long",code:"invalid_request",ilmu_status:400},row=>{assert.equal(row.silent,undefined);assert.ok(row.spent>0);});
+ // No output before its own deadline: a failure, and by its own documentation free of charge.
+ await ask({message:"no output",code:"ttft_timeout",ilmu_status:504},row=>{assert.equal(row.silent,1);assert.equal(row.spent,0);});
+ await ask({message:"unavailable",code:"service_unavailable",ilmu_status:503},row=>{assert.equal(row.silent,1);assert.ok(row.spent>0);});
+});
+
+test("when ILMU says how long it is busy, everybody waits that long and not longer",async()=>{
+ await using({fetch:async(url,options)=>url===API?refused(503,"service_at_capacity",{"retry-after":"4"}):reply(JSON.parse(options.body).model)},async store=>{
+  const before=Date.now();assert.equal((await post(body())).provider,"groq");
+  const row=only(store);assert.equal(row.silent,undefined);assert.ok(row.rest-before>=4000&&row.rest-Date.now()<=4000);assert.equal(row.spent,0);
+ });
+ await using({fetch:async(url,options)=>url===API?refused(503,"service_unavailable",{"retry-after":"86400"}):reply(JSON.parse(options.body).model)},async store=>{
+  await post(body());assert.ok(only(store).rest-Date.now()<=300000);
+ });
+});
+
+test("an answer that is still being written when time runs out is closed as incomplete, not cut off",async()=>{
+ const frame=content=>new TextEncoder().encode("data: "+JSON.stringify(chunk(Ilmu.FAST,{content}))+"\n\n");
+ let stopped=false;
+ const endless=()=>{let timer;return new Response(new ReadableStream({start(c){timer=setInterval(()=>c.enqueue(frame("kata ")),50);},cancel(){stopped=true;clearInterval(timer);}}),{headers:{"content-type":"text/event-stream"}});};
+ await using({fetch:async()=>endless()},async store=>{
+  let shown="";const deadline=Date.now()+1700;
+  await Credentials.run({body:body(),headers:{}},async()=>{
+   const out=await Router.complete({system:"s",history:[],question:"q",maxTokens:null,only:["ilmu"],reasoningLevel:"low",attachIdentity:false,onDelta:t=>{shown+=t;},deadline,timeoutMs:1700});
+   assert.equal(out.partial,true);assert.match(shown,/^(kata )+/);assert.ok(out.reply.startsWith(shown.trim()));return {body:"{}"};
+  });
+  assert.ok(Date.now()<deadline);assert.ok(stopped,"nothing more is generated or paid for");
+  assert.deepEqual(only(store).held,{},"the ledger is settled");
  });
 });
 
@@ -229,7 +271,9 @@ test("ILMU and the free provider behind it receive one and the same Aksara ident
  }},async()=>{assert.equal((await post(body())).provider,"groq");});
  assert.ok(system[API].startsWith(Brain.PRODUCT_IDENTITY+"\n"));
  assert.ok(system[API].includes(Brain.MARKER));
- assert.equal(system[API],system[GROQ]);
+ // One line more: ILMU can search the web by itself, and is told so.
+ assert.ok(system[API].startsWith(system[GROQ]));
+ assert.match(system[API].slice(system[GROQ].length),/^\nYour service gives you a web_search of its own, and you may use it[^\n]+$/);
 });
 
 test("a request that costs more than was held is recorded in full, and nothing is sent after the limit",async()=>{
@@ -238,7 +282,7 @@ test("a request that costs more than was held is recorded in full, and nothing i
   urls.push(url);const {model}=JSON.parse(options.body);return url===API?reply(model,"Jawapan ILMU",{usage:dear}):reply(model);
  }},async store=>{
   assert.equal((await post(body())).provider,"ilmu");
-  assert.equal(only(store).spent,4000000*.2+1000*1.2,"RM0.80 is recorded although less was held");
+  assert.equal(only(store).spent,4000000*.55+1000*1.85+40000,"RM2.24 is recorded although less was held: an input that large contains a search");
   for(let i=0;i<3;i++)assert.equal((await post(body())).provider,"groq");
   assert.equal(urls.filter(url=>url===API).length,1);
  });
@@ -280,7 +324,7 @@ test("three phones work at the same time; the limit on requests at once and the 
  await using({fetch:slow},async store=>{
   const out=await Promise.all([1,2,3].map(()=>post(body())));
   assert.deepEqual(out.map(o=>o.provider),["ilmu","ilmu","ilmu"]);assert.equal(peak,3);
-  assert.deepEqual(only(store).held,{});assert.equal(only(store).spent,3*(600*.2+400*.02+100*1.2));
+  assert.deepEqual(only(store).held,{});assert.equal(only(store).spent,3*(600*.55+400*.1+100*1.85));
  });
  urls.length=0;
  await using({env:{ILMU_MAX_CONCURRENT:"1"},fetch:slow},async()=>{
@@ -356,11 +400,12 @@ test("pictures and PDFs use the documented content part, and long conversations 
   const png=Buffer.from("fixture-picture").toString("base64"),pdf=Buffer.from("fixture-pdf!").toString("base64");
   const history=Array.from({length:24},(_,i)=>({role:i%2?"assistant":"user",content:i+" "+"panjang ".repeat(600)}));
   await Credentials.run({body:body(),headers:{}},async()=>{
-   const out=await Router.complete({system:"s",history,question:"Baca",maxTokens:1000,only:["ilmu"],reasoningLevel:"low",attachIdentity:false,
+   const out=await Router.complete({system:"s",history,question:"Baca",maxTokens:1000,only:["ilmu"],reasoningLevel:"high",attachIdentity:false,
     mediaInputs:[{mimeType:"image/png",data:png},{mimeType:"application/pdf",data:pdf}]});
    assert.equal(out.mediaAccepted,2);return {body:"{}"};
   });
   assert.deepEqual(sent.messages.at(-1).content.slice(1).map(p=>[p.type,p.image_url.url.slice(0,21)]),[["image_url","data:image/png;base64"],["image_url","data:application/pdf;"]]);
+  assert.deepEqual([sent.model,sent.reasoning_effort],[Ilmu.REASONING,"high"],"a picture does not take the chosen depth away");
   assert.equal(sent.messages.length,26);assert.equal(sent.messages[1].content,history[0].content);
  });
 });
@@ -486,7 +531,7 @@ test("a project uses ILMU, and a step that ILMU never answers goes on with anoth
  for(const [label,fail] of [...Object.entries(failures),["no key"],["limit"],["ledger"]]){
   let working=true;const urls=[];
   await using({fetch:async(url,options)=>{urls.push(url);if(url===API&&!working)return fail();return reply(JSON.parse(options.body).model);}},async()=>{
-   const first=await post(step());assert.equal(first.provider,"ilmu",label);assert.equal(first.model,Ilmu.REASONING);assert.equal(first.adaptiveTaskRouteVerified,true);
+   const first=await post(step());assert.equal(first.provider,"ilmu",label);assert.equal(first.model,Ilmu.FAST,"a step must be complete within one request");assert.equal(first.adaptiveTaskRouteVerified,true);
    const route={provider:first.provider,model:first.model};assert.equal((await post(step(route))).provider,"ilmu","it stays while ILMU answers");
    working=false;urls.length=0;
    if(label==="no key")delete process.env.ILMU_API_KEY;else if(label==="limit")process.env.ILMU_DAILY_LIMIT_MYR="0";else if(label==="ledger")Ilmu.ledger.store=()=>{throw Error("offline");};
@@ -498,12 +543,12 @@ test("a project uses ILMU, and a step that ILMU never answers goes on with anoth
   });
  }
 });
-test("Thinking Mode decides the ILMU model wherever the owner asks, and size decides for memory proposals",async()=>{
+test("Thinking Mode decides the depth of ILMU wherever the owner asks, and size decides for memory proposals",async()=>{
  const sent=[],long="Terangkan. ".repeat(60);
  const shapes={chat:[{...chatting},{equalProviderPool:true,contextFallback:true}],resolved:[{...chatting,nativeIntentResolved:true},{equalProviderPool:true,contextFallback:true}],
-  "selected text":[{nativeSynthesis:true},{}],project:[{adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true},{equalProviderPool:true,contextFallback:true}]};
+  "selected text":[{nativeSynthesis:true},{}]};
  await using({fetch:async(url,options)=>{const b=JSON.parse(options.body);sent.push([b.model,b.reasoning_effort]);return reply(b.model);}},async()=>{
-  for(const [label,[more,plan]] of Object.entries(shapes))for(const [effort,question,expected] of [["low",long,[Ilmu.FAST,undefined]],["medium","Hai",[Ilmu.REASONING,"medium"]],["high","Hai",[Ilmu.REASONING,"high"]]]){
+  for(const [label,[more,plan]] of Object.entries(shapes))for(const [effort,question,expected] of [["low",long,[Ilmu.REASONING,"low"]],["medium","Hai",[Ilmu.REASONING,"medium"]],["high","Hai",[Ilmu.REASONING,"high"]]]){
    sent.length=0;await post(body({...more,question},{...plan,effort}));assert.deepEqual(sent[0],expected,label+" "+effort);
   }
   sent.length=0;await post(body({nativeSynthesis:true,memoryProposalPool:true,question:long},{format:"json",memoryProposalPool:true,effort:"low"}));
@@ -620,5 +665,78 @@ test("a connector task, which stays with one provider, is never given to ILMU wh
   assert.equal((await post(body())).provider,"groq");
   assert.ok(only(store).rest>Date.now()+800000);assert.equal(only(store).spent,0);
   assert.equal(await Ilmu.resting(),"resting_after_failure");assert.equal(await Ilmu.resting(only(store).rest+1),null);
+ });
+});
+
+test("a search that ILMU ran by itself is booked although ILMU does not report it",()=>{
+ const grown={prompt_tokens:10000,completion_tokens:0},tokens=n=>({prompt_tokens:n,completion_tokens:0});
+ // About 19,000 bytes were measured as some 4,700 tokens.
+ assert.equal(Ilmu.cost(Ilmu.REASONING,tokens(4700),19000),2585);
+ assert.equal(Ilmu.cost(Ilmu.REASONING,grown,19000),5500+40000);
+ assert.equal(Ilmu.cost(Ilmu.FAST,grown,19000),2000,"the fast model never searches");
+ assert.equal(Ilmu.cost(Ilmu.REASONING,grown,0),5500,"the size of a picture says nothing about its tokens");
+});
+test("ILMU may search the web for a question, with or without a picture, but not while it combines findings",async()=>{
+ const asked=[],picture=[{mimeType:"image/png",data:Buffer.from("fixture-picture").toString("base64")}];
+ const rule=()=>{const text=asked.at(-1).messages[0].content;return [/you may use it in this turn/.test(text),/do not use the web_search of your own service/.test(text)];};
+ await using({env:{AKSARA_IMAGE_FALLBACK_ENABLED:"true"},fetch:async(url,options)=>{assert.equal(url,API);asked.push(JSON.parse(options.body));return reply(asked.at(-1).model);}},async store=>{
+  assert.equal((await post(body())).provider,"ilmu");assert.deepEqual(rule(),[true,false]);
+  assert.match(asked.at(-1).messages[0].content,/never put the user's name, saved memory, documents, private data or credentials in a query/);
+  const seen=await post(body({media:picture,imageFallbackConsent:true}));
+  assert.equal(seen.provider,"ilmu",seen.text);assert.equal(asked.at(-1).model,Ilmu.REASONING);assert.deepEqual(rule(),[true,false]);
+  assert.equal((await post(body({nativeSynthesis:true,contextFallback:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
+  assert.equal((await post(body({webSearchEnabled:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
+  assert.ok(only(store).spent<40000,"no search is booked when the usage shows none");
+ });
+ const messages=[{role:"user",content:"hai"}],held=model=>Ilmu.reservation({model,messages,max_tokens:0});
+ assert.ok(held(Ilmu.REASONING)>=40000,"there is room for a search before one can run");assert.ok(held(Ilmu.FAST)<1000);
+});
+test("a picture that has to be answered in JSON goes to the ILMU model that documents JSON",async()=>{
+ let sent;
+ await using({fetch:async(url,options)=>{assert.equal(url,API);sent=JSON.parse(options.body);return reply(sent.model,'{"haiwan":"kucing"}');}},()=>Credentials.run({body:body(),headers:{}},async()=>{
+  const out=await Router.complete({system:"s",history:[],question:"Senaraikan sebagai JSON",maxTokens:500,only:["ilmu"],format:"json",attachIdentity:false,
+   mediaInputs:[{mimeType:"image/png",data:Buffer.from("fixture-picture").toString("base64")}]});
+  assert.equal(out.reply,'{"haiwan":"kucing"}');assert.equal(sent.model,Ilmu.FAST);assert.deepEqual(sent.response_format,{type:"json_object"});return {body:"{}"};
+ }));
+});
+test("an answer about a picture is shown while it is written",async()=>{
+ const seen=[];let sent;
+ await using({env:{AKSARA_IMAGE_FALLBACK_ENABLED:"true"},fetch:async(url,options)=>{
+  assert.equal(url,API);sent=JSON.parse(options.body);assert.equal(sent.stream,true);
+  return sse([chunk(sent.model,{content:"Ada "}),chunk(sent.model,{content:"kucing."}),chunk(sent.model,{},"stop")]);
+ }},()=>Credentials.run({body:body(),headers:{}},async()=>{
+  const out=await Router.complete({system:"s",history:[],question:"Apa ni?",maxTokens:null,only:["ilmu"],reasoningLevel:"medium",attachIdentity:false,onDelta:text=>seen.push(text),
+   mediaInputs:[{mimeType:"image/png",data:Buffer.from("fixture-picture").toString("base64")}]});
+  assert.equal(out.reply,"Ada kucing.");assert.equal(out.mediaAccepted,1);assert.deepEqual(seen,["Ada ","kucing."]);return {body:"{}"};
+ }));
+});
+test("when ILMU is still thinking near the end another provider answers, and ILMU does not rest for it",async()=>{
+ const urls=[],shown=[];
+ await using({fetch:async(url,options)=>{
+  urls.push(url);const {model}=JSON.parse(options.body);
+  if(url!==API)return sse([chunk(model,{content:"Jawapan Groq"}),chunk(model,{},"stop")]);
+  return new Response(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode("data: "+JSON.stringify(chunk(model,{reasoning_content:"masih fikir"}))+"\n\n"));}}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const ask=()=>post(body({},{effort:"high"}),{onDelta:text=>shown.push(text),streamDeadline:Date.now()+12200});
+  const out=await ask();
+  assert.equal(out.provider,"groq",out.text);assert.equal(out.reply,"Jawapan Groq");assert.deepEqual(shown,["Jawapan Groq"]);assert.deepEqual(urls,[API,GROQ]);
+  assert.equal(only(store).rest,undefined);assert.equal(only(store).silent,undefined);assert.ok(only(store).spent>0,"it may have been charged");
+  assert.equal(out.routing.memory?.find(row=>row.provider==="ilmu")?.wait,undefined);
+  urls.length=0;await ask();assert.equal(urls[0],API,"the next question goes to ILMU");
+ });
+});
+test("an answer after a web search is shown while it is written",async()=>{
+ const name=Intent.unifiedDeclaration().name,shown=[],models=[];
+ await using({env:{AKSARA_GROQ_BROWSER_ENABLED:"true"},fetch:async(url,options)=>{
+  if(url!==API&&url!==GROQ)return new Response("",{status:503});
+  const request=JSON.parse(options.body);
+  if(url===GROQ)return Response.json({model:request.model,usage,choices:[{index:0,finish_reason:"stop",message:{content:"Ringkasan carian",executed_tools:[{type:"browser_search",search_results:{results:[{url:"https://example.org/berita",title:"Berita"}]}}]}}]});
+  models.push([request.model,request.stream]);
+  return request.tools?sse([chunk(request.model,{tool_calls:[{index:0,id:"c1",type:"function",function:{name,arguments:JSON.stringify({action:"web.search",prompt:"keputusan perlawanan semalam"})}}]}),chunk(request.model,{},"tool_calls")])
+   :sse([chunk(request.model,{content:"Menang "}),chunk(request.model,{content:"2-1."}),chunk(request.model,{},"stop")]);
+ }},async()=>{
+  const out=await post(body({...chatting,webSearchEnabled:true,question:"Siapa menang semalam?"},{equalProviderPool:true,contextFallback:true,effort:"medium"}),{onDelta:text=>shown.push(text),streamDeadline:Date.now()+27000});
+  assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu",out.text);assert.deepEqual(shown,["Menang ","2-1."]);
+  assert.deepEqual(models,[[Ilmu.REASONING,true],[Ilmu.REASONING,true]]);assert.deepEqual(out.sources.map(x=>x.url),["https://example.org/berita"]);
  });
 });

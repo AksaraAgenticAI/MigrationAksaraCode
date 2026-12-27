@@ -247,6 +247,40 @@ class UnifiedContextEngineTest {
         }
     }
 
+    /** Vectors as close together as those of E5: every note passes the level, only the order says what fits. */
+    private class CloseEmbedding(private val fitting:Map<String,Float>):TextEmbeddingRuntime {
+        override fun embed(text:String,purpose:EmbeddingPurpose):FloatArray =
+            floatArrayOf(1f,if(purpose==EmbeddingPurpose.QUERY)0f else fitting.entries.firstOrNull{it.key in text}?.value?:.7f)
+    }
+
+    @Test fun addingOrRemovingANoteNeverMakesAnotherDisappear()=runBlocking{
+        // Nothing here shares a word with the question; only the meaning ranks them.
+        val fitting=mapOf("Tompok" to .1f,"doktor haiwan" to .2f)
+        val pets=listOf("[Pengetahuan pengguna] Kucing => Tompok","[Pengetahuan pengguna] Klinik => doktor haiwan Bangi")
+        for(size in listOf(2,7,8,9,30,8,7,2)){
+            val notes=(pets+(1..size-2).map{"[Pengetahuan pengguna] perkara$it => butiran$it"}).shuffled(java.util.Random(size.toLong())).joinToString("\n")
+            val found=UnifiedContextEngine(FakeIndex(),CloseEmbedding(fitting),"e5-test-v1").retrieve(emptyList(),"si oren tak lalu telan",notes,true)
+            assertEquals("$size notes",size,found.selectedMemory.lines().size)
+            assertEquals("$size notes, best first",listOf("Kucing","Klinik"),found.memoryTopics.take(2))
+        }
+    }
+
+    @Test fun whenMemoryIsLargerThanItsRoomTheBestMatchesStay()=runBlocking{
+        val pets=listOf("[Pengetahuan pengguna] Kucing => Tompok","[Pengetahuan pengguna] Klinik => doktor haiwan Bangi")
+        // First in the list: recency alone would drop them.
+        val notes=(pets+(1..200).map{"[Pengetahuan pengguna] perkara$it => "+"butiran panjang ".repeat(5)+it}).joinToString("\n")
+        val found=UnifiedContextEngine(FakeIndex(),CloseEmbedding(mapOf("Tompok" to .1f,"doktor haiwan" to .2f)),"e5-test-v1").retrieve(emptyList(),"si oren tak lalu telan",notes,true,maxHistoryChars=60_000)
+        assertTrue(found.selectedMemory.length<=8000);assertTrue(found.selectedMemory.lines().size<200)
+        assertEquals(pets,found.selectedMemory.lines().take(2))
+    }
+
+    @Test fun aSectionIsSelectedWhenItLeadsTheOthersNotForItsScoreAlone() {
+        val greeting=(0 until 55).map{"s$it" to .84f-it*.0004f}
+        assertTrue(UnifiedContextEngine.leadingSections(greeting).isEmpty())
+        assertEquals(listOf("memory","control"),UnifiedContextEngine.leadingSections(listOf("memory" to .87f,"control" to .865f)+greeting))
+        assertTrue(UnifiedContextEngine.leadingSections(emptyList()).isEmpty())
+    }
+
     @Test fun canonicalNotesUseExistingIndexWithoutArchiveAndRemoveObsoleteVectors()=runBlocking{
         val index=FakeIndex()
         val engine=UnifiedContextEngine(index,FakeEmbedding(),"e5-test-v1")
