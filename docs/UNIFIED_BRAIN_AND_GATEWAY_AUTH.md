@@ -14,7 +14,8 @@
   the question before the fixed part.
 - The user's own words close the turn under `[Mesej pengguna]`. Memory, summary, documents and results come before them as labelled
   reference. A message without reference material travels alone. Reference and message share one user turn, because not every
-  provider accepts two in a row: the boundary is text, not a separate role. Labels inside saved or attached text are defused, and
+  provider accepts two in a row: the boundary is text, not a separate role. Labels inside saved or attached text get one `~` after
+  the bracket (removing one gives the original, and the provider is told), and
   typed actions on memory accept only words of the message itself.
 - E5 scores of short texts all lie between about 0.77 and 0.85. Product sections are selected by how far they lead the median section
   (`UnifiedContextEngine.leadingSections`). Saved facts are only ordered by score, and the room for memory decides: every level that

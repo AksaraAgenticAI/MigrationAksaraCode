@@ -60,10 +60,10 @@ const MESSAGE_HEADING="[Mesej pengguna]";
 // Saved or attached text cannot pass itself off as the start of the user's message. Reference and message share one
 // user turn because not every provider accepts two in a row; the boundary is therefore text, and actions and memory
 // edits are validated against the message alone.
-const TURN_LABELS=/\[\s*(mesej\s+pengguna|rujukan\s+latar)/gi;
+const TURN_LABEL=/\[(?=~*\s*(?:mesej\s+pengguna|rujukan\s+latar))/gi;
 function composeTurn(message,context){
- const reference=String(context||"").trim().replace(TURN_LABELS,"($1");
- return reference?CONTEXT_HEADING+"\n"+reference+"\n\n"+MESSAGE_HEADING+"\n"+message:message;
+ const original=String(context||"").trim(),reference=Security.guard(original,TURN_LABEL);
+ return reference?CONTEXT_HEADING+"\n"+reference+(reference===original?"":"\n"+Security.GUARD_NOTE)+"\n\n"+MESSAGE_HEADING+"\n"+message:message;
 }
 function contextFor(r,research){
  const refs=ResearchV5.rank(r.publicQuery||r.q,research?.sources).map(x=>({title:boundedText(x.title,140),url:Evidence.safeUrl(x.url),extract:boundedText(x.extract,x.kind==="native-page"?3600:1200)})).filter(x=>x.url);
