@@ -6,7 +6,7 @@
   {"name":"Context Sharing","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveContextSharing.kt"]},
   {"name":"IP Based","section":"provider-access","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/network/PublicProviderCatalog.kt"]},
   {"name":"BYOK","section":"byok-adaptive","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/network/PersonalProviderVault.kt"],"core":true},
-  {"name":"ChatGPT Codex","section":"byok-adaptive","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatGptPlanContent.kt"],"core":true},
+  {"name":"ILMU AI","section":"ilmu-ai","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/IlmuConnection.kt","gateway/netlify/functions/lib/aksara-ilmu.js"],"core":true},
   {"name":"AI Models","section":"ai-models","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveMenuContent.kt"]},
   {"name":"Thinking Mode","section":"thinking-context","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt"],"core":true},
   {"name":"Intelligence Inspector","section":"evaluation-benchmark","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraIntelligenceInspector.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeRequestTrace.kt"]},
@@ -65,5 +65,5 @@
   {"name":"Cortex Doctor","section":"cortex-workstation","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDoctorHealth.kt"]},
   {"name":"SSH","section":"cortex-ssh-ui","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt"],"core":true}
  ],
- "retired":{"section":"retired-features","names":["permainan","Qwen","Hybrid Memory","The Quiet Between Tides","Radio","Whisper","Kali Linux","PRoot","NVIDIA NIM","Typhoon"]}
+ "retired":{"section":"retired-features","names":["permainan","Qwen","Hybrid Memory","The Quiet Between Tides","Radio","Whisper","Kali Linux","PRoot","NVIDIA NIM","Typhoon","ChatGPT Codex","Alibaba Cloud"]}
 }

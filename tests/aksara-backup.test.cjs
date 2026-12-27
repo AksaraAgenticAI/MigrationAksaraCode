@@ -7,7 +7,7 @@ test("a backup is sealed with the passphrase alone and never holds credentials",
  assert.match(cipher,/PBKDF2WithHmacSHA256/);assert.match(cipher,/ROUNDS=600_000/);assert.match(cipher,/AES\/GCM\/NoPadding/);
  // A key kept in this phone's Keystore could not be used on the next phone.
  assert.doesNotMatch(cipher,/AndroidKeyStore/);
- assert.doesNotMatch(content+owner,/ProviderVault|ChatGptPlanVault|ChatGptTrial|McpIntegration|ConnectorSharingPolicy|AdaptiveContextSharing|SpeechFallbackConsent/);
+ assert.doesNotMatch(content+owner,/ProviderVault|McpIntegration|ConnectorSharingPolicy|AdaptiveContextSharing|SpeechFallbackConsent/);
  assert.doesNotMatch(cipher+content+owner,/OkHttp|HttpURLConnection|Log\.[dewiv]\(/);
 });
 

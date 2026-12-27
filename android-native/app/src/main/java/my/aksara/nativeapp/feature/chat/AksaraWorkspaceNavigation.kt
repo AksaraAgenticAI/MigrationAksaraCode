@@ -231,13 +231,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Voice Notes",when(phase){"permission"->"Waiting for microphone permission";"preparing"->"Preparing audio";"transcribing"->"Transcribing audio";else->"Recording"}))
     }
     if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
-    when(runtime.latest["chatgpt.plan"]?.status){
-        "signing-in"->add(WorkspaceActivity("ChatGPT (Codex)","Synchronizing account"))
-        "verifying"->add(WorkspaceActivity("ChatGPT (Codex)","Verifying Account"))
-        "models"->add(WorkspaceActivity("ChatGPT (Codex)","Checking Models"))
-        "testing"->add(WorkspaceActivity("ChatGPT (Codex)","Testing Connection"))
-        "disconnecting"->add(WorkspaceActivity("ChatGPT (Codex)","Unsynchronizing"))
-    }
     if(runtime.latest["linux.install"]?.status=="installing") {
         val percent=runtime.latest["linux.install.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",percent?.toString()),progress=percent?.takeIf{it<100}?.let{UnifiedNotificationEngine.Progress(it,100)}))

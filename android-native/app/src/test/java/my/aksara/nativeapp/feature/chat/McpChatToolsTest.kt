@@ -419,7 +419,7 @@ class McpChatToolsTest {
     }
 
     @Test fun chatGptConnectorUsageDoesNotInventMissingFields(){
-        val usage=McpChatTools.PlanUsage()
+        val usage=McpChatTools.ExchangeUsage()
         usage.record(my.aksara.nativeapp.core.network.ProviderUsage(10,4,14,calls=1,reportedCalls=1))
         usage.record(my.aksara.nativeapp.core.network.ProviderUsage(12,5,null,calls=1,reportedCalls=1))
         val receipt=requireNotNull(usage.receipt())
@@ -438,17 +438,17 @@ class McpChatToolsTest {
 
     @Test fun connectorUsageDoesNotMixProviderOrModelReceipts(){
         val row=my.aksara.nativeapp.core.network.ProviderUsage(10,4,14,calls=1,reportedCalls=1)
-        val same=McpChatTools.PlanUsage()
+        val same=McpChatTools.ExchangeUsage()
         same.record(row,"groq","model-a")
         same.record(row,"groq","model-a")
         assertEquals(28L,same.receipt()?.total)
         same.record(row,"groq","model-b")
         assertNull(same.receipt())
-        val different=McpChatTools.PlanUsage()
+        val different=McpChatTools.ExchangeUsage()
         different.record(row,"gemini","model-a")
         different.record(row,"groq","model-a")
         assertNull(different.receipt())
-        val unknown=McpChatTools.PlanUsage()
+        val unknown=McpChatTools.ExchangeUsage()
         unknown.record(null,"gemini","model-a")
         assertNull(unknown.receipt()?.total)
         assertEquals(1,unknown.receipt()?.calls)

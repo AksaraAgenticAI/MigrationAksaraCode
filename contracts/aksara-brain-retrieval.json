@@ -210,7 +210,8 @@
     "first": "connectors-catalogue"
    },
    "ranked": [
-    "connectors-catalogue"
+    "connectors-catalogue",
+    "ilmu-ai"
    ]
   },
   {
@@ -318,8 +319,7 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "aksara-dashboard",
-    "retired-features"
+    "aksara-dashboard"
    ]
   },
   {
@@ -330,7 +330,7 @@
    },
    "ranked": [
     "product-history",
-    "sara-character",
+    "byok-adaptive",
     "linux-agent",
     "retired-features"
    ]
@@ -658,8 +658,7 @@
     "first": "adaptive-providers"
    },
    "ranked": [
-    "adaptive-providers",
-    "provider-access"
+    "adaptive-providers"
    ]
   },
   {
@@ -708,9 +707,9 @@
    },
    "ranked": [
     "provider-access",
-    "execution-paid-media",
     "byok-adaptive",
-    "ai-models"
+    "execution-paid-media",
+    "ilmu-ai"
    ]
   },
   {
@@ -922,8 +921,7 @@
    },
    "ranked": [
     "conversation-history",
-    "memory-control",
-    "customization"
+    "memory-control"
    ]
   },
   {
@@ -971,13 +969,37 @@
   },
   {
    "id": "models-panel-ms",
-   "question": "Apa lima baris dalam panel AI Models?",
+   "question": "Apa empat baris dalam panel AI Models?",
    "expect": {
     "first": "ai-models"
    },
    "ranked": [
     "ai-models",
     "cortex-agents"
+   ]
+  },
+  {
+   "id": "ilmu-ms",
+   "question": "Macam mana nak sambung ILMU AI guna token pemilik?",
+   "expect": {
+    "first": "ilmu-ai"
+   },
+   "ranked": [
+    "ilmu-ai",
+    "feature-status",
+    "adaptive-providers",
+    "evaluation-benchmark"
+   ]
+  },
+  {
+   "id": "ilmu-en",
+   "question": "What happens when ILMU AI reaches its monthly spending limit?",
+   "expect": {
+    "first": "ilmu-ai"
+   },
+   "ranked": [
+    "ilmu-ai",
+    "document-intelligence"
    ]
   },
   {
@@ -1010,8 +1032,8 @@
    "ranked": [
     "execution-lifecycle",
     "listening",
-    "execution-cortex-receipts",
-    "experience-design"
+    "ilmu-ai",
+    "execution-cortex-receipts"
    ]
   },
   {
@@ -1077,7 +1099,7 @@
     "execution-editor-debugger",
     "product-history",
     "feature-status",
-    "retired-features"
+    "aksara-dashboard"
    ]
   },
   {
@@ -1160,6 +1182,7 @@
    },
    "ranked": [
     "retired-features",
+    "ai-models",
     "askesis-memory"
    ]
   },
@@ -1243,7 +1266,7 @@
     "provider-access",
     "adaptive-providers",
     "aksara-overview",
-    "ai-models"
+    "byok-adaptive"
    ]
   },
   {
@@ -1296,8 +1319,8 @@
    "ranked": [
     "reverse-gravity",
     "integrated-apps",
-    "product-history",
-    "camera-media"
+    "ilmu-ai",
+    "product-history"
    ]
   },
   {
@@ -1373,7 +1396,6 @@
    "ranked": [
     "local-runtimes",
     "feature-status",
-    "ai-models",
     "listening"
    ]
   },
@@ -1442,7 +1464,7 @@
     "product-history",
     "integrated-apps",
     "creator-philosophy",
-    "retired-features"
+    "camera-media"
    ]
   },
   {
@@ -1482,8 +1504,8 @@
    "ranked": [
     "app-update",
     "product-history",
-    "retired-features",
-    "feature-status"
+    "ilmu-ai",
+    "retired-features"
    ]
   },
   {
@@ -1545,9 +1567,9 @@
    },
    "ranked": [
     "sara-character",
-    "execution-paid-media",
+    "byok-adaptive",
     "conversation-history",
-    "byok-adaptive"
+    "execution-paid-media"
    ]
   },
   {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
@@ -16,43 +15,31 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal object AdaptiveMenuRoutes {
-    const val CHATGPT="adaptive-chatgpt"
-    const val CHATGPT_ACCOUNTS="adaptive-chatgpt-accounts"
-    const val CHATGPT_DIAGNOSTICS="adaptive-chatgpt-diagnostics"
-    fun isChatGpt(id:String)=id in setOf(CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS)
-    const val ALIBABA="adaptive-alibaba"
+    const val ILMU="adaptive-ilmu"
     const val THINKING="adaptive-thinking"
     const val FREE="adaptive-free"
-    const val HYBRID_PRIMARY="hybrid-primary"
-    const val HYBRID_PROVIDERS="hybrid-providers"
-    const val HYBRID_FALLBACK="hybrid-fallback"
+    /** The owner's own provider keys, opened from Free Fallback. */
+    const val BYOK="adaptive-byok"
     private const val BYOK_DETAIL="byok-provider:"
     fun byokDetail(id:String)=BYOK_DETAIL+id
     fun isByokDetail(id:String)=id.startsWith(BYOK_DETAIL)
     fun byokProvider(id:String)=id.removePrefix(BYOK_DETAIL)
-    private const val HYBRID_DETAIL="hybrid-provider:"
-    fun isHybridDetail(id:String)=id.startsWith(HYBRID_DETAIL)
-    fun isHybrid(id:String)=id in setOf(HYBRID_PRIMARY,HYBRID_PROVIDERS,HYBRID_FALLBACK)||isHybridDetail(id)
     private const val DETAIL="adaptive-free:"
     const val DREAMING="adaptive-dreaming"
     /** Visual order only. Routing precedence is decided per request, never by this list. */
-    val groups=listOf(ALIBABA,CHATGPT,FREE,DREAMING,THINKING)
-    /** A row's name and what it is; Thinking Mode shows the chosen mode instead. */
+    val groups=listOf(ILMU,FREE,DREAMING,THINKING)
+    /** A row's name and the line under it. Thinking Mode shows the chosen mode there. */
     fun identity(id:String):Pair<String,String> = when(id){
-        ALIBABA->"Alibaba" to "Cloud"
-        CHATGPT->"ChatGPT" to "Codex"
-        FREE->"Aksara" to "Free Fallback"
-        DREAMING->ON_DEVICE_MODEL_NAME to "Dreaming Memory"
-        THINKING->"Thinking Mode" to ""
+        ILMU->"ILMU AI" to "Malaysia"
         else->requireNotNull(title(id)) to ""
     }
     fun freeDetail(id:String)=DETAIL+id
     fun isFreeDetail(id:String)=id.startsWith(DETAIL)
     fun detailId(id:String)=id.removePrefix(DETAIL)
-    fun parent(id:String)=when{isHybridDetail(id)->HYBRID_PROVIDERS;isFreeDetail(id)->FREE;id==CHATGPT_ACCOUNTS||id==CHATGPT_DIAGNOSTICS->CHATGPT;else->""}
+    fun parent(id:String)=when{isByokDetail(id)->BYOK;isFreeDetail(id)||id==BYOK->FREE;else->""}
     fun title(id:String):String?=when(id){
-        CHATGPT,CHATGPT_ACCOUNTS,CHATGPT_DIAGNOSTICS->"ChatGPT Codex"
-        ALIBABA->"Alibaba Cloud"
+        ILMU->"ILMU AI"
+        BYOK->"BYOK"
         DREAMING->"Askesis Dreaming Memory"
         THINKING->"Thinking Mode"
         FREE->"Aksara Free Fallback"
@@ -90,35 +77,25 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
     if(label.trim().lowercase(java.util.Locale.ROOT) in setOf("failed","error","auth error","offline","misconfigured","backend unreachable","runtime / dependency failure","timeout","rate limited","cooldown","install interrupted","interrupted","installed · degraded"))
         AksaraSemanticColour.status(label) else AksaraUnifiedGlass.secondary
 
-/** Five rows with one shared layout: a name and, smaller and fainter, what it is. How each one stands is on its own page. */
+/** Four rows with one shared layout: a name and, for two of them, a line under it. How each one stands is on its own page. */
 @Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
     AksaraSettingsCluster {
         AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
             val icon=when(id){
-                AdaptiveMenuRoutes.ALIBABA->"alibaba-cloud-navigation"
-                AdaptiveMenuRoutes.CHATGPT->"chatgpt"
+                AdaptiveMenuRoutes.ILMU->"ilmu"
                 AdaptiveMenuRoutes.FREE->"free-fallback"
                 AdaptiveMenuRoutes.DREAMING->"dreaming-memory"
                 else->"thinking-mode"
             }
             val (name,detail)=AdaptiveMenuRoutes.identity(id)
-            AdaptiveMenuRow(icon,name,detail.ifEmpty{thinkingModeLabel(state.mode)},enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}
+            ProviderRow(name,if(id==AdaptiveMenuRoutes.THINKING)thinkingModeLabel(state.mode) else detail,
+                modifier=Modifier.aksaraBouncyClick(enabled=id!=AdaptiveMenuRoutes.THINKING||!state.busy){onOpen(id)}){
+                AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)
+            }
         }
     }
 }
 
-@Composable private fun AdaptiveMenuRow(icon:String,name:String,detail:String,enabled:Boolean,onOpen:()->Unit){
-    Row(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=enabled,onClick=onOpen).heightIn(min=50.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
-        Box(Modifier.size(24.dp),contentAlignment=Alignment.Center){AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)}
-        Spacer(Modifier.width(13.dp))
-        // Compose puts texts on one baseline at the top of their row, so they have a row of their own, and that one is centred.
-        Row(Modifier.weight(1f)){
-            AksaraText(name,Modifier.alignByBaseline(),size=15f,line=20f,weight=600,maxLines=1)
-            Spacer(Modifier.width(8.dp))
-            AksaraText(detail,Modifier.weight(1f).alignByBaseline().alpha(.68f),size=12f,line=17f,weight=500,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
-    }
-}
 /** The shared row of the AI Models pages: a provider's own mark, its name and one quiet line. */
 @Composable internal fun ProviderRow(name:String,note:String,noteColor:androidx.compose.ui.graphics.Color=AksaraUnifiedGlass.secondary,modifier:Modifier=Modifier,trailing:(@Composable ()->Unit)?=null,icon:@Composable ()->Unit){
     Row(modifier.fillMaxWidth().heightIn(min=50.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){

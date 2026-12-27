@@ -23,7 +23,6 @@ internal object CortexIntentReader {
     /** The time a gateway inference may take; afterwards the choice simply stays with the user. */
     private const val LIMIT_MS=20_000L
     private const val MAX_TEXT=4_000
-    private const val ROLE="Interpret one Terminal input. Reply with the requested JSON only. You execute nothing."
 
     fun prompt(text:String,questions:List<CortexComposerRoute.Question>):String{
         val facts=JSONArray()
@@ -65,7 +64,7 @@ internal object CortexIntentReader {
         try{withTimeoutOrNull(limit){verdict(infer())}}
         catch(e:CancellationException){throw e}
         catch(_:Exception){null}
-    /** The selected route only: a personal provider or ChatGPT plan is never replaced by another recipient. */
-    private suspend fun infer(app:Context,question:String):String? = OneQuestion.selected(app,question,ROLE)
+    /** The selected route only: a personal provider is never replaced by another recipient. */
+    private suspend fun infer(app:Context,question:String):String? = OneQuestion.selected(app,question)
         ?:ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).post(BackendRoutes.CHAT,OneQuestion.payload(question)).optString("reply")
 }

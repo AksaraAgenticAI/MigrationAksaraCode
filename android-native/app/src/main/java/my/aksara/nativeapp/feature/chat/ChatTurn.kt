@@ -18,7 +18,6 @@ internal class ChatTurn(
     val publicQuestion: String,
     val localOnly: Boolean,
     val webSearch: Boolean,
-    val planSelected: Boolean,
     val input: TurnInput,
     /** The attachment this turn works with: sent now, or an earlier one it refers to. */
     val attachment: ActiveAttachment?,

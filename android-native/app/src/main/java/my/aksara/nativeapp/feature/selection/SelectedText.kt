@@ -16,7 +16,6 @@ internal object SelectedText {
     /** The small model on the phone has a short window. */
     const val MAX_ON_DEVICE=600
     const val MAX_ASK=500
-    const val ROLE="You work on one text a person selected in another app. Reply with the result only: no greeting, no introduction, no quotation marks around it."
 
     /** Why this text is not sent, or null. */
     fun refusal(text:String,onDevice:Boolean,english:Boolean):String? = when {

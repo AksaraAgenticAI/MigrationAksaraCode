@@ -12,22 +12,14 @@ import my.aksara.nativeapp.core.network.*
 internal class ChatNativeTurn(private val host: ChatTurnHost, private val diagnostics: ProviderDiagnosticReport) {
     private val state get() = host.state
 
-    /**
-     * Executes [plan]. [delegate] is the ChatGPT model that may choose the read-only tools itself, if the turn admits it.
-     */
-    suspend fun answer(turn: ChatTurn, plan: NativeRuntimePlanner.Plan, bridge: AksaraNativeSystemBridge, delegate: ChatGptPlanModel?) {
+    suspend fun answer(turn: ChatTurn, plan: NativeRuntimePlanner.Plan, bridge: AksaraNativeSystemBridge) {
         state.update { it.copy(responsePhase = "native_tool", executionTools = plan.requests.associate { r -> r.tool.id to "queued" }) }
         val progress = host.toolProgress(turn)
         // The user just asked for local weather or prayer times. Ask here, outside the tool's own time limit.
         if (plan.requests.any { it.tool in LOCATION_TOOLS }) AksaraPermissions.request(host.app, AksaraPermission.LOCATION)
         val started = SystemClock.elapsedRealtime()
         val health = plan.requests.singleOrNull()?.takeIf { it.tool == NativeToolRouter.Tool.PROVIDER_HEALTH }
-        val result = when {
-            health != null -> diagnostics.answer(health, turn.planSelected, progress)
-            delegate != null && delegate.supports("function_calling") && ChatGptTrialOwner.blocked.isBlank() && ChatGptNativeDelegation.admitted(plan) ->
-                ChatGptTrialOwner.delegateNative(plan, bridge, progress)
-            else -> bridge.executePlan(plan, progress)
-        }
+        val result = if (health != null) diagnostics.answer(health, progress) else bridge.executePlan(plan, progress)
         currentCoroutineContext().ensureActive()
         if (!turn.isCurrent) return
         val elapsed = SystemClock.elapsedRealtime() - started

@@ -25,7 +25,6 @@ import my.aksara.nativeapp.feature.chat.ChatViewModel
 import my.aksara.nativeapp.feature.chat.ContextPolicy
 import my.aksara.nativeapp.feature.chat.AksaraMemoryProfile
 import my.aksara.nativeapp.feature.chat.AksaraContinuousLearning
-import my.aksara.nativeapp.feature.chat.ChatGptPlanRouting
 import my.aksara.nativeapp.feature.chat.LocalChatRoute
 import my.aksara.nativeapp.feature.chat.NativeMemoryIntegrity
 import my.aksara.nativeapp.feature.chat.NativeSemanticRetrieval
@@ -173,8 +172,6 @@ class NativeSessionPersistenceTest {
             val byok=ChatPayload.chatPayload(question,emptyList(),"adaptive","",true,
                 reopened.memoryNotes,emptyList(),personalContextLimits=PersonalContextBudget.Limits(60_000,24))
             assertEquals(adaptive.getString("memoryNotes"),byok.getString("memoryNotes"))
-            val plan=ChatGptPlanRouting.input(question,emptyList(),adaptive.getString("memoryNotes"),true,"adaptive")
-            assertTrue(plan.toString().contains(marker))
             assertTrue(LocalChatRoute.prompt(question,emptyList(),selected,true).contains(marker))
             assertTrue(NativeMemoryIntegrity.voiceNotes(reopened.memoryNotes,AksaraContinuousLearning.snapshot(reopened)).contains(marker))
             val disabled=ChatPayload.chatPayload(question,emptyList(),"adaptive","",false,
@@ -341,36 +338,18 @@ class NativeSessionPersistenceTest {
         }
     }
 
-    @Test fun chatGptVaultReopensRotatedCredentialsAndPauseWithoutPlaintext() {
-        val vault=my.aksara.nativeapp.core.network.ChatGptPlanVault(context)
-        val original=vault.load()
-        val marker="OAUTH_FIXTURE_"+UUID.randomUUID()
-        val model=my.aksara.nativeapp.core.network.ChatGptPlanTrial.Model("fixture-model","Fixture model")
-        val scopes=my.aksara.nativeapp.core.network.ChatGptPlanProtocol.SCOPES
-        fun session(access:String,refresh:String)=my.aksara.nativeapp.core.network.ChatGptPlanTrial.Session(
-            "oaiapp_fixture","fixture@example.invalid",true,access,refresh,
-            System.currentTimeMillis()+3600000,listOf(model),"fixture-subject",scopes,"fixture-id")
-        try {
-            val first=session(marker+"access",marker+"refresh")
-            val snapshot=my.aksara.nativeapp.core.network.ChatGptPlanVault.Snapshot(listOf(first),first.clientId,model.slug,true)
-            vault.save(snapshot)
-            val reopened=my.aksara.nativeapp.core.network.ChatGptPlanVault(context).load()
-            assertTrue(reopened.enabled)
-            assertEquals(marker+"access",reopened.active!!.bearer())
-            assertEquals(marker+"refresh",reopened.active!!.renewable())
-            val rotated=session(marker+"rotated-access",marker+"rotated-refresh")
-            vault.save(reopened.replace(rotated,model.slug,false,"Usage limit reached"))
-            val after=my.aksara.nativeapp.core.network.ChatGptPlanVault(context).load()
-            assertFalse(after.enabled)
-            assertEquals("Usage limit reached",after.blocked)
-            assertEquals(marker+"rotated-refresh",after.active!!.renewable())
-            assertFalse(String(File(context.noBackupFilesDir,"chatgpt-plan-v1.enc").readBytes(),Charsets.ISO_8859_1).contains(marker))
-            vault.save(after.replace(rotated.signedOut(),"",false,"Sign in again"))
-            val signedOut=my.aksara.nativeapp.core.network.ChatGptPlanVault(context).load()
-            assertEquals(first.clientId,signedOut.active!!.clientId)
-            assertFalse(signedOut.active!!.hasCredentials())
-            assertEquals("Sign in again",signedOut.blocked)
-        } finally { vault.save(original) }
+    /** Earlier versions kept a ChatGPT sign-in on the phone; an update leaves neither the file nor its key. */
+    @Test fun aRetiredChatGptSignInIsErased() {
+        val file=File(context.noBackupFilesDir,"chatgpt-plan-v1.enc")
+        val keys=java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+        javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore").apply{
+            init(android.security.keystore.KeyGenParameterSpec.Builder("aksara.chatgpt.plan.v1",android.security.keystore.KeyProperties.PURPOSE_ENCRYPT)
+                .setBlockModes("GCM").setEncryptionPaddings("NoPadding").build())
+        }.generateKey()
+        file.writeText("fixture")
+        my.aksara.nativeapp.core.network.RetiredChatGptAccount.erase(context)
+        assertFalse(file.exists());assertFalse(keys.containsAlias("aksara.chatgpt.plan.v1"))
+        my.aksara.nativeapp.core.network.RetiredChatGptAccount.erase(context)
     }
 
     @Test fun deletingOneMessageRepairsEncryptedSessionBoundaryAndSummary()=runBlocking {

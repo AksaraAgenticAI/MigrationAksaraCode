@@ -64,7 +64,7 @@ class AksaraBrainTest {
     }
 
     @Test fun coldSemanticEngineStillDeliversTheRelevantKnowledge() {
-        // No E5 ids: this is what BYOK, ChatGPT and local routes receive just after app start.
+        // No E5 ids: this is what BYOK and local routes receive just after app start.
         assertTrue(brain.identity(brain.select("How do I delete a memory permanently?")).contains("KAWALAN MEMORI"))
         assertTrue(brain.select("Apakah maksud fotosintesis?").isEmpty())
         // A follow-up keeps the subject of the previous user turn.

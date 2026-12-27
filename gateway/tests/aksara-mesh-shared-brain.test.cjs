@@ -24,7 +24,7 @@ test("A busy or silent Horde queue does not end a job that is still in it",async
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
- assert.equal(B.REVISION,32);
+ assert.equal(B.REVISION,33);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter","ilmu"]);
  for(const value of ["BYOK","Hybrid","Camera","Lightning Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation","Benchmark","Gemini Live","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
@@ -51,8 +51,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  assert.match(voice,/VOICE ADAPTIVE/);assert.doesNotMatch(voice,/MOD CAHAYA|MOD GELAP|AKSARA SHARED BRAIN/);
  assert.match(ALL,/Forge ialah infrastruktur pembangunan/);
- assert.match(ALL,/Alibaba Cloud ialah entri Incoming sahaja/);
- assert.match(ALL,/Paid Core tidak aktif/);
+ assert.match(ALL,/hanya peranti yang mempunyai token pemilik boleh menggunakannya/);
  assert.match(ALL,/Cortex dibuka dengan pemilih Code di atas Main Chat, fail Linux melalui Storage dalam Cortex, dan System Monitor dalam Settings Cortex/);
  assert.match(ALL,/Cortex ada Dashboard sendiri/);
 });
@@ -68,7 +67,6 @@ test("the same product identity leads system context without matching the user's
  const app=path.resolve(__dirname,"../../android-native/app/src/main");
  const kotlin=fs.readFileSync(path.join(app,"java/my/aksara/nativeapp/feature/chat/NativeIdentity.kt"),"utf8");
  assert.ok(kotlin.includes('const val productInstruction = '+JSON.stringify(B.PRODUCT_IDENTITY)));
- assert.ok(kotlin.includes("const val planInstruction = productInstruction + "));
  const local=kotlin.split("\n").find(line=>line.trimStart().startsWith('const val localInstruction = "'));
  assert.ok(local,"Askesis requires an explicit compact identity instruction");
  const shortIdentity=JSON.parse(local.slice(local.indexOf('"')));

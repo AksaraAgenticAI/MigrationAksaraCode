@@ -23,8 +23,6 @@ internal val humanisticProviderArtwork = AdaptiveProviders.all.associate { it.id
     "nvidia" to "nvidia",
     "zai" to "zai",
     "typhoon" to "typhoon",
-    "alibaba" to "alibaba-cloud",
-    "alibaba_cloud" to "alibaba-cloud",
     "qwen" to "qwen",
     "aksara_local" to "on-device-llm"
 )

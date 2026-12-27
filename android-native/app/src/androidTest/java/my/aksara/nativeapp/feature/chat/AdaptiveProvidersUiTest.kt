@@ -97,24 +97,35 @@ class AdaptiveProvidersUiTest {
         scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
             ComposerThinkingPopover(ChatState(loaded = true, memoryEnabled = true), {}, {}, {}) } }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
-        assertEquals(listOf("Alibaba" to "Cloud", "ChatGPT" to "Codex", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
+        assertEquals(listOf("ILMU AI" to "Malaysia", "Aksara Free Fallback" to "", "Askesis Dreaming Memory" to "", "Thinking Mode" to ""), rows)
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->
-                compose.onNodeWithText(detail.ifEmpty { "Autonomous" }).assertIsDisplayed()
-                compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+                val row = compose.onNodeWithText(name, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                // The secondary label is a line of its own under the name.
+                detail.ifEmpty { if (name == "Thinking Mode") "Autonomous" else null }?.let {
+                    val line = compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                    assertTrue("$name: $it", line.top >= row.bottom - 2f && line.left == row.left)
+                }
+                row.top
             }
             assertEquals("Owner order", tops.sorted(), tops)
             keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
-            compose.onNodeWithText("BYOK").performClick(); compose.waitForIdle()
-            keep("byok-$look", compose.onRoot().captureToImage().asAndroidBitmap())
-            compose.onNodeWithText("Adaptive").performClick(); compose.waitForIdle()
-            for ((page, expected) in listOf("Alibaba" to "Incoming", "ChatGPT" to "ChatGPT Codex", "Aksara" to "Nara Router", "Askesis" to "E5-Small Retrieval", "Thinking Mode" to "Thinking Mode")) {
+            for (retired in listOf("Alibaba", "ChatGPT", "Adaptive", "BYOK", "Incoming")) compose.onAllNodesWithText(retired).assertCountEquals(0)
+            for ((page, expected) in listOf("ILMU AI" to "Connect", "Aksara Free Fallback" to "Nara Router", "Askesis Dreaming Memory" to "E5-Small Retrieval", "Thinking Mode" to "Thinking Mode")) {
                 compose.onNodeWithText(page).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected).assertExists()
                 keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())
+                if (page == "Aksara Free Fallback") {
+                    // The owner's own keys are one step behind Free Fallback, and Back returns there.
+                    compose.onNodeWithText("BYOK").performScrollTo().performClick(); compose.waitForIdle()
+                    compose.onNodeWithText("OpenRouter").assertExists()
+                    keep("byok-$look", compose.onRoot().captureToImage().asAndroidBitmap())
+                    compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
+                    compose.onNodeWithText("Nara Router").assertExists()
+                }
                 compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
-                compose.onNodeWithText("Free Fallback", substring = true).assertIsDisplayed()
+                compose.onNodeWithText("Aksara Free Fallback").assertIsDisplayed()
             }
         }
     }

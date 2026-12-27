@@ -31,7 +31,6 @@ internal class ChatInferenceTransport(
         hasEpisode: Boolean, assistantId: String, pending: ChatStreamCoordinator,
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
         inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
-        finalizeDelegated: (suspend (ChatEvent.Done)->ChatEvent.Done)? = null,
         adaptiveSharingAllowed: () -> Boolean = { false },
         actionHandler: (suspend (NativeActionDirective)->ChatEvent.Done?)? = null
     ): Outcome {
@@ -132,10 +131,8 @@ internal class ChatInferenceTransport(
         }
         // Release the shared inference scheduler before the native bridge makes any further network calls.
         var handoffEvent:ChatEvent.Done?=null
-        var deferredDone:ChatEvent.Done?=null
         suspend fun deferOrConsume(incoming:ChatEvent){
             if(incoming is ChatEvent.Done && (incoming.nativeAction!=null||incoming.actionTurn!=null))handoffEvent=incoming
-            else if(incoming is ChatEvent.Done&&finalizeDelegated!=null)deferredDone=incoming
             else consumeEvent(incoming)
         }
         val turnRun=ActionTurnRun(label)
@@ -267,8 +264,6 @@ internal class ChatInferenceTransport(
             }
             next=turnRun.conclude(preface,current,gateway).copy(actionTurn=null,nativeAction=null)
         }
-        // Provider transport is fully collected before invoking another model; no nested scheduler lock.
-        deferredDone?.let{done->if(isCurrentRequest())consumeEvent(requireNotNull(finalizeDelegated)(done))}
         return Outcome(finishedEvent,inlineProposal)
     }
 }

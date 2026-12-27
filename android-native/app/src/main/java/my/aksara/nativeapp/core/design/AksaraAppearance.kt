@@ -286,7 +286,6 @@ internal fun localizedUiStatus(raw:String,malay:Boolean):String {
         "listening"->"Mendengar"
         "recording or transcribing"->"Merakam atau mentranskripsi"
         "live translation"->"Terjemahan langsung"
-        "signing in with chatgpt"->"Log masuk dengan ChatGPT"
         "verifying account"->"Mengesahkan akaun"
         "checking models"->"Menyemak model"
         "testing connection"->"Menguji sambungan"

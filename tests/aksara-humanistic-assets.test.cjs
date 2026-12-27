@@ -234,7 +234,7 @@ test("post-install Cortex profiles and attachments use existing artwork owners",
   assert.ok(!c.includes('AksaraSettingsRow(choice,"brain"'));
   assert.ok(read(p+"feature/chat/AttachmentsPopover.kt").includes('AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)'));
   const adaptive=read(p+"feature/chat/AdaptiveMenuContent.kt");
-  for(const id of ["alibaba-cloud-navigation","chatgpt","free-fallback","dreaming-memory","thinking-mode"]) assert.ok(adaptive.includes(`->"${id}"\n`),id);
+  for(const id of ["ilmu","free-fallback","dreaming-memory","thinking-mode"]) assert.ok(adaptive.includes(`->"${id}"\n`),id);
   assert.equal((adaptive.match(/AksaraIcon\(icon,Modifier\.size\(ProviderListIconSize\),directAsset=true,navigationInk=true\)/g)||[]).length,2);
 });
 
@@ -315,7 +315,7 @@ test("owner-scoped list icons use distinct tintable vectors without losing conne
   const brand=read(p+"feature/chat/ProviderBrandIcon.kt");
   assert.match(brand,/artwork != null && navigationInk/);
   assert.match(brand,/directAsset = true, navigationInk = true/);
-  assert.match(read(p+"feature/chat/PersonalProviderContent.kt"),/navigationInk=tab=="BYOK"/);
+  assert.match(read(p+"feature/chat/PersonalProviderContent.kt"),/navigationInk=true/);
   assert.match(read(p+"feature/chat/McpAdaptiveContent.kt"),/AksaraIcon\(artwork, modifier, directAsset = true, navigationInk = true\)/);
   assert.match(read(p+"feature/chat/AdaptiveMenuContent.kt"),/AskesisStateRow\("askesis",ON_DEVICE_MODEL_NAME/);
   for(const id of ["notion"]){

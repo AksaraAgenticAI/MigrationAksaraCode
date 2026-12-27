@@ -406,8 +406,7 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  const o=read(main+"feature/chat/AksaraOverlay.kt"),p=read(main+"feature/chat/ProviderHealthContent.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),dashboard=read(main+"feature/dashboard/DashboardPanel.kt");
  const access=read(main+"feature/chat/PersonalProviderContent.kt");
  assert.match(access,/ProviderHealthContent\(state,onRefresh/);
- assert.match(access,/listOf\("Adaptive","BYOK"\)/);
- assert.doesNotMatch(access,/listOf\("Adaptive","BYOK","Hybrid"\)/);
+ assert.doesNotMatch(access,/listOf\("Adaptive","BYOK"/);assert.match(access,/AksaraSettingsLine\("BYOK","key"/);
  assert.match(access,/Automatic Adaptive use/);
  const listen=read(main+"feature/chat/MessageListenEngine.kt"),counts=read(main+"core/design/PackageCountLabel.kt"),c=cortexWorkspace();
  const thinking=o.split('if(kind=="connection"||kind=="thinking") {')[1].split("val margins=")[0];

@@ -42,6 +42,8 @@ class PublicInferenceEngineTest {
     /** Narrow the catalogue so a test observes one endpoint. */
     private fun only(vararg ids:String){engine=create(ids.map(PublicProviderCatalog::provider))}
 
+    /** Whether the paid main provider is connected on this device. */
+    private var ownerProvider=false
     @Before fun start(){
         ProviderCompatibility.resetForTest()
         web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse{
@@ -60,7 +62,7 @@ class PublicInferenceEngineTest {
             val directory=PublicModelDirectory({p->catalogues[p.id]?:throw IOException("offline")},CoroutineScope(Dispatchers.Unconfined),{clock})
             PublicInferenceEngine({prepared,notice,frame,actions,full->
                 ("AKSARA"+(if(full)"" else " COMPACT")+" "+prepared.optString("memoryNotes")+notice+frame?.instruction().orEmpty()+actions.joinToString()).also{prompts+=it}
-            },health,directory,PublicInferenceWire(client),providers,{tick},{sharing},{id,model->ratings[id+" "+model]?:(0 to 0)},{clock},gatewayRoutes)
+            },health,directory,PublicInferenceWire(client),providers,{tick},{sharing},{id,model->ratings[id+" "+model]?:(0 to 0)},{clock},gatewayRoutes,{ownerProvider})
         }
         engine=create(PublicProviderCatalog.providers)
     }
@@ -114,6 +116,17 @@ class PublicInferenceEngineTest {
         assertEquals("kilo",done.provider);assertTrue(done.direct);assertEquals("jawapan",done.reply)
         assertEquals(0,gatewayCalls);assertEquals("Exactly one inference",1,calls.size)
         assertEquals("Direct public endpoint",done.nativeAudit["Transport"])
+    }
+    @Test fun aConnectedMainProviderIsAskedFirstAndRescuedOnlyBeforeItAnswers(){
+        ownerProvider=true;slowGateway();prove("kilo")
+        assertEquals("dari gateway",run().reply);assertTrue("no public endpoint was asked",calls.isEmpty())
+        // A refusal before the answer goes on to the next route; an answer that has begun is never asked again.
+        assertEquals("kilo",run(failure=ApiFailure(503,"down",null)).provider)
+        health.success(PublicProviderHealth.GATEWAY,"m",300);calls.clear()
+        assertThrows(IOException::class.java){run(failure=IOException("cut"),partial="Separuh")}
+        assertTrue(calls.isEmpty())
+        // Without it the measured choice is unchanged.
+        ownerProvider=false;slowGateway();assertEquals("kilo",run().provider)
     }
     @Test fun unprovenEndpointNeverLeadsButCanRescue(){
         assertEquals("groq",run().provider)

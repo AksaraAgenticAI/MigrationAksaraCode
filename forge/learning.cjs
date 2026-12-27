@@ -37,7 +37,7 @@ function fixtures(read){
     .filter(x=>/^\|\s*\d+\s*\|/.test(x)).map(x=>x.split("|").slice(1,-1).map(v=>v.trim()));
   // Connector requests: the provider's typed proposal selects only a registered connector, privacy admission uses the
   // owner's words, and the dispatcher passes that exact connector (no wording/keyword route exists any more).
-  const guarded=s=>s.includes("val semanticChat=!offline&&!turn.planSelected&&!turn.localOnly&&turn.nativeEligible&&")&&s.includes("val nativeEligible = !publicOnly && attachment == null")&&
+  const guarded=s=>s.includes("val semanticChat=!offline&&!turn.localOnly&&turn.nativeEligible&&")&&s.includes("val nativeEligible = !publicOnly && attachment == null")&&
     s.includes("val semanticConnector=semanticChat&&McpChatTools.requestAdmission(question)==McpChatTools.RequestAdmission.PROCEED")&&
     s.includes("if (offer.connectors.none { it.first == connector })")&&
     /McpChatTools\.run\(app, offer\.api, turn\.question,[\s\S]*?targetIds = listOf\(connector\)\)/.test(s)&&s.includes("!NativeSemanticRetrieval.isPrivate(question))ambientContext");

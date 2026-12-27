@@ -30,7 +30,7 @@ class NativeEcosystemContractTest{
  @Test fun sharedEpisodeUsesNegotiatedPool(){
   val p=NativeRequestPolicy.prepare(JSONObject().put("question","rujuk sesi lama: Kotlin").put("episodicContext","archive").put("contextFallback",true).put("equalProviderPool",true))
   val plan=p.getJSONObject("nativePlan")
-  assertEquals(7,plan.getJSONArray("providers").length());assertTrue(plan.getBoolean("equalProviderPool"));assertFalse(plan.has("search"))
+  assertEquals(8,plan.getJSONArray("providers").length());assertTrue(plan.getBoolean("equalProviderPool"));assertFalse(plan.has("search"))
  }
  @Test fun commandBridgeOnlyOffersExpiringReadOnlyLiterals(){
   assertNull(NativeEcosystemBridge.prepare("rm -rf /",100))

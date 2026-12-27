@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,7 +89,9 @@ internal class PublicInferenceEngine(
     /** The owner's own ratings of a model: useful and not useful. */
     private val ratings:(String,String)->Pair<Int,Int> = {_,_->0 to 0},
     private val clock:()->Long={System.currentTimeMillis()},
-    internal val gatewayRoutes:GatewayRouteMemory?=null
+    internal val gatewayRoutes:GatewayRouteMemory?=null,
+    /** Whether the owner connected the paid main provider, which only the gateway can ask. Reads encrypted storage. */
+    private val ownerProvider:()->Boolean={false}
 ){
     /** What one request needs from a model, derived from its structure and never from its wording. */
     private class Needs(
@@ -194,7 +197,7 @@ internal class PublicInferenceEngine(
      * Best route first. A public endpoint leads only after it has answered from this device; until then it can
      * still rescue a request that no proven route could serve.
      */
-    private fun next(needs:Needs,skip:Set<String>,tried:Set<String>,left:Int,compared:(String)->Unit):Route?{
+    private fun next(needs:Needs,gatewayFirst:Boolean,skip:Set<String>,tried:Set<String>,left:Int,compared:(String)->Unit):Route?{
         // Another model of a refused provider may be asked, but never with an attempt that a provider still waiting for its first needs.
         val direct=candidates(needs,skip).let{all->
             val waiting=all.count{it.provider.id !in tried}+if(PublicProviderHealth.GATEWAY in skip)0 else 1
@@ -203,7 +206,8 @@ internal class PublicInferenceEngine(
         // A task that started on a public model continues there or stops; it never changes model on its own.
         if(needs.task!=null)return direct.firstOrNull()
         val gateway=if(PublicProviderHealth.GATEWAY in skip)null else Route.Gateway
-        if(needs.rescueOnly&&gateway!=null&&!gatewayPaused())return gateway
+        // The main provider answers behind the gateway, which falls back by itself; this device takes over when the gateway cannot.
+        if((gatewayFirst||needs.rescueOnly)&&gateway!=null&&!gatewayPaused())return gateway
         val proven=direct.filter{health.verified(it.provider.id)}
         val paused=gatewayPaused()
         if(proven.isNotEmpty()){
@@ -232,6 +236,7 @@ internal class PublicInferenceEngine(
             emitAll(gateway());return@flow
         }
         providers.forEach{directory.refresh(it)}
+        val gatewayFirst=withContext(Dispatchers.IO){ownerProvider()}
         val skip=HashSet<String>()
         val tried=HashSet<String>()
         var refusals=0
@@ -240,7 +245,7 @@ internal class PublicInferenceEngine(
         var last:IOException?=null
         while(true){
             var compared=""
-            val route=next(needs,skip,tried,MAX_ROUTES-refusals){compared=it}?:break
+            val route=next(needs,gatewayFirst,skip,tried,MAX_ROUTES-refusals){compared=it}?:break
             // Said only when another route is really asked; the last refusal ends the answer itself.
             refusal?.let{emit(ChatEvent.Stage("provider_connecting",refused=it))}
             refusal=null
@@ -554,9 +559,9 @@ internal class PublicInferenceEngine(
 
         @Volatile private var shared:PublicInferenceEngine?=null
         /** One accounting of allowances per process: two instances would each believe a quota is unspent. */
-        fun shared(context:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine=
-            shared?:synchronized(this){shared?:create(context.applicationContext,sharing,ratings).also{shared=it}}
-        private fun create(app:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>):PublicInferenceEngine{
+        fun shared(context:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>,ownerProvider:()->Boolean):PublicInferenceEngine=
+            shared?:synchronized(this){shared?:create(context.applicationContext,sharing,ratings,ownerProvider).also{shared=it}}
+        private fun create(app:Context,sharing:()->Boolean,ratings:(String,String)->Pair<Int,Int>,ownerProvider:()->Boolean):PublicInferenceEngine{
             val prefs=app.getSharedPreferences("aksara_public_inference_v1",Context.MODE_PRIVATE)
             val brain by lazy{AksaraBrain.load(app)}
             ProviderCompatibility.init(app)
@@ -566,7 +571,7 @@ internal class PublicInferenceEngine(
                 health=PublicProviderHealth(save={prefs.edit().putString("health",it).apply()},restored=prefs.getString("health",null)),
                 directory=PublicModelDirectory(wire::models,CoroutineScope(SupervisorJob()+Dispatchers.IO),
                     save={id,row->prefs.edit().putString("models."+id,row).apply()},restored={prefs.getString("models."+it,null)}),
-                wire=wire,sharing=sharing,ratings=ratings,
+                wire=wire,sharing=sharing,ratings=ratings,ownerProvider=ownerProvider,
                 gatewayRoutes=GatewayRouteMemory(save={prefs.edit().putString("gatewayRoutes",it).apply()},restored=prefs.getString("gatewayRoutes",null),ratings={ratings(it,"")}))
         }
     }

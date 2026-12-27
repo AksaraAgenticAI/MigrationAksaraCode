@@ -62,11 +62,7 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                if(expandedId.isBlank()){
-                    AksaraDialogHeader("AI Models",onBack={back()})
-                }else{
-                    AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?: "Hybrid",onBack={back()})
-                }
+                AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?:"AI Models",onBack={back()})
                 AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onMode=onMode)
             }
         }

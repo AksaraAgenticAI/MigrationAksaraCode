@@ -55,7 +55,7 @@ import my.aksara.nativeapp.feature.library.NovelContent
         CompositionLocalProvider(LocalFluidityBackProgress provides progress) {
             AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,open=true) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=10.dp)) {
-                    AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId)?:if(AdaptiveMenuRoutes.isHybrid(expandedProviderId)||expandedProviderId.isBlank())"AI Models" else ProviderIdentity.of(expandedProviderId)?.name?:expandedProviderId,onBack={back()})
+                    AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId)?:"AI Models",onBack={back()})
                     Spacer(Modifier.height(10.dp))
                     Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                         AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,onExpandedChange={expandedProviderId=it},overviewScrollable=true,onMode=onMode)

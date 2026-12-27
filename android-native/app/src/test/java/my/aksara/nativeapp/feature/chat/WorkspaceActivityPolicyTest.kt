@@ -138,14 +138,6 @@ class WorkspaceActivityPolicyTest {
         org.junit.Assert.assertTrue(my.aksara.nativeapp.core.design.isKnownAksaraIcon(voiceMenuItems[2].icon))
     }
 
-    @Test fun chatGptTrialShowsOnlyRealActiveStages(){
-        for(phase in listOf("signing-in","verifying","models","testing","disconnecting")){
-            val activity=activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to phase))
-            assertEquals("ChatGPT (Codex)",activity.single().label)
-        }
-        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("chatgpt.plan" to "idle")).isEmpty())
-    }
-
     @Test fun idleDreamingAppearsOnlyWhileWorkIsReported(){
         val chat=ChatState(memoryEnabled=true)
         val running=snapshot("dreaming.memory" to "running")

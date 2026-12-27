@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.*
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
@@ -18,21 +17,16 @@ internal object OneQuestion {
     fun payload(question:String):JSONObject = ChatPayload.chatPayload(question,emptyList(),"cahaya","",false,"",emptyList())
         .put("nativeSynthesis",true).put("contextFallback",false).put("webSearchEnabled",false)
 
-    /** The personal provider or ChatGPT plan that is selected, or null when Adaptive answers. */
-    suspend fun selected(app:Context,question:String,role:String,onDelta:(String)->Unit={}):String?{
+    /** The answer of the personal provider that is selected, or null when Adaptive answers. */
+    suspend fun selected(app:Context,question:String):String?{
         withContext(Dispatchers.IO){PersonalProviderVault(app).route(question)}?.let{(access,credential)->
             return NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload(question))}.optString("reply")
         }
-        ChatGptTrialOwner.initialize(app)
-        if(!ChatGptTrialOwner.routeSelected)return null
-        if(ChatGptTrialOwner.blocked.isNotBlank())throw IOException(ChatGptTrialOwner.blocked)
-        val input=JSONArray().put(JSONObject().put("role","developer").put("content",role))
-            .put(JSONObject().put("role","user").put("content",question))
-        return NativeInferenceScheduler.runNetwork{ChatGptTrialOwner.respondTurn(input,onDelta=onDelta)}.second.text
+        return null
     }
 
     /** The answer, with [onDelta] receiving its parts as they arrive when the route streams them. */
-    suspend fun answer(app:Application,question:String,role:String,onDelta:(String)->Unit):String{
+    suspend fun answer(app:Application,question:String,onDelta:(String)->Unit):String{
         // A model activated on this phone answers here, so the text never leaves it.
         if(LocalModelUiCatalog.selectedForChat(app)){
             val result=NativeInferenceScheduler.run{
@@ -40,7 +34,7 @@ internal object OneQuestion {
             }
             return result.answer?.takeIf(String::isNotBlank)?:throw IOException(result.error?:"Local inference failed.")
         }
-        selected(app,question,role,onDelta)?.let{return it.ifBlank{throw IOException("The answer was empty.")}}
+        selected(app,question)?.let{return it.ifBlank{throw IOException("The answer was empty.")}}
         var reply=""
         ChatApi(BuildConfig.API_ORIGIN).withAdaptiveVault(app).withPublicInference(AdaptiveContextSharing.engine(app))
             .chat(payload(question)).collect{event->

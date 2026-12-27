@@ -40,7 +40,7 @@ class P3P4SettingsUiTest {
     /** The names of AI Models once stood at the top of their rows, above the icons. */
     @Test fun aiModelNamesStandInTheMiddleOfTheirRows(){
         compose.setContent { AdaptiveMenuContent(ChatState(loaded=true),showThinking=true){} }
-        for(name in listOf("Alibaba","ChatGPT","Aksara","Askesis","Thinking Mode")){
+        for(name in listOf("Aksara Free Fallback","Askesis Dreaming Memory")){
             val row=compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
             val text=compose.onNodeWithText(name,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
             assertTrue("$name is a line inside its row",text.height<row.height)

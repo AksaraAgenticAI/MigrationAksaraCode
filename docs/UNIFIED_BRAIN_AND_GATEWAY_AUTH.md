@@ -14,7 +14,7 @@
 - When the `overview` section ranks first the question is about the whole product: the overview is followed by at most one
   section per `domain`.
 - Every section has `domain`, `title`, a bilingual `gist` used only for retrieval, and `text`, the only part sent to a model.
-- Routes: Adaptive (gateway), BYOK (`PersonalInferenceSession`), ChatGPT plan (`ChatGptPlanRouting.input`), on-device
+- Routes: Adaptive (gateway), BYOK (`PersonalInferenceSession`), on-device
   (`LocalChatRoute`, one section when the window allows) and voice (core plus the `aksara_product_knowledge` function).
 - `contracts/aksara-brain-retrieval.json` holds bilingual questions with hand-written expectations and generated rankings.
   Node and JVM tests run the same file, so Android and gateway ranking cannot drift.
@@ -67,3 +67,23 @@ The release job on `main` compares the live gateway's `identityRevision` with `R
 4. Let the release job run. If it stopped at "Verify deployed gateway contract before publication", re-run that job after step 3 passes; never edit the check.
 
 An older APK keeps working against a newer gateway: section ids the gateway no longer has are ignored and it ranks the sections itself. To roll back, republish the previous production deploy in Netlify; a release then stays blocked until the revisions match again.
+
+## ILMU AI (personal trial)
+ILMU AI is paid, so it never answers a request that does not prove it comes from the owner. There is no login, device binding
+or address list: one shared owner token, on as many of the owner's devices as they like.
+
+- Netlify variables: `ILMU_API_KEY` (the key from the ILMU console) and `ILMU_OWNER_TOKEN` (at least 32 random characters).
+  Optional: `ILMU_MONTHLY_LIMIT_MYR` (default 10) and `ILMU_MAX_CONCURRENT` (default 6). A deploy must follow a change.
+- On each phone: AI Models, ILMU AI, type the same owner token, Connect. The phone keeps it in the encrypted credential store
+  and sends it only to the gateway, as an `adaptiveCredentials` row. The gateway compares it in constant time and never returns
+  it or the API key.
+- `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. With a valid token ILMU is first in the route
+  order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back once per route. After
+  visible output or an uncertain tool action nothing is repeated.
+- The ledger is a compare-and-swap record in Netlify Blobs per Malaysian calendar month. The worst-case cost is reserved before
+  a request and replaced by the reported usage afterwards. A request cut off without a usage report counts as spent. If the
+  ledger cannot be read, nothing is sent. The amounts are an estimate from the published prices; the ILMU console is the bill.
+- Stop closes the connection. It is not proof that ILMU stops charging. There is no automatic top-up.
+- `X-ILMU-No-Capture: true` is sent with every request.
+- To end the trial, remove `ILMU_OWNER_TOKEN`. To shut out a lost phone, change it and connect the others again.
+- Before anyone else uses it: read the ILMU terms for downstream users, and replace the shared token with real accounts.

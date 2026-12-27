@@ -57,11 +57,11 @@ class LocalChatRouteTest {
     @Test fun compactLocalIdentityPreservesQuestionAndMemory(){
         val prompt=LocalChatRoute.prompt("helo",emptyList(),"owner note",true)
         assertTrue(prompt.startsWith(NativeIdentity.localInstruction))
-        assertTrue(NativeIdentity.localInstruction.length < NativeIdentity.planInstruction.length)
+        assertTrue(NativeIdentity.localInstruction.length < NativeIdentity.productInstruction.length)
         assertTrue(prompt.contains("Shaiful Ridhwan"))
         assertTrue(prompt.contains("owner note"))
         assertTrue(prompt.endsWith("helo"))
-        assertFalse(prompt.contains(NativeIdentity.planInstruction))
+        assertFalse(prompt.contains(NativeIdentity.productInstruction))
     }
 
     @Test fun askesisReceiptRejectsMixedClockValuesButPreservesValidTimings(){
@@ -152,19 +152,12 @@ class LocalChatRouteTest {
         assertEquals(0,ChatPayload.summaryPayload(listOf(local),"").getJSONArray("history").length())
     }
 
-    @Test fun synchronizationLabelsPreserveQuotaAndVerificationStates(){
-        assertEquals("Not synchronized",chatGptSyncStatus("Not connected"))
-        assertEquals("Synchronized",chatGptSyncStatus("Permission granted"))
-        assertEquals("Usage limit reached",chatGptSyncStatus("Usage limit reached"))
-        assertEquals("Models not verified",chatGptSyncStatus("Models not verified"))
-    }
-
     @Test fun adaptiveMenuRoutesKeepProviderDetailBackStack(){
-        assertEquals(listOf(AdaptiveMenuRoutes.ALIBABA,AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.DREAMING,AdaptiveMenuRoutes.THINKING),
+        assertEquals(listOf(AdaptiveMenuRoutes.ILMU,AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.DREAMING,AdaptiveMenuRoutes.THINKING),
             AdaptiveMenuRoutes.groups)
-        assertEquals(listOf("Alibaba" to "Cloud","ChatGPT" to "Codex","Aksara" to "Free Fallback","Askesis" to "Dreaming Memory","Thinking Mode" to ""),
+        assertEquals(listOf("ILMU AI" to "Malaysia","Aksara Free Fallback" to "","Askesis Dreaming Memory" to "","Thinking Mode" to ""),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.identity(it)})
-        assertEquals(listOf("Alibaba Cloud","ChatGPT Codex","Aksara Free Fallback","Askesis Dreaming Memory","Thinking Mode"),
+        assertEquals(listOf("ILMU AI","Aksara Free Fallback","Askesis Dreaming Memory","Thinking Mode"),
             AdaptiveMenuRoutes.groups.map{AdaptiveMenuRoutes.title(it)})
         assertEquals("Thinking Mode",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.THINKING))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.THINKING))
@@ -172,16 +165,11 @@ class LocalChatRouteTest {
         assertEquals("gemini",AdaptiveMenuRoutes.detailId(detail))
         assertEquals(AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.parent(detail))
         assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.FREE))
-        assertEquals(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS))
-        assertEquals(AdaptiveMenuRoutes.CHATGPT,AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT_DIAGNOSTICS))
-        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.CHATGPT))
-        assertTrue(AdaptiveMenuRoutes.isChatGpt(AdaptiveMenuRoutes.CHATGPT_ACCOUNTS))
-        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PRIMARY))
-        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_FALLBACK))
-        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.HYBRID_PROVIDERS))
-        val hybrid="hybrid-provider:openai"
-        assertTrue(AdaptiveMenuRoutes.isHybrid(hybrid))
-        assertEquals(AdaptiveMenuRoutes.HYBRID_PROVIDERS,AdaptiveMenuRoutes.parent(hybrid))
+        // The owner's own keys are one step behind Free Fallback.
+        assertEquals("BYOK",AdaptiveMenuRoutes.title(AdaptiveMenuRoutes.BYOK))
+        assertEquals(AdaptiveMenuRoutes.FREE,AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.BYOK))
+        assertEquals(AdaptiveMenuRoutes.BYOK,AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.byokDetail("openai")))
+        assertEquals("",AdaptiveMenuRoutes.parent(AdaptiveMenuRoutes.ILMU))
         assertNull(AdaptiveMenuRoutes.title("opencode"))
     }
 

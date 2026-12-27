@@ -143,7 +143,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         approve = ::awaitMcpApproval, checkpointConnectorWrite = ::checkpointConnectorWrite, productKnowledge = ::productKnowledge)
     private val onDeviceTurn = ChatOnDeviceTurn(turnHost)
     private val calculatorTurn = ChatCalculatorTurn(turnHost)
-    private val planTurn = ChatGptPlanTurn(turnHost)
     private val nativeTurn = ChatNativeTurn(turnHost, ProviderDiagnosticReport(turnHost, providerRefresh))
     private val ownerCommands = ChatOwnerCommands(turnHost)
     private val contextRecall = ChatContextRecall(turnHost)
@@ -155,7 +154,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         viewModelScope.launch{ReplyListener.watch(app,state)}
         viewModelScope.launch {
             try {
-                ChatGptTrialOwner.initialize(app)
+                withContext(Dispatchers.IO) { runCatching { RetiredChatGptAccount.erase(app) } }
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
                 var canonicalMigrationPending=false
@@ -492,7 +491,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         ambient.state.value?.let{ambient.consume(it.epoch)}
         val requestId=UUID.randomUUID().toString()
         activeRequestId=requestId
-        val turn=ChatTurn(requestId,mode,question,publicOnly,publicQuestion,localOnly,ChatWebSearchPreference.enabled(),ChatGptTrialOwner.routeSelected,
+        val turn=ChatTurn(requestId,mode,question,publicOnly,publicQuestion,localOnly,ChatWebSearchPreference.enabled(),
             input,attachment,previous,user,assistant,AksaraMonotonicClock.nowMillis()){activeRequestId==requestId}
         if(input.hasAttachment)activeAttachment=attachment?.copy(retryUserId=user.id)
         mutable.update { clearAnswerDiagnostics(it.copy(messages = previous + user + assistant,
@@ -571,7 +570,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true}?:true
         // Ordinary online chat uses the model's typed proposal on both transports. Keep isolated,
         // attachment, recovery and scoped repository exchanges on their existing consent paths.
-        val semanticChat=!offline&&!turn.planSelected&&!turn.localOnly&&turn.nativeEligible&&!question.trimStart().startsWith("/")&&
+        val semanticChat=!offline&&!turn.localOnly&&turn.nativeEligible&&!question.trimStart().startsWith("/")&&
             AdaptiveContextSharing.allowed(app)&&!NativeSemanticRetrieval.isPrivate(question)
         // Connectors are chosen only by the provider's typed `connector.use` proposal; no wording is matched.
         val semanticConnector=semanticChat&&McpChatTools.requestAdmission(question)==McpChatTools.RequestAdmission.PROCEED
@@ -583,7 +582,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val capture=captureOwnerMemory(memoryQuestion,turn.user,turn.localOnly,explicitMemorySave,
             !(semanticMemory&&explicitSave)&&turn.nativeEligible,
             providerProposal=if(!turn.localOnly&&explicitMemorySave&&AdaptiveContextSharing.allowed(app))
-                { prompt -> interpretMemoryCommand(memoryQuestion,prompt,turn.planSelected) } else null)
+                { prompt -> interpretMemoryCommand(memoryQuestion,prompt) } else null)
         memory.source=capture.synthesis
         if(capture.synthesis!=null&&turn.isCurrent)mutable.update{it.copy(dreamingExecutionStatus="queued")}
         if(explicitMemorySave){
@@ -619,23 +618,11 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         // deterministic time line; no phrase table answers in its place.
         val calculable=attachment==null&&!NativeSemanticRetrieval.isPrivate(question)
         if(calculable)SharedCalculatorIntent.expression(turn.sentQuestion)?.let{return calculatorTurn.answerDirect(turn,it)}
-        // Snapshot personal admission once: Adaptive automatic access may be configured without
-        // excluding ChatGPT on turns not admitted to the personal provider.
+        // Snapshot personal admission once for the whole turn.
         val personalRoute=personalRoute(turn)
-        val plan=ChatGptPlanModel.selected()
         val functionExpression=if(calculable)SharedCalculatorIntent.functionExpression(turn.sentQuestion) else null
-        if(functionExpression!=null&&(personalRoute!=null||turn.planSelected&&!turn.publicOnly))
-            return calculatorTurn.answerThroughModel(turn,functionExpression,personalRoute,plan)
-        // The plan is the primary cloud route for supported turns, not a replacement for private native
-        // actions, local commands, explicit MCP approval or a personal provider.
-        var planFallback=false
-        if(turn.planSelected&&personalRoute==null)planAdmission(turn,plan,archiveRequest,archive)?.let{admission->
-            when(val outcome=planTurn.answer(turn,stream,plan,admission,wantsMemoryProposal=memory.source!=null)){
-                is ChatGptPlanTurn.Outcome.Finished->{memory.proposal=outcome.memoryProposal;return}
-                ChatGptPlanTurn.Outcome.FallBack->planFallback=true
-            }
-        }
-        if(planFallback)mutable.update{it.copy(responsePhase="connecting")}
+        if(functionExpression!=null&&personalRoute!=null)
+            return calculatorTurn.answerThroughModel(turn,functionExpression,personalRoute)
         // Snapshot the access policy for the entire turn. Every nested
         // Main Chat model call uses this same request-scoped transport.
         val personalSession=personalRoute?.let{(access,credential)->PersonalInferenceSession(app,access,credential)}
@@ -652,8 +639,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val requested=if(!turn.nativeEligible)null else NativeRuntimePlanner.plan(question,turn.previous)
         if(requested!=null){
             val nativePlan=NativeRuntimePlanner.adapt(requested,savedContext)
-            val delegate=plan.takeIf{turn.planSelected&&personalRoute==null&&nativePlan.requests.toSet()==requested.requests.toSet()}
-            return nativeTurn.answer(turn,nativePlan,nativeBridge,delegate)
+            return nativeTurn.answer(turn,nativePlan,nativeBridge)
         }
         val recalled=archiveRequest?.let{archive.hits(it)}.orEmpty()
         if(archiveRequest!=null){
@@ -666,7 +652,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 ?.let{finishLocally(it,"native-ecosystem-v1");return}
         }
         ownerCommands.answer(turn,api)?.let{finishLocally(it.text,it.model);return}
-        answerWithProvider(turn,stream,memory,ProviderTurn(api,nativeBridge,personalRoute,personalSession,plan,planFallback,
+        answerWithProvider(turn,stream,memory,ProviderTurn(api,nativeBridge,personalRoute,personalSession,
             functionExpression,archiveRequest,recalled,ambientReply,memoryQuestion,
             offersMemory=turnHost.memoryAvailable&&!turn.publicOnly&&!capture.failed&&
                 // A command-phrase request was already applied natively before inference; never apply it twice.
@@ -679,28 +665,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         return withContext(Dispatchers.IO){PersonalProviderVault(getApplication<Application>()).route(turn.sentQuestion)}
     }
 
-    /** What the ChatGPT route may carry for this question, or null when the question belongs to another route. */
-    private suspend fun planAdmission(turn:ChatTurn,plan:ChatGptPlanModel,archiveRequest:NativeEpisodicMemory.Request?,archive:ChatArchiveRecall):ChatGptPlanTurn.Admission? {
-        val question=turn.question
-        if(turn.publicOnly)return null
-        val excerpt=if(archiveRequest?.cloud==true&&turnHost.memoryAvailable&&!NativeSemanticRetrieval.isPrivate(question))
-            archive.shareableExcerpt(archiveRequest) else ""
-        if(archiveRequest!=null&&excerpt.isBlank())return null
-        val attachments=ChatGptPlanRouting.attachmentParts(turn.attachment,plan.id,plan.inputs)
-        val readable=turn.attachment==null||attachments!=null
-        val web=turn.webSearch&&turn.attachment==null&&ChatGptPlanRouting.publicWeb(question,plan.id,plan.capabilities,plan.listed)
-        val native=if(readable)ChatGptPlanRouting.publicNative(question,plan.id,plan.capabilities,plan.listed) else null
-        if(!(ChatGptPlanRouting.eligible(question)&&readable||web||native!=null||excerpt.isNotBlank()))return null
-        if(AksaraAdaptiveLearning.command(question,savedContext.memoryEnabled,savedContext.memoryNotes)!=null||
-            AksaraContinuousLearning.command(question,savedContext)!=null||AksaraReflection.command(question,savedContext)!=null)return null
-        if(native==null&&NativeRuntimePlanner.plan(question,turn.previous)!=null)return null
-        return ChatGptPlanTurn.Admission(web,native,attachments,excerpt)
-    }
-
     /** The routes and grants a provider answer works with, settled before its context is built. */
     private class ProviderTurn(
         val api:ChatApi,val bridge:AksaraNativeSystemBridge,val personalRoute:PersonalRoute?,val personalSession:PersonalInferenceSession?,
-        val plan:ChatGptPlanModel,val planFallback:Boolean,val functionExpression:String?,
+        val functionExpression:String?,
         val archiveRequest:NativeEpisodicMemory.Request?,val recalled:List<NativeEpisodicMemory.Hit>,
         val ambientReply:String,val memoryQuestion:String,val offersMemory:Boolean,val offersConnectors:Boolean)
 
@@ -754,9 +722,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val inlineMemory=if(memory.source!=null&&!isolated&&turn.nativeEligible&&route.archiveRequest==null&&
             AdaptiveContextSharing.allowed(app)&&InlineMemoryFrame.eligible(payload))InlineMemoryFrame()else null
         inlineMemory?.let{payload.put("inlineMemoryNonce",it.nonce)}
-        val fallbackNote="Fallback from" to "ChatGPT (Codex)"
-        fun noteFallback()=mutable.update{v->v.copy(nativeTrace=v.nativeTrace?.let{it.copy(audit=it.audit+fallbackNote)})}
-        if(route.planFallback)noteFallback()
         turnHost.noteMemoryUsed(turn,payload.optString("memoryNotes"))
         stream.startRendering()
         if(turn.isCurrent)mutable.update{it.copy(responsePhase=if(route.personalSession!=null)"provider_connecting" else "connecting")}
@@ -769,14 +734,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             isCurrentRequest={turn.isCurrent},elapsedMs={stream.elapsedMs},
             inlineMemory=inlineMemory,
             adaptiveSharingAllowed={AdaptiveContextSharing.allowed(app)},
-            actionHandler={typedActions.run(turn,offer,it)},
-            finalizeDelegated=attachmentSynthesis(turn,route))
+            actionHandler={typedActions.run(turn,offer,it)})
         memory.proposal=outcome.inlineProposal
         val finished=outcome.finished?:return
-        if(route.planFallback&&turn.isCurrent){
-            mutable.update{v->v.copy(messages=v.messages.map{if(it.id==turn.assistant.id)it.copy(fallbackUsed=true)else it})}
-            noteFallback()
-        }
         if(!finished.partial&&!isolated&&turnHost.memoryAvailable&&turn.isCurrent)
             deferredTurnMaintenance=maintenanceAfter(turn,route,finished,completed,window,context,payload)
     }
@@ -793,32 +753,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val connectors=if(!route.offersConnectors||isolated||!turn.nativeEligible||route.archiveRequest!=null)emptyList()
             else runCatchingCancellable{McpChatTools.chatCatalogue(app)}.getOrNull().orEmpty()
         ChatTypedActions.Offer(route.api,route.personalRoute,route.personalSession,media,assets,connectors,route.memoryQuestion)
-    }
-
-    /** With ChatGPT selected, an attachment it cannot read is observed by an authorized provider and then answered by
-     * ChatGPT from that observation; the file itself is never shared with it. */
-    private fun attachmentSynthesis(turn:ChatTurn,route:ProviderTurn):(suspend (ChatEvent.Done)->ChatEvent.Done)? {
-        val plan=route.plan
-        val attachment=turn.attachment?:return null
-        if(!turn.planSelected||route.personalRoute!=null||turn.publicOnly||ChatGptTrialOwner.blocked.isNotBlank()||
-            ChatGptPlanRouting.attachmentParts(attachment,plan.id,plan.inputs)!=null)return null
-        return { observation ->
-            val usable=!observation.partial&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.chosen==plan.id&&
-                observation.nativeAction==null&&observation.studioImageId==null&&observation.sources.isEmpty()&&
-                observation.toolsUsed.all{it in setOf("consented_image_fallback","consented_inline_media")}&&
-                observation.researchStatus !in setOf("native_unavailable","native_partial","research_partial")
-            val handoff=if(usable)ChatGptPlanRouting.delegatedAttachment(turn.question,observation.reply,observation.provider,plan.id,listed=plan.listed,
-                selectedRouteAuthorized=attachment.sharingAuthorized&&AdaptiveContextSharing.allowed(getApplication<Application>()))else null
-            if(handoff==null)observation else try{
-                mutable.update{it.copy(responsePhase="connecting")}
-                val (model,reply)=ChatGptTrialOwner.respondTurn(handoff)
-                if(reply.calls.isNotEmpty()||reply.text.isBlank())observation else observation.copy(
-                    reply=reply.text+"\n\n"+my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),"Based on the attachment analysis from ","Berdasarkan analisis lampiran daripada ")+observation.provider+".",
-                    provider="chatgpt_plan",model=model,nativeAudit=observation.nativeAudit+
-                        mapOf("Access mode" to "ChatGPT (Codex)","Delegated observation provider" to observation.provider,
-                            "Delegated observation model" to observation.model,"Raw attachment shared with ChatGPT" to "No"))
-            }catch(e:CancellationException){throw e}catch(_:Exception){observation}
-        }
     }
 
     /** Optional work follows the durable completion boundary. A new turn can cancel it; the canonical archive and
@@ -876,13 +810,13 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
      * carry only the source statement/command, never the saved memory ledger.
      * A paid route is selected by its existing access policy, not by failure
      * of a free provider. Each interpretation is a separate bounded task. */
-    private suspend fun interpretMemoryCommand(question:String,prompt:String,planSelected:Boolean):String? =
-        interpretOwnerMemory(question,prompt,planSelected,management=AksaraMemoryProfile.isManagementRequest(question))
+    private suspend fun interpretMemoryCommand(question:String,prompt:String):String? =
+        interpretOwnerMemory(question,prompt,management=AksaraMemoryProfile.isManagementRequest(question))
 
     private suspend fun interpretMemoryCapture(question:String,prompt:String,answer:Message?):String? =
-        interpretOwnerMemory(question,prompt,ChatGptTrialOwner.routeSelected,answer=answer)
+        interpretOwnerMemory(question,prompt,answer=answer)
 
-    private suspend fun interpretOwnerMemory(question:String,prompt:String,planSelected:Boolean,
+    private suspend fun interpretOwnerMemory(question:String,prompt:String,
         answer:Message?=null,management:Boolean=false):String? {
         val app=getApplication<Application>()
         fun authorized()=contextReadable&&savedContext.memoryEnabled&&AdaptiveContextSharing.allowed(app)&&
@@ -906,17 +840,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 NativeInferenceScheduler.runNetwork{PersonalInferenceSession(app,access,credential).post(payload)}
                     .optString("reply")
             }
-        }
-        if(planSelected&&ChatGptTrialOwner.routeSelected&&ChatGptTrialOwner.blocked.isBlank()){
-            val chosen=ChatGptTrialOwner.chosen
-            val result=attempt{
-                val input=JSONArray().put(JSONObject().put("role","developer").put("content",
-                    "Interpret owner memory as grounded JSON only. You have no memory write access."))
-                    .put(JSONObject().put("role","user").put("content",prompt))
-                val response=NativeInferenceScheduler.runNetwork{ChatGptTrialOwner.respondTurn(input)}
-                response.second.text.takeIf{response.first==chosen&&response.second.calls.isEmpty()}
-            }
-            if(result!=null)return result
         }
         if(!authorized())return null
         // Prefer the already observed recipient when still available. A

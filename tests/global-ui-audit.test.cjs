@@ -294,7 +294,7 @@ test("post-176 refinement reuses the global selector and retains privacy control
   assert.ok(design.includes("val wallpaperOpticalBlur = 3.dp"));
   assert.ok(!design.includes("Color(0x550A1722)"));
   assert.ok(design.includes("const val modalFlatOpacity = .97f"));
-  assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode" to ""'));
+  assert.ok(read(main+"feature/chat/AdaptiveMenuContent.kt").includes('THINKING->"Thinking Mode"'));
   assert.ok(!read(main+"feature/dashboard/DashboardModules.kt").includes('"Connectors"'));
 });
 

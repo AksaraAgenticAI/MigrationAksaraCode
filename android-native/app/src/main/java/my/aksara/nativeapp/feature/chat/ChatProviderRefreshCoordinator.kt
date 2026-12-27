@@ -26,7 +26,7 @@ internal class ChatProviderRefreshCoordinator(
     private var providerRefreshTarget = ""
     fun refreshProviders(probe:Boolean=false): Job = refresh(probe,"")
     fun refreshTarget(id:String):Job {
-        require(id in ProviderConnectionStatus.expected)
+        require(id in ProviderConnectionStatus.served)
         return refresh(true,id)
     }
     /** Replace only the device's own evidence, leaving the gateway's last report as it was. */
@@ -82,7 +82,7 @@ internal class ChatProviderRefreshCoordinator(
                 val rows = response.optJSONArray("providers")
                     ?: throw java.io.IOException("Provider health returned invalid JSON.")
                 val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                    .filter { it.optString("id") in ProviderConnectionStatus.expected && it.optString("id") !in direct?.ids.orEmpty() }.distinctBy { it.optString("id") }
+                    .filter { it.optString("id") in ProviderConnectionStatus.served && it.optString("id") !in direct?.ids.orEmpty() }.distinctBy { it.optString("id") }
                 val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
                     it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) } +
                     direct?.rows().orEmpty().map{it.id to it.status}
