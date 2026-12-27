@@ -452,7 +452,7 @@ class PublicInferenceEngineTest {
         assertTrue(runCatching{step(binding,IOException("Canceled"))}.isFailure)
         assertTrue(calls.isEmpty());assertTrue(stored.isEmpty())
         // ILMU and every free provider of the gateway refused.
-        val rescued=step(binding,ApiFailure(503,"No provider could answer. ilmu HTTP 402, groq HTTP 429."))
+        val rescued=step(binding,ApiFailure(503,"No provider could answer. ilmu HTTP 402, groq HTTP 429.",code="NATIVE_PROVIDER_UNAVAILABLE"))
         assertEquals("vendor/coder:free",rescued.model);assertEquals(listOf(TaskInferenceRoute("kilo","vendor/coder:free",direct=true)),stored)
         gatewayCalls=0
         assertEquals("vendor/coder:free",step(binding).model);assertEquals("vendor/coder:free",step(sibling).model);assertEquals("it stays there",0,gatewayCalls)
@@ -481,7 +481,9 @@ class PublicInferenceEngineTest {
             return done to stored
         }
         for((name,answer) in mapOf("no end" to (200 to started),"nothing at all" to (200 to ""),"interrupted" to (200 to refusal(502,"STREAM_INTERRUPTED")),
-            "a platform timeout" to (504 to "timeout"),"a platform error" to (502 to "{}"))){
+            "a platform timeout" to (504 to "timeout"),"a platform error" to (502 to "{}"),
+            "a platform outage" to (503 to "{}"),"an unexplained outage" to (200 to refusal(503,"")),"a gateway fault" to (200 to refusal(503,"NATIVE_UNAVAILABLE")),
+            "a throttle" to (429 to "{}"))){
             val (done,stored)=step(answer.first,answer.second)
             assertNull(name,done);assertTrue(name,stored.isEmpty());assertTrue(name,calls.isEmpty())
         }
@@ -489,6 +491,12 @@ class PublicInferenceEngineTest {
             val (done,stored)=step(200,refusal(status,code))
             assertEquals("vendor/coder:free",done?.model);assertEquals(listOf(TaskInferenceRoute("kilo","vendor/coder:free",direct=true)),stored)
         }
+        // A request that never left the phone cannot have run.
+        val stored=mutableListOf<TaskInferenceRoute>()
+        val done=TaskInferenceBinding(ilmu,{stored+=it}).query(payload()){request->
+            val seen=mutableListOf<ChatEvent>();engine.chat(request){flow{throw NeverSentException(IOException("offline"))}}.collect{seen+=it};seen.filterIsInstance<ChatEvent.Done>().single()
+        }
+        assertEquals("vendor/coder:free",done.model);assertEquals(1,stored.size)
     }
     private fun toolCall(action:String,arguments:String="{}",id:String="call-1")=MockResponse().setHeader("Content-Type","text/event-stream").setBody(
         "data: "+JSONObject().put("choices",JSONArray().put(JSONObject().put("finish_reason","tool_calls").put("delta",JSONObject().put("tool_calls",JSONArray().put(

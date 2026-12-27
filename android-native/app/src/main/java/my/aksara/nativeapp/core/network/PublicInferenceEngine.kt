@@ -269,7 +269,7 @@ internal class PublicInferenceEngine(
                 return@flow
             }catch(e:IOException){
                 currentCoroutineContext().ensureActive()
-                val recovers=!visible&&refused(e)&&!(needs.bound&&route is Route.Gateway&&unexplained(e))
+                val recovers=!visible&&refused(e)&&!(needs.bound&&route is Route.Gateway&&!exhausted(e))
                 emitChatTiming("routeFailed="+(if(route is Route.Direct)route.provider.id else PublicProviderHealth.GATEWAY)+" kind="+InferenceFailure.of(e)+" visible="+visible+" recovers="+recovers)
                 if(!recovers)throw e
                 refusal=InferenceFailure.of(e)
@@ -304,9 +304,9 @@ internal class PublicInferenceEngine(
         return JSONObject().put("reply",done.reply).put("provider",done.provider).put("model",done.model).put("direct",true)
             .also{if(payload.optBoolean("summarize"))it.put("summary",done.reply)}
     }
-    /** The gateway ended without saying that its providers gave nothing. The step may have run, and a task that already has
-     * a model does not leave it on a guess. */
-    private fun unexplained(e:IOException)=e is ApiFailure&&e.status in setOf(408,500,502,504)&&!e.code.startsWith("NATIVE_PROVIDER_")
+    /** The gateway said that none of its providers answered, or never got the request. After any other failure the step may
+     * have run, and a task that already has a model does not leave it on a guess. */
+    private fun exhausted(e:IOException)=if(e is ApiFailure)e.code in EXHAUSTED else BackendNetworkErrors.neverConnected(e)
     /** Whether the gateway or a public endpoint certainly produced no answer. */
     private fun refused(e:IOException):Boolean=when(e){
         is RouteRefused->true
@@ -549,6 +549,8 @@ internal class PublicInferenceEngine(
         private const val COMPACT_PROMPT_CHARS=10_500
         private const val LATENCY_SCALE_MS=4_000.0
         private val QUESTION_REFUSALS=setOf(400,405,413,415,422)
+        /** How the gateway names a request that every provider refused. */
+        private val EXHAUSTED=setOf("NATIVE_PROVIDER_UNAVAILABLE","NATIVE_PROVIDER_RATE_LIMIT")
         private const val NEUTRAL_FIRST_TOKEN_MS=2_500.0
         private const val UNTRIED_FIRST_TOKEN_MS=8_000.0
         private const val SIBLING_MARGIN=1.25
