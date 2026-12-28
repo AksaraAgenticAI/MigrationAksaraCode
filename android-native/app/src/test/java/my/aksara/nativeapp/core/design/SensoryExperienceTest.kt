@@ -55,6 +55,13 @@ class SensoryExperienceTest {
         assertFalse(AksaraSoundPolicy.allowed(true, true, false, false, 1000, 0, 1000 - AksaraSoundPolicy.ANY_SOUND_GAP_MS + 1))
     }
 
+    @Test fun interactionSoundNeverReplaysAStaleTap() {
+        assertTrue(AksaraSoundPolicy.timely(1000,1000))
+        assertTrue(AksaraSoundPolicy.timely(1000,1000+AksaraSoundPolicy.MAX_LATENCY_MS))
+        assertFalse(AksaraSoundPolicy.timely(1000,1001+AksaraSoundPolicy.MAX_LATENCY_MS))
+        assertFalse(AksaraSoundPolicy.timely(1000,999))
+    }
+
     @Test fun videoWallpaperAcceptsUpTo1080By1920InEitherOrientation() {
         assertEquals(1080 to 1920, VideoWallpaperImport.displaySize(1080, 1920, 0))
         assertEquals(1080 to 1920, VideoWallpaperImport.displaySize(1920, 1080, 90))

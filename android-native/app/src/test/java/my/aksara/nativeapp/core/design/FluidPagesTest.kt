@@ -36,6 +36,28 @@ class FluidPagesTest {
         show("studio"); show("studio-video"); assertEquals(listOf("studio-video"), kinds())
     }
 
+    @Test fun settledAndAlreadyMovingLayersDoNotRestart() {
+        assertFalse(FluidMotion.needsMove(1f, 1f, false, 1f, true))
+        assertFalse(FluidMotion.needsMove(.4f, 1f, true, 1f, true))
+        assertFalse(FluidMotion.needsMove(.6f, 0f, true, 0f, true))
+        assertTrue(FluidMotion.needsMove(.6f, 0f, true, 1f, true))
+        assertTrue(FluidMotion.needsMove(.4f, 1f, true, 0f, true))
+        assertTrue(FluidMotion.needsMove(.8f, .8f, false, 1f, true))
+        assertTrue(FluidMotion.needsMove(.4f, 1f, true, 1f, false))
+    }
+
+    @Test fun reducedMotionSettlesAndRemovesPagesWithoutAFrameClock() {
+        show("settings"); pages.move(false)
+        assertEquals(1f, pages.focus.value, 0f)
+        assertEquals(1f, pages.live!!.shown.value, 0f)
+        show("dashboard"); pages.move(false)
+        assertEquals(listOf("dashboard"), kinds())
+        assertEquals(1f, pages.live!!.shown.value, 0f)
+        show(null); pages.move(false)
+        assertTrue(pages.pages.isEmpty())
+        assertEquals(0f, pages.focus.value, 0f)
+    }
+
     @Test fun theWayOutBeginsWhereTheFingerLeftThePage() {
         assertEquals(1f, FluidMotion.dragged(0f), 0f)
         assertEquals("solid under the finger", 1f, FluidMotion.alpha(FluidMotion.dragged(1f)), 0f)

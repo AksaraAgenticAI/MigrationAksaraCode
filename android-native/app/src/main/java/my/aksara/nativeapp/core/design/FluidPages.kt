@@ -40,6 +40,9 @@ internal object FluidMotion {
     /** The blurred scene covers what lies under it early; from here on nothing under it has to be drawn. */
     const val COVERED = .4f
     fun cover(focus: Float) = (focus / COVERED).coerceIn(0f, 1f)
+    /** A same-family route change must not restart an in-flight spring or animate an already settled layer. */
+    fun needsMove(value: Float, target: Float, running: Boolean, destination: Float, motion: Boolean): Boolean =
+        if (running) !motion || target != destination else value != destination
 }
 
 /** The speed of a gesture that reports how far it is, in whole gestures a second. */
@@ -94,15 +97,22 @@ internal class FluidPages(private val scope: CoroutineScope) {
     fun move(motion: Boolean) {
         val carried = speed; speed = 0f
         val target = if (live == null) 0f else 1f
-        scope.launch { if (motion) focus.animateTo(target, if (target == 1f) FluidMotion.enter else FluidMotion.leave,
-            if (target == 0f && carried != 0f) carried else focus.velocity) else focus.snapTo(target) }
+        scope.launch {
+            if (!FluidMotion.needsMove(focus.value, focus.targetValue, focus.isRunning, target, motion)) return@launch
+            if (motion) focus.animateTo(target, if (target == 1f) FluidMotion.enter else FluidMotion.leave,
+                if (target == 0f && carried != 0f) carried else focus.velocity) else focus.snapTo(target)
+        }
         pages.toList().forEach { page ->
             scope.launch {
-                if (page.live) { if (motion) page.shown.animateTo(1f, FluidMotion.enter) else page.shown.snapTo(1f) }
-                else {
-                    if (motion) page.shown.animateTo(0f, FluidMotion.leave, if (carried != 0f) carried else page.shown.velocity)
-                    if (!page.live) pages.remove(page)
-                }
+                val destination = if (page.live) 1f else 0f
+                val shown = page.shown
+                if (FluidMotion.needsMove(shown.value, shown.targetValue, shown.isRunning, destination, motion)) {
+                    if (motion) {
+                        if (page.live) shown.animateTo(1f, FluidMotion.enter)
+                        else shown.animateTo(0f, FluidMotion.leave, if (carried != 0f) carried else shown.velocity)
+                    } else shown.snapTo(destination)
+                } else if (shown.isRunning) return@launch // Its existing exit owns removal when it finishes.
+                if (!page.live) pages.remove(page)
             }
         }
     }

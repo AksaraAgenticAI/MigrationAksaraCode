@@ -58,6 +58,52 @@ class AksaraMacrobenchmark {
         Thread.sleep(1_000)
     }
 
+    // Give every journey its own frame distribution and trace; launch/setup is not in the measured block.
+    @Test fun settingsOpenCloseMotion() = pageMotion("Settings", "Customize")
+    @Test fun dashboardTapAndScrollMotion() = pageMotion("Dashboard", "Explore AKSARA", scroll = true)
+    @Test fun attachmentOpenCloseMotion() = pageMotion("Attachments", "Attachment")
+    @Test fun settingsSubpageMotion() = pageMotion("Settings", "Customize", nested = "Themes")
+
+    private fun pageMotion(button: String, visible: String, scroll: Boolean = false, nested: String? = null) {
+        val configuration = Configurator.getInstance()
+        val previous = configuration.waitForIdleTimeout
+        configuration.waitForIdleTimeout = 500
+        try {
+            benchmark.measureRepeated(
+                packageName = PACKAGE,
+                metrics = listOf(FrameTimingMetric()),
+                compilationMode = CompilationMode.Partial(),
+                iterations = 6,
+                setupBlock = { startActivityAndWait() }
+            ) {
+                fun find(selector: BySelector) = device.wait(Until.findObject(selector), 10_000)
+                    ?: throw AssertionError("Missing from navigation journey: $selector")
+                fun settle() = Thread.sleep(650)
+                repeat(5) {
+                    find(By.desc(button)).click()
+                    find(By.text(visible)); settle()
+                    if (nested != null) {
+                        find(By.text(visible)).click()
+                        find(By.text(nested)); settle()
+                        device.pressBack()
+                        find(By.text(visible)); settle()
+                    }
+                    if (scroll) {
+                        val x = device.displayWidth / 3
+                        val upper = device.displayHeight * 2 / 5
+                        val lower = device.displayHeight * 4 / 5
+                        device.swipe(x, lower, x, upper, 20); settle()
+                        device.swipe(x, upper, x, lower, 20); settle()
+                    }
+                    device.pressBack()
+                    if (!device.wait(Until.gone(By.text(visible)), 10_000))
+                        throw AssertionError("Page did not close: $visible")
+                    settle()
+                }
+            }
+        } finally { configuration.waitForIdleTimeout = previous }
+    }
+
     // P2: Real-device keyboard open/close frame timing.
     // Missing composer fails the test, never substitutes synthetic metrics.
     @Test fun chatKeyboardMotion() = benchmark.measureRepeated(
