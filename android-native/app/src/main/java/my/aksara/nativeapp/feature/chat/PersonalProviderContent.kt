@@ -48,11 +48,11 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             expandedId==AdaptiveMenuRoutes.DREAMING -> ProviderPage{AskesisMemoryContent(state)}
             expandedId==AdaptiveMenuRoutes.FREE -> {
                 ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
-                    expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))},showRefresh=true)
+                    expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))})
                 AksaraSettingsCluster{AksaraSettingsLine("BYOK","key",null,Modifier.aksaraBouncyClick{onExpandedChange(AdaptiveMenuRoutes.BYOK)},true)}
             }
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderPage{ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
-                expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={},showRefresh=false)}
+                expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={})}
             expandedId==AdaptiveMenuRoutes.BYOK||AdaptiveMenuRoutes.isByokDetail(expandedId) ->
                 PersonalAccessContent(state.busy,if(expandedId==AdaptiveMenuRoutes.BYOK)"" else AdaptiveMenuRoutes.byokProvider(expandedId)){id->
                     onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.BYOK else AdaptiveMenuRoutes.byokDetail(id))}

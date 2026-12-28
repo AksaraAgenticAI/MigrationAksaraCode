@@ -64,7 +64,8 @@ test("locked minimal UI retains functionality without obsolete overview and sett
 
   // Agent runtimes are managed in Cortex, not in the AI Models directory.
   assert.doesNotMatch(provider,/opencode/i);
-  assert.match(provider,/onRefresh,Modifier.fillMaxWidth\(\)/);
+  assert.doesNotMatch(provider,/uiLabel\("Refresh"/);
+  assert.match(readUi(chat+"AdaptiveMenuContent.kt"),/AdaptiveMenuRoutes\.FREE->\{\{if\(!state\.providerRefreshing\)onProviders\(\)\}\}/);
   const settings=readUi(chat+"AksaraSettings.kt");
   assert.doesNotMatch(settings,/intelligencePage|intelligenceDetail|SettingsGroup\("Aksara Intelligence"/);
   assert.doesNotMatch(settings,/AksaraSettingsRow\(uiLabel\("Aksara Skills"|AksaraSettingsRow\(uiLabel\("Aksara Memory"|AksaraSettingsRow\(uiLabel\("Aksara Engineering"/);

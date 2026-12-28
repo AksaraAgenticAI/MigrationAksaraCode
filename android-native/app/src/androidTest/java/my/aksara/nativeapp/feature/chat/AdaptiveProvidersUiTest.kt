@@ -129,8 +129,9 @@ class AdaptiveProvidersUiTest {
                 Triple("Askesis", "Askesis Dreaming Memory", "E5-Small Retrieval"), Triple("Thinking Mode", "Thinking Mode", "Thinking Mode"))) {
                 compose.onNodeWithText(row).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected).assertExists()
-                // The page looks by itself; the header holds the only control, and only on this page.
-                compose.onAllNodesWithContentDescription("Refresh").assertCountEquals(if (page == "ILMU AI") 1 else 0)
+                // The header holds the only control, and only where a live reading is shown.
+                compose.onAllNodesWithContentDescription("Refresh").assertCountEquals(if (page in listOf("ILMU AI", "Aksara Free Fallback")) 1 else 0)
+                compose.onAllNodesWithText("Refresh").assertCountEquals(0)
                 keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())
                 if (page == "Aksara Free Fallback") {
                     // The owner's own keys are one step behind Free Fallback, and Back returns there.
