@@ -82,8 +82,13 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     // The first frame already has the final blocks: showing the raw source first would lay out every reply twice.
     var parts by remember { mutableStateOf(markdownSegments(value)) }
     LaunchedEffect(Unit) {
+        // This effect and remember above share the initial composition's value. Only new sources need segmentation.
+        var segmentedSource=value
         snapshotFlow { latestSource.value }.conflate().collect { source ->
-            parts=withContext(Dispatchers.Default){markdownSegments(source)}
+            if(source!=segmentedSource){
+                parts=withContext(Dispatchers.Default){markdownSegments(source)}
+                segmentedSource=source
+            }
         }
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){

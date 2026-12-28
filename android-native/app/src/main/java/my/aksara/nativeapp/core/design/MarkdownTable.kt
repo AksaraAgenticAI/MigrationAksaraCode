@@ -59,13 +59,15 @@ internal object MarkdownTable {
     private fun alignment(cell:String)=cell.trim().let{when{it.startsWith(":")&&it.endsWith(":")->Align.CENTER;it.endsWith(":")->Align.END;else->Align.START}}
 
     fun split(source:String):List<Block> {
+        // A grid needs pipes in both its header and delimiter. Ordinary prose needs no line/cell allocations.
+        if('|' !in source)return listOf(Block.Text(if(source.isBlank())source else source.trimEnd('\n')))
         val lines=source.split('\n')
         val blocks=mutableListOf<Block>();val text=StringBuilder()
         fun flush(){if(text.isNotEmpty()){blocks+=Block.Text(text.toString().trimEnd('\n'));text.setLength(0)}}
         var i=0
         while(i<lines.size){
             val header=cells(lines[i])
-            val delimiter=lines.getOrNull(i+1)?.let(::cells)
+            val delimiter=if(header==null)null else lines.getOrNull(i+1)?.let(::cells)
             if(header!=null&&delimiter!=null&&delimiter.size==header.size&&delimiter.all{delimiterCell.matches(it)}){
                 val rows=mutableListOf<List<String>>()
                 var j=i+2
