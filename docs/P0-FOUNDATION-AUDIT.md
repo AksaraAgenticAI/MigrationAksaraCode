@@ -1,5 +1,7 @@
 # P0 Foundation Audit
 
+> **Historical record.** Forge and its tests still read this file, so it stays here, but it is not updated. The foundation work is finished. The build versions, the modules `engine/avatar` and `engine/chess`, the Kali workflow, ML Kit and the generated provider monograms named below no longer exist. The source code and [Features](FEATURES.md) decide what is true.
+
 **Review date:** 2026-12-05  
 **Reviewed ref:** `main` (live repository state at review time)  
 **Implementation branch:** `audit/p0-foundation-2026-12-05`

@@ -55,8 +55,7 @@ function manifest(env=Credentials.env()){
     openrouter:{webFetchFree:yes(env,"AKSARA_OPENROUTER_FETCH_ENABLED",true),
       webSearchPaid:yes(env,"AKSARA_OPENROUTER_PAID_SEARCH_ENABLED")},
     workers_ai:{ownedPageEvidence:true,arbitraryWebFetch:false,webSearch:false,
-      publicRerankReady:env.AKSARA_WORKERS_RERANK_ENABLED==="true",
-      gatewayOptIn:env.AKSARA_WORKERS_GATEWAY_ENABLED==="true"}
+      publicRerankReady:env.AKSARA_WORKERS_RERANK_ENABLED==="true"}
   };
 }
 function normalizedUrl(value){
@@ -79,4 +78,4 @@ function urlTrace(data,offeredTools=[],targetUrl=null){
   status:succeeded?"success":statuses.length?"failed":all.length&&target?"target_not_reported":"not_reported",
   retrievalStatuses:statuses,targetMatched:!!target&&scoped.length>0};
 }
-module.exports={safePublicUrl,webEligible,offered,executed,manifest,urlTrace};
+module.exports={safePublicUrl,offered,executed,manifest,urlTrace};

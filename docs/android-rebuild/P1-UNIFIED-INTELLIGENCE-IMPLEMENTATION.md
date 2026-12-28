@@ -1,5 +1,7 @@
 # P1 Unified Intelligence — Implementation Contract
 
+> **Historical record.** Forge and its tests still read this file, so it stays here, but it is not updated. The work was merged long ago. The parts that remain are described in [Session storage and recall](../SESSION_STORAGE_AND_EPISODIC_RECALL.md) and [Shared Brain and gateway access](../UNIFIED_BRAIN_AND_GATEWAY_AUTH.md). The source code and [Features](../FEATURES.md) decide what is true.
+
 Status: ENGINEERING IMPLEMENTATION COMPLETE · AUTOMATED VALIDATION PENDING · DEVICE ACCEPTANCE DEFERRED
 Branch: `feature/p1-unified-intelligence-2026-12-05`
 Base: `main` after P0 merge `6db1a0df2f9849951668cb6853fa83e6c0c8dbb7`.

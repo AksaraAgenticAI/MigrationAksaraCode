@@ -202,4 +202,4 @@ function reportText(report){
  lines.push(say("Scope: public HTTPS text, not JavaScript rendering or a full site audit.","Skop: teks HTTPS awam, bukan render JavaScript atau audit seluruh website."));
  return lines.join("\n");
 }
-module.exports={read,readDetailed,fetchPublic,extract,publicIp,safeTarget,parseSitemap,robotsPolicy,reportText};
+module.exports={read,fetchPublic,extract,publicIp,safeTarget,parseSitemap,robotsPolicy,reportText};

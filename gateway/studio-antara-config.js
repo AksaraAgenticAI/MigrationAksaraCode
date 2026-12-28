@@ -1,5 +1,4 @@
 /* Shared Studio contract. All model settings are allowlisted here. No credentials. */
-(function(root,factory){const value=factory();if(typeof module==='object'&&module.exports)module.exports=value;else root.StudioConfig=value;})(typeof window!=='undefined'?window:this,()=>{
 'use strict';
 const presets=Object.freeze({
  none:{name:'Ikut prompt sahaja',prompt:''},
@@ -32,5 +31,4 @@ function settings(value){
 function compose(s){return [s.prompt,presets[s.style].prompt].filter(Boolean).join(', ');}
 function lightEnhance(prompt){if(prompt.trim().length>850)return prompt.trim();return prompt.trim()+'\n\n'+ 'Komposisi yang jelas, subjek utama mudah dikenal pasti, pencahayaan yang serasi dengan suasana asal, imbangan warna yang harmoni dan butiran visual yang kemas. Kekalkan subjek, bilangan, lokasi, teks dan maksud asal arahan.';}
 function estimate(s){if(s.model==='ovh'||s.model==='horde')return 0;const tiles=s.model==='schnell'?16:Math.ceil(s.width/512)*Math.ceil(s.height/512);return Math.ceil((s.model==='klein'?tiles*26.05:tiles*4.8+s.steps*9.6)*1.15);}
-return Object.freeze({presets,ratios,qualities,models,settings,compose,lightEnhance,estimate});
-});
+module.exports=Object.freeze({presets,ratios,qualities,models,settings,compose,lightEnhance,estimate});

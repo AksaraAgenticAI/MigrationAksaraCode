@@ -61,9 +61,7 @@ Use Forge test-impact and other existing tools where applicable. Run targeted re
 
 ## CI & Physical Verification Handoff
 
-Once authorized implementation, actionable repairs and feasible local verification are complete, persist the consolidated changes, trigger required CI/Forge checks, record their current status once, update the PR and deliver a final handoff report. If only externally running checks or owner-reserved physical/live verification remain, terminate the execution session; do not wait, sleep, repeatedly poll, rerun unchanged checks or consume quota merely to observe completion. Continue independent authorized work while checks run, and repair relevant failures already observed before handoff when feasible. Resume on new failure evidence or owner instruction. Pending gates remain pending; do not claim merge readiness, waive required checks, or merge/deploy without authorization.
-
-The handoff must include PR link, actual HEAD, completed scope, persisted commits, local verification and evidence, CI/Forge status (pass/fail/pending/skipped), physical/live tests reserved for the owner, blockers and next action. Distinguish implementation complete from verification complete.
+Follow [CI & Physical Verification Handoff](../../../forge/CONSTITUTION.md#ci--physical-verification-handoff-owner-locked-2026-12-12) in the Constitution. It says when to stop waiting for CI and what the final report must hold.
 
 ## Blockers and termination
 

@@ -73,7 +73,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     emit({type:"start",version:1});
     beat();
     // Reserve platform/serialization overhead and account for request upload time; never trust a client deadline.
-    const streamBudget=Math.max(1,Math.min(process.env.AKSARA_CLOUD_MIGRATION==="preview"?44000:50000,limitMs()-1500-(Date.now()-ingressStarted)));
+    const streamBudget=Math.max(1,Math.min(50000,limitMs()-1500-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     let timeout;
     timeout=setTimeout(()=>{

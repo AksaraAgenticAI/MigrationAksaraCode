@@ -35,4 +35,4 @@ function cooldownUntil(id,now=Date.now()){return R.get(id,now).until||0;}
 function observeNaraModel(model,ok,ms,status,retryAfterSeconds){
  if(require("./aksara-adaptive-mesh").NARA_MODELS.includes(model))R.observe("nararouter:"+model,ok,ms,status,Date.now(),retryAfterSeconds);
 }
-module.exports={CAPS,observe,select,naraEligible,selectNaraModel,orderNaraModels,cooldownUntil,observeNaraModel,diagnostics:()=>R.diagnostics()};
+module.exports={observe,select,naraEligible,selectNaraModel,orderNaraModels,cooldownUntil,observeNaraModel,diagnostics:()=>R.diagnostics()};

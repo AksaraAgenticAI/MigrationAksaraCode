@@ -1,8 +1,8 @@
 "use strict";
 const {say,follow}=require("./lib/app-language");
 /*
- * Bilik Antara Live Voice token broker.
- * Real GEMINI_API_KEY never leaves Netlify; browsers only receive one-use
+ * Voice Chat token broker. The path keeps its first name because installed copies of the app call it.
+ * Real GEMINI_API_KEY never leaves Netlify; the app only receives one-use
  * ephemeral tokens with a short TTL. No audio or transcript passes this handler.
  */
 const DEFAULT_ORIGIN="https://aksara-native-gateway.netlify.app";
@@ -95,8 +95,7 @@ exports.handler=async(event)=>{
           return reply(502,{error:say("Google's temporary token is not valid.","Token sementara Google tidak sah."),reason:"TOKEN_FORMAT"});
         rate(ip,true);
         return reply(200,{
-          token:json.name,model:candidate,durationSeconds:600,
-          notice:"Setiap sambungan Google sekitar 10 minit. Bilik Antara boleh cuba memperbaharui sambungan sehingga 24 jam jika tab kekal aktif, tertakluk pada kuota dan sokongan Google."
+          token:json.name,model:candidate,durationSeconds:600
         });
       }
       lastStatus=response.status;
