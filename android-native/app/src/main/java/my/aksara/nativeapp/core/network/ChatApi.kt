@@ -47,7 +47,7 @@ sealed interface ChatEvent {
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
-        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false,
+        val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false,val partialReason:String="",
         /** Answered by a public endpoint this device asked itself: its action results return to that same conversation. */
         val direct:Boolean=false) : ChatEvent
 }
@@ -92,6 +92,7 @@ object Ndjson {
                     model = item.optString("model").take(if(item.optBoolean("adaptiveTaskRouteVerified"))140 else 100),
                     adaptiveTaskRouteVerified = item.optBoolean("adaptiveTaskRouteVerified"),
                     partial = item.optBoolean("partial"),
+                    partialReason = item.optString("partialReason").takeIf { it in setOf("gateway_deadline","provider_output_limit","session_limit","unknown") }.orEmpty(),
                     researchStatus = item.optString("researchStatus").take(65),
                     toolsUsed = toolNames,
                     evidenceLevel = EvidenceIntegrity.normalizeLevel(

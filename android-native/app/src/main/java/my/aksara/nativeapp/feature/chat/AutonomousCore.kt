@@ -722,10 +722,15 @@ internal object AutonomousArtifacts {
         require(!Files.isSymbolicLink(base.toPath()))
         return File(base,id).also{require(!Files.isSymbolicLink(it.toPath()))}
     }
+    internal fun digest(file:File):String{
+        val hash=java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use{input->val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;hash.update(buffer,0,n)}}
+        return hash.digest().joinToString(""){byte->"%02x".format(byte.toInt() and 255)}
+    }
     fun mark(context:Context,id:String,kind:AutonomousCore.Kind,file:File){
         require(file==File(folder(context,id),kind.nameOnDisk)&&file.isFile&&!Files.isSymbolicLink(file.toPath())&&file.length() in 1..MAX)
         val atomic=AtomicFile(File(file.parentFile,"ready.json"));val out=atomic.startWrite()
-        try{out.write(JSONObject().put("kind",kind.name).put("bytes",file.length()).toString().toByteArray());atomic.finishWrite(out)}
+        try{out.write(JSONObject().put("kind",kind.name).put("bytes",file.length()).put("sha256",digest(file)).toString().toByteArray());atomic.finishWrite(out)}
         catch(e:Exception){atomic.failWrite(out);throw e}
     }
     fun lookup(context:Context,id:String):Artifact?=runCatching{
@@ -734,6 +739,7 @@ internal object AutonomousArtifacts {
         val json=JSONObject(marker.readText());val kind=AutonomousCore.Kind.valueOf(json.getString("kind"))
         val file=File(dir,kind.nameOnDisk)
         require(!Files.isSymbolicLink(file.toPath())&&file.isFile&&file.length() in 1..MAX&&file.length()==json.getLong("bytes"))
+        if(json.has("sha256"))require(json.getString("sha256")==digest(file))
         Artifact(file,kind)
     }.getOrNull()
     private fun xml(s:String)=s.filter{it=='\t'||it=='\n'||it=='\r'||it.code>=32}.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
