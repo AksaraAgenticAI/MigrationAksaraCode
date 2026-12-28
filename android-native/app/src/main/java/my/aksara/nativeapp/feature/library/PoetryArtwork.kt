@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -30,7 +32,7 @@ internal enum class PoemMotif {
     SILENCE, ECHO, LABYRINTH, WAVES, LEDGER, ECLIPSE, MOUNTAIN, MARGIN, BOARD, QUESTION, FLAME, ROOTS, NAME, EYE, DOOR
 }
 
-internal data class PoemCoverDesign(val top:Long,val bottom:Long,val motif:PoemMotif)
+internal data class PoemCoverDesign(val top:Int,val bottom:Int,val motif:PoemMotif)
 
 private val poemMotifs=mapOf(1 to PoemMotif.HEARTS,2 to PoemMotif.SUNRISE,3 to PoemMotif.QUILL,4 to PoemMotif.MOON,5 to PoemMotif.PRISM,
     6 to PoemMotif.INFINITY,7 to PoemMotif.FORK,8 to PoemMotif.ARCH,9 to PoemMotif.KINTSUGI,10 to PoemMotif.HOURGLASS,11 to PoemMotif.MIRROR,
@@ -38,18 +40,34 @@ private val poemMotifs=mapOf(1 to PoemMotif.HEARTS,2 to PoemMotif.SUNRISE,3 to P
     18 to PoemMotif.ECHO,19 to PoemMotif.LABYRINTH,20 to PoemMotif.HEARTS,21 to PoemMotif.WAVES,22 to PoemMotif.LEDGER,23 to PoemMotif.ECLIPSE,
     24 to PoemMotif.MOUNTAIN,25 to PoemMotif.MARGIN,26 to PoemMotif.BOARD,27 to PoemMotif.QUESTION,28 to PoemMotif.FLAME,29 to PoemMotif.ROOTS,
     30 to PoemMotif.NAME,31 to PoemMotif.EYE,32 to PoemMotif.DOOR,33 to PoemMotif.FORK)
-// Evening colours, muted enough for the light ink printed on them.
-private val poemSkies=listOf(0xFF2B4A52L to 0xFF13252CL,0xFF6A3A40L to 0xFF2B181EL,0xFF474A66L to 0xFF1E2033L,0xFF5C4A3EL to 0xFF271E19L,
-    0xFF35503FL to 0xFF16241CL,0xFF5B3F5CL to 0xFF261A2AL,0xFF3F4650L to 0xFF1A1E24L,0xFF74503CL to 0xFF301F18L)
+// One colour per poem and none twice: earth, leaf, clay, wine and stone, muted enough for the light ink printed on them.
+// Neighbours on the shelf are far apart. The collection has the first ones; the rest are for poems written on this phone.
+internal val poemColours=listOf(
+    0xFF4B4743L,0xFF4D5D1DL,0xFF795B58L,0xFF83400AL,0xFF590A0FL,0xFF473723L,0xFF2B4303L,0xFF4C594EL,0xFF795F1BL,0xFF803F3CL,0xFF5F280AL,0xFF382C15L,
+    0xFF005725L,0xFF665405L,0xFF616460L,0xFF984744L,0xFF52302EL,0xFF093809L,0xFF534627L,0xFF536A57L,0xFF8D5403L,0xFF764834L,0xFF4B1D1CL,0xFF433B04L,
+    0xFF344F39L,0xFF626A09L,0xFF83583DL,0xFF782A29L,0xFF633E1EL,0xFF322C2CL,0xFF084809L,0xFF474C1CL,0xFF516C44L,0xFF6A4D4AL,0xFF681B1CL,0xFF954C28L,
+    0xFF2A3214L,0xFF2B6339L,0xFF5E5534L,0xFF5B4038L,0xFF762F06L,0xFF472301L,0xFF1B4526L,0xFF2B7440L,0xFF706242L,0xFF734C0DL,0xFF683835L,0xFF333E32L)
+private const val COLLECTION=33
 
 /** A poem always keeps the same cover; a poem added later gets one of the drawn images by its position. */
 internal fun poemCover(id:Int):PoemCoverDesign {
-    val (top,bottom)=poemSkies[Math.floorMod(id*5+id/8,poemSkies.size)]
-    return PoemCoverDesign(top,bottom,poemMotifs[id]?:PoemMotif.entries[Math.floorMod(id,PoemMotif.entries.size)])
+    val colour=Color(if(id>=OWN)poemColours[COLLECTION+(id-OWN)%(poemColours.size-COLLECTION)] else poemColours[Math.floorMod(id-1,COLLECTION)])
+    return PoemCoverDesign(lerp(colour,poemInk,.06f).toArgb(),lerp(colour,Color.Black,.52f).toArgb(),poemMotifs[id]?:PoemMotif.entries[Math.floorMod(id,PoemMotif.entries.size)])
 }
 
-/** The cover of a poem written on this phone. It follows from the poem's identity, so it stays the same after a restore. */
-internal fun ownPoemCover(id:String):Int=1_000+(id.hashCode() and 0xFFFFF)
+private const val OWN=1_000
+/** The covers of the poems written on this phone, oldest first. Each follows from the poem's identity, so it stays the same
+ * after a restore, and takes the next free colour where an older poem already has its own. */
+internal fun ownPoemCovers(ids:List<String>):Map<String,Int> {
+    val colours=poemColours.size-COLLECTION
+    val used=mutableSetOf<Int>()
+    return ids.distinct().associateWith{id->
+        var number=id.hashCode() and 0xFFFFF
+        if(used.size==colours)used.clear()
+        while(!used.add(number%colours))number++
+        OWN+number
+    }
+}
 
 /** The titles are stored in capitals. Only the narrow cover sets them in title case; the poem's own page keeps the original. */
 internal fun poemCoverTitle(title:String):String=title.lowercase().split(' ').mapIndexed{index,word->
@@ -140,7 +158,7 @@ internal fun DrawScope.drawPoemMotif(motif:PoemMotif,ink:Color,c:Offset,r:Float,
         val w=size.width;val h=size.height
         if(w<=1f||h<=1f)return@Canvas
         val horizon=h*.56f
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF131C30),Color(0xFF33425F),Color(0xFF7E7C92)),0f,horizon),size=Size(w,horizon))
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF101613),Color(0xFF2C3A31),Color(0xFF7E8570)),0f,horizon),size=Size(w,horizon))
         for(i in 0 until 70){val x=(i*7919%997)/997f*w;val y=(i*104729%991)/991f*horizon*.72f;drawCircle(Color.White.copy(alpha=.16f+(i*37%50)/100f),h*(.0022f+(i%4)*.0009f),Offset(x,y))}
         val moon=Offset(w*.7f,h*.24f);val m=h*.105f
         drawCircle(Brush.radialGradient(listOf(Color(0xFFF6F1E6).copy(alpha=.42f),Color.Transparent),moon,m*5f),m*5f,moon)
@@ -148,9 +166,9 @@ internal fun DrawScope.drawPoemMotif(motif:PoemMotif,ink:Color,c:Offset,r:Float,
         for((x,y,s) in listOf(Triple(-.32f,-.2f,.2f),Triple(.22f,.28f,.26f),Triple(.36f,-.3f,.12f)))drawCircle(Color(0xFFD9D3C8).copy(alpha=.6f),m*s,moon+Offset(m*x,m*y))
         // Far headlands, then the sea.
         fun land(points:List<Pair<Float,Float>>,color:Color)=drawPath(Path().apply{moveTo(points.first().first*w,horizon);points.forEach{lineTo(it.first*w,horizon-it.second*h)};lineTo(points.last().first*w,horizon);close()},color)
-        land(listOf(0f to .1f,.08f to .135f,.17f to .09f,.27f to .11f,.4f to .035f,.52f to 0f),Color(0xFF39445F))
-        land(listOf(.78f to 0f,.86f to .045f,.93f to .04f,1f to .08f),Color(0xFF424B66))
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF55607C),Color(0xFF1D2A40),Color(0xFF0C1422)),horizon,h),Offset(0f,horizon),Size(w,h-horizon))
+        land(listOf(0f to .1f,.08f to .135f,.17f to .09f,.27f to .11f,.4f to .035f,.52f to 0f),Color(0xFF33423A))
+        land(listOf(.78f to 0f,.86f to .045f,.93f to .04f,1f to .08f),Color(0xFF3D4D43))
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF4E5C4F),Color(0xFF1C2822),Color(0xFF0B110E)),horizon,h),Offset(0f,horizon),Size(w,h-horizon))
         for(i in 0 until 26){
             val t=i/25f;val y=horizon+(h-horizon)*t*t*.96f+h*.008f
             val half=w*(.03f+.13f*t)*(.55f+(i*53%60)/100f);val shift=w*.022f*sin(i*2.1f)
@@ -165,7 +183,7 @@ internal fun DrawScope.drawPoemMotif(motif:PoemMotif,ink:Color,c:Offset,r:Float,
         drawOval(Color.Black.copy(alpha=.3f),p(-1.15f,.42f),Size(u*2.3f,u*.26f))
         fill(Color(0xFFCFC9C4),listOf(p(-.5f,.08f),p(0f,-1f),p(0f,.2f)));fill(Color(0xFFF4EFE6),listOf(p(0f,-1f),p(.5f,.08f),p(0f,.2f)))
         fill(Color(0xFFF4EFE6),listOf(p(-1.25f,-.12f),p(0f,.12f),p(.72f,.5f),p(-.72f,.5f)));fill(Color(0xFFDDD7CF),listOf(p(1.25f,-.12f),p(0f,.12f),p(.72f,.5f)))
-        for(i in 0..2)drawLine(Color(0xFF5B6378).copy(alpha=.55f),p(-.78f+i*.05f,.12f+i*.11f),p(-.12f+i*.12f,.2f+i*.1f),u*.028f,StrokeCap.Round)
+        for(i in 0..2)drawLine(Color(0xFF6B6459).copy(alpha=.55f),p(-.78f+i*.05f,.12f+i*.11f),p(-.12f+i*.12f,.2f+i*.1f),u*.028f,StrokeCap.Round)
         drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha=.12f),.4f to Color.Transparent,.66f to Color.Transparent,1f to Color.Black.copy(alpha=.6f)))
     }
 }
@@ -177,7 +195,7 @@ internal fun DrawScope.drawPoemMotif(motif:PoemMotif,ink:Color,c:Offset,r:Float,
         if(w<=1f||h<=1f)return@Canvas
         // The picture keeps its proportions at the top; a long quotation only lengthens the dark ground below it.
         val s=min(h,w*.72f);val sun=Offset(w*.72f,s*.34f)
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF26364C),Color(0xFF6B6680),Color(0xFFC09A93)),0f,s*.56f))
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF3A2C25),Color(0xFF8A5F4A),Color(0xFFD9A477)),0f,s*.56f))
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFBE7DA).copy(alpha=.75f),Color.Transparent),sun,s*.62f),s*.62f,sun)
         drawCircle(Color(0xFFFDF0E6),s*.062f,sun)
         fun ridge(base:Float,height:Float,phase:Float,color:Color)=drawPath(Path().apply{
@@ -185,10 +203,10 @@ internal fun DrawScope.drawPoemMotif(motif:PoemMotif,ink:Color,c:Offset,r:Float,
             for(i in 0..48){val x=i/48f;val y=base-height*(.55f+.3f*sin(x*5.1f+phase)+.12f*sin(x*13.7f+phase*2.3f)+.05f*sin(x*31f+phase));lineTo(x*w,s*y)}
             lineTo(w,h);close()
         },color)
-        ridge(.56f,.2f,.4f,Color(0xFF8D7F8E));ridge(.62f,.18f,2.2f,Color(0xFF63647A));ridge(.7f,.17f,4.1f,Color(0xFF3E475C));ridge(.8f,.16f,5.6f,Color(0xFF232C3C))
+        ridge(.56f,.2f,.4f,Color(0xFF9A7560));ridge(.62f,.18f,2.2f,Color(0xFF6F5141));ridge(.7f,.17f,4.1f,Color(0xFF49352A));ridge(.8f,.16f,5.6f,Color(0xFF2A1E18))
         for(i in 0..4){val b=Offset(w*(.4f+i*.045f),s*(.2f+(i%3)*.026f));val q=s*.012f
-            drawPath(Path().apply{moveTo(b.x-q*1.6f,b.y-q);quadraticTo(b.x-q*.6f,b.y-q*1.2f,b.x,b.y);quadraticTo(b.x+q*.6f,b.y-q*1.2f,b.x+q*1.6f,b.y-q)},Color(0xFF1B2433),style=Stroke(s*.0045f,cap=StrokeCap.Round))}
+            drawPath(Path().apply{moveTo(b.x-q*1.6f,b.y-q);quadraticTo(b.x-q*.6f,b.y-q*1.2f,b.x,b.y);quadraticTo(b.x+q*.6f,b.y-q*1.2f,b.x+q*1.6f,b.y-q)},Color(0xFF2A1E18),style=Stroke(s*.0045f,cap=StrokeCap.Round))}
         drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.16f),Color.Transparent),0f,s*.3f))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color(0xFF10161F).copy(alpha=.86f)),s*.3f,s*.86f))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color(0xFF17110D).copy(alpha=.86f)),s*.3f,s*.86f))
     }
 }

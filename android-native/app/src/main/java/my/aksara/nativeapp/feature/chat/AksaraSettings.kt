@@ -40,7 +40,7 @@ internal fun AksaraSettings(
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
     val ilmu=remember{IlmuCheck()}
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank())expanded=""};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank())expanded="Chat & Lampiran"};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
@@ -82,9 +82,6 @@ internal fun AksaraSettings(
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
-                            AksaraSettingsRow("Dreaming Memory","dreaming-memory",{notice="";memoryPage=MemoryPages.HOME;expanded="Dreaming Memory"})
-                        }
-                        AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"customize",{expanded="customize";customizePage=""})
                             AksaraSettingsRow("Audio","headphones",{notice="";expanded="Voice & Audio"})
                             AksaraSettingsRow("Chat","chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
@@ -112,6 +109,7 @@ internal fun AksaraSettings(
                                     val draftDeleteFailed=uiLabel("Could not delete draft.","Gagal memadam draf.")
                                     val canEdit=state.loaded&&!state.busy
                                     AksaraSettingsCluster {
+                                        AksaraSettingsRow("Dreaming Memory","dreaming-memory",{notice="";memoryPage=MemoryPages.HOME;expanded="Dreaming Memory"})
                                         AksaraSettingsLine(uiLabel("Session","Sesi"),"history",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onSessions),canEdit)
                                     }
                                     AksaraGroupLabel(uiLabel("Files","Fail"))
