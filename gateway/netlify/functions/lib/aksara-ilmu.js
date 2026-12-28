@@ -17,12 +17,13 @@ const MODELS=Object.freeze({
  [PLAN]:Object.freeze({input:0,cached:0,output:0,reasoning:true,forcedTools:true,json:true,plan:true})
 });
 /** The ILMU models for one kind of work, best first. The next one is asked only when the allowance of the one before is used up.
- * Autonomous and Deep Reasoning belong to the reasoning model. Quick Thinking and the inner steps that need forced tools or JSON,
- * which that model does not document, use the plan first. A picture stays with the models it was tried on. The steps of a project keep
+ * The owner's questions belong to the reasoning model in every Thinking Mode: on 2026-12-28 the plan's model got sums, logic and
+ * remembered facts wrong and said that it had done what it had not. The inner steps that need forced tools or JSON, which the
+ * reasoning model does not document, use the plan first. A picture stays with the models it was tried on. The steps of a project keep
  * the fast model first: such a step counts only when it is complete, and within Netlify's 30 seconds a four-page report was ready after
  * 8 on it and never on the reasoning model (2026-12-27); the plan's model has not been timed. */
-const modelsFor=({structured=false,project=false,picture=false,effort=""}={})=>project?[FAST,PLAN]:picture?[structured?FAST:REASONING,PLAN]:
- structured?[PLAN,FAST]:effort==="low"?[PLAN,REASONING]:[REASONING,PLAN];
+const modelsFor=({structured=false,project=false,picture=false}={})=>project?[FAST,PLAN]:picture?[structured?FAST:REASONING,PLAN]:
+ structured?[PLAN,FAST]:[REASONING,PLAN];
 const modelFor=kind=>modelsFor(kind)[0];
 /** The models a project may go on with. It keeps its own; once the credit is empty the plan takes over, if the app can record that. */
 const continuing=route=>[...new Set([route.model,...(route.provider===ID&&route.planTakeover===true?[PLAN]:[])])];

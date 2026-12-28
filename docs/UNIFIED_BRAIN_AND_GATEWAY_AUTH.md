@@ -96,8 +96,7 @@ any other setup.
 
   | Work | First | When that pool is empty |
   |---|---|---|
-  | Autonomous, Deep Reasoning | `ilmu-glm-5.3-flash` (credit) | plan |
-  | Quick Thinking | plan | `ilmu-glm-5.3-flash` |
+  | Quick Thinking, Autonomous, Deep Reasoning | `ilmu-glm-5.3-flash` (credit) | plan |
   | Inner steps with JSON or forced tools, connector tasks | plan | `ilmu-mini-v3.3` (credit) |
   | Pictures | as without the plan | plan |
   | Project steps | `ilmu-mini-v3.3` | plan |
@@ -105,9 +104,11 @@ any other setup.
   A pool is empty when one of Aksara's limits is reached (credit only) or ILMU answers `402`, `billing.no_allocation` or `billing.token_quota_exhausted`; for the
   plan also `403` or `404` with a code that names the model, an account without it. The code is read from the header or the body. Only then is the other pool asked, once, before any answer exists. A rate limit, an outage or a
   rejected key never leads to the other model: ILMU as a whole rests, and Free Fallback answers. The plan is tried again after an hour, the credit after 15 minutes.
-  The plan's model thinks only from effort `medium` up, so Quick Thinking and inner steps get its direct answer.
+  The plan's model thinks only from effort `medium` up, so inner steps get its direct answer and a question in Quick Thinking is sent to it with `medium`.
   Free Fallback comes after both, for every kind of work (owner, 2026-12-27). A project that moved to the plan does not go back; an app from before this change cannot record the move, so its running project goes on with Free Fallback.
-  Speed and quality of the plan's model have not been measured against the paid ones yet.
+  Measured through the deployed gateway on 2026-12-28, few samples: without thinking the plan's model answered in 0.6 to 1.7 seconds, but got 2 of 3 sums and 2 of 2 logic
+  questions wrong, missed a remembered allergy, and sent none of 6 app actions, twice claiming that it had. `ilmu-glm-5.3-flash` at `medium` took 3 to 12 seconds, was right on each of these questions
+  (asked once each) and sent the picture action. The plan's model with `medium`, and its inner steps, have not been measured.
 - The app asks the gateway first while ILMU can answer. While it rests, or when the gateway has no key, the app chooses between
   the gateway and the public endpoints by measurement, exactly as it does without ILMU.
 - `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. ILMU is first in the route order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back.

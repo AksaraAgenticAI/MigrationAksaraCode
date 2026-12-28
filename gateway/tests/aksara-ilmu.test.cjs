@@ -728,41 +728,41 @@ const planned=(model,left,content)=>new Response(JSON.stringify({model,usage,cho
 const ask=(options={})=>Credentials.run({body:body(),headers:{}},async()=>{
  ask.out=await Router.complete({system:"s",history:[],question:"q",maxTokens:1000,only:["ilmu"],attachIdentity:false,...options});return {body:"{}"};
 }).then(()=>ask.out);
-test("the plan answers Quick Thinking and inner JSON steps for nothing, and the reasoning model keeps the deeper modes",async()=>{
+test("the reasoning model answers every Thinking Mode, and the plan answers inner JSON steps for nothing",async()=>{
  const sent=[];
  await using({plan:true,fetch:async(url,options)=>{const request=JSON.parse(options.body);sent.push([request,options.headers]);return planned(request.model,4900000,request.response_format?"{}":"");}},async store=>{
   for(const reasoningLevel of ["low","medium","high"])await ask({reasoningLevel});
   await ask({reasoningLevel:"high",format:"json"});await ask({reasoningLevel:"high",taskInference:true});
-  assert.deepEqual(sent.map(([b])=>[b.model,b.reasoning_effort]),[[Ilmu.PLAN,"low"],[Ilmu.REASONING,"medium"],[Ilmu.REASONING,"high"],[Ilmu.PLAN,"low"],[Ilmu.FAST,undefined]]);
+  assert.deepEqual(sent.map(([b])=>[b.model,b.reasoning_effort]),[[Ilmu.REASONING,"low"],[Ilmu.REASONING,"medium"],[Ilmu.REASONING,"high"],[Ilmu.PLAN,"low"],[Ilmu.FAST,undefined]]);
   assert.deepEqual(sent[3][0].response_format,{type:"json_object"});assert.ok(sent.every(([,headers])=>headers["X-ILMU-No-Capture"]==="true"));
-  const row=only(store),paid=2*Ilmu.cost(Ilmu.REASONING,usage)+Ilmu.cost(Ilmu.FAST,usage);
-  assert.equal(row.spent,paid+80000,"only the paid answers cost money");assert.equal(row.plan.left,4900000);assert.deepEqual(row.held,{});
+  const row=only(store),paid=3*Ilmu.cost(Ilmu.REASONING,usage)+Ilmu.cost(Ilmu.FAST,usage);
+  assert.equal(row.spent,paid+120000,"only the paid answers cost money");assert.equal(row.plan.left,4900000);assert.deepEqual(row.held,{});
  });
 });
 test("whichever pool is empty, the other one answers the same question once, and Free Fallback comes after both",async()=>{
  const empty={paid:()=>refused(402,"billing.no_allocation"),plan:()=>refused(429,"billing.token_quota_exhausted")};
- for(const [effort,first,second,gone] of [["low",Ilmu.PLAN,Ilmu.REASONING,"plan"],["high",Ilmu.REASONING,Ilmu.PLAN,"paid"]]){
+ for(const [how,first,second,gone] of [[{format:"json"},Ilmu.PLAN,Ilmu.FAST,"plan"],[{effort:"low"},Ilmu.REASONING,Ilmu.PLAN,"paid"],[{effort:"high"},Ilmu.REASONING,Ilmu.PLAN,"paid"]]){
   const asked=[];let both=false;
   await using({plan:true,fetch:async(url,options)=>{
-   if(url!==API){asked.push("free");return reply(JSON.parse(options.body).model,"Percuma");}
+   if(url!==API){asked.push("free");return reply(JSON.parse(options.body).model,"{}");}
    const {model}=JSON.parse(options.body);asked.push(model);
-   return both||model===first?empty[model===Ilmu.PLAN?"plan":"paid"]():planned(model,100);
+   return both||model===first?empty[model===Ilmu.PLAN?"plan":"paid"]():planned(model,100,"{}");
   }},async store=>{
-   const out=await post(body({},{effort}));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
+   const out=await post(body({},how));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
    assert.ok(only(store).closed[gone]>Date.now());assert.equal(only(store).rest,undefined,"ILMU itself does not rest");
-   asked.length=0;assert.equal((await post(body({},{effort}))).model,second);assert.deepEqual(asked,[second],"the empty pool is not asked again");
-   both=true;asked.length=0;assert.equal((await post(body({},{effort}))).provider,"groq");assert.deepEqual(asked,[second,"free"]);
-   asked.length=0;assert.equal((await post(body({},{effort}))).provider,"groq");assert.deepEqual(asked,["free"]);
+   asked.length=0;assert.equal((await post(body({},how))).model,second);assert.deepEqual(asked,[second],"the empty pool is not asked again");
+   both=true;asked.length=0;assert.equal((await post(body({},how))).provider,"groq");assert.deepEqual(asked,[second,"free"]);
+   asked.length=0;assert.equal((await post(body({},how))).provider,"groq");assert.deepEqual(asked,["free"]);
    assert.deepEqual(only(store).held,{});
   });
  }
 });
 test("an empty pool that ILMU names only in the body leads to the other pool through the real handler, both ways",async()=>{
- for(const [effort,first,second] of [["low",Ilmu.PLAN,Ilmu.REASONING],["high",Ilmu.REASONING,Ilmu.PLAN]]){
+ for(const [how,first,second] of [[{format:"json"},Ilmu.PLAN,Ilmu.FAST],[{effort:"low"},Ilmu.REASONING,Ilmu.PLAN]]){
   const asked=[];
   await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);
-   return url===API&&model===first?Response.json({error:{code:"billing.token_quota_exhausted"}},{status:429}):planned(model,100);}},async()=>{
-   const out=await post(body({},{effort}));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
+   return url===API&&model===first?Response.json({error:{code:"billing.token_quota_exhausted"}},{status:429}):planned(model,100,"{}");}},async()=>{
+   const out=await post(body({},how));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
   });
  }
 });
@@ -848,11 +848,18 @@ test("a rate limit, an outage or a rejected key of one ILMU model does not lead 
   });
  }
 });
-test("an account without the plan goes on with the paid model and shows no plan",async()=>{
- const asked=[];
- await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);return model===Ilmu.PLAN?refused(403,"model_not_allowed"):reply(model);}},async()=>{
-  assert.equal((await post(body())).model,Ilmu.REASONING);assert.equal((await post(body())).model,Ilmu.REASONING);
-  assert.deepEqual(asked,[Ilmu.PLAN,Ilmu.REASONING,Ilmu.REASONING]);assert.equal((await Ilmu.usage()).plan,undefined);
+test("an account without the plan goes on with the paid models and shows no plan",async()=>{
+ const asked=[],inner=()=>post(body({},{format:"json"}));
+ await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);return model===Ilmu.PLAN?refused(403,"model_not_allowed"):reply(model,"{}");}},async()=>{
+  assert.equal((await inner()).model,Ilmu.FAST);assert.equal((await inner()).model,Ilmu.FAST);assert.equal((await post(body())).model,Ilmu.REASONING);
+  assert.deepEqual(asked,[Ilmu.PLAN,Ilmu.FAST,Ilmu.FAST,Ilmu.REASONING]);assert.equal((await Ilmu.usage()).plan,undefined);
+ });
+});
+test("the plan's model thinks when it stands in for the reasoning model, also in Quick Thinking",async()=>{
+ const sent=[];
+ await using({plan:true,fetch:async(url,options)=>{const b=JSON.parse(options.body);sent.push([b.model,b.reasoning_effort]);return b.model===Ilmu.PLAN?planned(b.model,100):refused(402,"billing.no_allocation");}},async()=>{
+  for(const effort of ["low","medium","high"])assert.equal((await post(body({},{effort}))).model,Ilmu.PLAN);
+  assert.deepEqual(sent,[[Ilmu.REASONING,"low"],[Ilmu.PLAN,"medium"],[Ilmu.PLAN,"medium"],[Ilmu.PLAN,"high"]]);
  });
 });
 test("a connector task is bound to the pool that has room, and does not change its model",async()=>{

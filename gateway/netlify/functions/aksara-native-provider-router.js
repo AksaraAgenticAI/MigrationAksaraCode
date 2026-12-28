@@ -243,7 +243,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
-   const ownKind={structured:format==="json"||!!functionTask,project:taskInference,picture:!!inline||images.length>0,effort:reasoningLevel};
+   const ownKind={structured:format==="json"||!!functionTask,project:taskInference,picture:!!inline||images.length>0};
    let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(ownKind):provider.model));
    if(provider.id===Ilmu.ID&&!Object.hasOwn(Ilmu.MODELS,model))continue;
    let taskCatalogModel=null;
@@ -324,7 +324,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      // A task that is bound to one model, or a second round of the same question, stays with it.
      const models=pinnedMcp||holds.some(hold=>hold.admitted)?[body.model]:taskRoute?Ilmu.continuing(taskRoute):Ilmu.modelsFor(ownKind);
      // An inner step or a part of a project has to be quick and complete: the plan's model answers it without thinking first, as the fast model does.
-     return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
+     // Everything else it thinks about, also in Quick Thinking: it does so only from "medium" up, and it is unreliable when it does not.
+     return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
       send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
     }
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
@@ -649,7 +650,7 @@ async function unifiedIntentRoute(id,ai,signal,effort,streaming,{cachedOnly=fals
   const allowedModels=catalog.models.filter(freeToolModel).map(row=>row.id);
   return allowedModels.length?{model:provider.model,allowedModels}:null;
  }
- const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor({effort}):provider.model;
+ const model=id==="nararouter"?Registry.selectNaraModel(effort,streaming,false,false):id===Ilmu.ID?Ilmu.modelFor():provider.model;
  if(!model)return null;
  return await eligibleMcpModel(provider,model,signal)?{model}:null;
 }
