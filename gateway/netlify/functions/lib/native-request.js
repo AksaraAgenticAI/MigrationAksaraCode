@@ -150,7 +150,7 @@ function validate(p){
    throw fail(403,"Project model is not admitted.");
   // A project keeps its model. Only the paid one can run out between two steps; a step it never answered goes on elsewhere,
   // and the app records the model that takes over.
-  providers=taskRoute.provider===Ilmu.ID?providers:[taskRoute.provider];
+  providers=taskRoute.provider===Ilmu.ID&&p.textSuffix!==true?providers:[taskRoute.provider];
  }
  const semanticWeb=equalPool&&p.nativeIntentRouting===true&&!p.nativeIntentResolved&&!p.nativeSynthesis;
  let observations=null;

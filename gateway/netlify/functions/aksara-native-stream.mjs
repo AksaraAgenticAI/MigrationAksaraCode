@@ -77,7 +77,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     let timeout;
     timeout=setTimeout(()=>{
-      emit({type:"error",status:504,code:"STREAM_INTERRUPTED",error:"The provider did not finish within the gateway streaming time limit. Your message is kept; tap Retry.",retryAfterSeconds:3});
+      emit({type:"error",status:504,code:"STREAM_INTERRUPTED",interruption:"timeout",error:"The provider did not finish within the gateway streaming time limit. Your message is kept; tap Retry.",retryAfterSeconds:3});
       stop();
     },streamBudget);
     let response,bookkeeping=null;

@@ -9,6 +9,19 @@ import java.io.File
 
 /** Runtime capability metadata, not an authority to execute arbitrary commands. */
 internal object AutonomousRuntimeCatalog {
+    /** Collected within one service job. No prompts, file contents, raw errors or account IDs. */
+    internal class Steps: kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+        companion object Key:kotlin.coroutines.CoroutineContext.Key<Steps>
+        private val rows=linkedMapOf<String,String>()
+        @Synchronized fun record(phase:String,answer:my.aksara.nativeapp.core.network.ChatEvent.Done?,status:String,elapsed:Long){
+            if(rows.size>=48)return
+            val route=if(answer!=null&&answer.adaptiveTaskRouteVerified&&
+                my.aksara.nativeapp.core.network.PersonalProviderCatalog.validModel(answer.model)&&
+                !my.aksara.nativeapp.core.network.NativeSensitiveInput.detected(answer.model))answer.provider+" / "+answer.model else "unverified"
+            rows["Task "+(rows.size+1)+" "+phase]="$route · $status · $elapsed ms"
+        }
+        @Synchronized fun snapshot()=rows.toMap()
+    }
     data class Skill(val id:String,val label:String,val paths:List<String>)
     val skills=listOf(
         Skill("python","Python scientific / automation",listOf("usr/bin/python3","usr/local/bin/python3")),
@@ -43,18 +56,20 @@ internal object AutonomousRuntimeCatalog {
     // Parent task cancellation and the actual provider transport remain authoritative.
     fun inferenceWait(api:ChatApi,legacyMs:Long):Long =
         if(api.usesPersonalInference())my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else legacyMs
-    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap"):my.aksara.nativeapp.core.network.ChatEvent.Done{
+    suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap",phase:String="inference"):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
+        val steps=currentCoroutineContext()[Steps]
         val metric=if(api.usesPersonalInference()&&!publicEvidence)"autonomous.provider.personal" else "autonomous.provider.gateway"
         try{
             val result=DeepResearchEngine.query(api,question,synthesis,publicEvidence,mode)
+            steps?.record(phase,result,if(result.partial)result.partialReason.ifBlank{"partial"} else "returned",android.os.SystemClock.elapsedRealtime()-started)
             require(result.reply.isNotBlank()){appText("The gateway returned no content.","Gateway tidak mengembalikan kandungan.")}
-            NativeRuntimeBus.publish(metric,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
-            if(result.provider in ProviderConnectionStatus.served)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,"ok",android.os.SystemClock.elapsedRealtime()-started,true)
+            NativeRuntimeBus.publish(metric,if(result.partial)"partial" else "ok",android.os.SystemClock.elapsedRealtime()-started,true)
+            if(result.provider in ProviderConnectionStatus.served)NativeRuntimeBus.publish("autonomous.provider.route."+result.provider,if(result.partial)"partial" else "ok",android.os.SystemClock.elapsedRealtime()-started,true)
             return result
-        }catch(e:TimeoutCancellationException){NativeRuntimeBus.publish(metric,"timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
+        }catch(e:TimeoutCancellationException){steps?.record(phase,null,"timeout",android.os.SystemClock.elapsedRealtime()-started);NativeRuntimeBus.publish(metric,"timeout",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
         catch(e:CancellationException){throw e}
-        catch(e:Exception){NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
+        catch(e:Exception){steps?.record(phase,null,if(e is my.aksara.nativeapp.core.network.ApiFailure&&e.interruption=="timeout")"timeout" else "unavailable",android.os.SystemClock.elapsedRealtime()-started);NativeRuntimeBus.publish(metric,"unavailable",android.os.SystemClock.elapsedRealtime()-started,true);throw e}
     }
     /** Read-only preflight: require only dependencies actually used by the task. */
     fun setupWarning(task:AutonomousCore.Task,linux:Boolean,opencode:Boolean,ffmpeg:Boolean):String? {

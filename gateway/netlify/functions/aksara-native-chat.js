@@ -566,7 +566,7 @@ async function handler(event){
   if(!r.equalPool&&r.imageFallback&&answer.provider!=="gemini")output.reply+=say("\n\n*With your permission, the picture and this question were sent to ","\n\n*Fallback imej dengan izin: imej dan soalan semasa dihantar kepada ")+answer.provider+say(". History, memory notes and documents were not sent.*",". Sejarah, nota memori dan dokumen tidak dihantar.*");
   // Evidence and notices must also fit the same archive envelope.
   if(output.reply.length>r.replyLimit){
-   Object.assign(output,finalizeReply(output.reply,r.replyLimit,true,r.format));
+   Object.assign(output,finalizeReply(output.reply,r.replyLimit,true,r.format),{partialReason:"session_limit"});
   }
   // The reply has passed route, tool and source guards above. Optional diagnostics are independent.
   return response(200,finalizeNativeDiagnostics(output,{

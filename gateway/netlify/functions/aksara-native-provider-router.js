@@ -384,12 +384,12 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     // and no action was proposed, so nothing is repeated.
     if(firstTextDeadline)textTimer=setTimeout(()=>{if(!emitted&&!acting&&!responseEnded){textless=true;control.extend(1);}},Math.max(1,firstTextDeadline-Date.now()));
    }
-   let data,modelReported=false,localOutputLimit=false,verifiedStreaming=false;
+   let data,modelReported=false,localOutputLimit=false,localLimitReason=null,verifiedStreaming=false;
    const acceptsUnifiedModel=value=>!unifiedIntent||(
     provider.id===Ilmu.ID?value===body.model:Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
-    let full="",finish="",model=body.model,usage=null,sent=0,localLimitReason=null;
+    let full="",finish="",model=body.model,usage=null,sent=0;
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     const marked=await readSSE(res.body,chunk=>{
      if(typeof chunk.model==="string"&&chunk.model.trim()){
@@ -416,7 +416,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
       // Guard classifier prefixes, but do not hold 160 characters of an ordinary answer.
       if((!unified||modelReported||boundUnifiedModel)&&!blockedClassifierPrefix(full)&&full.length>sent){
        emitted=true;onDelta(full.slice(sent));sent=full.length;
-       if(format!=="json"&&timeIsUp(deadline)){localOutputLimit=true;localLimitReason="gateway_deadline";}
+       if(!finish&&!localOutputLimit&&format!=="json"&&timeIsUp(deadline)){localOutputLimit=true;localLimitReason="gateway_deadline";}
       }
      }
      // Accept optional trailing usage within a single short terminal window.
@@ -437,7 +437,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     validateChatReply(full,model);
     verifiedStreaming=!!finish&&modelReported&&!localOutputLimit;
     if(full.length>sent){emitted=true;onDelta(full.slice(sent));}
-    data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}],localLimitReason};
+    data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
     if(!acceptedStream)control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
     data=await readBoundedJson(res);responseEnded=true;if(holds.length)holds.at(-1).usage=data?.usage;
@@ -527,7 +527,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="workers_ai")routingState.recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
    }
-   return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,...(bounded.partial?{partialReason:data.localLimitReason|| (text.trim().length>replyLimit?"session_limit":"provider_output_limit")}:{}),task,attempts,elapsedMs:Date.now()-attemptStarted,
+   return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,...(bounded.partial?{partialReason:localLimitReason|| (text.trim().length>replyLimit?"session_limit":"provider_output_limit")}:{}),task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||provider.id===Ilmu.ID&&!!body.reasoning_effort||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(failure){
    const err=textless?Object.assign(new Error("No text in time"),{status:504,reason:"no_text_in_time"}):failure;
