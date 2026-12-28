@@ -57,7 +57,7 @@ import my.aksara.nativeapp.feature.library.NovelContent
             AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,open=true) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=10.dp)) {
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId)?:"AI Models",onBack={back()},
-                        onRefresh=if(expandedProviderId==AdaptiveMenuRoutes.ILMU)ilmu::again else null)
+                        onRefresh=adaptiveRefresh(expandedProviderId,state,ilmu,onRefresh))
                     Spacer(Modifier.height(10.dp))
                     Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
                         AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,onExpandedChange={expandedProviderId=it},overviewScrollable=true,ilmu=ilmu,onMode=onMode)

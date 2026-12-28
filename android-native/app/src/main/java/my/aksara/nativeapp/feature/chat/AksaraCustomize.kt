@@ -73,7 +73,7 @@ private val liveWallpaperOptions=listOf(
 )
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
-    "language"->uiLabel("App Language","Bahasa Aplikasi")
+    "language"->uiLabel("Language","Bahasa")
     "colors"->uiLabel("Colors","Warna")
     "wallpaper"->uiLabel("Wallpaper","Gambar Latar")
     "character"->uiLabel("Character","Watak")
@@ -167,11 +167,11 @@ private val liveWallpaperOptions=listOf(
         "character"->SaraPage()
         else->{
             AksaraSettingsCluster {
-                AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")})
-                AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")})
-                AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
-                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")})
                 AksaraSettingsRow(AksaraCustomizeTitle("character"),"person-outline",{onPage("character")})
+                AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")})
+                AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")})
+                AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
+                AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")})
             }
             AksaraGroupLabel(uiLabel("Visual Effects","Kesan Visual"))
             AksaraSettingsCluster {

@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.update
@@ -102,33 +101,36 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         return finished(autonomous.run(turn, api, eligible = true, attachment = input, task = AutonomousCore.media(request)))
     }
 
-    private suspend fun changeMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
+    /** The receipt is kept, because a model that reads it may answer in its own words. */
+    private suspend fun changeMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done =
+        proposedMemory(turn, offer, action).also { turn.memoryReceipts += it.reply }
+
+    private suspend fun proposedMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
         if (offer.personalRoute == null && !AdaptiveContextSharing.allowed(app)) return refused("Context sharing is off. No change was saved.", "Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
         if (!host.memoryAvailable) return refused("Memory is off. No change was saved.", "Memori dimatikan. Tiada perubahan disimpan.")
         val operation = action.args.optString("op")
         val old = savedContext
+        // The model may point at nothing that exists. What the owner clearly asked to keep is then kept in their own words.
         val learned = AksaraMemoryProfile.applyTypedProposal(old.memoryNotes, offer.memoryQuestion, action.args)
+            ?: AksaraMemoryProfile.askedToKeep(old.memoryNotes, offer.memoryQuestion).takeIf { operation != "delete" }
             ?: return refused("The memory change does not match your own words exactly. No change was saved.", "Perubahan memori tidak dapat dipadankan dengan tepat kepada kata-kata anda. Tiada perubahan disimpan.")
-        if (learned == old.memoryNotes) return refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
-        val updated = AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned, turn.user.at, turn.user.id,
-            if (operation == "replace") "correction" else AksaraMemoryProfile.revisionKind(offer.memoryQuestion)), "owner")
-        // Never enqueue the same user turn for a second, deferred memory mutation.
-        val next = updated.copy(learning = updated.learning.copy(pendingMemorySources = updated.learning.pendingMemorySources - turn.user.id))
-        try {
-            withContext(NonCancellable) { host.commitOwnerMemory(old, next) }
-            host.derivedContext.ownerMemoryChanged(old.memoryNotes, next.memoryNotes)
-        } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { return refused("Memory could not be saved. No change is confirmed.", "Gagal menyimpan memori pengguna. Tiada perubahan disahkan.") }
-        val before = old.memoryNotes.lines().filter { it.isNotBlank() }
-        val after = next.memoryNotes.lines().filter { it.isNotBlank() }
-        val added = after.filter { it !in before }.joinToString("; ") { it.substringAfter(" => ", it) }
-        val text = when (operation) {
-            "delete" -> before.count { it !in after }.let { label("Memory deleted ($it entries).", "Memori dipadam ($it entri).") }
-            "replace" -> label("Memory updated: $added", "Memori dikemas kini: $added")
-            else -> label("Memory saved: $added", "Memori disimpan: $added")
+        if (learned == old.memoryNotes) {
+            // Read from this very message before the model answered: it is saved, and saying otherwise would be wrong.
+            val saved = MemoryChange.savedFrom(old, turn.user.id)
+            if (saved.isNotEmpty()) return changed(saved)
+            return refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
         }
-        return ChatEvent.Done(text, "aksara_local", emptyList(), model = "native-memory-v1", researchStatus = "native_observation", toolsUsed = listOf("memory.$operation"))
+        return when (val outcome = host.changeMemory(turn.user, { turn.isCurrent }, old.memoryNotes, learned, offer.memoryQuestion,
+            if (operation == "replace") "correction" else AksaraMemoryProfile.revisionKind(offer.memoryQuestion))) {
+            is OwnerMemoryChange.Outcome.Saved -> changed(outcome.rows)
+            OwnerMemoryChange.Outcome.Same -> refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
+            OwnerMemoryChange.Outcome.Declined -> refused("Not confirmed. Memory was not changed.", "Tidak disahkan. Memori tidak diubah.")
+            OwnerMemoryChange.Outcome.Failed -> refused("Memory could not be saved. No change is confirmed.", "Gagal menyimpan memori pengguna. Tiada perubahan disahkan.")
+        }
     }
+
+    private fun changed(rows: List<MemoryRowChange>) = ChatEvent.Done(MemoryChange.receipt(rows, ::label), "aksara_local", emptyList(),
+        model = "native-memory-v1", researchStatus = "native_observation", toolsUsed = listOf(MemoryChange.tool(rows)))
 
     /** The owner's original words stay the request for privacy admission, and every connector action keeps its approval card. */
     private suspend fun useConnector(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {

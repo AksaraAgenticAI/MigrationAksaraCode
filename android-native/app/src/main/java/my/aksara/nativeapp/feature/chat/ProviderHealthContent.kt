@@ -11,7 +11,7 @@ import my.aksara.nativeapp.core.design.*
 /** Compact fixed provider cards; no swipe scrolling and no fake HTTP success. */
 @Composable internal fun ProviderHealthContent(
     state:ChatState,onRefresh:()->Unit,modifier:Modifier=Modifier,
-    expandedId:String,onExpandedChange:(String)->Unit,showRefresh:Boolean=true
+    expandedId:String,onExpandedChange:(String)->Unit
 ){
     val context=LocalContext.current
     val snapshot=state.providerHealth
@@ -38,7 +38,7 @@ import my.aksara.nativeapp.core.design.*
             val overall=ProviderConnectionStatus.label(state.providers)
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.SpaceBetween){
                 AksaraText(uiLabel("Overall status","Status keseluruhan"),size=13f,line=18f,weight=600)
-                AksaraText(uiStatusLabel(overall)+(if(state.providerHealth==null)"" else " · "+uiStatusLabel(ProviderStatusPalette.overview(state.providerHealth))),size=13f,line=18f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(overall)))
+                AksaraText(if(state.providerRefreshing)uiStatusLabel("Checking") else uiStatusLabel(overall)+(if(state.providerHealth==null)"" else " · "+uiStatusLabel(ProviderStatusPalette.overview(state.providerHealth))),size=13f,line=18f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(overall)))
             }
             // One continuous list. Display order is independent of adaptive routing.
             AksaraSettingsCluster { ProviderConnectionStatus.expected.forEach { id ->
@@ -104,8 +104,6 @@ import my.aksara.nativeapp.core.design.*
                 }
             }
         }
-        // Refresh belongs to the overview; detail cards are read-only and content-sized.
-        if(expandedId.isBlank()&&showRefresh) AksaraButton(if(state.providerRefreshing)uiLabel("Refreshing…","Memuat semula…") else uiLabel("Refresh","Muat Semula"),onRefresh,Modifier.fillMaxWidth(),height=36.dp,radius=12.dp,enabled=!state.providerRefreshing)
     }
 }
 @Composable

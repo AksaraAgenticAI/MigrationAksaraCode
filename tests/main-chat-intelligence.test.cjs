@@ -238,7 +238,8 @@ test("R23 shares canonical Brain and keeps personal keys out of gateway inferenc
  assert.doesNotMatch(vm,/personalCandidate|personalPlan/);
  assert.doesNotMatch(read("feature/chat/SemanticNativeActions.kt"),/Regex\(/);
  assert.match(vm,/contextMaintenance\.review\(route\.api,turn\.question,finished,turn\.previous,turn\.user,turn\.assistant,payload,\s*hasPersonalSession=route\.personalSession!=null,isCurrentRequest=current\)/);
- assert.match(read("feature/chat/ChatContextMaintenance.kt"),/!hasPersonalSession&&AdaptiveContextSharing\.allowed\(app\)&&AksaraReflection\.eligible/);
+ assert.match(read("feature/chat/ChatContextMaintenance.kt"),/!hasPersonalSession&&sharingAllowed\(\)&&AksaraReflection\.eligible/);
+ assert.match(vm,/ChatContextMaintenance\(\{ AdaptiveContextSharing\.allowed\(app\) \}, /);
  assert.match(wire,/followRedirects\(false\)\.followSslRedirects\(false\)/);
  assert.doesNotMatch(wire,/BackendRoutes|API_ORIGIN|aksara-native-gateway\.netlify\.app/);
 });

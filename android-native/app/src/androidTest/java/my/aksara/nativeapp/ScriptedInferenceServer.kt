@@ -62,6 +62,8 @@ internal class ScriptedInferenceServer(private val marker:String):Closeable {
     val asked=CopyOnWriteArrayList<String>()
     /** While true no connection can be opened, as in flight mode. */
     @Volatile var offline=false
+    /** What the background reader of memory answers. Null while it cannot be reached. */
+    @Volatile var reading:String?=null
 
     private val sockets=object:SocketFactory(){
         override fun createSocket():Socket=object:Socket(){override fun connect(target:SocketAddress,timeout:Int){
@@ -97,6 +99,11 @@ internal class ScriptedInferenceServer(private val marker:String):Closeable {
         var length=0
         while(true){val header=line();if(header.isEmpty())break;if(header.startsWith("Content-Length:",true))length=header.substringAfter(':').trim().toInt()}
         val body=ByteArray(length).also{var at=0;while(at<length){val n=input.read(it,at,length-at);if(n<0)return;at+=n}}.toString(Charsets.UTF_8)
+        reading?.takeIf{path.startsWith("/$GATEWAY/")&&runCatching{JSONObject(body).optBoolean("nativeSynthesis")}.getOrDefault(false)}?.let{
+            val reply=JSONObject().put("nativeProtocol",1).put("reply",it).put("provider","scripted").put("direct",true).toString().toByteArray()
+            socket.outputStream.run{write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${reply.size}\r\nConnection: close\r\n\r\n".toByteArray());write(reply);flush()}
+            socket.close();return
+        }
         // Status reads, catalogues and background work are not the conversation under test.
         val question=runCatching{JSONObject(body)}.getOrNull()?.takeIf{asks(it).endsWith(marker)}
         if(question==null){

@@ -27,6 +27,8 @@ internal object NativeMemoryIntegrity{
     private val ownerTopic:Map<String,String> = aliases.flatMap{(topic,names)->names.map{it to topic}}.toMap()
     fun canonicalTopic(raw:String):String = ownerTopic[normalized(raw)]
         ?:raw.trim().replace(spaces," ")
+    /** Something the owner has one of at a time, such as a name or a home. */
+    fun isOwnAttribute(topic:String)=normalized(topic) in ownerTopic
     fun topicKey(raw:String)=normalized(canonicalTopic(raw))
     fun topicMentioned(text:String,topic:String):Boolean{
         val key=topicKey(topic)

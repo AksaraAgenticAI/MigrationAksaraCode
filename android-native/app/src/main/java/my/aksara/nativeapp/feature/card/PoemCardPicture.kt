@@ -122,7 +122,7 @@ internal object PoemCardPicture {
                             drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.42f))))
                             drawEditorialMotif(art.motif,Color(LIGHT).copy(alpha=.72f),centre,radius)
                         }
-                        CardArt.Writing->drawPoemSky(PoemCoverDesign(0xFF474A66L,0xFF1E2033L,PoemMotif.QUILL),centre,radius)
+                        CardArt.Writing->drawPoemSky(PoemCoverDesign(0xFF6A5D4C.toInt(),0xFF2A241D.toInt(),PoemMotif.QUILL),centre,radius)
                     }
                 }
             }

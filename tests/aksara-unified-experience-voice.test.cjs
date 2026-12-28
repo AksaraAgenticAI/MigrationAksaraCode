@@ -23,9 +23,10 @@ test("translation checks client readiness and retains original for retry",()=>{
  assert.match(ui,/nextDirection=!fromRight/);
  assert.match(ui,/speech.declineSystemRecognition|SpeechRecoveryControl/);
 });
-test("system speech fallback is opt-in, revocable and permission-aware",()=>{
+test("system speech fallback is on by default, disclosed, revocable and permission-aware",()=>{
  const s=read("feature/voice/AksaraSpeechInput.kt"),v=read("feature/chat/VoiceUiFoundation.kt"),p=read("feature/chat/AksaraPrivacyDataControl.kt");
- assert.match(s,/getBoolean\(KEY,false\)/);
+ assert.match(s,/getBoolean\(KEY,true\)/);
+ assert.match(p,/on by default and the service may send audio online/);
  assert.match(s,/putBoolean\(KEY,value\)/);
  assert.match(p,/SpeechFallbackConsent\.set\(context,choice==on\)/);
  assert.match(s,/automatic&&SpeechFallbackConsent.allowed\(context\)/);

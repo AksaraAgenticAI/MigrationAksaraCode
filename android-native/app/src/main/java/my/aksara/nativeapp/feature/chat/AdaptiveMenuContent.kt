@@ -49,6 +49,13 @@ internal object AdaptiveMenuRoutes {
     }
 }
 
+/** The one refresh control of an AI Models page, in its header. Only the pages that show a live reading have one. */
+internal fun adaptiveRefresh(page:String,state:ChatState,ilmu:IlmuCheck,onProviders:()->Unit):(()->Unit)? = when(page){
+    AdaptiveMenuRoutes.ILMU->ilmu::again
+    AdaptiveMenuRoutes.FREE->{{if(!state.providerRefreshing)onProviders()}}
+    else->null
+}
+
 internal fun dreamingDisplayStatus(memoryEnabled:Boolean):String = if(memoryEnabled)"Active" else "Off"
 
 // Askesis is an explicit on-device model with no automatic download or activation.

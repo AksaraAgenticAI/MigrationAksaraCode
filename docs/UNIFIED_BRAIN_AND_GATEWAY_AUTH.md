@@ -16,7 +16,15 @@
   reference. A message without reference material travels alone. Reference and message share one user turn, because not every
   provider accepts two in a row: the boundary is text, not a separate role. Labels inside saved or attached text get one `~` after
   the bracket (removing one gives the original, and the provider is told), and
-  typed actions on memory accept only words of the message itself.
+  typed actions on memory accept a value only in words of the message itself.
+- A memory change (`memory.manage`) has one rule on both sides: a new value is the owner's own word from this message. Which saved
+  entry it belongs to may be the model's choice ("aku dah pindah, skrg duduk Ipoh" names none). The app accepts only one that exists.
+  A deletion must be named in the message. None of that is consent: unless the app reads the same change from the message by itself, it
+  shows the owner the exact change (entry, old value, new value) and writes only what they allow (`OwnerMemoryChange`). Every deletion is
+  shown. The answer ends with a native receipt of what was stored, also when the model took no memory action or its action was refused.
+  The reading beside an answer and the later background reading keep every known entry (`keepKnown`): they add new ones, and a change they
+  read in the open conversation goes to the same card. Until a message is read, the Inspector shows its memory change as pending.
+  A fact is taken from a sentence without a model only when its wording states it; the rest waits for the model or the background reading.
 - E5 scores of short texts all lie between about 0.77 and 0.85. Product sections are selected by how far they lead the median section
   (`UnifiedContextEngine.leadingSections`). Saved facts are only ordered by score, and the room for memory decides: every level that
   left out half of them also lost needed ones. A fact is not recited because the prompt says so, not because it was withheld.

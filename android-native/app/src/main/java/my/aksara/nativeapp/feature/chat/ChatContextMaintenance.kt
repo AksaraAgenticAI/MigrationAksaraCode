@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.app.Application
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -10,7 +9,8 @@ import org.json.JSONObject
 
 /** Summary and learning maintenance for the canonical chat context. No duplicate memory. */
 internal class ChatContextMaintenance(
-    private val app: Application,
+    private val sharingAllowed: () -> Boolean,
+    private val extraWorkAllowed: () -> Boolean,
     private val mutable: MutableStateFlow<ChatState>,
     private val readContext: () -> SavedConversationContext,
     private val writeContext: (SavedConversationContext) -> Unit,
@@ -22,7 +22,7 @@ internal class ChatContextMaintenance(
         set(value) = writeContext(value)
 
     suspend fun summarizeNative(api: ChatApi, completed: List<Message>, window: IntRange, isCurrentRequest: () -> Boolean) {
-        if(!savedContext.memoryEnabled||!AdaptiveContextSharing.allowed(app)||!isCurrentRequest())return
+        if(!savedContext.memoryEnabled||!sharingAllowed()||!isCurrentRequest())return
         val original=savedContext
         val segment=completed.slice(window)
         if(segment.size>=4) {
@@ -40,7 +40,8 @@ internal class ChatContextMaintenance(
     /** Reuse the chat route's proposal and the canonical memory transaction.
      * No model download or separate store. */
     suspend fun synthesizeOwnerFact(question:String,sourceAt:Long,sourceMessageId:String,
-                            providerProposal:(suspend (String)->String?)?=null,isCurrentRequest:()->Boolean):Boolean {
+                            providerProposal:(suspend (String)->String?)?=null,
+                            confirm:suspend (List<MemoryRowChange>)->Boolean={false},isCurrentRequest:()->Boolean):Boolean {
         val before=savedContext
         if(!before.memoryEnabled||!isCurrentRequest())return false
         val slices=AksaraMemoryProfile.synthesisSlices(question)
@@ -59,7 +60,9 @@ internal class ChatContextMaintenance(
         // A multi-slice source is a single transaction. A failed later slice
         // must not resolve the pending ID or report an explicit save as complete.
         val merged=AksaraMemoryProfile.completeSourceProposal(slices,proposals)?:return false
-        val next=applyDeferredProposal(before,question,sourceAt,sourceMessageId,merged,asked=true)
+        var next=applyDeferredProposal(before,question,sourceAt,sourceMessageId,merged,asked=true)
+        val whole=applyDeferredProposal(before,question,sourceAt,sourceMessageId,merged,asked=true,hold=false)
+        if(whole.memoryNotes!=next.memoryNotes&&confirm(MemoryChange.rows(before.memoryNotes,whole.memoryNotes)))next=whole
         if(next==before||savedContext!=before||!isCurrentRequest())return false
         return try{
             commitOwnerMemory(before,next)
@@ -72,6 +75,7 @@ internal class ChatContextMaintenance(
      * No history backfill, assistant facts, duplicate store or automatic cloud transfer. */
     suspend fun prepareDeferredMemory(archive:List<Message>,
         providerProposal:(suspend (String,String,Message)->String?)?=null,
+        onReading:(source:Message,answer:Message,proposal:String)->Unit={_,_,_->},
         isCurrent:()->Boolean):Pair<SavedConversationContext,SavedConversationContext>? {
         val before=savedContext
         if(!before.memoryEnabled||before.learning.pendingMemorySources.isEmpty()||!isCurrent())return null
@@ -130,6 +134,7 @@ internal class ChatContextMaintenance(
             if(completed==true){
                 AksaraMemoryProfile.completeSourceProposal(slices,proposals)?.let{proposal->
                     next=applyDeferredProposal(next,source.text,source.at,source.id,proposal)
+                    onReading(source,cloudPairs.getValue(source.id),proposal)
                 }
             }
         }
@@ -185,13 +190,14 @@ internal class ChatContextMaintenance(
         }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
 
-    private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String,asked:Boolean=false):SavedConversationContext {
+    private fun applyDeferredProposal(before:SavedConversationContext,question:String,sourceAt:Long,sourceId:String,proposal:String,asked:Boolean=false,hold:Boolean=true):SavedConversationContext {
         val blocked=protectedTopics(before.learning,question,sourceAt,sourceId,asked)
         val sourceTopics=before.learning.factStamps.filter{!it.forgotten&&it.sourceMessageId==sourceId&&it.at<=sourceAt}
             .map{NativeMemoryIntegrity.topicKey(it.topic)}.toSet()
         val alreadyCaptured=sourceTopics.isNotEmpty()
-        val learned=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked,
+        val proposed=AksaraMemoryProfile.mergeSynthesis(before.memoryNotes,question,proposal,blocked,
             preserveExisting=alreadyCaptured,sameSourceTopics=sourceTopics)
+        val learned=if(hold)AksaraMemoryProfile.keepKnown(before.memoryNotes,question,proposed,sourceTopics) else proposed
         val next=if(learned==before.memoryNotes)before else AksaraContinuousLearning.sync(
             AksaraContinuousLearning.stampFactChanges(before,learned,sourceAt,sourceId,AksaraMemoryProfile.revisionKind(question)),"owner")
         return next.copy(learning=next.learning.copy(pendingMemorySources=next.learning.pendingMemorySources.filterNot{it==sourceId}))
@@ -282,7 +288,7 @@ internal class ChatContextMaintenance(
         val audit=prepared.first
         var updated=prepared.second
         var proposed=false
-        if(!hasPersonalSession&&AdaptiveContextSharing.allowed(app)&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&NativeResourceGovernor.allowExtraWork(app)){
+        if(!hasPersonalSession&&sharingAllowed()&&AksaraReflection.eligible(question,finished)&&AksaraContinuousLearning.canReview(updated)&&extraWorkAllowed()){
             updated=AksaraContinuousLearning.attempted(updated)
             if(mutable.value.busy)mutable.update{it.copy(responsePhase="reflecting")}
             try {
@@ -307,10 +313,10 @@ internal class ChatContextMaintenance(
     }
 }
 
-/** Topics a background reading of a message may not touch: deleted ones, ones changed after the message, and ones the
+/** Topics a background reading of a message may not touch: deleted ones unless the owner asks for them again later, ones changed after the message, and ones the
  * owner typed into memory. Only an explicit request ([asked]) or a stated correction in the message changes the last. */
 internal fun protectedTopics(ledger:LearningLedger,text:String,at:Long,sourceId:String,asked:Boolean=false):Set<String> {
     val corrects=asked||AksaraMemoryProfile.revisionKind(text)!="unspecified"
-    return ledger.factStamps.filter{it.forgotten||it.at>at||it.at==at&&it.sourceMessageId!=sourceId||!corrects&&it.sourceMessageId.isBlank()}
+    return ledger.factStamps.filter{it.forgotten&&!(asked&&it.at<at)||it.at>at||it.at==at&&it.sourceMessageId!=sourceId||!corrects&&it.sourceMessageId.isBlank()}
         .mapTo(mutableSetOf()){NativeMemoryIntegrity.topicKey(it.topic)}
 }

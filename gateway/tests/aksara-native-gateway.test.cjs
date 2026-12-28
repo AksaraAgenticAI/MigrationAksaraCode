@@ -2509,10 +2509,14 @@ test("Adaptive owner actions require scoped registrations, exact user spans and 
   assert.deepEqual(I.scopeHandoff(valid,scope,rows),valid);
   assert.equal(I.scopeHandoff(valid,[],rows).action,"chat");
  }
- for(const invalid of [{...edit,target:"alamat"},{...edit,value:"Nano"},{...edit,value:1},{...edit,op:"delete"},
+ for(const invalid of [{action:"memory.manage",prompt:"",op:"delete",target:"alamat"},{...edit,target:"a\nb"},{...edit,value:"Nano"},{...edit,value:1},{...edit,op:"delete"},
     {...edit,mode:"auto"},{...edit,op:"clear"},{...edit,prompt:"extra"},{...connector,connector:"../x"},
     {...connector,endpoint:"https://hidden.invalid"},{...connector,op:"delete"},{...connector,prompt:""},
     {action:"system.monitor",prompt:"",connector:"notes"}])assert.equal(parse(invalid),null);
+ // "Skrg duduk Ipoh" names no entry: the model may say which one, the app resolves it, and the value stays the owner's word.
+ const moved={action:"memory.manage",prompt:"",op:"replace",target:"Lokasi",value:"Ipoh"};
+ assert.deepEqual(I.parseUnifiedCall(name,moved,"eh aku dah pindah, skrg duduk Ipoh. tukar ingatan kau"),moved);
+ assert.equal(I.parseUnifiedCall(name,moved,"eh aku dah pindah. tukar ingatan kau"),null);
  assert.equal(I.scopeHandoff({...connector,connector:"unknown"},scope,rows).action,"chat");
  const nonce="b".repeat(32),frame=I.createTextProposal(q,nonce);
  assert.deepEqual(frame.finish("[[AKSARA_ACTION_"+nonce+"]]"+JSON.stringify(edit)).decision,edit);

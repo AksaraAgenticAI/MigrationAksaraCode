@@ -20,11 +20,12 @@ import android.speech.SpeechRecognizer
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 
-/** One screen-scoped owner; on-device first. System-service fallback is off until the user opts in (Privacy > Voice Data) and stays revocable.
+/** One screen-scoped owner; on-device first. The system service is the fallback, on by default (owner decision 2026-12-28). Privacy > Voice Data > Ask
+ * turns it off, and an earlier choice of Ask stays.
  * Aksara never uploads raw microphone audio itself; the Android service may use its own network. */
 internal object SpeechFallbackConsent {
     private const val KEY="system_speech_fallback_allowed_v1"
-    fun allowed(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).getBoolean(KEY,false)
+    fun allowed(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).getBoolean(KEY,true)
     fun set(context:Context,value:Boolean)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).edit().putBoolean(KEY,value).apply()
 }
 

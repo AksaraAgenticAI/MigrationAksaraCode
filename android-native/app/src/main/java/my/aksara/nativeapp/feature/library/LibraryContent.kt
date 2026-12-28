@@ -79,7 +79,8 @@ private data class Section(val title:String,val paragraphs:List<String>)
         }catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
     }
     val untitled=uiLabel("Untitled","Tanpa tajuk")
-    fun WritingDocument.asPoem()=Poem(id,ownPoemCover(id),displayTitle(untitled),WritingText.plain(sheets).trim().lines(),own=true)
+    val covers=remember(paper.shelf){ownPoemCovers(paper.shelf?.documents.orEmpty().filter{it.poem}.sortedWith(compareBy({it.created},{it.id})).map{it.id})}
+    fun WritingDocument.asPoem()=Poem(id,covers[id]?:ownPoemCovers(listOf(id)).getValue(id),displayTitle(untitled),WritingText.plain(sheets).trim().lines(),own=true)
     val own=remember(paper.shelf,untitled){paper.shelf?.documents.orEmpty().filter{it.poem&&it.written}.map{it.asPoem()}}
     val poems=collection?.let{own+it}
     val open=poems.orEmpty().indexOfFirst{it.id==selected}
