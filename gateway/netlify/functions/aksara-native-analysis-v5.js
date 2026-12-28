@@ -3,8 +3,9 @@
 const STOP=new Set("yang dan atau untuk dalam dengan pada dari kepada ini itu ialah adalah tidak boleh aku kau kerana sebagai juga akan suatu telah lebih mereka the and for with from that this are was were".split(" "));
 function terms(text){return new Set((String(text||"").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(x=>!STOP.has(x)).slice(0,1600));}
 function document(question,text){
- const s=String(text||"").slice(0,40000),q=terms(question);
+ const s=String(text||"").slice(0,40000);
  if(!s.trim())return {characters:0,sections:0,selected:[],scope:"supplied_text_only"};
+ const q=terms(question);
  const chunks=[];
  for(let start=0;start<s.length;start+=1000){
   const value=s.slice(start,start+1200);
@@ -32,13 +33,21 @@ function graph(reply,refs){
   const matches=sources.map(s=>{
    const matchedTerms=[...tokens].filter(t=>s.words.has(t));
    const overlap=matchedTerms.length,linked=claim.includes(s.url);
-   const evidence=s.extract.split(/(?<=[.!?])\s+|\n+/).filter(x=>x.trim().length>=20)
-    .map(value=>({value,shared:[...tokens].filter(t=>terms(value).has(t))}))
-    .sort((a,b)=>b.shared.length-a.shared.length)[0];
    const lexical=overlap>=3&&overlap/tokens.size>=0.45;
+   let evidenceExcerpt="";
+   // The excerpt is emitted only for non-cited lexical matches. Tokenize each candidate sentence
+   // once per source, and keep the first maximum (the old stable sort's tie-breaking).
+   if(!linked&&lexical){
+    const candidates=s.sentences??=s.extract.split(/(?<=[.!?])\s+|\n+/).filter(x=>x.trim().length>=20)
+     .map(value=>({value,words:terms(value)}));
+    let best=-1;
+    for(const candidate of candidates){
+     let shared=0;for(const token of tokens)if(candidate.words.has(token))shared++;
+     if(shared>best){best=shared;evidenceExcerpt=candidate.value.trim().slice(0,360);}
+    }
+   }
    return {source:s.id,relation:linked?"cited":"lexical_overlap",overlap,linked,lexical,
-    matchedTerms:lexical?matchedTerms.slice(0,12):[],
-    evidenceExcerpt:!linked&&lexical&&evidence?evidence.value.trim().slice(0,360):""};
+    matchedTerms:lexical?matchedTerms.slice(0,12):[],evidenceExcerpt};
   }).filter(x=>x.linked||x.lexical);
   return {id:"c"+(i+1),text:claim.slice(0,240),edges:matches.map(({source,relation,overlap,matchedTerms,evidenceExcerpt})=>({source,relation,sharedTerms:overlap,matchedTerms,evidenceExcerpt}))};
  });
