@@ -40,7 +40,18 @@ composer = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveComp
 listen = read("app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt")
 check("one root wallpaper outside destination state", chat.index('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)') < chat.index('workspaceState.SaveableStateProvider(page)'))
 check("bounded custom bitmap only when selected", "if(!custom)" in appearance and "inSampleSize=sample" in appearance)
-check("no optical render-effect layer in fallback", "val opticalLayer=if(useShader)" in design and ".then(opticalLayer).hazeBlur" in design)
+# V3 moves the shader layer into a source-only adapter. Prove that only the
+# admitted runtime renderer owns that layer, and the old blur remains the actual fallback.
+adapter = read("app/src/main/java/my/aksara/nativeapp/core/design/LiquidGlassBackdrop.kt")
+sampling = design.split("else if(samplesBackdrop) {", 1)[-1].split("// Always draw the shared material", 1)[0]
+active, sep, fallback = sampling.partition("} else {")
+check("no optical render-effect layer in fallback",
+    "val wantsShader = samplesBackdrop && !windowGlass && AksaraThemeState.isDefault && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33" in design
+    and "val lens = if(wantsShader) lensCache?.value else null" in design
+    and bool(sep) and "if(lens != null)" in active and active.count(".liquidGlassBackdrop(") == 1
+    and ".hazeBlur(" not in active and ".graphicsLayer {" in adapter and "renderEffect = lens.effect(" in adapter
+    and "Box(Modifier.matchParentSize().hazeBlur(HazeInput.Sources(haze),effectStyle,HazePerformanceMode.Quality))" in fallback
+    and not any(token in fallback for token in ("liquidGlassBackdrop(", "graphicsLayer", "renderEffect", "lens.effect(")))
 overview = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveMenuContent.kt")
 check("AI Models never polls the agent filesystem", all(word not in provider + overview for word in ("rememberAgentHealth", "CortexAgentRuntime", "kotlinx.coroutines.delay(5000)")))
 check("bounded composer layout probe", "AnnotatedString(draft.take(4096))" in composer and "currentDraft.value" in composer)

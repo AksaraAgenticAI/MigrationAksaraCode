@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.core.design
 
 import my.aksara.look.aksaraGlass
+import my.aksara.look.LiquidGlassMaterial
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -245,7 +246,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     // tint and edge the wallpaper a second time (double rim, stacked tint, darker inner shape). It becomes a Row of
     // the enclosing glass. A surface over a different scene (a preview with its own wallpaper, a dialog window)
     // remains its own lens.
-    val nestedOptical = (requested == LiquidGlassRole.Floating || requested == LiquidGlassRole.Modal) &&
+    val nestedOptical = (requested == LiquidGlassRole.Floating || requested == LiquidGlassRole.Modal || requested == LiquidGlassRole.Bubble) &&
         LocalOpticalBackdrop.current === haze
     val material = if(nestedOptical) LiquidGlassRole.Row else requested
     // Only Floating has an IME-dependent visible blur/elevation branch. Bubble
@@ -253,16 +254,21 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     // Avoid subscribing every message bubble to keyboard visibility changes.
     val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
-    // Bubbles sample the live backdrop too, but stay on the lightweight Haze path.
+    // Visible message bubbles use the same material, without per-bubble tilt or gesture observers.
     val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
     // IME and optional resource budgets must not switch the shared optical material.
-    val useShader = optical && AksaraThemeState.isDefault && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
-    // Cache the compiled lens across layout and focus changes.
-    val lens = if(optical && android.os.Build.VERSION.SDK_INT >= 33) remember { lazy { FluidityLens() } } else null
+    val windowGlass = samplesBackdrop && LocalWindowGlass.current
+    val wantsShader = samplesBackdrop && !windowGlass && AksaraThemeState.isDefault && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
+    // Cache one renderer per visible surface across layout and focus changes.
+    val lensCache = if(samplesBackdrop && !windowGlass && android.os.Build.VERSION.SDK_INT >= 33)
+        remember { lazy { LiquidGlassMaterial.Renderer.create() } } else null
+    val lens = if(wantsShader) lensCache?.value else null
+    val useShader = lens != null
+    val interactive = optical && physics
     val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
     // Touch-responsive glass: observed on the Initial pass and never consumed, so every gesture keeps its meaning.
     // The press value springs in and out and is read only in the layer block (no recomposition per frame).
-    val touchPress = if(useShader && physics) remember { androidx.compose.animation.core.Animatable(0f) } else null
+    val touchPress = if(useShader && interactive) remember { androidx.compose.animation.core.Animatable(0f) } else null
     val touchPoint = remember { FloatArray(2) }
     val touchInput = if(touchPress != null && aksaraMotionAllowed()) Modifier.pointerInput(Unit) {
         kotlinx.coroutines.coroutineScope {
@@ -276,7 +282,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
             }
         }
     } else Modifier
-    // Keep a small amount of spatial detail for refraction; never feed a 28dp blur to a lens.
+    // Existing fallback blur values are unchanged; the optical path samples the unfiltered scene.
     val effectiveBlur = when {
         // Fixed role priority: Bubble is always 3.dp, including IME and shader states.
         material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur
@@ -312,29 +318,26 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     // No elevation shadow: Android casts it under the whole outline, so through translucent glass it shows as
     // smoke inside the surface and as dark corners at the rim. The glass is defined by refraction and light.
     Box(modifier.clip(shape).then(edge).then(touchInput)) {
-        val windowGlass=samplesBackdrop&&LocalWindowGlass.current
         if(windowGlass)Box(Modifier.matchParentSize().aksaraGlass(radius,tone))
         else if(samplesBackdrop) {
-            // Bubble uses an explicit 3.dp Haze filter; only Floating/Modal can add refraction.
-            val opticalShape=shape
-            val opticalLayer=if(useShader) Modifier.graphicsLayer {
-                this.shape=opticalShape;clip=true
-                // Tilt moves the specular light; the press drives the local compression. Both are read here only.
-                renderEffect=lens?.value?.effect(size.width,size.height,radiusPx,density,refractionScale,
-                    // Surfaces with physics=false share the glass but never read tilt, so tilting does not rebuild them.
-                    lightX=if(physics) AksaraTilt.x*.9f else 0f,lightY=if(physics) 1f-AksaraTilt.y*.5f else 1f,
-                    touchX=touchPoint[0],touchY=touchPoint[1],touchAmount=touchPress?.value?:0f,physics=physics)
-            } else Modifier
-            // The outer surface already clips the entire bubble to the exact same
-            // shape. Sample its full rectangular bounds and clip once at the
-            // parent; keep existing Floating/Modal refraction layer geometry.
-            val samplingClip=if(material==LiquidGlassRole.Bubble)Modifier else Modifier.clip(shape)
-            Box(Modifier.matchParentSize().then(samplingClip).then(opticalLayer).hazeBlur(HazeInput.Sources(haze),effectStyle,HazePerformanceMode.Quality))
+            if(lens != null) {
+                Box(Modifier.matchParentSize().liquidGlassBackdrop(haze,lens,radiusPx) {
+                    LiquidGlassMaterial.Motion(
+                        lightX=if(interactive) AksaraTilt.x*.9f else 0f,
+                        lightY=if(interactive) 1f-AksaraTilt.y*.5f else 1f,
+                        touchX=touchPoint[0],touchY=touchPoint[1],press=touchPress?.value?:0f,
+                        strength=refractionScale,dispersion=interactive)
+                })
+            } else {
+                // API < 33, inactive workspace or unavailable runtime shader:
+                // retain the existing honest fallback material and flat themes.
+                Box(Modifier.matchParentSize().hazeBlur(HazeInput.Sources(haze),effectStyle,HazePerformanceMode.Quality))
+            }
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
         // Glass inside glass has no lens of its own; the same soft light in its rim keeps it one material.
-        val rim=AksaraThemeState.isDefault&&!optical&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
+        val rim=AksaraThemeState.isDefault&&!optical&&!useShader&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
         if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone).then(if(rim)Modifier.aksaraGlassRim(shape) else Modifier))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.
@@ -345,7 +348,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         val opticalStyle=if(!protected&&(inheritedWeight==null||inheritedWeight==400)) inheritedStyle.copy(fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(400))) else inheritedStyle
         val inheritedInk=androidx.compose.material3.LocalContentColor.current
         val contentInk=if(protected||!LocalAksaraColorCustomization.current)inheritedInk else uiTextColor(if(inheritedInk==Color.Unspecified)AksaraUnifiedGlass.primary else inheritedInk)
-        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalOpenText provides false,LocalOpticalBackdrop provides (if(optical) haze else LocalOpticalBackdrop.current),LocalAksaraSurfaceColor provides textSurface,
+        CompositionLocalProvider(LocalGlassDepth provides depth+1,LocalOpenText provides false,LocalOpticalBackdrop provides (if(samplesBackdrop) haze else LocalOpticalBackdrop.current),LocalAksaraSurfaceColor provides textSurface,
             androidx.compose.material3.LocalTextStyle provides opticalStyle,androidx.compose.material3.LocalContentColor provides contentInk) { content() }
     }
 }

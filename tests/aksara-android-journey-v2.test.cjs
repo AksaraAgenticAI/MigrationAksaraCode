@@ -102,7 +102,7 @@ test("locked minimal UI retains functionality without obsolete overview and sett
 });
 
 
-test("Main Chat and OpenCode bubbles use a fixed 3dp backdrop blur with no IME override",()=>{
+test("Main Chat and OpenCode bubbles use shared optical material or fixed 3dp fallback without IME override",()=>{
  const design=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt"),"utf8");
  const chat=fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt"),"utf8");
  const cortex=fs.readFileSync(path.join(__dirname,"../android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexNativeAgentPanel.kt"),"utf8");
@@ -111,7 +111,7 @@ test("Main Chat and OpenCode bubbles use a fixed 3dp backdrop blur with no IME o
  assert.match(design,/material == LiquidGlassRole\.Bubble -> AksaraGlassTokens\.bubbleBlur[\s\S]*?optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
  assert.doesNotMatch(design,/material == LiquidGlassRole\.Bubble -> 3\.dp/);
  assert.doesNotMatch(cortex,/blur=3\.dp/);
- assert.match(design,/if\(samplesBackdrop\)[\s\S]*?hazeBlur\(HazeInput\.Sources\(haze\),effectStyle,HazePerformanceMode\.Quality\)/);
+ assert.match(design,/if\(samplesBackdrop\)[\s\S]*?liquidGlassBackdrop[\s\S]*?hazeBlur\(HazeInput\.Sources\(haze\),effectStyle,HazePerformanceMode\.Quality\)/);
  assert.match(chat,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/role=LiquidGlassRole\.Bubble/);
  assert.match(cortex,/bubbleTint=AksaraUnifiedGlass\.chatBubble/);
