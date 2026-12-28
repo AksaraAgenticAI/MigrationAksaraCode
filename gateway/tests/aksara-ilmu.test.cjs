@@ -1,5 +1,5 @@
 "use strict";
-// ILMU AI: the paid main provider. Every response here is a fixture; nothing reaches the network.
+// ILMU: the paid main provider. Every response here is a fixture; nothing reaches the network.
 const test=require("node:test"),assert=require("node:assert/strict");
 const Ilmu=require("../netlify/functions/lib/aksara-ilmu");
 const Credentials=require("../netlify/functions/lib/adaptive-credentials");
@@ -10,7 +10,7 @@ const Main=require("../netlify/functions/aksara-native-chat");
 const KEY="fixture-ilmu-api-key-0001",OWN="fixture-groq-of-this-device";
 const API="https://api.ilmu.ai/v1/chat/completions",GROQ="https://api.groq.com/openai/v1/chat/completions";
 const ENV={ILMU_API_KEY:KEY,AKSARA_FREE_FALLBACKS:"true",GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
- ILMU_MONTHLY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_PER_IP_MYR:undefined,ILMU_MAX_CONCURRENT:undefined,AKSARA_UNIFIED_INTENT_ENABLED:undefined,AKSARA_DISABLE_AI:undefined,
+ ILMU_MONTHLY_LIMIT_MYR:undefined,ILMU_WEEKLY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_PER_IP_MYR:undefined,ILMU_MAX_CONCURRENT:undefined,AKSARA_UNIFIED_INTENT_ENABLED:undefined,AKSARA_DISABLE_AI:undefined,
  AKSARA_DISABLE_TOOLS:undefined,AKSARA_V5_GLOBAL_GUARD:undefined,AKSARA_IMAGE_FALLBACK_ENABLED:undefined,GEMINI_API_KEY:undefined};
 /** The compare-and-swap store that Netlify provides, in memory. Without [plan] an earlier month says that the account has no Claw plan,
  * so that only the paid models are asked. */
@@ -66,7 +66,7 @@ test("a request asks ILMU first with the documented private request, and the key
   assert.ok(request.max_tokens<=32768);assert.equal(request.reasoning_effort,"low");
   assert.ok(!sent[0].options.body.includes(OWN));assert.ok(!out.text.includes(KEY));
   // 600 new and 400 cached input tokens and 100 output tokens of the reasoning model.
-  const {day,ips,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.deepEqual(Object.values(ips),[ledger.today]);
+  const {day,ips,week,weekly,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.match(week,/^\d{4}-\d\d-\d\d$/);assert.equal(weekly,ledger.today);assert.deepEqual(Object.values(ips),[ledger.today]);
   assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
   delete ledger.closed;assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{}});
  });
@@ -351,7 +351,7 @@ test("three phones work at the same time; the limit on requests at once and the 
 test("a used-up day stops ILMU until midnight in Malaysia and leaves the rest of the month",async()=>{
  const text={model:Ilmu.FAST,messages:[{role:"user",content:"x"}],max_tokens:1000},million={prompt_tokens:0,completion_tokens:1e6};
  const evening=Date.UTC(2026,11,10,15,30),refusal=reason=>error=>error.status===402&&error.reason===reason&&error.preAdmissionHttp===true;
- await using({env:{ILMU_MONTHLY_LIMIT_MYR:"19"},fetch:async()=>assert.fail()},async store=>{
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"19",ILMU_WEEKLY_LIMIT_MYR:"19"},fetch:async()=>assert.fail()},async store=>{
   const spend=async(millions,now)=>{const hold=await Ilmu.reserve(text,now);hold.model=Ilmu.FAST;hold.usage={...million,completion_tokens:millions*1e6};await Ilmu.settle(hold,now);};
   await spend(4,evening);assert.equal(only(store).today,4.8e6,"RM4.80 of RM5 by default");
   await spend(.5,evening);
@@ -368,12 +368,31 @@ test("a used-up day stops ILMU until midnight in Malaysia and leaves the rest of
  });
 });
 
+test("a used-up week stops what is paid until Monday in Malaysia, also across a month and for a record that knew no weeks",async()=>{
+ const text={model:Ilmu.FAST,messages:[{role:"user",content:"x"}],max_tokens:1000},hour=3600000;
+ const spend=async(rm,now)=>{const hold=await Ilmu.reserve(text,now);hold.usage={prompt_tokens:Math.round(rm*5e6),completion_tokens:0};await Ilmu.settle(hold,now);};
+ // Wednesday, noon in Malaysia, and the month ends on Thursday.
+ const wednesday=Date.UTC(2026,11,30,4),full=now=>assert.rejects(Ilmu.reserve(text,now),error=>error.status===402&&error.reason==="weekly_limit"&&error.preAdmissionHttp===true&&error.retryAfterSeconds<=900);
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"15"},fetch:async()=>assert.fail()},async store=>{
+  await spend(4,wednesday);await spend(2.999,wednesday+24*hour);await full(wednesday+24*hour);
+  assert.equal((await Ilmu.usage(wednesday+24*hour)).week.left,0);
+  await full(wednesday+48*hour);
+  const midnight=Date.UTC(2027,0,3,16);await full(midnight-1000);
+  await spend(1,midnight);assert.deepEqual([store.rows.get("month/2027-01").data.week,store.rows.get("month/2027-01").data.weekly],["2027-01-04",1e6],"Monday starts at zero");
+ });
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"15"},fetch:async()=>assert.fail()},async store=>{
+  await store.setJSON("month/2026-12",{spent:9e6,held:{},day:"2026-12-30",today:3.5e6,ips:{}});
+  assert.equal((await Ilmu.usage(wednesday)).week.left,50,"an older record gives at least today");
+  await spend(1,wednesday);assert.equal(only(store).weekly,4.5e6);
+ });
+});
+
 test("one network that used up its day does not take ILMU from the others",async()=>{
  const urls=[],plain=JSON.parse(body());delete plain.adaptiveCredentials;
  const dear={prompt_tokens:0,completion_tokens:4200000,total_tokens:4200000};
  const from=(ip,more={})=>post(JSON.stringify({...plain,...more}),{headers:{"x-nf-client-connection-ip":ip}});
  // The ordinary routing numbers are shared by everybody this instance serves, so this also proves that they stay untouched.
- await using({env:{ILMU_MONTHLY_LIMIT_MYR:"100",ILMU_DAILY_LIMIT_MYR:"100"},fetch:async(url,options)=>{
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"100",ILMU_WEEKLY_LIMIT_MYR:"100",ILMU_DAILY_LIMIT_MYR:"100"},fetch:async(url,options)=>{
   urls.push(url);return reply(JSON.parse(options.body).model,"Jawapan",url===API?{usage:dear}:{});
  }},async()=>{
   assert.equal((await from("203.0.113.7")).provider,"ilmu","RM5.04 is spent by this network");
@@ -808,7 +827,7 @@ test("a question with a tool keeps the model that was admitted, also when ILMU r
  }
 });
 test("a used-up limit in ringgit leaves the plan, also for a streamed question of the app and for one network",async()=>{
- for(const limit of ["ILMU_DAILY_LIMIT_MYR","ILMU_MONTHLY_LIMIT_MYR","ILMU_DAILY_LIMIT_PER_IP_MYR"]){
+ for(const limit of ["ILMU_DAILY_LIMIT_MYR","ILMU_WEEKLY_LIMIT_MYR","ILMU_MONTHLY_LIMIT_MYR","ILMU_DAILY_LIMIT_PER_IP_MYR"]){
   const asked=[],shown=[];
   await using({env:{[limit]:"0"},plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);return sse([chunk(model,{content:"Hai "}),chunk(model,{content:"kau."}),chunk(model,{},"stop")]);}},async()=>{
    const out=await post(body(chatting,{equalProviderPool:true,contextFallback:true,effort:"medium"}),{onDelta:text=>shown.push(text),streamDeadline:Date.now()+27000});
@@ -947,11 +966,11 @@ test("what is left is told in percent for this caller, never in ringgit, and the
   const plan=async(left,at)=>{const hold=await Ilmu.reserve({model:Ilmu.PLAN,messages:[],max_tokens:10},at);Object.assign(hold,{left,usage});await Ilmu.settle(hold,at);};
   await spend(1,now);await plan(3700000,now);
   const seen=await Ilmu.usage(now);
-  assert.deepEqual(seen,{paid:true,today:{left:80,resetSeconds:12*3600},month:{left:90,resetSeconds:12*3600},plan:{left:74}});
+  assert.deepEqual(seen,{paid:true,today:{left:80,resetSeconds:12*3600},week:{left:85,resetSeconds:12*3600+3*86400},month:{left:90,resetSeconds:12*3600},plan:{left:74}});
   await spend(3.99,now);assert.equal((await Ilmu.usage(now)).today.left,0,"too little for another step");
   // One minute into the new month in Malaysia.
   const next=now+12*3600000+60000,fresh=await Ilmu.usage(next);
-  assert.deepEqual([fresh.today.left,fresh.month.left,fresh.plan.left,fresh.month.resetSeconds],[100,100,74,31*86400-60]);
+  assert.deepEqual([fresh.today.left,fresh.month.left,fresh.plan.left,fresh.month.resetSeconds],[100,100,74,31*86400-60]);assert.equal(fresh.week.left,28,"a week runs on into the next month");
   await plan(9000000,next);assert.equal((await Ilmu.usage(next)).plan.left,100,"a larger plan shows itself");
   await plan(4500000,next+1000);assert.equal((await Ilmu.usage(next+1000)).plan.left,50);
   Ilmu.ledger.store=()=>{throw Error("offline");};assert.equal(await Ilmu.usage(next),null,"nothing is guessed");

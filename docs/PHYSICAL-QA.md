@@ -63,9 +63,9 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 | # | Buat | Syarat | Tanpa syarat itu |
 |---|---|---|---|
 | 25 | Connectors → GitHub | Variable `AKSARA_GITHUB_MCP_CLIENT_ID` (sudah digunakan sekarang) | Hanya connector GitHub tidak tersedia |
-| 26 | BYOK | API key kau sendiri | ILMU AI dan Aksara Free Fallback masih berfungsi |
-| 27 | ILMU AI: tanya di Chat pada tiga telefon serentak, kemudian buka maklumat jawapan | Variable `ILMU_API_KEY` di Netlify | Aksara Free Fallback menjawab |
-| 28 | ILMU AI habis had: set `ILMU_DAILY_LIMIT_MYR` kepada `0`, deploy, tanya; kemudian pulihkan nilai, deploy, tunggu 15 minit, tanya semula | Sama seperti 27 | Claw Free menjawab dahulu. Bila Claw Free pun habis, Free Fallback menjawab tanpa ralat. Selepas had dipulihkan, model berbayar ILMU AI kembali sendiri |
+| 26 | BYOK | API key kau sendiri | ILMU dan Aksara Free Fallback masih berfungsi |
+| 27 | ILMU: tanya di Chat pada tiga telefon serentak, kemudian buka maklumat jawapan | Variable `ILMU_API_KEY` di Netlify | Aksara Free Fallback menjawab |
+| 28 | ILMU habis had: set `ILMU_DAILY_LIMIT_MYR` kepada `0`, deploy, tanya; kemudian pulihkan nilai, deploy, tunggu 15 minit, tanya semula | Sama seperti 27 | Claw Free menjawab dahulu. Bila Claw Free pun habis, Free Fallback menjawab tanpa ralat. Selepas had dipulihkan, model berbayar ILMU kembali sendiri |
 
 ### Claw Free dan Usage
 
@@ -76,7 +76,7 @@ Syarat: gateway dan APK dengan Claw Free, dan `ILMU_API_KEY` daripada akaun yang
 | C1 | Tanya soalan yang sama dalam Quick Thinking dan Autonomous, sekali dalam bahasa rojak; catat masa setiap jawapan | Kedua-duanya dijawab `ilmu-glm-5.3-flash`, betul dan ikut bahasa soalan; Quick Thinking tidak lebih lambat daripada Autonomous | Dijawab `ilmu-nemo-nano` sedangkan kredit masih ada, maksud soalan salah, atau bertukar ke bahasa Indonesia |
 | C2 | Dalam Quick Thinking, minta satu tindakan aplikasi (contoh: cuaca hari ini) dan satu tugasan Connector yang membaca sahaja | Tindakan dijalankan sekali dan jawapan menggunakan hasilnya; tugasan Connector dijawab `ilmu-nemo-nano` | Mengaku siap tanpa menjalankannya, dijalankan dua kali, atau teks JSON muncul dalam jawapan |
 | C3 | Dengan had harian `0`: hantar satu gambar, kemudian mulakan satu projek pendek | Kedua-duanya dijawab `ilmu-nemo-nano`; gambar dihuraikan dengan betul dan projek menghasilkan fail yang lengkap | Gambar diabaikan atau direka, fail terpotong, atau terus ke Free Fallback sedangkan Claw Free masih ada |
-| C4 | Settings → Usage, dan AI Models → ILMU AI | Peratus yang sama pada kedua-duanya: Today, This Month dan Claw Free (selepas jawapan Claw Free yang pertama); ikon refresh menyemak semula | Ada nilai RM, peratus berbeza, atau bar kekal selepas sumbernya habis |
+| C4 | Settings → Usage, dan AI Models → ILMU | Peratus yang sama pada kedua-duanya: Today, This Week, This Month dan Claw Free (selepas jawapan Claw Free yang pertama); ikon refresh menyemak semula | Ada nilai RM, peratus berbeza, atau bar kekal selepas sumbernya habis |
 
 ## D. Dashboard dan aplikasi bersepadu
 
@@ -136,7 +136,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 |---|---|---|---|
 | F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio** dan **Chat** dalam kedua-dua bahasa; tiada Cortex, Shared Workspace, System Monitor, Intelligence Inspector atau Evaluation & Benchmark | Nama lama masih ada |
 | F2 | Lihat hujung kanan setiap baris: Settings, Settings → Customize, dan Settings dalam Cortex | Ikon putih dan nama sahaja, sebaris dan sama jarak | Developer, Unverified, tema, bahasa atau status lain di hujung baris |
-| F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, Overall status dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
+| F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, status setiap provider dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
 | F6 | Buka Attachment (+) | Camera, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |

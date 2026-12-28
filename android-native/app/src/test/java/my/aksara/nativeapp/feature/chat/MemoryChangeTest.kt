@@ -34,6 +34,27 @@ class MemoryChangeTest {
         assertNull("that is where the friend lives",change("kawan aku duduk Ipoh, ingat tau","add","topic" to "Lokasi","value" to "Ipoh"))
     }
 
+    @Test fun aSentenceIsNeverStoredAsThePlace() {
+        val question="saje je test , aku still duk selangor sebenarnya"
+        for(value in listOf("aku still duk selangor sebenarnya",question,"duk selangor sebenarnya","selangor")) {
+            assertEquals(value,listOf("selangor"),row(change(question,"replace","target" to "Lokasi","value" to value),"Lokasi"))
+            assertEquals(value,listOf("selangor"),row(change(question,"add","topic" to "tempat tinggal","value" to value),"Lokasi"))
+            val read=JSONObject().put("facts",JSONArray().put(JSONObject().put("topic","Lokasi").put("value",value).put("evidence",question).put("operation","update"))).toString()
+            assertEquals(value,listOf("selangor"),row(AksaraMemoryProfile.mergeSynthesis(fact+"Kucing => Tompok",question,read),"Lokasi"))
+        }
+        assertEquals("Johor Baru",MemorySubject.bare("aku duduk kat Johor Baru sekarang"))
+        assertEquals("26 tahun",MemorySubject.bare("umur aku 26 tahun"))
+        assertEquals("a place is left alone","Kampung Baru, Kuala Lumpur",MemorySubject.bare("Kampung Baru, Kuala Lumpur"))
+        for(unclear in listOf("aku tak duduk Ipoh","aku duduk Ipoh tapi aku duduk Klang juga","aku duduk Ipoh, aku duduk Klang","aku dah pindah"))assertNull(unclear,MemorySubject.bare(unclear))
+        assertEquals("a name is not a sentence",listOf("Ku Ahmad"),row(change("nama aku Ku Ahmad","add","topic" to "Nama","value" to "Ku Ahmad"),"Identiti"))
+    }
+
+    @Test fun whereTheOwnerLivesIsSentHoweverItIsAsked() {
+        for(question in listOf("jadi sekarang aku duk kat mana","aku duduk mana","aku dok mana skrg","apa tempat tinggal lama aku dan sekarang aku duk mana","where do i live"))
+            assertTrue(question,"Lokasi => Seremban 2" in ContextPolicy.selectMemory(notes,question))
+        assertFalse("Lokasi" in ContextPolicy.selectMemory(notes,"macam mana nak masak nasi"))
+    }
+
     @Test fun whatTheOwnerNamesIsTheOnlyThingThatChanges() {
         val question="tukar nama kucing kepada Oyen"
         assertEquals(listOf("Oyen"),row(change(question,"replace","target" to "Kucing","value" to "Oyen"),"Kucing"))

@@ -35,12 +35,13 @@ class IlmuConnectionTest {
     /** Shares in percent, for one page with two entrances. */
     @Test fun whatIsLeftIsShownInPercentAndNeverGuessed(){
         fun usage(json:String)=IlmuUsage.parse(JSONObject(json))
-        val whole=IlmuConnection.parse(JSONObject("""{"ilmu":{"state":"ready","usage":{"paid":true,"today":{"left":82,"resetSeconds":59000},"month":{"left":9,"resetSeconds":345000},"plan":{"left":0}}},"providers":[{"id":"ilmu","status":"ready"}]}"""))
-        assertEquals(IlmuUsage(IlmuUsage.Share(82,59000),IlmuUsage.Share(9,345000),0,true),whole.usage);assertNull("nothing to add when all is well",whole.notice())
+        val whole=IlmuConnection.parse(JSONObject("""{"ilmu":{"state":"ready","usage":{"paid":true,"today":{"left":82,"resetSeconds":59000},"week":{"left":40,"resetSeconds":200000},"month":{"left":9,"resetSeconds":345000},"plan":{"left":0}}},"providers":[{"id":"ilmu","status":"ready"}]}"""))
+        assertEquals(IlmuUsage(IlmuUsage.Share(82,59000),IlmuUsage.Share(9,345000),0,true,IlmuUsage.Share(40,200000)),whole.usage);assertNull("nothing to add when all is well",whole.notice())
         assertEquals("ILMU credit used up, Claw Free answers",whole.copy(usage=whole.usage!!.copy(paid=false)).notice{english,_->english})
         assertEquals("Berehat, Free Fallback menjawab",whole.copy(state="resting").notice{_,malay->malay})
         assertEquals("an older gateway","Connected",whole.copy(usage=null).notice{english,_->english})
-        assertNull(usage("""{"today":{"left":50,"resetSeconds":1},"month":{"left":50,"resetSeconds":1}}""")!!.plan)
+        val older=usage("""{"today":{"left":50,"resetSeconds":1},"month":{"left":50,"resetSeconds":1}}""")!!
+        assertNull(older.plan);assertNull("a gateway without a weekly limit",older.week)
         for(json in listOf("{}","""{"today":{"left":50,"resetSeconds":1}}""","""{"today":{"left":120,"resetSeconds":1},"month":{"left":50,"resetSeconds":1}}""","""{"today":{"left":50},"month":{"left":50,"resetSeconds":1}}"""))assertNull(json,usage(json))
         assertEquals(listOf("Used up","1% left","100% left"),listOf(0,1,100).map{IlmuUsage.leftLabel(it){english,_->english}})
         assertEquals(listOf("Habis","Berbaki 9%"),listOf(0,9).map{IlmuUsage.leftLabel(it){_,malay->malay}})
@@ -51,7 +52,7 @@ class IlmuConnectionTest {
     @Test fun theMainProviderHasItsOwnPageAndCountsAsEvidence(){
         assertFalse(IlmuConnection.PROVIDER in ProviderConnectionStatus.expected)
         assertTrue(IlmuConnection.PROVIDER in ProviderConnectionStatus.served)
-        assertEquals("ILMU AI",ProviderIdentity.displayName(IlmuConnection.PROVIDER))
+        assertEquals("ILMU",ProviderIdentity.displayName(IlmuConnection.PROVIDER))
         assertEquals(AdaptiveProviders.all.size-1,AdaptiveProviders.free.size)
         assertTrue(AksaraVectorIcons.uniqueGlyph("ilmu"))
     }

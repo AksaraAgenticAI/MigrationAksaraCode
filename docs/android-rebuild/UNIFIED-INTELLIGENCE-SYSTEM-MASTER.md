@@ -2,7 +2,7 @@
 
 Status: consolidated audit and regression-protection implementation; draft PR remains subject to founder review.
 
-> **Since then (2026-12-27).** ILMU AI (Malaysia) is the main provider inside the existing gateway router, and the ChatGPT Codex account route is removed. See [Shared Brain and gateway access](../UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-ai-trial).
+> **Since then (2026-12-27).** ILMU AI (Malaysia) is the main provider inside the existing gateway router, and the ChatGPT Codex account route is removed. See [Shared Brain and gateway access](../UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-trial).
 
 ## Baseline and boundaries
 

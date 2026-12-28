@@ -11,7 +11,7 @@ import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ChatApi
 
-/** One look at ILMU AI, shared by a page and the refresh control in its header. What was seen last stays until the next answer. */
+/** One look at ILMU, shared by a page and the refresh control in its header. What was seen last stays until the next answer. */
 @Stable internal class IlmuCheck{
     var asked by mutableIntStateOf(0)
         private set
@@ -20,7 +20,7 @@ import my.aksara.nativeapp.core.network.ChatApi
     fun again(){if(!checking)asked++}
 }
 
-/** What is left of ILMU AI's limits. AI Models → ILMU AI and Settings → Usage both show this page. The gateway holds the API key and
+/** What is left of ILMU's limits. AI Models → ILMU and Settings → Usage both show this page. The gateway holds the API key and
  * counts for everybody, so this device has nothing to set up. */
 @Composable internal fun IlmuUsageContent(check:IlmuCheck){
     LaunchedEffect(check.asked){
@@ -42,6 +42,7 @@ import my.aksara.nativeapp.core.network.ChatApi
             if(notice!=null)AksaraText(notice,size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
             connection?.usage?.let{usage->
                 UsageRow(uiLabel("Today","Hari Ini"),usage.today.left,usage.today.resets())
+                usage.week?.let{UsageRow(uiLabel("This Week","Minggu Ini"),it.left,it.resets())}
                 UsageRow(uiLabel("This Month","Bulan Ini"),usage.month.left,usage.month.resets())
                 usage.plan?.let{UsageRow("Claw Free",it,null)}
             }

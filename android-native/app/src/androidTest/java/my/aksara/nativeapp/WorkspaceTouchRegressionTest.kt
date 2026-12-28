@@ -80,7 +80,7 @@ class WorkspaceTouchRegressionTest {
             compose.runOnUiThread { chatBusy=true }
             compose.onNode(download).assertIsNotEnabled()
             compose.runOnUiThread { chatBusy=false; expanded="" }
-            for(name in listOf("ILMU AI","YTL Labs","Aksara","Free Fallback","Askesis","Dreaming Memory"))
+            for(name in listOf("ILMU","YTL AI Labs","Aksara","Free Fallback","Askesis","Dreaming Memory"))
                 compose.onNodeWithText(name,useUnmergedTree=true).assertIsDisplayed()
             for(retired in listOf("On-Device LLM","Agentic","E5-Small Retrieval"))
                 compose.onNodeWithText(retired,useUnmergedTree=true).assertDoesNotExist()

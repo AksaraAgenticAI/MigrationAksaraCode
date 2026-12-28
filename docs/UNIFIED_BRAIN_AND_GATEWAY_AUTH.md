@@ -89,14 +89,14 @@ The release job on `main` compares the live gateway's `identityRevision` with `R
 
 An older APK keeps working against a newer gateway: section ids the gateway no longer has are ignored and it ranks the sections itself. To roll back, republish the previous production deploy in Netlify; a release then stays blocked until the revisions match again.
 
-## ILMU AI (trial)
-ILMU AI answers first for everybody. Most of it is paid from the owner's credit; a part uses the monthly tokens of the owner's Claw Free plan. The owner decided on 27 December 2026 that no device needs a token, a login or
+## ILMU (trial)
+ILMU answers first for everybody. Most of it is paid from the owner's credit; a part uses the monthly tokens of the owner's Claw Free plan. The owner decided on 27 December 2026 that no device needs a token, a login or
 any other setup.
 
 - This is an open paid route, not a secured one. Whoever uses Aksara, or finds the gateway's address, can spend the credit. What
-  bounds the loss are the daily and monthly limits below, the number of requests at once and the gateway's ordinary rate limits.
+  bounds the loss are the daily, weekly and monthly limits below, the number of requests at once and the gateway's ordinary rate limits.
 - Netlify variables: `ILMU_API_KEY` (the key from the ILMU console). Optional: `ILMU_DAILY_LIMIT_MYR` (default 5), `ILMU_DAILY_LIMIT_PER_IP_MYR` (default 5),
-  `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
+  `ILMU_WEEKLY_LIMIT_MYR` (default 7, Monday to Sunday in Malaysia time), `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
   `ILMU_MAX_CONCURRENT` (default 6), `AKSARA_STREAM_LIMIT_SECONDS` (default 30, at most 60: how long Netlify lets the streaming function run. Netlify documents 60, but on 2026-12-27 it ended this site's at 30; raise it only once a longer answer is seen to arrive). Set them for Production only. A deploy must follow a change.
 - The key stays on the gateway. A caller cannot send an ILMU key of its own, and the app holds none.
 - Two pools, one key. The key has to belong to the ILMU account that holds the Claw plan. The plan serves `ilmu-nemo-nano` and is never charged
@@ -126,7 +126,7 @@ any other setup.
   gateway removes it from such a request. Its credit is for questions.
 - ILMU is the main provider, not a dependency. After a refusal it rests, and questions go straight to Free Fallback without asking
   it again: 15 minutes for an empty balance or a used-up quota, at most 15 minutes at a time for
-  Aksara's daily and monthly limits, so a raised limit or a new day is noticed by itself, a minute (or the time ILMU
+  Aksara's daily, weekly and monthly limits, so a raised limit or a new day is noticed by itself, a minute (or the time ILMU
   names) for a rate limit, five minutes for a rejected key, and for an outage 15 seconds, then one minute,
   then five minutes while ILMU stays silent. That count is in the ledger, so no other phone waits for a silent ILMU; five minutes is the
   most, and one answer clears it. Afterwards the next question tries it first again; nobody has to do anything.

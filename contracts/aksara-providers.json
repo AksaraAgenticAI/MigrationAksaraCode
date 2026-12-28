@@ -1,7 +1,7 @@
 {
  "note": "The main provider (Aksara Gateway: its key is a server setting that no caller can replace) and the Aksara Free Fallback providers in display order. Routing never depends on this order. gatewayOrder is the gateway's own compatibility order; credential names the setting that holds a key, never a value. Run scripts/sync-aksara-providers.cjs after editing.",
  "providers": [
-  { "id": "ilmu", "name": "ILMU AI", "access": "Aksara Gateway", "gatewayOrder": 9 },
+  { "id": "ilmu", "name": "ILMU", "access": "Aksara Gateway", "gatewayOrder": 9 },
   { "id": "nararouter", "name": "Nara Router", "access": "API Key", "gatewayOrder": 8, "credential": "NARA_API_KEY" },
   { "id": "openrouter", "name": "Open Router", "access": "API Key", "gatewayOrder": 4, "credential": "OPENROUTER_API_KEY" },
   { "id": "groq", "name": "Groq", "access": "API Key", "gatewayOrder": 2, "credential": "GROQ_API_KEY" },
