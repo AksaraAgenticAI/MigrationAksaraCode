@@ -54,7 +54,7 @@ import my.aksara.nativeapp.feature.chat.*
     val focusManager=LocalFocusManager.current
     val moved by animateFloatAsState(if(open)1f else 0f,if(aksaraMotionAllowed())spring(dampingRatio=.9f,stiffness=520f) else snap(),label="search label")
     var labelWidth by remember{mutableIntStateOf(0)}
-    BackHandler(enabled=open){onQuery(null)}
+    BackHandler(enabled=open&&LocalFluidPage.current?.live!=false){onQuery(null)}
     // A page restored with a finished search does not call the keyboard again.
     LaunchedEffect(open){if(open&&query.isNullOrEmpty())focus.requestFocus()}
     val shape=RoundedCornerShape(999.dp)

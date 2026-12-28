@@ -29,7 +29,7 @@ import org.json.JSONObject
 internal fun McpPluginsDialog(onClose: () -> Unit) {
     var customOpen by remember { mutableStateOf(false) }
     val back: () -> Unit = { if (customOpen) customOpen = false else onClose() }
-    androidx.activity.compose.BackHandler(enabled = customOpen) { customOpen = false }
+    androidx.activity.compose.BackHandler(enabled = customOpen && my.aksara.nativeapp.core.design.LocalFluidPage.current?.live != false) { customOpen = false }
     AksaraGlassModal(onClose = back, preferredHeight = if(customOpen) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().then(if(customOpen) Modifier.fillMaxHeight() else Modifier)
             .padding(AksaraSpacing.dialogPadding), verticalArrangement = Arrangement.spacedBy(AksaraSpacing.modalContentGap)) {

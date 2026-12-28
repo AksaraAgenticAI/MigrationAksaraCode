@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -137,8 +138,9 @@ internal fun AksaraSettingsSwitch(label:String,checked:Boolean,onChange:(Boolean
     val glass=AksaraThemeState.isDefault
     Box(Modifier.graphicsLayer{alpha=if(enabled)1f else .5f}.size(width=48.dp,height=29.dp)
         .then(if(checked)Modifier.aksaraGlassLift(pill,1.7f) else Modifier.clip(pill).background(AksaraUnifiedGlass.primary.copy(alpha=.10f)).then(if(glass)Modifier.aksaraGlassRim(pill,1.4f) else Modifier))){
+        val thumbInk=if(glass)Color.White else AksaraUnifiedGlass.primary
         Box(Modifier.offset{IntOffset((3.dp+19.dp*at).roundToPx(),3.dp.roundToPx())}.size(23.dp).clip(CircleShape)
-            .background(if(glass)Color.White.copy(alpha=.45f+.55f*at) else AksaraUnifiedGlass.primary.copy(alpha=.45f+.55f*at)))
+            .drawBehind{drawRect(thumbInk.copy(alpha=.45f+.55f*at.coerceIn(0f,1f)))})
     }
 }
 

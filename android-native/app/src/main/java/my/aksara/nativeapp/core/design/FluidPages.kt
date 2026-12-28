@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** How a page over the chat looks while [shown] goes from 0, away, to 1, here. */
@@ -78,6 +79,8 @@ internal class FluidPages(private val scope: CoroutineScope) {
     val pages = mutableStateListOf<Page>()
     val focus = Animatable(0f)
     private var speed = 0f
+    private var releaseJob: Job? = null
+    private var releaseOwner: Page? = null
     val live: Page? get() = pages.lastOrNull { it.live }
 
     /** Puts [kind] in front, or nothing. Only the list changes here; [move] sets it in motion. */
@@ -96,11 +99,14 @@ internal class FluidPages(private val scope: CoroutineScope) {
 
     fun move(motion: Boolean) {
         val carried = speed; speed = 0f
+        val carriedPage = releaseOwner; releaseOwner = null
+        // A policy change must finish motion now; an older gesture cannot start it again.
+        if (!motion) releaseJob?.cancel()
         val target = if (live == null) 0f else 1f
         scope.launch {
             if (!FluidMotion.needsMove(focus.value, focus.targetValue, focus.isRunning, target, motion)) return@launch
             if (motion) focus.animateTo(target, if (target == 1f) FluidMotion.enter else FluidMotion.leave,
-                if (target == 0f && carried != 0f) carried else focus.velocity) else focus.snapTo(target)
+                if (target == 0f && carriedPage?.live == false && carried != 0f) carried else focus.velocity) else focus.snapTo(target)
         }
         pages.toList().forEach { page ->
             scope.launch {
@@ -109,7 +115,7 @@ internal class FluidPages(private val scope: CoroutineScope) {
                 if (FluidMotion.needsMove(shown.value, shown.targetValue, shown.isRunning, destination, motion)) {
                     if (motion) {
                         if (page.live) shown.animateTo(1f, FluidMotion.enter)
-                        else shown.animateTo(0f, FluidMotion.leave, if (carried != 0f) carried else shown.velocity)
+                        else shown.animateTo(0f, FluidMotion.leave, if (page === carriedPage && carried != 0f) carried else shown.velocity)
                     } else shown.snapTo(destination)
                 } else if (shown.isRunning) return@launch // Its existing exit owns removal when it finishes.
                 // Only an exit may remove its page: live can change in the final frame of an opening spring.
@@ -119,15 +125,21 @@ internal class FluidPages(private val scope: CoroutineScope) {
     }
 
     suspend fun drag(page: Page, progress: Float) {
+        if (!page.live) return
+        // A second gesture owns the layer immediately, including a pending return spring.
+        releaseJob?.cancel(); speed = 0f; releaseOwner = null
         val to = FluidMotion.dragged(progress)
         page.shown.snapTo(to); focus.snapTo(to)
     }
     /** The finger let go. If the page is still in front a moment later, it comes back to rest. */
     fun release(page: Page, gestureSpeed: Float) {
+        if (!page.live) return
+        releaseJob?.cancel()
+        releaseOwner = page
         speed = FluidMotion.carried(gestureSpeed)
-        scope.launch {
+        releaseJob = scope.launch {
             withFrameNanos { }; withFrameNanos { }
-            speed = 0f
+            speed = 0f; releaseOwner = null
             if (page.live && page.shown.targetValue != 0f) {
                 launch { page.shown.animateTo(1f, FluidMotion.enter) }
                 focus.animateTo(1f, FluidMotion.enter)

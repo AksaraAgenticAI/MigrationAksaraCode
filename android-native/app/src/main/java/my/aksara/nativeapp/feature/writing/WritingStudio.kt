@@ -92,7 +92,7 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
     fun named(id:String?)=(if(document?.id==id)document else model.shelf?.documents?.firstOrNull{it.id==id})
     fun leave(){if(model.document!=null)model.close() else onClose()}
     AksaraGlassModal(onClose={leave()},preferredHeight=Dp.Unspecified,expanded=true){
-        BackHandler(enabled=document!=null){leave()}
+        BackHandler(enabled=document!=null&&my.aksara.nativeapp.core.design.LocalFluidPage.current?.live!=false){leave()}
         if(document==null)WritingShelfView(model,untitled,onClose,onRename={renaming=it},onDelete={deleting=it})
         else TypewriterEditor(model,document,untitled,onBack={leave()},onRename={renaming=document.id},onExport={model.flush();exporting=true})
     }

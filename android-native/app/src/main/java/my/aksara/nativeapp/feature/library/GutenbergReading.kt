@@ -179,7 +179,7 @@ private enum class ReadingPage { GLASS,PAPER,NIGHT }
     }
     val atEnd by remember{derivedStateOf{!list.canScrollForward&&list.canScrollBackward}}
     val progress=readingProgress(position,text.length,atEnd)
-    BackHandler(onBack=onBack)
+    BackHandler(enabled=my.aksara.nativeapp.core.design.LocalFluidPage.current?.live!=false,onBack=onBack)
     Column(Modifier.fillMaxSize()){
         EditorialHeader(title,onBack,Modifier.padding(horizontal=8.dp)){
             if(listening==null)EditorialAction("headphones",uiLabel("Listen to this book","Dengar buku ini"),{listen()},enabled=BookListener.preparing==null)

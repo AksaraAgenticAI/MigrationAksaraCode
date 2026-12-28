@@ -68,7 +68,8 @@ internal fun AksaraGlassModal(
     val requestClose:()->Unit={dismiss{latestClose()}}
     LaunchedEffect(closing,motion){if(closing){if(motion)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong());val action=pending;pending=null;closing=false;action?.invoke()}}
     val gesture=LocalFluidityBackProgress.current as? FluidBack
-    if(gesture!=null&&!hosted)DisposableEffect(gesture){gesture.leave={action->dismiss(action)};onDispose{gesture.leave=null}}
+    val latestDismiss by rememberUpdatedState(dismiss)
+    if(gesture!=null&&!hosted)DisposableEffect(gesture){gesture.leave={action->latestDismiss(action)};onDispose{gesture.leave=null}}
     // The modal samples the scene directly, not a blurred scrim.
     // A page starts below the Dynamic Island, which would otherwise lie over its title and buttons.
     val island=if(expanded||open)LocalWorkspaceIslandHeight.current else 0.dp

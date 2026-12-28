@@ -143,7 +143,7 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
     remember(shown){pages.present(shown,shown,flows=true,returning=false,origin=LiveTouch.recent()?.minus(place[0]))}
     // One that was open before a rotation is simply there.
     val moves=remember{booleanArrayOf(shown==null)}
-    LaunchedEffect(shown){pages.move(motion&&moves[0]);moves[0]=true}
+    LaunchedEffect(shown,motion){pages.move(motion&&moves[0]);moves[0]=true}
     fluidityBackProgress(enabled=shown!=null,animated=motion,pages=pages,onBack={shown=null})
     val scroll=rememberScrollState()
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){

@@ -97,7 +97,7 @@ private val panelRadius=28.dp
     val hidden=remember{Animatable(if(motion&&page?.uncovered!=true)1f else 0f)}
     var closing by remember{mutableStateOf(false)}
     // Also when it is opened again on its way out.
-    LaunchedEffect(page?.live){if(page?.live!=false){closing=false;hidden.animateTo(0f,spring(dampingRatio=.95f,stiffness=420f))}}
+    LaunchedEffect(page?.live){if(page?.live!=false){closing=false;if(motion)hidden.animateTo(0f,spring(dampingRatio=.95f,stiffness=420f))else hidden.snapTo(0f)}}
     /** [speed] is that of the finger, in panels a second. */
     fun close(speed:Float=0f) {
         if(closing)return

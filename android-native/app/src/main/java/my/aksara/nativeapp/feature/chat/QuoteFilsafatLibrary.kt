@@ -103,7 +103,7 @@ internal fun quoteOfDay(count:Int,epochDay:Long):Int = if(count<=0)-1 else Math.
     val today=remember{java.time.LocalDate.now().toEpochDay()}
     fun back(){if(category!=null){category=null;search=""}else onClose()}
     AksaraGlassModal(onClose={back()},preferredHeight=androidx.compose.ui.unit.Dp.Unspecified,border=Color.Transparent,expanded=true){
-        BackHandler(enabled=category!=null){back()}
+        BackHandler(enabled=category!=null&&my.aksara.nativeapp.core.design.LocalFluidPage.current?.live!=false){back()}
         Column(Modifier.fillMaxSize()){
             EditorialHeader(category?:"Words of Wisdom",{back()},Modifier.padding(horizontal=8.dp),closeModal=category==null)
             BoxWithConstraints(Modifier.fillMaxSize()){
