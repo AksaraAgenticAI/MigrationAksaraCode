@@ -155,11 +155,12 @@ internal object AksaraMemoryProfile {
         fun storable(value:String)=value.length in 1..500&&NativeMemoryIntegrity.eligibleNote(value)&&
             !NativeSemanticRetrieval.blocksMemory(value)&&!value.contains("=>")&&!value.contains('[')&&!value.contains(']')
         fun safe(value:String)=storable(value)&&sourceSpan(value)
+        fun proposed(topic:String)=(obj.opt("value") as? String)?.trim()?.let{ownValue(topic,it)}?.takeIf(::safe)
         when(obj.optString("action")){
             "replace"->{
                 if(keys!=setOf("action","index","value"))return null
                 val i=index()?:return null
-                val value=(obj.opt("value") as? String)?.trim()?.takeIf(::safe)?:return null
+                val value=proposed(topicOf(rows[i]))?:return null
                 if(gated&&!named(i))return null
                 if(MemoryPeople.of(rows[i])!=null)return person(rows[i])
                 if(!owners(topicOf(rows[i]),value))return null
@@ -175,7 +176,7 @@ internal object AksaraMemoryProfile {
             "add"->{
                 if(keys!=setOf("action","topic","value","kind"))return null
                 val topic=(obj.opt("topic") as? String)?.trim()?.takeIf{it.length<=80&&storable(it)&&(!gated||sourceSpan(it))}?:return null
-                val value=(obj.opt("value") as? String)?.trim()?.takeIf(::safe)?:return null
+                val value=proposed(topic)?:return null
                 val marker=when(obj.optString("kind")){"fact"->fact;"preference"->preference;else->return null}
                 val key=marker+NativeMemoryIntegrity.canonicalTopic(topic)+" => "
                 if(!owners(topic,value))return null
@@ -484,7 +485,7 @@ internal object AksaraMemoryProfile {
         for(i in 0 until rows.length()){
             val row=rows.optJSONObject(i)?:continue
             val topic=(row.opt("topic") as? String)?.trim()?.takeUnless(MemoryPeople::isProposed)?:continue
-            val value=(row.opt("value") as? String)?.let(MemoryGrounding::surface)?.takeIf{it.isNotBlank()}?:continue
+            val value=(row.opt("value") as? String)?.let(MemoryGrounding::surface)?.let{ownValue(topic,it)}?.takeIf{it.isNotBlank()}?:continue
             val evidence=(row.opt("evidence") as? String)?.trim()
             val grounded=if(evidence.isNullOrBlank())q.contains(topic,true)&&MemoryGrounding.supported(q,value)
                 else MemoryGrounding.supported(q,evidence)&&MemoryGrounding.supported(evidence,value)
@@ -527,6 +528,9 @@ internal object AksaraMemoryProfile {
         }
         return result
     }
+    /** A place, an age or a workplace is a short value, also when a model quotes the sentence it stands in. */
+    private val shortValues=setOf("Umur","Lokasi","Tempat kerja","Tempat asal")
+    private fun ownValue(topic:String,value:String)=if(NativeMemoryIntegrity.canonicalTopic(topic) in shortValues)MemorySubject.bare(value) else value
     private val ownersOwn=setOf("Identiti","Panggilan","Umur","Lokasi","Peranan")
     /** The people a proposal names. Each value must stand in the owner's own words and be said of that person. Someone new
      * needs a relation; what is already known changes only through a stated update. */

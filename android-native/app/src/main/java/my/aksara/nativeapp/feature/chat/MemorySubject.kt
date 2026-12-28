@@ -102,6 +102,27 @@ internal object MemorySubject {
         }
     }
 
+    private val spoken=Regex("""[\p{L}\p{N}\p{Mn}\p{Mc}]+""")
+    private val clauseEnd=Regex("""[.!?,;:\n]+""")
+    private val states=set("umur umurnya berumur berusia aged age kerja bekerja live lives living stay moved")
+    private val hedges=set("sebenarnya actually sekarang skrg now je ja saja jer lagi still masih tau")
+    private fun frame(low:String)=low in owner||low in dwells||low in states||low in places
+    /**
+     * The fact inside a value that a model quoted as a whole sentence: "aku still duk selangor sebenarnya" is "selangor".
+     * Only words around the fact are left out, never one inside it. Null when no single fact is left, so a sentence is
+     * never stored as the place where the owner lives. A value that is not a sentence about the owner stays as it is.
+     */
+    fun bare(value:String):String? {
+        fun words(text:String)=spoken.findAll(text).toList()
+        fun sentence(text:String)=words(text).map{it.value.lowercase(Locale.ROOT)}.let{all->all.any{it in owner}||all.firstOrNull() in dwells}
+        if(!sentence(value))return value
+        val clause=value.split(clauseEnd).filter(::sentence).singleOrNull()?:return null
+        val left=words(clause).dropWhile{val low=it.value.lowercase(Locale.ROOT);frame(low)||low in openings}
+            .dropLastWhile{val low=it.value.lowercase(Locale.ROOT);frame(low)||low in hedges}
+        if(left.isEmpty()||left.any{val low=it.value.lowercase(Locale.ROOT);low in owner||low in dwells||low in not||low in breaks})return null
+        return clause.substring(left.first().range.first,left.last().range.last+1)
+    }
+
     /** Whether [value], as it stands in [evidence], is said of [name]. */
     fun isOf(name:String,q:String,evidence:String,value:String,relation:Boolean):Boolean {
         val r=Reading(q,name)

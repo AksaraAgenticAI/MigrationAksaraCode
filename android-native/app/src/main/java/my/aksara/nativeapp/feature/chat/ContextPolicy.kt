@@ -173,7 +173,7 @@ object ContextPolicy {
         setOf("color","colour","warna"),
         setOf("age","umur","usia"),
         setOf("job","occupation","role","pekerjaan","peranan","kerja"),
-        setOf("location","lokasi","residence","tinggal","menetap"),
+        setOf("location","lokasi","residence","tinggal","menetap","duduk","duk","dok","live"),
         setOf("cat","kucing"),
         setOf("name","nama","identiti","identity"),
         setOf("interest","interests","minat","meminati","gemar"),
