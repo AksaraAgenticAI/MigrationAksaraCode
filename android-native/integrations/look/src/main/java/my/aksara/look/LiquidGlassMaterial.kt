@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package my.aksara.look
 
+import android.graphics.BitmapShader
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -69,6 +70,12 @@ object LiquidGlassMaterial {
         /** Canvas uses the exact same kernel with an aligned source shader. */
         fun paintShader(input: Shader, geometry: Geometry, motion: Motion = Motion()): Shader? = runCatching {
             if (!update(geometry, motion)) return null
+            // RuntimeShader children default to NEAREST even when the outer Paint
+            // enables bitmap filtering; RenderEffect's image input is interpolated.
+            // Align the bitmap sampling contract, not the optical gate tolerance.
+            if (input is BitmapShader && input.filterMode != BitmapShader.FILTER_MODE_LINEAR) {
+                input.setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
+            }
             shader.setInputShader("backdrop", input)
             effect = null
             shader

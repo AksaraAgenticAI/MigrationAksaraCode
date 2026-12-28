@@ -106,6 +106,9 @@ class LiquidGlassOpticalGateTest {
                 Path.CANVAS -> Canvas(Modifier.matchParentSize()) {
                     val geometry=LiquidGlassMaterial.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
                     paint.shader=requireNotNull(canvasLens.paintShader(input,geometry,motion()))
+                    check(input.filterMode == BitmapShader.FILTER_MODE_LINEAR) {
+                        "Canvas RuntimeShader child must explicitly interpolate samples"
+                    }
                     drawIntoCanvas { it.nativeCanvas.drawRect(0f,0f,size.width,size.height,paint) }
                 }
             }
@@ -144,6 +147,8 @@ class LiquidGlassOpticalGateTest {
         val raw = capture(Path.RAW)
         val candidate = capture(Path.CANDIDATE)
         val native = capture(Path.CANVAS)
+        // Preserve the actual visual evidence even if a pixel assertion fails.
+        keep(raw,"raw");keep(candidate,"compose");keep(native,"native")
         val density=compose.activity.resources.displayMetrics.density
         val y=raw.height/2
         val from=(9*density).roundToInt()
@@ -166,16 +171,23 @@ class LiquidGlassOpticalGateTest {
         }
         var agreement=0
         for(x in from..to) if(distance(candidate.getPixel(x,y),native.getPixel(x,y))<=24) agreement++
-        assertTrue("Compose and Canvas optical edge disagrees: $agreement",agreement>=(to-from+1)*.70)
-        keep(raw,"raw");keep(candidate,"compose");keep(native,"native")
+        val edgeSamples = (from..to).map { x ->
+            JSONObject().put("x",x).put("raw",raw.getPixel(x,y))
+                .put("compose",candidate.getPixel(x,y)).put("native",native.getPixel(x,y))
+                .put("rgbDistance",distance(candidate.getPixel(x,y),native.getPixel(x,y)))
+        }
+        File(evidenceDir(),"edge-comparison.json").writeText(JSONObject()
+            .put("density",density.toDouble()).put("y",y).put("agreement",agreement)
+            .put("samples",JSONArray(edgeSamples)).toString(2))
+        assertTrue("Compose and Canvas optical edge disagrees: $agreement of ${to-from+1}",agreement>=(to-from+1)*.70)
         // Replace the actual captured source, not the lens uniforms or foreground.
         compose.runOnIdle { variant=1 }
         val replacement=capture(Path.RAW)
         val changed=capture(Path.CANDIDATE)
+        keep(replacement,"raw-replaced-source");keep(changed,"compose-replaced-source")
         val x=mid+(20*density).roundToInt()
         assertTrue("Fixture must change its interior source",distance(raw.getPixel(x,y),replacement.getPixel(x,y))>100)
         assertTrue("Lens retained an old frame",distance(replacement.getPixel(x,y),changed.getPixel(x,y))<=9)
-        keep(changed,"compose-replaced-source")
     }
 
     private fun repeatedFrames(which:Path): List<Long> {
