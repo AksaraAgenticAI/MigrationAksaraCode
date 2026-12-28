@@ -96,6 +96,59 @@ class FluidPagesTest {
         assertEquals(0f, pages.focus.value, 0f)
     }
 
+    @Test fun aNewGestureCancelsThePreviousReturnBeforeItCanMoveThePage() = runBlocking {
+        val clock = BroadcastFrameClock()
+        withTimeout(5_000L) {
+            withContext(clock) {
+                val job = SupervisorJob()
+                try {
+                    val pages = FluidPages(CoroutineScope(coroutineContext + job))
+                    pages.present("settings", "settings", true, false, null); pages.move(false)
+                    repeat(4) { yield() }
+                    val page = pages.live!!
+                    pages.drag(page, .6f)
+                    pages.release(page, 0f)
+                    yield()
+                    clock.sendFrame(8_333_333L); yield()
+                    pages.drag(page, .9f)
+                    repeat(12) { frame ->
+                        clock.sendFrame((frame + 2L) * 8_333_333L)
+                        repeat(4) { yield() }
+                    }
+                    assertEquals(FluidMotion.dragged(.9f), page.shown.value, 0f)
+                    assertEquals(page.shown.value, pages.focus.value, 0f)
+                    assertFalse(page.shown.isRunning)
+                } finally { job.cancel() }
+            }
+        }
+    }
+
+    @Test fun disablingMotionWhileGestureReturnIsPendingSettlesWithoutRestart() = runBlocking {
+        val clock = BroadcastFrameClock()
+        withTimeout(5_000L) {
+            withContext(clock) {
+                val job = SupervisorJob()
+                try {
+                    val pages = FluidPages(CoroutineScope(coroutineContext + job))
+                    pages.present("settings", "settings", true, false, null); pages.move(false)
+                    repeat(4) { yield() }
+                    val page = pages.live!!
+                    pages.drag(page, .8f); pages.release(page, 0f)
+                    yield()
+                    pages.move(false)
+                    repeat(16) { frame ->
+                        clock.sendFrame((frame + 1L) * 8_333_333L)
+                        repeat(4) { yield() }
+                    }
+                    assertEquals(1f, page.shown.value, 0f)
+                    assertEquals(1f, pages.focus.value, 0f)
+                    assertFalse(page.shown.isRunning)
+                    assertFalse(pages.focus.isRunning)
+                } finally { job.cancel() }
+            }
+        }
+    }
+
     @Test fun theWayOutBeginsWhereTheFingerLeftThePage() {
         assertEquals(1f, FluidMotion.dragged(0f), 0f)
         assertEquals("solid under the finger", 1f, FluidMotion.alpha(FluidMotion.dragged(1f)), 0f)

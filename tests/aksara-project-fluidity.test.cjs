@@ -48,7 +48,10 @@ test("predictive back commits only on completed flow and honours motion policy",
  const f=read(main+"core/design/FluidityInteraction.kt");
  assert.match(f,/PredictiveBackHandler/);
  assert.match(f,/events\.collect[\s\S]*latestBack\(\)[\s\S]*finally/);
- assert.match(f,/BackHandler\(enabled=enabled\)/);
+ assert.match(f,/val acceptsBack=enabled && LocalFluidPage.current\?\.live!=false/);
+ assert.match(f,/BackHandler\(enabled=acceptsBack\)/);
+ assert.match(f,/PredictiveBackHandler\(enabled=acceptsBack\)/);
+ assert.match(f,/if\(!latestAcceptsBack\)return@PredictiveBackHandler/);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/animated=fluidity&&aksaraMotionAllowed\(\)/);
  assert.match(read(main+"feature/chat/AksaraGlassModal.kt"),/fluidityBackTransform\(\)/);
 });
@@ -171,4 +174,15 @@ test("appearance preview reuses the idle composer and current navigation labels"
  assert.match(read(main+"feature/dashboard/DashboardModules.kt"),/LITERATURE_ROUTE="library-shortcut"/);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/overlay=="library"\) my\.aksara\.nativeapp\.feature\.library\.PoetryLibrary\(/);
  assert.doesNotMatch(o,/"library" ->/);
+});
+
+test("global motion policy reaches in-flight page springs and switch draws",()=>{
+ const p=read(main+"core/design/FluidPages.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),c=read(main+"feature/crypto/CryptoExperience.kt"),m=read(main+"feature/chat/AksaraModeSegments.kt");
+ assert.match(s,/LaunchedEffect\(overlay,thinkingMotionAllowed\)\{pages.move\(thinkingMotionAllowed\)\}/);
+ assert.match(c,/LaunchedEffect\(shown,motion\)\{pages.move\(motion&&moves\[0\]\)/);
+ assert.match(p,/if \(!motion\) releaseJob\?\.cancel\(\)/);
+ assert.match(p,/suspend fun drag[\s\S]*?releaseJob\?\.cancel\(\)[\s\S]*?page.shown.snapTo\(to\)/);
+ assert.match(p,/page === carriedPage && carried != 0f/);
+ assert.match(m,/drawBehind\{drawRect\(thumbInk.copy\(alpha=.45f\+\.55f\*at.coerceIn\(0f,1f\)\)\)\}/);
+ assert.match(s,/DashboardPanel\(state,dashboardScroll,active=screenActive&&page.live/);
 });

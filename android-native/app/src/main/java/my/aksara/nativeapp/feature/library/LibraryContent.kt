@@ -92,7 +92,7 @@ private data class Section(val title:String,val paragraphs:List<String>)
     fun put(){draft?.let{if(it.written)paper.close() else paper.delete(it.id)}}
     fun back(){if(draft!=null)put() else if(open>=0)selected=null else onClose()}
     AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,border=Color.Transparent,expanded=true){
-        BackHandler(enabled=open>=0||draft!=null){back()}
+        BackHandler(enabled=(open>=0||draft!=null)&&my.aksara.nativeapp.core.design.LocalFluidPage.current?.live!=false){back()}
         if(draft!=null)TypewriterEditor(paper,draft,uiLabel("New Poem","Puisi Baharu"),onBack={back()},onRename={renaming=true},onExport=null){
             PoemDraftActions(draft.asPoem(),draft.written,onAdd={selected=draft.id;put()},onShare={paper.flush();card=draft.asPoem()})
         } else Column(Modifier.fillMaxSize()){

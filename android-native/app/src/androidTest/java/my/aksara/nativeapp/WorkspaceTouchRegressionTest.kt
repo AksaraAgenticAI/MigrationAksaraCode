@@ -89,6 +89,32 @@ class WorkspaceTouchRegressionTest {
         }
     }
 
+    @Test fun leavingPageCannotInterceptBackForTheVisiblePage(){
+        val leaving=my.aksara.nativeapp.core.design.FluidPages.Page("old","old",true)
+        var currentBacks=0
+        var leavingBacks=0
+        compose.setContent {
+            my.aksara.nativeapp.core.design.fluidityBackProgress(enabled=true,animated=false,pages=null){currentBacks++}
+            CompositionLocalProvider(my.aksara.nativeapp.core.design.LocalFluidPage provides leaving){
+                my.aksara.nativeapp.core.design.fluidityBackProgress(enabled=true,animated=false,pages=null){leavingBacks++}
+            }
+        }
+        compose.runOnIdle{leaving.live=false}
+        compose.waitForIdle()
+        compose.runOnIdle{
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+            assertEquals(1,currentBacks)
+            assertEquals(0,leavingBacks)
+            leaving.live=true
+        }
+        compose.waitForIdle()
+        compose.runOnIdle{
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+            assertEquals(1,currentBacks)
+            assertEquals(1,leavingBacks)
+        }
+    }
+
     @Test fun dashboardMenuReopensTwentyTimesWithoutResettingChatSession(){
         compose.setContent { AksaraApp() }
         val device=androidx.test.uiautomator.UiDevice.getInstance(

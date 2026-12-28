@@ -197,7 +197,7 @@ private fun gutenbergPages(text:String):List<String>{
     }
     fun back(){if(readingId>0)readingId=0 else if(detailId>0){detailId=0;notice=null} else onClose()}
     AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,expanded=true){
-        BackHandler(enabled=detailId>0){back()}
+        BackHandler(enabled=detailId>0&&my.aksara.nativeapp.core.design.LocalFluidPage.current?.live!=false){back()}
         val current=if(readingId>0)find(readingId) else null
         if(current!=null){
             val content by produceState<GutenbergText?>(null,current.id){

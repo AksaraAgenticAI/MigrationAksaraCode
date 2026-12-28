@@ -790,7 +790,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         pages.present(overlay,overlay?.let(::overlayFamily),overlay?.let(::flowsAway)==true,returning[0],if(fromButton&&!returning[0])LiveTouch.recent() else null)
         returning[0]=false
     }
-    LaunchedEffect(overlay){pages.move(thinkingMotionAllowed)}
+    LaunchedEffect(overlay,thinkingMotionAllowed){pages.move(thinkingMotionAllowed)}
     // Read as facts, not as numbers: the screen is not composed again for every step of the motion.
     val pageFocusVisible by remember{derivedStateOf{pages.focus.value>.001f}}
     val pageFocusCovers by remember{derivedStateOf{pages.focus.value>=FluidMotion.COVERED}}
@@ -1356,7 +1356,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay)) Modifier.imePadding() else Modifier
                 )) {
-                if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive,onClose={dismissOverlay()},onNavigate={open(it)},
+                if(overlay=="dashboard") my.aksara.nativeapp.feature.dashboard.DashboardPanel(state,dashboardScroll,active=screenActive&&page.live,onClose={dismissOverlay()},onNavigate={open(it)},
                     onNewChat={startNewChat()},onRestoreSession={id->cancelSpeech();stopListening();onRestoreSession(id)},
                     onPin=onPinSession,onRename=onRenameSession,onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     onSearchMeaning=onSearchMeaning,onFound={hit,query->

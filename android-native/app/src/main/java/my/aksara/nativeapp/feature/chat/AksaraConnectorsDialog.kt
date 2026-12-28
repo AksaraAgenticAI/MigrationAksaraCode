@@ -82,7 +82,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
             finally { busy = false; operation = null; refresh++ }
         }
     }
-    androidx.activity.compose.BackHandler(enabled = entry != null || busy) { back() }
+    androidx.activity.compose.BackHandler(enabled = (entry != null || busy) && my.aksara.nativeapp.core.design.LocalFluidPage.current?.live != false) { back() }
     val detail = entry != null
     AksaraGlassModal(onClose = { back() }, preferredHeight = if(detail) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),

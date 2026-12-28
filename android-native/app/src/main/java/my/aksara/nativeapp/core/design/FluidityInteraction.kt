@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 // The system owns the refresh-rate decision. Never force a display mode or
 // resolution switch; request higher pacing only for active foreground work.
@@ -47,14 +48,24 @@ internal val LocalFluidityBackProgress = staticCompositionLocalOf<State<Float>?>
  */
 @Composable internal fun fluidityBackProgress(enabled:Boolean,animated:Boolean,pages:FluidPages?=LocalFluidPages.current,holds:Boolean=false,closes:()->Boolean={false},onBack:()->Unit):State<Float> {
     val progress=remember { FluidBack() }
+    // Exiting content is kept for its pixels only; it must not win a subsequent Back dispatch.
+    val acceptsBack=enabled && LocalFluidPage.current?.live!=false
     val scope=rememberCoroutineScope()
     val latestBack by rememberUpdatedState(onBack)
     val latestCloses by rememberUpdatedState(closes)
     val latestAnimated by rememberUpdatedState(animated)
+    val latestAcceptsBack by rememberUpdatedState(acceptsBack)
     val latestPages by rememberUpdatedState(pages)
+    val reset=remember { arrayOfNulls<Job>(1) }
+    // Keep a leaving panel at its gesture position; a reopened panel starts at rest.
+    LaunchedEffect(acceptsBack,animated) {
+        if(acceptsBack || !animated){reset[0]?.cancel();progress.follow(0f)}
+    }
     if(Build.VERSION.SDK_INT>=34 && animated) {
-        PredictiveBackHandler(enabled=enabled) { events ->
-            val page=latestPages?.live?.takeIf{it.flows}
+        PredictiveBackHandler(enabled=acceptsBack) { events ->
+            reset[0]?.cancel()
+            val owner=latestPages
+            val page=owner?.live?.takeIf{it.flows}
             val finger=GestureSpeed()
             var done=false
             var leaves=false
@@ -63,24 +74,25 @@ internal val LocalFluidityBackProgress = staticCompositionLocalOf<State<Float>?>
                     val at=if(latestAnimated) event.progress.coerceIn(0f,1f) else 0f
                     finger.add(at,android.os.SystemClock.uptimeMillis())
                     progress.follow(at)
-                    if(page!=null)latestPages?.drag(page,at)
+                    if(page!=null&&latestAnimated&&latestAcceptsBack)owner?.drag(page,at)
                 }
+                if(!latestAcceptsBack)return@PredictiveBackHandler
                 done=true
                 val way=progress.leave
-                if(page!=null)latestPages?.release(page,finger.speed)
+                if(page!=null&&latestAnimated)owner?.release(page,finger.speed)
                 leaves=page==null&&way!=null&&latestCloses()
                 if(leaves)way?.invoke(latestBack) else latestBack()
             } finally {
-                if(!done&&page!=null)latestPages?.release(page,0f)
-                if(!done||!holds)scope.launch{
+                if(!done&&page!=null&&latestAnimated)owner?.release(page,0f)
+                if(!done||!holds)reset[0]=scope.launch{
                     // A dialog on its way out keeps the size at which the finger left it.
                     if(leaves)kotlinx.coroutines.delay(AksaraMotionTokens.exitMs.toLong())
-                    progress.rest()
+                    if(latestAnimated)progress.rest() else progress.follow(0f)
                 }
             }
         }
     } else {
-        BackHandler(enabled=enabled) { val way=progress.leave;if(latestPages?.live?.flows!=true&&way!=null&&latestCloses())way(latestBack) else latestBack() }
+        BackHandler(enabled=acceptsBack) { val way=progress.leave;if(latestPages?.live?.flows!=true&&way!=null&&latestCloses())way(latestBack) else latestBack() }
     }
     return progress
 }
