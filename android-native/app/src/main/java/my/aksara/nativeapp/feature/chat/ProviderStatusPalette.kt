@@ -22,14 +22,6 @@ internal object ProviderStatusPalette {
         else -> unknown
     }
 
-    /** For the Free Fallback page: how many providers can answer now, from current evidence. */
-    fun overview(health: ProviderHealthSnapshot?): String {
-        if (health == null) return "Unverified"
-        val usable = health.providers.count { it.id in ProviderConnectionStatus.expected &&
-            ProviderConnectionStatus.state(it.status, it.http ?: 0, it.reason) in setOf("online", "ready") }
-        return "$usable ready"
-    }
-
     fun summary(providers: List<Pair<String, String>>): String {
         val normalized = ProviderConnectionStatus.expected.map { id ->
             providers.firstOrNull { it.first == id }?.second?.trim()?.lowercase().orEmpty()

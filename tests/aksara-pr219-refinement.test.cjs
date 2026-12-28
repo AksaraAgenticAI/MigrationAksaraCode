@@ -40,7 +40,7 @@ test("main AI Models shows four rows; their statuses are on their own pages and 
  // Adaptive and the owner's own keys have no switch above the rows: the keys are behind Free Fallback.
  assert.doesNotMatch(read(chat+"PersonalProviderContent.kt"),/AksaraModeSegments/);assert.match(menu,/id==BYOK->FREE/);
  assert.doesNotMatch(menu.slice(menu.indexOf("fun AdaptiveMenuContent"),menu.indexOf("internal fun ProviderRow")),/uiStatusLabel|ProviderStatusPalette|\| /);
- assert.ok(health.includes("ProviderStatusPalette.overview(state.providerHealth)"));
+ assert.ok(!health.includes("Overall status"),"each row already says its status");
  const page=menu.slice(menu.indexOf("fun AskesisMemoryContent"));
  assert.ok(page.indexOf('AskesisStateRow("askesis"')>page.indexOf('AskesisStateRow("memory"'),"Askesis comes last on its page");
 });

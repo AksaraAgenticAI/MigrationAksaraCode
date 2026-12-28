@@ -79,7 +79,8 @@ test("Settings navigation rows carry no status and the detail pages do",()=>{
  assert.doesNotMatch(account.slice(account.indexOf("fun AksaraAccountCard")),/value=|Status/);
  assert.match(between(account,"fun LocalAccountSettings","fun AksaraAccountCard"),/AksaraText\(account\.name/);
  const provider=read(chat+"ProviderHealthContent.kt");
- assert.match(provider,/val overall=ProviderConnectionStatus\.label\(state\.providers\)[\s\S]*uiStatusLabel\(overall\)/);
+ // Owner, 28 December: each provider says its own status, and no line above them repeats it.
+ assert.match(provider,/ProviderRow\(label,listOf\(providerAccessLabel\(id\),providerHealthLabel\(normalized\)\)/);
  for(const page of ["themes","language","colors","wallpaper"])assert.match(customize,new RegExp('AksaraSettingsRow\\(AksaraCustomizeTitle\\("'+page+'"\\),"\\w+",\\{onPage\\("'+page+'"\\)\\}\\)\\n'),page);
  for(const chosen of ['ThemeCard(id,title,appearance.theme==id,','AksaraSettingsChoice("English","language",appearance.language=="en",'])assert.ok(customize.includes(chosen),chosen);
  assert.match(customize,/WallpaperCard\(id,title,appearance\.wallpaper==id/);

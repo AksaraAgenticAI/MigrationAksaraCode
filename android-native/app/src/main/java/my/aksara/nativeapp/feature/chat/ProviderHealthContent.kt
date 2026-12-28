@@ -35,11 +35,9 @@ import my.aksara.nativeapp.core.design.*
     fun label(id:String)=ProviderIdentity.of(id)?.name?:id
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)){
         if(expandedId.isBlank()){
-            val overall=ProviderConnectionStatus.label(state.providers)
-            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.SpaceBetween){
-                AksaraText(uiLabel("Overall status","Status keseluruhan"),size=13f,line=18f,weight=600)
-                AksaraText(if(state.providerRefreshing)uiStatusLabel("Checking") else uiStatusLabel(overall)+(if(state.providerHealth==null)"" else " · "+uiStatusLabel(ProviderStatusPalette.overview(state.providerHealth))),size=13f,line=18f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(aiModelStatusInk(overall)))
-            }
+            // Each row says its own status. Only what no row can say is told above them: the gateway did not answer.
+            if(backend!=null&&!state.providerRefreshing)AksaraText(uiStatusLabel(ProviderConnectionStatus.label(state.providers)),
+                Modifier.padding(horizontal=16.dp),size=13f,line=18f,weight=AksaraTypeRole.STATUS.weight,color=aksaraMotionColor(AksaraSemanticColour.error))
             // One continuous list. Display order is independent of adaptive routing.
             AksaraSettingsCluster { ProviderConnectionStatus.expected.forEach { id ->
                 ProviderOverviewCard(id,label(id),normalizedStatus(id),state,Modifier.fillMaxWidth(),onClick={onExpandedChange(id)})

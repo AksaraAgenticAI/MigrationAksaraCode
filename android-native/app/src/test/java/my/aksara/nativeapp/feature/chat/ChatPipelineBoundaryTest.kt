@@ -108,7 +108,6 @@ class ChatPipelineBoundaryTest {
         owner.refreshProviders(true).join()
         assertEquals(listOf(""),device.probes)
         assertEquals(mapOf("groq" to "ready","apisfreellm" to "ready","kilo" to "online"),state.value.providerHealth!!.providers.associate{it.id to it.status})
-        assertEquals("3 ready",ProviderStatusPalette.overview(state.value.providerHealth))
     }
     @Test fun directProbeNeverAsksTheGatewayAndSurvivesItsOutage() = runTest {
         val state=MutableStateFlow(ChatState());val device=DeviceRows();var gateway=0
