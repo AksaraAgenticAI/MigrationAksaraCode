@@ -91,7 +91,7 @@ test('the Dynamic Island shares the glass but stays still: no tilt, touch or dis
   const f = read('android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt');
   assert.match(f, /if \(dispersion > 0\.5 && bevel > 0\.03\)/);
   assert.match(f, /float pressure = touch.z \* exp/);
-  assert.match(f, /setFloatUniform\("touch", bounded.touchX, bounded.touchY, bounded.press\)/);
+  assert.match(f, /setFloatUniform\("touch", motion\.touchX, motion\.touchY, motion\.press\.coerceIn\(0f, 1f\)\)/);
   const d = read(main + 'core/design/AksaraDesign.kt');
   assert.match(d, /val interactive = optical && physics/);
   assert.match(d, /val touchPress = if\(useShader && interactive\)/);

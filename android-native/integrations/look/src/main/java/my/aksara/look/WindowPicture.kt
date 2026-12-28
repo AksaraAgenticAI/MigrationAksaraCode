@@ -26,6 +26,7 @@ import kotlin.math.roundToInt
 abstract class WindowPicture : Drawable() {
     protected val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val placed = Matrix()
+    private val lastPlaced = Matrix()
     private val here = IntArray(2)
     private val drawnAt = IntArray(2)
     private var shownPicture: Bitmap? = null
@@ -46,14 +47,22 @@ abstract class WindowPicture : Drawable() {
         if (picture == null) return null
         view.getLocationOnScreen(here)
         here.copyInto(drawnAt)
-        if (picture !== shownPicture) {
+        if (!AksaraWallpaper.place(picture, view, here[0] + bounds.left - outset, here[1] + bounds.top - outset, placed)) return null
+        val changedPicture = picture !== shownPicture
+        if (changedPicture) {
             shownPicture = picture
             pictureShader = BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
             }
         }
-        if (!AksaraWallpaper.place(picture, view, here[0] + bounds.left - outset, here[1] + bounds.top - outset, placed)) return null
-        return pictureShader!!.apply { setLocalMatrix(placed) }
+        // The same picture still moves with its actual owner window.
+        // Skip only a truly unchanged local matrix, never a new source.
+        return pictureShader!!.apply {
+            if (changedPicture || placed != lastPlaced) {
+                setLocalMatrix(placed)
+                lastPlaced.set(placed)
+            }
+        }
     }
 
     /** Lists and sheets move their views without drawing them again, so what is behind them is asked for again here. */
@@ -152,14 +161,14 @@ open class GlassSurface(
             renderer?.paintShader(clearScene,
                 LiquidGlassMaterial.Geometry(width,height,corner,density,
                     width+2*pad,height+2*pad,pad.toFloat(),pad.toFloat()),
-                LiquidGlassMaterial.Motion(lightY=1f,dispersion=false))
+                STILL_MOTION)
             else null
         val visibleScene = lens ?: if (hardwareOptics && !rim) clearScene
             else if (glass) scene(AksaraWallpaper.settled) else null
         canvas.save()
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+        paint.shader = visibleScene
         if (visibleScene != null) {
-            paint.shader = visibleScene
             if (lens != null) {
                 canvas.save()
                 canvas.translate(-pad.toFloat(),-pad.toFloat())
@@ -191,6 +200,7 @@ open class GlassSurface(
     }
 
     companion object {
+        private val STILL_MOTION = LiquidGlassMaterial.Motion(lightY=1f,dispersion=false)
         private val SELECTED = Color.argb(56, 255, 255, 255)
         private val SELECTED_ON_LIGHT = Color.argb(28, 0, 0, 0)
         private val LIFT = Color.argb(30, 255, 255, 255)

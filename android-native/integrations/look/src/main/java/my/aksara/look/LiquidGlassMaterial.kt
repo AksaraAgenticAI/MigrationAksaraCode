@@ -11,7 +11,7 @@ import kotlin.math.min
 
 /** One optical material for the Compose backdrop adapter and native Canvas adapter.
  * Bounds are pixels in the source sampling layer, not normalized texture coordinates.
- * Foreground must be drawn separately. Prototype: not yet wired into production.
+ * Foreground must be drawn separately. Used by the shared production surface and native views.
  */
 object LiquidGlassMaterial {
     data class Geometry(
@@ -19,7 +19,8 @@ object LiquidGlassMaterial {
         val sourceWidth: Float = width, val sourceHeight: Float = height,
         val left: Float = 0f, val top: Float = 0f,
     ) {
-        val valid: Boolean get() = listOf(width, height, corner, density, sourceWidth, sourceHeight, left, top).all { it.isFinite() } &&
+        val valid: Boolean get() = width.isFinite() && height.isFinite() && corner.isFinite() && density.isFinite() &&
+            sourceWidth.isFinite() && sourceHeight.isFinite() && left.isFinite() && top.isFinite() &&
             width > 1f && height > 1f && density > 0f && corner >= 0f && left >= 0f && top >= 0f &&
             sourceWidth >= left + width && sourceHeight >= top + height
         val radius: Float get() = corner.coerceIn(0f, min(width, height) * .5f)
@@ -32,32 +33,38 @@ object LiquidGlassMaterial {
         val touchX: Float = 0f, val touchY: Float = 0f, val press: Float = 0f,
         val strength: Float = 1f, val dispersion: Boolean = true,
     ) {
-        val valid: Boolean get() = listOf(lightX, lightY, touchX, touchY, press, strength).all { it.isFinite() }
+        val valid: Boolean get() = lightX.isFinite() && lightY.isFinite() && touchX.isFinite() && touchY.isFinite() &&
+            press.isFinite() && strength.isFinite()
     }
 
     /** A renderer is owned by one surface; mutable uniforms must never be shared across views. */
     @RequiresApi(33)
     class Renderer private constructor(private val shader: RuntimeShader) {
-        private var previous: Pair<Geometry, Motion>? = null
+        private var previousGeometry: Geometry? = null
+        private var previousMotion: Motion? = null
         private var effect: RenderEffect? = null
 
         private fun update(geometry: Geometry, motion: Motion): Boolean {
             if (!geometry.valid || !motion.valid) return false
-            val bounded = motion.copy(lightX = motion.lightX.coerceIn(-1f, 1f), lightY = motion.lightY.coerceIn(-1f, 1f),
-                press = motion.press.coerceIn(0f, 1f), strength = motion.strength.coerceIn(0f, 1f))
-            val next = geometry to bounded
-            if (previous == next) return true
+            // The submitted values are immutable. A still surface retains the
+            // existing uniforms/effect without allocating a List, Pair, or copy.
+            if (previousGeometry == geometry && previousMotion == motion) return true
+            // A failed native setter cannot leave the cache claiming that the
+            // old uniforms are still intact.
+            previousGeometry = null
+            previousMotion = null
+            effect = null
             shader.setFloatUniform("extent", geometry.width, geometry.height)
             shader.setFloatUniform("sourceExtent", geometry.sourceWidth, geometry.sourceHeight)
             shader.setFloatUniform("origin", geometry.left, geometry.top)
             shader.setFloatUniform("corner", geometry.radius)
             shader.setFloatUniform("band", geometry.bevel)
-            shader.setFloatUniform("light", bounded.lightX, bounded.lightY)
-            shader.setFloatUniform("touch", bounded.touchX, bounded.touchY, bounded.press)
-            shader.setFloatUniform("strength", bounded.strength)
-            shader.setFloatUniform("dispersion", if (bounded.dispersion) 1f else 0f)
-            previous = next
-            effect = null
+            shader.setFloatUniform("light", motion.lightX.coerceIn(-1f, 1f), motion.lightY.coerceIn(-1f, 1f))
+            shader.setFloatUniform("touch", motion.touchX, motion.touchY, motion.press.coerceIn(0f, 1f))
+            shader.setFloatUniform("strength", motion.strength.coerceIn(0f, 1f))
+            shader.setFloatUniform("dispersion", if (motion.dispersion) 1f else 0f)
+            previousGeometry = geometry
+            previousMotion = motion
             return true
         }
 
@@ -76,6 +83,8 @@ object LiquidGlassMaterial {
             if (input is BitmapShader && input.filterMode != BitmapShader.FILTER_MODE_LINEAR) {
                 input.setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
             }
+            // The same BitmapShader object may have a different local matrix.
+            // Rebind after scene movement; an identity-only cache would freeze that input.
             shader.setInputShader("backdrop", input)
             effect = null
             shader

@@ -170,6 +170,25 @@ class LiquidGlassOpticalGateTest {
         File(evidenceDir(),name+".png").outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
     }
 
+    @Test fun stillMaterialReusesEffectButGeometryAndMotionInvalidateIt() {
+        if (Build.VERSION.SDK_INT < 33) return
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val lens = requireNotNull(LiquidGlassMaterial.Renderer.create())
+            val g = LiquidGlassMaterial.Geometry(164f, 104f, 22f, 1f, 180f, 120f, 8f, 8f)
+            val m = LiquidGlassMaterial.Motion()
+            val first = requireNotNull(lens.effect(g, m))
+            org.junit.Assert.assertSame(first, lens.effect(g.copy(), m.copy()))
+            assertNull(lens.effect(g.copy(left = Float.NaN), m))
+            assertNull(lens.effect(g, m.copy(press = Float.POSITIVE_INFINITY)))
+            org.junit.Assert.assertSame(first, lens.effect(g, m))
+            val moving = requireNotNull(lens.effect(g, m.copy(press = .6f, touchX = 36f, touchY = 42f)))
+            org.junit.Assert.assertNotSame(first, moving)
+            val resized = requireNotNull(lens.effect(g.copy(width = 160f), m))
+            org.junit.Assert.assertNotSame(moving, resized)
+            org.junit.Assert.assertSame(resized, lens.effect(g.copy(width = 160f), m))
+        }
+    }
+
     @Test fun sourceAndCanvasReallyRefractAndPreserveForeground() {
         if(Build.VERSION.SDK_INT<33) {
             assertNull("Unsupported API must not create a runtime lens",LiquidGlassMaterial.Renderer.create())
