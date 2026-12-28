@@ -26,6 +26,20 @@ class MarkdownTableTest {
         assertEquals(12,grid.rows.single().size)
         assertEquals("x",grid.rows.single()[0])
     }
+    @Test fun proseWithoutPipesPreservesWhitespaceLikeTheTableScanner() {
+        for((source,expected) in listOf(
+            "" to "", "\n\n" to "\n\n", " \n\t\r\n" to " \n\t\r\n",
+            "\nIntro\n\nOutro\n\n" to "\nIntro\n\nOutro", "Title\r\nBody\r\n" to "Title\r\nBody\r",
+            "Intro\n \n" to "Intro\n ", "**tebal** \uD83C\uDF37" to "**tebal** \uD83C\uDF37"
+        )) assertEquals(source, listOf(MarkdownTable.Block.Text(expected)), MarkdownTable.split(source))
+    }
+    @Test fun aPipeFreeLineBeforeAValidTableDoesNotHideIt() {
+        val source="Intro\n| a | b |\n|---|---|\n| 1 | 2 |\nOutro\n"
+        val blocks=MarkdownTable.split(source)
+        assertEquals(MarkdownTable.Block.Text("Intro"),blocks.first())
+        assertEquals(listOf(listOf("1","2")),(blocks[1] as MarkdownTable.Block.Grid).table.rows)
+        assertEquals(MarkdownTable.Block.Text("Outro"),blocks.last())
+    }
     @Test fun inlineCodeAndBoldAreStyledWithoutMarkers() {
         val text=MarkdownTable.inline("**ok** `npm test`",androidx.compose.ui.text.SpanStyle())
         assertEquals("ok npm test",text.text)

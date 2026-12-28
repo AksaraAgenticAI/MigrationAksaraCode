@@ -60,7 +60,9 @@ abstract class WindowPicture : Drawable() {
     /** Lists and sheets move their views without drawing them again, so what is behind them is asked for again here. */
     private fun follow() {
         val view = view() ?: return
-        if (!view.isShown) return
+        // A registered drawable can outlive a visible activity (e.g. the music app behind Chat).
+        // Do not query coordinates or invalidate it until its window is actually visible again.
+        if (!view.isAttachedToWindow || view.windowVisibility != View.VISIBLE || !view.isShown) return
         view.getLocationOnScreen(here)
         if (here[0] != drawnAt[0] || here[1] != drawnAt[1]) invalidateSelf()
     }
@@ -121,6 +123,10 @@ open class GlassSurface(
     private val over = Paint(Paint.ANTI_ALIAS_FLAG)
     private var selected = false
     private var shader: Any? = null
+    private var lensWidth = Float.NaN
+    private var lensHeight = Float.NaN
+    private var lensCorner = Float.NaN
+    private var lensDensity = Float.NaN
 
     /** Rows and tabs that are selected say so without a second kind of surface. */
     override fun isStateful() = true
@@ -167,9 +173,20 @@ open class GlassSurface(
     private fun lens(scene: BitmapShader, width: Float, height: Float, corner: Float): Shader {
         val lens = shader as? RuntimeShader ?: RuntimeShader(LENS).also { shader = it }
         lens.setInputShader("backdrop", scene)
-        lens.setFloatUniform("extent", width, height)
-        lens.setFloatUniform("corner", corner)
-        lens.setFloatUniform("unit", density)
+        // Moving over the wallpaper still rebinds the scene every draw. Geometry uniforms only
+        // change when the surface is resized or its density/radius changes, not on every scroll frame.
+        if (lensWidth != width || lensHeight != height) {
+            lens.setFloatUniform("extent", width, height)
+            lensWidth = width; lensHeight = height
+        }
+        if (lensCorner != corner) {
+            lens.setFloatUniform("corner", corner)
+            lensCorner = corner
+        }
+        if (lensDensity != density) {
+            lens.setFloatUniform("unit", density)
+            lensDensity = density
+        }
         return lens
     }
 
