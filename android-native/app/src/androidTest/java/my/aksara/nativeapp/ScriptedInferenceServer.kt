@@ -100,7 +100,7 @@ internal class ScriptedInferenceServer(private val marker:String):Closeable {
         while(true){val header=line();if(header.isEmpty())break;if(header.startsWith("Content-Length:",true))length=header.substringAfter(':').trim().toInt()}
         val body=ByteArray(length).also{var at=0;while(at<length){val n=input.read(it,at,length-at);if(n<0)return;at+=n}}.toString(Charsets.UTF_8)
         reading?.takeIf{path.startsWith("/$GATEWAY/")&&runCatching{JSONObject(body).optBoolean("nativeSynthesis")}.getOrDefault(false)}?.let{
-            val reply=JSONObject().put("reply",it).put("provider","scripted").put("direct",true).toString().toByteArray()
+            val reply=JSONObject().put("nativeProtocol",1).put("reply",it).put("provider","scripted").put("direct",true).toString().toByteArray()
             socket.outputStream.run{write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${reply.size}\r\nConnection: close\r\n\r\n".toByteArray());write(reply);flush()}
             socket.close();return
         }

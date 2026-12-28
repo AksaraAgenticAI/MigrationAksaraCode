@@ -248,13 +248,24 @@ class ChatJourneyTest {
         runBlocking{store.save(my.aksara.nativeapp.core.storage.SavedConversationContext(memoryNotes=notes))}
         try{test()}finally{instrumentation.runOnMainSync{chats.clear()};runBlocking{store.save(earlier)}}
     }
-    @Test fun aModelThatOnlySaysItRememberedIsFollowedByWhatWasStored()=remembering(""){
+    /** Where Android has not confirmed the network the app keeps it by itself; otherwise the model answers, here without an action. */
+    @Test fun whatTheOwnerAskedToKeepIsStoredWhateverTheModelSays()=remembering(""){
         open(direct=false)
         ask("ingat: motor aku ialah Y15")
-        server.next().answer("Baik, aku ingat.")
-        val done=state("the receipt"){!it.busy&&it.messages.lastOrNull()?.text?.contains("Memory saved: ")==true}
-        assertTrue(done.messages.last().text.startsWith("Baik, aku ingat."));assertTrue("memory.add" in done.messages.last().toolsUsed)
+        val end=SystemClock.uptimeMillis()+90_000
+        while(server.nothingWaiting()&&vm.state.value.busy&&SystemClock.uptimeMillis()<end)SystemClock.sleep(100)
+        val asked=!server.nothingWaiting()
+        if(asked)server.next().answer("Baik, aku ingat.")
+        val done=state("the receipt"){!it.busy&&it.messages.lastOrNull()?.text?.contains(if(asked)"Memory saved: " else "Saved in Aksara's memory")==true}
         assertTrue(done.memoryNotes,"Y15" in done.memoryNotes)
+    }
+    @Test fun aClaimAboutNothingEndsWithWhatIsTrue()=remembering("[Pengetahuan pengguna] Lokasi => Seremban 2"){
+        open(direct=false)
+        server.reading="""{"asked":true,"facts":[]}"""
+        ask("tukar ingatan kau pasal benda tadi")
+        server.next().answer("Dah tukar!")
+        val done=state("the receipt"){it.messages.lastOrNull()?.text?.contains("Memory was not changed by this message.")==true}
+        assertTrue(done.messages.last().text.startsWith("Dah tukar!"));assertEquals("[Pengetahuan pengguna] Lokasi => Seremban 2",done.memoryNotes.trim())
     }
     @Test fun aClaimedChangeWithoutAnActionIsAskedAboutAndOnlyThenStored()=remembering("[Pengetahuan pengguna] Lokasi => Seremban 2"){
         open(direct=false)
@@ -264,6 +275,7 @@ class ChatJourneyTest {
         see(By.text("Change Memory"));see(By.textContains("Seremban 2 → Ipoh"))
         assertTrue("Nothing is stored before the owner agrees","Seremban 2" in vm.state.value.memoryNotes)
         shot("memory-change")
+        SystemClock.sleep(1_000) // the card has finished its entrance
         see(By.text("Approve")).click()
         val done=state("the receipt"){it.messages.lastOrNull()?.text?.contains("Memory updated: ")==true}
         assertTrue(done.memoryNotes,"Lokasi => Ipoh" in done.memoryNotes&&"Seremban" !in done.memoryNotes)
