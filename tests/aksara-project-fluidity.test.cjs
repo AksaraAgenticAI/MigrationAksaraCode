@@ -199,3 +199,21 @@ test("global motion policy reaches in-flight page springs and switch draws",()=>
  assert.match(m,/drawBehind\{drawRect\(thumbInk.copy\(alpha=.45f\+\.55f\*at.coerceIn\(0f,1f\)\)\)\}/);
  assert.match(s,/DashboardPanel\(state,dashboardScroll,active=screenActive&&page.live/);
 });
+
+test("native integrated glass uses the same optical kernel and aligned displayed source",()=>{
+  const root="android-native/integrations/look/src/main/java/my/aksara/look/";
+  const w=read(root+"WindowPicture.kt"),look=read(root+"AksaraLook.kt"),glass=read(root+"Glass.kt"),sheets=read(root+"Sheets.kt");
+  assert.match(w,/LiquidGlassMaterial\.Renderer\.create\(\)/);
+  assert.match(w,/hardwareOptics = glass && Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated/);
+  assert.match(w,/scene\(AksaraWallpaper.clear, if \(rim\) pad else 0\)/);
+  assert.match(w,/width\+2\*pad,height\+2\*pad,pad.toFloat\(\),pad.toFloat\(\)/);
+  assert.match(w,/scene\(AksaraWallpaper.settled\)/);
+  assert.doesNotMatch(w,/uniform shader|RuntimeShader\(/);
+  assert.match(look,/windowFor\(owner: View\)/);
+  assert.match(look,/context is Activity\) return context.window.decorView/);
+  assert.match(glass,/GlassSurface\(with\(density\)/);
+  assert.match(sheets,/InsetDrawable\(GlassSurface/);
+  // Integrated media keeps its actual scene: authored live poster/video
+  // first frame, not a second live wallpaper or a captured foreign screen.
+  assert.match(read(main+"core/design/IntegratedAppearance.kt"),/video as its first frame/);
+});

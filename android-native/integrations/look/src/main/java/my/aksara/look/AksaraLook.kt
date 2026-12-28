@@ -4,6 +4,7 @@
 package my.aksara.look
 
 import android.app.Activity
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.Handler
@@ -60,7 +61,8 @@ class AksaraLook(
     }
 }
 
-/** The wallpaper at two sharpnesses, and where the window shows it. Glass anywhere in the app samples this one picture. */
+/** The displayed picture and its bounded compatibility fallback. Modern optical
+ * surfaces read the clear picture; only unsupported rendering uses the settled cache. */
 object AksaraWallpaper {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -103,10 +105,23 @@ object AksaraWallpaper {
         WindowPicture.redrawAll()
     }
 
-    /** Centre-cropped to the window, moved to where the caller stands on the screen. */
-    fun place(picture: Bitmap, x: Int, y: Int, out: Matrix): Boolean {
-        val window = root.get() ?: return false
-        if (window.width == 0) return false
+    /** An activity's own decor owns its scene, including its popups and dialogs.
+     * The latest attached activity is only a fallback for wrappers with no activity. */
+    internal fun windowFor(owner: View): View? {
+        var context = owner.context
+        while (context is ContextWrapper) {
+            if (context is Activity) return context.window.decorView
+            val base = context.baseContext
+            if (base === context) break
+            context = base
+        }
+        return root.get()
+    }
+
+    /** Centre-cropped to the actual owner window, moved to the caller's screen origin. */
+    fun place(picture: Bitmap, owner: View, x: Int, y: Int, out: Matrix): Boolean {
+        val window = windowFor(owner) ?: return false
+        if (window.width == 0 || window.height == 0) return false
         window.getLocationOnScreen(position)
         val scale = max(window.width / picture.width.toFloat(), window.height / picture.height.toFloat())
         out.setScale(scale, scale)

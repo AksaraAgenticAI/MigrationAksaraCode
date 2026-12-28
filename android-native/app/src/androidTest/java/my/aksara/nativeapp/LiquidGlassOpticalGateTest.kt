@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.FrameMetrics
 import android.view.Window
+import android.view.View
 import androidx.annotation.RequiresApi
 import org.junit.Assert.assertNull
 import androidx.compose.foundation.Canvas
@@ -39,12 +40,18 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.look.LiquidGlassMaterial
+import my.aksara.look.AksaraLook
+import my.aksara.look.AksaraWallpaper
+import my.aksara.look.GlassSurface
+import my.aksara.look.WallpaperPicture
+import my.aksara.look.aksaraGlass
 import my.aksara.nativeapp.core.design.FluidityLens
 import my.aksara.nativeapp.core.design.AksaraGlassSurface
 import my.aksara.nativeapp.core.design.AksaraThemeState
@@ -76,6 +83,10 @@ class LiquidGlassOpticalGateTest {
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
     private var productionRole by mutableStateOf(LiquidGlassRole.Floating)
+    private enum class WindowPath { RAW, VIEW, COMPOSE }
+    private var windowPath by mutableStateOf(WindowPath.RAW)
+    private var windowOffset by mutableIntStateOf(8)
+
 
     @RequiresApi(33)
     @Composable private fun Fixture() {
@@ -266,6 +277,111 @@ class LiquidGlassOpticalGateTest {
             }
         } finally {
             compose.runOnUiThread { AksaraThemeState.set(previousTheme) }
+        }
+    }
+
+    /** Exercise the actual shared native Drawable and integrated Compose adapter,
+     * not just the underlying kernel. Source is the wallpaper of this Activity. */
+    @Composable private fun NativeWindowFixture() {
+        val density=LocalDensity.current.density
+        Box(Modifier.size(180.dp,120.dp).testTag("window-optical-gate")) {
+            AndroidView(factory={ View(it).apply { background=WallpaperPicture() } },
+                modifier=Modifier.matchParentSize())
+            val material=Modifier.offset(windowOffset.dp,8.dp).size(164.dp,104.dp)
+            when(windowPath) {
+                WindowPath.RAW -> Unit
+                WindowPath.VIEW -> AndroidView(factory={ View(it).apply {
+                    background=GlassSurface(22*density, density=density)
+                } },modifier=material)
+                WindowPath.COMPOSE -> Box(material.aksaraGlass(22.dp,Color.Transparent))
+            }
+            Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
+        }
+    }
+
+    private fun windowCapture(which:WindowPath):Bitmap {
+        compose.runOnIdle { windowPath=which }
+        compose.waitForIdle()
+        Thread.sleep(250)
+        return compose.onNodeWithTag("window-optical-gate").captureToImage().asAndroidBitmap()
+    }
+
+    @Test fun realWindowDrawableAndIntegratedComposeShareTheDisplayedPicture() {
+        if(Build.VERSION.SDK_INT<33) return
+        val oldLook=AksaraLook.current
+        val oldFixed=AksaraLook.fixed
+        try {
+            compose.setContent { NativeWindowFixture() }
+            compose.waitForIdle()
+            val density=compose.activity.resources.displayMetrics.density
+            val window=compose.activity.window.decorView
+            val w=window.width
+            val h=window.height
+            assertTrue("Actual window dimensions needed",w>0&&h>0)
+            val stripe=(6*density).roundToInt().coerceAtLeast(2)
+            fun picture(variant:Int)=Bitmap.createBitmap(IntArray(w*h){i ->
+                if((i%w/stripe+i/w/(stripe*3)+variant)%2==0)0xffe8e8e8.toInt() else 0xff202020.toInt()
+            },w,h,Bitmap.Config.ARGB_8888)
+            fun install(bitmap:Bitmap,key:String) {
+                compose.runOnUiThread {
+                    AksaraLook.fixed=false
+                    AksaraLook.start { AksaraLook(AksaraLook.Theme.GLASS,key,0){bitmap} }
+                    AksaraWallpaper.attach(compose.activity)
+                }
+                compose.waitUntil(10000) { AksaraWallpaper.clear===bitmap }
+                compose.waitForIdle()
+            }
+            install(picture(0),"optical-window-0")
+            val raw=windowCapture(WindowPath.RAW)
+            val view=windowCapture(WindowPath.VIEW)
+            val integrated=windowCapture(WindowPath.COMPOSE)
+            keep(raw,"window-raw");keep(view,"window-view");keep(integrated,"window-compose")
+            val y=raw.height/2
+            val from=(9*density).roundToInt()
+            val to=(27*density).roundToInt()
+            for((name,image) in listOf("View" to view,"integrated Compose" to integrated)) {
+                val displaced=(from..to).count { x ->
+                    android.graphics.Color.red(raw.getPixel(x,y))>180 &&
+                        android.graphics.Color.red(image.getPixel(x,y))<90
+                }
+                assertTrue("$name: actual window edge did not refract ($displaced)",displaced>=2)
+                assertTrue("$name: foreground changed",distance(raw.getPixel(raw.width/2,y),image.getPixel(raw.width/2,y))<=3)
+                for(x in raw.width/2+(14*density).roundToInt()..raw.width/2+(25*density).roundToInt())
+                    assertTrue("$name: displayed window coordinates differ at $x",distance(raw.getPixel(x,y),image.getPixel(x,y))<=9)
+            }
+            val agreement=(from..to).count { x -> distance(view.getPixel(x,y),integrated.getPixel(x,y))<=24 }
+            assertTrue("Native View and integrated Compose disagree: $agreement",agreement>=(to-from+1)*.70)
+            // Move a visible native surface without replacing its wallpaper.
+            compose.runOnIdle { windowOffset=12 }
+            val moved=windowCapture(WindowPath.VIEW)
+            keep(moved,"window-view-moved")
+            for(x in 0..(10*density).roundToInt())
+                assertTrue("Moved glass leaked across its new bounds",distance(raw.getPixel(x,y),moved.getPixel(x,y))<=9)
+            install(picture(1),"optical-window-1")
+            val replacement=windowCapture(WindowPath.RAW)
+            val changed=windowCapture(WindowPath.VIEW)
+            keep(replacement,"window-raw-replaced");keep(changed,"window-view-replaced")
+            val x=raw.width/2+(20*density).roundToInt()
+            assertTrue("Window source replacement did not change",distance(raw.getPixel(x,y),replacement.getPixel(x,y))>100)
+            assertTrue("Native surface reused stale picture",distance(replacement.getPixel(x,y),changed.getPixel(x,y))<=9)
+            // Canvas without hardware acceleration must draw a real compatibility
+            // fallback and must not attempt to bind the runtime shader.
+            val software=Bitmap.createBitmap(180,120,Bitmap.Config.ARGB_8888)
+            compose.runOnIdle {
+                val drawable=GlassSurface(22*density,density=density).apply {
+                    callback=window
+                    setBounds(8,8,172,112)
+                }
+                drawable.draw(android.graphics.Canvas(software))
+            }
+            keep(software,"window-software-fallback")
+            assertTrue("Software fallback did not render",android.graphics.Color.alpha(software.getPixel(90,60))==255)
+        } finally {
+            compose.runOnUiThread {
+                AksaraLook.fixed=oldFixed
+                AksaraLook.start { oldLook }
+                AksaraWallpaper.attach(compose.activity)
+            }
         }
     }
 

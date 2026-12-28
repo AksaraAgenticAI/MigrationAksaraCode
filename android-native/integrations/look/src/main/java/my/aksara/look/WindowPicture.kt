@@ -12,16 +12,15 @@ import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.graphics.ColorFilter
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
-import androidx.annotation.RequiresApi
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** A drawable that shows its part of the window's wallpaper, wherever in the window its view stands. */
 abstract class WindowPicture : Drawable() {
@@ -39,7 +38,7 @@ abstract class WindowPicture : Drawable() {
     }
 
     /** The picture as this drawable's top left corner sees it, or null while there is none. */
-    protected fun scene(picture: Bitmap?): BitmapShader? {
+    protected fun scene(picture: Bitmap?, outset: Int = 0): BitmapShader? {
         val view = view()
         if (view == null) return null
         // Also before there is a picture: it is drawn again when the wallpaper has been read.
@@ -53,7 +52,7 @@ abstract class WindowPicture : Drawable() {
                 if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
             }
         }
-        if (!AksaraWallpaper.place(picture, here[0] + bounds.left, here[1] + bounds.top, placed)) return null
+        if (!AksaraWallpaper.place(picture, view, here[0] + bounds.left - outset, here[1] + bounds.top - outset, placed)) return null
         return pictureShader!!.apply { setLocalMatrix(placed) }
     }
 
@@ -110,8 +109,9 @@ open class WallpaperPicture : WindowPicture() {
 }
 
 /**
- * Aksara's Liquid Glass 2.0 as a background for any view: clear, with a thick rim that bends the wallpaper behind it
- * like a lens. Light and Dark show the flat surface of their theme instead.
+ * The shared Liquid Glass material behind native Views and Compose adapters.
+ * Sample the clear picture actually drawn in this window; never run a second
+ * wallpaper or capture a different application's pixels. Flat themes remain flat.
  */
 open class GlassSurface(
     protected var radius: Float = Float.MAX_VALUE,
@@ -122,11 +122,7 @@ open class GlassSurface(
 ) : WindowPicture() {
     private val over = Paint(Paint.ANTI_ALIAS_FLAG)
     private var selected = false
-    private var shader: Any? = null
-    private var lensWidth = Float.NaN
-    private var lensHeight = Float.NaN
-    private var lensCorner = Float.NaN
-    private var lensDensity = Float.NaN
+    private val renderer by lazy { LiquidGlassMaterial.Renderer.create() }
 
     /** Rows and tabs that are selected say so without a second kind of surface. */
     override fun isStateful() = true
@@ -146,19 +142,39 @@ open class GlassSurface(
         if (width <= 0 || height <= 0) return
         val corner = min(radius, min(width, height) / 2f)
         val glass = AksaraLook.isGlass
-        val scene = if (glass) scene(AksaraWallpaper.settled) else null
+        val hardwareOptics = glass && Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated
+        val pad = (8f * density).roundToInt()
+        val clearScene = if (hardwareOptics) scene(AksaraWallpaper.clear, if (rim) pad else 0) else null
+        // Native adapters stay still like the protected Compose Dynamic Island.
+        // The same material kernel and overscan geometry are used, without a
+        // second sensor/gesture owner or an offscreen CPU copy.
+        val lens = if (clearScene != null && rim && hardwareOptics && Build.VERSION.SDK_INT >= 33)
+            renderer?.paintShader(clearScene,
+                LiquidGlassMaterial.Geometry(width,height,corner,density,
+                    width+2*pad,height+2*pad,pad.toFloat(),pad.toFloat()),
+                LiquidGlassMaterial.Motion(lightY=1f,dispersion=false))
+            else null
+        val visibleScene = lens ?: if (hardwareOptics && !rim) clearScene
+            else if (glass) scene(AksaraWallpaper.settled) else null
         canvas.save()
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
-        if (scene != null) {
-            paint.shader = if (rim && Build.VERSION.SDK_INT >= 33) lens(scene, width, height, corner) else scene
-            canvas.drawRoundRect(0f, 0f, width, height, corner, corner, paint)
+        if (visibleScene != null) {
+            paint.shader = visibleScene
+            if (lens != null) {
+                canvas.save()
+                canvas.translate(-pad.toFloat(),-pad.toFloat())
+                canvas.drawRoundRect(pad.toFloat(),pad.toFloat(),width+pad,height+pad,corner,corner,paint)
+                canvas.restore()
+            } else {
+                canvas.drawRoundRect(0f, 0f, width, height, corner, corner, paint)
+            }
         }
         over.color = when {
-            scene == null && glass -> BEFORE_PICTURE
-            scene == null -> flat
-            // Android 12 and older have no lens, so there a trace of tint marks where the glass is.
-            Build.VERSION.SDK_INT < 33 -> NO_LENS
-            !rim -> LIFT
+            visibleScene == null && glass -> BEFORE_PICTURE
+            visibleScene == null -> flat
+            !rim && hardwareOptics -> LIFT
+            // Unavailable shader/software/older Android use the existing fallback.
+            lens == null -> NO_LENS
             else -> Color.TRANSPARENT
         }
         if (over.color != Color.TRANSPARENT) canvas.drawRoundRect(0f, 0f, width, height, corner, corner, over)
@@ -167,27 +183,6 @@ open class GlassSurface(
             canvas.drawRoundRect(0f, 0f, width, height, corner, corner, over)
         }
         canvas.restore()
-    }
-
-    @RequiresApi(33)
-    private fun lens(scene: BitmapShader, width: Float, height: Float, corner: Float): Shader {
-        val lens = shader as? RuntimeShader ?: RuntimeShader(LENS).also { shader = it }
-        lens.setInputShader("backdrop", scene)
-        // Moving over the wallpaper still rebinds the scene every draw. Geometry uniforms only
-        // change when the surface is resized or its density/radius changes, not on every scroll frame.
-        if (lensWidth != width || lensHeight != height) {
-            lens.setFloatUniform("extent", width, height)
-            lensWidth = width; lensHeight = height
-        }
-        if (lensCorner != corner) {
-            lens.setFloatUniform("corner", corner)
-            lensCorner = corner
-        }
-        if (lensDensity != density) {
-            lens.setFloatUniform("unit", density)
-            lensDensity = density
-        }
-        return lens
     }
 
     override fun getOutline(outline: Outline) {
@@ -201,33 +196,5 @@ open class GlassSurface(
         private val LIFT = Color.argb(30, 255, 255, 255)
         private val NO_LENS = Color.argb(20, 10, 23, 34)
 
-        /** The lens of Aksara's own glass (AksaraFluidity.kt), without touch, for a surface that stays still. */
-        internal const val LENS = """
-            uniform shader backdrop;
-            uniform float2 extent;
-            uniform float corner;
-            uniform float unit;
-            half4 main(float2 p) {
-                float2 center = extent*0.5;
-                float2 local = p-center;
-                float2 q = abs(local) - (center-float2(corner));
-                float distance = -(length(max(q,float2(0.0)))+min(max(q.x,q.y),0.0)-corner);
-                float inner = min(extent.x,extent.y)*0.5;
-                float band = clamp(inner*0.53, 4.0*unit, 41.0*unit);
-                float2 turn = abs(local) - (center-float2(min(max(corner,band),inner)));
-                float2 outside = max(turn,float2(0.0));
-                float2 normal = length(outside)>0.001 ? normalize(outside)*sign(local) : float2(0.0);
-                float rise = clamp(1.0-distance/band, 0.0, 1.0);
-                float bevel = 1.0-sqrt(max(1.0-rise*rise, 0.0));
-                float2 bend = -normal*band*1.25*bevel;
-                half4 scene = backdrop.eval(clamp(p+bend, float2(0.5),extent-float2(0.5)));
-                float facing = dot(normal, float2(0.0,-1.0));
-                float near = max(facing,0.0);
-                float far = max(-facing,0.0);
-                half sheen = half((near*near*0.34 + far*far*0.16)*bevel + 0.012);
-                scene.rgb = min(scene.rgb*half(1.03) + half3(sheen)*scene.a, half3(scene.a));
-                return scene;
-            }
-        """
     }
 }
