@@ -127,8 +127,8 @@ async function handler(event){
   }
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
-  const rests=target===Ilmu.ID&&Ilmu.ready()?await Ilmu.resting():null;
-  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:rests?{state:"resting",reason:rests}:{state:Ilmu.state()},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  const [rests,left]=target===Ilmu.ID&&Ilmu.ready()?await Promise.all([Ilmu.resting(),Ilmu.usage()]):[null,null];
+  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:{...(rests?{state:"resting",reason:rests}:{state:Ilmu.state()}),...(left?{usage:left}:{})},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
@@ -161,7 +161,7 @@ async function handler(event){
  const observeFailure=(provider,error,started)=>{
   const elapsed=Date.now()-started;
   // A hard question that used up its time says nothing about the next one either.
-  if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000||error?.reason==="no_text_in_time")return;
+  if(event.signal?.aborted||r.purpose!=="chat"||control.signal.aborted&&elapsed<8000||error?.reason==="no_text_in_time"||error?.onePool)return;
   recent.delete(provider);
   routes[error?.reason===Ilmu.IP_LIMIT?"observeOwn":"observe"](provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
  };
@@ -201,8 +201,9 @@ async function handler(event){
  let intentDecision=null,intentCalls=null,unifiedAnswer=null,unifiedPrompt=null,unifiedOrder=null,unifiedStarted=0,unifiedIntentMs=0,unifiedAttempted=false,unifiedText=false;
  const reportStage=phase=>{if(p.nativeLifecycleEvents===true&&typeof event.onStage==="function"&&!control.signal.aborted){try{event.onStage(phase);}catch(_){/* status cannot affect inference */}}};
  // Single prompt owner, same history, memory and tool policies.
- // A provider that can search the web by itself may do so for a question, not while it combines findings already made.
- const ownSearch=r.webSearchEnabled&&p.nativeSynthesis!==true;
+ // A provider that can search the web by itself may do so for a question, not while it combines findings already made: those of
+ // the app here, and below those of a search that this request has just run.
+ const ownSearch=flags.researchEnabled&&r.webSearchEnabled&&p.nativeSynthesis!==true;
  const buildPrompt=(research,calculation,actions="")=>{
   const ctx=contextFor(r,research);
   let context=ctx.context,system=systemFor(r,actions);
@@ -461,14 +462,14 @@ async function handler(event){
      const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q:r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:question;
      const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,ownSearch,firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,ownSearch:ownSearch&&!(r.search&&research.sources.length),firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");
     if(emitted&&!answer?.reply)throw fail(502,"Partial stream cannot be replayed on another provider.");
     if(answer?.reply&&r.taskInference){
      const verified=provider==="gemini"?MODELS.has(answer.model):answer.taskRouteVerified===true;
-     if(!verified||taskRouteFor(provider)&&(answer.provider!==r.taskRoute.provider||answer.model!==r.taskRoute.model))throw fail(502,"Project provider/model continuity could not be verified.");
+     if(!verified||taskRouteFor(provider)&&(answer.provider!==r.taskRoute.provider||!Ilmu.continuing(r.taskRoute).includes(answer.model)))throw fail(502,"Project provider/model continuity could not be verified.");
     }
     if(answer?.reply&&(codeTask&&!answer.toolsUsed?.some(t=>["code_execution","code_interpreter"].includes(t))||functionTask&&!answer.toolsUsed?.some(t=>["native_function_calculator","gateway_function_calculator"].includes(t)))){attempted.push({provider,status:200,taskStatus:"missing_execution_receipt",latencyMs:Date.now()-started});answer=null;continue;}
     if(answer?.reply&&r.url&&research.status!=="page-read"&&!(r.semanticWeb&&provider!=="gemini")&&!(provider==="gemini"&&Cap.urlTrace(answer.data,tools,r.url).status==="success")){attempted.push({provider,status:200,taskStatus:"missing_url_evidence",latencyMs:Date.now()-started});answer=null;continue;}
@@ -591,4 +592,4 @@ function finalizeNativeDiagnostics(output,builders){
  if(unavailable.length){result.diagnosticsStatus="partial";result.diagnosticsUnavailable=unavailable;}
  return result;
 }
-module.exports={nativeResearch,handler:follow(event=>Credentials.run(event,handler)),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};
+module.exports={nativeResearch,handler:follow(event=>Ilmu.finishing(event,()=>Credentials.run(event,handler))),handlePinnedMcp:(event,options)=>Credentials.run(event,safe=>handlePinnedMcp(safe,options)),validatePinnedMcp,parsePinnedMcpDecision,validate,probeIds,contextMetrics,finalizeNativeDiagnostics,resolveIntent,handoff,systemFor,contextFor,publicResearchRequest,cosine,semanticRank,modelBenchmark,providerWindow,providerFailure,gemini,manualProbeAllowed,probeGeminiConnection,throttle,geminiErrorDetails,resolveProviderHealth,healthProbeResult,healthProbeCacheTtl,healthProbeCacheFresh,healthProbeBudget};

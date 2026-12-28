@@ -75,6 +75,8 @@ internal class GatewayRouteMemory(
         private val NUMBERS=listOf("ok","fail","ms","firstMs")
         private val AGES=listOf("age","askedAge")
         val MAIN=AdaptiveProviders.all.single{it.access==AdaptiveProviders.Access.GATEWAY}.id
+        /** The model of its Claw Free plan, which takes over a project when the credit is empty. */
+        const val MAIN_PLAN="ilmu-nemo-nano"
         private const val MISSING_MS=10*60_000L
         /** Older numbers say little about today, and a provider without any is asked once again. */
         const val LASTS_MS=24*3_600_000L

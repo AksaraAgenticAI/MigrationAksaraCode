@@ -2834,3 +2834,15 @@ test("the gateway protects values and never the words of a topic",()=>{
  for(const q of cases.protected)assert.equal(PROTECTED.test(redact(q)),false,q);
  for(const [text,expected] of cases.redacted)assert.equal(redact(text),expected);
 });
+
+test("the length of a message never decides its effort",()=>{
+ const Mesh=require("../netlify/functions/aksara-adaptive-mesh"),long="Aku suka kopi. ".repeat(40),ids=[...Mesh.CHAT_PROVIDERS];
+ for(const q of ["Aku suka kopi.",long]){
+  assert.equal(Mesh.effort(q,{task:"general"}),"low");assert.equal(Mesh.effort(q,{task:"technical"}),"medium");
+  for(const pool of [{memoryProposalPool:true},{memoryProposalProvider:"groq"}]){
+   const pinned=!pool.memoryProposalPool;
+   const r=G.validate(req({question:q,nativeSynthesis:true,...pool,nativePlan:{purpose:"chat",task:"general",effort:"low",format:"json",providers:pinned?["groq"]:ids,...(pinned?{}:{memoryProposalPool:true})}}));
+   assert.equal(r.effort,"medium");assert.equal(r.outputBudget,2500);
+  }
+ }
+});

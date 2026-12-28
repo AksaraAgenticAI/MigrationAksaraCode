@@ -32,6 +32,22 @@ class IlmuConnectionTest {
         assertFalse(IlmuConnection.parse(JSONObject("""{"providers":[{"id":"ilmu","status":"online"}]}""")).connected)
         assertFalse(IlmuConnection.parse(JSONObject("""{"ilmu":{"state":"ready"}}""")).connected)
     }
+    /** Shares in percent, for one page with two entrances. */
+    @Test fun whatIsLeftIsShownInPercentAndNeverGuessed(){
+        fun usage(json:String)=IlmuUsage.parse(JSONObject(json))
+        val whole=IlmuConnection.parse(JSONObject("""{"ilmu":{"state":"ready","usage":{"paid":true,"today":{"left":82,"resetSeconds":59000},"month":{"left":9,"resetSeconds":345000},"plan":{"left":0}}},"providers":[{"id":"ilmu","status":"ready"}]}"""))
+        assertEquals(IlmuUsage(IlmuUsage.Share(82,59000),IlmuUsage.Share(9,345000),0,true),whole.usage);assertNull("nothing to add when all is well",whole.notice())
+        assertEquals("ILMU credit used up, Claw Free answers",whole.copy(usage=whole.usage!!.copy(paid=false)).notice{english,_->english})
+        assertEquals("Berehat, Free Fallback menjawab",whole.copy(state="resting").notice{_,malay->malay})
+        assertEquals("an older gateway","Connected",whole.copy(usage=null).notice{english,_->english})
+        assertNull(usage("""{"today":{"left":50,"resetSeconds":1},"month":{"left":50,"resetSeconds":1}}""")!!.plan)
+        for(json in listOf("{}","""{"today":{"left":50,"resetSeconds":1}}""","""{"today":{"left":120,"resetSeconds":1},"month":{"left":50,"resetSeconds":1}}""","""{"today":{"left":50},"month":{"left":50,"resetSeconds":1}}"""))assertNull(json,usage(json))
+        assertEquals(listOf("Used up","1% left","100% left"),listOf(0,1,100).map{IlmuUsage.leftLabel(it){english,_->english}})
+        assertEquals(listOf("Habis","Berbaki 9%"),listOf(0,9).map{IlmuUsage.leftLabel(it){_,malay->malay}})
+        assertEquals(listOf("Resets in 1 min","Resets in 1 hr","Resets in 17 hr","Resets in 48 hr","Resets in 2 days","Resets in 4 days"),
+            listOf(0L,3600,59000,172799,172800,345000).map{IlmuUsage.Share(1,it).resets{english,_->english}})
+        assertEquals("Set semula dalam 17 jam",IlmuUsage.Share(1,59000).resets{_,malay->malay})
+    }
     @Test fun theMainProviderHasItsOwnPageAndCountsAsEvidence(){
         assertFalse(IlmuConnection.PROVIDER in ProviderConnectionStatus.expected)
         assertTrue(IlmuConnection.PROVIDER in ProviderConnectionStatus.served)

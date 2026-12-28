@@ -101,10 +101,10 @@ internal object McpChatTools {
     private val scopedSearchTools=setOf("search_repositories","search_code","search_commits","search_issues","search_pull_requests")
     private val githubBranchWrite=setOf("push_files","create_or_update_file","create_branch")
     private val githubPrWrite=setOf("create_pull_request","pull_request_create","update_pull_request","pull_request_update")
-    private val writeIntent=Regex("""\b(?:baiki|fix|ubah|edit|modify|create|cipta|buat|buka|bukak|open|push|patch|apply|tulis|write|tambah|add|update|kemas kini|merge|gabung|gabungkan|delete|buang|padam|remove|rerun|restart|jalankan)\b""",RegexOption.IGNORE_CASE)
     private val mergeIntent=Regex("""\b(?:merge|gabung|gabungkan)\b""",RegexOption.IGNORE_CASE)
-    private val deleteIntent=Regex("""\b(?:delete|buang|padam|remove)\b""",RegexOption.IGNORE_CASE)
-    private val issueIntent=Regex("""\b(?:issue|issues|isu|comment|komen)\b""",RegexOption.IGNORE_CASE)
+    private val deleteIntent=Regex("""\b(?:delete|buang|padam|remove|hapus|hapuskan)\b""",RegexOption.IGNORE_CASE)
+    private val issueIntent=Regex("""\b(?:issue|issues|isu|comment|komen)\b|(?<![\p{L}\p{N}])#[1-9][0-9]*\b""",RegexOption.IGNORE_CASE)
+    private fun changesDenied(question:String,scope:RepositoryScope?)=McpRequestLimits.changes(question,scope?.let{it.owner+"/"+it.repo}.orEmpty())
     private fun protectedBranch(value:String):Boolean =
         value.removePrefix("refs/heads/").lowercase(java.util.Locale.ROOT) in setOf("main","master","production","release")
     /** Advertise only operations that the current request could actually admit.
@@ -112,11 +112,14 @@ internal object McpChatTools {
     internal fun githubToolEligible(question:String,scope:RepositoryScope?,tool:String,inherited:Boolean):Boolean {
         if(inherited)return scope!=null&&inheritedReadTool(tool)
         if(tool in githubReadTools||tool in githubDiscoveryRead)return true
-        if(scope==null||deniesMutation(question)||!writeIntent.containsMatchIn(question))return false
+        // The model decides which change a request needs, whatever verb it uses; the owner approves the exact one.
+        val denied=changesDenied(question,scope)
+        if(scope==null||denied.all||McpRequestLimits.readOnly(question))return false
         return when {
             tool in githubBranchWrite||tool in githubPrWrite -> true
-            tool=="delete_file" -> deleteIntent.containsMatchIn(question)
-            tool in setOf("merge_pull_request","pull_request_merge") -> mergeIntent.containsMatchIn(question)
+            // These cannot be taken back or are read by other people, so the request itself has to name them.
+            tool=="delete_file" -> !denied.delete&&deleteIntent.containsMatchIn(question)
+            tool in setOf("merge_pull_request","pull_request_merge") -> !denied.merge&&!denied.protects&&mergeIntent.containsMatchIn(question)
             tool in setOf("add_issue_comment","issue_write") -> issueIntent.containsMatchIn(question)
             else -> false
         }
@@ -129,7 +132,9 @@ internal object McpChatTools {
      * All such calls require exact user approval and durable write journalling. */
     internal fun discoveredGithubEligible(question:String,scope:RepositoryScope?,tool:String,inherited:Boolean):Boolean {
         if(knownGithubAction(tool)||inherited)return githubToolEligible(question,scope,tool,inherited)
-        return !deniesMutation(question)&&(scope!=null||explicitSyntax(question)||
+        // What an unknown operation does is not known here. A request to look gets only those that say they read.
+        if(McpRequestLimits.readOnly(question)&&!Regex("^(?:get|list|search)_").containsMatchIn(tool))return false
+        return changesDenied(question,scope).none&&(scope!=null||explicitSyntax(question)||
             Regex("""\bgithub\b""",RegexOption.IGNORE_CASE).containsMatchIn(question))
     }
     internal fun discoveredGithubActionAllowed(question:String,scope:RepositoryScope?,tool:String,args:JSONObject,inherited:Boolean):Boolean {
@@ -147,7 +152,7 @@ internal object McpChatTools {
         if(!githubToolEligible(question,scope,tool,inherited))return false
         if(inherited)return scope!=null&&scope.admitsRead(tool,args)
         if(tool in githubReadTools||tool in githubDiscoveryRead)return scope==null||scope.admitsRead(tool,args)
-        if(scope==null||!scope.admits(args))return false
+        if(scope==null||!scope.admits(args)||!changesDenied(question,scope).allows(args))return false
         fun branch():Boolean {
             val name=args.opt("branch") as? String?:return false
             return name.isNotBlank()&&!protectedBranch(name)
@@ -325,15 +330,12 @@ internal object McpChatTools {
                 calls=rows.size,reportedCalls=rows.count{it!=null&&(it.reportedCalls?:0)>0})
         }
     }
-    private val denyConnector=Regex("""\b(?:jangan|tak nak|tidak mahu|do not|don't|never|without|tanpa)\s+(?:(?:kau|tolong|please|any)\s+)?(?:guna(?:kan)?|use|call|panggil|akses|access|cari|search|read|baca|semak|check|mcp|connector)\b""",RegexOption.IGNORE_CASE)
-    private val mutationVeto=Regex("""\b(?:jangan|tanpa|tak nak|tidak mahu|do not|don't|never|without)\s+(?:(?:kau|any|making)\s+)?(?:ubah|edit|change|modify|write|tulis|merge|gabung|delete|padam|buang|push|create|cipta|update|kemas kini)\b""",RegexOption.IGNORE_CASE)
-    private fun deniesMutation(question:String)=mutationVeto.containsMatchIn(question)
     private fun privacyQuestion(question:String):String =
-        if(repositoryScope(question)!=null&&(engineeringVerb.containsMatchIn(question)||explicit.containsMatchIn(question)))
+        if(repositoryScope(question)!=null)
             repositoryUrl.replace(question){"repo "+it.groupValues[1]+"/"+it.groupValues[2]}
         else question
     private fun safeRequest(question: String): Boolean = question.isNotBlank() && question.length<=8000 &&
-        question.none { it.isISOControl()&&it!='\n'&&it!='\r'&&it!='\t' } && !denyConnector.containsMatchIn(question) &&
+        question.none { it.isISOControl()&&it!='\n'&&it!='\r'&&it!='\t' } && !McpRequestLimits.connectors(question).all &&
         NativeMemoryIntegrity.eligibleNote(question.replace('\n',' ').replace('\r',' ').replace('\t',' ')) &&
         !NativeSemanticRetrieval.isPrivate(privacyQuestion(question))
     private fun contactSafeTargets(question:String,rows:List<McpIntegrationService.ServerSummary>,ids:List<String>):List<String> =
@@ -359,16 +361,18 @@ internal object McpChatTools {
         selectable(rows).take(12).map{it.id to it.name.take(60)}
     /** Validated structural selection: only selectable registrations; private contact data keeps its own gate. */
     internal fun typedTargets(question:String,proposed:List<String>,rows:List<McpIntegrationService.ServerSummary>):List<String> {
-        val allowed=selectable(rows).map{it.id}.toSet()
+        val refused=McpRequestLimits.connectors(question)
+        val allowed=selectable(rows).map{it.id}.filterNot(refused::refuses).toSet()
         val ids=proposed.distinct().filter{it in allowed}.take(2)
         return if(ids.isEmpty())ids else contactSafeTargets(question,rows,ids)
     }
 
     /** Send only selectable, authorized display metadata. Endpoints, tool lists and secrets stay local. */
-    internal suspend fun chatCatalogue(context:Context):List<Pair<String,String>> {
+    internal suspend fun chatCatalogue(context:Context,question:String):List<Pair<String,String>> {
         val rows=McpIntegrationService.get(context).registrations()
         val local=ConnectorSharingPolicy.read(context).mode==ConnectorSharingPolicy.Mode.LOCAL
-        return typedCatalogue(rows.filter{row->
+        val refused=McpRequestLimits.connectors(question)
+        return typedCatalogue(rows.filter{row->!refused.refuses(row.id)&&
             (!local||!requiresPrivateDisclosure(rows,listOf(row.id)))&&
                 row.name.none{it.isISOControl()}&&!row.name.contains("://")&&!row.name.contains('@')&&
                 !NativeSensitiveInput.protectedMaterial(row.name)&&!NativeSensitiveInput.protectedMaterial(row.id)
@@ -464,6 +468,8 @@ internal object McpChatTools {
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { return unavailable(host.label("The list of MCP connectors is unavailable.","Registry MCP tidak tersedia.")) }
         finally { progress("mcp.scope","idle") }
+        if(targetIds.isNotEmpty()&&targetIds.all(McpRequestLimits.connectors(question)::refuses))
+            return unavailable(host.label("You asked not to use this connector. No connector action was sent.","Kau minta connector ini tidak digunakan. Tiada tindakan connector dihantar."))
         val ids = typedTargets(question,targetIds,registrations)
         if (ids.isEmpty()) return unavailable(host.label("The suggested connector is not registered. No connector action was sent.","Connector yang dicadangkan tidak didaftarkan. Tiada tindakan connector dihantar."))
         val privateDialogue = requiresPrivateDisclosure(registrations, ids)||attachment!=null
@@ -875,7 +881,7 @@ internal object McpChatTools {
         val gaps=mutableListOf<String>()
         val missing=requested.filter{it !in returned}
         if(missing.isNotEmpty())gaps.add("no returned observation from "+missing.joinToString(", "))
-        if(scope!=null&&writeIntent.containsMatchIn(question)&&!githubWrite)gaps.add("no GitHub write receipt")
+        if(scope!=null&&!McpRequestLimits.readOnly(question)&&!changesDenied(question,scope).all&&!githubWrite)gaps.add("no GitHub write receipt")
         if(githubWrite&&!postWriteRead)gaps.add("no repository read after the last write")
         return gaps
     }

@@ -55,6 +55,9 @@ class AutonomousWorkspaceTest {
         val other=my.aksara.nativeapp.core.network.TaskInferenceBinding(null,{sibling.add(it)},outer)
         fun done(route:my.aksara.nativeapp.core.network.TaskInferenceRoute)=my.aksara.nativeapp.core.network.ChatEvent.Done("done",route.provider,emptyList(),model=route.model,adaptiveTaskRouteVerified=true)
         inner.query(org.json.JSONObject()){done(ilmu)};other.query(org.json.JSONObject()){done(ilmu)}
+        val claw=ilmu.copy(model="ilmu-nemo-nano")
+        assertTrue("the plan takes over when the credit is empty",ilmu.mayBecome(claw)&&claw.mayBecome(groq));assertFalse("and never gives back",claw.mayBecome(ilmu)||groq.mayBecome(claw))
+        assertTrue(ilmu.request().getBoolean("planTakeover"));assertFalse(groq.request().has("planTakeover"))
         assertTrue("another ILMU model is not a takeover",runCatching{inner.query(org.json.JSONObject()){done(ilmu.copy(model="ilmu-mini-v3.3"))}}.isFailure)
         inner.query(org.json.JSONObject()){request->
             assertEquals(ilmu,my.aksara.nativeapp.core.network.TaskInferenceRoute.decode(request.getJSONObject("adaptiveTaskRoute")));done(groq)

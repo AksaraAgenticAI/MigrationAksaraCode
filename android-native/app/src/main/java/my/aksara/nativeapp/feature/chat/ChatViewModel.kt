@@ -581,7 +581,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val explicitSave=AksaraMemoryProfile.isExplicitSave(memoryQuestion)
         val explicitMemorySave=!semanticMemory&&turn.nativeEligible&&explicitSave
         val capture=captureOwnerMemory(memoryQuestion,turn.user,turn.localOnly,explicitMemorySave,
-            !(semanticMemory&&explicitSave)&&turn.nativeEligible,
+            // With a file, only what the owner typed as "remember ..." is kept. The model still answers about the file, and
+            // nothing it reads there can change memory.
+            if(turn.nativeEligible)!(semanticMemory&&explicitSave)
+            else !turn.publicOnly&&explicitSave&&!AksaraMemoryProfile.isManagementRequest(memoryQuestion),
             providerProposal=if(!turn.localOnly&&explicitMemorySave&&AdaptiveContextSharing.allowed(app))
                 { prompt -> interpretMemoryCommand(memoryQuestion,prompt) } else null)
         memory.source=capture.synthesis
@@ -708,7 +711,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             completed,notes,passages,turn.input.documentText,turn.input.documentName,
             turn.attachment,skillTopics,context.engine!=null,
             limits,route.personalRoute,turn.nativeEligible,route.archiveRequest!=null,
-            route.archiveRequest?.cloud==true,route.recalled,turn.requestId,context.factTopics,knowledgeIds=brainKnowledgeIds,
+            route.archiveRequest?.cloud==true,route.recalled,turn.requestId,context.factTopics,knowledgeIds=brainKnowledgeIds,earlierQuestions=MemoryPeople.asked(turn.previous),
             actionOffer=SemanticNativeActions.Offer(personal=route.personalRoute!=null,personalMedia=offer.personalMedia,
                 publicSearch=turn.webSearch&&route.personalSession?.publicResearchAllowed==true,
                 attachment=turn.attachment!=null,mediaReference=referenceKind!=null,web=turn.webSearch,
@@ -752,7 +755,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             state.value.messages.filter{it.role=="assistant"&&it.id!=turn.assistant.id}.map{it.id}.takeLast(40)){GeneratedAssetRefs.kindOf(app,it)}
         // The reasoning model selects a registration structurally; the message wording is never matched against names.
         val connectors=if(!route.offersConnectors||isolated||!turn.nativeEligible||route.archiveRequest!=null)emptyList()
-            else runCatchingCancellable{McpChatTools.chatCatalogue(app)}.getOrNull().orEmpty()
+            else runCatchingCancellable{McpChatTools.chatCatalogue(app,turn.question)}.getOrNull().orEmpty()
         ChatTypedActions.Offer(route.api,route.personalRoute,route.personalSession,media,assets,connectors,route.memoryQuestion)
     }
 

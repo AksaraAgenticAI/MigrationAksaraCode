@@ -190,8 +190,11 @@ internal data class TaskInferenceRoute(val provider:String,val model:String,val 
     init{require((if(direct)provider in PublicProviderCatalog.ids&&!PublicProviderCatalog.standaloneOnly(provider) else provider in AdaptiveCredentialProviders.taskRouteIds)&&
         model.length<=140&&PersonalProviderCatalog.validModel(model))}
     fun encode()=JSONObject().put("provider",provider).put("model",model).also{if(direct)it.put("direct",true)}
-    /** A project keeps its model. Only the paid main provider can run out between two steps, and then another one takes over. */
-    fun mayBecome(next:TaskInferenceRoute)=this==next||provider==GatewayRouteMemory.MAIN&&next.provider!=GatewayRouteMemory.MAIN
+    /** A project keeps its model. Only the main provider can run out between two steps: its paid model gives way to its plan's model, and
+     * both give way to another provider. Nothing goes back. */
+    fun mayBecome(next:TaskInferenceRoute)=this==next||provider==GatewayRouteMemory.MAIN&&(next.provider!=GatewayRouteMemory.MAIN||next.model==GatewayRouteMemory.MAIN_PLAN)
+    /** The route as the gateway needs it, which has to know that this app can record the change to the plan. */
+    fun request()=encode().also{if(provider==GatewayRouteMemory.MAIN)it.put("planTakeover",true)}
     companion object {
         fun decode(row:JSONObject)=TaskInferenceRoute(row.getString("provider"),row.getString("model"),row.optBoolean("direct"))
     }
@@ -219,7 +222,7 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         if(inherited!=null&&selected?.mayBecome(inherited)!=false&&selected!=inherited){persist(inherited);selected=inherited}
         selected?.let{parent?.record(it)}
         val request=JSONObject(payload.toString()).put("adaptiveTaskInference",true).put("equalProviderPool",true)
-        selected?.let{request.put("adaptiveTaskRoute",it.encode())}
+        selected?.let{request.put("adaptiveTaskRoute",it.request())}
         val result=dispatch(request)
         if(result.provider=="aksara_local")return@withLock result
         check(result.adaptiveTaskRouteVerified){"Gateway did not verify a resumable model identity."}

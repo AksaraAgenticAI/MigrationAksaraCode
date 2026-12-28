@@ -39,6 +39,7 @@ internal fun AksaraSettings(
     var captions by rememberSaveable { mutableStateOf(preferences.getBoolean("captions_visible",false)) }
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
+    val ilmu=remember{IlmuCheck()}
     fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank())expanded=""};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
@@ -55,13 +56,14 @@ internal fun AksaraSettings(
                             "Dreaming Memory"->MemoryPages.title(memoryPage)
                             "Tentang Aksara"->uiLabel("About","Tentang")
                             "Licences"->uiLabel("Licences","Lesen")
+                            "Usage"->uiLabel("Usage and Limit","Penggunaan dan Had")
                             "Notification"->uiLabel("Notification","Notifikasi")
                             "Voice & Audio"->"Audio"
                             "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
-                    },onBack={back()}
+                    },onBack={back()},onRefresh=if(expanded=="Usage")ilmu::again else null
                 )
                 Spacer(Modifier.height(10.dp))
                 key(expanded,privacyPage,customizePage,memoryPage) {
@@ -76,6 +78,7 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster { AksaraAccountCard { expanded="account" } }
                         AksaraSettingsCluster {
                             AdaptiveEntryRow(onAdaptive)
+                            AksaraSettingsRow(uiLabel("Usage","Penggunaan"),"gauge",{notice="";expanded="Usage"})
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {
@@ -95,6 +98,7 @@ internal fun AksaraSettings(
 
                     } else {
                         when(expanded) {
+                                "Usage" -> IlmuUsageContent(ilmu)
                                 "Dreaming Memory" -> {
                                     val canEdit=state.loaded&&!state.busy
                                     AksaraMemoryContent(state,memoryPage,{memoryPage=it},onMemory)

@@ -219,7 +219,7 @@ object ContextPolicy {
             " => "+line.substringAfter(" => ").trim().replace(whitespace," ")
     }
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false,dreamingSources:Set<String> = emptySet()):String {
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false,dreamingSources:Set<String> = emptySet(),earlier:List<String> = emptyList()):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)
         val target=expandConceptTokens(questionTokens)
@@ -247,7 +247,8 @@ object ContextPolicy {
         val localFactHints=HashMap<String,Int>().apply{semanticFactTopics.forEach{putIfAbsent(NativeMemoryIntegrity.topicKey(it),size)}}
         fun fit(line:String)=NativeMemoryIntegrity.revisionTopic(line)?.let{localFactHints[NativeMemoryIntegrity.topicKey(it)]}?:Int.MAX_VALUE
         // Someone the owner knows is sent only with a question about that person, whatever else it shares with it.
-        val facts=lines.filter{it.startsWith(factMarker)&&MemoryPeople.of(it)?.let{person->MemoryPeople.isAbout(person,question)}!=false}
+        val meant=MemoryPeople.meant(lines.mapNotNull{line->line.takeIf{it.startsWith(factMarker)}?.let(MemoryPeople::of)},question,earlier)
+        val facts=lines.filter{it.startsWith(factMarker)&&MemoryPeople.of(it)?.let{person->person in meant}!=false}
             .mapIndexed{index,line->
                 val body=line.removePrefix(factMarker)
                 val key=body.substringBefore(" => ").trim()

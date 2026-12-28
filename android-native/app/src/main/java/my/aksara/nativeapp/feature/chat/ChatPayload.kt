@@ -51,6 +51,8 @@ internal object ChatPayload {
         learningLedger: my.aksara.nativeapp.core.storage.LearningLedger? = null,
         semanticTopics:List<String> = emptyList(),
         historyAlreadySelected:Boolean = false,
+        /** What the owner asked just before, newest first: only to know who "dia" is. */
+        earlierQuestions:List<String> = emptyList(),
         personalContextLimits:my.aksara.nativeapp.core.network.PersonalContextBudget.Limits? = null,
         ambientReply:String="",
         semanticFactTopics:List<String> = emptyList(),
@@ -69,7 +71,7 @@ internal object ChatPayload {
             personalContextLimits?.chars ?: 60_000,personalContextLimits?.turns ?: 24)
         // Allocate selected memory before history, not only what history leaves.
         val memoryRoom=personalContextLimits?.chars
-        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom,dreamingSources=dreamingSources)
+        val notes = ContextPolicy.selectMemory(memoryNotes, question, learningLedger, semanticTopics, enabled = memoryEnabled,semanticFactTopics=semanticFactTopics,availableChars=memoryRoom,dreamingSources=dreamingSources,earlier=earlierQuestions)
         val boundedHistory=personalContextLimits?.let{limit->
             val room=(limit.chars-notes.length).coerceAtLeast(0)
             if(transportHistory.sumOf{it.text.length}<=room)transportHistory else {

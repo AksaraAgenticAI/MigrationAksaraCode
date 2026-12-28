@@ -12,11 +12,15 @@ const API="https://api.ilmu.ai/v1/chat/completions",GROQ="https://api.groq.com/o
 const ENV={ILMU_API_KEY:KEY,AKSARA_FREE_FALLBACKS:"true",GROQ_API_KEY:"fixture-groq",GROQ_FREE_CONFIRMED:"true",
  ILMU_MONTHLY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_MYR:undefined,ILMU_DAILY_LIMIT_PER_IP_MYR:undefined,ILMU_MAX_CONCURRENT:undefined,AKSARA_UNIFIED_INTENT_ENABLED:undefined,AKSARA_DISABLE_AI:undefined,
  AKSARA_DISABLE_TOOLS:undefined,AKSARA_V5_GLOBAL_GUARD:undefined,AKSARA_IMAGE_FALLBACK_ENABLED:undefined,GEMINI_API_KEY:undefined};
-/** The compare-and-swap store that Netlify provides, in memory. */
-function memoryStore(){
- const rows=new Map();let tag=0;
+/** The compare-and-swap store that Netlify provides, in memory. Without [plan] an earlier month says that the account has no Claw plan,
+ * so that only the paid models are asked. */
+function memoryStore(plan){
+ const rows=new Map(),missed=[];let tag=0;
  return {rows,
-  async getWithMetadata(key){const row=rows.get(key);return row?{data:structuredClone(row.data),etag:row.etag}:null;},
+  async getWithMetadata(key){
+   const row=rows.get(key),earlier=missed.some(later=>later>key);if(!row)missed.push(key);
+   return row?{data:structuredClone(row.data),etag:row.etag}:!plan&&earlier?{data:{closed:{plan:9e15}},etag:"e0"}:null;
+  },
   async setJSON(key,data,{onlyIfMatch,onlyIfNew}={}){
    await new Promise(setImmediate);
    const row=rows.get(key);
@@ -25,8 +29,8 @@ function memoryStore(){
   }};
 }
 const only=store=>[...store.rows.values()][0].data;
-async function using({env={},fetch:fetchFn},block){
- const all={...ENV,...env},old=Object.fromEntries(Object.keys(all).map(k=>[k,process.env[k]])),originalFetch=global.fetch,originalStore=Ilmu.ledger.store,store=memoryStore();
+async function using({env={},plan=false,fetch:fetchFn},block){
+ const all={...ENV,...env},old=Object.fromEntries(Object.keys(all).map(k=>[k,process.env[k]])),originalFetch=global.fetch,originalStore=Ilmu.ledger.store,store=memoryStore(plan);
  const set=values=>{for(const [k,v] of Object.entries(values))if(v===undefined)delete process.env[k];else process.env[k]=v;};
  set(all);global.fetch=fetchFn;Ilmu.ledger.store=()=>store;
  try{return await block(store);}finally{set(old);global.fetch=originalFetch;Ilmu.ledger.store=originalStore;}
@@ -64,7 +68,7 @@ test("a request asks ILMU first with the documented private request, and the key
   // 600 new and 400 cached input tokens and 100 output tokens of the reasoning model.
   const {day,ips,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.deepEqual(Object.values(ips),[ledger.today]);
   assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
-  assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{}});
+  delete ledger.closed;assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{}});
  });
 });
 
@@ -299,11 +303,18 @@ test("a request that costs more than was held is recorded in full, and nothing i
  });
 });
 
-test("an exhausted balance and a rate limit are told apart",()=>{
- const read=(status,code)=>{const e=Object.assign(Error(),{status});return Ilmu.refusal(e,refused(status,code));};
- assert.equal(read(429,"billing.token_quota_exhausted").reason,"paid_quota_exhausted");
- assert.equal(read(402,"billing.no_allocation").status,402);
- assert.equal(read(429,"rate_limit.exceeded").status,429);assert.equal(read(429,"rate_limit.exceeded").reason,undefined);
+test("an empty pool is told apart from a rate limit, a rejected key and an outage, with or without the header",async()=>{
+ const bare=(status,code)=>Response.json({error:{message:"refused",code}},{status});
+ for(const make of [refused,bare])for(const model of [Ilmu.FAST,Ilmu.REASONING,Ilmu.PLAN]){
+  const closes=(status,code)=>Ilmu.closes(model,make(status,code));
+  assert.equal(await closes(429,"billing.token_quota_exhausted"),"used_up");assert.equal(await closes(402,"billing.no_allocation"),"used_up");
+  for(const [status,code] of [[429,"rate_limit.exceeded"],[401,"auth.invalid_key"],[403,"auth.forbidden"],[403,""],[404,"not_found"],[503,"service_unavailable"],[400,"x"]])
+   assert.equal(await closes(status,code),"",model+" "+status+" "+code);
+  for(const [status,code] of [[403,"model_not_allowed"],[404,"model_not_found"]])assert.equal(await closes(status,code),model===Ilmu.PLAN?"absent":"",model+" "+code);
+ }
+ assert.equal(await Ilmu.closes(Ilmu.PLAN,reply(Ilmu.PLAN)),"");
+ const response=bare(429,"rate_limit.exceeded");await Ilmu.closes(Ilmu.PLAN,response);assert.equal((await response.json()).error.code,"rate_limit.exceeded","the reason is still there to be read");
+ assert.equal(await Ilmu.closes(Ilmu.PLAN,new Response("<html>busy</html>",{status:429})),"");
 });
 
 test("Stop ends the request, asks nobody else and keeps the possible cost",async()=>{
@@ -415,11 +426,12 @@ test("a connection check costs nothing and tells nobody what was spent",async()=
  const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}));
  await using({fetch:async url=>{urls.push(url);return url.endsWith("/models")?Response.json({data:[{id:Ilmu.FAST}]}):assert.fail(url);}},async()=>{
   const out=await health();
-  assert.deepEqual(out.ilmu,{state:"ready"});assert.ok(!out.text.includes(KEY));
+  assert.equal(out.ilmu.state,"ready");assert.deepEqual([out.ilmu.usage.today.left,out.ilmu.usage.month.left,out.ilmu.usage.plan],[100,100,undefined]);assert.ok(!out.text.includes(KEY));
   assert.equal(out.providers.find(p=>p.id==="ilmu").status,"ready");
   assert.ok(urls.every(url=>url.endsWith("/models")));
   process.env.ILMU_DAILY_LIMIT_MYR="0";
-  assert.deepEqual((await health()).ilmu,{state:"resting",reason:"daily_limit"},"no amount, only why it rests");
+  const limited=(await health()).ilmu;
+  assert.deepEqual([limited.state,limited.reason,limited.usage.today.left],["resting","daily_limit",0],"no amount, only why it rests");
   assert.ok(urls.every(url=>url.endsWith("/models")));
  });
  await using({env:{ILMU_API_KEY:undefined},fetch:async()=>Response.json({data:[]})},async()=>
@@ -615,7 +627,7 @@ const encoded=value=>Buffer.from(JSON.stringify(value)).toString("base64");
 test("the ledger works through Netlify's library in a Lambda-style function and in a streaming one",async()=>{
  const headers={"x-nf-site-id":"site","x-nf-deploy-id":"deploy","x-nf-client-connection-ip":"10.8.0.1"};
  await edge(async({rows,hosts})=>{
-  const out=await post(body(),{headers,blobs:encoded({url:"https://cached.blobs.test",url_uncached:"https://uncached.blobs.test",token:"t"})});
+  const out=await post(body({},{effort:"high"}),{headers,blobs:encoded({url:"https://cached.blobs.test",url_uncached:"https://uncached.blobs.test",token:"t"})});
   assert.equal(out.provider,"ilmu");assert.deepEqual([...hosts],["uncached.blobs.test"]);
   assert.ok(JSON.parse([...rows.values()][0].value).spent>0);
  });
@@ -663,8 +675,8 @@ test("a connector task, which stays with one provider, is never given to ILMU wh
  // An empty balance found by one question is known to every instance of the gateway, and ends by itself.
  await using({fetch:async url=>url===API?refused(402,"billing.no_allocation"):reply("openai/gpt-oss-120b")},async store=>{
   assert.equal((await post(body())).provider,"groq");
-  assert.ok(only(store).rest>Date.now()+800000);assert.equal(only(store).spent,0);
-  assert.equal(await Ilmu.resting(),"resting_after_failure");assert.equal(await Ilmu.resting(only(store).rest+1),null);
+  assert.ok(only(store).closed.paid>Date.now()+800000);assert.equal(only(store).spent,0);
+  assert.equal(await Ilmu.resting(),"paid_quota_exhausted");assert.equal(await Ilmu.resting(only(store).closed.paid+1),null);
  });
 });
 
@@ -686,6 +698,7 @@ test("ILMU may search the web for a question, with or without a picture, but not
   assert.equal(seen.provider,"ilmu",seen.text);assert.equal(asked.at(-1).model,Ilmu.REASONING);assert.deepEqual(rule(),[true,false]);
   assert.equal((await post(body({nativeSynthesis:true,contextFallback:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
   assert.equal((await post(body({webSearchEnabled:false}))).provider,"ilmu");assert.deepEqual(rule(),[false,true]);
+  process.env.AKSARA_DISABLE_RESEARCH="true";try{assert.equal((await post(body())).provider,"ilmu");assert.deepEqual(rule(),[false,true],"the owner turned research off");}finally{delete process.env.AKSARA_DISABLE_RESEARCH;}
   assert.ok(only(store).spent<40000,"no search is booked when the usage shows none");
  });
  const messages=[{role:"user",content:"hai"}],held=model=>Ilmu.reservation({model,messages,max_tokens:0});
@@ -707,8 +720,235 @@ test("every place that searches the web prefers Malaysian and original sources o
  assert.equal(own.length,2);assert.equal(searchers.length,1);
  for(const rule of [Guide.QUERY,Guide.SOURCES,Guide.TELLING])assert.ok(own[0].includes(rule),rule);
  assert.ok(own[1].includes(Guide.TELLING),"the answer from the findings");
+ assert.match(own[0],/web_search of its own, and you may use it/);assert.doesNotMatch(own[1],/web_search of its own, and you may use it/);assert.match(own[1],/web_search/,"told not to search again");
  assert.ok(searchers[0].includes(Guide.SOURCES)&&searchers[0].includes(Guide.TELLING));
  assert.ok(Intent.SYSTEM.includes(Guide.QUERY),"search words written by any provider");
+});
+const planned=(model,left,content)=>new Response(JSON.stringify({model,usage,choices:[{index:0,message:{content:content||model},finish_reason:"stop"}]}),{headers:{"content-type":"application/json","x-ilmu-token-balance":String(left)}});
+const ask=(options={})=>Credentials.run({body:body(),headers:{}},async()=>{
+ ask.out=await Router.complete({system:"s",history:[],question:"q",maxTokens:1000,only:["ilmu"],attachIdentity:false,...options});return {body:"{}"};
+}).then(()=>ask.out);
+test("the plan answers Quick Thinking and inner JSON steps for nothing, and the reasoning model keeps the deeper modes",async()=>{
+ const sent=[];
+ await using({plan:true,fetch:async(url,options)=>{const request=JSON.parse(options.body);sent.push([request,options.headers]);return planned(request.model,4900000,request.response_format?"{}":"");}},async store=>{
+  for(const reasoningLevel of ["low","medium","high"])await ask({reasoningLevel});
+  await ask({reasoningLevel:"high",format:"json"});await ask({reasoningLevel:"high",taskInference:true});
+  assert.deepEqual(sent.map(([b])=>[b.model,b.reasoning_effort]),[[Ilmu.PLAN,"low"],[Ilmu.REASONING,"medium"],[Ilmu.REASONING,"high"],[Ilmu.PLAN,"low"],[Ilmu.FAST,undefined]]);
+  assert.deepEqual(sent[3][0].response_format,{type:"json_object"});assert.ok(sent.every(([,headers])=>headers["X-ILMU-No-Capture"]==="true"));
+  const row=only(store),paid=2*Ilmu.cost(Ilmu.REASONING,usage)+Ilmu.cost(Ilmu.FAST,usage);
+  assert.equal(row.spent,paid+80000,"only the paid answers cost money");assert.equal(row.plan.left,4900000);assert.deepEqual(row.held,{});
+ });
+});
+test("whichever pool is empty, the other one answers the same question once, and Free Fallback comes after both",async()=>{
+ const empty={paid:()=>refused(402,"billing.no_allocation"),plan:()=>refused(429,"billing.token_quota_exhausted")};
+ for(const [effort,first,second,gone] of [["low",Ilmu.PLAN,Ilmu.REASONING,"plan"],["high",Ilmu.REASONING,Ilmu.PLAN,"paid"]]){
+  const asked=[];let both=false;
+  await using({plan:true,fetch:async(url,options)=>{
+   if(url!==API){asked.push("free");return reply(JSON.parse(options.body).model,"Percuma");}
+   const {model}=JSON.parse(options.body);asked.push(model);
+   return both||model===first?empty[model===Ilmu.PLAN?"plan":"paid"]():planned(model,100);
+  }},async store=>{
+   const out=await post(body({},{effort}));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
+   assert.ok(only(store).closed[gone]>Date.now());assert.equal(only(store).rest,undefined,"ILMU itself does not rest");
+   asked.length=0;assert.equal((await post(body({},{effort}))).model,second);assert.deepEqual(asked,[second],"the empty pool is not asked again");
+   both=true;asked.length=0;assert.equal((await post(body({},{effort}))).provider,"groq");assert.deepEqual(asked,[second,"free"]);
+   asked.length=0;assert.equal((await post(body({},{effort}))).provider,"groq");assert.deepEqual(asked,["free"]);
+   assert.deepEqual(only(store).held,{});
+  });
+ }
+});
+test("an empty pool that ILMU names only in the body leads to the other pool through the real handler, both ways",async()=>{
+ for(const [effort,first,second] of [["low",Ilmu.PLAN,Ilmu.REASONING],["high",Ilmu.REASONING,Ilmu.PLAN]]){
+  const asked=[];
+  await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);
+   return url===API&&model===first?Response.json({error:{code:"billing.token_quota_exhausted"}},{status:429}):planned(model,100);}},async()=>{
+   const out=await post(body({},{effort}));assert.equal(out.model,second,out.text);assert.deepEqual(asked,[first,second]);
+  });
+ }
+});
+test("a refusal with an oversized or endless body does not hold up the next provider",async()=>{
+ const big="x".repeat(70000),many=()=>new ReadableStream({pull(c){c.enqueue(new TextEncoder().encode("x".repeat(8192)));}});
+ for(const [label,make] of [["declared",()=>new Response(big,{status:429,headers:{"content-length":"70000"}})],["streamed",()=>new Response(many(),{status:429})],
+  ["ordinary",()=>Response.json({error:{code:"rate_limit.exceeded"}},{status:429})]]){
+  let timer;const late=new Promise(resolve=>{timer=setTimeout(()=>resolve("late"),1000);});
+  assert.equal(await Promise.race([Ilmu.closes(Ilmu.PLAN,make()),late]),"",label);clearTimeout(timer);
+  const asked=[],started=Date.now();
+  await using({plan:true,fetch:async(url,options)=>{asked.push(url);return url===API?make():reply(JSON.parse(options.body).model);}},async store=>{
+   const out=await post(body());assert.equal(out.provider,"groq",label+out.text);assert.deepEqual(asked,[API,GROQ],label);assert.deepEqual(only(store).held,{});
+  });
+  assert.ok(Date.now()-started<1000,label);
+ }
+});
+test("a pool that turns out to be empty inside an accepted stream is closed, and the question is not asked again there",async()=>{
+ const asked=[];
+ await using({plan:true,fetch:async(url,options)=>{const {model,stream}=JSON.parse(options.body);asked.push(url===API?model:"free");
+  if(url!==API)return stream?sse([chunk(model,{content:"Percuma."},"stop")]):reply(model);
+  return model===Ilmu.REASONING?sse([{error:{message:"empty",code:"billing.token_quota_exhausted",ilmu_status:429}}]):sse([chunk(model,{content:"Claw."}),chunk(model,{},"stop")]);}},async store=>{
+  const go=()=>post(body(chatting,{equalProviderPool:true,contextFallback:true,effort:"high"}),{onDelta(){},streamDeadline:Date.now()+27000});
+  assert.equal((await go()).provider,"groq");assert.deepEqual(asked,[Ilmu.REASONING,"free"]);
+  assert.ok(only(store).closed.paid>Date.now());assert.equal(only(store).rest,undefined);
+  asked.length=0;const next=await go();assert.equal(next.model,Ilmu.PLAN,next.text);assert.deepEqual(asked,[Ilmu.PLAN]);
+ });
+});
+test("a question with a tool keeps the model that was admitted, also when ILMU reports no usage",async()=>{
+ for(const firstEmpty of [false,true])for(const secondEmpty of [false,true]){
+  const asked=[];let round=0;
+  await using({plan:true,fetch:async(url,options)=>{
+   const request=JSON.parse(options.body),{model}=request,synthesis=request.messages.some(m=>m.role==="tool");asked.push([synthesis?2:1,model]);
+   if(firstEmpty&&model===Ilmu.PLAN)return refused(429,"billing.token_quota_exhausted");
+   if(synthesis){round++;return secondEmpty?refused(429,"billing.token_quota_exhausted"):Response.json({model,choices:[{index:0,message:{content:"Jawapannya 42"},finish_reason:"stop"}]});}
+   const call=request.tools[0].function;
+   return Response.json({model,choices:[{index:0,message:{content:null,tool_calls:[{id:"c1",type:"function",function:{name:call.name,arguments:JSON.stringify({expression:"6*7"})}}]},finish_reason:"tool_calls"}]});
+  }},async()=>{
+   const out=await ask({functionTask:{expression:"6*7"},question:"6*7"}),model=firstEmpty?Ilmu.FAST:Ilmu.PLAN;
+   assert.deepEqual(asked,[...(firstEmpty?[[1,Ilmu.PLAN]]:[]),[1,model],[2,model]],JSON.stringify(out));
+   if(secondEmpty)assert.ok(!out.reply);else assert.equal(out.model,model);
+   assert.equal(round,1);
+  });
+ }
+});
+test("a used-up limit in ringgit leaves the plan, also for a streamed question of the app and for one network",async()=>{
+ for(const limit of ["ILMU_DAILY_LIMIT_MYR","ILMU_MONTHLY_LIMIT_MYR","ILMU_DAILY_LIMIT_PER_IP_MYR"]){
+  const asked=[],shown=[];
+  await using({env:{[limit]:"0"},plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);return sse([chunk(model,{content:"Hai "}),chunk(model,{content:"kau."}),chunk(model,{},"stop")]);}},async()=>{
+   const out=await post(body(chatting,{equalProviderPool:true,contextFallback:true,effort:"medium"}),{onDelta:text=>shown.push(text),streamDeadline:Date.now()+27000});
+   assert.deepEqual([out.provider,out.model,out.reply],["ilmu",Ilmu.PLAN,"Hai kau."],out.text);
+   assert.deepEqual(asked,[Ilmu.PLAN]);assert.deepEqual(shown,["Hai ","kau."]);
+   assert.equal(await Ilmu.resting(),null);assert.equal((await Ilmu.open({project:true})).model,Ilmu.PLAN);
+  });
+ }
+});
+test("a project goes on with the plan when the credit is empty, then with Free Fallback, and never back",async()=>{
+ const asked=[];let credit=true,plan=true;
+ const step=(route,more={})=>post(body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,...(route?{adaptiveTaskRoute:{provider:route.provider,model:route.model,...more}}:{})},{effort:"high",equalProviderPool:true,contextFallback:true}));
+ await using({plan:true,fetch:async(url,options)=>{const request=JSON.parse(options.body),{model}=request;asked.push(model);
+  if(url!==API)return reply(model);if(model===Ilmu.PLAN){assert.equal(request.reasoning_effort,"low");return plan?planned(model,100):refused(429,"billing.token_quota_exhausted");}
+  return credit?reply(model):refused(402,"billing.no_allocation");}},async()=>{
+  const first=await step();assert.equal(first.model,Ilmu.FAST);
+  credit=false;asked.length=0;
+  const next=await step(first,{planTakeover:true});assert.equal(next.model,Ilmu.PLAN,next.text);assert.equal(next.adaptiveTaskRouteVerified,true);assert.deepEqual(asked,[Ilmu.FAST,Ilmu.PLAN]);
+  assert.equal((await step()).model,Ilmu.PLAN,"a new project starts there");
+  credit=true;asked.length=0;assert.equal((await step(next)).model,Ilmu.PLAN);assert.deepEqual(asked,[Ilmu.PLAN]);
+  plan=false;assert.equal((await step(next)).provider,"groq");
+ });
+});
+test("a project of an app that cannot record the plan does not send the owner's questions elsewhere",async()=>{
+ const asked=[];
+ await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);return url!==API?reply(model):model===Ilmu.PLAN?planned(model,100):refused(402,"billing.no_allocation");}},async()=>{
+  const step=await post(body({adaptiveTaskInference:true,equalProviderPool:true,contextFallback:true,adaptiveTaskRoute:{provider:"ilmu",model:Ilmu.FAST}},{effort:"high",equalProviderPool:true,contextFallback:true}));
+  assert.equal(step.provider,"groq",step.text);assert.equal(asked[0],Ilmu.FAST);assert.ok(!asked.includes(Ilmu.PLAN));
+  asked.length=0;assert.equal((await post(body({},{effort:"high"}))).model,Ilmu.PLAN);assert.deepEqual(asked,[Ilmu.PLAN]);
+ });
+});
+test("a rate limit, an outage or a rejected key of one ILMU model does not lead to the other",async()=>{
+ for(const [status,code] of [[429,"rate_limit.exceeded"],[503,"service_unavailable"],[401,"auth.invalid_key"]])for(const effort of ["low","high"]){
+  const asked=[];
+  await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(url);return url===API?refused(status,code):reply(model);}},async()=>{
+   assert.equal((await post(body({},{effort}))).provider,"groq");assert.deepEqual(asked,[API,GROQ],status+" "+effort);
+  });
+ }
+});
+test("an account without the plan goes on with the paid model and shows no plan",async()=>{
+ const asked=[];
+ await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);asked.push(model);return model===Ilmu.PLAN?refused(403,"model_not_allowed"):reply(model);}},async()=>{
+  assert.equal((await post(body())).model,Ilmu.REASONING);assert.equal((await post(body())).model,Ilmu.REASONING);
+  assert.deepEqual(asked,[Ilmu.PLAN,Ilmu.REASONING,Ilmu.REASONING]);assert.equal((await Ilmu.usage()).plan,undefined);
+ });
+});
+test("a connector task is bound to the pool that has room, and does not change its model",async()=>{
+ await using({plan:true,fetch:async()=>assert.fail("no request")},async()=>{
+  assert.deepEqual(await Router.mcpRoute(null,null,null),{provider:"ilmu",model:Ilmu.PLAN});
+  assert.deepEqual(await Router.mcpRoute(null,null,null,true),{provider:"ilmu",model:Ilmu.FAST});
+ });
+ await using({fetch:async()=>assert.fail("no request")},async()=>assert.deepEqual(await Router.mcpRoute(null,null,null),{provider:"ilmu",model:Ilmu.FAST}));
+ const asked=[];
+ await using({plan:true,fetch:async(url,options)=>{asked.push(JSON.parse(options.body).model);return refused(429,"billing.token_quota_exhausted");}},async()=>{
+  await ask({pinnedMcp:{provider:"ilmu",model:Ilmu.PLAN},reasoningLevel:"low",observeRuntime:false}).catch(()=>{});assert.deepEqual(asked,[Ilmu.PLAN]);
+ });
+});
+test("what is left counts running requests, and never rises on an old report",async()=>{
+ await using({env:{ILMU_DAILY_LIMIT_MYR:"0.05",ILMU_MONTHLY_LIMIT_MYR:"0.05"},plan:true,fetch:async()=>assert.fail("no request")},async store=>{
+  const now=Date.UTC(2026,11,27,4),paid=()=>({model:Ilmu.FAST,messages:[{role:"user",content:"q"}],max_tokens:16384});
+  const holds=[await Ilmu.reserve(paid(),now),await Ilmu.reserve(paid(),now)];
+  const seen=await Ilmu.usage(now);assert.ok(seen.today.left<25&&seen.month.left<25,JSON.stringify(seen));
+  await assert.rejects(Ilmu.reserve(paid(),now),{reason:"monthly_limit"});
+  for(const hold of holds)hold.charged=false;await Ilmu.settle(holds,now);
+  assert.deepEqual([(await Ilmu.usage(now)).today.left,(await Ilmu.usage(now)).month.left],[100,100]);assert.deepEqual(only(store).held,{});
+ });
+ await using({plan:true,fetch:async()=>assert.fail("no request")},async()=>{
+  const now=Date.UTC(2026,11,27,4),start=at=>Ilmu.reserve({model:Ilmu.PLAN,messages:[],max_tokens:10},at),end=(hold,more,at)=>Ilmu.settle(Object.assign(hold,more),at);
+  const left=async at=>(await Ilmu.usage(at)).plan?.left;
+  assert.equal(await left(now),undefined,"nothing is known yet");
+  const a=await start(now),b=await start(now+10);await end(b,{left:4e6,usage},now+500);await end(a,{left:3e6,usage},now+900);
+  assert.equal(await left(now+900),60,"the later start had the older report");
+  const c=await start(now+2000);await end(c,{left:35e5,usage},now+3000);assert.equal(await left(now+3000),60,"a report may be a minute old");
+  const late=await start(now+4000),d=await start(now+4100);await end(d,{charged:false,closed:3600,why:"used_up"},now+5000);
+  assert.equal(await left(now+5000),0,"known and used up is not the same as unknown");
+  await end(late,{left:2e6,usage},now+6000);assert.equal(await left(now+6000),0);await assert.rejects(start(now+7000),{reason:"plan_unavailable"});
+  const renewed=now+5000+3600000,e=await start(renewed);await end(e,{left:49e5,usage},renewed+500);assert.equal(await left(renewed+500),98,"renewed");
+  assert.equal(await left(renewed+32*86400000),undefined,"a report from another month of the plan");
+ });
+});
+test("a slow ledger does not cost the reader an answer that is ready, and is still written before the function ends",async()=>{
+ const frame=content=>new TextEncoder().encode("data: "+JSON.stringify(chunk(Ilmu.PLAN,{content}))+"\n\n");
+ const endless=signal=>{let timer;return new Response(new ReadableStream({start(c){timer=setInterval(()=>c.enqueue(frame("kata ")),50);signal.addEventListener("abort",()=>{clearInterval(timer);try{c.error(signal.reason);}catch(_){}});},cancel(){clearInterval(timer);}}),{headers:{"content-type":"text/event-stream"}});};
+ const slow=store=>{const write=store.setJSON.bind(store);store.setJSON=async(key,row,how)=>{if(!Object.keys(row.held).length)await new Promise(r=>setTimeout(r,1500));return write(key,row,how);};};
+ let calls=0;
+ await using({plan:true,fetch:async(url,{signal})=>{calls++;return url===API?endless(signal):new Response("",{status:503});}},async store=>{
+  slow(store);let books=null,shown="";
+  const out=await post(body({},{providers:["ilmu"]}),{onDelta:t=>{shown+=t;},streamDeadline:Date.now()+2500,afterAnswer:work=>{books=work;}});
+  assert.equal(out.status,200,out.text);assert.equal(out.partial,true);assert.ok(out.reply.startsWith(shown.trim()));assert.equal(calls,1,"nothing is asked again");
+  assert.equal(Object.keys(only(store).held).length,1,"until it is written the hold still counts");
+  await books;assert.deepEqual(only(store).held,{});
+ });
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const library=Ilmu.ledger.library;
+ await using({plan:true,fetch:async(url,options)=>{const {model}=JSON.parse(options.body);return sse([chunk(model,{content:"Siap."}),chunk(model,{},"stop")]);}},async store=>{
+  slow(store);
+  const response=await stream(new Request("https://aksara-native-gateway.netlify.app/x",{method:"POST",body:body(chatting,{equalProviderPool:true,contextFallback:true})}));
+  const reader=response.body.getReader(),decoder=new TextDecoder();let text="";
+  while(!text.includes('"type":"done"')){const {value,done}=await reader.read();assert.ok(!done,text);text+=decoder.decode(value);}
+  assert.equal(Object.keys(only(store).held).length,1,"the answer came first");
+  assert.equal((await reader.read()).done,true);assert.deepEqual(only(store).held,{},"and the ledger before the end");
+  assert.equal(text.split('"type":"done"').length,2);
+ });
+ // The app closes at the final frame, and Stop closes in the middle: the platform is told to wait for the ledger from the start.
+ for(const until of ['"type":"done"','"type":"delta"']){
+  const lasting=[];
+  await using({plan:true,fetch:async(url,{body:sent,signal})=>{const {model}=JSON.parse(sent);return until.includes("done")?sse([chunk(model,{content:"Siap."}),chunk(model,{},"stop")]):endless(signal);}},async store=>{
+   slow(store);
+   const request=new Request("https://aksara-native-gateway.netlify.app/x",{method:"POST",body:body({},{providers:["ilmu"]})});
+   const reader=(await stream(request,null,"",null,{waitUntil:work=>lasting.push(work)})).body.getReader(),decoder=new TextDecoder();let text="";
+   while(!text.includes(until)){const {value,done}=await reader.read();assert.ok(!done,text);text+=decoder.decode(value);}
+   await reader.cancel();
+   assert.equal(Object.keys(only(store).held).length,1,"the hold counts until then");assert.equal(lasting.length,1);
+   await lasting[0];assert.deepEqual(only(store).held,{},until);
+  });
+ }
+ // Where the platform ends the function all the same, the hold is counted as spent.
+ await using({fetch:async()=>assert.fail("no request")},async store=>{
+  const now=Date.now(),hold=await Ilmu.reserve({model:Ilmu.REASONING,messages:[],max_tokens:8192},now);
+  await Ilmu.settle(await Ilmu.reserve({model:Ilmu.FAST,messages:[],max_tokens:10},now+130000).then(h=>Object.assign(h,{charged:false})),now+130000);
+  assert.equal(only(store).spent,hold.amount);assert.deepEqual(only(store).held,{});
+ });
+ assert.match(require("node:fs").readFileSync(require("node:path").join(__dirname,"../entrypoints/aksara-native-stream.mjs"),"utf8"),/stream\(request,null,"",null,context\)/);
+ Ilmu.ledger.library=library;
+});
+test("what is left is told in percent for this caller, never in ringgit, and the plan outlives a calendar month",async()=>{
+ await using({plan:true,fetch:async()=>assert.fail("no request")},async store=>{
+  const now=Date.UTC(2026,11,31,4),spend=async(rm,at)=>{const hold=await Ilmu.reserve({model:Ilmu.FAST,messages:[],max_tokens:10},at);hold.usage={prompt_tokens:rm*5e6,completion_tokens:0};await Ilmu.settle(hold,at);};
+  const plan=async(left,at)=>{const hold=await Ilmu.reserve({model:Ilmu.PLAN,messages:[],max_tokens:10},at);Object.assign(hold,{left,usage});await Ilmu.settle(hold,at);};
+  await spend(1,now);await plan(3700000,now);
+  const seen=await Ilmu.usage(now);
+  assert.deepEqual(seen,{paid:true,today:{left:80,resetSeconds:12*3600},month:{left:90,resetSeconds:12*3600},plan:{left:74}});
+  await spend(3.99,now);assert.equal((await Ilmu.usage(now)).today.left,0,"too little for another step");
+  // One minute into the new month in Malaysia.
+  const next=now+12*3600000+60000,fresh=await Ilmu.usage(next);
+  assert.deepEqual([fresh.today.left,fresh.month.left,fresh.plan.left,fresh.month.resetSeconds],[100,100,74,31*86400-60]);
+  await plan(9000000,next);assert.equal((await Ilmu.usage(next)).plan.left,100,"a larger plan shows itself");
+  await plan(4500000,next+1000);assert.equal((await Ilmu.usage(next+1000)).plan.left,50);
+  Ilmu.ledger.store=()=>{throw Error("offline");};assert.equal(await Ilmu.usage(next),null,"nothing is guessed");
+ });
 });
 test("a picture that has to be answered in JSON goes to the ILMU model that documents JSON",async()=>{
  let sent;

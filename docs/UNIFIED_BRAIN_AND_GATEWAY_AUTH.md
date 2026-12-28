@@ -82,7 +82,7 @@ The release job on `main` compares the live gateway's `identityRevision` with `R
 An older APK keeps working against a newer gateway: section ids the gateway no longer has are ignored and it ranks the sections itself. To roll back, republish the previous production deploy in Netlify; a release then stays blocked until the revisions match again.
 
 ## ILMU AI (trial)
-ILMU AI is paid and answers first for everybody. The owner decided on 27 December 2026 that no device needs a token, a login or
+ILMU AI answers first for everybody. Most of it is paid from the owner's credit; a part uses the monthly tokens of the owner's Claw Free plan. The owner decided on 27 December 2026 that no device needs a token, a login or
 any other setup.
 
 - This is an open paid route, not a secured one. Whoever uses Aksara, or finds the gateway's address, can spend the credit. What
@@ -91,6 +91,23 @@ any other setup.
   `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
   `ILMU_MAX_CONCURRENT` (default 6), `AKSARA_STREAM_LIMIT_SECONDS` (default 30, at most 60: how long Netlify lets the streaming function run. Netlify documents 60, but on 2026-12-27 it ended this site's at 30; raise it only once a longer answer is seen to arrive). Set them for Production only. A deploy must follow a change.
 - The key stays on the gateway. A caller cannot send an ILMU key of its own, and the app holds none.
+- Two pools, one key. The key has to belong to the ILMU account that holds the Claw plan. The plan serves `ilmu-nemo-nano` and is never charged
+  in ringgit; the credit serves the other two models. Which is asked first (`modelsFor`):
+
+  | Work | First | When that pool is empty |
+  |---|---|---|
+  | Autonomous, Deep Reasoning | `ilmu-glm-5.3-flash` (credit) | plan |
+  | Quick Thinking | plan | `ilmu-glm-5.3-flash` |
+  | Inner steps with JSON or forced tools, connector tasks | plan | `ilmu-mini-v3.3` (credit) |
+  | Pictures | as without the plan | plan |
+  | Project steps | `ilmu-mini-v3.3` | plan |
+
+  A pool is empty when one of Aksara's limits is reached (credit only) or ILMU answers `402`, `billing.no_allocation` or `billing.token_quota_exhausted`; for the
+  plan also `403` or `404` with a code that names the model, an account without it. The code is read from the header or the body. Only then is the other pool asked, once, before any answer exists. A rate limit, an outage or a
+  rejected key never leads to the other model: ILMU as a whole rests, and Free Fallback answers. The plan is tried again after an hour, the credit after 15 minutes.
+  The plan's model thinks only from effort `medium` up, so Quick Thinking and inner steps get its direct answer.
+  Free Fallback comes after both, for every kind of work (owner, 2026-12-27). A project that moved to the plan does not go back; an app from before this change cannot record the move, so its running project goes on with Free Fallback.
+  Speed and quality of the plan's model have not been measured against the paid ones yet.
 - The app asks the gateway first while ILMU can answer. While it rests, or when the gateway has no key, the app chooses between
   the gateway and the public endpoints by measurement, exactly as it does without ILMU.
 - `lib/aksara-ilmu.js` owns the models, request shape, prices and ledger. ILMU is first in the route order; the rest of Adaptive follows. A refusal before output (402, 429, 5xx, authentication) falls back.
@@ -112,18 +129,20 @@ any other setup.
   and replaced by the cost computed from the reported usage, even when that is higher. Text and output are reserved at an upper
   bound; pictures and PDFs at an estimate, so the last request before the limit can pass it. Nothing is sent after that. A request
   cut off without a usage report counts at its reservation. If the ledger cannot be read within 2.5 seconds, nothing is sent and Free
-  Fallback answers.
+  Fallback answers. The answer goes out before the ledger is written; until it is written the reservation counts.
+  The app closes the connection at the final frame, so the write is handed to Netlify's `context.waitUntil`. How long Netlify honours that after a disconnect has not been measured on the live site. If the write is lost,
+  the reservation stays for two minutes and then counts as spent in full: the ledger can only be too high.
 - A connector task stays with one provider from beginning to end. ILMU is chosen for it only if the ledger shows room for this caller and
   ILMU has not reported an empty balance or a rejected key. If ILMU still refuses its first request, before any connector action, the app picks
   another provider and asks the owner again with that provider's name. After an action the model never changes.
 - A project step uses ILMU too and keeps its model. When ILMU never answers a step (no credit, limit, no key, outage), that step goes on with Free
   Fallback in the same request, and the project records and keeps the model that took over. No other provider can be replaced this way.
   When the gateway has no free answer for that step either, the phone asks a public provider that suits long work.
-- Thinking Mode selects the depth of the same ILMU model wherever the owner asks: Chat with or without pictures, selected text
+- Thinking Mode selects the depth, and between the pools the model, wherever the owner asks: Chat with or without pictures, selected text
   (effort `low`, `medium`, which ILMU rounds up to `high`, and `high`). Deep Research is always deep; a short
-  verdict of the Cortex composer always uses the lowest. The fast model does connector tasks, inner steps that need JSON or forced tools, and
+  verdict of the Cortex composer always uses the lowest. The fast paid model does
   the steps of a project: a file must be complete within one request, and on 2026-12-27 the same four-page report took 8 seconds on the fast
-  model and did not finish on the other. Thinking Mode still guides the plan and content of a project, on every provider. A question
+  model and did not finish on the reasoning model. Thinking Mode still guides the plan and content of a project, on every provider. A question
   keeps the mode it was sent with; Retry, Edit and Regenerate use the mode that is chosen then.
 - While another provider can still answer, ILMU is left 12 seconds before the end if it has shown nothing and proposed nothing. That
   does not count as a failure of ILMU. An answer after a search or about a picture is shown while it is written, like any other.
@@ -144,7 +163,10 @@ any other setup.
 - `X-ILMU-No-Capture: true` is sent with every request.
 - When ILMU gives no answer, the function log in Netlify says why: a line `[ilmu] no answer` with the status and reason, without the
   question or the key. `spending_ledger_unavailable` means Aksara itself held the question back, because it could not record the cost.
-- The app and the gateway's status answer show no amounts. While a limit or an empty balance lasts, the page says that ILMU rests and
+- The app and the gateway's status answer show no amounts, only what is left in percent and the seconds until a limit starts again. Today is the tighter of the shared
+  limit and the one for the caller's network. The plan's share is what ILMU last reported (`x-ilmu-token-balance`) of 5 million tokens, not a live balance: it is absent until ILMU has reported it and again after 31 days without a report, and 0 once ILMU
+  says that it is used up. Requests that are still running count with the amount they hold. The shares come from Aksara's own ledger, which estimates searches and unreported costs; the bill is in the ILMU console. While a limit or an empty balance lasts, the page says that ILMU rests and
   Free Fallback answers, in the language of the app; the status answer also names the reason. The ledger is in Netlify Blobs, the bill in the ILMU console.
-- To stop it at once, set `ILMU_MONTHLY_LIMIT_MYR` to `0` or remove `ILMU_API_KEY`, and deploy.
-- The ILMU terms have not been read for use by other people. The owner reads them before a public release.
+- To stop all of ILMU at once, remove `ILMU_API_KEY` and deploy. `ILMU_MONTHLY_LIMIT_MYR` at `0` stops only what is paid; the Claw plan, which costs nothing, still answers.
+- The ILMU terms (read on 2026-12-27) allow use inside an app of one's own. They forbid reselling, going around rate limits, and sending large amounts of
+  personal data; that is one more reason why summaries, reflection and memory proposals stay on Free Fallback. The owner reads them again before a public release.

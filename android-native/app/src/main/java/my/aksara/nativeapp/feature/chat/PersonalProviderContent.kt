@@ -33,7 +33,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** The AI Models pages: four rows, and behind them everything about each. */
 @Composable internal fun AdaptiveAccessContent(
-    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,onMode:((String)->Unit)?=null
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,ilmu:IlmuCheck=remember{IlmuCheck()},onMode:((String)->Unit)?=null
 ){
     Column(Modifier.fillMaxWidth().then(if(overviewScrollable||expandedId.isNotBlank())Modifier.verticalScroll(key(expandedId){rememberScrollState()}) else Modifier),
         verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
@@ -44,7 +44,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     onExpandedChange("")
                 }
             }
-            expandedId==AdaptiveMenuRoutes.ILMU -> ProviderPage{IlmuContent(state.busy)}
+            expandedId==AdaptiveMenuRoutes.ILMU -> IlmuUsageContent(ilmu)
             expandedId==AdaptiveMenuRoutes.DREAMING -> ProviderPage{AskesisMemoryContent(state)}
             expandedId==AdaptiveMenuRoutes.FREE -> {
                 ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
@@ -409,20 +409,4 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             else->uiLabel("Key removal failed","Gagal membuang kunci")
         },size=10f,color=AksaraColors.muted)
     }
-}
-
-/** The paid main provider. Aksara's gateway holds its API key, so this device has nothing to set up. */
-@Composable private fun IlmuContent(chatBusy:Boolean){
-    val origin=my.aksara.nativeapp.BuildConfig.API_ORIGIN
-    var checks by remember{mutableIntStateOf(0)}
-    var connection by remember{mutableStateOf<IlmuConnection?>(null)}
-    LaunchedEffect(checks){
-        connection=null
-        // Lists models, which costs nothing.
-        connection=try{IlmuConnection.check(my.aksara.nativeapp.core.network.ChatApi(origin))}
-            catch(e:CancellationException){throw e}
-            catch(_:Exception){IlmuConnection.UNREACHABLE}
-    }
-    AksaraText(connection?.label()?:uiLabel("Checking","Menyemak"),size=15f,line=20f,weight=600)
-    AksaraButton(uiLabel("Check","Semak"),{checks++},Modifier.fillMaxWidth(),height=36.dp,enabled=!chatBusy&&connection!=null)
 }

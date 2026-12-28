@@ -56,14 +56,16 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
     modifier:Modifier=Modifier,closing:Boolean=false
 ){
     var expandedId by remember { mutableStateOf("") }
+    val ilmu=remember { IlmuCheck() }
     fun back(){if(expandedId.isNotBlank())expandedId=AdaptiveMenuRoutes.parent(expandedId) else onDismiss()}
     androidx.activity.compose.BackHandler { if(!closing)back() }
     Column(modifier.aksaraAttachmentEntrance(closing,.5f),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?:"AI Models",onBack={back()})
-                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,onMode=onMode)
+                AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?:"AI Models",onBack={back()},
+                    onRefresh=if(expandedId==AdaptiveMenuRoutes.ILMU)ilmu::again else null)
+                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,ilmu=ilmu,onMode=onMode)
             }
         }
     }

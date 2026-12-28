@@ -33,7 +33,7 @@ Later versions install from **Settings**, **Update**. Aksara looks for one only 
 
 ### Chat and AI
 
-- **ILMU AI by YTL Labs, Malaysia** answers first, with nothing to set up. It is a paid provider on trial with a spending limit shared by everyone.
+- **ILMU AI by YTL Labs, Malaysia** answers first, with nothing to set up. It is on trial: part of it is paid, with a spending limit shared by everyone, and part comes from the monthly tokens of its Claw Free plan. Settings → Usage shows how much is left.
 - **Aksara Free Fallback** takes over when ILMU AI cannot answer: 13 free providers, chosen by how well and how fast they have been answering.
 - **Thinking Mode**: Quick Thinking, Autonomous or Deep Reasoning. It changes the depth of an answer, not the personality.
 - **Web Search** for current facts, and **Deep Research** for a report with its sources.

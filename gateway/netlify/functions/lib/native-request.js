@@ -183,8 +183,8 @@ function validate(p){
     (!doc||p.documentFallbackConsent===true)&&(!(media.length||files.length)||p.imageFallbackConsent===true)&&
     p.nativeSynthesis!==true&&p.calculatorOnly!==true&&!q.startsWith("/");
  const task=(providerContextAnswer||semanticWeb)&&!search?"general":n.task==="research"&&!search?"general":n.task;
- // The owner's Thinking Mode counts wherever they ask. Memory proposals carry no choice of theirs, so their size decides.
- const effort=purpose==="chat"&&EFFORT.has(n.effort)&&!memoryProposalPool&&!pinnedMemoryProvider?n.effort:Mesh.effort(q,{...n,task},purpose);
+ // The owner's Thinking Mode counts wherever they ask. A memory proposal carries no choice of theirs: it is always the same work.
+ const effort=memoryProposalPool||pinnedMemoryProvider?"medium":purpose==="chat"&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
  const reasoning=!providerContextAnswer&&["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
  const format=!providerContextAnswer&&["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
  const preferred=history.length&&providers.includes(n.preferredProvider)?n.preferredProvider:"";
