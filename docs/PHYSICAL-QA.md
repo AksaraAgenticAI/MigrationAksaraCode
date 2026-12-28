@@ -73,8 +73,8 @@ Syarat: gateway dan APK dengan Claw Free, dan `ILMU_API_KEY` daripada akaun yang
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| C1 | Tanya soalan yang sama dalam Quick Thinking dan Autonomous, sekali dalam bahasa rojak; catat masa setiap jawapan | Quick Thinking dijawab `ilmu-nemo-nano` dan terasa lebih cepat; kedua-dua jawapan betul dan ikut bahasa soalan | Lebih lambat daripada Autonomous, maksud soalan salah, atau bertukar ke bahasa Indonesia |
-| C2 | Dalam Quick Thinking, minta satu tindakan aplikasi (contoh: cuaca hari ini) dan satu tugasan Connector yang membaca sahaja | Tindakan dijalankan sekali dan jawapan menggunakan hasilnya | Mengaku siap tanpa menjalankannya, dijalankan dua kali, atau teks JSON muncul dalam jawapan |
+| C1 | Tanya soalan yang sama dalam Quick Thinking dan Autonomous, sekali dalam bahasa rojak; catat masa setiap jawapan | Kedua-duanya dijawab `ilmu-glm-5.3-flash`, betul dan ikut bahasa soalan; Quick Thinking tidak lebih lambat daripada Autonomous | Dijawab `ilmu-nemo-nano` sedangkan kredit masih ada, maksud soalan salah, atau bertukar ke bahasa Indonesia |
+| C2 | Dalam Quick Thinking, minta satu tindakan aplikasi (contoh: cuaca hari ini) dan satu tugasan Connector yang membaca sahaja | Tindakan dijalankan sekali dan jawapan menggunakan hasilnya; tugasan Connector dijawab `ilmu-nemo-nano` | Mengaku siap tanpa menjalankannya, dijalankan dua kali, atau teks JSON muncul dalam jawapan |
 | C3 | Dengan had harian `0`: hantar satu gambar, kemudian mulakan satu projek pendek | Kedua-duanya dijawab `ilmu-nemo-nano`; gambar dihuraikan dengan betul dan projek menghasilkan fail yang lengkap | Gambar diabaikan atau direka, fail terpotong, atau terus ke Free Fallback sedangkan Claw Free masih ada |
 | C4 | Settings → Usage, dan AI Models → ILMU AI | Peratus yang sama pada kedua-duanya: Today, This Month dan Claw Free (selepas jawapan Claw Free yang pertama); ikon refresh menyemak semula | Ada nilai RM, peratus berbeza, atau bar kekal selepas sumbernya habis |
 
