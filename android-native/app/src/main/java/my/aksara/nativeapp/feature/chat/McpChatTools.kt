@@ -33,7 +33,9 @@ import org.json.JSONObject
  */
 internal object McpChatTools {
     data class Approval(val id: String, val server: String, val endpoint: String,
-                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false,val disclosureSummary:String="")
+                        val tool: String, val arguments: String, val engineering:Boolean=false, val disclosure:Boolean=false, val serverConfirmation:Boolean=false,val requestDisclosure:Boolean=false,val disclosureSummary:String="",
+                        /** A change to what Aksara remembers; [arguments] is the exact change in words. */
+                        val memory:Boolean=false)
     internal fun localReceiptSummary(rows:JSONArray):String=buildString {
         append("Connector returned results; model synthesis was unavailable.")
         for(i in 0 until rows.length()){

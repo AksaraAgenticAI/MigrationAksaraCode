@@ -96,7 +96,8 @@ internal object AksaraMemoryProfile {
     /** A typed memory proposal from the reasoning model. It needs no command phrase, but stays grounded exactly like
      * the command path: a value must be the owner's own words in this message, the row is resolved natively and only
      * fact/preference rows are editable. "Aku dah pindah, skrg duduk Ipoh" names no entry, so which one a new value
-     * belongs to may come from the model; what is deleted has to be named by the owner. Null when anything is ambiguous. */
+     * belongs to may come from the model; what is deleted has to be named by the owner. Null when anything is ambiguous.
+     * This is what a proposal would do, not permission to do it: see [evident] and [OwnerMemoryChange]. */
     internal fun applyTypedProposal(notes:String,question:String,args:JSONObject):String? {
         if(question.isBlank()||question.length>2000||NativeSemanticRetrieval.blocksMemory(question))return null
         val proposal=when(args.optString("op")){
@@ -159,9 +160,7 @@ internal object AksaraMemoryProfile {
                 if(keys!=setOf("action","index","value"))return null
                 val i=index()?:return null
                 val value=(obj.opt("value") as? String)?.trim()?.takeIf(::safe)?:return null
-                // When the owner names an entry, no other one is changed. Telling what has changed ("aku dah pindah Ipoh dengan
-                // Mira") may mention others in passing.
-                if(!named(i)&&revisionKind(question)!="reported_change"&&rows.indices.any{editable(it)&&named(it)})return null
+                if(gated&&!named(i))return null
                 if(MemoryPeople.of(rows[i])!=null)return person(rows[i])
                 if(!owners(topicOf(rows[i]),value))return null
                 rows[i]=rows[i].substringBefore(" => ")+" => "+value
@@ -175,7 +174,7 @@ internal object AksaraMemoryProfile {
             }
             "add"->{
                 if(keys!=setOf("action","topic","value","kind"))return null
-                val topic=(obj.opt("topic") as? String)?.trim()?.takeIf{it.length<=80&&storable(it)}?:return null
+                val topic=(obj.opt("topic") as? String)?.trim()?.takeIf{it.length<=80&&storable(it)&&(!gated||sourceSpan(it))}?:return null
                 val value=(obj.opt("value") as? String)?.trim()?.takeIf(::safe)?:return null
                 val marker=when(obj.optString("kind")){"fact"->fact;"preference"->preference;else->return null}
                 val key=marker+NativeMemoryIntegrity.canonicalTopic(topic)+" => "
@@ -473,7 +472,8 @@ internal object AksaraMemoryProfile {
     }
 
     fun mergeSynthesis(notes:String,question:String,output:String,blockedTopics:Set<String> = emptySet(),
-                       preserveExisting:Boolean=false, sameSourceTopics:Set<String> = emptySet()):String {
+                       preserveExisting:Boolean=false, sameSourceTopics:Set<String> = emptySet(),
+                       reportedChange:Boolean=false):String {
         if(synthesisPrompt(question)==null)return notes
         val obj=decodeProposal(output)?:return notes
         val rows=obj.optJSONArray("facts")?:org.json.JSONArray().put(obj)
@@ -510,7 +510,7 @@ internal object AksaraMemoryProfile {
             val fullerIdentity=canonicalKey==NativeMemoryIntegrity.topicKey("Identiti")&&
                 previousValue.isNotBlank()&&value.startsWith(previousValue+" ",ignoreCase=true)
             // "Skrg aku duduk Ipoh" says that something changed without naming what it was before.
-            val changed=NativeMemoryIntegrity.isOwnAttribute(key)&&revisionKind(q)!="unspecified"
+            val changed=reportedChange&&NativeMemoryIntegrity.isOwnAttribute(key)&&revisionKind(q)!="unspecified"
             val replace=previous!=null&&previousValue.isNotBlank()&&!evidence.isNullOrBlank()&&
                 MemoryGrounding.supported(q,evidence)&&(fullerIdentity||row.optString("operation")=="update"&&
                     (changed||NativeMemoryIntegrity.topicMentioned(evidence,topic)||evidence.contains(previousValue,true)||
@@ -691,6 +691,22 @@ internal object AksaraMemoryProfile {
         val kept=learned.lines().map{line->known[topicOf(line)]?.takeIf{line.startsWith(fact)}?:line}
         return if(kept.toSet()==notes.lines().toSet())notes else kept.joinToString("\n")
     }
+    private val clauses=Regex("""[,.;!?\n]|\b(?:dan|tapi|tetapi|and|but)\b""",RegexOption.IGNORE_CASE)
+    /** Whether the app reads this very change from the message by itself, so that nothing depends on the model's reading:
+     * its own capture comes to the same notes, or the owner asked to keep something new and one clause says both what it is
+     * about and what it is. A change or loss of what is already known is never evident from the model's word alone. */
+    internal fun evident(notes:String,question:String,next:String):Boolean {
+        fun rows(text:String)=editableRows(text).toSet()
+        val before=rows(notes);val after=rows(next)
+        if(rows(learn(notes,question))==after)return true
+        val added=(after-before).singleOrNull()?:return false
+        if(!after.containsAll(before)||!isExplicitSave(question)||isManagementRequest(question))return false
+        return statement(question).split(clauses).any{safeNatural(it.trim())&&NativeMemoryIntegrity.topicMentioned(it,topicOf(added))&&MemoryGrounding.supported(it,added.substringAfter(" => "))}
+    }
+    /** What a reading of "skrg duduk Ipoh" would change in what is already known. The background leaves that alone, because
+     * the message does not name the entry; it is for the owner to agree to. Null when there is nothing to ask. */
+    internal fun suggestedUpdate(notes:String,question:String,proposal:String,blockedTopics:Set<String>):String? =
+        mergeSynthesis(notes,question,proposal,blockedTopics,reportedChange=true).takeIf{next->MemoryChange.rows(notes,next).any{it.before.isNotBlank()}}
     /** The notes with what an explicit "ingat: ..." says, for when no model turned it into a change. Null when there is nothing to add. */
     internal fun askedToKeep(notes:String,question:String):String? =
         if(!isExplicitSave(question)||isManagementRequest(question))null else learn(notes,question).takeIf{it!=notes}

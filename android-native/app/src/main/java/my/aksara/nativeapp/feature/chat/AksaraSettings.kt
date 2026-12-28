@@ -77,8 +77,8 @@ internal fun AksaraSettings(
                     } else if(expanded.isBlank()) {
                         AksaraSettingsCluster { AksaraAccountCard { expanded="account" } }
                         AksaraSettingsCluster {
-                            AdaptiveEntryRow(onAdaptive)
                             AksaraSettingsRow(uiLabel("Usage","Penggunaan"),"gauge",{notice="";expanded="Usage"})
+                            AdaptiveEntryRow(onAdaptive)
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {

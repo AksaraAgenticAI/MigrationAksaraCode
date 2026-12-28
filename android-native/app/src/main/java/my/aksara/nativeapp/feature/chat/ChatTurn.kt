@@ -31,7 +31,7 @@ internal class ChatTurn(
     /** Eligible for native tools and typed actions: not isolated and no file involved. */
     val nativeEligible = !publicOnly && attachment == null
     /** The model proposed a memory change and the owner has been told what came of it. */
-    var memoryDecided = false
+    val memoryReceipts = mutableListOf<String>()
     /** The question as it may leave the device on an isolated turn. */
     val sentQuestion = if (publicOnly) publicQuestion else question
 }
@@ -68,6 +68,15 @@ internal class ChatTurnHost(
         val refs = MemoryBook.used(savedContext.memoryNotes, delivered, savedContext.learning.factStamps)
         state.update { value -> value.copy(messages = value.messages.map { if (it.id == turn.assistant.id) it.copy(memoryUsed = refs) else it }) }
     }
+
+    /** Writes a memory change this message led to; asks the owner first unless the message itself shows it. */
+    suspend fun changeMemory(turn: ChatTurn, seen: String, learned: String, question: String, revision: String = AksaraMemoryProfile.revisionKind(question)): OwnerMemoryChange.Outcome =
+        OwnerMemoryChange({ savedContext }, { rows -> turn.isCurrent && confirmMemory(rows) }, commitOwnerMemory)
+            .apply(seen, learned, question, turn.user.at, turn.user.id, revision)
+            .also { if (it is OwnerMemoryChange.Outcome.Saved) derivedContext.ownerMemoryChanged(it.before, it.after) }
+
+    suspend fun confirmMemory(rows: List<MemoryRowChange>): Boolean = approve(McpChatTools.Approval(java.util.UUID.randomUUID().toString(), "", "", "",
+        MemoryChange.question(rows) { english, malay -> my.aksara.nativeapp.core.design.backgroundUiLabel(app, english, malay) }, memory = true))
 
     /** Reports one tool's progress, unless a newer request has taken over the screen. */
     fun toolProgress(turn: ChatTurn, phase: String? = null): (String, String) -> Unit = { tool, status ->

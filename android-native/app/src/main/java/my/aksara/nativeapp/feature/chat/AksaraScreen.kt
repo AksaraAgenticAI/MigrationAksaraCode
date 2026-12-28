@@ -655,10 +655,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AksaraText(if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else if(proposal.serverConfirmation)uiLabel("Server Confirmation","Pengesahan Server") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
-                        AksaraText(proposal.server, size = 13f, weight = 600)
-                        AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
-                        AksaraText(proposal.tool, size = 12f)
+                        AksaraText(if(proposal.memory)uiLabel("Change Memory","Ubah Memori") else if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else if(proposal.serverConfirmation)uiLabel("Server Confirmation","Pengesahan Server") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
+                        if(!proposal.memory){
+                            AksaraText(proposal.server, size = 13f, weight = 600)
+                            AksaraText(proposal.endpoint, size = 10f, color = AksaraUnifiedGlass.secondary)
+                            AksaraText(proposal.tool, size = 12f)
+                        }
                         var showExactData by remember(proposal.id){mutableStateOf(false)}
                         if(proposal.disclosure&&proposal.disclosureSummary.isNotBlank()){
                             AksaraText(proposal.disclosureSummary,size=11f,line=16f)
@@ -667,7 +669,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         // Render ordinary MCP parameters as named fields, without changing the
                         // exact approved payload. Engineering and disclosure retain their existing review.
                         val fields=remember(proposal.id,proposal.arguments){
-                            if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)null
+                            if(proposal.memory||proposal.engineering||proposal.disclosure||proposal.serverConfirmation)null
                             else runCatching{
                                 val obj=org.json.JSONObject(proposal.arguments)
                                 obj.keys().asSequence().map{key->key to obj.get(key).toString()}.toList()
@@ -683,9 +685,9 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                         AksaraText(name,size=11f,weight=600,color=AksaraUnifiedGlass.primary)
                                         AksaraText(value,size=11f,line=16f)
                                     }
-                                }else AksaraText(proposal.arguments, size = 11f, line = 16f)
+                                }else AksaraText(proposal.arguments, size = if(proposal.memory)14f else 11f, line = if(proposal.memory)20f else 16f)
                             }
-                        AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else if(proposal.requestDisclosure)uiLabel("Allow this request and its authorized connector results to use this named route until the request ends. No provider fallback. Verified reads for a single named Google service or the named GitHub repository may reuse this approval; other actions require separate approval.","Benarkan permintaan ini dan hasil Connector yang diluluskan menggunakan laluan ini sehingga permintaan tamat. Tiada fallback penyedia. Tindakan baca disahkan bagi satu servis Google atau repositori GitHub yang dinamakan boleh menggunakan kelulusan ini; tindakan lain memerlukan kelulusan berasingan.") else if(proposal.disclosure)uiLabel("Allow this exact data to be sent once through the named route. No provider fallback.","Benarkan data tepat ini dihantar sekali melalui laluan yang dinyatakan. Tiada fallback provider.") else uiLabel("Parameters are sent to this server. Private results follow your Data Sharing setting.","Parameter dihantar ke server ini. Hasil peribadi mengikut tetapan Perkongsian Data."), size = 11f, color = AksaraUnifiedGlass.secondary)
+                        if(!proposal.memory)AksaraText(if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else if(proposal.requestDisclosure)uiLabel("Allow this request and its authorized connector results to use this named route until the request ends. No provider fallback. Verified reads for a single named Google service or the named GitHub repository may reuse this approval; other actions require separate approval.","Benarkan permintaan ini dan hasil Connector yang diluluskan menggunakan laluan ini sehingga permintaan tamat. Tiada fallback penyedia. Tindakan baca disahkan bagi satu servis Google atau repositori GitHub yang dinamakan boleh menggunakan kelulusan ini; tindakan lain memerlukan kelulusan berasingan.") else if(proposal.disclosure)uiLabel("Allow this exact data to be sent once through the named route. No provider fallback.","Benarkan data tepat ini dihantar sekali melalui laluan yang dinyatakan. Tiada fallback provider.") else uiLabel("Parameters are sent to this server. Private results follow your Data Sharing setting.","Parameter dihantar ke server ini. Hasil peribadi mengikut tetapan Perkongsian Data."), size = 11f, color = AksaraUnifiedGlass.secondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
                             AksaraButton(if(proposal.requestDisclosure)uiLabel("Allow Request","Benarkan Permintaan")else if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)uiLabel("Allow Once","Benarkan Sekali") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)

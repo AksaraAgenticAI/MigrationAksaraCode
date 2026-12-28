@@ -876,6 +876,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
         val learned=if(management)contextMaintenance.proposeManagement(memoryQuestion,old,providerProposal){
             contextReadable&&savedContext==old&&activeRequestId!=null
+        }?.takeIf{next->
+            // The command is the owner's; which entry it means was read by a model. Nothing known is changed or lost unseen.
+            val rows=MemoryChange.rows(old.memoryNotes,next)
+            rows.none{it.before.isNotBlank()}||turnHost.confirmMemory(rows)
         }?:return OwnerCapture(failed=true)
         else AksaraMemoryProfile.learn(old.memoryNotes,memoryQuestion,allowNatural=true)
         if(savedContext!=old)return OwnerCapture(failed=true)
@@ -921,6 +925,31 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         return OwnerCapture(synthesis=memoryQuestion.takeIf{user.id in pending},receipt=true)
     }
 
+    /** The model answered without a memory action, or could not be reached. Its words are no proof of a change, so the answer
+     * ends with what really became of the memory: for a request to remember, and for a change the model read but did not make. */
+    private suspend fun settleMemory(turn:ChatTurn,memory:TurnMemory){
+        fun show(receipt:String,saved:List<MemoryRowChange>?=null)=mutable.update{value->
+            value.copy(messages=value.messages.map{if(it.id!=turn.assistant.id)it else it.withMemoryReceipt(receipt,saved)})}
+        if(turn.memoryReceipts.isNotEmpty()){turn.memoryReceipts.forEach{show(it)};return}
+        val notes=savedContext.memoryNotes
+        val asked=memory.asked
+        val source=memory.source;val proposal=memory.proposal
+        val learned=if(asked!=null)AksaraMemoryProfile.askedToKeep(notes,asked)
+            else if(source!=null&&proposal!=null)AksaraMemoryProfile.suggestedUpdate(notes,source,proposal,
+                protectedTopics(savedContext.learning,source,turn.user.at,turn.user.id)) else null
+        if(asked==null&&learned==null)return
+        fun label(english:String,malay:String)=my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),english,malay)
+        val stored=if(learned==null)MemoryChange.savedFrom(savedContext,turn.user.id) else emptyList()
+        if(stored.isNotEmpty())return show(MemoryChange.receipt(stored,::label),stored)
+        val outcome=if(learned==null)null else turnHost.changeMemory(turn,notes,learned,asked?:source.orEmpty())
+        val saved=outcome as? OwnerMemoryChange.Outcome.Saved
+        show(saved?.let{MemoryChange.receipt(it.rows,::label)}?:when(outcome){
+            OwnerMemoryChange.Outcome.Failed->label("Memory could not be saved. No change is confirmed.","Gagal menyimpan memori pengguna. Tiada perubahan disahkan.")
+            OwnerMemoryChange.Outcome.Declined->label("Not confirmed. Memory was not changed.","Tidak disahkan. Memori tidak diubah.")
+            else->label("Memory was not changed by this message.","Memori tidak diubah oleh mesej ini.")
+        },saved?.rows)
+    }
+
     // Keep cleanup in a separate suspend method. The send coroutine has many
     // early returns and JVM bytecode otherwise duplicates the inlined finally.
     private suspend fun finalizeChatRequest(turn:ChatTurn,background:Boolean,stream:ChatTurnStream,memory:TurnMemory) {
@@ -946,19 +975,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 if(accepted&&priorNotes!=savedContext.memoryNotes)derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
             }catch(_:CancellationException){/* canonical archive cleanup still runs */}
         }
-        // The model only talked about it, or could not be reached. What the owner asked to keep is kept all the same.
-        val asked=memory.asked
-        if(asked!=null&&!turn.memoryDecided&&activeRequestId==requestId&&currentCoroutineContext().isActive&&
-            contextReadable&&savedContext.memoryEnabled&&state.value.messages.any{it.id==user.id}){
-            val old=savedContext
-            val learned=AksaraMemoryProfile.askedToKeep(old.memoryNotes,asked)
-            if(learned!=null)try{
-                commitOwnerMemory(old,AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,
-                    AksaraMemoryProfile.revisionKind(asked)),"owner"))
-                derivedContext.ownerMemoryChanged(old.memoryNotes,savedContext.memoryNotes)
-            }catch(_:CancellationException){/* canonical archive cleanup still runs */}
-            catch(_:Exception){mutable.update{it.copy(error="Personal memory could not be saved.")}}
-        }
+        if(activeRequestId==requestId&&currentCoroutineContext().isActive&&contextReadable&&savedContext.memoryEnabled&&state.value.messages.any{it.id==user.id})
+            try{settleMemory(turn,memory)}catch(_:CancellationException){/* canonical archive cleanup still runs */}
         if (activeRequestId == requestId) {
             mutable.update { value ->
                 val failureClass = when (value.nativeTrace?.outcome) {

@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.update
@@ -102,8 +101,11 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         return finished(autonomous.run(turn, api, eligible = true, attachment = input, task = AutonomousCore.media(request)))
     }
 
-    private suspend fun changeMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
-        turn.memoryDecided = true
+    /** The receipt is kept, because a model that reads it may answer in its own words. */
+    private suspend fun changeMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done =
+        proposedMemory(turn, offer, action).also { turn.memoryReceipts += it.reply }
+
+    private suspend fun proposedMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
         if (offer.personalRoute == null && !AdaptiveContextSharing.allowed(app)) return refused("Context sharing is off. No change was saved.", "Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
         if (!host.memoryAvailable) return refused("Memory is off. No change was saved.", "Memori dimatikan. Tiada perubahan disimpan.")
         val operation = action.args.optString("op")
@@ -114,38 +116,21 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
             ?: return refused("The memory change does not match your own words exactly. No change was saved.", "Perubahan memori tidak dapat dipadankan dengan tepat kepada kata-kata anda. Tiada perubahan disimpan.")
         if (learned == old.memoryNotes) {
             // Read from this very message before the model answered: it is saved, and saying otherwise would be wrong.
-            val already = old.learning.factStamps.filter { !it.forgotten && it.sourceMessageId == turn.user.id }.map { NativeMemoryIntegrity.topicKey(it.topic) }
-            val saved = old.memoryNotes.lines().filter { line -> NativeMemoryIntegrity.revisionTopic(line)?.let { NativeMemoryIntegrity.topicKey(it) in already } == true }
-            if (saved.isNotEmpty()) return changed("add", saved.joinToString("; ") { it.substringAfter("] ").replace(" => ", ": ") })
+            val saved = MemoryChange.savedFrom(old, turn.user.id)
+            if (saved.isNotEmpty()) return changed(saved)
             return refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
         }
-        val updated = AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned, turn.user.at, turn.user.id,
-            if (operation == "replace") "correction" else AksaraMemoryProfile.revisionKind(offer.memoryQuestion)), "owner")
-        // Never enqueue the same user turn for a second, deferred memory mutation.
-        val next = updated.copy(learning = updated.learning.copy(pendingMemorySources = updated.learning.pendingMemorySources - turn.user.id))
-        try {
-            withContext(NonCancellable) { host.commitOwnerMemory(old, next) }
-            host.derivedContext.ownerMemoryChanged(old.memoryNotes, next.memoryNotes)
-        } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { return refused("Memory could not be saved. No change is confirmed.", "Gagal menyimpan memori pengguna. Tiada perubahan disahkan.") }
-        val before = old.memoryNotes.lines().filter { it.isNotBlank() }
-        val after = next.memoryNotes.lines().filter { it.isNotBlank() }
-        // The entry may have been the model's choice, so its name and what it said before are shown.
-        val added = after.filter { it !in before }.joinToString("; ") { line ->
-            val earlier = NativeMemoryIntegrity.revisionTopic(line)?.let { topic -> before.lastOrNull { it.substringBefore("] ") == line.substringBefore("] ") && NativeMemoryIntegrity.revisionTopic(it) == topic } }
-            line.substringAfter("] ").replace(" => ", ": ") + earlier?.let { " (" + label("before", "sebelum ini") + ": " + it.substringAfter(" => ") + ")" }.orEmpty()
+        return when (val outcome = host.changeMemory(turn, old.memoryNotes, learned, offer.memoryQuestion,
+            if (operation == "replace") "correction" else AksaraMemoryProfile.revisionKind(offer.memoryQuestion))) {
+            is OwnerMemoryChange.Outcome.Saved -> changed(outcome.rows)
+            OwnerMemoryChange.Outcome.Same -> refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
+            OwnerMemoryChange.Outcome.Declined -> refused("Not confirmed. Memory was not changed.", "Tidak disahkan. Memori tidak diubah.")
+            OwnerMemoryChange.Outcome.Failed -> refused("Memory could not be saved. No change is confirmed.", "Gagal menyimpan memori pengguna. Tiada perubahan disahkan.")
         }
-        return if (operation == "delete") changed(operation, before.count { it !in after }.toString()) else changed(operation, added)
     }
 
-    private fun changed(operation: String, what: String): ChatEvent.Done {
-        val text = when (operation) {
-            "delete" -> label("Memory deleted ($what entries).", "Memori dipadam ($what entri).")
-            "replace" -> label("Memory updated: $what", "Memori dikemas kini: $what")
-            else -> label("Memory saved: $what", "Memori disimpan: $what")
-        }
-        return ChatEvent.Done(text, "aksara_local", emptyList(), model = "native-memory-v1", researchStatus = "native_observation", toolsUsed = listOf("memory.$operation"))
-    }
+    private fun changed(rows: List<MemoryRowChange>) = ChatEvent.Done(MemoryChange.receipt(rows, ::label), "aksara_local", emptyList(),
+        model = "native-memory-v1", researchStatus = "native_observation", toolsUsed = listOf(MemoryChange.tool(rows)))
 
     /** The owner's original words stay the request for privacy admission, and every connector action keeps its approval card. */
     private suspend fun useConnector(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
