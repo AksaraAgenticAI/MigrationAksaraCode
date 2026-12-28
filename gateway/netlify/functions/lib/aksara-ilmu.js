@@ -2,7 +2,7 @@
 // ILMU AI (Malaysia): the main provider, asked first whenever it is available. It is paid from the owner's credit, and in part by the
 // monthly tokens of a free Claw plan.
 // Its API key stays on the server. By the owner's decision nobody has to prove who they are, so anyone who reaches this
-// gateway can use it: the shared ledger, which holds the daily and monthly limits and the number of requests at once, is
+// gateway can use it: the shared ledger, which holds the daily, weekly and monthly limits and the number of requests at once, is
 // what bounds the cost. Without the key, or once the limit is reached, Free Fallback answers alone.
 // Model facts and prices: https://docs.ilmu.ai (read 2026-12-27).
 const {createHmac,randomUUID}=require("node:crypto");
@@ -48,6 +48,7 @@ function reported(row,hold,now){
 const MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
 const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
+const weeklyMyr=(env=process.env)=>number(env.ILMU_WEEKLY_LIMIT_MYR,7,0,10000);
 const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,5,0,10000);
 const perIpMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_PER_IP_MYR,5,0,10000);
 const maxConcurrent=(env=process.env)=>Math.floor(number(env.ILMU_MAX_CONCURRENT,6,1,50));
@@ -98,7 +99,7 @@ function shape(body,effort,search=false){
 /** What is paid for in one way and runs out together. */
 const poolOf=model=>MODELS[model].plan?"plan":"paid";
 /** Aksara's own limits and ILMU's empty balance or allowance: these close one pool, and the other can still answer. */
-const IP_LIMIT="ip_daily_limit",CLOSED=new Set(["monthly_limit","daily_limit",IP_LIMIT,"paid_quota_exhausted","plan_unavailable"]);
+const IP_LIMIT="ip_daily_limit",CLOSED=new Set(["monthly_limit","weekly_limit","daily_limit",IP_LIMIT,"paid_quota_exhausted","plan_unavailable"]);
 /** How long a pool that ILMU itself refused is left alone. ILMU does not say when the plan starts again. */
 const CLOSED_SECONDS=Object.freeze({paid:900,plan:3600});
 /** What a refusal says about the pool of [model]: "used_up", "absent" when the account has no such plan, or "" when it says nothing.
@@ -160,18 +161,25 @@ const ledger={
 // Months follow Malaysia time, like the provider's own billing.
 const local=now=>new Date(now+8*3600000).toISOString(),day=now=>local(now).slice(0,10),month=now=>"month/"+local(now).slice(0,7);
 const untilTomorrow=now=>86400-Math.floor((now+8*3600000)/1000)%86400;
+/** Weeks begin on Monday and are named by that day. */
+const weekday=now=>(new Date(now+8*3600000).getUTCDay()+6)%7,week=now=>day(now-weekday(now)*86400000);
+const untilNextWeek=now=>untilTomorrow(now)+(6-weekday(now))*86400;
 const untilNextMonth=now=>{const [year,index]=local(now).split("-").map(Number);return Math.ceil((Date.UTC(year,index,1)-8*3600000-now)/1000);};
-/** The record of a month. A new one starts empty, except for what is known about the plan, whose own month begins on another day. */
+/** The record of a month. A new one starts empty, except for the running week and what is known about the plan, whose own
+ * month begins on another day. An answer that is still running at that moment is booked in the week of the old record only. */
 async function read(store,key){
  const entry=await store.getWithMetadata(key,{type:"json",consistency:"strong"});
  if(entry?.data)return {entry,row:entry.data};
  const [year,index]=key.slice(6).split("-").map(Number),before="month/"+new Date(Date.UTC(year,index-2,1)).toISOString().slice(0,7);
- const {plan,closed}=(await store.getWithMetadata(before,{type:"json",consistency:"strong"}))?.data||{};
- return {entry:null,row:{spent:0,held:{},...(plan?{plan}:{}),...(closed?{closed}:{})}};
+ const {plan,closed,week,weekly}=(await store.getWithMetadata(before,{type:"json",consistency:"strong"}))?.data||{};
+ return {entry:null,row:{spent:0,held:{},...(plan?{plan}:{}),...(closed?{closed}:{}),...(week?{week,weekly}:{})}};
 }
-/** Counts a cost in the month and in the day on which it became known. */
+/** What the running week has cost. A record from before there was a weekly limit knows only its last day. */
+const thisWeek=(row,now)=>row.week===week(now)?row.weekly:row.week===undefined&&row.day===day(now)?row.today:0;
+/** Counts a cost in the month, the week and the day on which it became known. */
 function spend(row,amount,now,ip){
  const today=day(now);
+ Object.assign(row,{weekly:thisWeek(row,now)+amount,week:week(now)});
  if(row.day!==today)Object.assign(row,{day:today,today:0,ips:{}});
  row.today+=amount;row.spent+=amount;if(amount)row.ips[ip]=(row.ips[ip]||0)+amount;
 }
@@ -232,6 +240,7 @@ function admit(row,model,amount,ip,now){
  if(pool==="plan")return;
  const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
  if(row.spent+more>micro(limitMyr()))throw refuse(402,"monthly_limit",RECHECK_SECONDS);
+ if(thisWeek(row,now)+more>micro(weeklyMyr()))throw refuse(402,"weekly_limit",Math.min(RECHECK_SECONDS,untilNextWeek(now)));
  if((today?row.today:0)+more>micro(dailyMyr()))throw refuse(402,"daily_limit",Math.min(RECHECK_SECONDS,untilTomorrow(now)));
  const own=held.reduce((sum,value)=>sum+(value.ip===ip?value.amount:0),0)+amount;
  if((today?row.ips[ip]||0:0)+own>micro(perIpMyr()))throw refuse(402,IP_LIMIT,Math.min(RECHECK_SECONDS,untilTomorrow(now)));
@@ -255,7 +264,7 @@ async function reserve(body,now=Date.now()){
  }
  return hold;
 }
-/** The first refusal that says when this caller can come back: the limits on money belong to a day or month, the plan does not. */
+/** The first refusal that says when this caller can come back: the limits on money belong to a day, week or month, the plan does not. */
 const telling=refusals=>refusals.find(error=>error.reason!=="plan_unavailable")||refusals[0];
 /** Asks the models in order until one is not refused for an empty pool, and returns its answer. Such a refusal comes before any answer
  * and costs nothing, so nothing is repeated. [holds] receives every reservation; [send] posts [body] as it then stands. */
@@ -311,6 +320,7 @@ async function usage(now=Date.now()){
   const paid=!(row.closed?.paid>now),plan=now-row.plan?.at<PLAN_MONTH_MS?row.plan:null,open=!(row.closed?.plan>now);
   return {paid,
    today:{left:Math.min(share((today?row.today:0)+holding(),dailyMyr()),share((today?row.ips[ip]||0:0)+holding(true),perIpMyr())),resetSeconds:untilTomorrow(now)},
+   week:{left:share(thisWeek(row,now)+holding(),weeklyMyr()),resetSeconds:untilNextWeek(now)},
    month:{left:share(row.spent+holding(),limitMyr()),resetSeconds:untilNextMonth(now)},
    ...(plan?{plan:{left:open&&plan.left>0?Math.max(1,Math.min(100,Math.floor(plan.left*100/plan.of))):0}}:{})};
  }catch(_){return null;}

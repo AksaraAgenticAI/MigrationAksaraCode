@@ -42,6 +42,7 @@ import my.aksara.nativeapp.core.network.ChatApi
             if(notice!=null)AksaraText(notice,size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
             connection?.usage?.let{usage->
                 UsageRow(uiLabel("Today","Hari Ini"),usage.today.left,usage.today.resets())
+                usage.week?.let{UsageRow(uiLabel("This Week","Minggu Ini"),it.left,it.resets())}
                 UsageRow(uiLabel("This Month","Bulan Ini"),usage.month.left,usage.month.resets())
                 usage.plan?.let{UsageRow("Claw Free",it,null)}
             }

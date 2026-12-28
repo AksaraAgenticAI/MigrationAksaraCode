@@ -6,7 +6,7 @@ import my.aksara.nativeapp.core.network.ChatApi
 import org.json.JSONObject
 
 /** What is left of the limits of ILMU AI in whole percent, as the gateway counted it for this network. Amounts stay in the ILMU console. */
-internal data class IlmuUsage(val today:Share,val month:Share,val plan:Int?,val paid:Boolean){
+internal data class IlmuUsage(val today:Share,val month:Share,val plan:Int?,val paid:Boolean,val week:Share?=null){
     data class Share(val left:Int,val resetSeconds:Long){
         fun resets(text:(String,String)->String=::appText):String{
             fun up(unit:Long)=((resetSeconds+unit-1)/unit).coerceAtLeast(1)
@@ -30,7 +30,7 @@ internal data class IlmuUsage(val today:Share,val month:Share,val plan:Int?,val 
                 val row=value?.optJSONObject(name);val seconds=row?.optLong("resetSeconds",-1)?:-1
                 return left(row)?.takeIf{seconds>=0}?.let{Share(it,seconds)}
             }
-            return IlmuUsage(share("today")?:return null,share("month")?:return null,left(value?.optJSONObject("plan")),value?.optBoolean("paid",true)!=false)
+            return IlmuUsage(share("today")?:return null,share("month")?:return null,left(value?.optJSONObject("plan")),value?.optBoolean("paid",true)!=false,share("week"))
         }
     }
 }

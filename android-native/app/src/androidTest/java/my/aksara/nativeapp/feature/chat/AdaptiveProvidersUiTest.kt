@@ -94,11 +94,11 @@ class AdaptiveProvidersUiTest {
 
     /** What is left of ILMU AI, from a fixture: a name, a share, a bar and when it starts again. No ringgit. */
     @Test fun usageShowsWhatIsLeftInEveryTheme() {
-        val usage = IlmuUsage(IlmuUsage.Share(82, 59_000), IlmuUsage.Share(9, 345_000), 0, paid = false)
+        val usage = IlmuUsage(IlmuUsage.Share(82, 59_000), IlmuUsage.Share(9, 345_000), 0, paid = false, week = IlmuUsage.Share(40, 200_000))
         scene("default") { Column(Modifier.fillMaxWidth().testTag("usage")) { IlmuUsageBars(IlmuConnection("ready", usage)) } }
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
-            for (text in listOf("ILMU credit used up, Claw Free answers", "Today", "82% left", "Resets in 17 hr", "This Month", "9% left", "Resets in 4 days", "Claw Free", "Used up"))
+            for (text in listOf("ILMU credit used up, Claw Free answers", "Today", "82% left", "Resets in 17 hr", "This Week", "40% left", "Resets in 3 days", "This Month", "9% left", "Resets in 4 days", "Claw Free", "Used up"))
                 compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
             compose.onAllNodesWithText("RM", substring = true, useUnmergedTree = true).assertCountEquals(0)
             keep("usage-$look", compose.onRoot().captureToImage().asAndroidBitmap())
