@@ -119,19 +119,36 @@ async function closes(model,response){
 const shut=(hold,why)=>Object.assign(hold,{closed:CLOSED_SECONDS[poolOf(hold.model)],why});
 
 const size=value=>Buffer.byteLength(typeof value==="string"?value:JSON.stringify(value??""),"utf8");
+/** Measure the wire envelope without serializing the media itself. Each non-text part occupies a four-byte null
+ * placeholder; subtract those bytes to preserve the existing estimate (the surrounding array punctuation remains).
+ * The request is not mutated. For text-only bodies the same byte count also drives search-cost detection. */
+function measure(body){
+ let messages,files=0,removed=0;
+ for(const [index,message] of body.messages.entries()){
+  if(!Array.isArray(message.content))continue;
+  let parts;
+  for(const [i,part] of message.content.entries()){
+   if(part.type==="text")continue;
+   if(!parts)parts=message.content.slice();
+   parts[i]=null;files++;removed+=4;
+   // Preserve the old raw-string byte estimate even for a non-object content part.
+   if(typeof part==="string")removed-=size(JSON.stringify(part))-size(part);
+  }
+  if(parts){
+   if(!messages)messages=body.messages.slice();
+   messages[index]={...message,content:parts};
+  }
+ }
+ return {bytes:size(messages?{...body,messages}:body)-removed,files};
+}
 /** What a request is held for before it is sent, in millionths of a ringgit. Text is an upper bound, because no token is
  * shorter than a byte, and output is limited by the request. ILMU documents no size for a picture or PDF in tokens, so that
  * part is an estimate, and so is one web search for a model that has it; the real cost is recorded afterwards even when it is higher. */
-function reservation(body){
- let bytes=size(body),files=0;
- for(const message of body.messages){
-  if(Array.isArray(message.content))for(const part of message.content)if(part.type!=="text"){bytes-=size(part);files++;}
- }
+function estimatedCost(body,{bytes,files}){
  const price=MODELS[body.model];
  return Math.ceil((bytes+files*20000)*price.input+body.max_tokens*price.output+(price.searches?SEARCH_MYR*MICRO:0));
 }
-/** Text of a request without files, in bytes; 0 when it has files, whose tokens cannot be told from their size. */
-const textBytes=body=>body.messages.some(message=>Array.isArray(message.content)&&message.content.some(part=>part.type!=="text"))?0:size(body);
+const reservation=body=>estimatedCost(body,measure(body));
 /** The reported cost, or null when the provider reported none. ILMU charges its own web search without reporting it. The results are
  * counted as input, so an input far above what was sent (measured: 3.6 to 4.1 bytes a token) is booked as one search. */
 function cost(model,usage,sent=0){
@@ -247,8 +264,8 @@ function admit(row,model,amount,ip,now){
 }
 /** Holds the reservation of one request. Without a working ledger nothing is spent. */
 async function reserve(body,now=Date.now()){
- const id=randomUUID(),amount=reservation(body),ip=network(now),key=month(now);
- const hold={id,key,ip,amount,sent:textBytes(body),model:body.model,at:now,usage:null,charged:true};
+ const measured=measure(body),id=randomUUID(),amount=estimatedCost(body,measured),ip=network(now),key=month(now);
+ const hold={id,key,ip,amount,sent:measured.files?0:measured.bytes,model:body.model,at:now,usage:null,charged:true};
  let late=false;
  const work=(async()=>change(key,row=>{
   if(late)throw refuse(503,"spending_ledger_unavailable",60);
