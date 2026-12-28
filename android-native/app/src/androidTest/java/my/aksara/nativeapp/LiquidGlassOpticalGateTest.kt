@@ -1,0 +1,232 @@
+package my.aksara.nativeapp
+
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Paint
+import android.graphics.Shader
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.FrameMetrics
+import android.view.Window
+import androidx.annotation.RequiresApi
+import org.junit.Assert.assertNull
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import my.aksara.look.LiquidGlassMaterial
+import my.aksara.nativeapp.core.design.FluidityLens
+import my.aksara.nativeapp.core.design.aksaraBackdropBlur
+import my.aksara.nativeapp.core.design.liquidGlassSource
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.util.Collections
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/**
+ * Phase 1 gate: actual RenderEffect + Haze captured source and native Canvas
+ * shader, with the same synthetic line pattern. No user content or network.
+ * Never interprets a software-GPU emulator as a physical device benchmark.
+ */
+class LiquidGlassOpticalGateTest {
+    @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
+
+    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS }
+    private var path by mutableStateOf(Path.RAW)
+    private var tick by mutableIntStateOf(0)
+    private var variant by mutableIntStateOf(0)
+
+    @RequiresApi(33)
+    @Composable private fun Fixture() {
+        val density = LocalDensity.current.density
+        val width = (180 * density).roundToInt()
+        val height = (120 * density).roundToInt()
+        val stripe = (6 * density).roundToInt().coerceAtLeast(2)
+        val picture = remember(width,height,stripe,variant) {
+            Bitmap.createBitmap(IntArray(width*height) { i ->
+                if ((i % width / stripe + i / width / (stripe*3) + variant) % 2 == 0) 0xffe8e8e8.toInt() else 0xff202020.toInt()
+            },width,height,Bitmap.Config.ARGB_8888)
+        }
+        val haze = remember { HazeState() }
+        val old = remember { FluidityLens() }
+        val lens = remember { requireNotNull(LiquidGlassMaterial.Renderer.create()) { "RuntimeShader compilation failed" } }
+        val canvasLens = remember { requireNotNull(LiquidGlassMaterial.Renderer.create()) }
+        val input = remember(picture) { BitmapShader(picture,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP) }
+        val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
+        val style = remember { aksaraBackdropBlur(3.dp) }
+        // Both modes render the same 164x104dp optical shape. The candidate
+        // receives 8dp of real overscan and avoids the baseline pre-blur.
+        val pad = 8 * density
+        val corner = 22 * density
+        val motion = { LiquidGlassMaterial.Motion(lightX = (tick % 21 - 10)/10f, lightY = -1f) }
+        Box(Modifier.size(180.dp,120.dp).testTag("optical-gate")) {
+            Image(picture.asImageBitmap(),null,Modifier.matchParentSize().hazeSource(haze),contentScale=ContentScale.FillBounds)
+            when (path) {
+                Path.RAW -> Unit
+                Path.BASELINE -> Box(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp).graphicsLayer {
+                    if(size.width>1f && size.height>1f) renderEffect = requireNotNull(old.effect(size.width,size.height,corner,density,lightX=motion().lightX))
+                }.hazeBlur(HazeInput.Sources(haze),style,HazePerformanceMode.Quality))
+                Path.CANDIDATE -> Box(Modifier.matchParentSize().graphicsLayer {
+                    if (size.width > 2*pad+1 && size.height > 2*pad+1) {
+                        val geometry = LiquidGlassMaterial.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
+                        renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
+                    }
+                }.liquidGlassSource(haze))
+                Path.CANVAS -> Canvas(Modifier.matchParentSize()) {
+                    val geometry=LiquidGlassMaterial.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
+                    paint.shader=requireNotNull(canvasLens.paintShader(input,geometry,motion()))
+                    drawIntoCanvas { it.nativeCanvas.drawRect(0f,0f,size.width,size.height,paint) }
+                }
+            }
+            // Deliberately not in the shader layer. A change here would be foreground distortion.
+            Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
+        }
+    }
+
+    private fun capture(which: Path): Bitmap {
+        compose.runOnIdle { path=which;tick=0 }
+        compose.waitForIdle()
+        // Source/effect layers need separate Android render frames.
+        Thread.sleep(250)
+        return compose.onNodeWithTag("optical-gate").captureToImage().asAndroidBitmap()
+    }
+
+    private fun distance(a:Int,b:Int):Int =
+        abs(android.graphics.Color.red(a)-android.graphics.Color.red(b))+
+        abs(android.graphics.Color.green(a)-android.graphics.Color.green(b))+
+        abs(android.graphics.Color.blue(a)-android.graphics.Color.blue(b))
+
+    private fun evidenceDir(): File = File(requireNotNull(compose.activity.getExternalFilesDir(null)),"evidence/liquid-glass-phase1").apply {
+        check(isDirectory || mkdirs())
+    }
+
+    private fun keep(image:Bitmap,name:String) {
+        File(evidenceDir(),name+".png").outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
+    }
+
+    @Test fun sourceAndCanvasReallyRefractAndPreserveForeground() {
+        if(Build.VERSION.SDK_INT<33) {
+            assertNull("Unsupported API must not create a runtime lens",LiquidGlassMaterial.Renderer.create())
+            return
+        }
+        compose.setContent { Fixture() }
+        val raw = capture(Path.RAW)
+        val candidate = capture(Path.CANDIDATE)
+        val native = capture(Path.CANVAS)
+        val density=compose.activity.resources.displayMetrics.density
+        val y=raw.height/2
+        val from=(9*density).roundToInt()
+        val to=(27*density).roundToInt()
+        val mid=raw.width/2
+        val foreground=raw.getPixel(mid,y)
+        assertTrue("Fixture foreground missing",android.graphics.Color.green(foreground)>180)
+        for ((name,image) in listOf("compose" to candidate,"native" to native)) {
+            assertTrue("Unexpected image dimensions",image.width==raw.width&&image.height==raw.height)
+            var darkened=0
+            for(x in from..to) {
+                // A white stripe becoming dark cannot be explained by a white rim highlight.
+                if(android.graphics.Color.red(raw.getPixel(x,y))>180 && android.graphics.Color.red(image.getPixel(x,y))<90) darkened++
+            }
+            assertTrue("$name: no refracted stripe displacement (darkened=$darkened)",darkened>=2)
+            for(x in mid+(14*density).roundToInt()..mid+(25*density).roundToInt()) {
+                assertTrue("$name: interior grid changed at $x",distance(raw.getPixel(x,y),image.getPixel(x,y))<=9)
+            }
+            assertTrue("$name: foreground was processed by the lens",distance(foreground,image.getPixel(mid,y))<=3)
+        }
+        var agreement=0
+        for(x in from..to) if(distance(candidate.getPixel(x,y),native.getPixel(x,y))<=24) agreement++
+        assertTrue("Compose and Canvas optical edge disagrees: $agreement",agreement>=(to-from+1)*.70)
+        keep(raw,"raw");keep(candidate,"compose");keep(native,"native")
+        // Replace the actual captured source, not the lens uniforms or foreground.
+        compose.runOnIdle { variant=1 }
+        val replacement=capture(Path.RAW)
+        val changed=capture(Path.CANDIDATE)
+        val x=mid+(20*density).roundToInt()
+        assertTrue("Fixture must change its interior source",distance(raw.getPixel(x,y),replacement.getPixel(x,y))>100)
+        assertTrue("Lens retained an old frame",distance(replacement.getPixel(x,y),changed.getPixel(x,y))<=9)
+        keep(changed,"compose-replaced-source")
+    }
+
+    private fun repeatedFrames(which:Path): List<Long> {
+        val window=compose.activity.window
+        val frames=Collections.synchronizedList(mutableListOf<Long>())
+        val worker=HandlerThread("liquid-glass-gate-metrics").apply { start() }
+        val listener=Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            val total=metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+            if(total>0) frames.add(total)
+        }
+        compose.runOnIdle { path=which;tick=0 }
+        repeat(8) { compose.runOnUiThread { tick++ };Thread.sleep(32) }
+        compose.runOnIdle { window.addOnFrameMetricsAvailableListener(listener,Handler(worker.looper)) }
+        try {
+            repeat(60) { compose.runOnUiThread { tick++ };Thread.sleep(32) }
+            compose.waitForIdle()
+        } finally {
+            compose.runOnIdle { window.removeOnFrameMetricsAvailableListener(listener) }
+            worker.quitSafely()
+            worker.join()
+        }
+        val result=frames.toList()
+        check(result.size>=20) { "Insufficient actual measured frames for $which: ${result.size}" }
+        return result
+    }
+
+    @Test fun establishRepeatedBaselineBeforeCandidateMeasurement() {
+        if(Build.VERSION.SDK_INT<33) return
+        compose.setContent { Fixture() }
+        fun p95(xs:List<Long>)=xs.sorted()[(ceil(xs.size*.95).toInt()-1).coerceIn(0,xs.lastIndex)]
+        val baseline=List(3){repeatedFrames(Path.BASELINE)}
+        val baselineP95=baseline.map(::p95).sorted()
+        // Predeclared tolerance: worst observed baseline trial plus its
+        // run-to-run spread (minimum 5% of the median for timer noise).
+        val tolerance=baselineP95.last()+maxOf(baselineP95.last()-baselineP95.first(),baselineP95[1]/20)
+        val report=JSONObject().put("method","Same API35 debug fixture; window FrameMetrics, not physical GPU")
+            .put("baselineCommit","99b549daaf9ef74a129bcc0e564cecbe6258be77")
+            .put("baselineP95Ns",JSONArray(baselineP95)).put("thresholdP95Ns",tolerance)
+            .put("baselineFramesNs",JSONArray(baseline.map{JSONArray(it)}))
+            .put("api",Build.VERSION.SDK_INT).put("abi",Build.SUPPORTED_ABIS.joinToString())
+        // Persist baseline and threshold before running new material.
+        val file=File(evidenceDir(),"frame-comparison.json")
+        file.writeText(report.toString(2))
+        val candidate=List(3){repeatedFrames(Path.CANDIDATE)}
+        val candidateP95=candidate.map(::p95).sorted()
+        report.put("candidateP95Ns",JSONArray(candidateP95))
+            .put("candidateFramesNs",JSONArray(candidate.map{JSONArray(it)}))
+            .put("candidateWithinFixtureTolerance",candidateP95[1]<=tolerance)
+        file.writeText(report.toString(2))
+        println("AKSARA_GLASS_GATE="+report)
+        // Report timing as a separate, reviewable gate; emulator scheduling is
+        // not a hardware performance sign-off. Absent/invalid samples fail.
+    }
+}
