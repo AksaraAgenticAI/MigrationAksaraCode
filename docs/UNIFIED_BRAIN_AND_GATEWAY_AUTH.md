@@ -22,6 +22,8 @@
   A deletion must be named in the message. None of that is consent: unless the app reads the same change from the message by itself, it
   shows the owner the exact change (entry, old value, new value) and writes only what they allow (`OwnerMemoryChange`). Every deletion is
   shown. The answer ends with a native receipt of what was stored, also when the model took no memory action or its action was refused.
+  The reading beside an answer and the later background reading keep every known entry (`keepKnown`): they add new ones, and a change they
+  read in the open conversation goes to the same card. Until a message is read, the Inspector shows its memory change as pending.
   A fact is taken from a sentence without a model only when its wording states it; the rest waits for the model or the background reading.
 - E5 scores of short texts all lie between about 0.77 and 0.85. Product sections are selected by how far they lead the median section
   (`UnifiedContextEngine.leadingSections`). Saved facts are only ordered by score, and the room for memory decides: every level that

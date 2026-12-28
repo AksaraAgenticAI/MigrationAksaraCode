@@ -120,7 +120,7 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
             if (saved.isNotEmpty()) return changed(saved)
             return refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
         }
-        return when (val outcome = host.changeMemory(turn, old.memoryNotes, learned, offer.memoryQuestion,
+        return when (val outcome = host.changeMemory(turn.user, { turn.isCurrent }, old.memoryNotes, learned, offer.memoryQuestion,
             if (operation == "replace") "correction" else AksaraMemoryProfile.revisionKind(offer.memoryQuestion))) {
             is OwnerMemoryChange.Outcome.Saved -> changed(outcome.rows)
             OwnerMemoryChange.Outcome.Same -> refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")

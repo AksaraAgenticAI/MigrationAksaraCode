@@ -147,7 +147,7 @@ internal object AksaraContinuousLearning {
             l.skills.count{it.updatedAt>0&&now-it.updatedAt>staleMs},s.memoryNotes.length,l.events.takeLast(8).reversed(),
             l.skills.map{SkillMetric(it.topic,it.revision,it.uses,it.positive,it.negative,it.updatedAt>0&&now-it.updatedAt>staleMs,it.retired)},
             l.samples.filter{it.at in (now-86_400_000L)..now},l.skillChecks,l.skillPasses,if(l.reviewDay==now/86_400_000L)l.dailyReviews else 0, evidenceLinks=l.evidenceLinks.takeLast(48), factStamps=l.factStamps,
-            pendingSources=l.pendingMemorySources.size+l.pendingDreamingAnswers.size,dreams=l.dreams)
+            pendingSources=l.pendingMemorySources.size+l.pendingDreamingAnswers.size,dreams=l.dreams,pendingMemory=l.pendingMemorySources)
     }
     fun canReview(s:SavedConversationContext,now:Long=System.currentTimeMillis()):Boolean =
         s.memoryEnabled && s.adaptiveDrafts.size<12 && (s.learning.lastAttemptAt==0L||now-s.learning.lastAttemptAt>=60_000L) &&
@@ -290,5 +290,7 @@ data class LearningSnapshot(
     val stale:Int=0,val memoryChars:Int=0,val events:List<String> = emptyList(),val detail:List<SkillMetric> = emptyList(),
     val samples:List<LearningSample> = emptyList(),val skillChecks:Int=0,val skillPasses:Int=0,val dailyReviews:Int=0,
     val evidenceLinks:List<EvidenceLink> = emptyList(),val factStamps:List<FactStamp> = emptyList(),val pendingSources:Int=0,
-    val dreams:List<DreamRecord> = emptyList()
+    val dreams:List<DreamRecord> = emptyList(),
+    /** Messages that nothing has been read from yet. */
+    val pendingMemory:List<String> = emptyList()
 )

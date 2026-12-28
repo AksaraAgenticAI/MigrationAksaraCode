@@ -240,6 +240,35 @@ class ChatJourneyTest {
         other.answer("Klorofil memantulkan cahaya hijau.")
         assertEquals(1,answered("Klorofil memantulkan cahaya hijau.").questions().size)
     }
+    /** Runs with [notes] as everything the app knows, and gives back afterwards what was there. */
+    private fun remembering(notes:String,test:()->Unit){
+        settleProcessChat()
+        val store=my.aksara.nativeapp.core.storage.SessionContextStore(app)
+        val earlier=runBlocking{store.load()}
+        runBlocking{store.save(my.aksara.nativeapp.core.storage.SavedConversationContext(memoryNotes=notes))}
+        try{test()}finally{instrumentation.runOnMainSync{chats.clear()};runBlocking{store.save(earlier)}}
+    }
+    @Test fun aModelThatOnlySaysItRememberedIsFollowedByWhatWasStored()=remembering(""){
+        open(direct=false)
+        ask("ingat: motor aku ialah Y15")
+        server.next().answer("Baik, aku ingat.")
+        val done=state("the receipt"){!it.busy&&it.messages.lastOrNull()?.text?.contains("Memory saved: ")==true}
+        assertTrue(done.messages.last().text.startsWith("Baik, aku ingat."));assertTrue("memory.add" in done.messages.last().toolsUsed)
+        assertTrue(done.memoryNotes,"Y15" in done.memoryNotes)
+    }
+    @Test fun aClaimedChangeWithoutAnActionIsAskedAboutAndOnlyThenStored()=remembering("[Pengetahuan pengguna] Lokasi => Seremban 2"){
+        open(direct=false)
+        server.reading="""{"asked":true,"facts":[{"topic":"Location","value":"Ipoh","kind":"fact","evidence":"duduk Ipoh","operation":"update"}]}"""
+        ask("eh aku dah pindah, skrg duduk Ipoh. tukar ingatan kau")
+        server.next().answer("Dah tukar!")
+        see(By.text("Change Memory"));see(By.textContains("Seremban 2 → Ipoh"))
+        assertTrue("Nothing is stored before the owner agrees","Seremban 2" in vm.state.value.memoryNotes)
+        shot("memory-change")
+        see(By.text("Approve")).click()
+        val done=state("the receipt"){it.messages.lastOrNull()?.text?.contains("Memory updated: ")==true}
+        assertTrue(done.memoryNotes,"Lokasi => Ipoh" in done.memoryNotes&&"Seremban" !in done.memoryNotes)
+    }
+
     @Test fun offlineKeepsTheQuestionAndTheAppRecoversWithTheNetwork(){
         open()
         server.offline=true

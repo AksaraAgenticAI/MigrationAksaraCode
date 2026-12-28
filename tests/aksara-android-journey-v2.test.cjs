@@ -278,8 +278,9 @@ test("context sharing governs cloud maintenance and no shared notes reach a requ
  const maintenance=fs.readFileSync(path.join(src,"ChatContextMaintenance.kt"),"utf8");
  const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
  const recall=fs.readFileSync(path.join(src,"ChatContextRecall.kt"),"utf8");
- assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!AdaptiveContextSharing\.allowed\(app\)\|\|!isCurrentRequest\(\)\)return/);
- assert.match(maintenance,/!hasPersonalSession&&AdaptiveContextSharing\.allowed\(app\)&&AksaraReflection\.eligible/);
+ assert.match(fs.readFileSync(vmPath,"utf8"),/ChatContextMaintenance\(\{ AdaptiveContextSharing\.allowed\(app\) \}, /);
+ assert.match(maintenance,/if\(!savedContext\.memoryEnabled\|\|!sharingAllowed\(\)\|\|!isCurrentRequest\(\)\)return/);
+ assert.match(maintenance,/!hasPersonalSession&&sharingAllowed\(\)&&AksaraReflection\.eligible/);
  assert.doesNotMatch(payload,/payload\.put\("contextFallback",false\)/);
  // Shared notes went with Device Link: nothing but this phone's own memory reaches a request.
  assert.doesNotMatch(payload,/deviceLink|Nota bersama/);

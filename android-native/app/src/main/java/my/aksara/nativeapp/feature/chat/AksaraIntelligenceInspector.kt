@@ -40,6 +40,10 @@ internal enum class InspectorSection(val label:String){INSPECTOR("Inspector"),EV
 /** How many saved notes went with the question; a tap shows which. A note with another value since is named without that
  * value, because the answer never saw it, and a forgotten one is only counted. */
 @Composable private fun MemoryUsed(state:ChatState,answer:Message) {
+    val asked=state.messages.getOrNull(state.messages.indexOfFirst{it.id==answer.id}-1)
+    if(asked?.role=="user"&&asked.id in state.learning.pendingMemory)
+        AksaraSettingsAlignedRow(uiLabel("Memory Change","Perubahan Memori"),{},
+            trailing={AksaraText(uiLabel("Pending, nothing changed","Menunggu, belum diubah"),size=12f,color=AksaraUnifiedGlass.secondary)}){AksaraIcon("memory",Modifier.size(21.dp),AksaraColors.foregroundInk)}
     val refs=answer.memoryUsed?:return
     var open by rememberSaveable(answer.id){mutableStateOf(false)}
     val notes=remember(open,refs,state.memoryNotes,state.learning.factStamps){if(open)MemoryBook.find(MemoryBook.entries(state.memoryNotes,state.learning.factStamps),refs,answer.at) else null}

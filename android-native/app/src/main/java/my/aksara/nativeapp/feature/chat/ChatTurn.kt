@@ -70,9 +70,10 @@ internal class ChatTurnHost(
     }
 
     /** Writes a memory change this message led to; asks the owner first unless the message itself shows it. */
-    suspend fun changeMemory(turn: ChatTurn, seen: String, learned: String, question: String, revision: String = AksaraMemoryProfile.revisionKind(question)): OwnerMemoryChange.Outcome =
-        OwnerMemoryChange({ savedContext }, { rows -> turn.isCurrent && confirmMemory(rows) }, commitOwnerMemory)
-            .apply(seen, learned, question, turn.user.at, turn.user.id, revision)
+    suspend fun changeMemory(user: Message, isCurrent: () -> Boolean, seen: String, learned: String, question: String,
+        revision: String = AksaraMemoryProfile.revisionKind(question)): OwnerMemoryChange.Outcome =
+        OwnerMemoryChange({ savedContext }, { rows -> isCurrent() && confirmMemory(rows) && isCurrent() }, commitOwnerMemory)
+            .apply(seen, learned, question, user.at, user.id, revision)
             .also { if (it is OwnerMemoryChange.Outcome.Saved) derivedContext.ownerMemoryChanged(it.before, it.after) }
 
     suspend fun confirmMemory(rows: List<MemoryRowChange>): Boolean = approve(McpChatTools.Approval(java.util.UUID.randomUUID().toString(), "", "", "",

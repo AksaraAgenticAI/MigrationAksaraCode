@@ -98,7 +98,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private val workspaceCheckpoint = ChatWorkspaceCheckpointCoordinator(store, viewModelScope) {
         mutable.update{it.copy(error="Workspace checkpoint could not be saved")}
     }
-    private val contextMaintenance = ChatContextMaintenance(app, mutable, { savedContext }, { savedContext = it }, ::persistContext, ::commitOwnerMemory)
+    private val contextMaintenance = ChatContextMaintenance({ AdaptiveContextSharing.allowed(app) }, { NativeResourceGovernor.allowExtraWork(app) }, mutable, { savedContext }, { savedContext = it }, ::persistContext, ::commitOwnerMemory)
     private val persistence = ChatSessionPersistence(store, contextStore, archiveMutex, contextMutex, mutable,
         storageReadable = { storageReadable }, contextReadable = { contextReadable }, savedContext = { savedContext })
     private val derivedContext = ChatDerivedContextCoordinator(
@@ -888,7 +888,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 val expected=AksaraMemoryProfile.learn("",memoryQuestion)
                 if(!management&&(expected.isBlank()||!expected.lines().all{it in old.memoryNotes.lines()})){
                     val statement=AksaraMemoryProfile.explicitSynthesisStatement(memoryQuestion)?:return OwnerCapture()
-                    val changed=contextMaintenance.synthesizeOwnerFact(statement,user.at,user.id,providerProposal){
+                    val changed=contextMaintenance.synthesizeOwnerFact(statement,user.at,user.id,providerProposal,confirm=turnHost::confirmMemory){
                         contextReadable&&activeRequestId!=null
                     }
                     if(!changed)return OwnerCapture()
@@ -925,30 +925,17 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         return OwnerCapture(synthesis=memoryQuestion.takeIf{user.id in pending},receipt=true)
     }
 
-    /** The model answered without a memory action, or could not be reached. Its words are no proof of a change, so the answer
-     * ends with what really became of the memory: for a request to remember, and for a change the model read but did not make. */
-    private suspend fun settleMemory(turn:ChatTurn,memory:TurnMemory){
-        fun show(receipt:String,saved:List<MemoryRowChange>?=null)=mutable.update{value->
-            value.copy(messages=value.messages.map{if(it.id!=turn.assistant.id)it else it.withMemoryReceipt(receipt,saved)})}
-        if(turn.memoryReceipts.isNotEmpty()){turn.memoryReceipts.forEach{show(it)};return}
-        val notes=savedContext.memoryNotes
-        val asked=memory.asked
-        val source=memory.source;val proposal=memory.proposal
-        val learned=if(asked!=null)AksaraMemoryProfile.askedToKeep(notes,asked)
-            else if(source!=null&&proposal!=null)AksaraMemoryProfile.suggestedUpdate(notes,source,proposal,
-                protectedTopics(savedContext.learning,source,turn.user.at,turn.user.id)) else null
-        if(asked==null&&learned==null)return
-        fun label(english:String,malay:String)=my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),english,malay)
-        val stored=if(learned==null)MemoryChange.savedFrom(savedContext,turn.user.id) else emptyList()
-        if(stored.isNotEmpty())return show(MemoryChange.receipt(stored,::label),stored)
-        val outcome=if(learned==null)null else turnHost.changeMemory(turn,notes,learned,asked?:source.orEmpty())
-        val saved=outcome as? OwnerMemoryChange.Outcome.Saved
-        show(saved?.let{MemoryChange.receipt(it.rows,::label)}?:when(outcome){
-            OwnerMemoryChange.Outcome.Failed->label("Memory could not be saved. No change is confirmed.","Gagal menyimpan memori pengguna. Tiada perubahan disahkan.")
-            OwnerMemoryChange.Outcome.Declined->label("Not confirmed. Memory was not changed.","Tidak disahkan. Memori tidak diubah.")
-            else->label("Memory was not changed by this message.","Memori tidak diubah oleh mesej ini.")
-        },saved?.rows)
+    /** Ends [answerId] with what really became of the memory after [user]'s message; see [settleMemory]. */
+    private suspend fun settleOwnerMemory(user:Message,answerId:String,explicit:String?,source:String?,proposal:String?,isCurrent:()->Boolean):Boolean {
+        val seen=savedContext
+        val receipt=settleMemory(seen,user,explicit,source,proposal,
+            {english,malay->my.aksara.nativeapp.core.design.backgroundUiLabel(getApplication<Application>(),english,malay)},
+            {learned,question->turnHost.changeMemory(user,isCurrent,seen.memoryNotes,learned,question)})?:return false
+        showMemoryReceipt(answerId,receipt)
+        return true
     }
+    private fun showMemoryReceipt(answerId:String,receipt:MemoryReceipt)=mutable.update{value->
+        value.copy(messages=value.messages.map{if(it.id!=answerId)it else it.withMemoryReceipt(receipt.text,receipt.saved)})}
 
     // Keep cleanup in a separate suspend method. The send coroutine has many
     // early returns and JVM bytecode otherwise duplicates the inlined finally.
@@ -976,7 +963,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             }catch(_:CancellationException){/* canonical archive cleanup still runs */}
         }
         if(activeRequestId==requestId&&currentCoroutineContext().isActive&&contextReadable&&savedContext.memoryEnabled&&state.value.messages.any{it.id==user.id})
-            try{settleMemory(turn,memory)}catch(_:CancellationException){/* canonical archive cleanup still runs */}
+            try{
+                if(turn.memoryReceipts.isNotEmpty())turn.memoryReceipts.distinct().forEach{showMemoryReceipt(assistant.id,MemoryReceipt(it))}
+                else settleOwnerMemory(user,assistant.id,memory.asked,memory.source,memory.proposal){turn.isCurrent}
+            }catch(_:CancellationException){/* canonical archive cleanup still runs */}
         if (activeRequestId == requestId) {
             mutable.update { value ->
                 val failureClass = when (value.nativeTrace?.outcome) {
@@ -1086,7 +1076,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     if(semantic!=null&&semantic.indexed+semantic.checked>0&&semantic.remaining>0)continue
                     // Optional source-grounded generative enrichment remains additive.
                     if(snapshot.learning.pendingMemorySources.isNotEmpty())onWork()
-                    val prepared=contextMaintenance.prepareDeferredMemory(archive,
+                    var reading:Triple<Message,Message,String>?=null
+                    val prepared=contextMaintenance.prepareDeferredMemory(archive,onReading={source,answer,proposal->reading=Triple(source,answer,proposal)},
                         providerProposal=if(AdaptiveContextSharing.allowed(getApplication<Application>())){
                             { question,prompt,answer -> interpretMemoryCapture(question,prompt,answer) }
                         }else null){
@@ -1112,6 +1103,11 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                         mutable.update{it.copy(error="Deferred memory commit failed; pending sources retained.")}
                         return@launch
                     }finally{archiveMutation=false}
+                    // The background keeps what is known. A change it read in the open conversation is the owner's to decide.
+                    reading?.let{(source,answer,proposal)->
+                        val open={!state.value.busy&&!archiveMutation&&contextReadable&&storageReadable&&eraseEpoch==epoch&&state.value.messages.any{it.id==answer.id}}
+                        if(open()&&settleOwnerMemory(source,answer.id,null,source.text,proposal,open))persistArchive()
+                    }
                     if(prepared.second.learning.pendingMemorySources.size>=prepared.first.learning.pendingMemorySources.size&&
                         prepared.second.learning.pendingDreamingAnswers.size>=prepared.first.learning.pendingDreamingAnswers.size&&
                         prepared.second.memoryNotes==prepared.first.memoryNotes)return@launch

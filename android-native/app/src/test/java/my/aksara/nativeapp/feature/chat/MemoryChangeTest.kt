@@ -9,6 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,11 +71,11 @@ class MemoryChangeTest {
         assertEquals("a gap may be filled",listOf("Ipoh"),row(AksaraMemoryProfile.learn("","aku duduk di Ipoh"),"Lokasi"))
     }
 
-    @Test fun aBackgroundReadingChangesOnlyWhatTheMessageNames() {
-        fun read(said:String,value:String,evidence:String,operation:String="update")=AksaraMemoryProfile.mergeSynthesis(notes,said,JSONObject().put("facts",JSONArray().put(
-            JSONObject().put("topic","Location").put("value",value).put("kind","fact").put("evidence",evidence).put("operation",operation))).toString())
+    @Test fun aBackgroundReadingLeavesWhatIsKnown() {
+        fun read(said:String,value:String,evidence:String,operation:String="update")=AksaraMemoryProfile.keepKnown(notes,said,AksaraMemoryProfile.mergeSynthesis(notes,said,JSONObject().put("facts",JSONArray().put(
+            JSONObject().put("topic","Location").put("value",value).put("kind","fact").put("evidence",evidence).put("operation",operation))).toString()))
         assertEquals("the background cannot ask, so it changes nothing",listOf("Seremban 2"),row(read("skrg aku duduk Ipoh","Ipoh","duduk Ipoh"),"Lokasi"))
-        assertEquals("unless the message names it",listOf("Ipoh"),row(read("sekarang lokasi aku Ipoh","Ipoh","lokasi aku Ipoh"),"Lokasi"))
+        assertEquals("also when the message names it: that is asked about",listOf("Seremban 2"),row(read("sekarang lokasi aku Ipoh","Ipoh","lokasi aku Ipoh"),"Lokasi"))
         assertEquals("nothing says it changed",listOf("Seremban 2"),row(read("aku duduk Ipoh","Ipoh","duduk Ipoh"),"Lokasi"))
         assertEquals("the reading calls it another fact",listOf("Seremban 2"),row(read("skrg aku duduk Ipoh","Ipoh","duduk Ipoh","add"),"Lokasi"))
         assertEquals("somebody else moved",listOf("Seremban 2"),row(read("sekarang kawan aku duduk Ipoh","Ipoh","duduk Ipoh"),"Lokasi"))
@@ -155,7 +156,10 @@ class MemoryChangeTest {
         val claimed=Message("a1","assistant","Dah tukar!",provider="ilmu")
         val none=claimed.withMemoryReceipt("Memory was not changed by this message.",null)
         assertEquals("Dah tukar!\n\n_Memory was not changed by this message._",none.text);assertEquals(emptyList<String>(),none.toolsUsed);assertNull(none.researchStatus)
-        assertEquals("shown once",none,none.withMemoryReceipt("Memory was not changed by this message.",null))
+        val copied=Message("a1","assistant","Memory saved: Motor: Y15",provider="ilmu").withMemoryReceipt("Memory saved: Motor: Y15",listOf(MemoryRowChange("Motor","","Y15")))
+        assertEquals("a model's copy of the words is no receipt",listOf("memory.add"),copied.toolsUsed);assertTrue(copied.text.endsWith("_Memory saved: Motor: Y15_"))
+        val native=Message("a1","assistant","Memory saved: Motor: Y15",provider="aksara_local")
+        assertEquals("the app's own is not repeated",native,native.withMemoryReceipt("Memory saved: Motor: Y15",null))
         assertEquals("what this message already saved is known",listOf(MemoryRowChange("Lokasi","","Ipoh")),
             MemoryChange.savedFrom(turn("ingat: aku duduk di Ipoh","replace",*args).saved,"u9"))
         val saved=claimed.withMemoryReceipt("Memory saved: Motor: Y15",listOf(MemoryRowChange("Motor","","Y15")))
@@ -169,10 +173,79 @@ class MemoryChangeTest {
         val next=AksaraMemoryProfile.suggestedUpdate(notes,said,proposal("update"),emptySet())!!
         assertEquals(listOf(MemoryRowChange("Lokasi","Seremban 2","Ipoh")),MemoryChange.rows(notes,next))
         assertFalse("so the owner is asked",AksaraMemoryProfile.evident(notes,said,next))
-        assertNull("a new fact is no change",AksaraMemoryProfile.suggestedUpdate(notes,said,proposal("add"),emptySet()))
+        assertNotNull("whatever the reader calls it, another home is a change to ask about",AksaraMemoryProfile.suggestedUpdate(notes,said,proposal("add"),emptySet()))
         assertNull("nothing changed",AksaraMemoryProfile.suggestedUpdate(notes,"aku suka duduk Ipoh",proposal("update"),emptySet()))
         assertNull("forgotten",AksaraMemoryProfile.suggestedUpdate(notes,said,proposal("update"),setOf("lokasi")))
         assertTrue("motor aku Y15" in AksaraMemoryProfile.askedToKeep(notes,"ingat: motor aku Y15")!!)
         assertNull(AksaraMemoryProfile.askedToKeep(notes,"macam mana cuaca hari ni"))
+    }
+
+    private fun fact(topic:String,value:String,evidence:String,operation:String="update")=JSONObject().put("topic",topic).put("value",value).put("kind","fact").put("evidence",evidence).put("operation",operation)
+    private fun read(vararg rows:JSONObject,asked:Boolean=false)=JSONObject().put("facts",JSONArray(rows.toList())).apply{if(asked)put("asked",true)}.toString()
+    /** The conversation's own maintenance, with its queue and its storage, and everything it asked the owner. */
+    private inner class Kept(said:String,agree:Boolean=false,start:String=notes) {
+        val user=Message("u9","user",said,at=20L);val answer=Message("a9","assistant","Dah tukar!",at=21L,provider="blockrun")
+        var context=SavedConversationContext(memoryEnabled=true,memoryNotes=start,learning=LearningLedger(pendingMemorySources=listOf("u9")))
+        val asked=mutableListOf<String>()
+        val confirm:suspend (List<MemoryRowChange>)->Boolean={rows->asked+=MemoryChange.question(rows){e,_->e};agree}
+        val commit:suspend (SavedConversationContext,SavedConversationContext)->Unit={before,next->assertEquals(before,context);context=next}
+        val maintenance=ChatContextMaintenance({true},{true},kotlinx.coroutines.flow.MutableStateFlow(ChatState()),{context},{context=it},{},commit)
+        fun inline(proposal:String)=runBlocking{maintenance.commitInlineOwnerFact(user.text,user.at,user.id,proposal){true}}
+        /** The later background reading. Returns the proposal it read. */
+        fun later(proposal:String?):String?=runBlocking{
+            var seen:String?=null
+            maintenance.prepareDeferredMemory(listOf(user,answer),{_,_,_->proposal},{source,reply,text->assertEquals(user.id to answer.id,source.id to reply.id);seen=text}){true}?.let{commit(it.first,it.second)}
+            seen
+        }
+        fun settle(proposal:String?,explicit:String?=null)=runBlocking{settleMemory(context,user,explicit,user.text.takeIf{explicit==null},proposal,{e,_->e}){learned,question->
+            OwnerMemoryChange({context},confirm,commit).apply(context.memoryNotes,learned,question,user.at,user.id,AksaraMemoryProfile.revisionKind(question))}}
+    }
+
+    @Test fun mentioningAnEntryBesideAnAnswerOrLaterDoesNotReplaceIt() {
+        val said="Tompok sedang tidur, kopi dah sejuk";val wrong=read(fact("Kucing","kopi",said))
+        assertEquals("the reading itself would",listOf(MemoryRowChange("Kucing","Tompok","kopi")),MemoryChange.rows(notes,AksaraMemoryProfile.mergeSynthesis(notes,said,wrong)))
+        val beside=Kept(said);assertTrue(beside.inline(wrong));assertEquals(notes,beside.context.memoryNotes)
+        val receipt=beside.settle(wrong)!!
+        assertEquals("the owner decides",listOf("Kucing: Tompok → kopi"),beside.asked);assertNull(receipt.saved);assertEquals(notes,beside.context.memoryNotes)
+        val later=Kept(said);assertEquals(wrong,later.later(wrong)?.let{wrong});assertEquals(notes,later.context.memoryNotes)
+        val explicit=Kept(said)
+        assertFalse("nothing is saved without agreement",runBlocking{explicit.maintenance.synthesizeOwnerFact(said,20L,"u9",{wrong},explicit.confirm){true}})
+        assertEquals(listOf("Kucing: Tompok → kopi"),explicit.asked);assertEquals(notes,explicit.context.memoryNotes)
+    }
+
+    @Test fun aPersonGainsDetailsButNothingKnownIsReplacedUnasked() {
+        val said="Mira sekarang umur 30 tahun, Mira suka teh"
+        val k=Kept(said);k.inline(read(fact("Person Mira: age","30 tahun","Mira sekarang umur 30 tahun"),fact("Person Mira: about","suka teh","Mira suka teh","add")))
+        assertTrue(k.context.memoryNotes,"Umur 24 tahun" in row(k.context.memoryNotes,"Individu Mira").orEmpty().single())
+        val more=Kept("kawan aku Mira suka teh");more.inline(read(fact("Person Mira: about","suka teh","Mira suka teh","add")))
+        assertTrue(more.context.memoryNotes,row(more.context.memoryNotes,"Individu Mira").orEmpty().single().let{"Umur 24 tahun" in it&&"Klang" in it})
+    }
+
+    @Test fun safeReadingsStillLearnAndACorrectionStillWorks() {
+        val new=Kept("motor aku tu Y15 dah lama");new.inline(read(fact("Motor","Y15","motor aku tu Y15","add")))
+        assertTrue(new.context.memoryNotes,"motor => Y15" in new.context.memoryNotes);assertEquals(notes.lines().size+1,new.context.memoryNotes.lines().size)
+        val moved=Kept("aku dah pindah ke Ipoh");moved.inline(read(fact("Location","Ipoh","pindah ke Ipoh")))
+        assertEquals("the app reads this itself",listOf("Ipoh"),row(moved.context.memoryNotes,"Lokasi"));assertEquals(emptyList<String>(),moved.asked)
+        assertNull("and an ordinary message says nothing",moved.settle(read(fact("Location","Ipoh","pindah ke Ipoh"))))
+    }
+
+    @Test fun aClaimWithoutAnActionIsSettledByTheLaterReading() {
+        val said="eh aku dah pindah, skrg duduk Ipoh. tukar ingatan kau";val proposal=read(fact("Location","Ipoh","duduk Ipoh"),asked=true)
+        val silent=Kept(said)
+        assertNull("no action and no reading: nothing is known yet",silent.settle(null))
+        assertEquals("so it stays marked as waiting",listOf("u9"),silent.context.learning.pendingMemorySources)
+        assertNull("also while no reader can be reached",silent.later(null));assertEquals(listOf("u9"),silent.context.learning.pendingMemorySources)
+        for(agree in listOf(false,true)) {
+            val k=Kept(said,agree);val seen=k.later(proposal)
+            assertEquals("the background changes nothing",notes,k.context.memoryNotes)
+            val receipt=k.settle(seen)!!
+            assertEquals(listOf("Lokasi: Seremban 2 → Ipoh"),k.asked)
+            assertEquals(listOf(if(agree)"Ipoh" else "Seremban 2"),row(k.context.memoryNotes,"Lokasi"))
+            assertEquals(if(agree)"Memory updated: Lokasi: Ipoh (before: Seremban 2)" else "Not confirmed. Memory was not changed.",receipt.text)
+            assertEquals(emptyList<String>(),k.context.learning.pendingMemorySources)
+        }
+        assertEquals("a request nothing came of","Memory was not changed by this message.",Kept("tukar ingatan kau pasal tu").settle(read(asked=true))!!.text)
+        assertNull("an ordinary chat",Kept("aku penat hari ni").settle(read()))
+        assertEquals("kept in the owner's words","Memory saved: motor: Y15",Kept("ingat: motor aku ialah Y15").settle(null,"ingat: motor aku ialah Y15")!!.text)
     }
 }

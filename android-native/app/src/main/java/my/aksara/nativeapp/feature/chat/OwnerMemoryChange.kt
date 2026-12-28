@@ -15,12 +15,12 @@ internal object MemoryChange {
         val old = entries(before)
         val new = entries(after)
         val gone = old.filterNot { it in new }.toMutableList()
-        fun key(line: String) = line.substringBefore("] ") to line.substringBefore(" => ")
+        fun key(line: String) = line.substringBefore("] ") to NativeMemoryIntegrity.topicKey(line.substringBefore(" => ").substringAfter("] "))
         fun topic(line: String) = line.substringBefore(" => ").substringAfter("] ").trim()
         fun value(line: String) = line.substringAfter(" => ").trim()
         val changed = new.filterNot { it in old }.map { line ->
             val earlier = gone.firstOrNull { key(it) == key(line) }?.also(gone::remove)
-            MemoryRowChange(topic(line), earlier?.let(::value).orEmpty(), value(line))
+            MemoryRowChange(topic(earlier ?: line), earlier?.let(::value).orEmpty(), value(line))
         }
         return changed + gone.map { MemoryRowChange(topic(it), value(it), "") }
     }
@@ -57,8 +57,9 @@ internal object MemoryChange {
     }
 }
 
-/** The native receipt after a model's answer, unless it is already there. Only a stored change counts as an observation. */
-internal fun Message.withMemoryReceipt(receipt: String, saved: List<MemoryRowChange>?): Message = if (receipt in text) this else copy(
+/** The native receipt after a model's answer, unless the app itself wrote it there. The same words from a model
+ * are no receipt. Only a stored change counts as an observation. */
+internal fun Message.withMemoryReceipt(receipt: String, saved: List<MemoryRowChange>?): Message = if (provider == "aksara_local" && receipt in text) this else copy(
     text = listOf(text.trimEnd(), receipt.lines().joinToString("\n") { "_${it}_" }).filter { it.isNotBlank() }.joinToString("\n\n"),
     toolsUsed = (toolsUsed + listOfNotNull(saved?.let(MemoryChange::tool))).distinct(),
     researchStatus = if (saved != null && researchStatus in setOf(null, "", "not_requested")) "native_observation" else researchStatus,
@@ -96,5 +97,38 @@ internal class OwnerMemoryChange(
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { return if (agreed) Outcome.Failed else Outcome.Declined }
         return if (agreed) Outcome.Saved(rows, seen, next.memoryNotes) else Outcome.Declined
+    }
+}
+
+/** What an answer says about memory: [saved] only when it was stored. */
+internal data class MemoryReceipt(val text: String, val saved: List<MemoryRowChange>? = null)
+
+/**
+ * After a turn, or after its later background reading: what really became of the memory. A model's words are no proof of a
+ * change. Null when the message neither asked for one nor would change anything known, so ordinary chats say nothing.
+ */
+internal suspend fun settleMemory(
+    context: SavedConversationContext, user: Message, explicit: String?, source: String?, proposal: String?,
+    label: (english: String, malay: String) -> String,
+    change: suspend (learned: String, question: String) -> OwnerMemoryChange.Outcome,
+): MemoryReceipt? {
+    val stored = MemoryChange.savedFrom(context, user.id)
+    val learned = when {
+        explicit != null -> AksaraMemoryProfile.askedToKeep(context.memoryNotes, explicit)
+        // What this very message already changed is not questioned again.
+        source != null && proposal != null -> AksaraMemoryProfile.suggestedUpdate(context.memoryNotes, source, proposal,
+            protectedTopics(context.learning, source, user.at, user.id) + stored.map { NativeMemoryIntegrity.topicKey(it.topic) })
+        else -> null
+    }
+    if (learned == null) return when {
+        explicit == null && (proposal == null || !AksaraMemoryProfile.requestsChange(proposal)) -> null
+        stored.isNotEmpty() -> MemoryReceipt(MemoryChange.receipt(stored, label), stored)
+        else -> MemoryReceipt(label("Memory was not changed by this message.", "Memori tidak diubah oleh mesej ini."))
+    }
+    return when (val outcome = change(learned, explicit ?: source.orEmpty())) {
+        is OwnerMemoryChange.Outcome.Saved -> MemoryReceipt(MemoryChange.receipt(outcome.rows, label), outcome.rows)
+        OwnerMemoryChange.Outcome.Declined -> MemoryReceipt(label("Not confirmed. Memory was not changed.", "Tidak disahkan. Memori tidak diubah."))
+        OwnerMemoryChange.Outcome.Failed -> MemoryReceipt(label("Memory could not be saved. No change is confirmed.", "Gagal menyimpan memori pengguna. Tiada perubahan disahkan."))
+        OwnerMemoryChange.Outcome.Same -> MemoryReceipt(label("Memory was not changed by this message.", "Memori tidak diubah oleh mesej ini."))
     }
 }
