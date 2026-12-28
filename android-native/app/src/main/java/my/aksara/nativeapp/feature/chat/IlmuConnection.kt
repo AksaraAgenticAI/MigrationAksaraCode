@@ -5,7 +5,7 @@ import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
 import org.json.JSONObject
 
-/** What is left of the limits of ILMU AI in whole percent, as the gateway counted it for this network. Amounts stay in the ILMU console. */
+/** What is left of the limits of ILMU in whole percent, as the gateway counted it for this network. Amounts stay in the ILMU console. */
 internal data class IlmuUsage(val today:Share,val month:Share,val plan:Int?,val paid:Boolean,val week:Share?=null){
     data class Share(val left:Int,val resetSeconds:Long){
         fun resets(text:(String,String)->String=::appText):String{
@@ -35,7 +35,7 @@ internal data class IlmuUsage(val today:Share,val month:Share,val plan:Int?,val 
     }
 }
 
-/** What the gateway says about ILMU AI: whether it is connected or rests, and what is left. */
+/** What the gateway says about ILMU: whether it is connected or rests, and what is left. */
 internal data class IlmuConnection(val state:String,val usage:IlmuUsage?=null){
     /** ILMU accepts the gateway's key. */
     val connected get()=state=="ready"

@@ -1,5 +1,5 @@
 "use strict";
-// ILMU AI (Malaysia): the main provider, asked first whenever it is available. It is paid from the owner's credit, and in part by the
+// ILMU (Malaysia): the main provider, asked first whenever it is available. It is paid from the owner's credit, and in part by the
 // monthly tokens of a free Claw plan.
 // Its API key stays on the server. By the owner's decision nobody has to prove who they are, so anyone who reaches this
 // gateway can use it: the shared ledger, which holds the daily, weekly and monthly limits and the number of requests at once, is

@@ -11,7 +11,7 @@ internal object AdaptiveProviders {
         val artwork:String get()=id.replace('_','-')
     }
     val all:List<Identity> = listOf(
-        Identity("ilmu","ILMU AI",Access.GATEWAY,9),
+        Identity("ilmu","ILMU",Access.GATEWAY,9),
         Identity("nararouter","Nara Router",Access.API_KEY,8),
         Identity("openrouter","Open Router",Access.API_KEY,4),
         Identity("groq","Groq",Access.API_KEY,2),

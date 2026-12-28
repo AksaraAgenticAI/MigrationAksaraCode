@@ -132,7 +132,7 @@ test("knowledge matches the implemented product",()=>{
  // The paid main provider is not a fallback: it has a row and a section of its own.
  const registry=JSON.parse(fs.readFileSync(path.join(root,"contracts/aksara-providers.json"),"utf8")).providers;
  const providers=registry.filter(p=>p.access!=="Aksara Gateway"),main=registry.filter(p=>p.access==="Aksara Gateway");
- assert.deepEqual(main.map(p=>p.name),["ILMU AI"]);assert.ok(section("ilmu-ai").text.startsWith(main[0].name));
+ assert.deepEqual(main.map(p=>p.name),["ILMU"]);assert.ok(section("ilmu-ai").text.startsWith(main[0].name));
  const names=Object.fromEntries(providers.map(p=>[p.id,p.name])),listed=providers.map(p=>p.id);
  assert.equal(listed.length,13);
  const spoken=listed.map(id=>names[id]);
@@ -168,7 +168,7 @@ test("retired features are described as retired and planned ones as not active",
  assert.match(section("feature-status").text,/Dibuang: Radio, serta Music Player dan Video Editor versi lama yang kini digantikan oleh Mochy dan Editor/);
  // Every mention names either the retired version or the integrated application that replaced it.
  for(const s of B.SECTIONS)for(const m of s.text.matchAll(/[^.]*(?:Music Player|Video Editor)[^.]*\./g))assert.match(m[0],/versi lama|Mochy|Editor/,s.id);
- assert.match(section("feature-status").text,/ILMU AI, provider utama berbayar dengan had belanja/);
+ assert.match(section("feature-status").text,/ILMU, provider utama berbayar dengan had belanja/);
  // Askesis is a usable download, not an experiment; its status comes from the installed model.
  assert.doesNotMatch(JSON.stringify(B.SECTIONS)+B.CORE,/Evaluating/);
  const askesis=JSON.parse(read("android-native/app/src/main/assets/local-model-candidates.json")).models[0];

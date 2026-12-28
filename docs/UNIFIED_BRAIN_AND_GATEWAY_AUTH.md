@@ -89,8 +89,8 @@ The release job on `main` compares the live gateway's `identityRevision` with `R
 
 An older APK keeps working against a newer gateway: section ids the gateway no longer has are ignored and it ranks the sections itself. To roll back, republish the previous production deploy in Netlify; a release then stays blocked until the revisions match again.
 
-## ILMU AI (trial)
-ILMU AI answers first for everybody. Most of it is paid from the owner's credit; a part uses the monthly tokens of the owner's Claw Free plan. The owner decided on 27 December 2026 that no device needs a token, a login or
+## ILMU (trial)
+ILMU answers first for everybody. Most of it is paid from the owner's credit; a part uses the monthly tokens of the owner's Claw Free plan. The owner decided on 27 December 2026 that no device needs a token, a login or
 any other setup.
 
 - This is an open paid route, not a secured one. Whoever uses Aksara, or finds the gateway's address, can spend the credit. What

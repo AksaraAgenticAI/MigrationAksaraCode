@@ -33,8 +33,8 @@ Later versions install from **Settings**, **Update**. Aksara looks for one only 
 
 ### Chat and AI
 
-- **ILMU AI by YTL Labs, Malaysia** answers first, with nothing to set up. It is on trial: part of it is paid, with a spending limit shared by everyone, and part comes from the monthly tokens of its Claw Free plan. Settings → Usage shows how much is left.
-- **Aksara Free Fallback** takes over when ILMU AI cannot answer: 13 free providers, chosen by how well and how fast they have been answering.
+- **ILMU by YTL AI Labs, Malaysia** answers first, with nothing to set up. It is on trial: part of it is paid, with a spending limit shared by everyone, and part comes from the monthly tokens of its Claw Free plan. Settings → Usage shows how much is left.
+- **Aksara Free Fallback** takes over when ILMU cannot answer: 13 free providers, chosen by how well and how fast they have been answering.
 - **Thinking Mode**: Quick Thinking, Autonomous or Deep Reasoning. It changes the depth of an answer, not the personality.
 - **Web Search** for current facts, and **Deep Research** for a report with its sources.
 - **Files and pictures**: attach photos, PDF, DOCX and tables, or ask for a PDF, document, slides, spreadsheet, web page or picture.
@@ -105,7 +105,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The gat
 | Directory | Contents |
 | --- | --- |
 | [android-native/](android-native/) | Android app, Compose interface and runtime modules |
-| [gateway/](gateway/) | Native Gateway: provider routing, ILMU AI and web search |
+| [gateway/](gateway/) | Native Gateway: provider routing, ILMU and web search |
 | [contracts/](contracts/) | Shared Brain, provider list and release definitions |
 | [forge/](forge/) | Development and verification tools kept outside the APK |
 | [scripts/](scripts/) | Generators and source checks |

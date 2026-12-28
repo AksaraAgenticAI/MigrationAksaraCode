@@ -8,10 +8,10 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 - **Conversation** with streamed answers. Stop, retry an incomplete answer, undo the last turn, or long-press a message for its details.
 - **Attachments**: a photo from the phone's own camera app, pictures, documents, connector content and Smart Clipboard. DOCX and text are read on the device; OCR covers the first three pages of a scanned PDF.
-- **Web Search** for questions that need current information, with its sources listed under the answer. ILMU AI can also search the web by itself and names the sites it used. **Deep Research** studies a topic from three angles and writes a report with its sources.
+- **Web Search** for questions that need current information, with its sources listed under the answer. ILMU can also search the web by itself and names the sites it used. **Deep Research** studies a topic from three angles and writes a report with its sources.
 - **Thinking modes**: Quick Thinking, Autonomous and Deep Reasoning change the effort, not the personality.
 - **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI.
-- **ILMU AI**: the main provider by YTL Labs in Malaysia, on trial. It answers first without any setup, within daily, weekly and monthly spending limits shared by everyone and the monthly tokens of its Claw Free plan; otherwise the free providers answer. What is left is shown in percent in Settings → Usage and in AI Models → ILMU AI.
+- **ILMU**: the main provider by YTL AI Labs in Malaysia, on trial. It answers first without any setup, within daily, weekly and monthly spending limits shared by everyone and the monthly tokens of its Claw Free plan; otherwise the free providers answer. What is left is shown in percent in Settings → Usage and in AI Models → ILMU.
 - **Askesis**, a small language model of about 105 MB that you can download to chat without internet.
 - **Connectors** for GitHub, Netlify, Sentry and Notion. Actions that change data ask for approval.
 
@@ -75,7 +75,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 | Depends on the device | Living wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
 | Depends on a provider or account | Cloud models, Voice Chat, image and video generation, quotas |
 | Experimental | OCR of scanned documents |
-| Trial | ILMU AI (needs its key on the gateway) |
+| Trial | ILMU (needs its key on the gateway) |
 
 A provider or model appearing in a list does not mean it is online.
 
@@ -93,7 +93,7 @@ A provider or model appearing in a list does not mean it is online.
 
 **Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from AI Models, Aksara Free Fallback, BYOK. Available tools depend on the selected model and account.
 
-**ILMU AI** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a daily, a weekly and a monthly spending limit and sends nothing paid once one is reached; the Claw Free plan then answers while it has tokens. A refusal before the answer begins, or a question it is still thinking about when the time is nearly over, goes on to the free providers; an answer that has begun is never repeated elsewhere. Autonomous and Deep Reasoning use the reasoning model at different depths, Quick Thinking uses the Claw Free model, and project steps use a fast paid one. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-ai-trial).
+**ILMU** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a daily, a weekly and a monthly spending limit and sends nothing paid once one is reached; the Claw Free plan then answers while it has tokens. A refusal before the answer begins, or a question it is still thinking about when the time is nearly over, goes on to the free providers; an answer that has begun is never repeated elsewhere. Autonomous and Deep Reasoning use the reasoning model at different depths, Quick Thinking uses the Claw Free model, and project steps use a fast paid one. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-trial).
 
 **Aksara Free Fallback** has 13 providers. Nara Router, Open Router, Groq, Gemini, SEA Lion, Cloud Flare and Crow LLM are served by the Aksara Native Gateway. ApisFree LLM, Faucet LLM, Kilo, Horde, OVH Cloud and Block Run are contacted directly by the device over their public endpoints, without an account or a stored key. Only free models are eligible, and the available models vary by provider.
 

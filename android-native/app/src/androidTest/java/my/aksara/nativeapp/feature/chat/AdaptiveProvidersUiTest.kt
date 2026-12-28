@@ -92,7 +92,7 @@ class AdaptiveProvidersUiTest {
         }
     }
 
-    /** What is left of ILMU AI, from a fixture: a name, a share, a bar and when it starts again. No ringgit. */
+    /** What is left of ILMU, from a fixture: a name, a share, a bar and when it starts again. No ringgit. */
     @Test fun usageShowsWhatIsLeftInEveryTheme() {
         val usage = IlmuUsage(IlmuUsage.Share(82, 59_000), IlmuUsage.Share(9, 345_000), 0, paid = false, week = IlmuUsage.Share(40, 200_000))
         scene("default") { Column(Modifier.fillMaxWidth().testTag("usage")) { IlmuUsageBars(IlmuConnection("ready", usage)) } }
@@ -110,7 +110,7 @@ class AdaptiveProvidersUiTest {
         scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
             ComposerThinkingPopover(ChatState(loaded = true, memoryEnabled = true), {}, {}, {}) } }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
-        assertEquals(listOf("ILMU AI" to "YTL Labs", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
+        assertEquals(listOf("ILMU" to "YTL AI Labs", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->
@@ -125,12 +125,12 @@ class AdaptiveProvidersUiTest {
             assertEquals("Owner order", tops.sorted(), tops)
             keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
             for (retired in listOf("Alibaba", "ChatGPT", "Adaptive", "BYOK", "Incoming")) compose.onAllNodesWithText(retired).assertCountEquals(0)
-            for ((row, page, expected) in listOf(Triple("ILMU AI", "ILMU AI", "ILMU AI"), Triple("Aksara", "Aksara Free Fallback", "Nara Router"),
+            for ((row, page, expected) in listOf(Triple("ILMU", "ILMU", "ILMU"), Triple("Aksara", "Aksara Free Fallback", "Nara Router"),
                 Triple("Askesis", "Askesis Dreaming Memory", "E5-Small Retrieval"), Triple("Thinking Mode", "Thinking Mode", "Thinking Mode"))) {
                 compose.onNodeWithText(row).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected).assertExists()
                 // The header holds the only control, and only where a live reading is shown.
-                compose.onAllNodesWithContentDescription("Refresh").assertCountEquals(if (page in listOf("ILMU AI", "Aksara Free Fallback")) 1 else 0)
+                compose.onAllNodesWithContentDescription("Refresh").assertCountEquals(if (page in listOf("ILMU", "Aksara Free Fallback")) 1 else 0)
                 compose.onAllNodesWithText("Refresh").assertCountEquals(0)
                 keep("page-${page.lowercase().replace(' ', '-')}-$look", compose.onRoot().captureToImage().asAndroidBitmap())
                 if (page == "Aksara Free Fallback") {

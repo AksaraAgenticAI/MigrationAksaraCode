@@ -1,5 +1,5 @@
 "use strict";
-// ILMU AI: the paid main provider. Every response here is a fixture; nothing reaches the network.
+// ILMU: the paid main provider. Every response here is a fixture; nothing reaches the network.
 const test=require("node:test"),assert=require("node:assert/strict");
 const Ilmu=require("../netlify/functions/lib/aksara-ilmu");
 const Credentials=require("../netlify/functions/lib/adaptive-credentials");

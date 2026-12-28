@@ -52,7 +52,7 @@ class IlmuConnectionTest {
     @Test fun theMainProviderHasItsOwnPageAndCountsAsEvidence(){
         assertFalse(IlmuConnection.PROVIDER in ProviderConnectionStatus.expected)
         assertTrue(IlmuConnection.PROVIDER in ProviderConnectionStatus.served)
-        assertEquals("ILMU AI",ProviderIdentity.displayName(IlmuConnection.PROVIDER))
+        assertEquals("ILMU",ProviderIdentity.displayName(IlmuConnection.PROVIDER))
         assertEquals(AdaptiveProviders.all.size-1,AdaptiveProviders.free.size)
         assertTrue(AksaraVectorIcons.uniqueGlyph("ilmu"))
     }
