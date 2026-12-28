@@ -85,10 +85,18 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
    checkAbort();
    if(frame===null)break; // optional usage must never hold a completed answer open
    const {value,done}=frame;
+   // All complete separators from the old buffer were consumed on the previous read.
+   // Revisit only its last three characters (a CRLF/CRLF separator is at most four).
+   const separator=/\r?\n\r?\n/g;
+   separator.lastIndex=Math.max(0,buffer.length-3);
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw new Error(say("The AI stream is too long.","Aliran AI melebihi had."));
-   const blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||"";
-   for(const text of blocks){checkAbort();if(block(text)===false)return marked;}
+   let match,start=0;
+   while((match=separator.exec(buffer))!==null){
+    checkAbort();if(block(buffer.slice(start,match.index))===false)return marked;
+    start=separator.lastIndex;
+   }
+   if(start)buffer=buffer.slice(start);
    if(done){if(buffer.trim())block(buffer);break;}
   }
   return marked;

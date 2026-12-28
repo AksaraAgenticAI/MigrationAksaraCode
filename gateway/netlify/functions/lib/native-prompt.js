@@ -43,8 +43,10 @@ function requestParts(r){
 }
 // [actions]: the action instructions of this turn, the same for every question while the same actions are offered.
 function systemParts(r,actions=""){return [...stableParts(r),actions,...requestParts(r)];}
+// The locale and zone never change; the instant is still taken separately for every request.
+let clockFormatter;
 function clockLine(now=new Date()){
- return new Intl.DateTimeFormat("ms-MY",{timeZone:"Asia/Kuala_Lumpur",weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(now);
+ return (clockFormatter??=new Intl.DateTimeFormat("ms-MY",{timeZone:"Asia/Kuala_Lumpur",weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})).format(now);
 }
 function systemFor(r,actions=""){return Analysis.prompt(systemParts(r,actions)).text;}
 // Exact text byte accounting at the route boundary, not a tokenizer or billable-token estimate.
