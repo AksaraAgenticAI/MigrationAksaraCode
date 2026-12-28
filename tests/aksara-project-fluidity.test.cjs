@@ -16,6 +16,10 @@ test("optical shader preserves one material across IME states",()=>{
   assert.match(d,/Box\(modifier\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
   assert.match(d,/if\(lens != null\)[\s\S]*?liquidGlassBackdrop\(haze,lens,radiusPx\)[\s\S]*?else \{[\s\S]*?hazeBlur/);
   assert.match(a,/child\.place\(-pad, -pad\)/);
+  for(const axis of ["minIntrinsicWidth","maxIntrinsicWidth","minIntrinsicHeight","maxIntrinsicHeight"])
+    assert.match(a,new RegExp("override fun IntrinsicMeasureScope\\."+axis+"[^\\n]*= 0"));
+  assert.doesNotMatch(a,/constraints\.maxWidth|constraints\.maxHeight/);
+  assert.match(a,/val w = constraints.minWidth[\s\S]*?val h = constraints.minHeight/);
   assert.match(a,/Geometry\(w,h,radiusPx,density,[\s\S]*?size\.width,size\.height,pad,pad\)/);
   assert.match(a,/HazeSampling\.FullResolution/);
   assert.match(a,/drawInput\(\)/);

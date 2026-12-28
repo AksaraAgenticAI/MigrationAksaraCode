@@ -17,6 +17,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +34,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -66,7 +71,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION }
+    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -108,10 +113,15 @@ class LiquidGlassOpticalGateTest {
                         renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
                     }
                 }.liquidGlassSource(haze))
-                Path.PRODUCTION -> CompositionLocalProvider(LocalBackdrop provides haze) {
-                    AksaraGlassSurface(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp),
+                Path.PRODUCTION, Path.PRODUCTION_INTRINSIC -> CompositionLocalProvider(LocalBackdrop provides haze) {
+                    val surface = Modifier.offset(8.dp,8.dp).then(
+                        if(path==Path.PRODUCTION_INTRINSIC) Modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Min)
+                        else Modifier.size(164.dp,104.dp)).testTag("production-surface")
+                    AksaraGlassSurface(surface,
                         radius=22.dp,role=productionRole,physics=false,bubbleTint=Color.Transparent) {
-                        Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
+                        Box(Modifier.size(164.dp,104.dp)) {
+                            Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
+                        }
                     }
                 }
                 Path.CANVAS -> Canvas(Modifier.matchParentSize()) {
@@ -124,7 +134,7 @@ class LiquidGlassOpticalGateTest {
                 }
             }
             // Deliberately not in the shader layer. A change here would be foreground distortion.
-            if(path!=Path.PRODUCTION) Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
+            if(path!=Path.PRODUCTION && path!=Path.PRODUCTION_INTRINSIC) Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
         }
     }
 
@@ -234,6 +244,26 @@ class LiquidGlassOpticalGateTest {
             val x=raw.width/2+(20*density).roundToInt()
             assertTrue("Production fixture source must change",distance(raw.getPixel(x,y),newSource.getPixel(x,y))>100)
             assertTrue("Production backdrop stale",distance(newSource.getPixel(x,y),newGlass.getPixel(x,y))<=9)
+        } finally {
+            compose.runOnUiThread { AksaraThemeState.set(previousTheme) }
+        }
+    }
+
+    @Test fun intrinsicSizedProductionSurfaceKeepsGeometryAndOpticalMaterial() {
+        if(Build.VERSION.SDK_INT<33) return
+        val previousTheme=AksaraThemeState.theme
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("default") }
+            compose.setContent { Fixture() }
+            val fixed=capture(Path.PRODUCTION)
+            val intrinsic=capture(Path.PRODUCTION_INTRINSIC)
+            keep(intrinsic,"production-intrinsic")
+            compose.onNodeWithTag("production-surface").assertWidthIsEqualTo(164.dp).assertHeightIsEqualTo(104.dp)
+            // The exact same content is measured through the real intrinsic path;
+            // no decorative pixels should be added to the layout or optical source.
+            for(y in 0 until fixed.height) for(x in 0 until fixed.width) {
+                assertTrue("Intrinsic rendering changed pixel ($x,$y)",distance(fixed.getPixel(x,y),intrinsic.getPixel(x,y))<=9)
+            }
         } finally {
             compose.runOnUiThread { AksaraThemeState.set(previousTheme) }
         }

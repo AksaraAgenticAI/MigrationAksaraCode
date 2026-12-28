@@ -3,7 +3,12 @@ package my.aksara.nativeapp.core.design
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import my.aksara.look.LiquidGlassMaterial
@@ -46,14 +51,7 @@ internal fun Modifier.liquidGlassBackdrop(
     lens: LiquidGlassMaterial.Renderer,
     radiusPx: Float,
     motion: () -> LiquidGlassMaterial.Motion,
-): Modifier = layout { measurable, constraints ->
-    check(constraints.hasBoundedWidth && constraints.hasBoundedHeight)
-    val w = constraints.maxWidth
-    val h = constraints.maxHeight
-    val pad = 8.dp.roundToPx()
-    val child = measurable.measure(Constraints.fixed(w + 2 * pad, h + 2 * pad))
-    layout(w, h) { child.place(-pad, -pad) }
-}.graphicsLayer {
+): Modifier = then(BackdropOverscan).graphicsLayer {
     val pad = 8.dp.roundToPx().toFloat()
     val w = size.width - 2 * pad
     val h = size.height - 2 * pad
@@ -68,3 +66,30 @@ internal fun Modifier.liquidGlassBackdrop(
     renderEffect = lens.effect(LiquidGlassMaterial.Geometry(w,h,radiusPx,density,
         size.width,size.height,pad,pad),stable)?.asComposeRenderEffect()
 }.liquidGlassSource(source)
+
+
+/** A backdrop is decoration: it must never size its own parent, including
+ * IntrinsicSize.Max/Min controls (island, composer, chat and menus).
+ * Default LayoutModifier intrinsics run a synthetic unbounded measure; only
+ * the final matchParentSize pass is eligible to allocate the padded layer.
+ */
+private object BackdropOverscan : LayoutModifier {
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = 0
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = 0
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        // matchParentSize supplies the actual finite content dimensions. A
+        // transient loose/unbounded measurement must never allocate at infinity.
+        val w = constraints.minWidth
+        val h = constraints.minHeight
+        if (w == 0 || h == 0) {
+            val child = measurable.measure(Constraints.fixed(w,h))
+            return layout(w,h) { child.place(0,0) }
+        }
+        val pad = 8.dp.roundToPx()
+        val child = measurable.measure(Constraints.fixed(w + 2 * pad,h + 2 * pad))
+        return layout(w,h) { child.place(-pad, -pad) }
+    }
+}
