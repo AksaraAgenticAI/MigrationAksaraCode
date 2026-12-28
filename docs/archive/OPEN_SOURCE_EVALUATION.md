@@ -1,5 +1,7 @@
 # Aksara Video Editor: Open-Source Evaluation
 
+> **Historical record.** It is not updated. The decision was replaced: the Video Editor is now built from Concat, see the [upstream registry](../integrations/UPSTREAM_REGISTRY.md). The source code and [Features](../FEATURES.md) decide what is true.
+
 Research snapshot: 2026-12-07
 
 This document records candidates reviewed for the native Android editor. A feature list in a README is not proof of production reliability; every candidate still needs source review, license review, compatibility checks, and export/preview regression tests.

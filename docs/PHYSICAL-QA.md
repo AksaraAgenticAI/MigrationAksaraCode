@@ -123,7 +123,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Nombor Build pada E1
 | E9 | Pasang kali pertama tanpa kebenaran "install unknown apps" | Kebenaran ditanya hanya selepas pengesahan; selepas dibenarkan pemasangan bersambung, atau selepas buka semula Update jika Aksara dimulakan semula | Ditanya ketika menyemak, atau muat turun hilang |
 | E10 | Batalkan dialog pemasangan Android; cuba juga tekan di luar dialog | Boleh cuba lagi tanpa muat turun semula | Tersekat pada Installing |
 | E11 | Terima pemasangan | Aksara ditutup dan diganti; chat, tetapan, kunci API dan Ubuntu kekal; Update kemudian kata sudah terkini | "App not installed", atau data hilang |
-| E12 | Selepas E11, semak storan aplikasi | Fail muat turun ±560 MB sudah dibuang | Storan kekal bertambah |
+| E12 | Selepas E11, semak storan aplikasi | Fail muat turun ±475 MB sudah dibuang | Storan kekal bertambah |
 | E13 | Kurangkan ruang kosong bawah 1.5 GB, kemudian Download & Install | Mesej ruang tidak mencukupi sebelum muat turun | Gagal di tengah |
 | E14 | Landskap, tablet dan split screen; juga tema Light dan Dark | Semua kandungan boleh dicapai dengan scroll; butang selebar kandungan | Butang terpotong |
 | E15 | Mulakan muat turun dalam Update, kemudian kembali ke chat | Dynamic Island memaparkan peratus sebenar; sentuh pill, kemudian barisnya, membuka semula Update; ikon henti membatalkan | Island kosong, atau peratus beku |

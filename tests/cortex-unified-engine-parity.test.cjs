@@ -4,7 +4,7 @@ const fs=require("fs");
 const path=require("path");
 
 const root=path.resolve(__dirname,"..");
-const doc=fs.readFileSync(path.join(root,"docs/CORTEX_UNIFIED_ENGINE.md"),"utf8");
+const doc=fs.readFileSync(path.join(root,"docs/archive/CORTEX_UNIFIED_ENGINE.md"),"utf8");
 const foundation="android-native/app/src/cortex/assets/cortex-foundation/";
 const kotlin="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
 

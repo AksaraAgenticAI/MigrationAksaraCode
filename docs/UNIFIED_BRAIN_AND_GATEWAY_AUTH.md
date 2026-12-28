@@ -56,7 +56,7 @@ Do these in the same pull request as the code:
 4. Raise `revision` and the `AKSARA SHARED BRAIN V…` marker, then run `node scripts/sync-aksara-brain.cjs`.
 5. Run `node --test tests/aksara-knowledge-sync.test.cjs` and the JVM test `AksaraBrainTest`.
 
-The test reads the provider list, AI Models rows, HUB entries, wallpapers, thinking modes, attachments and connectors from the
+The test reads the provider list, the order of Settings, the ILMU model for each kind of work, AI Models rows, dashboard entries, wallpapers, thinking modes, attachments and connectors from the
 source, so a change on those screens fails until the Brain follows. A feature with no such list is covered by its inventory row:
 the test fails when its source file disappears, its section stops naming it, or no question retrieves that section. It cannot
 notice a new feature inside an existing package that nobody adds to the inventory; reviewers must ask for the row.

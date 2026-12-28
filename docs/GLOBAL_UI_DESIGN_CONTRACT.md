@@ -106,7 +106,7 @@ Owner-approved 2026-12-23 (Dashboard and responsive windows). This supersedes ea
 Owner-approved 2026-12-23 (Settings names, status labels and Intelligence Inspector). This supersedes earlier wording for the same screens:
 
 - Settings entries and their pages are named Audio (previously Voice & Audio) and Chat (previously Chat & Attachments) in both app languages. The composer's Voice & Audio sheet keeps its name.
-- Navigation rows in Main Chat Settings, Customize and Cortex Settings show an icon and a name only. Account name, provider status, theme, language and wallpaper are shown on the page the row opens; the overall provider status is one line above the Free Fallback list. Selection marks between options and real controls such as On/Off are not status labels.
+- Navigation rows in Main Chat Settings, Customize and Cortex Settings show an icon and a name only. Account name, provider status, theme, language and wallpaper are shown on the page the row opens; the Free Fallback list shows the status of each provider and no overall status line (owner decision 2026-12-28). Selection marks between options and real controls such as On/Off are not status labels.
 - Intelligence Inspector is one screen with three sections, Inspector, Evaluation and Benchmark, opened only from a message's Details. Inspector is about one message; Evaluation and Benchmark are about the whole app. Opening it or changing section never starts an evaluation or a benchmark.
 
 Owner-approved 2026-12-24 (Liquid Glass 2.0, Dynamic Island 2.0 and Thinking Orb). This supersedes earlier wording for the same surfaces:

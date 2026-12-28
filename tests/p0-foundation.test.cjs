@@ -74,13 +74,18 @@ test('every external GitHub Actions workflow dependency is pinned to a full comm
   }
 });
 
-test('provider icons are deterministic local assets and never call a remote favicon service', () => {
-  const script = read('tools/bundle_provider_favicons.py');
-  assert.doesNotMatch(script, /urllib|urlopen|google\.com\/s2\/favicons|https?:\/\//i);
-  assert.match(script, /PROVIDER-ICON-PROVENANCE\.json/);
-  assert.match(script, /generated locally/);
+test('every provider has its own icon inside the application', () => {
+  const { providers } = JSON.parse(read('contracts/aksara-providers.json'));
+  const icons = read('android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraVectorIcons.kt');
+  assert.ok(providers.length > 1);
+  for (const { id } of providers) {
+    const key = id.replaceAll('_', '-');
+    // ILMU is drawn from path data in the registry; the others are drawables.
+    const drawable = icons.match(new RegExp(`"${key}" to R\\.drawable\\.(\\w+)`))?.[1];
+    if (!drawable) { assert.match(icons, new RegExp(`"${key}" to listOf\\("M`), id); continue; }
+    assert.match(read(`android-native/app/src/main/res/drawable/${drawable}.xml`), /<path /, id);
+  }
 });
-
 
 test('third-party notice assets preserve Apache-2.0 text and exclude proprietary Google SDKs', () => {
   const license = read('android-native/app/src/main/assets/licenses/Apache-2.0.txt');

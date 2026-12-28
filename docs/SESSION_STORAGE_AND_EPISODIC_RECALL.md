@@ -17,10 +17,8 @@ migration or compatibility layer. A device that still has `conversation.enc` sim
   corrupt manifest is rebuilt from the sessions (ordered by first message time; newest generation
   of a session wins).
 - Deleting a session removes its file; tests assert deleted text is absent from every file.
-- `SessionStore.sessionIndex()` (manifest only) and `loadSession(startId)` are the lazy-loading
-  primitives. **`loadSnapshot()` still returns the whole history** because `ChatState.archive`,
-  search and the session list consume it; moving those UI consumers to the index is the next
-  step and was not done in this change.
+- **`loadSnapshot()` returns the whole history**, because `ChatState.archive`, search and the session
+  list consume it. There is no lazy loading; the unused primitives for it were removed.
 - Pin/rename/bulk operations are unaffected: they are expressed as `save(messages, starts)` and
   only the touched sessions are rewritten.
 

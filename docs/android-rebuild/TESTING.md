@@ -1,6 +1,6 @@
 # Build and device testing
 
-Use JDK 17, Android SDK 35 and the checked-in Gradle 8.13 wrapper with its SHA-256 verification.
+Use JDK 17, Android SDK 37.2 (the application targets 35) and the checked-in Gradle 9.9.1 wrapper with its SHA-256 verification.
 
 The default build is Cortex. Prepare its pinned runtime once per checkout; this needs an authenticated GitHub CLI.
 
@@ -37,6 +37,6 @@ An emulator or a source check does not replace these. Record the device, the And
 - Close, reopen and rotate the app; the conversation must return.
 - Refuse the microphone and check that nothing is recorded. Allow it, then test Voice Chat, mute, speaker, interruption and the timer. Leave the app and confirm that recording stops.
 - Test supported attachments and files that are too large or unsupported. The error must say what is wrong.
-- In the camera, check preview, capture, video, gestures, Back and the return to Main Chat.
+- Attachments → Camera opens the phone's own camera; check that the picture returns to Main Chat as an attachment.
 - Start Cortex, run a command, and open OpenCode.
 - Measure cold launch, memory and installed size. An emulator number is not a phone number.

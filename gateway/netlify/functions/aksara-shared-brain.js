@@ -132,4 +132,4 @@ function knowledgeFor(r){
 }
 // Callers that compose their own system prompt receive the compact core only.
 function attach(system){return String(system||"").includes(MARKER)?String(system):CORE+"\n\n"+String(system||"");}
-module.exports={REVISION,PRODUCT_IDENTITY,CORE,PERSONA,SECTIONS,MARKER,validIds,rank,knowledgeText,knowledgeFor,attach};
+module.exports={REVISION,PRODUCT_IDENTITY,CORE,PERSONA,SECTIONS,MARKER,validIds,rank,knowledgeFor,attach};

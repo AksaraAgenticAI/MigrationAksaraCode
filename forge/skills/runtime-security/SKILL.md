@@ -10,9 +10,10 @@ Domains: cortex, gateway, security, reliability, supply-chain.
 Trace trust boundaries, permissions, MCP approvals, API contracts, native ABI, process ownership, termination, persistence and cache. Test failure paths in mocks/sandbox, malformed inputs, timeouts and restart recovery. Reuse SBOM and gateway regression. Threat model least privilege, data flow and secrets; no unauthorized live testing.
 
 ## Existing references
+- [SECURITY.md](../../../SECURITY.md)
+- [docs/PERMISSIONS.md](../../../docs/PERMISSIONS.md)
+- [docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md](../../../docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md)
 - [docs/CI-PIPELINE-AUDIT.md](../../../docs/CI-PIPELINE-AUDIT.md)
-- [docs/P0-FOUNDATION-AUDIT.md](../../../docs/P0-FOUNDATION-AUDIT.md)
-- [docs/android-rebuild/cortex-runtime-continuity.md](../../../docs/android-rebuild/cortex-runtime-continuity.md)
 - [.github/workflows/android-sbom.yml](../../../.github/workflows/android-sbom.yml)
 
 ## Required output

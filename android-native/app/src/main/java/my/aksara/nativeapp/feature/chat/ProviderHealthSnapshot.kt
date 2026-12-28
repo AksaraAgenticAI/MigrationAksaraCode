@@ -22,13 +22,11 @@ data class ProviderHealthDetail(
 data class ObservedProviderRuntime(val id:String,val successes:Int,val failures:Int,val averageMs:Long?,val cooldownSeconds:Long?)
 data class ProviderCapabilityDetail(val id:String,val supported:Boolean,val configured:Boolean,val execution:String,val verified:Boolean,val verifiedModel:String="",val verifiedAt:Long?=null)
 data class ProviderCapabilityGroup(val id:String,val features:List<ProviderCapabilityDetail>,val catalogCount:Int?=null)
-data class NetlifyEnvironmentEntry(val group:String,val key:String,val scope:String,val description:String,val value:String,val source:String)
-data class NetlifyEnvironmentSnapshot(val checkedAt:Long?,val rows:List<NetlifyEnvironmentEntry>)
 data class ProviderHealthSnapshot(
     val checkedAt: Long?, val providers: List<ProviderHealthDetail>,
     val catalogModels: List<String>, val catalogTotal: Int,
     val catalogStatus: String, val runtime:List<ObservedProviderRuntime> = emptyList(), val probeStatus:String = "",
-    val potential:List<ProviderCapabilityGroup> = emptyList(), val sharedTools:Map<String,Boolean> = emptyMap(), val environment:NetlifyEnvironmentSnapshot? = null, val probeTarget:String = ""
+    val potential:List<ProviderCapabilityGroup> = emptyList(), val sharedTools:Map<String,Boolean> = emptyMap(), val probeTarget:String = ""
 ) {
     val connectedCount get() = providers.count { it.status == "online" }
     val readyCount get() = providers.count { it.status == "ready" }
@@ -148,25 +146,10 @@ internal object ProviderHealthParser {
         val sharedTools=listOf("nativeRead","nativeCrawl","calculator","workersRest").mapNotNull { key ->
             if(shared?.has(key)==true)key to shared.optBoolean(key) else null
         }.toMap()
-        val envRoot=response.optJSONObject("environmentCatalogue")
-        val environment=envRoot?.takeIf{it.optInt("revision")==1&&it.optString("scope")=="allowlisted_non_secret_function_environment"}?.let{root->
-            val rawRows=root.optJSONArray("rows")
-            val safeValues=setOf("true","false","mixed","auto","default","preview","invalid","gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-2.5-flash","gemini-2.5-flash-lite")
-            val envRows=(0 until (rawRows?.length()?:0).coerceAtMost(100)).mapNotNull row@{ i ->
-                val item=rawRows?.optJSONObject(i)?:return@row null
-                val key=item.string("key",80)
-                val value=item.string("value",80)
-                val source=item.string("source",16)
-                val providerPresence=key in setOf("SEA-LION","CrowLLM","AI Horde","NaraRouter")&&source=="presence"&&value in setOf("configured","not configured")
-                if(!providerPresence&&(!key.matches(Regex("[A-Z][A-Z0-9_]{2,79}"))||(key!="ENABLE_URL_CONTEXT"&&Regex("KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|SALT|URL|OWNER_ID|ACCOUNT_ID").containsMatchIn(key))||(value !in safeValues&&!(key in setOf("AKSARA_TAVILY_MONTHLY_CREDITS","AKSARA_CHAT_DAILY_REQUESTS","AKSARA_TELEGRAM_PUBLIC_DAILY","AKSARA_TELEGRAM_PUBLIC_USER_DAILY")&&value.matches(Regex("[0-9]{1,6}"))&&value.toIntOrNull()?.let{it in 0..100000}==true))||source !in setOf("explicit","default","invalid")))return@row null
-                NetlifyEnvironmentEntry(item.string("group",60),key,item.string("scope",40),item.string("description",160),value,source)
-            }.distinctBy{it.key}
-            NetlifyEnvironmentSnapshot(root.number("checkedAt",4_102_444_800_000),envRows)
-        }
         return ProviderHealthSnapshot(
             response.number("checkedAt",4_102_444_800_000),rows,models,
             (catalogue?.optInt("total",models.size)?:models.size).coerceAtLeast(models.size),
-            catalogue.string("status",35),observed,response.string("probeStatus",64),potential,sharedTools,environment,response.string("probeTarget",35).takeIf{it in names}.orEmpty())
+            catalogue.string("status",35),observed,response.string("probeStatus",64),potential,sharedTools,response.string("probeTarget",35).takeIf{it in names}.orEmpty())
     }
 }
 

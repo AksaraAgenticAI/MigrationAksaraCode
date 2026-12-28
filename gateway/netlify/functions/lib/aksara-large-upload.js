@@ -68,4 +68,4 @@ function spec({mimeType,sizeBytes,name}){
   const displayName=String(name||"lampiran").replace(/[\x00-\x1f\x7f<>]/g,"").slice(0,100)||"lampiran";
   return {mimeType:mime,sizeBytes:bytes,displayName,kind};
 }
-module.exports={MIME,LIMITS,spec,sign,verify,validatedFile,parseReceipts,FILE_NAME};
+module.exports={MIME,spec,sign,verify,validatedFile,parseReceipts,FILE_NAME};

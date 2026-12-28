@@ -4,7 +4,7 @@ const fs = require('node:fs');
 
 const workflow = fs.readFileSync('.github/workflows/android-source-check.yml', 'utf8');
 const emulator = fs.readFileSync('forge/visual-ci.sh', 'utf8');
-const ledger = fs.readFileSync('docs/android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md', 'utf8');
+const ledger = fs.readFileSync('docs/archive/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md', 'utf8');
 
 test('the full Forge audit and offline instrumentation gates stay available', () => {
   for (const report of ['audit', 'graph', 'history', 'observatory', 'model-check']) {

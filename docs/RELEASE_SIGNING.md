@@ -56,12 +56,12 @@ This repository is public, so any signed-in GitHub user can download a workflow 
 
 ## Package size
 
-**Owner decision, 2026-12-22: production releases are not minified.** Stability of JNI, ONNX Runtime, llama.cpp, Sherpa, Cortex and the terminal matters more than the 41 MB that R8 would save. About 562 MB is accepted, and size is not a release condition.
+**Owner decision, 2026-12-22: production releases are not minified.** Stability of JNI, ONNX Runtime, llama.cpp, Sherpa, Cortex and the terminal matters more than the 41 MB that R8 would save. Size is not a release condition. Build 806 (28 December 2026) is 474.7 MB; the table and the list below are the measurements behind the decision, taken on 22 December.
 
 | ARM64 release | File | Inside the file |
 |---|---|---|
 | Before (last debug package) | 588.9 MB | debuggable, DEX 70.3 MB |
-| **Release, not minified (what CI builds and publishes)** | 561.9 MB | DEX 53.1 MB |
+| **Release, not minified (what CI built then)** | 561.9 MB | DEX 53.1 MB |
 | Experiment, minified (`-PaksaraMinify=true`) | 520.9 MB | DEX 12.4 MB, resources 4.9 MB |
 
 Measured before Camera Vision was removed; the two camera rows are no longer packaged.
@@ -83,7 +83,7 @@ No workflow passes `-PaksaraMinify=true`, and a test keeps it so. The switch rem
 
 Do this on your own computer. Nobody else needs the keystore, its Base64 text or its passwords, and they must never be pasted into a chat, an issue or a commit.
 
-1. Decide on the final key first; see the next section.
+1. Use the existing key; see [The key is final](#the-key-is-final).
 2. Keep two offline copies of the keystore and its passwords in separate places. Open one of the copies to prove that it works.
 3. Read the certificate fingerprint: `keytool -list -v -keystore renaissance.keystore -storetype PKCS12 -alias renaissance`, line `SHA256:`.
 4. In GitHub, open Settings, Secrets and variables, Actions, and add these **repository secrets** (not Environment secrets):
@@ -109,10 +109,8 @@ Installing Aksara, Main Chat, the thirteen Adaptive providers, BYOK keys, Voice,
 | BYOK keys | The key's own restrictions at its provider | Only if you restricted a key to an Android application: add `io.renaissance` and the certificate there |
 | Links that open Aksara (App Links), push, maps, Play Integrity | Not used | None |
 
-## Before choosing the final key
+## The key is final
 
-The current candidate was generated inside a **debuggable** build of the application. Android lets a computer with authorised USB debugging read the private files and memory of a debuggable application, so the key and its password were less protected while they existed there, and copies may remain in that workspace, its terminal history or a backup. There is no evidence that anyone read them.
+Public releases are signed with the certificate whose SHA-256 is `certificateSha256` in [`contracts/aksara-release.json`](../contracts/aksara-release.json), and installed copies accept nothing else. **Do not generate a new key or replace the secrets.** A release signed with another key would strand every installed copy, unless it carries Android's proof of rotation from the present key; see [Release identity and in-app update](RELEASE_UPDATES.md). Android 12 needs the special flag described there.
 
-**Recommendation:** generate a new key of the same specification with `keytool`, on a trusted computer, before the first public release, and delete the candidate. No public installation of `io.renaissance` exists yet, so replacing the key costs nothing today. After the first release it would strand every installed copy that Android cannot move with key rotation. If you keep the candidate, treat it as acceptable only when USB debugging was never authorised for another computer, and remove every copy from the workspace.
-
-The choice is the owner's. The pipeline works the same with either key.
+This key was first generated inside a **debuggable** build of the application. Android lets a computer with authorised USB debugging read the private files of a debuggable application, so copies may remain in that workspace, its terminal history or a backup. There is no evidence that anyone read them. Remove every such copy. If the key is ever known to have leaked, plan a rotation; do not simply swap it.

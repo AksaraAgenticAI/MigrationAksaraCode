@@ -30,5 +30,5 @@ which writes the build cache that every pull request starts from.
 - **Native engines.** The Editor engine (Rust, FFmpeg) and Sherpa are workflow artifacts named after a hash of their inputs, kept for 90 days. `ci/native_engines.py` checks where a build came from and every file in it. A run on `main`, and so every release, accepts only what `main` built itself.
 - **Workstation inputs.** Only files that end up in the Ubuntu image rebuild it. The application installs its other Cortex scripts itself.
 - **Gateway probe.** The live readiness probe in the Cortex job is diagnostic. The release check that compares the deployed gateway's identity revision is a gate, so the gateway has to be deployed before a release that raises the revision.
-- **Actions** are referenced by version tag and updated by Dependabot. Pinning them by commit is a separate hardening decision.
+- **Actions** are pinned to a full commit SHA and updated by Dependabot. `tests/p0-foundation.test.cjs` rejects any other reference.
 - **Branch evidence.** A run on another commit, a source-only success or a skipped job is not evidence for the merged result.

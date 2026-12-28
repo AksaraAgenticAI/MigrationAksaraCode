@@ -23,20 +23,13 @@ Keep these correct when the behaviour they describe changes.
 | [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies, gateway installation identity and the ILMU trial |
 | [Session storage v2 and E5-first episodic recall](SESSION_STORAGE_AND_EPISODIC_RECALL.md) | Conversation storage format and recall |
 | [Aksara Ambient Intelligence](AMBIENT_INTELLIGENCE.md) | Dynamic Island ambient messages |
-| [Cortex Unified Engine — capability comparison (PR #257)](CORTEX_UNIFIED_ENGINE.md) | Cortex engine capabilities |
 | [Android Speech: continuous capture (root-cause fix)](ANDROID_SPEECH_CONTINUOUS_CAPTURE.md) | Continuous Android speech capture |
-| [P0 Foundation Audit](P0-FOUNDATION-AUDIT.md) | Foundation contract used by Forge |
-| [P2 Local Intelligence Integration Contract](P2-LOCAL-INTELLIGENCE-INTEGRATION.md) | On-device inference contract used by Forge |
-| [P1 Unified Intelligence — Implementation Contract](android-rebuild/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md) | Intelligence contract used by Forge |
-| [Aksara Unified Intelligence & System Architecture — Master Audit](android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md) | Intelligence architecture reference used by Forge |
-| [Cortex runtime continuity QA](android-rebuild/cortex-runtime-continuity.md) | Cortex runtime continuity checks used by Forge |
 | [Provider-first action contract (post PR #258 repair)](android-rebuild/PROVIDER-FIRST-ACTION-CONTRACT.md) | How a model proposes an action and Android decides |
 | [Bundled Sherpa speech recognition](android-rebuild/SHERPA-BUNDLED-SPEECH.md) | Offline speech recognition bundle |
 | [Single online Cortex distribution](android-rebuild/cortex-dual-distribution.md) | How the workstation is delivered |
 | [Cortex workspace handoff](android-rebuild/cortex-unified-workspace.md) | Workspaces in the Cortex terminal |
 | [Philosophy of Love · Romantic edition](PHILOSOPHY_OF_LOVE_SOURCES.md) | Sources of the literary collection |
 | [Words of Wisdom: Malaysian Malay revision and source audit](WORDS_OF_WISDOM_MALAY_SOURCES.md) | Sources of the Malay wisdom collection |
-| [Aksara Video Editor: Open-Source Evaluation](video-editor/OPEN_SOURCE_EVALUATION.md) | Licences evaluated for video editing |
 | [Third-Party Notices and Service Terms](../THIRD_PARTY_NOTICES.md) | Third-party licences and attributions |
 | [Licence inventory](licenses/README.md) | Owner, licence and source of every file in a published release |
 
@@ -46,6 +39,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Audits and repairs
 
+- [P0 Foundation Audit](archive/P0-FOUNDATION-AUDIT.md)
 - [P2.2 Native Runtime Upstream Audit](archive/P2-NATIVE-RUNTIME-UPSTREAM-AUDIT.md)
 - [Post-Forge Master Repair — evidence ledger](archive/POST-FORGE-MASTER-REPAIR.md)
 - [Aksara Renaissance: global technical debt audit](android-rebuild/AKSARA-RENAISSANCE-TECHNICAL-DEBT-AUDIT.md)
@@ -75,6 +69,8 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Cortex and agents
 
+- [Cortex runtime continuity QA](archive/cortex-runtime-continuity.md)
+- [Cortex Unified Engine — capability comparison (PR #257)](archive/CORTEX_UNIFIED_ENGINE.md)
 - [Aksara Dedicated Gateway — migration preflight](archive/DEDICATED-GATEWAY-MIGRATION.md)
 - [Aksara Agentic Runtime / Universal Gateway](archive/AKSARA-AGENTIC-RUNTIME.md)
 - [Aksara Autonomous Core V5 — Android](archive/AKSARA-AUTONOMOUS-CORE-V5.md)
@@ -102,6 +98,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Local models and speech
 
+- [P2 Local Intelligence Integration Contract](archive/P2-LOCAL-INTELLIGENCE-INTEGRATION.md)
 - [P2 Native Runtime and Knowledge Graph Implementation](archive/P2-NATIVE-AND-KNOWLEDGE-GRAPH-IMPLEMENTATION.md)
 - [Android microphone continuity follow-up](archive/ANDROID-MICROPHONE-CONTINUITY.md)
 - [Aksara Core engineering report](archive/CORE-DREAMING-SPEECH-REPORT.md)
@@ -114,6 +111,8 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Intelligence and memory
 
+- [Aksara Unified Intelligence & System Architecture — Master Audit](archive/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md)
+- [P1 Unified Intelligence — Implementation Contract](archive/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md)
 - [Aksara Continuous Learning V3 (Android)](archive/AKSARA-CONTINUOUS-LEARNING-V3.md)
 - [Provider capability freedom — PR 245 continuation](archive/PROVIDER-CAPABILITY-FREEDOM-245.md)
 - [Adaptive AI stability refinement — implementation disposition](archive/ADAPTIVE-STABILITY-ACCEPTANCE.md)
@@ -137,6 +136,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Interface, camera and media
 
+- [Aksara Video Editor: Open-Source Evaluation](archive/OPEN_SOURCE_EVALUATION.md)
 - [Multimedia Performance Revolution — implementation checkpoint](archive/MULTIMEDIA-PERFORMANCE-REVOLUTION.md)
 - [Liquid Glass V3 · Optical material replacement](archive/LIQUID_GLASS_V3_VALIDATION.md)
 - [Project Fluidity V2 · validation](archive/PROJECT_FLUIDITY_V2_VALIDATION.md)

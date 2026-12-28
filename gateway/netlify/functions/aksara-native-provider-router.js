@@ -677,4 +677,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false,avoid=""){
  }
  return null;
 }
-module.exports={unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,complete,configured,enabled,freeCatalog,rankProviders,availability,retryAfterSeconds};
+module.exports={unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,complete,configured,enabled,freeCatalog,availability,retryAfterSeconds};

@@ -148,6 +148,21 @@ test("knowledge matches the implemented product",()=>{
  const rows=menu.match(/val groups=listOf\(([^)]*)\)/)[1].split(",").map(id=>titles.match(new RegExp("        "+id+'->"([^"]+)"'))[1]);
  assert.equal(rows.length,4);
  assert.ok(section("ai-models").text.includes("empat baris mengikut susunan ini: "+rows.slice(0,-1).join(", ")+" dan "+rows.at(-1)),rows.join(", "));
+ // Settings is described in the order people see it, and Dreaming Memory where it opens.
+ const home=settings.slice(settings.indexOf("} else if(expanded.isBlank()) {"),settings.indexOf("when(expanded) {"));
+ const opened=[...home.matchAll(/(AksaraAccountCard|AdaptiveEntryRow)\b|AksaraSettingsRow\((?:uiLabel\()?"([^"]+)"/g)].map(m=>m[2]||(m[1]==="AdaptiveEntryRow"?"AI Models":"kad akaun"));
+ assert.ok(opened.length>=10);
+ const told=section("settings-map").text.match(/Mengikut susunan: (.*?)\. Notification menyenaraikan/)[1].replace(/ \([^)]*\)/g,"").split(/, | dan /);
+ assert.deepEqual(told,opened);
+ assert.match(settings.slice(settings.indexOf('"Chat & Lampiran" -> {')),/AksaraSettingsRow\("Dreaming Memory"/);
+ assert.doesNotMatch(all,/Settings (?:>|→) Dreaming Memory/);
+ // Which ILMU model each kind of work asks first.
+ const Ilmu=require("../gateway/netlify/functions/lib/aksara-ilmu"),model={[Ilmu.REASONING]:["model penaakulan","the reasoning model"],[Ilmu.PLAN]:["Claw Free dahulu","the Claw Free model first"],[Ilmu.FAST]:["model pantas","a fast paid one"]};
+ const guide=read("docs/FEATURES.md");
+ for(const [kind,malay,english] of [[{},"Quick Thinking, Autonomous dan Deep Reasoning guna ","Quick Thinking, Autonomous and Deep Reasoning use "],[{structured:true},"Connector guna ","connector tasks use "],[{project:true},"projek guna ","project steps use "]]){
+  const [ms,en]=model[Ilmu.modelsFor(kind)[0]];
+  assert.ok(section("ilmu-ai").text.includes(malay+ms),malay+ms);assert.ok(guide.includes(english+en),english+en);
+ }
  const modes=[...read(app+"feature/chat/NativeThinkingContent.kt").match(/fun thinkingModeLabel[^\n]*/)[0].matchAll(/"([A-Z][A-Za-z ]+)"/g)].map(m=>m[1]);
  assert.ok(modes.length>=3);for(const mode of modes)assert.ok(section("thinking-context").text.includes(mode),mode);
  const wallpapers=read(app+"feature/chat/AksaraCustomize.kt");

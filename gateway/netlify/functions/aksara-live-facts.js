@@ -147,4 +147,4 @@ async function answer(intent,{coarseLocation,signal,fetchImpl=fetch,now=new Date
      sources:[],toolsUsed:[]};
  }
 }
-module.exports={malaysiaDate,safeCoords,decodeZone,formatTime,answer};
+module.exports={malaysiaDate,answer};
