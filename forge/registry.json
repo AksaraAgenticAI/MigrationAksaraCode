@@ -48,8 +48,10 @@
         "agent-workflow"
       ],
       "refs": [
-        "docs/P2-LOCAL-INTELLIGENCE-INTEGRATION.md",
-        "docs/android-rebuild/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md",
+        "contracts/aksara-brain.json",
+        "docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md",
+        "docs/SESSION_STORAGE_AND_EPISODIC_RECALL.md",
+        "tests/aksara-knowledge-sync.test.cjs",
         "tests/main-chat-intelligence.test.cjs"
       ],
       "dependsOn": []
@@ -65,9 +67,10 @@
         "supply-chain"
       ],
       "refs": [
+        "SECURITY.md",
+        "docs/PERMISSIONS.md",
+        "docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md",
         "docs/CI-PIPELINE-AUDIT.md",
-        "docs/P0-FOUNDATION-AUDIT.md",
-        "docs/android-rebuild/cortex-runtime-continuity.md",
         ".github/workflows/android-sbom.yml"
       ],
       "dependsOn": []
@@ -101,8 +104,9 @@
         "evolution"
       ],
       "refs": [
-        "docs/video-editor/OPEN_SOURCE_EVALUATION.md",
-        "docs/CI-PIPELINE-AUDIT.md"
+        "docs/FEATURES.md",
+        "docs/integrations/UPSTREAM_REGISTRY.md",
+        "THIRD_PARTY_NOTICES.md"
       ],
       "dependsOn": []
     }

@@ -49,6 +49,14 @@ test("UI closure, distinct operational skill, provenance and required gate",()=>
   a.equal(new Set(p.sources.map(s=>s.path)).size,p.sources.length);
   a.deepEqual(route({},["forge/CONSTITUTION.md"]).changedContracts,["forge/CONSTITUTION.md"]);
 });
+test("a change to the product asks for its description to be checked",()=>{
+  const asks=p=>route({},[p]).verification.some(x=>x.includes("contracts/aksara-brain.json")&&x.includes("docs/FEATURES.md"));
+  for(const p of ["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt","gateway/netlify/functions/lib/aksara-ilmu.js","contracts/aksara-providers.json"])a.ok(asks(p),p);
+  for(const p of [...docs,"forge/analysis.cjs","tests/global-ui-audit.test.cjs"])a.equal(asks(p),false,p);
+});
+test("skills read current sources, never the archive",()=>{
+  for(const s of registry.skills)for(const p of s.refs)a.ok(!p.startsWith("docs/archive/"),s.id+" "+p);
+});
 test("source candidates are bounded; stale reports excluded",()=>{
   const commit="abc",p="nested/path/A.kt",q="other/B.kt";
   const reports={graph:{commit,kotlin:{nodes:[p,q],edges:[{from:q,to:p}]}},

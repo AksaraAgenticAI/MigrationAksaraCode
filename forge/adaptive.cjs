@@ -8,6 +8,9 @@ const visual=".agents/skills/aksara-visual-refinement/SKILL.md";
 const mandatory=["AGENTS.md","forge/CONSTITUTION.md","forge/README.md",
   ".agents/skills/aksara-engineering-orchestrator/SKILL.md","forge/EVIDENCE.md","forge/EVALUATION.md","forge/CLOSURE.md"];
 const uiContract="docs/GLOBAL_UI_DESIGN_CONTRACT.md";
+// What Aksara tells people about itself lives apart from the code it describes, so a plan names it.
+const described=/^(android-native\/app\/src\/(main|cortex)\/java\/|gateway\/(netlify|entrypoints)\/|contracts\/)/;
+const productKnowledge="Product knowledge: compare contracts/aksara-brain.json and docs/FEATURES.md with the change, then run node --test tests/aksara-knowledge-sync.test.cjs";
 function regularFile(file){
   try{return fs.realpathSync(file)===file&&fs.lstatSync(file).isFile();}catch{return false;}
 }
@@ -134,6 +137,7 @@ function resolve(paths,r,task,files,safePath,ordered){
       escalate:"Unresolved dependencies, repeated failures or new risk",reduce:"After resolving uncertainty; respect owner settings"},
     visual:ui?{approvedReference:task.reference??null,review:["source","compile","render","physical device"],status:"unverified"}:null,
     verification:["All mandatory CI and affected tests",...(paths.some(p=>p.startsWith("forge/"))?["node forge/forge.cjs validate","node --test forge/*.test.cjs"]:[]),
+      ...(paths.some(p=>described.test(p))?[productKnowledge]:[]),
       ...(ui?["Global UI Compliance Audit","Manual UI evidence and founder review"]:[])],
     metrics,plannedBytes,overBudget:task.budgetBytes!=null&&plannedBytes>task.budgetBytes,
     note:"Recommendations only; required checks remain mandatory. Inspect unknown scope before deep audit. Lexical candidates cannot prove dispatch, coverage or runtime."};

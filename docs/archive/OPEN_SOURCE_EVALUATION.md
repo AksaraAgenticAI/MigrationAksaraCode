@@ -1,6 +1,6 @@
 # Aksara Video Editor: Open-Source Evaluation
 
-> **Historical record.** Forge still reads this file, so it stays here, but it is not updated. The decision was replaced: the Video Editor is now built from Concat, see the [upstream registry](../integrations/UPSTREAM_REGISTRY.md). The source code and [Features](../FEATURES.md) decide what is true.
+> **Historical record.** It is not updated. The decision was replaced: the Video Editor is now built from Concat, see the [upstream registry](../integrations/UPSTREAM_REGISTRY.md). The source code and [Features](../FEATURES.md) decide what is true.
 
 Research snapshot: 2026-12-07
 

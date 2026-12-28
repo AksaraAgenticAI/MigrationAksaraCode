@@ -1,6 +1,6 @@
 # P2 Local Intelligence Integration Contract
 
-> **Historical record.** Forge and its tests still read this file, so it stays here, but it is not updated. The plan was carried out: `engine:local-inference` (llama.cpp), `engine:speech-local` (Sherpa ONNX) and `engine:knowledge-graph` are part of the application, and Hermes is gone. The dependency and licence gate is still good practice. The source code and [Features](FEATURES.md) decide what is true.
+> **Historical record.** It is not updated. The plan was carried out: `engine:local-inference` (llama.cpp), `engine:speech-local` (Sherpa ONNX) and `engine:knowledge-graph` are part of the application, and Hermes is gone. The dependency and licence gate is still good practice. The source code and [Features](../FEATURES.md) decide what is true.
 
 **Status:** Initial engineering contract; no runtime dependency has been added.
 **Baseline:** `main` after the P0 Foundation and P1 Core Intelligence merges.

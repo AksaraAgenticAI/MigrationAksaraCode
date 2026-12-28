@@ -7,11 +7,13 @@ description: AI, memory and agent evaluation for Aksara engineering. Load when t
 Domains: intelligence, memory, agent-intelligence, agent-workflow.
 
 ## Procedure
-Trace context assembly, retrieval, session boundaries, provider capability/routing, retries, streaming, tools and memory writes/deletes. Use deterministic fixtures for contracts and separate holdout datasets for model evaluations. Measure task success, recall@k, groundedness, latency, token cost, fallback and privacy; no paid/live provider calls without budget. Distinguish agent roles from actual independent execution.
+Trace context assembly, retrieval, session boundaries, provider capability/routing, retries, streaming, tools and memory writes/deletes. Use deterministic fixtures for contracts and separate holdout datasets for model evaluations. Measure task success, recall@k, groundedness, latency, token cost, fallback and privacy; no paid/live provider calls without budget. Distinguish agent roles from actual independent execution. When a mode, provider, model, screen or setting changes, correct what the Shared Brain and `docs/FEATURES.md` say about it in the same pull request.
 
 ## Existing references
-- [docs/P2-LOCAL-INTELLIGENCE-INTEGRATION.md](../../../docs/P2-LOCAL-INTELLIGENCE-INTEGRATION.md)
-- [docs/android-rebuild/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md](../../../docs/android-rebuild/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md)
+- [contracts/aksara-brain.json](../../../contracts/aksara-brain.json)
+- [docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md](../../../docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md)
+- [docs/SESSION_STORAGE_AND_EPISODIC_RECALL.md](../../../docs/SESSION_STORAGE_AND_EPISODIC_RECALL.md)
+- [tests/aksara-knowledge-sync.test.cjs](../../../tests/aksara-knowledge-sync.test.cjs)
 - [tests/main-chat-intelligence.test.cjs](../../../tests/main-chat-intelligence.test.cjs)
 
 ## Required output

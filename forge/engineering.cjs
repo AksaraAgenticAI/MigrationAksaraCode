@@ -9,7 +9,7 @@ const config={samples:3,maxMs:60000,kind:"offline fixtures",model:null,effort:nu
 const routes=[
   ["docs","docs/AMBIENT_INTELLIGENCE.md",{intent:"docs"},["research-product"]],
   ["forge","forge/analysis.cjs",{},["validation","research-product"]],
-  ["privacy","docs/P0-FOUNDATION-AUDIT.md",{risk:"privacy"},["research-product","root-audit"]],
+  ["privacy","docs/PERMISSIONS.md",{risk:"privacy"},["research-product","root-audit"]],
   ["explicit","tests/main-chat-intelligence.test.cjs",{audit:true},["validation","root-audit"]],
   ["unknown","unmapped.file",{},["validation","root-audit"]],
   ["visual","android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt",{},["validation","ui-device","runtime-security","intelligence"]],

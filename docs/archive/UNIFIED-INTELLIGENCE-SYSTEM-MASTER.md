@@ -1,6 +1,6 @@
 # Aksara Unified Intelligence & System Architecture — Master Audit
 
-> **Historical record.** Forge and its tests still read this file, so it stays here, but it is not updated. Camera Vision, the ChatGPT Codex account route and some owners in the table no longer exist. The source code and [Features](../FEATURES.md) decide what is true.
+> **Historical record.** It is not updated. Camera Vision, the ChatGPT Codex account route and some owners in the table no longer exist. The source code and [Features](../FEATURES.md) decide what is true.
 
 Status: consolidated audit and regression-protection implementation; draft PR remains subject to founder review.
 

@@ -33,7 +33,7 @@ function fixtures(read){
   const chat="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
   // One turn: its orchestration, what makes it eligible for native tools, and what a typed proposal may do.
   const vm=["ChatViewModel.kt","ChatTurn.kt","ChatTypedActions.kt"].map(file=>read(chat+file)).join("\n"),screen=read(chat+"AksaraScreen.kt");
-  const rows=read("docs/android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md").split("\n")
+  const rows=read("docs/archive/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md").split("\n")
     .filter(x=>/^\|\s*\d+\s*\|/.test(x)).map(x=>x.split("|").slice(1,-1).map(v=>v.trim()));
   // Connector requests: the provider's typed proposal selects only a registered connector, privacy admission uses the
   // owner's words, and the dispatcher passes that exact connector (no wording/keyword route exists any more).

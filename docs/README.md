@@ -39,7 +39,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Audits and repairs
 
-- [P0 Foundation Audit](P0-FOUNDATION-AUDIT.md)
+- [P0 Foundation Audit](archive/P0-FOUNDATION-AUDIT.md)
 - [P2.2 Native Runtime Upstream Audit](archive/P2-NATIVE-RUNTIME-UPSTREAM-AUDIT.md)
 - [Post-Forge Master Repair — evidence ledger](archive/POST-FORGE-MASTER-REPAIR.md)
 - [Aksara Renaissance: global technical debt audit](android-rebuild/AKSARA-RENAISSANCE-TECHNICAL-DEBT-AUDIT.md)
@@ -69,8 +69,8 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Cortex and agents
 
-- [Cortex runtime continuity QA](android-rebuild/cortex-runtime-continuity.md)
-- [Cortex Unified Engine — capability comparison (PR #257)](CORTEX_UNIFIED_ENGINE.md)
+- [Cortex runtime continuity QA](archive/cortex-runtime-continuity.md)
+- [Cortex Unified Engine — capability comparison (PR #257)](archive/CORTEX_UNIFIED_ENGINE.md)
 - [Aksara Dedicated Gateway — migration preflight](archive/DEDICATED-GATEWAY-MIGRATION.md)
 - [Aksara Agentic Runtime / Universal Gateway](archive/AKSARA-AGENTIC-RUNTIME.md)
 - [Aksara Autonomous Core V5 — Android](archive/AKSARA-AUTONOMOUS-CORE-V5.md)
@@ -98,7 +98,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Local models and speech
 
-- [P2 Local Intelligence Integration Contract](P2-LOCAL-INTELLIGENCE-INTEGRATION.md)
+- [P2 Local Intelligence Integration Contract](archive/P2-LOCAL-INTELLIGENCE-INTEGRATION.md)
 - [P2 Native Runtime and Knowledge Graph Implementation](archive/P2-NATIVE-AND-KNOWLEDGE-GRAPH-IMPLEMENTATION.md)
 - [Android microphone continuity follow-up](archive/ANDROID-MICROPHONE-CONTINUITY.md)
 - [Aksara Core engineering report](archive/CORE-DREAMING-SPEECH-REPORT.md)
@@ -111,8 +111,8 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Intelligence and memory
 
-- [Aksara Unified Intelligence & System Architecture — Master Audit](android-rebuild/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md)
-- [P1 Unified Intelligence — Implementation Contract](android-rebuild/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md)
+- [Aksara Unified Intelligence & System Architecture — Master Audit](archive/UNIFIED-INTELLIGENCE-SYSTEM-MASTER.md)
+- [P1 Unified Intelligence — Implementation Contract](archive/P1-UNIFIED-INTELLIGENCE-IMPLEMENTATION.md)
 - [Aksara Continuous Learning V3 (Android)](archive/AKSARA-CONTINUOUS-LEARNING-V3.md)
 - [Provider capability freedom — PR 245 continuation](archive/PROVIDER-CAPABILITY-FREEDOM-245.md)
 - [Adaptive AI stability refinement — implementation disposition](archive/ADAPTIVE-STABILITY-ACCEPTANCE.md)
@@ -136,7 +136,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Interface, camera and media
 
-- [Aksara Video Editor: Open-Source Evaluation](video-editor/OPEN_SOURCE_EVALUATION.md)
+- [Aksara Video Editor: Open-Source Evaluation](archive/OPEN_SOURCE_EVALUATION.md)
 - [Multimedia Performance Revolution — implementation checkpoint](archive/MULTIMEDIA-PERFORMANCE-REVOLUTION.md)
 - [Liquid Glass V3 · Optical material replacement](archive/LIQUID_GLASS_V3_VALIDATION.md)
 - [Project Fluidity V2 · validation](archive/PROJECT_FLUIDITY_V2_VALIDATION.md)

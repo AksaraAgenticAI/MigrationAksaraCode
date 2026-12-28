@@ -1,6 +1,6 @@
 # Cortex Unified Engine — capability comparison (PR #257)
 
-> **Historical record.** A test still reads this file, so it stays here, but it is not updated. The Tasks and Terminal views below became one Terminal. The source code and [Features](FEATURES.md) decide what is true.
+> **Historical record.** It is not updated. The Tasks and Terminal views below became one Terminal. The source code and [Features](../FEATURES.md) decide what is true.
 
 One Cortex: one Code environment with two views (**Tasks** for natural-language
 engineering, **Terminal** for the Ubuntu ARM64 shell). OpenCode remains
