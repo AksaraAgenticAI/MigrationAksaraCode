@@ -64,3 +64,14 @@ test("fragmented SSE still rejects an unfinished frame over its existing buffer 
  const bytes=new TextEncoder().encode("data: "+ "x".repeat(1000000));
  await assert.rejects(readSSE(stream(bytes,16384),()=>assert.fail("not a complete frame")),/too long|melebihi had/);
 });
+test("every SSE separator can be cut at any byte, including the last CRLF newline",async()=>{
+ for(const separator of ["\n\n","\r\n\n","\n\r\n","\r\n\r\n"]){
+  const bytes=new TextEncoder().encode('data: {"a":1}'+separator+"data: [DONE]"+separator);
+  for(let cut=1;cut<bytes.length;cut++){
+   const rows=[],parts=[bytes.subarray(0,cut),bytes.subarray(cut)];
+   const body=new ReadableStream({pull(c){parts.length?c.enqueue(parts.shift()):c.close();}});
+   assert.equal(await readSSE(body,row=>rows.push(row)),true,JSON.stringify(separator)+" at "+cut);
+   assert.deepEqual(rows,[{a:1}]);
+  }
+ }
+});
