@@ -41,6 +41,10 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.look.LiquidGlassMaterial
 import my.aksara.nativeapp.core.design.FluidityLens
+import my.aksara.nativeapp.core.design.AksaraGlassSurface
+import my.aksara.nativeapp.core.design.AksaraThemeState
+import my.aksara.nativeapp.core.design.LiquidGlassRole
+import my.aksara.nativeapp.core.design.LocalBackdrop
 import my.aksara.nativeapp.core.design.aksaraBackdropBlur
 import my.aksara.nativeapp.core.design.liquidGlassSource
 import org.json.JSONArray
@@ -62,10 +66,11 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS }
+    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
+    private var productionRole by mutableStateOf(LiquidGlassRole.Floating)
 
     @RequiresApi(33)
     @Composable private fun Fixture() {
@@ -103,6 +108,12 @@ class LiquidGlassOpticalGateTest {
                         renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
                     }
                 }.liquidGlassSource(haze))
+                Path.PRODUCTION -> CompositionLocalProvider(LocalBackdrop provides haze) {
+                    AksaraGlassSurface(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp),
+                        radius=22.dp,role=productionRole,physics=false,bubbleTint=Color.Transparent) {
+                        Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
+                    }
+                }
                 Path.CANVAS -> Canvas(Modifier.matchParentSize()) {
                     val geometry=LiquidGlassMaterial.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
                     paint.shader=requireNotNull(canvasLens.paintShader(input,geometry,motion()))
@@ -113,7 +124,7 @@ class LiquidGlassOpticalGateTest {
                 }
             }
             // Deliberately not in the shader layer. A change here would be foreground distortion.
-            Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
+            if(path!=Path.PRODUCTION) Box(Modifier.align(Alignment.Center).size(16.dp).background(Color(0xff19db72)))
         }
     }
 
@@ -188,6 +199,44 @@ class LiquidGlassOpticalGateTest {
         val x=mid+(20*density).roundToInt()
         assertTrue("Fixture must change its interior source",distance(raw.getPixel(x,y),replacement.getPixel(x,y))>100)
         assertTrue("Lens retained an old frame",distance(replacement.getPixel(x,y),changed.getPixel(x,y))<=9)
+    }
+
+    @Test fun productionSharedSurfaceRefractsWithoutChangingForegroundOrOuterBounds() {
+        if(Build.VERSION.SDK_INT<33) return
+        val previousTheme=AksaraThemeState.theme
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("default") }
+            compose.setContent { Fixture() }
+            val raw=capture(Path.RAW)
+            val density=compose.activity.resources.displayMetrics.density
+            val y=raw.height/2
+            for(role in listOf(LiquidGlassRole.Floating,LiquidGlassRole.Modal,LiquidGlassRole.Bubble)) {
+                compose.runOnIdle { productionRole=role }
+                val rendered=capture(Path.PRODUCTION)
+                keep(rendered,"production-"+role.name.lowercase())
+                assertTrue("$role: changed foreground",distance(raw.getPixel(raw.width/2,y),rendered.getPixel(raw.width/2,y))<=3)
+                // Overscan must stay within the existing surface outline.
+                for(x in 0..(5*density).roundToInt()) {
+                    assertTrue("$role: overscan leaked at $x",distance(raw.getPixel(x,y),rendered.getPixel(x,y))<=9)
+                }
+                val darkened=((9*density).roundToInt()..(27*density).roundToInt()).count { x ->
+                    android.graphics.Color.red(raw.getPixel(x,y))>180 && android.graphics.Color.red(rendered.getPixel(x,y))<90
+                }
+                assertTrue("$role: production optical edge missing ($darkened)",darkened>=2)
+                for(x in raw.width/2+(14*density).roundToInt()..raw.width/2+(25*density).roundToInt()) {
+                    assertTrue("$role: clear interior changed at $x",distance(raw.getPixel(x,y),rendered.getPixel(x,y))<=9)
+                }
+            }
+            compose.runOnIdle { variant=1 }
+            val newSource=capture(Path.RAW)
+            val newGlass=capture(Path.PRODUCTION)
+            keep(newGlass,"production-replaced-source")
+            val x=raw.width/2+(20*density).roundToInt()
+            assertTrue("Production fixture source must change",distance(raw.getPixel(x,y),newSource.getPixel(x,y))>100)
+            assertTrue("Production backdrop stale",distance(newSource.getPixel(x,y),newGlass.getPixel(x,y))<=9)
+        } finally {
+            compose.runOnUiThread { AksaraThemeState.set(previousTheme) }
+        }
     }
 
     private fun repeatedFrames(which:Path): List<Long> {

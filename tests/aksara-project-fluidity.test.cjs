@@ -9,11 +9,18 @@ const cortex="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
-  assert.match(f,/createRuntimeShaderEffect/);
-  assert.match(f,/backdrop.eval\(samplePoint\)/);
-  assert.match(d,/val useShader = optical && AksaraThemeState\.isDefault && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
-  assert.match(d,/val opticalShape=shape[\s\S]*?this\.shape=opticalShape;clip=true/);
-  assert.doesNotMatch(f,/color\.rgb \*= half\(1\.0\)-shade/);
+  const k=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),a=read(main+"core/design/LiquidGlassBackdrop.kt");
+  assert.match(k,/createRuntimeShaderEffect/);
+  assert.match(k,/backdrop.eval\(bounded\(p \+ d\)\)/);
+  assert.match(d,/val wantsShader = samplesBackdrop && !windowGlass && AksaraThemeState\.isDefault && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
+  assert.match(d,/Box\(modifier\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
+  assert.match(d,/if\(lens != null\)[\s\S]*?liquidGlassBackdrop\(haze,lens,radiusPx\)[\s\S]*?else \{[\s\S]*?hazeBlur/);
+  assert.match(a,/child\.place\(-pad, -pad\)/);
+  assert.match(a,/Geometry\(w,h,radiusPx,density,[\s\S]*?size\.width,size\.height,pad,pad\)/);
+  assert.match(a,/HazeSampling\.FullResolution/);
+  assert.match(a,/drawInput\(\)/);
+  assert.doesNotMatch(a,/hazeBlur/);
+  assert.doesNotMatch(k,/color\.rgb \*= half\(1\.0\)-shade/);
   assert.match(d,/ime -> 2.dp/);
   assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
   assert.match(d,/val wallpaperOpticalBlur = 3\.dp/);
@@ -149,7 +156,9 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.match(f,/LocalFluidityIme = compositionLocalOf/);
   assert.match(d,/val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current/);
   assert.match(d,/material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur/);
-  assert.match(d,/val samplingClip=if\(material==LiquidGlassRole.Bubble\)Modifier else Modifier.clip\(shape\)/);
+  assert.match(d,/val samplesBackdrop = optical \|\| material == LiquidGlassRole.Bubble/);
+  assert.match(d,/val interactive = optical && physics/);
+  assert.match(d,/LocalOpticalBackdrop provides \(if\(samplesBackdrop\) haze/);
   // No elevation shadow under translucent glass (post-build #754 edge audit).
   assert.match(d,/Box\(modifier\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
   assert.doesNotMatch(d,/Modifier\.shadow\(/);
