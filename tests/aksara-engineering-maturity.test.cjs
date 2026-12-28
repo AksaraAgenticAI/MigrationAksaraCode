@@ -83,14 +83,20 @@ test("Today opens its calendar, prayer and market details and keeps wallpaper an
 });
 test("Header lens is scoped and Code content sits on the shared wallpaper like Main Chat",()=>{
   const s=read(main+"feature/chat/AksaraScreen.kt"), c=cortexWorkspace();
-  const d=read(main+"core/design/AksaraDesign.kt"), f=read(main+"core/design/AksaraFluidity.kt");
+  const d=read(main+"core/design/AksaraDesign.kt"), f=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
   assert.doesNotMatch(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/refractionScale=\.35f/);
   assert.match(s,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   assert.doesNotMatch(c,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
   assert.match(c,/Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\) \{\s+Column\(Modifier\.fillMaxSize\(\)\.padding\(horizontal=13\.dp,vertical=4\.dp\)\)/);
   assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
-  assert.match(f,/band\*1\.25\*bevel\*strength/);
+  // The new Snell-inspired kernel still scales edge displacement by physical
+  // bevel width and requested refraction strength; default header stays full strength.
+  assert.match(f,/float sinI = 0\.92 \* bevel;/);
+  assert.match(f,/float bend = \(sinI\*cosT - cosI\*sinT\) \* band \* 1\.85 \* strength;/);
+  assert.match(f,/float2 d = -normal \* bend;/);
+  assert.match(f,/backdrop\.eval\(bounded\(p \+ d\)\)/);
+  assert.match(d,/strength=refractionScale,dispersion=interactive/);
 });
 test("Cortex header carries no engine selector; tasks and environment live inside the Terminal; press feedback stays shared",()=>{
   const s=cortexWorkspace(), m=read(main+"core/design/AksaraMotion.kt");
