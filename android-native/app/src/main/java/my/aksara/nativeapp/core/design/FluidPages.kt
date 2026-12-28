@@ -112,7 +112,8 @@ internal class FluidPages(private val scope: CoroutineScope) {
                         else shown.animateTo(0f, FluidMotion.leave, if (carried != 0f) carried else shown.velocity)
                     } else shown.snapTo(destination)
                 } else if (shown.isRunning) return@launch // Its existing exit owns removal when it finishes.
-                if (!page.live) pages.remove(page)
+                // Only an exit may remove its page: live can change in the final frame of an opening spring.
+                if (destination == 0f && !page.live) pages.remove(page)
             }
         }
     }

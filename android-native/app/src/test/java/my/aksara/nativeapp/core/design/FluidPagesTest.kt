@@ -1,8 +1,14 @@
 package my.aksara.nativeapp.core.design
 
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import my.aksara.nativeapp.feature.chat.flowsAway
 import my.aksara.nativeapp.feature.chat.overlayFamily
 import org.junit.Assert.*
@@ -44,6 +50,38 @@ class FluidPagesTest {
         assertTrue(FluidMotion.needsMove(.4f, 1f, true, 0f, true))
         assertTrue(FluidMotion.needsMove(.8f, .8f, false, 1f, true))
         assertTrue(FluidMotion.needsMove(.4f, 1f, true, 1f, false))
+    }
+
+    @Test fun aPageClosedInTheLastFrameOfItsWayInStillLeaves() = runBlocking {
+        val clock = BroadcastFrameClock()
+        withTimeout(5_000L) {
+            withContext(clock) {
+                val job = SupervisorJob()
+                try {
+                    val pages = FluidPages(CoroutineScope(coroutineContext + job))
+                    pages.present("settings", "settings", true, false, null); pages.move(true)
+                    repeat(4) { yield() }
+                    val page = pages.live!!
+                    var time = 0L
+                    while (time < 2_000_000_000L) {
+                        time += 8_333_333L; clock.sendFrame(time)
+                        if (!page.shown.isRunning || page.shown.value == 1f && time > 300_000_000L) break
+                        repeat(4) { yield() }
+                    }
+                    assertEquals("opening spring reached its last frame", 1f, page.shown.value, 0f)
+                    // Composition closes it before the finished opening coroutine can continue.
+                    pages.present(null, null, true, true, null)
+                    yield()
+                    assertTrue("only the exit may remove a page", page in pages.pages)
+                    pages.move(true)
+                    repeat(240) {
+                        time += 8_333_333L; clock.sendFrame(time)
+                        repeat(4) { yield() }
+                    }
+                    assertFalse("completed exit removes its page", page in pages.pages)
+                } finally { job.cancel() }
+            }
+        }
     }
 
     @Test fun reducedMotionSettlesAndRemovesPagesWithoutAFrameClock() {
