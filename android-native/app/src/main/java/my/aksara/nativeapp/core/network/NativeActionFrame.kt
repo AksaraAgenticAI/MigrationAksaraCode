@@ -131,7 +131,7 @@ internal object NativeActionSchema {
         "media.generate"->"media.generate (with the owner's personal media provider; kind: "+mediaKinds.joinToString("|")+"; prompt: complete faithful generation prompt that carries forward the details of any earlier generated asset the user refers to, changing only what they asked; edit, animate and transcribe use the attached file; optional size (WxH), quality (low|medium|high|xhigh|max), aspect (W:H), seconds, resolution, voice only when the user stated them)"
         "task.run"->"task.run (autonomous multi-step task or file artifact; mode: "+taskModes.joinToString("|")+"; prompt: the user's complete objective)"
         "connector.use"->"connector.use (use one of the owner's registered MCP connectors; connector: its id; prompt: the operation the user wants on that service; reads and writes still need the owner's approval)"
-        "memory.manage"->"memory.manage (change the owner's saved memory only when they ask to remember, correct, update or forget something about themselves; op: add|replace|delete; target: the existing item in the owner's own words; value and topic: the owner's own words; kind: fact|preference; prompt empty)"
+        "memory.manage"->"memory.manage (change the owner's saved memory only when they ask to remember, correct, update or forget something about themselves; op: add|replace|delete; target: the topic of the saved entry it changes, as written in the saved memory, also when they do not name it (they moved: the entry about where they live); value: only the owner's own words from this message, the new fact alone; topic: a short name for what the value is, the same as an entry that is already there; add puts a further value next to an existing one, replace takes its place; for delete, target is quoted from their message; kind: fact|preference; prompt empty)"
         "today.crypto"->"today.crypto (live crypto price; prompt: comma list of "+cryptoSymbols.joinToString(",")+" or empty for all)"
         "today.github"->"today.github (latest Aksara development commits; prompt: empty, or gateway)"
         "linux.inventory"->"linux.inventory (installed Linux tools; prompt: empty, all, one package ("+linuxPackages.joinToString(",")+"), or agents:opencode|agents:all)"
@@ -184,9 +184,9 @@ internal object NativeActionSchema {
             "task.run"->{properties.put("mode",enum(taskModes,"Deliverable kind; auto when unsure"));required.put("mode")}
             "memory.manage"->{
                 properties.put("op",enum(listOf("add","replace","delete"),"Memory operation"));required.put("op")
-                properties.put("target",str("Existing saved item, quoted from the owner's message (replace, delete)"))
+                properties.put("target",str("Topic of the saved entry to change, as written in the saved memory (replace); for delete, quoted from the owner's message"))
                 properties.put("value",str("New value, quoted from the owner's message (add, replace)"))
-                properties.put("topic",str("Topic, quoted from the owner's message (add)"))
+                properties.put("topic",str("Short name for what the value is; the same as an existing entry where there is one (add)"))
                 properties.put("kind",enum(listOf("fact","preference"),"Kind of entry (add)"))
             }
             "connector.use"->{properties.put("connector",enum(connectors.map{it.first},

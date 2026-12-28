@@ -555,7 +555,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     }
 
     /** What one turn leaves for memory: the source text to learn from and a proposal the answer may already carry. */
-    private class TurnMemory { var source:String?=null;var proposal:String?=null }
+    private class TurnMemory { var source:String?=null;var proposal:String?=null
+        /** An explicit "ingat: ..." that was left to the model. */
+        var asked:String?=null }
 
     /**
      * Answers one saved prompt. The order matters: what the device can answer or must keep comes first, then the
@@ -588,6 +590,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             providerProposal=if(!turn.localOnly&&explicitMemorySave&&AdaptiveContextSharing.allowed(app))
                 { prompt -> interpretMemoryCommand(memoryQuestion,prompt) } else null)
         memory.source=capture.synthesis
+        if(turn.nativeEligible&&semanticMemory&&explicitSave)memory.asked=memoryQuestion
         if(capture.synthesis!=null&&turn.isCurrent)mutable.update{it.copy(dreamingExecutionStatus="queued")}
         if(explicitMemorySave){
             val management=AksaraMemoryProfile.isManagementRequest(memoryQuestion)
@@ -942,6 +945,19 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 }
                 if(accepted&&priorNotes!=savedContext.memoryNotes)derivedContext.ownerMemoryChanged(priorNotes,savedContext.memoryNotes)
             }catch(_:CancellationException){/* canonical archive cleanup still runs */}
+        }
+        // The model only talked about it, or could not be reached. What the owner asked to keep is kept all the same.
+        val asked=memory.asked
+        if(asked!=null&&!turn.memoryDecided&&activeRequestId==requestId&&currentCoroutineContext().isActive&&
+            contextReadable&&savedContext.memoryEnabled&&state.value.messages.any{it.id==user.id}){
+            val old=savedContext
+            val learned=AksaraMemoryProfile.askedToKeep(old.memoryNotes,asked)
+            if(learned!=null)try{
+                commitOwnerMemory(old,AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old,learned,user.at,user.id,
+                    AksaraMemoryProfile.revisionKind(asked)),"owner"))
+                derivedContext.ownerMemoryChanged(old.memoryNotes,savedContext.memoryNotes)
+            }catch(_:CancellationException){/* canonical archive cleanup still runs */}
+            catch(_:Exception){mutable.update{it.copy(error="Personal memory could not be saved.")}}
         }
         if (activeRequestId == requestId) {
             mutable.update { value ->

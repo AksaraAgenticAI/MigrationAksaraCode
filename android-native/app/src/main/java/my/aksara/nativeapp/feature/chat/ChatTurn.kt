@@ -30,6 +30,8 @@ internal class ChatTurn(
     val isCurrent: Boolean get() = current()
     /** Eligible for native tools and typed actions: not isolated and no file involved. */
     val nativeEligible = !publicOnly && attachment == null
+    /** The model proposed a memory change and the owner has been told what came of it. */
+    var memoryDecided = false
     /** The question as it may leave the device on an isolated turn. */
     val sentQuestion = if (publicOnly) publicQuestion else question
 }

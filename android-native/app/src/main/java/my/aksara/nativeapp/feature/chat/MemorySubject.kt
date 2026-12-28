@@ -22,8 +22,11 @@ internal object MemorySubject {
     private val dwells=set("tinggal duduk duk menetap pindah lokasi")
     /** What a clause says about someone who was named just before it. */
     private val attributes=set("umur umurnya berumur berusia aged age tinggal duduk duk menetap pindah lives live living moved kerja bekerja works suka gemar minat likes loves lokasi")
-    private val openings=set("si tu ni ini itu the a an oh eh btw by way ya yes ok okay so jadi lepas pastu then also juga pun dah sudah sekarang now semalam tadi hari dulu baru memang nama namanya name named called bernama "+
+    private val openings=set("si tu ni ini itu the a an oh eh btw by way ya yes ok okay so skrg jadi lepas pastu then also juga pun dah sudah sekarang now semalam tadi hari dulu baru memang nama namanya name named called bernama "+
         "ialah adalah is are was semua orang kat di ingat remember bahawa that tolong please rupanya sebenarnya actually panggil call dua both diorang mereka they yang lagi masih still selalu dengan with untuk for bila when sebab because")
+    private val naming=set("nama namanya name named called bernama")
+    /** A word that opens a sentence and names nothing itself: "eh", "sekarang", "lepas". */
+    fun isOpening(word:String)=word.lowercase(Locale.ROOT).let{it in openings&&it !in naming}
     private data class Word(val text:String,val clause:Int,val capital:Boolean){val low=text.lowercase(Locale.ROOT)}
 
     private class Reading(q:String,name:String) {

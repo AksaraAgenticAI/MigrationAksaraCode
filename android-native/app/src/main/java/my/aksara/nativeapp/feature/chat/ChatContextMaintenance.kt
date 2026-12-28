@@ -307,10 +307,10 @@ internal class ChatContextMaintenance(
     }
 }
 
-/** Topics a background reading of a message may not touch: deleted ones, ones changed after the message, and ones the
+/** Topics a background reading of a message may not touch: deleted ones unless the owner asks for them again later, ones changed after the message, and ones the
  * owner typed into memory. Only an explicit request ([asked]) or a stated correction in the message changes the last. */
 internal fun protectedTopics(ledger:LearningLedger,text:String,at:Long,sourceId:String,asked:Boolean=false):Set<String> {
     val corrects=asked||AksaraMemoryProfile.revisionKind(text)!="unspecified"
-    return ledger.factStamps.filter{it.forgotten||it.at>at||it.at==at&&it.sourceMessageId!=sourceId||!corrects&&it.sourceMessageId.isBlank()}
+    return ledger.factStamps.filter{it.forgotten&&!(asked&&it.at<at)||it.at>at||it.at==at&&it.sourceMessageId!=sourceId||!corrects&&it.sourceMessageId.isBlank()}
         .mapTo(mutableSetOf()){NativeMemoryIntegrity.topicKey(it.topic)}
 }

@@ -103,13 +103,22 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
     }
 
     private suspend fun changeMemory(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
+        turn.memoryDecided = true
         if (offer.personalRoute == null && !AdaptiveContextSharing.allowed(app)) return refused("Context sharing is off. No change was saved.", "Perkongsian konteks dimatikan. Tiada perubahan disimpan.")
         if (!host.memoryAvailable) return refused("Memory is off. No change was saved.", "Memori dimatikan. Tiada perubahan disimpan.")
         val operation = action.args.optString("op")
         val old = savedContext
+        // The model may point at nothing that exists. What the owner clearly asked to keep is then kept in their own words.
         val learned = AksaraMemoryProfile.applyTypedProposal(old.memoryNotes, offer.memoryQuestion, action.args)
+            ?: AksaraMemoryProfile.askedToKeep(old.memoryNotes, offer.memoryQuestion).takeIf { operation != "delete" }
             ?: return refused("The memory change does not match your own words exactly. No change was saved.", "Perubahan memori tidak dapat dipadankan dengan tepat kepada kata-kata anda. Tiada perubahan disimpan.")
-        if (learned == old.memoryNotes) return refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
+        if (learned == old.memoryNotes) {
+            // Read from this very message before the model answered: it is saved, and saying otherwise would be wrong.
+            val already = old.learning.factStamps.filter { !it.forgotten && it.sourceMessageId == turn.user.id }.map { NativeMemoryIntegrity.topicKey(it.topic) }
+            val saved = old.memoryNotes.lines().filter { line -> NativeMemoryIntegrity.revisionTopic(line)?.let { NativeMemoryIntegrity.topicKey(it) in already } == true }
+            if (saved.isNotEmpty()) return changed("add", saved.joinToString("; ") { it.substringAfter("] ").replace(" => ", ": ") })
+            return refused("Memory already says this. No change was saved.", "Memori sudah sepadan. Tiada perubahan disimpan.")
+        }
         val updated = AksaraContinuousLearning.sync(AksaraContinuousLearning.stampFactChanges(old, learned, turn.user.at, turn.user.id,
             if (operation == "replace") "correction" else AksaraMemoryProfile.revisionKind(offer.memoryQuestion)), "owner")
         // Never enqueue the same user turn for a second, deferred memory mutation.
@@ -121,11 +130,19 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         catch (_: Exception) { return refused("Memory could not be saved. No change is confirmed.", "Gagal menyimpan memori pengguna. Tiada perubahan disahkan.") }
         val before = old.memoryNotes.lines().filter { it.isNotBlank() }
         val after = next.memoryNotes.lines().filter { it.isNotBlank() }
-        val added = after.filter { it !in before }.joinToString("; ") { it.substringAfter(" => ", it) }
+        // The entry may have been the model's choice, so its name and what it said before are shown.
+        val added = after.filter { it !in before }.joinToString("; ") { line ->
+            val earlier = NativeMemoryIntegrity.revisionTopic(line)?.let { topic -> before.lastOrNull { it.substringBefore("] ") == line.substringBefore("] ") && NativeMemoryIntegrity.revisionTopic(it) == topic } }
+            line.substringAfter("] ").replace(" => ", ": ") + earlier?.let { " (" + label("before", "sebelum ini") + ": " + it.substringAfter(" => ") + ")" }.orEmpty()
+        }
+        return if (operation == "delete") changed(operation, before.count { it !in after }.toString()) else changed(operation, added)
+    }
+
+    private fun changed(operation: String, what: String): ChatEvent.Done {
         val text = when (operation) {
-            "delete" -> before.count { it !in after }.let { label("Memory deleted ($it entries).", "Memori dipadam ($it entri).") }
-            "replace" -> label("Memory updated: $added", "Memori dikemas kini: $added")
-            else -> label("Memory saved: $added", "Memori disimpan: $added")
+            "delete" -> label("Memory deleted ($what entries).", "Memori dipadam ($what entri).")
+            "replace" -> label("Memory updated: $what", "Memori dikemas kini: $what")
+            else -> label("Memory saved: $what", "Memori disimpan: $what")
         }
         return ChatEvent.Done(text, "aksara_local", emptyList(), model = "native-memory-v1", researchStatus = "native_observation", toolsUsed = listOf("memory.$operation"))
     }
