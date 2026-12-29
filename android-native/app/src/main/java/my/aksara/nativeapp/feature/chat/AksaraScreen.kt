@@ -1178,7 +1178,11 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     val message=if(settled.incomplete)growingReply(settled.id)?:settled else settled
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
-                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(if(animateMessage)Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage) else Modifier)) {
+                                    Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(when {
+                                        !animateMessage -> Modifier
+                                        message.model=="local-philosophy-quote" && !message.incomplete -> Modifier.reflectionReveal(message.id)
+                                        else -> Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage)
+                                    })) {
                                     if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) SpokenMessage(message.id,{followVoice&&!(state.busy&&autoFollow)},listEdge.top+24.dp,{followVoice=true}) { AksaraChatBubble(message,bubbleModifier=bubbleGravity,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,onContinueTask=if(!state.busy)onContinueTask else null,
                                         listening=ReplyListener.messageId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},

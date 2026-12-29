@@ -29,9 +29,11 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
         val parallax=AksaraThemeState.isDefault&&aksaraMotionAllowed()
         if(parallax)AksaraTilt.Provide(tilts)
         val depth=if(parallax)Modifier.graphicsLayer{
-            val shift=10.dp.toPx()
+            // Keep sufficient crop even in a narrow split window.
+            val shift=minOf(10.dp.toPx(),size.minDimension*.028f)
             scaleX=1.06f;scaleY=1.06f
-            translationX=AksaraTilt.x*shift;translationY=AksaraTilt.y*shift
+            translationX=AksaraTilt.x.coerceIn(-1f,1f)*shift
+            translationY=AksaraTilt.y.coerceIn(-1f,1f)*shift
         } else Modifier
         ChatWallpaperContent(Modifier.fillMaxSize().then(depth),moving)
         if(AksaraThemeState.isDefault) {

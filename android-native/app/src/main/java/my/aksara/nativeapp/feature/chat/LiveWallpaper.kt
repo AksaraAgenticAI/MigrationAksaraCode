@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -166,7 +168,13 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             }
         }
     }
-    Canvas(modifier) { with(painter) { paint(time.longValue, LiveTouch.at, AksaraTilt.x, AksaraTilt.y, LiveSinger.at) } }
+    val depth=moving && aksaraMotionAllowed()
+    Canvas(modifier) {
+        with(painter) {
+            paint(time.longValue, LiveTouch.at, if(depth) AksaraTilt.x else 0f,
+                if(depth) AksaraTilt.y else 0f, LiveSinger.at)
+        }
+    }
 }
 
 /** One live wallpaper with its pictures and programs. It paints any surface: a screen of Aksara, or the phone's own wallpaper. */
@@ -217,7 +225,11 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
             drawRect(brush, Offset(left, top), Size(right - left, bottom - top))
         }
         between()
-        with(scene) { details(images) }
+        // Move only foreground particles. Face, eyes and touch coordinates share one crop.
+        val travel=size.minDimension*.012f
+        translate(leanX.coerceIn(-1f,1f)*travel,leanY.coerceIn(-1f,1f)*travel) {
+            with(scene) { details(images) }
+        }
     }
 
     companion object {
