@@ -59,6 +59,7 @@ object LiquidGlassMaterial {
             shader.setFloatUniform("origin", geometry.left, geometry.top)
             shader.setFloatUniform("corner", geometry.radius)
             shader.setFloatUniform("band", geometry.bevel)
+            shader.setFloatUniform("travelBudget", 8f * geometry.density)
             shader.setFloatUniform("light", motion.lightX.coerceIn(-1f, 1f), motion.lightY.coerceIn(-1f, 1f))
             shader.setFloatUniform("touch", motion.touchX, motion.touchY, motion.press.coerceIn(0f, 1f))
             shader.setFloatUniform("strength", motion.strength.coerceIn(0f, 1f))
@@ -105,6 +106,7 @@ object LiquidGlassMaterial {
         uniform float2 origin;
         uniform float corner;
         uniform float band;
+        uniform float travelBudget;
         uniform float2 light;
         uniform float3 touch;
         uniform float strength;
@@ -131,19 +133,16 @@ object LiquidGlassMaterial {
             float sinT = sinI / 1.45;
             float cosT = sqrt(max(1.0 - sinT*sinT, 0.0001));
             float bend = (sinI*cosT - cosI*sinT) * band * 1.85 * strength;
-            // Fit the full refraction curve into the captured margin without
-            // flattening its peaks. The final clamp also covers touch motion.
-            float available = min(origin.x, origin.y);
-            if (available > 0.0) bend *= min(1.0, (available * 1.95) / (band * 1.85));
+            // Keep the bend continuous as a moving lens reaches the screen edge.
+            // bounded() still enforces the actual capture extent on every sample.
+            bend *= min(1.0, (travelBudget * 1.95) / (band * 1.85));
             float2 d = -normal * bend;
             float2 toTouch = xy - touch.xy;
             float reach = max(min(extent.x, extent.y) * 0.4, 1.0);
             float pressure = touch.z * exp(-dot(toTouch,toTouch)/(reach*reach));
             d -= toTouch * pressure * 0.07 * strength;
-            if (available > 0.0) {
-                float2 limit = float2(available * 0.97);
-                d = clamp(d, -limit, limit);
-            }
+            float2 limit = float2(travelBudget * 0.97);
+            d = clamp(d, -limit, limit);
             half4 scene = backdrop.eval(bounded(p + d));
             if (dispersion > 0.5 && bevel > 0.03) {
                 scene.r = backdrop.eval(bounded(p + d*1.025)).r;
