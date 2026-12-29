@@ -510,14 +510,29 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race
         // with publishing its reference. The worker belongs to this flow's scope.
-        val call = client.newCall(Dispatch.track(request(BackendRoutes.STREAM, payload)))
+        val requestId = java.util.UUID.randomUUID().toString()
+        val streamRequest = request(BackendRoutes.STREAM, payload).newBuilder()
+            .header("X-Aksara-Request-Id", requestId).build()
+        val call = client.newCall(Dispatch.track(streamRequest))
+        val transportStarted=System.nanoTime()
+        fun trace(event: String) {
+            emitChatTiming("requestId=$requestId $event elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
+        }
         val work = launchSafely(
-            onError = { close(BackendNetworkErrors.translate(it,origin)) },
+            onError = {
+                trace("transportError="+when(it) {
+                    is java.io.InterruptedIOException -> "timeout"
+                    is ApiFailure -> "http_"+it.status
+                    is AnswerInterrupted -> "interrupted"
+                    else -> "transport"
+                })
+                close(BackendNetworkErrors.translate(it,origin))
+            },
             block = {
-                val transportStarted=System.nanoTime()
                 var firstFrame=false
                 val response = try { call.execute() } catch(e: IOException) { throw if(Dispatch.neverSent(call)) NeverSentException(e) else e }
                 response.use { res ->
+                    trace("gatewayHeaders="+res.code+" correlated="+(res.header("X-Aksara-Request-Id")==requestId))
                     if (res.code in listOf(404, 405, 501)) {
                         // An explicit unsupported route can safely fall back before inference.
                         val result = postRaw(BackendRoutes.CHAT, payload)
@@ -551,11 +566,12 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         }
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.") }
-                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
+                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L);trace("firstDelta")}
                         if (event != null) send(event)
-                        if (event is ChatEvent.Done) { done = true; break }
+                        if (event is ChatEvent.Done) { trace("terminal="+event.partialReason.ifBlank { if(event.partial)"partial" else "complete" }); done = true; break }
                     }
                     if (!done) {
+                        trace("terminal=missing")
                         // Record where the stream ended so a physical test can separate a gateway/function
                         // limit (before first token) from a mid-answer cut.
                         emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)

@@ -214,6 +214,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining)),signal);
   let emitted=false,acceptedStream=false,responseEnded=false,acting=false,textless=false,textTimer;
+  let firstUpstreamText=false;
+  const trace=Credentials.event()?.onProviderTiming;
+  const providerTiming=(event,fields={})=>trace?.(event,{provider:provider.id,...fields});
   const holds=[]; // what this attempt reserved from the paid allowance
   try{
    const headers={"Content-Type":"application/json"};
@@ -325,7 +328,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      const models=pinnedMcp||holds.some(hold=>hold.admitted)?[body.model]:taskRoute?Ilmu.continuing(taskRoute):Ilmu.modelsFor(ownKind);
      // An inner step or a part of a project has to be quick and complete: the plan's model answers it without thinking first, as the fast model does.
      // Everything else it thinks about, also in Quick Thinking: it does so only from "medium" up, and it is unreliable when it does not.
-     return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
+     return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,deadline,stopped:()=>control.signal.aborted,
       send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
     }
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
@@ -378,6 +381,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // HTTP 200 establishes provider admission. Give accepted streaming
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
+   providerTiming("upstream_headers",{streaming:!!onDelta,attemptMs:Date.now()-attemptStarted,
+    model:provider.id===Ilmu.ID&&Object.hasOwn(Ilmu.MODELS,body.model)?body.model:null});
    if(onDelta){
     acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();
     // A model may think until the time is gone. While somebody else can still answer, it is left before that. Nothing was shown
@@ -409,6 +414,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      if(choice?.delta?.tool_calls?.length)acting=true;
      const delta=unified&&choice?unified.openAI(choice.delta??{}):visibleContent(choice?.delta?.content);
      if(typeof delta==="string"&&delta){
+      if(!firstUpstreamText){firstUpstreamText=true;providerTiming("upstream_first_text",{attemptMs:Date.now()-attemptStarted});}
       if(full.length+delta.length>replyLimit){
        if(format==="json")throw new Error("Structured reply exceeds session envelope.");
        full+=replyPrefix(delta,replyLimit-full.length);localOutputLimit=true;localLimitReason="session_limit";
@@ -423,6 +429,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter","ilmu"].includes(provider.id));
     },{signal:control.signal,afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
     responseEnded=true;
+    providerTiming("upstream_terminal",{finishReason:["stop","length","tool_calls","content_filter"].includes(finish)?finish:null,
+     marked,partialReason:localLimitReason,attemptMs:Date.now()-attemptStarted});
     // Several compatible servers close with the terminal marker alone, without a finish reason.
     if(!finish&&marked&&full.trim())finish="stop";
     if(unified){
@@ -546,6 +554,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(holds.length&&err.retryStated)holds.at(-1).rest=Math.min(300,err.retryAfterSeconds);
     else if(holds.length&&!emitted&&!textless&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
    }
+   providerTiming("upstream_failure",{status:Number(err.status)||null,accepted:acceptedStream,
+    outcome:signal?.aborted?"aborted":err.name==="AbortError"?"timeout":"error",attemptMs:Date.now()-attemptStarted});
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
    // broke or ran out of time is different, because the request may still be running there; it is not repeated.

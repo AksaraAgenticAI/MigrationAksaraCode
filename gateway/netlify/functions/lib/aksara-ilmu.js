@@ -182,17 +182,26 @@ const untilTomorrow=now=>86400-Math.floor((now+8*3600000)/1000)%86400;
 const weekday=now=>(new Date(now+8*3600000).getUTCDay()+6)%7,week=now=>day(now-weekday(now)*86400000);
 const untilNextWeek=now=>untilTomorrow(now)+(6-weekday(now))*86400;
 const untilNextMonth=now=>{const [year,index]=local(now).split("-").map(Number);return Math.ceil((Date.UTC(year,index,1)-8*3600000-now)/1000);};
-/** The record of a month. A new one starts empty, except for the running week and what is known about the plan, whose own
- * month begins on another day. An answer that is still running at that moment is booked in the week of the old record only. */
-async function read(store,key){
- const entry=await store.getWithMetadata(key,{type:"json",consistency:"strong"});
- if(entry?.data)return {entry,row:entry.data};
- const [year,index]=key.slice(6).split("-").map(Number),before="month/"+new Date(Date.UTC(year,index-2,1)).toISOString().slice(0,7);
- const {plan,closed,week,weekly}=(await store.getWithMetadata(before,{type:"json",consistency:"strong"}))?.data||{};
- return {entry:null,row:{spent:0,held:{},...(plan?{plan}:{}),...(closed?{closed}:{}),...(week?{week,weekly}:{})}};
-}
-/** What the running week has cost. A record from before there was a weekly limit knows only its last day. */
+/** A legacy record may know only its most recent day. */
 const thisWeek=(row,now)=>row.week===week(now)?row.weekly:row.week===undefined&&row.day===day(now)?row.today:0;
+async function read(store,key,now){
+ const entry=await store.getWithMetadata(key,{type:"json",consistency:"strong"});
+ const nearRollover=now!==undefined&&Number(day(now).slice(-2))<=7;
+ if(entry?.data&&!nearRollover)return {entry,row:entry.data};
+ const [year,index]=key.slice(6).split("-").map(Number),before="month/"+new Date(Date.UTC(year,index-2,1)).toISOString().slice(0,7);
+ const previous=(await store.getWithMetadata(before,{type:"json",consistency:"strong"}))?.data||{};
+ const {plan,closed}=previous;
+ const row=entry?.data||{spent:0,held:{},liveWeekCarry:true,...(plan?{plan}:{}),...(closed?{closed}:{})};
+ if(!nearRollover)return {entry,row};
+ // The old month's settlements can change after this month is first written.
+ // Re-read its contribution so a late completion replaces the held amount.
+ const priorHolds=Object.values(previous.held||{});
+ const active=priorHolds.filter(value=>value.until>now).length;
+ const weekHeld=priorHolds.reduce((sum,value)=>sum+(week(value.at??value.until-MAX_LEASE_MS)===week(now)?value.amount:0),0);
+ // Older rows already copied a snapshot. Add only settlements explicitly recorded late by this version.
+ const carried=row.liveWeekCarry?thisWeek(previous,now):(previous.lateWeekly?.[week(now)]||0);
+ return {entry,row,previousMonth:{active,weekly:carried+weekHeld}};
+}
 /** Counts a cost in the month, the week and the day on which it became known. */
 function spend(row,amount,now,ip){
  const today=day(now);
@@ -210,10 +219,10 @@ function network(now){
  }
  return createHmac("sha256",String(process.env.ILMU_API_KEY||"")).update(day(now)+" "+place).digest("base64url").slice(0,16);
 }
-async function change(key,action){
+async function change(key,action,now){
  const store=ledger.store();
  for(let attempt=0;attempt<8;attempt++){
-  const {entry,row}=await read(store,key),result=action(row);
+  const {entry,row,previousMonth}=await read(store,key,now),result=action(row,previousMonth);
   if((await store.setJSON(key,row,entry?{onlyIfMatch:entry.etag}:{onlyIfNew:true})).modified)return result;
  }
  throw refuse(503,"spending_ledger_busy",5);
@@ -248,30 +257,31 @@ function expire(row,now){
  for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
 }
 /** Refuses when [model] cannot be asked now, or when [amount] more would pass a limit. The limits are about money, so the plan has none. */
-function admit(row,model,amount,ip,now){
+function admit(row,model,amount,ip,now,previousMonth){
  if(row.rest>now)throw refuse(503,"resting_after_failure",Math.ceil((row.rest-now)/1000));
  expire(row,now);
  const held=Object.values(row.held),today=row.day===day(now),micro=myr=>Math.round(myr*MICRO),pool=poolOf(model);
- if(held.length>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
+ if(held.length+(previousMonth?.active||0)>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
  if(row.closed?.[pool]>now)throw refuse(402,pool==="plan"?"plan_unavailable":"paid_quota_exhausted",Math.ceil((row.closed[pool]-now)/1000));
  if(pool==="plan")return;
  const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
  if(row.spent+more>micro(limitMyr()))throw refuse(402,"monthly_limit",RECHECK_SECONDS);
- if(thisWeek(row,now)+more>micro(weeklyMyr()))throw refuse(402,"weekly_limit",Math.min(RECHECK_SECONDS,untilNextWeek(now)));
+ if(thisWeek(row,now)+(previousMonth?.weekly||0)+more>micro(weeklyMyr()))throw refuse(402,"weekly_limit",Math.min(RECHECK_SECONDS,untilNextWeek(now)));
  if((today?row.today:0)+more>micro(dailyMyr()))throw refuse(402,"daily_limit",Math.min(RECHECK_SECONDS,untilTomorrow(now)));
  const own=held.reduce((sum,value)=>sum+(value.ip===ip?value.amount:0),0)+amount;
  if((today?row.ips[ip]||0:0)+own>micro(perIpMyr()))throw refuse(402,IP_LIMIT,Math.min(RECHECK_SECONDS,untilTomorrow(now)));
 }
 /** Holds the reservation of one request. Without a working ledger nothing is spent. */
-async function reserve(body,now=Date.now()){
+async function reserve(body,now=Date.now(),deadline){
  const measured=measure(body),id=randomUUID(),amount=estimatedCost(body,measured),ip=network(now),key=month(now);
+ const until=Math.max(now+MAX_LEASE_MS,Number.isSafeInteger(deadline)?deadline+30000:0);
  const hold={id,key,ip,amount,sent:measured.files?0:measured.bytes,model:body.model,at:now,usage:null,charged:true};
  let late=false;
- const work=(async()=>change(key,row=>{
+ const work=(async()=>change(key,(row,previousMonth)=>{
   if(late)throw refuse(503,"spending_ledger_unavailable",60);
-  admit(row,body.model,amount,ip,now);
-  row.held[id]={amount,ip,until:now+MAX_LEASE_MS};
- }))();
+  admit(row,body.model,amount,ip,now,previousMonth);
+  row.held[id]={amount,ip,at:now,until};
+ },now))();
  try{await within(work);}
  catch(error){
   late=true;
@@ -285,17 +295,22 @@ async function reserve(body,now=Date.now()){
 const telling=refusals=>refusals.find(error=>error.reason!=="plan_unavailable")||refusals[0];
 /** Asks the models in order until one is not refused for an empty pool, and returns its answer. Such a refusal comes before any answer
  * and costs nothing, so nothing is repeated. [holds] receives every reservation; [send] posts [body] as it then stands. */
-async function ask(body,models,{effort,planEffort=effort,search=false,holds,stopped=()=>false,send}){
+async function ask(body,models,{effort,planEffort=effort,search=false,holds,deadline,stopped=()=>false,send}){
  const plain={...body},refusals=[];
  await written();
  for(const model of models){
   for(const name of Object.keys(body))delete body[name];
   shape(Object.assign(body,plain,{model}),model===PLAN?planEffort:effort,search);
   let hold;
-  try{hold=await reserve(body);}
+  try{hold=await reserve(body,Date.now(),deadline);}
   catch(error){if(!CLOSED.has(error.reason))throw error;refusals.push(error);continue;}
   holds.push(hold);
   if(stopped()){hold.charged=false;throw new DOMException("Dihentikan","AbortError");}
+  // A slow reservation can commit after the active month has changed.
+  if(hold.key!==month(Date.now())){
+   hold.charged=false;
+   throw refuse(503,"spending_ledger_busy",5);
+  }
   const response=await send(),pool=poolOf(model);
   const why=await closes(model,response);
   if(!why){
@@ -317,8 +332,8 @@ async function open(kind,now=Date.now()){
  const refusals=[];
  await written();
  try{
-  const {row}=await within((async()=>read(ledger.store(),month(now)))());
-  for(const model of modelsFor(kind))try{admit(row,model,TASK,network(now),now);return {model};}catch(error){refusals.push(error);}
+  const {row,previousMonth}=await within((async()=>read(ledger.store(),month(now),now))());
+  for(const model of modelsFor(kind))try{admit(row,model,TASK,network(now),now,previousMonth);return {model};}catch(error){refusals.push(error);}
   return {reason:telling(refusals).reason};
  }catch(error){return {reason:error.reason||"spending_ledger_unavailable"};}
 }
@@ -329,7 +344,7 @@ const resting=async(now=Date.now())=>(await open({},now)).reason||null;
 async function usage(now=Date.now()){
  await written();
  try{
-  const {row}=await within((async()=>read(ledger.store(),month(now)))());
+  const {row,previousMonth}=await within((async()=>read(ledger.store(),month(now),now))());
   expire(row,now);
   // Less than one small step can use counts as nothing.
   const share=(spent,myr)=>myr*MICRO-spent<=TASK?0:Math.max(1,Math.min(100,Math.floor(100-spent*100/(myr*MICRO)))),today=row.day===day(now);
@@ -337,7 +352,7 @@ async function usage(now=Date.now()){
   const paid=!(row.closed?.paid>now),plan=now-row.plan?.at<PLAN_MONTH_MS?row.plan:null,open=!(row.closed?.plan>now);
   return {paid,
    today:{left:Math.min(share((today?row.today:0)+holding(),dailyMyr()),share((today?row.ips[ip]||0:0)+holding(true),perIpMyr())),resetSeconds:untilTomorrow(now)},
-   week:{left:share(thisWeek(row,now)+holding(),weeklyMyr()),resetSeconds:untilNextWeek(now)},
+   week:{left:share(thisWeek(row,now)+(previousMonth?.weekly||0)+holding(),weeklyMyr()),resetSeconds:untilNextWeek(now)},
    month:{left:share(row.spent+holding(),limitMyr()),resetSeconds:untilNextMonth(now)},
    ...(plan?{plan:{left:open&&plan.left>0?Math.max(1,Math.min(100,Math.floor(plan.left*100/plan.of))):0}}:{})};
  }catch(_){return null;}
@@ -368,7 +383,13 @@ function record(row,hold,now){
   }
  }else if(hold.usage){delete row.rest;delete row.silent;delete row.silentAt;}
  if(!row.held[hold.id])return;
- delete row.held[hold.id];spend(row,amount,now,hold.ip);
+ delete row.held[hold.id];
+ const crossedMonth=hold.key!==month(now);
+ const bookedAt=crossedMonth?hold.at:now;
+ if(crossedMonth&&week(bookedAt)===week(now)){
+  row.lateWeekly={ [week(now)]:(row.lateWeekly?.[week(now)]||0)+amount };
+ }
+ spend(row,amount,bookedAt,hold.ip);
 }
 /** Checks the key against the model list, which runs no model and costs nothing. */
 async function probe({signal,fetchFn=fetch}={}){
