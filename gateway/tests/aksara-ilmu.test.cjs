@@ -93,6 +93,20 @@ test("every thinking depth reaches the reasoning model as its own effort",async(
  });
 });
 
+test("incremental classifier guard holds split bold labels and releases ordinary answers",()=>{
+ for(const label of ["user safety:","response safety:"]){
+  const wire="  **"+label.toUpperCase()+"** safe";
+  for(let cut=0;cut<=wire.length;cut++){
+   const guard=Router.classifierPrefixGuard();
+   assert.notEqual(guard(wire.slice(0,cut)),"allowed");
+   assert.equal(guard(wire.slice(cut)),"blocked");
+  }
+ }
+ for(const pieces of [["User"," safety is important."],[" **","Ordinary"," answer**"],["Hello"," response safety:"]]){
+  const guard=Router.classifierPrefixGuard();
+  assert.equal(pieces.map(guard).at(-1),"allowed");
+ }
+});
 test("streaming answers arrive in parts, end once, and record the reported cost",async()=>{
  await using({fetch:async(url,options)=>{
   const {model,stream}=JSON.parse(options.body);assert.equal(stream,true);
