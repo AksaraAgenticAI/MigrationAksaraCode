@@ -45,7 +45,15 @@ export default (request,...grants)=>inLanguage(request.headers,()=>stream(reques
 async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null){
  const ingressStarted=Date.now(),clientId=request.headers.get("X-Aksara-Request-Id");
  const requestId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(clientId||"")?clientId:randomUUID();
- const trace=(event,fields={})=>console.info("[aksara-stream]",{requestId,event,elapsedMs:Date.now()-ingressStarted,...fields});
+ const gateway=context?.gateway;
+ const runtime=gateway?"cloudflare":"netlify";
+ const versionId=typeof gateway?.versionId==="string"&&/^[0-9a-f-]{36}$/i.test(gateway.versionId)?gateway.versionId:null;
+ let inferenceBudgetMs=null,providerRemainingMs=null;
+ const trace=(event,fields={})=>{
+  if(event==="inference_budget")inferenceBudgetMs=fields.inferenceBudgetMs;
+  if(event==="upstream_headers")providerRemainingMs=fields.remainingDeadlineMs;
+  console.info("[aksara-stream]",{requestId,event,runtime,versionId,elapsedMs:Date.now()-ingressStarted,...fields});
+ };
  const origin=process.env.ALLOWED_ORIGIN||ORIGIN;
  const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
   "Access-Control-Allow-Headers":"Content-Type, X-Aksara-Request-Id","Content-Type":"application/x-ndjson; charset=utf-8",
@@ -55,7 +63,6 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  if(request.method!=="POST")return fail(405,say("Use POST.","Gunakan POST."));
  if(request.headers.get("origin")&&request.headers.get("origin")!==origin)return fail(403,say("This origin is not allowed.","Origin tidak dibenarkan."));
  if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,say("The request is too large.","Permintaan terlalu besar."));
- const gateway=context?.gateway;
  let body;try{body=await readNativeBody(request);}catch(e){return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
  const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false,terminal=false,firstDelta=false;
  let resolveStop;
@@ -84,7 +91,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     const ceiling=gateway?envelope:50000;
     const streamBudget=Math.max(1,Math.min(ceiling,envelope-1500-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
-    trace("start",{streamBudget});
+    trace("start",{streamBudget,envelopeMs:envelope});
     let timeout;
     timeout=setTimeout(()=>{
       terminal=true;trace("gateway_timeout",{streamBudget});
@@ -112,7 +119,8 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
      interruption:["timeout","upstream"].includes(data.interruption)?data.interruption:null,
      handoff:data.nativeAction?.action==="deep_research"?"deep_research":data.nativeAction?"other":null});
     if(response.statusCode>=400)emit({type:"error",status:response.statusCode,...data});
-    else emit({type:"done",...data});
+    else emit({type:"done",...data,gatewayTransport:{requestId,runtime,versionId,envelopeMs:envelope,streamBudgetMs:streamBudget,
+     inferenceBudgetMs,providerRemainingMs,elapsedMs:Date.now()-ingressStarted}});
    }catch(_){if(!terminal&&!abort.signal.aborted){terminal=true;trace("gateway_error");}try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
     clearTimeout(heartbeat);

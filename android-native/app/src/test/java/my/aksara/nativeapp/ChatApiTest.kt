@@ -313,6 +313,36 @@ class ChatApiTest {
             assertNotNull(server.takeRequest().getHeader("X-Aksara-Request-Id"))
         }
     }
+    @Test fun gatewayDiagnosticsRequireCorrelatedHttpAndTerminalRequestIds()=runBlocking {
+        MockWebServer().use { server ->
+            val attempts=java.util.concurrent.atomic.AtomicInteger()
+            server.dispatcher=object:Dispatcher(){
+                override fun dispatch(request:RecordedRequest):MockResponse{
+                    val id=request.getHeader("X-Aksara-Request-Id")!!
+                    val data=JSONObject().put("type","done").put("nativeProtocol",1).put("reply","OK")
+                        .put("provider","ilmu").put("model","ilmu-glm-5.3-flash")
+                        .put("gatewayTransport",JSONObject().put("requestId",if(attempts.getAndIncrement()==0)id else "wrong")
+                            .put("runtime","cloudflare").put("versionId","11111111-1111-4111-8111-111111111111")
+                            .put("envelopeMs",330000).put("streamBudgetMs",328500).put("inferenceBudgetMs",326900))
+                    return MockResponse().setHeader("Content-Type","application/x-ndjson")
+                        .setHeader("X-Aksara-Request-Id",id).setBody(data.toString()+"\n")
+                }
+            }
+            server.start()
+            val api=ChatApi(server.url("/").toString().removeSuffix("/"))
+            val first=api.chat(JSONObject().put("question","fixture")).toList().filterIsInstance<ChatEvent.Done>().single()
+            val request=server.takeRequest()
+            assertEquals(request.getHeader("X-Aksara-Request-Id"),first.nativeAudit["Gateway request ID"])
+            assertEquals(server.hostName,first.nativeAudit["Gateway endpoint"])
+            assertEquals("cloudflare",first.nativeAudit["Gateway runtime"])
+            assertEquals("330000",first.nativeAudit["Gateway envelope ms"])
+            assertEquals("326900",first.nativeAudit["Gateway inference deadline ms"])
+            assertEquals("11111111-1111-4111-8111-111111111111",first.nativeAudit["Worker deployment revision"])
+            val second=api.chat(JSONObject().put("question","fixture")).toList().filterIsInstance<ChatEvent.Done>().single()
+            assertFalse(second.nativeAudit.containsKey("Gateway envelope ms"))
+            assertEquals(2,server.requestCount)
+        }
+    }
     @Test fun streamClosedBeforeFirstTokenIsReportedInEnglishAndNeverReplayed()=runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody("{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n"))

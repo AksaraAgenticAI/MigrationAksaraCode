@@ -149,6 +149,7 @@ async function handler(event){
  const extendedStream=r.purpose==="chat"&&typeof event.onDelta==="function"&&Number.isSafeInteger(event.streamDeadline);
  const inferenceBudget=extendedStream?Math.max(1,Math.min(event.gateway?.streamLimitMs??50000,event.streamDeadline-Date.now())):24500;
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
+ event.onProviderTiming?.("inference_budget",{inferenceBudgetMs:inferenceBudget,streaming:extendedStream});
  let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
  const preAdmissionFailures=new Map();
  // What this instance has measured, joined with what the app remembers from others.

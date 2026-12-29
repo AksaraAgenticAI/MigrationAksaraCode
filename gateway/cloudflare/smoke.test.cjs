@@ -94,6 +94,7 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
         ...config.vars,
         ALLOWED_ORIGIN: origin,
         AKSARA_PREVIEW_ALLOWED_IP: allowedIp,
+        AKSARA_WORKER_VERSION: {id:"11111111-1111-4111-8111-111111111111"},
         ILMU_API_KEY: "fixture-ilmu-key",
         GROQ_API_KEY:"fixture-groq-key",GROQ_FREE_CONFIRMED:"true"
       },
@@ -181,6 +182,12 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   assert.equal(calls.length, 1);
   assert.equal(terminal.model,"ilmu-glm-5.3-flash");
   assert.equal(terminal.partial??false,false);
+  assert.equal(terminal.gatewayTransport.runtime,"cloudflare");
+  assert.equal(terminal.gatewayTransport.versionId,"11111111-1111-4111-8111-111111111111");
+  assert.equal(terminal.gatewayTransport.envelopeMs,330000);
+  assert.equal(terminal.gatewayTransport.requestId,requestId);
+  assert.ok(terminal.gatewayTransport.inferenceBudgetMs>320000 && terminal.gatewayTransport.inferenceBudgetMs<330000);
+  assert.ok(terminal.gatewayTransport.providerRemainingMs>320000 && terminal.gatewayTransport.providerRemainingMs<330000);
   // Run the 60/120/300 second gates concurrently using the same gateway and
   // ledger, no external inference and no changes to the production deadlines.
   behavior="long";
@@ -210,6 +217,11 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
     assert.equal(final.provider,"ilmu");
     assert.equal(final.model,"ilmu-glm-5.3-flash");
     assert.equal(final.partial??false,false);
+    assert.equal(final.gatewayTransport.requestId,id);
+    assert.equal(final.gatewayTransport.runtime,"cloudflare");
+    assert.equal(final.gatewayTransport.envelopeMs,330000);
+    assert.ok(final.gatewayTransport.inferenceBudgetMs>320000&&final.gatewayTransport.inferenceBudgetMs<=327000);
+    assert.ok(final.gatewayTransport.elapsedMs>=seconds*1000-500);
     assert.equal(final.reply,expectedLong.get(effort));
     assert.equal(frames.filter(f=>f.type==="delta").map(f=>f.text).join(""),final.reply);
     assert.equal(frames.filter(f=>f.type==="done"||f.type==="error").length,1);

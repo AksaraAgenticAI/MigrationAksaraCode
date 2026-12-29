@@ -36,6 +36,7 @@ export default {
     const incoming = new Request(request, {headers});
     const gateway = {
       streamLimitMs: STREAM_LIMIT_MS,
+      versionId: env.AKSARA_WORKER_VERSION?.id,
       ilmuLedger: store(env.GATEWAY_LEDGER, "ilmu")
     };
     const aiBinding = env.AKSARA_ENABLE_WORKERS_AI_BINDING === "true" ? env.AI : null;

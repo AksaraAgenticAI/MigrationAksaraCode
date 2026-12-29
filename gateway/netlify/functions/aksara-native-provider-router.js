@@ -394,7 +394,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // HTTP 200 establishes provider admission. Give accepted streaming
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
-   providerTiming("upstream_headers",{streaming:!!onDelta,attemptMs:Date.now()-attemptStarted,
+   providerTiming("upstream_headers",{streaming:!!onDelta,attemptMs:Date.now()-attemptStarted,remainingDeadlineMs:Math.max(0,deadline-Date.now()),
     model:provider.id===Ilmu.ID&&Object.hasOwn(Ilmu.MODELS,body.model)?body.model:null});
    if(onDelta){
     acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();

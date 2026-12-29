@@ -7,6 +7,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": {"enabled": true},
+  "version_metadata": {"binding": "AKSARA_WORKER_VERSION"},
   "ai": {"binding": "AI"},
   "durable_objects": {
     "bindings": [{"name": "GATEWAY_LEDGER", "class_name": "GatewayLedger"}]

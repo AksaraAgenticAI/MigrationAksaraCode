@@ -281,7 +281,7 @@ internal class ChatInferenceTransport(
                 api.textSuffix(route,prompt).collect{if(it is ChatEvent.Done)answer=it}
                 checkNotNull(answer)
             }
-            consumeEvent(resumed.copy(nativeAudit=resumed.nativeAudit+("Initial cutoff" to partial.partialReason.ifBlank{"unknown"})))
+            consumeEvent(resumed.copy(nativeAudit=resumed.nativeAudit+mapOf("Initial cutoff" to partial.partialReason.ifBlank{"unknown"}, "Final cutoff" to if(resumed.partial)resumed.partialReason.ifBlank{"unknown"} else "none")))
         }
         return Outcome(finishedEvent,inlineProposal)
     }

@@ -578,8 +578,29 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.") }
                         if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L);trace("firstDelta")}
+                        if(event is ChatEvent.Done){
+                            val transport=JSONObject(line).optJSONObject("gatewayTransport")
+                            val correlated=res.header("X-Aksara-Request-Id")==requestId
+                            val audit=buildMap<String,String>{
+                                put("Gateway endpoint",res.request.url.host)
+                                put("Gateway request ID",requestId)
+                                put("Gateway request correlated",correlated.toString())
+                                put("Gateway HTTP elapsed ms",((System.nanoTime()-transportStarted)/1_000_000L).toString())
+                                val timeoutMs=TimeUnit.NANOSECONDS.toMillis(call.timeout().timeoutNanos())
+                                if(timeoutMs>0)put("Android HTTP deadline ms",timeoutMs.toString())
+                                if(correlated&&transport!=null&&transport.optString("requestId")==requestId){
+                                    transport.optString("runtime").takeIf{it in setOf("cloudflare","netlify")}?.let{put("Gateway runtime",it)}
+                                    transport.optString("versionId").takeIf{runCatching{java.util.UUID.fromString(it).toString()==it}.getOrDefault(false)}?.let{put("Worker deployment revision",it)}
+                                    for((key,label) in mapOf("envelopeMs" to "Gateway envelope ms","streamBudgetMs" to "Gateway stream budget ms",
+                                        "inferenceBudgetMs" to "Gateway inference deadline ms","providerRemainingMs" to "Provider remaining deadline ms","elapsedMs" to "Gateway elapsed ms")){
+                                        (transport.opt(key) as? Number)?.toLong()?.takeIf{it in 0..400_000L}?.let{put(label,it.toString())}
+                                    }
+                                }
+                            }
+                            send(event.copy(nativeAudit=event.nativeAudit+audit))
+                            trace("terminal="+event.partialReason.ifBlank { if(event.partial)"partial" else "complete" }); done = true; break
+                        }
                         if (event != null) send(event)
-                        if (event is ChatEvent.Done) { trace("terminal="+event.partialReason.ifBlank { if(event.partial)"partial" else "complete" }); done = true; break }
                     }
                     if (!done) {
                         trace("terminal=missing")
