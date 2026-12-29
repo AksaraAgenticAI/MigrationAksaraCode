@@ -335,3 +335,49 @@ test("No text in the app is smaller than 10",()=>{
   for(const dir of ["android-native/app/src/main/java","android-native/app/src/cortex/java"])walk(path.join(root,dir));
   assert.deepEqual(small,[]);
 });
+
+test("Glass controls share the unfiltered scene and preserve flat-theme fallbacks",()=>{
+  const design=read(main+"core/design/AksaraDesign.kt");
+  const selectors=read(main+"feature/chat/AksaraModeSegments.kt");
+  const workspace=read(main+"feature/chat/AksaraWorkspaceNavigation.kt");
+  assert.match(design,/val detail = \(material == LiquidGlassRole.Row \|\| material == LiquidGlassRole.Content\) &&\s*surfaceTint == null/);
+  assert.match(design,/val clearDetail = detail && \(useShader \|\| windowGlass\)/);
+  assert.match(design,/if\(clearDetail\) Color.Transparent/);
+  assert.match(design,/fun AksaraSelectionLens[\s\S]*?background\(flat\)[\s\S]*?AksaraGlassSurface\(modifier/);
+  assert.doesNotMatch(design,/background\(Color.White.copy\(alpha=\.26f\*strength/);
+  assert.match(workspace,/AksaraSelectionLens\([\s\S]*sharedPosition\?\.value/);
+  for(const orientation of ["true","false"])
+    assert.ok(selectors.includes("AksaraSelectionLens(Modifier.liquidSpan(span,vertical="+orientation));
+  assert.match(selectors,/if\(glass\) AksaraSelectionLens\(thumb/);
+  assert.match(selectors,/AksaraSelectionLens\(Modifier.matchParentSize\(\)/);
+});
+
+test("Inventory Android optical routes including native layouts and integration patches",t=>{
+  const tracked=require("node:child_process").execFileSync("git",["ls-files","-z","--","android-native"],{cwd:root,encoding:"utf8",maxBuffer:32*1024*1024}).split("\0");
+  const domains=new Map();
+  const review=[];
+  let indicators=0;
+  for(const file of tracked){
+    const route=file.match(/^android-native\/(?:app\/src\/(main|cortex)|integrations\/([^/]+))\/.+\.(kt|java|xml|patch)$/);
+    if(!route)continue;
+    const key=route[1]||route[2];
+    if(!domains.has(key))domains.set(key,{files:0,shared:0});
+    const counts=domains.get(key);
+    counts.files++;
+    const raw=read(file);
+    const source=file.endsWith(".patch")?raw.split("\n").filter(line=>line.startsWith("+")&&!line.startsWith("+++")).join("\n"):raw;
+    if(/AksaraGlassSurface|AksaraSelectionLens|aksaraGlass\(|aksaraPane\(|GlassDrawable|GlassSurface\(|AksaraGlobalSelector|AksaraCompactSelector|AksaraSettingsSwitch|aksaraSwitchThumb/.test(source))counts.shared++;
+    if(/\.blur\(|createBlurEffect\(|\.hazeBlur\(|tabIndicatorColor=|\.background\(Color\.White\.copy\(alpha/.test(source))review.push(file);
+    if(key==="newpipe" && file.endsWith(".xml") && source.includes('app:tabIndicator="@drawable/aksara_tab"')){
+      indicators++;
+      assert.doesNotMatch(source,/app:tabIndicatorColor="@color\/aksara_tab_color"/,file);
+    }
+  }
+  t.diagnostic(JSON.stringify({domains:Object.fromEntries(domains),review,indicators}));
+  assert.ok(indicators>=4);
+  const overlay="android-native/integrations/newpipe/overlay/app/src/main/";
+  assert.match(read(overlay+"res/drawable/aksara_tab.xml"),/org\.schabi\.newpipe\.aksara\.GlassDrawable/);
+  assert.match(read(overlay+"java/org/schabi/newpipe/aksara/GlassDrawable.kt"),/indicator.callback = strip/);
+  for(const key of ["main","cortex","look","newpipe","mochy","browser","warden","concat"])
+    assert.ok(domains.get(key)?.shared>0,"No shared glass reference in "+key);
+});

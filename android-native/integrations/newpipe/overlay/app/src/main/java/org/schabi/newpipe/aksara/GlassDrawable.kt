@@ -4,7 +4,9 @@
 package org.schabi.newpipe.aksara
 
 import android.content.res.Resources
+import android.graphics.Canvas
 import android.graphics.Color
+import com.google.android.material.tabs.TabLayout
 import android.util.AttributeSet
 import android.util.TypedValue
 import my.aksara.look.GlassSurface
@@ -52,6 +54,21 @@ class GlassDrawable private constructor(private var state: State) : GlassSurface
         values.recycle()
         state.themed = null
         show()
+    }
+
+    override fun draw(canvas: Canvas) {
+        // The indicator is drawn by the scrolling strip, not installed as a View background.
+        // Bind its coordinate owner here, before the strip draws the animated bounds.
+        val tabs = view() as? TabLayout
+        if (tabs != null) {
+            val indicator = tabs.tabSelectedIndicator as? GlassDrawable
+            val strip = tabs.getChildAt(0)
+            if (indicator != null && indicator !== this && strip != null && indicator.callback !== strip) {
+                indicator.selectionLens = true
+                indicator.callback = strip
+            }
+        }
+        super.draw(canvas)
     }
 
     private fun show() {

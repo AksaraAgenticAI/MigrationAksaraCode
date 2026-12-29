@@ -3141,7 +3141,7 @@ index 4905616..83fc0c2 100644
              horizontalAlignment = Alignment.End
          ) {
              Switch(
-+                colors = aksaraSwitchColors(),
++                thumbContent = my.aksara.look.aksaraSwitchThumb(), colors = aksaraSwitchColors(),
                  enabled = state.enabled,
                  checked = toggleState,
                  onCheckedChange = {

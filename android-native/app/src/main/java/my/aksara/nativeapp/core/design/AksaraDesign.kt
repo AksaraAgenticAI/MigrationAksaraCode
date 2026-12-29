@@ -72,6 +72,7 @@ object AksaraGlassTokens {
     // One modal material for sheets, settings, approvals and registered dialogs.
     val modalBlur = 8.dp
     val modalWallpaperFocusBlur = 20.dp
+    val clearWallpaperFocusBlur = 5.dp
     // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint at all where the lens draws the glass. Its thick rim shows
     // the shape; white ink stays readable through its weight and the adaptive contrast policy, never a dark layer.
     // Android 12 and older have no lens, so there the earlier 8% still marks where the glass is.
@@ -242,20 +243,21 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     val requested = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
     } else role
-    // One piece of glass per scene: an optical surface inside another that samples the same scene would refract,
-    // tint and edge the wallpaper a second time (double rim, stacked tint, darker inner shape). It becomes a Row of
-    // the enclosing glass. A surface over a different scene (a preview with its own wallpaper, a dialog window)
-    // remains its own lens.
+    // Nested controls read the original source, never their parent's composited pixels.
+    // Resolve them as rows to avoid adding another press observer or modal focus owner.
     val nestedOptical = (requested == LiquidGlassRole.Floating || requested == LiquidGlassRole.Modal || requested == LiquidGlassRole.Bubble) &&
         LocalOpticalBackdrop.current === haze
     val material = if(nestedOptical) LiquidGlassRole.Row else requested
     // Only Floating has an IME-dependent visible blur/elevation branch. Bubble
-    // and Modal resolve fixed blur before that branch; Row/Content never sample.
+    // and Modal resolve fixed blur before that branch.
     // Avoid subscribing every message bubble to keyboard visibility changes.
     val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current
     val optical = material == LiquidGlassRole.Floating || material == LiquidGlassRole.Modal
     // Visible message bubbles use the same material, without per-bubble tilt or gesture observers.
-    val samplesBackdrop = optical || material == LiquidGlassRole.Bubble
+    val detail = (material == LiquidGlassRole.Row || material == LiquidGlassRole.Content) &&
+        surfaceTint == null && AksaraThemeState.isDefault && android.os.Build.VERSION.SDK_INT >= 33 &&
+        (LocalWorkspaceOpticsReady.current || LocalWindowGlass.current)
+    val samplesBackdrop = optical || material == LiquidGlassRole.Bubble || detail
     // IME and optional resource budgets must not switch the shared optical material.
     val windowGlass = samplesBackdrop && LocalWindowGlass.current
     val wantsShader = samplesBackdrop && !windowGlass && AksaraThemeState.isDefault && LocalWorkspaceOpticsReady.current && android.os.Build.VERSION.SDK_INT >= 33
@@ -295,7 +297,8 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
     }
     val effectStyle = remember(effectiveBlur) { aksaraBackdropBlur(effectiveBlur) }
     val parentSurface=LocalAksaraSurfaceColor.current ?: AksaraThemeState.background
-    val tone = (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
+    val clearDetail = detail && (useShader || windowGlass)
+    val tone = if(clearDetail) Color.Transparent else (if(material==LiquidGlassRole.Modal)null else surfaceTint) ?: when(material) {
         LiquidGlassRole.Content -> if(AksaraThemeState.isDefault)Color(0x14FFFFFF) else AksaraThemeState.surface
         LiquidGlassRole.Modal -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=AksaraGlassTokens.modalFlatOpacity)
         LiquidGlassRole.Floating -> if(AksaraThemeState.isDefault)AksaraGlassTokens.wallpaperOpticalTint else AksaraThemeState.surface.copy(alpha=.94f)
@@ -331,12 +334,12 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
             } else {
                 // API < 33, inactive workspace or unavailable runtime shader:
                 // retain the existing honest fallback material and flat themes.
-                Box(Modifier.matchParentSize().hazeBlur(HazeInput.Sources(haze),effectStyle,HazePerformanceMode.Quality))
+                if(!detail) Box(Modifier.matchParentSize().hazeBlur(HazeInput.Sources(haze),effectStyle,HazePerformanceMode.Quality))
             }
         }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
-        // Glass inside glass has no lens of its own; the same soft light in its rim keeps it one material.
+        // A real lens draws its own edge. Keep a soft rim on fallback rows.
         val rim=AksaraThemeState.isDefault&&!optical&&!useShader&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
         if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone).then(if(rim)Modifier.aksaraGlassRim(shape) else Modifier))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
@@ -357,12 +360,27 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
     val outline=shape.createOutline(size,layoutDirection,this)
     fun light(alpha:Float)=Brush.verticalGradient(0f to Color.White.copy(alpha=alpha*strength),.45f to Color.White.copy(alpha=alpha*.35f*strength),1f to Color.White.copy(alpha=alpha*.8f*strength))
     val rings=listOf(9f to .035f,6f to .05f,3.5f to .07f).map{(width,alpha)->Stroke(width.dp.toPx()) to light(alpha)}
-    onDrawBehind { rings.forEach{(stroke,brush)->drawOutline(outline,brush,style=stroke)} }
+    onDrawWithContent {
+        drawContent()
+        rings.forEach{(stroke,brush)->drawOutline(outline,brush,style=stroke)}
+    }
 }
 
-/** What is chosen or pressed: brighter glass, never a tint. Flat themes keep their neutral fill. */
+/** Moving decoration stays below labels and uses the same source as its stationary track. */
+@Composable internal fun AksaraSelectionLens(modifier:Modifier,radius:Dp,flat:Color,strength:Float=1f) {
+    val shape=RoundedCornerShape(radius)
+    if(!AksaraThemeState.isDefault) {
+        Box(modifier.clip(shape).background(flat))
+        return
+    }
+    AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Row,border=Color.Transparent,physics=false) {
+        Box(Modifier.matchParentSize().aksaraGlassLift(shape,strength))
+    }
+}
+
+/** Soft selection cue on low-detail wallpaper without whitening the centre. */
 @Composable internal fun Modifier.aksaraGlassLift(shape:Shape,strength:Float=1f):Modifier =
-    if(AksaraThemeState.isDefault)clip(shape).background(Color.White.copy(alpha=.26f*strength)).aksaraGlassRim(shape,1.6f*strength)
+    if(AksaraThemeState.isDefault)clip(shape).aksaraGlassRim(shape,1.8f*strength)
     else clip(shape).background(AksaraUnifiedGlass.primary.copy(alpha=.14f*strength))
 
 /**
@@ -464,7 +482,9 @@ internal fun aksaraBackdropBlur(radius:Dp):HazeBlurStyle = HazeBlurStyle {
     val progress=motion()
     if(progress<=.001f)return
     val strength=progress.coerceIn(0f,1f)
-    val style=remember(strength){aksaraBackdropBlur(AksaraGlassTokens.modalWallpaperFocusBlur*strength)}
+    val focusRadius=if(AksaraThemeState.isDefault) AksaraGlassTokens.clearWallpaperFocusBlur
+        else AksaraGlassTokens.modalWallpaperFocusBlur
+    val style=remember(strength,focusRadius){aksaraBackdropBlur(focusRadius*strength)}
     Box(modifier.graphicsLayer{alpha=FluidMotion.cover(strength)}.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality))
         .then(if(takesTouch)Modifier.pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}} else Modifier))
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The chosen tab. The tab layout tints it. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <corners android:radius="999dp" />
-    <solid android:color="#FFFFFFFF" />
-</shape>
+<!-- TabLayout supplies moving bounds. Only Light and Dark use the solid selection colour. -->
+<drawable xmlns:app="http://schemas.android.com/apk/res-auto"
+    class="org.schabi.newpipe.aksara.GlassDrawable"
+    app:glassRadius="999dp"
+    app:glassColor="@color/aksara_tab_color" />

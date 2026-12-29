@@ -1,6 +1,13 @@
 package my.aksara.nativeapp.core.design
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.IntrinsicMeasurable
@@ -46,26 +53,40 @@ private object LiquidGlassSourceEffect : HazeEffectFactory<Unit> {
  * parent keeps its original geometry and clips the foreground and material once.
  * Placement, rather than a scaled texture, gives Haze the actual scene origin.
  */
+@Composable
 internal fun Modifier.liquidGlassBackdrop(
     source: HazeState,
     lens: LiquidGlassMaterial.Renderer,
     radiusPx: Float,
     motion: () -> LiquidGlassMaterial.Motion,
-): Modifier = then(BackdropOverscan).graphicsLayer {
-    val pad = 8.dp.roundToPx().toFloat()
-    val w = size.width - 2 * pad
-    val h = size.height - 2 * pad
-    // Preserve the previous Fluidity quantization; stable gestures and tilt
-    // reuse the cached RenderEffect. No input is read during composition.
-    val input = motion()
-    fun q(value: Float, step: Float) = round(value / step) * step
-    val press = q(input.press, .01f)
-    val stable = input.copy(lightX = q(input.lightX, .02f), lightY = q(input.lightY, .02f),
-        press = press, touchX = if (press > 0f) q(input.touchX, 1f) else 0f,
-        touchY = if (press > 0f) q(input.touchY, 1f) else 0f)
-    renderEffect = lens.effect(LiquidGlassMaterial.Geometry(w,h,radiusPx,density,
-        size.width,size.height,pad,pad),stable)?.asComposeRenderEffect()
-}.liquidGlassSource(source)
+): Modifier {
+    val requested = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val overscan = remember(requested) { BackdropOverscan(requested) }
+    return onGloballyPositioned { coordinates ->
+        // A capture that starts outside the root is clipped at the scene origin.
+        // Keep the layer and shader in the same coordinate space, even mid-slide.
+        val origin = coordinates.positionInRoot()
+        val root = coordinates.findRootCoordinates().size
+        val room = minOf(minOf(origin.x, origin.y),
+            root.width - coordinates.size.width - origin.x,
+            root.height - coordinates.size.height - origin.y)
+        overscan.margin.intValue = room.toInt().coerceIn(0, requested)
+    }.then(overscan).graphicsLayer {
+        val pad = overscan.margin.intValue.toFloat()
+        val w = size.width - 2 * pad
+        val h = size.height - 2 * pad
+        // Preserve the previous Fluidity quantization; stable gestures and tilt
+        // reuse the cached RenderEffect. No input is read during composition.
+        val input = motion()
+        fun q(value: Float, step: Float) = round(value / step) * step
+        val press = q(input.press, .01f)
+        val stable = input.copy(lightX = q(input.lightX, .02f), lightY = q(input.lightY, .02f),
+            press = press, touchX = if (press > 0f) q(input.touchX, 1f) else 0f,
+            touchY = if (press > 0f) q(input.touchY, 1f) else 0f)
+        renderEffect = lens.effect(LiquidGlassMaterial.Geometry(w,h,radiusPx,density,
+            size.width,size.height,pad,pad),stable)?.asComposeRenderEffect()
+    }.liquidGlassSource(source)
+}
 
 
 /** A backdrop is decoration: it must never size its own parent, including
@@ -73,7 +94,8 @@ internal fun Modifier.liquidGlassBackdrop(
  * Default LayoutModifier intrinsics run a synthetic unbounded measure; only
  * the final matchParentSize pass is eligible to allocate the padded layer.
  */
-private object BackdropOverscan : LayoutModifier {
+private class BackdropOverscan(requested: Int) : LayoutModifier {
+    val margin = mutableIntStateOf(requested)
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = 0
@@ -88,7 +110,7 @@ private object BackdropOverscan : LayoutModifier {
             val child = measurable.measure(Constraints.fixed(w,h))
             return layout(w,h) { child.place(0,0) }
         }
-        val pad = 8.dp.roundToPx()
+        val pad = margin.intValue
         val child = measurable.measure(Constraints.fixed(w + 2 * pad,h + 2 * pad))
         return layout(w,h) { child.place(-pad, -pad) }
     }

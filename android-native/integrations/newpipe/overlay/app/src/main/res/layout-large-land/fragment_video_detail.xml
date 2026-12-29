@@ -580,7 +580,6 @@
                 app:tabIconTint="?android:attr/textColorPrimary"
                 app:tabIndicatorGravity="stretch"
                 app:tabIndicator="@drawable/aksara_tab"
-                app:tabIndicatorColor="@color/aksara_tab_color"
                 app:tabIndicatorFullWidth="true"
                 app:tabRippleColor="?attr/colorControlHighlight" />
         </org.schabi.newpipe.views.FocusAwareCoordinator>
