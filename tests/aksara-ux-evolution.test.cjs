@@ -45,7 +45,7 @@ test('touch-responsive glass observes on the Initial pass and never consumes ges
   const block = d.slice(d.indexOf('val touchInput'), d.indexOf('} else Modifier', d.indexOf('val touchInput')));
   assert.doesNotMatch(block, /consume\(/);
   // Tilt and press are read in the layer block only, not in composition.
-  assert.match(d, /liquidGlassBackdrop\(haze,lens,radiusPx\) \{[\s\S]*?lightX=if\(interactive\) AksaraTilt\.x\*\.9f[\s\S]*?press=touchPress\?\.value\?:0f,[\s\S]*?dispersion=interactive/);
+  assert.match(d, /liquidGlassBackdrop\(haze,lens,radiusPx,focusedScene=haze !== rawBackdrop,bevelLimitDp=bevelLimitDp\) \{[\s\S]*?lightX=if\(interactive\) AksaraTilt\.x\*\.9f[\s\S]*?press=touchPress\?\.value\?:0f,[\s\S]*?dispersion=interactive/);
   const adapter = read(main + 'core/design/LiquidGlassBackdrop.kt');
   assert.match(adapter, /graphicsLayer \{[\s\S]*?val input = motion\(\)[\s\S]*?renderEffect = lens.effect/);
 });
