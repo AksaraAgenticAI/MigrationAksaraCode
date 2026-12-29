@@ -7,7 +7,6 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": {"enabled": true},
-  "limits": {"cpu_ms": 1000},
   "ai": {"binding": "AI"},
   "durable_objects": {
     "bindings": [{"name": "GATEWAY_LEDGER", "class_name": "GatewayLedger"}]
