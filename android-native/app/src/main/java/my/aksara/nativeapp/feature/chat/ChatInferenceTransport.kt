@@ -89,7 +89,9 @@ internal class ChatInferenceTransport(
             if (!isCurrentRequest()) return
             if(incoming is ChatEvent.Stage){
                 if(incoming.audit.isNotEmpty())mutable.update{state->state.copy(nativeTrace=state.nativeTrace?.let{it.copy(audit=it.audit+incoming.audit)})}
-                if(incoming.phase.isNotEmpty()&&!sawFirstDelta&&finishedEvent==null)mutable.update{(incoming.refused?.let{kind->ExecutionSteps.refused(it,kind==my.aksara.nativeapp.core.network.InferenceFailure.TIMEOUT,AksaraMonotonicClock.nowMillis())}?:it).copy(responsePhase=incoming.phase)}
+                if(!sawFirstDelta&&finishedEvent==null){
+                    if(incoming.phase.isNotEmpty())mutable.update{(incoming.refused?.let{kind->ExecutionSteps.refused(it,kind==my.aksara.nativeapp.core.network.InferenceFailure.TIMEOUT,AksaraMonotonicClock.nowMillis())}?:it).copy(responsePhase=incoming.phase)}
+                }
                 return
             }
             // Typed handoffs never reach here: they are collected and executed by the action loop below.

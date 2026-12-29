@@ -243,7 +243,7 @@ function createUnifiedStream(question){
   if(value===undefined||value===null||value==="")return "";
   if(typeof value!=="string"||finished)invalid();
   if(mode==="tool")return "";
-  mode="text";if(value.trim())said=true;return value;
+  mode="text";if(!said&&value.trim())said=true;return value;
  };
  const tool=()=>{if(finished)invalid();mode="tool";};
  return {

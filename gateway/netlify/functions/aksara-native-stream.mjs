@@ -76,8 +76,27 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  if(request.signal.aborted)stop();
  const frames=new ReadableStream({
   async start(controller){
-   let lastWrite=Date.now(),heartbeat=null,settled=null;
-   const emit=value=>{if(!cancelled&&!abort.signal.aborted){controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));lastWrite=Date.now();}};
+   let lastWrite=Date.now(),heartbeat=null,settled=null,queued="",flushTimer=null,visibleSent=false;
+   const flush=()=>{
+    clearTimeout(flushTimer);flushTimer=null;
+    const batch=queued;queued="";
+    if(batch&&!cancelled&&!abort.signal.aborted){controller.enqueue(encoder.encode(batch));lastWrite=Date.now();}
+   };
+   const emit=value=>{
+    if(cancelled||abort.signal.aborted)return;
+    const line=JSON.stringify(value)+"\n";
+    // Keep the first visible delta immediate. Later NDJSON lines can share
+    // one encoded native stream chunk without changing protocol boundaries.
+    if(gateway&&value.type==="delta"&&visibleSent){
+     queued+=line;
+     if(queued.length>=8192)flush();
+     else if(flushTimer===null)flushTimer=setTimeout(()=>{try{flush();}catch(_){stop();}},20);
+     return;
+    }
+    if(value.type==="delta")visibleSent=true;
+    if(queued)flush();
+    controller.enqueue(encoder.encode(line));lastWrite=Date.now();
+   };
    const beat=()=>{heartbeat=setTimeout(()=>{
      if(cancelled||abort.signal.aborted)return;
      try{if(Date.now()-lastWrite>=HEARTBEAT_MS-100)emit({type:"ping"});}catch(_){return;}
@@ -131,7 +150,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
      inferenceBudgetMs,providerRemainingMs,elapsedMs:Date.now()-ingressStarted}});
    }catch(_){if(!terminal&&!abort.signal.aborted){terminal=true;trace("gateway_error");}try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
-    clearTimeout(heartbeat);
+    clearTimeout(heartbeat);try{flush();}catch(_){stop();}
     // The answer is out. The function may be ended with the stream, so the ledger is written before it closes, within bounds.
     let limit;
     await Promise.race([settled,new Promise(resolve=>{limit=setTimeout(resolve,3000);})]);clearTimeout(limit);

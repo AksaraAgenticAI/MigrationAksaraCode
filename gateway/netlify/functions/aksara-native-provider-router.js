@@ -440,7 +440,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     const prefixGuard=classifierPrefixGuard();
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     const marked=await readSSE(res.body,chunk=>{
-     if(typeof chunk.model==="string"&&chunk.model.trim()){
+     if(typeof chunk.model==="string"&&(!modelReported||chunk.model!==model)&&chunk.model.trim()){
       if(unified&&(!acceptsUnifiedModel(chunk.model)||modelReported&&chunk.model!==model))throw Object.assign(new Error("Unified stream model mismatch"),{status:502,reason:"unified_contract"});
       model=chunk.model;modelReported=true;
      }
@@ -451,10 +451,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      }
      if(chunk.usage){usage=chunk.usage;if(holds.length)holds.at(-1).usage=usage;}
      else if(chunk.x_groq?.usage)usage=chunk.x_groq.usage;
-     if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
-        chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
+     const choices=chunk.choices,choice=Array.isArray(choices)?choices[0]:null;
+     if(!Array.isArray(choices)||choices.length>1||
+        choices.length===1&&(!choice||choice.index!==undefined&&choice.index!==0))
        throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
-     const choice=chunk.choices[0];
      if(unified&&finish&&choice&&(choice.delta?.content||choice.delta?.tool_calls?.length||choice.delta?.function_call||choice.delta?.refusal||choice.finish_reason&&choice.finish_reason!==finish))throw Object.assign(new Error("Unified stream data after terminal frame"),{status:502});
      if(choice?.finish_reason)finish=choice.finish_reason;
      if(choice?.delta?.tool_calls?.length)acting=true;

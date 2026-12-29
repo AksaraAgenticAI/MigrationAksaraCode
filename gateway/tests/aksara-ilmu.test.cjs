@@ -137,6 +137,44 @@ test("dense ILMU stream is exact, keeps hidden reasoning private, and settles on
  });
 });
 
+test("Cloudflare NDJSON first and later deltas arrive without waiting for the terminal",async()=>{
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ let releaseSecond,releaseTerminal,calls=0;
+ await using({fetch:async(url,options)=>{
+  calls++;assert.equal(url,API);
+  const {model}=JSON.parse(options.body),encoder=new TextEncoder();
+  const wire=f=>encoder.encode("data: "+JSON.stringify(f)+"\n\n");
+  return new Response(new ReadableStream({start(c){
+   c.enqueue(wire(chunk(model,{content:"Pertama. "})));
+   releaseSecond=()=>c.enqueue(wire(chunk(model,{content:"Kedua."})));
+   releaseTerminal=()=>{c.enqueue(wire(chunk(model,{},"stop")));c.enqueue(encoder.encode("data: [DONE]\n\n"));c.close();};
+  }}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const res=await stream(new Request("https://aksara.test/",{method:"POST",body:body({nativeIntentResolved:true})}),null,"",null,
+   {gateway:{streamLimitMs:330000,versionId:"11111111-1111-4111-8111-111111111111"}});
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const frames=[];let pending="",timer;
+  try{
+   const read=async()=>{for(;;){
+    const {value,done}=await reader.read();if(done)break;
+    pending+=value;let end;
+    while((end=pending.indexOf("\n"))>=0){
+     const f=JSON.parse(pending.slice(0,end));pending=pending.slice(end+1);frames.push(f);
+     // The fixture refuses to produce the next token/terminal until the
+     // preceding delta has arrived. This proves the writer cannot starve.
+     if(f.type==="delta"&&f.text==="Pertama. ")releaseSecond();
+     if(f.type==="delta"&&f.text==="Kedua.")releaseTerminal();
+    }
+   }};
+   await Promise.race([read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Buffered delta was not flushed")),2500);})]);
+  }finally{clearTimeout(timer);await reader.cancel();}
+  assert.equal(frames.filter(f=>f.type==="delta").map(f=>f.text).join(""),"Pertama. Kedua.");
+  assert.equal(frames.at(-1).type,"done");assert.equal(frames.at(-1).reply,"Pertama. Kedua.");
+  assert.equal(frames.filter(f=>f.type==="done"||f.type==="error").length,1);
+  assert.equal(calls,1);assert.deepEqual(only(store).held,{});
+ });
+});
+
 const chatting={equalProviderPool:true,nativeIntentRouting:true,contextFallback:true,allowedNativeHandoffActions:["studio.generate","linux.probe"]};
 test("structured tool calls keep their ids, and unusable arguments run nothing",async()=>{
  const name=Intent.unifiedDeclaration().name;let args='{"action":"studio.generate","prompt":"A cat"}',urls=[],offered=0;
