@@ -12,12 +12,28 @@ object BackendRoutes {
     const val PRODUCTION = "https://aksara-native-gateway.netlify.app"
     const val CHAT = "/.netlify/functions/aksara-native-chat"
     const val STREAM = "/.netlify/functions/aksara-native-stream"
+    internal const val NETLIFY_PREVIEW_STREAM = "/api/aksara-native-stream-preview"
     const val MCP = "/.netlify/functions/aksara-native-mcp"
     const val LIVE_TOKEN = "/.netlify/functions/bilik-antara-live-token"
     const val LARGE_UPLOAD = "/.netlify/functions/aksara-large-upload"
     const val STUDIO_IMAGE = "/.netlify/functions/studio-image"
     const val STUDIO_ENHANCE = "/.netlify/functions/studio-enhance"
     val configuredOrigin: String get() = BuildConfig.API_ORIGIN
+
+    /** Exactly the configured debug origin, in this site's Deploy Preview namespace.
+     * Shared helpers cannot extend a call or forward credentials to arbitrary hosts. */
+    internal fun netlifyPreviewOrigin(origin:String,configured:String=configuredOrigin,debug:Boolean=BuildConfig.DEBUG):Boolean {
+        if(!debug||origin!=configured)return false
+        val prefix="https://deploy-preview-"
+        val suffix="--aksara-native-gateway.netlify.app"
+        if(!origin.startsWith(prefix)||!origin.endsWith(suffix))return false
+        val pr=origin.removePrefix(prefix).removeSuffix(suffix)
+        return pr.length in 1..10&&pr[0] in '1'..'9'&&pr.all{it in '0'..'9'}
+    }
+
+    internal fun streamPath(origin:String,configured:String=configuredOrigin,
+        debug:Boolean=BuildConfig.DEBUG,server:Boolean=BuildConfig.NETLIFY_PREVIEW_SERVER):String =
+        if(server&&netlifyPreviewOrigin(origin,configured,debug))NETLIFY_PREVIEW_STREAM else STREAM
 }
 object BackendNetworkErrors {
     fun transportFailed(error: Throwable): Boolean {

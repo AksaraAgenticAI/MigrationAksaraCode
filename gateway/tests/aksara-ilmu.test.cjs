@@ -1142,3 +1142,67 @@ test("a closed chat suffix stays on the selected GLM model even when credit runs
   });
  }
 });
+
+
+test("operator-confirmed Netlify 60s budget preserves delayed ILMU headers and buffered suffix",async(t)=>{
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,29,3)});
+ for(const suffix of [false,true]){
+  let release,dispatched,wire,ok;
+  const started=new Promise(resolve=>dispatched=resolve);
+  const urls=[],delta=[],trace=[];
+  await using({fetch:async(url,options)=>{
+   urls.push(url);wire=JSON.parse(options.body);
+   dispatched();return await new Promise((resolve,reject)=>{
+    release=()=>resolve(suffix?reply(wire.model,"Continuation complete"):sse([chunk(wire.model,{content:"Delayed answer"}, "stop")]));
+    options.signal.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError")),{once:true});
+   });
+  }},async store=>{
+   const answer=post(body(suffix?{textSuffix:true,nativeSynthesis:true,webSearchEnabled:false,adaptiveTaskInference:true,
+    equalProviderPool:true,adaptiveTaskRoute:{provider:"ilmu",model:Ilmu.REASONING}}:{...chatting},{providers:["ilmu"],effort:"high",equalProviderPool:true}),
+    {streamDeadline:Date.now()+57000,streamEnvelopeMs:60000,onDelta:t=>delta.push(t),onProviderTiming:(name,fields)=>trace.push({name,...fields})});
+   await Promise.race([started,answer.then(x=>{throw new Error("No live fixture dispatch: "+x.text);})]);
+   t.mock.timers.tick(suffix?20000:29000);
+   release();ok=await answer;
+   assert.equal(ok.status,200,ok.text);assert.equal(ok.provider,"ilmu",ok.text);
+   assert.equal(ok.model,Ilmu.REASONING);assert.deepEqual(urls,[API]);
+   assert.equal(ok.reply,suffix?"Continuation complete":"Delayed answer");
+   assert.equal(trace.find(x=>x.name==="inference_budget")?.inferenceBudgetMs,57000);
+   assert.equal(trace.find(x=>x.name==="upstream_dispatch")?.maxTokens,wire.max_tokens);
+   assert.equal(ok.outputBudget?.tokens,wire.max_tokens);
+   assert.deepEqual(only(store).held,{});
+  });
+ }
+});
+
+test("Server preview shared gateway can deliver 300 virtual seconds of GLM SSE with one settlement and no heartbeat",async(t)=>{
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,29,3)});
+ const {default:preview}=await import("../netlify/server/index.mjs");
+ const ip="203.0.113.42";
+ let upstream,model,dispatched,posts=0;
+ const started=new Promise(resolve=>dispatched=resolve);
+ const encoder=new TextEncoder();
+ await using({fetch:async(url,options)=>{
+   assert.equal(url,API);posts++;model=JSON.parse(options.body).model;
+   return new Response(new ReadableStream({start(controller){upstream=controller;dispatched();}}),{headers:{"content-type":"text/event-stream"}});
+  }},async store=>{
+   const request=new Request("https://deploy-preview-337--aksara-native-gateway.netlify.app/api/aksara-native-stream-preview",{method:"POST",body:body({nativeIntentResolved:true},{providers:["ilmu"],effort:"high"})});
+   const response=await preview(request,{ip,deploy:{context:"deploy-preview",published:false,branch:"fix/netlify-streaming-recovery",id:"virtual-deploy"},waitUntil(){}});
+   const read=response.text();
+   await Promise.race([started,read.then(()=>{throw new Error("fixture did not dispatch");})]);
+   for(let n=0;n<10;n++){
+    t.mock.timers.tick(30000);await new Promise(setImmediate);
+    upstream.enqueue(encoder.encode("data: "+JSON.stringify(chunk(model,{content:"Bab "+(n+1)+" lengkap.\n"},n===9?"stop":null))+"\n\n"+(n===9?"data: [DONE]\n\n":"")));
+    if(n===9)upstream.close();
+    await new Promise(setImmediate);
+   }
+   const frames=(await read).trim().split("\n").map(JSON.parse);
+   assert.equal(posts,1);
+   assert.equal(model,Ilmu.REASONING);
+   assert.equal(frames.filter(x=>x.type==="done").length,1);
+   const text=frames.filter(x=>x.type==="delta").map(x=>x.text).join("");
+   assert.ok(text.includes("Bab 1 lengkap.")&&text.includes("Bab 10 lengkap."));
+   assert.equal(frames.at(-1).provider,"ilmu");assert.notEqual(frames.at(-1).partial,true);
+   assert.equal(frames.at(-1).gatewayTransport.elapsedMs,300000);
+   assert.ok(!frames.some(x=>x.type==="ping"));assert.deepEqual(only(store).held,{});
+  });
+});

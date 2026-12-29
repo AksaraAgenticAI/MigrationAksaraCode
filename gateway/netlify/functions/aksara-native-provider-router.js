@@ -304,8 +304,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
          .replace("Tiada alat carian, URL atau pelaksanaan kod aktif.", "Alat yang dibekalkan oleh pelayan tersedia.")}
        :m);
    }
-   const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
-   const outputDecision=Potential.modelOutputDecision(provider.id,model,outputGrant,Date.now(),mediaModel);
+   let dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
+   let outputDecision=Potential.modelOutputDecision(provider.id,model,outputGrant,Date.now(),mediaModel);
    const body={model,messages:providerMessages,temperature:0.35,...(outputDecision.tokens===null?{}:{max_tokens:outputDecision.tokens}),...(onDelta?{stream:true}:{} )};
    if(naraModel&&!naraStreamingAllowed(naraModel))delete body.stream;
    if(builtTools.length){
@@ -354,7 +354,16 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      // An inner step or a part of a project has to be quick and complete: the plan's model answers it without thinking first, as the fast model does.
      // Everything else it thinks about, also in Quick Thinking: it does so only from "medium" up, and it is unreliable when it does not.
      return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,deadline,stopped:()=>control.signal.aborted,
-      send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
+      send:()=>{
+       // Shape and reserve happen in Ilmu.ask before this closure. These are
+       // the bytes and token budget actually admitted on the wire, not the
+       // pre-shape estimate; no prompts or credentials in telemetry.
+       dispatchMetrics=dispatchTextMetrics(body.messages,messages.length-2);
+       outputDecision={...outputDecision,tokens:body.max_tokens,source:"provider_wire"};
+       providerTiming("upstream_dispatch",{attemptMs:Date.now()-attemptStarted,model:body.model,
+        remainingDeadlineMs:Math.max(0,deadline-Date.now()),maxTokens:body.max_tokens,streaming:!!body.stream});
+       return fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal});
+      }});
     }
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
@@ -407,7 +416,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
    providerTiming("upstream_headers",{streaming:!!onDelta,attemptMs:Date.now()-attemptStarted,
-    model:provider.id===Ilmu.ID&&Object.hasOwn(Ilmu.MODELS,body.model)?body.model:null});
+    model:provider.id===Ilmu.ID&&Object.hasOwn(Ilmu.MODELS,body.model)?body.model:null,remainingDeadlineMs:Math.max(0,deadline-Date.now())});
    if(onDelta){
     acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();
     // A model may think until the time is gone. While somebody else can still answer, it is left before that. Nothing was shown
@@ -419,20 +428,20 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     provider.id===Ilmu.ID?value===body.model:Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
-    let full="",finish="",model=body.model,usage=null,sent=0;
+    let full="",finish="",model=body.model,usage=null,sent=0,checkedModel=null;
     const prefixGuard=classifierPrefixGuard();
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     const marked=await readSSE(res.body,chunk=>{
      if(typeof chunk.model==="string"&&chunk.model.trim()){
-      if(unified&&(!acceptsUnifiedModel(chunk.model)||modelReported&&chunk.model!==model))throw Object.assign(new Error("Unified stream model mismatch"),{status:502,reason:"unified_contract"});
+      if(unified&&(!modelReported||chunk.model!==model)&&(!acceptsUnifiedModel(chunk.model)||modelReported&&chunk.model!==model))throw Object.assign(new Error("Unified stream model mismatch"),{status:502,reason:"unified_contract"});
       model=chunk.model;modelReported=true;
      }
      if(provider.id==="nararouter"&&model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
-    if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
+    if(checkedModel!==model){if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});checkedModel=model;}
      if(chunk.usage){usage=chunk.usage;if(holds.length)holds.at(-1).usage=usage;}
      else if(chunk.x_groq?.usage)usage=chunk.x_groq.usage;
      if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
-        chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
+        chunk.choices.length===1&&(!chunk.choices[0]||chunk.choices[0].index!==undefined&&chunk.choices[0].index!==0))
        throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
      const choice=chunk.choices[0];
      if(unified&&finish&&choice&&(choice.delta?.content||choice.delta?.tool_calls?.length||choice.delta?.function_call||choice.delta?.refusal||choice.finish_reason&&choice.finish_reason!==finish))throw Object.assign(new Error("Unified stream data after terminal frame"),{status:502});

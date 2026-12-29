@@ -311,4 +311,119 @@ class ChatApiTest {
             assertEquals(1,server.requestCount)
         }
     }
+
+    @Test fun correlatedAttemptSurvivesMissingTerminalAndNeverBecomesCompletedProvider()=runBlocking {
+        MockWebServer().use { server ->
+            server.dispatcher=object:Dispatcher(){
+                override fun dispatch(request:RecordedRequest):MockResponse {
+                    val id=requireNotNull(request.getHeader("X-Aksara-Request-Id"))
+                    val transport=JSONObject().put("type","transport").put("requestId",id).put("runtime","netlify")
+                        .put("versionId","0123456789abcdef01234567").put("envelopeMs",90_000)
+                        .put("attemptProvider","ilmu").put("attemptModel","ilmu-glm-5.3-flash")
+                    return MockResponse().setHeader("Content-Type","application/x-ndjson")
+                        .setHeader("X-Aksara-Request-Id",id)
+                        .setBody(transport.toString()+"\n{\"type\":\"delta\",\"text\":\"separa\"}\n")
+                }
+            }
+            server.start()
+            val events=mutableListOf<ChatEvent>()
+            val failure=try{
+                ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject(),transportAudit=true).collect{events+=it}
+                null
+            }catch(error:java.io.IOException){error}
+            assertTrue(failure is AnswerInterrupted)
+            val id=server.takeRequest().getHeader("X-Aksara-Request-Id")
+            val stages=events.filterIsInstance<ChatEvent.Stage>()
+            assertEquals("dispatch",stages.first().audit["Gateway attempt phase"])
+            assertEquals(id,stages.first().audit["Gateway attempt request ID"])
+            assertEquals("missing_terminal",stages.last().audit["Gateway attempt phase"])
+            assertEquals("netlify",stages.last().audit["Gateway attempt runtime"])
+            assertEquals("ilmu",stages.last().audit["Gateway attempted provider"])
+            assertEquals("ilmu-glm-5.3-flash",stages.last().audit["Gateway attempted model"])
+            assertEquals("90000",stages.last().audit["Gateway attempt envelope ms"])
+            assertNotNull(stages.last().audit["Gateway attempt first delta ms"])
+            assertNotNull(stages.last().audit["Gateway attempt last delta ms"])
+            assertEquals("separa",events.filterIsInstance<ChatEvent.Delta>().single().text)
+            assertEquals(0,events.filterIsInstance<ChatEvent.Done>().size)
+            assertEquals(1,server.requestCount)
+        }
+    }
+
+    @Test fun terminalProviderAttributionRemainsActualAndMetadataRequiresCorrelation()=runBlocking {
+        MockWebServer().use { server ->
+            server.dispatcher=object:Dispatcher(){
+                override fun dispatch(request:RecordedRequest):MockResponse {
+                    val id=requireNotNull(request.getHeader("X-Aksara-Request-Id"))
+                    val spoof=JSONObject().put("type","transport").put("requestId","wrong").put("runtime","netlify")
+                        .put("attemptProvider","ilmu").put("attemptModel","ilmu-glm-5.3-flash").put("envelopeMs",99_000)
+                    val valid=JSONObject().put("requestId",id).put("runtime","netlify").put("envelopeMs",20_000)
+                        .put("versionId","0123456789abcdef01234567").put("deploymentRevision","7a7ca4ccaeef929023e9248d63f0eb8b0213650c").put("streamBudgetMs",19_000)
+                        .put("inferenceBudgetMs",18_000).put("providerRemainingMs",-1).put("elapsedMs",1.5)
+                    val done=JSONObject().put("type","done").put("nativeProtocol",1).put("reply","complete")
+                        .put("provider","groq").put("model","actual-model").put("gatewayTransport",valid)
+                        .put("outputBudget",JSONObject().put("source","provider_wire").put("tokens",16_384))
+                    return MockResponse().setHeader("Content-Type","application/x-ndjson").setHeader("X-Aksara-Request-Id",id)
+                        .setBody(spoof.toString()+"\n"+done.toString()+"\n")
+                }
+            }
+            server.start()
+            val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject(),transportAudit=true).toList()
+            val done=events.filterIsInstance<ChatEvent.Done>().single()
+            val id=server.takeRequest().getHeader("X-Aksara-Request-Id")
+            assertEquals("groq",done.provider)
+            assertEquals("actual-model",done.model)
+            assertEquals(id,done.nativeAudit["Gateway request ID"])
+            assertEquals("20000",done.nativeAudit["Gateway envelope ms"])
+            assertEquals("netlify",done.nativeAudit["Gateway runtime"])
+            assertEquals("0123456789abcdef01234567",done.nativeAudit["Gateway deployment ID"])
+            assertEquals("7a7ca4ccaeef929023e9248d63f0eb8b0213650c",done.nativeAudit["Gateway deployment revision"])
+            assertEquals("provider_wire",done.nativeAudit["Output budget source"])
+            assertEquals("16384",done.nativeAudit["Output token limit sent"])
+            assertNull(done.nativeAudit["Gateway attempted provider"])
+            assertNull(done.nativeAudit["Provider remaining deadline ms"])
+            assertNull(done.nativeAudit["Gateway elapsed ms"])
+            assertEquals(1,server.requestCount)
+        }
+    }
+
+    @Test fun netlifyPreviewRouteRequiresExactConfiguredDebugOriginAndExplicitServerFlag(){
+        val preview="https://deploy-preview-337--aksara-native-gateway.netlify.app"
+        assertTrue(BackendRoutes.netlifyPreviewOrigin(preview,preview,true))
+        for(bad in listOf("http://deploy-preview-337--aksara-native-gateway.netlify.app",
+            "https://deploy-preview-0--aksara-native-gateway.netlify.app",
+            "https://deploy-preview-0337--aksara-native-gateway.netlify.app",
+            "https://deploy-preview-337--aksara-native-gateway.netlify.app/",
+            preview+":443",preview+"?secret=x",preview+".example.com",
+            "https://aksara-native-gateway.netlify.app",
+            "https://deploy-preview-337--another.netlify.app")){
+            assertFalse(bad,BackendRoutes.netlifyPreviewOrigin(bad,bad,true))
+            assertEquals(BackendRoutes.STREAM,BackendRoutes.streamPath(bad,bad,true,true))
+        }
+        assertFalse(BackendRoutes.netlifyPreviewOrigin(preview,preview,false))
+        assertFalse(BackendRoutes.netlifyPreviewOrigin(preview,BackendRoutes.PRODUCTION,true))
+        assertEquals(BackendRoutes.STREAM,BackendRoutes.streamPath(preview,preview,false,true))
+        assertEquals(BackendRoutes.STREAM,BackendRoutes.streamPath(preview,preview,true,false))
+        assertEquals("/api/aksara-native-stream-preview",BackendRoutes.streamPath(preview,preview,true,true))
+        assertEquals(170L,ChatTransportBudget.CALL_TIMEOUT_SECONDS)
+        assertEquals(190_000L,ChatTransportBudget.gatewayCollectionTimeoutMs(BackendRoutes.PRODUCTION))
+    }
+
+    @Test fun serverRuntimeMetadataRequiresExplicitServerExpectationAndRemainsBounded(){
+        val transport=JSONObject().put("requestId","same-id").put("runtime","netlify-server-preview")
+            .put("envelopeMs",330_000).put("streamBudgetMs",330_001).put("inferenceBudgetMs",327_000)
+        val function=GatewayAttemptAudit("fixture","same-id",170_000,165_000)
+        val server=GatewayAttemptAudit("fixture","same-id",350_000,165_000,"netlify-server-preview")
+        function.correlated=true
+        server.correlated=true
+        assertFalse(function.accept(transport))
+        assertTrue(server.accept(transport))
+        val audit=server.attempt(40_000)
+        assertEquals("netlify-server-preview",audit["Gateway attempt runtime"])
+        assertEquals("330000",audit["Gateway attempt envelope ms"])
+        assertEquals("327000",audit["Gateway attempt inference deadline ms"])
+        assertNull(audit["Gateway attempt stream budget ms"])
+        assertEquals("350000",audit["Android HTTP deadline ms"])
+        assertEquals("165000",audit["Android HTTP idle timeout ms"])
+        assertFalse(server.accept(transport.put("runtime","netlify")))
+    }
 }

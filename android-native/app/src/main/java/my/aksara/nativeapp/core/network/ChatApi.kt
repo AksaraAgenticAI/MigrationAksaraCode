@@ -42,7 +42,7 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
 sealed interface ChatEvent {
     data class Delta(val text: String) : ChatEvent
     /** [refused]: why the attempt before this stage ended, when another route is asked instead. */
-    data class Stage(val phase:String,val refused:InferenceFailure?=null):ChatEvent
+    data class Stage(val phase:String,val refused:InferenceFailure?=null,val audit:Map<String,String> = emptyMap()):ChatEvent
     data class Done(val reply: String, val provider: String, val sources: List<Pair<String, String>>,
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
@@ -64,10 +64,16 @@ internal class RoutesExhausted(status:Int,message:String,retryAfter:String?=null
 internal class AnswerInterrupted(afterFirstToken:Boolean):IOException(StreamEnd.message(afterFirstToken))
 internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
 object Ndjson {
-    fun parse(line: String): ChatEvent? {
-        if (line.isBlank()) return null
-        if (line.length > NATIVE_FRAME_MAX_BYTES) throw IOException("Response frame is too large.")
-        val item = try { JSONObject(line) } catch (e: Exception) { throw IOException("The response stream was malformed.", e) }
+    fun parse(line: String): ChatEvent? = frame(line)?.let(::parse)
+
+    /** Decode once. Protocol verification and event projection share this bounded object. */
+    internal fun frame(line:String):JSONObject? {
+        if(line.isBlank())return null
+        if(line.length>NATIVE_FRAME_MAX_BYTES)throw IOException("Response frame is too large.")
+        return try{JSONObject(line)}catch(e:Exception){throw IOException("The response stream was malformed.",e)}
+    }
+
+    internal fun parse(item:JSONObject):ChatEvent? {
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
             "stage" -> item.optString("phase").takeIf{it in setOf("semantic_intent","provider_connecting","researching")}?.let{ChatEvent.Stage(it)}
@@ -131,6 +137,13 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
 internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
+    private const val PREVIEW_CALL_TIMEOUT_SECONDS = 350L
+    fun gatewayCollectionTimeoutMs(origin:String):Long =
+        if(BackendRoutes.netlifyPreviewOrigin(origin))(PREVIEW_CALL_TIMEOUT_SECONDS+20L)*1000L else COLLECTION_TIMEOUT_MS
+
+    fun extendPreviewCall(call:Call,origin:String) {
+        if(BackendRoutes.netlifyPreviewOrigin(origin))call.timeout().timeout(PREVIEW_CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+    }
     // Long direct inference is distinct from connection setup and short gateway requests.
     const val DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L * 60L
     const val DIRECT_COLLECTION_TIMEOUT_MS = (DIRECT_INFERENCE_TIMEOUT_SECONDS + 20L) * 1000L
@@ -355,7 +368,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }
     /** Not while a key is only being tried out: that says nothing about the saved one. */
     private fun gatewayRoutes()=publicEngine?.gatewayRoutes?.takeIf{adaptiveDraft==null}
-    private fun inference(path:String)=path==BackendRoutes.CHAT||path==BackendRoutes.STREAM
+    private fun inference(path:String)=path==BackendRoutes.CHAT||path==BackendRoutes.streamPath(origin)
     private fun verifyNative(data:JSONObject,path:String,request:Request?=null){
         if(request?.tag(AdaptiveCredentialDispatch::class.java)!=null&&data.optInt("adaptiveCredentialRevision")!=1)
             throw IOException("Adaptive credential gateway unavailable")
@@ -472,7 +485,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         })
     }
     }
-    fun chat(payload: JSONObject): Flow<ChatEvent> = (personalSession?.let{personal->
+    fun chat(payload: JSONObject, transportAudit:Boolean=false): Flow<ChatEvent> = (personalSession?.let{personal->
         flow<ChatEvent>{NativeInferenceScheduler.runNetwork{
             var visible=false
             try{
@@ -485,7 +498,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                     ?: if(!visible)personal.transientFallbackPayload(payload,e) else null
                 if(fallback==null)throw e
                 val reason=if(billing)"HTTP 402" else HybridFallbackPolicy.reason(e)?:throw e
-                chatUnscheduled(fallback).collect{event->
+                chatUnscheduled(fallback,transportAudit).collect{event->
                     emit(if(event is ChatEvent.Done)event.copy(nativeAudit=event.nativeAudit+mapOf(
                         "Fallback used" to "true","Access mode" to if(billing)"Adaptive (billing fallback)" else "Adaptive (transient fallback)",
                         "Requested provider" to personal.providerId,"Fallback reason" to reason)) else event)
@@ -495,7 +508,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     } ?: flow {
         // A task step carries its binding; anything else a task sends is not part of a resumable conversation.
         val direct=publicEngine?.takeIf{adaptiveDraft==null&&(!taskScoped||payload.optBoolean("adaptiveTaskInference"))}
-        NativeInferenceScheduler.runNetwork { emitAll(direct?.chat(payload){chatUnscheduled(payload)}?:chatUnscheduled(payload)) }
+        NativeInferenceScheduler.runNetwork { emitAll(direct?.chat(payload){chatUnscheduled(payload,transportAudit)}?:chatUnscheduled(payload,transportAudit)) }
     }).onEach{event->
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
@@ -507,36 +520,53 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
             .put("equalProviderPool",true).put("webSearchEnabled",false).put("textSuffix",true)
         NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(request)) }
     }.onEach{if(it is ChatEvent.Done)ProviderTelemetry.observe(it.provider,it.usage,it.quota)}
-    private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
+    private fun chatUnscheduled(payload: JSONObject, transportAudit:Boolean=false): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race
         // with publishing its reference. The worker belongs to this flow's scope.
         val requestId = java.util.UUID.randomUUID().toString()
-        val streamRequest = request(BackendRoutes.STREAM, payload).newBuilder()
+        val streamPath=BackendRoutes.streamPath(origin)
+        val streamRequest = request(streamPath, payload).newBuilder()
             .header("X-Aksara-Request-Id", requestId).build()
         val call = client.newCall(Dispatch.track(streamRequest))
+        ChatTransportBudget.extendPreviewCall(call,origin)
         val transportStarted=System.nanoTime()
-        fun trace(event: String) {
-            emitChatTiming("requestId=$requestId $event elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
+        fun elapsedMs()=(System.nanoTime()-transportStarted)/1_000_000L
+        fun trace(event: String) = emitChatTiming("requestId=$requestId $event elapsedMs="+elapsedMs())
+        val receipt=GatewayAttemptAudit(streamRequest.url.host,requestId,
+            TimeUnit.NANOSECONDS.toMillis(call.timeout().timeoutNanos()),client.readTimeoutMillis.toLong(),
+            if(streamPath==BackendRoutes.NETLIFY_PREVIEW_STREAM)"netlify-server-preview" else "netlify")
+        suspend fun publish(phase:String){
+            receipt.phase=phase
+            if(transportAudit)send(ChatEvent.Stage("",audit=receipt.attempt(elapsedMs())))
         }
         val work = launchSafely(
             onError = {
-                trace("transportError="+when(it) {
+                val kind=when(it) {
                     is java.io.InterruptedIOException -> "timeout"
                     is ApiFailure -> "http_"+it.status
                     is AnswerInterrupted -> "interrupted"
                     else -> "transport"
-                })
+                }
+                trace("transportError="+kind)
+                if(receipt.phase!="missing_terminal")publish(if(receipt.firstDeltaMs==null)"before_first_delta_"+kind else "after_first_delta_"+kind)
                 close(BackendNetworkErrors.translate(it,origin))
             },
             block = {
-                var firstFrame=false
+                publish("dispatch")
                 val response = try { call.execute() } catch(e: IOException) { throw if(Dispatch.neverSent(call)) NeverSentException(e) else e }
                 response.use { res ->
-                    trace("gatewayHeaders="+res.code+" correlated="+(res.header("X-Aksara-Request-Id")==requestId))
-                    if (res.code in listOf(404, 405, 501)) {
+                    receipt.headersMs=elapsedMs()
+                    receipt.http=res.code
+                    receipt.correlated=res.header("X-Aksara-Request-Id")==requestId
+                    trace("gatewayHeaders="+res.code+" correlated="+receipt.correlated)
+                    publish("headers")
+                    if (streamPath==BackendRoutes.STREAM && res.code in listOf(404, 405, 501)) {
                         // An explicit unsupported route can safely fall back before inference.
+                        // This buffered request has a different transport and must not be
+                        // reported as the completed streaming attempt.
+                        publish("unsupported_stream_route")
                         val result = postRaw(BackendRoutes.CHAT, payload)
-                        send(Ndjson.parse(JSONObject(result.toString()).put("type","done").toString())!!)
+                        send(Ndjson.parse(result.put("type","done"))!!)
                         close(); return@launchSafely
                     }
                     if (res.isSuccessful && !res.header("Content-Type").orEmpty().contains("application/x-ndjson",ignoreCase=true)) {
@@ -544,13 +574,17 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         val data=runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }
                             .getOrElse { throw IOException("The gateway returned an invalid response.") }
                         if(data.optString("reply").isBlank())throw IOException("The gateway returned a response without an answer.")
-                        verifyNative(data,BackendRoutes.STREAM,call.request())
-                        send(Ndjson.parse(data.put("type","done").toString())!!)
+                        verifyNative(data,streamPath,call.request())
+                        receipt.accept(data.optJSONObject("gatewayTransport"))
+                        val event=Ndjson.parse(data.put("type","done")) as ChatEvent.Done
+                        receipt.phase=if(event.partial)"partial:"+event.partialReason.ifBlank{"unknown"} else "complete"
+                        send(event.copy(nativeAudit=event.nativeAudit+receipt.completed(elapsedMs())))
                         close(); return@launchSafely
                     }
                     if (!res.isSuccessful) {
                         val body = runCatching { JSONObject(res.body?.boundedText(2_000_000).orEmpty()) }.getOrDefault(JSONObject())
-                        throw ApiFailure(res.code, body.optString("error", "HTTP ${res.code}"), retryAfter(res,body),
+                        receipt.accept(body.optJSONObject("gatewayTransport"))
+                        throw ApiFailure(res.code, body.optString("error", "HTTP "+res.code), retryAfter(res,body),
                             accepted = body.optString("code")=="STREAM_INTERRUPTED", code = body.optString("code"))
                     }
                     val source = res.body?.source() ?: throw IOException("The response stream was empty.")
@@ -560,29 +594,42 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         val line = try { source.readUtf8LineStrict(NATIVE_FRAME_MAX_BYTES) } catch(e: java.io.EOFException) {
                             if(source.buffer.size in 1..NATIVE_FRAME_MAX_BYTES) source.buffer.readUtf8() else throw e
                         }
-                        if(line.isNotBlank()){
-                            val frame=JSONObject(line)
-                            if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
+                        val frame=Ndjson.frame(line)?:continue
+                        receipt.lastFrameMs=elapsedMs()
+                        val type=frame.optString("type")
+                        if(type=="transport"){
+                            if(receipt.accept(frame))publish("gateway_admitted")
+                            continue
                         }
-                        val event = Ndjson.parse(line)
-                        if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.") }
-                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L);trace("firstDelta")}
-                        if (event is ChatEvent.Done) {
-                            val audit=mapOf(
-                                "Gateway endpoint" to res.request.url.host,
-                                "Gateway request ID" to requestId,
-                                "Gateway request correlated" to (res.header("X-Aksara-Request-Id")==requestId).toString(),
-                                "Gateway HTTP elapsed ms" to ((System.nanoTime()-transportStarted)/1_000_000L).toString())
-                            send(event.copy(nativeAudit=event.nativeAudit+audit))
+                        if(type=="done")verifyNative(frame,streamPath,call.request())
+                        if(type=="done"||type=="error")receipt.accept(frame.optJSONObject("gatewayTransport"))
+                        val event = Ndjson.parse(frame)
+                        if (event is ChatEvent.Delta) {
+                            chars += event.text.length
+                            if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.")
+                            if(event.text.isNotEmpty()){
+                                receipt.lastDeltaMs=receipt.lastFrameMs
+                                if(receipt.firstDeltaMs==null){
+                                    receipt.firstDeltaMs=receipt.lastDeltaMs
+                                    emitChatTiming("firstDeltaTransportMs="+elapsedMs())
+                                    trace("firstDelta")
+                                    publish("first_delta")
+                                }
+                            }
+                        }
+                        if(event is ChatEvent.Done){
+                            receipt.phase=if(event.partial)"partial:"+event.partialReason.ifBlank{"unknown"} else "complete"
+                            send(event.copy(nativeAudit=event.nativeAudit+receipt.completed(elapsedMs())))
                             trace("terminal="+event.partialReason.ifBlank { if(event.partial)"partial" else "complete" }); done = true; break
                         }
                         if (event != null) send(event)
                     }
                     if (!done) {
+                        val firstFrame=receipt.firstDeltaMs!=null
                         trace("terminal=missing")
-                        // Record where the stream ended so a physical test can separate a gateway/function
-                        // limit (before first token) from a mid-answer cut.
-                        emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
+                        // Missing terminal is distinct from a committed bounded partial.
+                        publish("missing_terminal")
+                        emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+elapsedMs())
                         // The gateway closed its response properly without any answer: it is over, and another route may
                         // be asked. A connection that breaks fails in the read above and stays uncertain.
                         throw if(firstFrame) AnswerInterrupted(true) else ApiFailure(502,StreamEnd.message(false),interruption="empty")
@@ -606,7 +653,7 @@ internal object StreamEnd{
         "The answer was interrupted mid-stream. The partial text is kept; tap Retry for a complete answer."
     else "The gateway connection closed before the provider answered. Nothing was received; tap Retry."
 }
-private fun kotlinx.coroutines.CoroutineScope.launchSafely(onError: (Throwable) -> Unit, block: suspend () -> Unit) =
+private fun kotlinx.coroutines.CoroutineScope.launchSafely(onError: suspend (Throwable) -> Unit, block: suspend () -> Unit) =
     launch(context = coroutineContext) {
         try {
             block()

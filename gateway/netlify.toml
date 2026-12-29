@@ -5,3 +5,8 @@
   directory = "entrypoints"
   node_bundler = "esbuild"
   external_node_modules = ["@netlify/blobs"]
+
+# Netlify Server Early Access requires Node 24+. Only the Deploy Preview
+# context is changed; the owner still controls publication.
+[context.deploy-preview.environment]
+  NODE_VERSION = "24"
