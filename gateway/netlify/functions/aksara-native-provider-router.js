@@ -130,9 +130,34 @@ function retryAfterSeconds(fallback=3,cloudflareAI=null){
  // provider even though another one has already recovered.
  return providers.length?Math.max(1,Math.min(...providers.map(p=>p.retryAfterSeconds))):fallback;
 }
-function blockedClassifierPrefix(text){
- const value=String(text).replace(/\*\*/g,"").trimStart().toLowerCase();
- return ["user safety:","response safety:"].some(prefix=>prefix.startsWith(value)||value.startsWith(prefix));
+// Classifier detection concerns only the leading prefix. The old loop
+// normalized the entire growing answer on every token (quadratic work).
+// Track exactly the same Markdown-bold pairs, leading whitespace, and
+// case-insensitive prefix across frame boundaries, then stop inspecting.
+function classifierPrefixGuard(){
+ const prefixes=["user safety:","response safety:"];
+ let normalized="",pendingStar=false,state="pending";
+ const consume=value=>{
+  if(!normalized&&!value.trim())return;
+  normalized+=value.toLowerCase();
+  if(prefixes.some(prefix=>normalized.startsWith(prefix)))state="blocked";
+  else if(!prefixes.some(prefix=>prefix.startsWith(normalized)))state="allowed";
+ };
+ return delta=>{
+  if(state!=="pending")return state;
+  for(const c of delta){
+   if(pendingStar){
+    pendingStar=false;
+    if(c==="*")continue;
+    consume("*");
+    if(state!=="pending")break;
+   }
+   if(c==="*"){pendingStar=true;continue;}
+   consume(c);
+   if(state!=="pending")break;
+  }
+  return state;
+ };
 }
 function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
@@ -395,6 +420,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
     let full="",finish="",model=body.model,usage=null,sent=0;
+    const prefixGuard=classifierPrefixGuard();
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     const marked=await readSSE(res.body,chunk=>{
      if(typeof chunk.model==="string"&&chunk.model.trim()){
@@ -415,13 +441,17 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      const delta=unified&&choice?unified.openAI(choice.delta??{}):visibleContent(choice?.delta?.content);
      if(typeof delta==="string"&&delta){
       if(!firstUpstreamText){firstUpstreamText=true;providerTiming("upstream_first_text",{attemptMs:Date.now()-attemptStarted});}
-      if(full.length+delta.length>replyLimit){
+      const before=full.length;
+      let acceptedDelta=delta;
+      if(before+delta.length>replyLimit){
        if(format==="json")throw new Error("Structured reply exceeds session envelope.");
-       full+=replyPrefix(delta,replyLimit-full.length);localOutputLimit=true;localLimitReason="session_limit";
-      }else full+=delta;
-      // Guard classifier prefixes, but do not hold 160 characters of an ordinary answer.
-      if((!unified||modelReported||boundUnifiedModel)&&!blockedClassifierPrefix(full)&&full.length>sent){
-       emitted=true;onDelta(full.slice(sent));sent=full.length;
+       acceptedDelta=replyPrefix(delta,replyLimit-before);localOutputLimit=true;localLimitReason="session_limit";
+      }
+      full+=acceptedDelta;
+      const prefixState=prefixGuard(acceptedDelta);
+      // Inspect only the leading prefix; stream accepted chunks directly after it resolves.
+      if((!unified||modelReported||boundUnifiedModel)&&prefixState==="allowed"&&full.length>sent){
+       emitted=true;onDelta(sent===before?acceptedDelta:full.slice(sent));sent=full.length;
        if(!finish&&!localOutputLimit&&format!=="json"&&timeIsUp(deadline)){localOutputLimit=true;localLimitReason="gateway_deadline";}
       }
      }
@@ -687,4 +717,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false,avoid=""){
  }
  return null;
 }
-module.exports={unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,complete,configured,enabled,freeCatalog,availability,retryAfterSeconds};
+module.exports={classifierPrefixGuard,unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,complete,configured,enabled,freeCatalog,availability,retryAfterSeconds};
