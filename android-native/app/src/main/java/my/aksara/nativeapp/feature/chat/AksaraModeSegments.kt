@@ -43,7 +43,7 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
         val rowHeight=42.dp
         Box(Modifier.fillMaxWidth().height(rowHeight*labels.size)){
             val span=rememberLiquidSpan(labels.indexOf(selected).coerceAtLeast(0).toFloat(),animated)
-            if(selected in labels)Box(Modifier.liquidSpan(span,vertical=true,slots=labels.size).padding(2.dp).aksaraGlassLift(RoundedCornerShape(14.dp)))
+            if(selected in labels)AksaraSelectionLens(Modifier.liquidSpan(span,vertical=true,slots=labels.size).padding(2.dp),14.dp,AksaraUnifiedGlass.primary.copy(alpha=.14f))
             Column(Modifier.fillMaxSize()){
                 labels.forEach{label->Box(Modifier.fillMaxWidth().height(rowHeight).aksaraMotionClick(enabled=enabled&&optionEnabled(label),selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){AksaraText(label,size=12f,weight=if(selected==label)700 else 500)}}
             }
@@ -52,15 +52,20 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
     }
     if(horizontalScroll){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(2.dp)){
-            labels.forEach{label->Box(Modifier.width(116.dp).height(40.dp).aksaraGlobalSelectionRow(selected==label,enabled&&optionEnabled(label)){onSelect(label)},contentAlignment=Alignment.Center){AksaraText(label,size=12f,weight=if(selected==label)700 else 500)}}
+            labels.forEach { label ->
+                val chosen=selected==label
+                Box(Modifier.width(116.dp).height(40.dp).aksaraMotionClick(enabled=enabled&&optionEnabled(label),selected=chosen){onSelect(label)},contentAlignment=Alignment.Center){
+                    if(chosen) AksaraSelectionLens(Modifier.matchParentSize(),14.dp,AksaraUnifiedGlass.primary.copy(alpha=.14f))
+                    AksaraText(label,size=12f,weight=if(chosen)700 else 500)
+                }
+            }
         }
         return
     }
     AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=22.dp,border=Color.Transparent){
       Box(Modifier.fillMaxSize().padding(2.dp)){
         val span=rememberLiquidSpan(labels.indexOf(selected).coerceAtLeast(0).toFloat(),animated)
-        if(selected in labels)Box(Modifier.liquidSpan(span,vertical=false,slots=labels.size).padding(1.dp)
-            .aksaraGlassLift(RoundedCornerShape(20.dp)))
+        if(selected in labels)AksaraSelectionLens(Modifier.liquidSpan(span,vertical=false,slots=labels.size).padding(1.dp),20.dp,AksaraUnifiedGlass.primary.copy(alpha=.14f))
         Row(Modifier.fillMaxSize()){
             labels.forEach{label->
                 Box(Modifier.weight(1f).fillMaxHeight().aksaraMotionClick(enabled=enabled&&optionEnabled(label),selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){
@@ -138,9 +143,12 @@ internal fun AksaraSettingsSwitch(label:String,checked:Boolean,onChange:(Boolean
     val glass=AksaraThemeState.isDefault
     Box(Modifier.graphicsLayer{alpha=if(enabled)1f else .5f}.size(width=48.dp,height=29.dp)
         .then(if(checked)Modifier.aksaraGlassLift(pill,1.7f) else Modifier.clip(pill).background(AksaraUnifiedGlass.primary.copy(alpha=.10f)).then(if(glass)Modifier.aksaraGlassRim(pill,1.4f) else Modifier))){
-        val thumbInk=if(glass)Color.White else AksaraUnifiedGlass.primary
-        Box(Modifier.offset{IntOffset((3.dp+19.dp*at).roundToPx(),3.dp.roundToPx())}.size(23.dp).clip(CircleShape)
-            .drawBehind{drawRect(thumbInk.copy(alpha=.45f+.55f*at.coerceIn(0f,1f)))})
+        val thumb=Modifier.offset{IntOffset((3.dp+19.dp*at).roundToPx(),3.dp.roundToPx())}.size(23.dp)
+        if(glass) AksaraSelectionLens(thumb,999.dp,Color.Transparent,1.65f)
+        else {
+            val thumbInk=AksaraUnifiedGlass.primary
+            Box(thumb.clip(CircleShape).drawBehind{drawRect(thumbInk.copy(alpha=.45f+.55f*at.coerceIn(0f,1f)))})
+        }
     }
 }
 

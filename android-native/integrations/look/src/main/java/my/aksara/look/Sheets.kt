@@ -6,6 +6,7 @@ package my.aksara.look
 import android.app.Dialog
 import android.graphics.drawable.InsetDrawable
 import android.view.View
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -140,14 +141,21 @@ fun AksaraSnackbarHost(
     }
 }
 
-/** A switch without Material's grey: off is a clear track with a white thumb, on is a white track with a dark one. */
+/** Keep Material motion, semantics and input handling. Only replace the visible thumb. */
+@Composable
+fun aksaraSwitchThumb(): (@Composable () -> Unit)? {
+    if (!AksaraLook.isGlass) return null
+    return { Box(Modifier.size(24.dp).aksaraGlass(12.dp, Color.Transparent, selected = true)) }
+}
+
+/** Let the shared lens behind adaptive switches show through the Material track. */
 @Composable
 fun aksaraSwitchColors(): SwitchColors = if (!AksaraLook.isGlass) SwitchDefaults.colors() else SwitchDefaults.colors(
-    checkedThumbColor = Color(0xFF17191C),
-    checkedTrackColor = Color.White,
+    checkedThumbColor = Color.Transparent,
+    checkedTrackColor = Color(0x20FFFFFF),
     checkedBorderColor = Color.Transparent,
-    uncheckedThumbColor = Color.White,
-    uncheckedTrackColor = Color(0x47FFFFFF),
+    uncheckedThumbColor = Color.Transparent,
+    uncheckedTrackColor = Color(0x10FFFFFF),
     uncheckedBorderColor = Color.Transparent,
 )
 

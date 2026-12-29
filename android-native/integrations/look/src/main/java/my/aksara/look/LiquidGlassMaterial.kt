@@ -25,7 +25,7 @@ object LiquidGlassMaterial {
             sourceWidth >= left + width && sourceHeight >= top + height
         val radius: Float get() = corner.coerceIn(0f, min(width, height) * .5f)
         /** Maximum bevel width in source pixels. Source adapters may request matching outsets. */
-        val bevel: Float get() = (min(width, height) * .245f).coerceIn(2f * density, 32f * density).coerceAtMost(min(width, height) * .5f)
+        val bevel: Float get() = (min(width, height) * .245f).coerceIn(2f * density, 18f * density).coerceAtMost(min(width, height) * .5f)
     }
 
     data class Motion(
@@ -130,12 +130,20 @@ object LiquidGlassMaterial {
             float cosI = sqrt(max(1.0 - sinI*sinI, 0.0001));
             float sinT = sinI / 1.45;
             float cosT = sqrt(max(1.0 - sinT*sinT, 0.0001));
-            float bend = (sinI*cosT - cosI*sinT) * band * 1.85 * strength;
+            // Bound the offset by the real overscan. Large sheets previously stretched
+            // the same last texel across a wide band beyond the source.
+            float available = min(origin.x, origin.y);
+            float travel = available > 0.0 ? min(band * 1.85, available * 1.95) : band * 1.85;
+            float bend = (sinI*cosT - cosI*sinT) * travel * strength;
             float2 d = -normal * bend;
             float2 toTouch = xy - touch.xy;
             float reach = max(min(extent.x, extent.y) * 0.4, 1.0);
             float pressure = touch.z * exp(-dot(toTouch,toTouch)/(reach*reach));
             d -= toTouch * pressure * 0.07 * strength;
+            if (available > 0.0) {
+                float2 limit = float2(available * 0.97);
+                d = clamp(d, -limit, limit);
+            }
             half4 scene = backdrop.eval(bounded(p + d));
             if (dispersion > 0.5 && bevel > 0.03) {
                 scene.r = backdrop.eval(bounded(p + d*1.025)).r;

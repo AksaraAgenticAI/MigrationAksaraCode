@@ -13,7 +13,6 @@
         android:background="@drawable/aksara_bar"
         app:tabRippleColor="?attr/colorControlHighlight"
         app:tabIconTint="?android:attr/textColorPrimary"
-        app:tabIndicatorColor="@color/aksara_tab_color"
         app:tabGravity="fill"
         app:tabMinWidth="60dp"
         app:tabIndicator="@drawable/aksara_tab"

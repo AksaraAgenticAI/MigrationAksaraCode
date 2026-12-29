@@ -634,6 +634,8 @@ private fun AdBlockingRow(state: BrowserComposeState, onClick: () -> Unit) = Row
     Switch(
         checked = state.adBlocking == BrowserViewState.AdBlocking.ON,
         onCheckedChange = null,
+        modifier = if (my.aksara.look.AksaraLook.isGlass) Modifier.aksaraGlass(999.dp, Color.Transparent) else Modifier,
+        thumbContent = my.aksara.look.aksaraSwitchThumb(),
         colors = aksaraSwitchColors(),
     )
 }

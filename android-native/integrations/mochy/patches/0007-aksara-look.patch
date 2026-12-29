@@ -6949,7 +6949,7 @@ index 639a7f8..d686953 100644
                      Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                          Text(stringResource(R.string.libexpose_startup), Modifier.weight(1f))
 -                        Switch(checked = startup, onCheckedChange = {
-+                        Switch(colors = my.aksara.look.aksaraSwitchColors(), checked = startup, onCheckedChange = {
++                        Switch(thumbContent = my.aksara.look.aksaraSwitchThumb(), colors = my.aksara.look.aksaraSwitchColors(), checked = startup, onCheckedChange = {
                              grants.startup = it
                              startup = it
                          })
@@ -6969,7 +6969,7 @@ index 5655277..07b0f5c 100644
          Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
              Text(stringResource(R.string.module_auto_web), color = Color.White, modifier = Modifier.weight(1f))
 -            androidx.compose.material3.Switch(checked = enabled, onCheckedChange = {
-+            androidx.compose.material3.Switch(colors = my.aksara.look.aksaraSwitchColors(), checked = enabled, onCheckedChange = {
++            androidx.compose.material3.Switch(thumbContent = my.aksara.look.aksaraSwitchThumb(), colors = my.aksara.look.aksaraSwitchColors(), checked = enabled, onCheckedChange = {
                  enabled = it
                  prefs.edit().putBoolean(entry.id, it).apply()
              })
@@ -6995,7 +6995,7 @@ index 5655277..07b0f5c 100644
                  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                      Text(host, modifier = Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
 -                    androidx.compose.material3.Switch(checked = allowed, onCheckedChange = { on ->
-+                    androidx.compose.material3.Switch(colors = my.aksara.look.aksaraSwitchColors(), checked = allowed, onCheckedChange = { on ->
++                    androidx.compose.material3.Switch(thumbContent = my.aksara.look.aksaraSwitchThumb(), colors = my.aksara.look.aksaraSwitchColors(), checked = allowed, onCheckedChange = { on ->
                          if (on) askToAllow(host) else {
                              ModuleTraffic.setAllowed(entry.id, host, false, policyKey)
                              permissions = ModuleTraffic.hosts(entry.id)

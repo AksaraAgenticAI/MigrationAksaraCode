@@ -150,7 +150,6 @@
             android:layout_height="wrap_content"
             android:background="@drawable/aksara_bar"
             app:tabGravity="fill"
-            app:tabIndicatorColor="@color/aksara_tab_color"
             app:tabMode="scrollable"
             app:tabRippleColor="?attr/colorControlHighlight"
             app:tabTextColor="?android:attr/textColorSecondary"

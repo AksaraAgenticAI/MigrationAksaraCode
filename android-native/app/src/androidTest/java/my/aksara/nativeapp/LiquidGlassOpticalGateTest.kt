@@ -54,6 +54,7 @@ import my.aksara.look.WallpaperPicture
 import my.aksara.look.aksaraGlass
 import my.aksara.nativeapp.core.design.FluidityLens
 import my.aksara.nativeapp.core.design.AksaraGlassSurface
+import my.aksara.nativeapp.core.design.AksaraSelectionLens
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.LiquidGlassRole
 import my.aksara.nativeapp.core.design.LocalBackdrop
@@ -78,7 +79,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC }
+    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -124,6 +125,12 @@ class LiquidGlassOpticalGateTest {
                         renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
                     }
                 }.liquidGlassSource(haze))
+                Path.SELECT_LEFT, Path.SELECT_RIGHT -> CompositionLocalProvider(LocalBackdrop provides haze) {
+                    AksaraGlassSurface(Modifier.matchParentSize(),radius=18.dp,role=LiquidGlassRole.Modal,physics=false) {
+                        val left=if(path==Path.SELECT_LEFT) 24.dp else 96.dp
+                        AksaraSelectionLens(Modifier.offset(left,36.dp).size(60.dp,48.dp),24.dp,Color.Transparent)
+                    }
+                }
                 Path.PRODUCTION, Path.PRODUCTION_INTRINSIC -> CompositionLocalProvider(LocalBackdrop provides haze) {
                     val surface = Modifier.offset(8.dp,8.dp).then(
                         if(path==Path.PRODUCTION_INTRINSIC) Modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Min)
@@ -250,7 +257,8 @@ class LiquidGlassOpticalGateTest {
             val raw=capture(Path.RAW)
             val density=compose.activity.resources.displayMetrics.density
             val y=raw.height/2
-            for(role in listOf(LiquidGlassRole.Floating,LiquidGlassRole.Modal,LiquidGlassRole.Bubble)) {
+            for(role in listOf(LiquidGlassRole.Floating,LiquidGlassRole.Modal,LiquidGlassRole.Bubble,
+                LiquidGlassRole.Row,LiquidGlassRole.Content)) {
                 compose.runOnIdle { productionRole=role }
                 val rendered=capture(Path.PRODUCTION)
                 keep(rendered,"production-"+role.name.lowercase())
@@ -276,6 +284,38 @@ class LiquidGlassOpticalGateTest {
             assertTrue("Production backdrop stale",distance(newSource.getPixel(x,y),newGlass.getPixel(x,y))<=9)
         } finally {
             compose.runOnUiThread { AksaraThemeState.set(previousTheme) }
+        }
+    }
+
+    @Test fun nestedSelectionMovesWithoutLeavingTintOrAnOldLens() {
+        if(Build.VERSION.SDK_INT<33) return
+        val previous=AksaraThemeState.theme
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("default") }
+            compose.setContent { Fixture() }
+            val raw=capture(Path.RAW)
+            val left=capture(Path.SELECT_LEFT)
+            val right=capture(Path.SELECT_RIGHT)
+            keep(left,"selector-left")
+            keep(right,"selector-right")
+            val density=compose.activity.resources.displayMetrics.density
+            val y=raw.height/2
+            fun compare(at:Int, active:Bitmap, inactive:Bitmap) {
+                fun px(dp:Int)=(dp*density).roundToInt()
+                val middle=px(at+30)
+                assertTrue("Clouded selection centre",distance(raw.getPixel(middle,y),active.getPixel(middle,y))<=9)
+                val edge=px(at+1)..px(at+11)
+                assertTrue("Missing selection displacement",edge.any { x ->
+                    distance(raw.getPixel(x,y),active.getPixel(x,y))>180
+                })
+                assertTrue("Stale selection edge",edge.all { x ->
+                    distance(raw.getPixel(x,y),inactive.getPixel(x,y))<=9
+                })
+            }
+            compare(24,left,right)
+            compare(96,right,left)
+        } finally {
+            compose.runOnUiThread { AksaraThemeState.set(previous) }
         }
     }
 

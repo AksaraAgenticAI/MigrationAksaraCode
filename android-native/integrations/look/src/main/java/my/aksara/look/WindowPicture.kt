@@ -32,7 +32,7 @@ abstract class WindowPicture : Drawable() {
     private var shownPicture: Bitmap? = null
     private var pictureShader: BitmapShader? = null
 
-    private fun view(): View? {
+    protected fun view(): View? {
         var owner: Any? = callback
         while (owner is Drawable) owner = owner.callback
         return owner as? View
@@ -130,7 +130,20 @@ open class GlassSurface(
     private val rim: Boolean = true,
 ) : WindowPicture() {
     private val over = Paint(Paint.ANTI_ALIAS_FLAG)
+    protected var selectionLens = false
     private var selected = false
+    private val glint by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
+
+    /** Soft selection edge, with no uniform fill over the sampled picture. */
+    private fun selectionEdge(canvas: Canvas, width: Float, height: Float, corner: Float) {
+        for (step in 1..3) {
+            val inset = min(step * density, min(width,height) / 4f)
+            glint.strokeWidth = 2f * inset
+            glint.color = Color.argb(28 - step * 5, 255, 255, 255)
+            canvas.drawRoundRect(inset,inset,width-inset,height-inset,
+                (corner-inset).coerceAtLeast(0f),(corner-inset).coerceAtLeast(0f),glint)
+        }
+    }
     private val renderer by lazy { LiquidGlassMaterial.Renderer.create() }
 
     /** Rows and tabs that are selected say so without a second kind of surface. */
@@ -181,13 +194,15 @@ open class GlassSurface(
         over.color = when {
             visibleScene == null && glass -> BEFORE_PICTURE
             visibleScene == null -> flat
-            !rim && hardwareOptics -> LIFT
+            !rim && hardwareOptics -> Color.TRANSPARENT
             // Unavailable shader/software/older Android use the existing fallback.
             lens == null -> NO_LENS
             else -> Color.TRANSPARENT
         }
         if (over.color != Color.TRANSPARENT) canvas.drawRoundRect(0f, 0f, width, height, corner, corner, over)
-        if (selected) {
+        if ((selected || selectionLens) && glass && visibleScene != null) {
+            selectionEdge(canvas,width,height,corner)
+        } else if (selected) {
             over.color = if (!glass && Color.luminance(flat) > 0.5f) SELECTED_ON_LIGHT else SELECTED
             canvas.drawRoundRect(0f, 0f, width, height, corner, corner, over)
         }
@@ -203,7 +218,6 @@ open class GlassSurface(
         private val STILL_MOTION = LiquidGlassMaterial.Motion(lightY=1f,dispersion=false)
         private val SELECTED = Color.argb(56, 255, 255, 255)
         private val SELECTED_ON_LIGHT = Color.argb(28, 0, 0, 0)
-        private val LIFT = Color.argb(30, 255, 255, 255)
         private val NO_LENS = Color.argb(20, 10, 23, 34)
 
     }
