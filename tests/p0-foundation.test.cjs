@@ -141,12 +141,9 @@ test('the native engines are built once and shared, and a release takes only wha
   const setup = read('.github/actions/android-build-setup/action.yml');
   const engines = read('android-native/ci/native_engines.py');
   for (const workflow of [source, release]) assert.match(workflow, /uses: \.\/\.github\/workflows\/native-engines\.yml/);
-  assert.equal(source.match(/needs: \[scope, native-engines\]/g).length, 3);
-  // Two normal consumers plus the owner repo's dedicated preview, which reuses
-  // the exact same native-engines artifacts and cannot run on fork or main.
-  const preview=source.slice(source.indexOf("  android-cloudflare-preview:"),source.indexOf("  android-release:"));
-  assert.match(preview,/needs: \[scope, native-engines\]/);
-  assert.match(preview,/github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.head_ref == 'feat\/cloudflare-gateway-preview'/);
+  assert.equal(source.match(/needs: \[scope, native-engines\]/g).length, 2);
+  // Only normal debug and release consumers remain while the Cloudflare APK preview is paused.
+  assert.doesNotMatch(source,/android-cloudflare-preview:|aksara-cloudflare-preview-apks/);
   assert.equal(source.match(/uses: \.\/\.github\/workflows\/native-engines\.yml/g).length,1);
   assert.match(release, /needs: \[workstation, native-engines\]/);
   assert.match(setup, /native_engines\.py fetch concat-arm64-v8a concat-x86_64/);
