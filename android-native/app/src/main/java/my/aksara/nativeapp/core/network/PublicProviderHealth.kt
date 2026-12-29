@@ -171,6 +171,19 @@ internal class PublicProviderHealth(
     }
 
     /**
+     * A successful explicit health check against the same IP-restricted preview
+     * proves that the gateway's old admission refusal no longer applies.
+     * This is not inference success and never clears rate limits or upstream rests.
+     */
+    fun previewAdmissionVerified()=synchronized(lock){
+        val s=state(GATEWAY)
+        if(s.http!=403||s.reason !in setOf("http_403","preview_access_denied")||s.confirmed)return@synchronized
+        s.cooldownUntil=0;s.http=200;s.reason="preview_admission_verified";s.checkedAt=now()
+        s.models[""]?.takeIf{it.http==403&&!it.confirmed}?.let{it.cooldownUntil=0;it.http=null}
+        persist()
+    }
+
+    /**
      * The network this device uses changed. Only pauses that came from failing to connect end here: an allowance
      * or an access decision belongs to the endpoint, and moving to another network is no reason to ask it again.
      */

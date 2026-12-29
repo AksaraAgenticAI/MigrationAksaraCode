@@ -9,12 +9,14 @@ import kotlin.math.roundToInt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.network.ChatApi
+import my.aksara.nativeapp.core.network.ChatTransportBudget
 
 /** One look at ILMU, shared by a page and the refresh control in its header. What was seen last stays until the next answer. */
 @Stable internal class IlmuCheck{
@@ -28,10 +30,16 @@ import my.aksara.nativeapp.core.network.ChatApi
 /** What is left of ILMU's limits. AI Models → ILMU and Settings → Usage both show this page. The gateway holds the API key and
  * counts for everybody, so this device has nothing to set up. */
 @Composable internal fun IlmuUsageContent(check:IlmuCheck){
+    val context=LocalContext.current.applicationContext
     LaunchedEffect(check.asked){
         check.checking=true
         // Lists models, which costs nothing.
-        try{check.connection=IlmuConnection.check(ChatApi(BuildConfig.API_ORIGIN))}
+        try{
+            val connection=IlmuConnection.check(ChatApi(BuildConfig.API_ORIGIN))
+            check.connection=connection
+            if(ChatTransportBudget.previewGatewayEnabled&&connection.connected)
+                AdaptiveContextSharing.engine(context).previewAdmissionVerified()
+        }
         catch(e:CancellationException){throw e}
         catch(_:Exception){check.connection=IlmuConnection.UNREACHABLE}
         finally{check.checking=false}

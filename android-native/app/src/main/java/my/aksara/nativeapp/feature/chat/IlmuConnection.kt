@@ -3,6 +3,8 @@ package my.aksara.nativeapp.feature.chat
 import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.BackendRoutes
 import my.aksara.nativeapp.core.network.ChatApi
+import my.aksara.nativeapp.core.network.ApiFailure
+import my.aksara.nativeapp.core.network.ChatTransportBudget
 import org.json.JSONObject
 
 /** What is left of the limits of ILMU in whole percent, as the gateway counted it for this network. Amounts stay in the ILMU console. */
@@ -36,7 +38,7 @@ internal data class IlmuUsage(val today:Share,val month:Share,val plan:Int?,val 
 }
 
 /** What the gateway says about ILMU: whether it is connected or rests, and what is left. */
-internal data class IlmuConnection(val state:String,val usage:IlmuUsage?=null){
+internal data class IlmuConnection(val state:String,val usage:IlmuUsage?=null,val httpStatus:Int?=null){
     /** ILMU accepts the gateway's key. */
     val connected get()=state=="ready"
     fun label(text:(String,String)->String=::appText):String=when(state){
@@ -44,6 +46,8 @@ internal data class IlmuConnection(val state:String,val usage:IlmuUsage?=null){
         "resting"->text("Resting, Free Fallback answers","Berehat, Free Fallback menjawab")
         "server_not_configured"->text("The gateway has no ILMU key yet","Gateway belum ada kunci ILMU")
         "provider_unavailable"->text("ILMU did not accept the check","ILMU tidak menerima semakan")
+        "preview_access_denied"->text("Preview access denied (HTTP 403). Check the allowed IP.","Akses preview ditolak (HTTP 403). Semak IP yang dibenarkan.")
+        "gateway_http"->text("Gateway returned HTTP $httpStatus","Gateway memulangkan HTTP $httpStatus")
         else->text("The gateway could not be reached","Gateway tidak dapat dihubungi")
     }
     /** Only what the bars do not tell by themselves. */
@@ -56,8 +60,14 @@ internal data class IlmuConnection(val state:String,val usage:IlmuUsage?=null){
         const val PROVIDER="ilmu"
         val UNREACHABLE=IlmuConnection("unreachable")
         /** Lists the provider's models through the gateway. No inference, so no charge. */
-        suspend fun check(api:ChatApi)=parse(api.post(BackendRoutes.CHAT,
-            JSONObject().put("providerStatus",true).put("probe",true).put("probeProvider",PROVIDER)))
+        suspend fun check(api:ChatApi):IlmuConnection=try{
+            parse(api.post(BackendRoutes.CHAT,JSONObject().put("providerStatus",true).put("probe",true).put("probeProvider",PROVIDER)))
+        }catch(e:ApiFailure){
+            failed(e,ChatTransportBudget.previewGatewayEnabled&&api.origin==BackendRoutes.configuredOrigin)
+        }
+        internal fun failed(error:ApiFailure,preview:Boolean)=IlmuConnection(
+            if(preview&&error.status==403&&error.message=="Gateway preview access denied.")"preview_access_denied" else "gateway_http",
+            httpStatus=error.status)
         fun parse(response:JSONObject):IlmuConnection{
             val own=response.optJSONObject("ilmu")?:return IlmuConnection("server_not_configured")
             val rows=response.optJSONArray("providers")

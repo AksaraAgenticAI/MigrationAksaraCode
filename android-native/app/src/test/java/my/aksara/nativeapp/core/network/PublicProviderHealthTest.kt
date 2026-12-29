@@ -10,6 +10,19 @@ class PublicProviderHealthTest {
     private fun p(id:String)=PublicProviderCatalog.provider(id)
     private fun PublicProviderHealth.use(id:String,model:String="m"):Boolean=acquire(p(id),model).also{if(it)release(id)}
 
+    @Test fun verifiedPreviewAdmissionClearsOnlyTheGateway403PauseWithoutInventingInference(){
+        val h=health();val gateway=PublicProviderHealth.GATEWAY
+        h.failure(gateway,"",403,"http_403")
+        h.failure("blockrun","x",403,"http_403")
+        assertEquals(3600L,h.view(gateway).retryAfterSeconds)
+        h.previewAdmissionVerified()
+        assertNull(h.view(gateway).retryAfterSeconds)
+        assertFalse(h.verified(gateway))
+        assertEquals(3600L,h.view("blockrun").retryAfterSeconds)
+        h.failure(gateway,"",429,"rate_limit",120,true)
+        h.previewAdmissionVerified()
+        assertEquals(120L,h.view(gateway).retryAfterSeconds)
+    }
     @Test fun publishedAllowancesAreRespectedPerProviderAndPerModel(){
         val h=health()
         repeat(2){assertTrue(h.use("ovhcloud","a"))}
