@@ -193,10 +193,13 @@ object LiquidGlassMaterial {
             float facing = 0.5 + 0.5 * dot(normal,normalize(light + float2(0.0001,0.0)));
             float localReflection = mix(0.30 + 0.18*facing,1.0,max(arc,endLight*0.36));
             float reflectionProfile = pow(max(0.0,sin(3.14159265*t)),1.35);
+            // Modulate the sampled scene with one environment lobe. Blending
+            // towards opaque white made every low-contrast wallpaper read as
+            // a milky line, especially after the modal focus pass.
             half reflected = half(reflectionProfile * strength * reflectionScale *
-                localReflection * (fresnel*0.62 + spec*0.20));
-            // Premultiplied reflected colour; geometric coverage is applied below.
-            scene.rgb = clamp(scene.rgb + (half3(scene.a)-scene.rgb)*reflected, half3(0.0),half3(scene.a));
+                localReflection * (facing - 0.45) * 0.45 *
+                (0.35 + fresnel*0.62 + spec*0.20));
+            scene.rgb = clamp(scene.rgb * (1.0 + reflected), half3(0.0),half3(scene.a));
             // Geometric coverage, not a material-opacity/tint layer. On the
             // focus backdrop, let the premultiplied edge meet the actual
             // backdrop already on screen rather than cutting a sharp copy of it.
