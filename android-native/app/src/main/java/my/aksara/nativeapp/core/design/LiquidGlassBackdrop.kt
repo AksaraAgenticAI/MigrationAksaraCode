@@ -10,6 +10,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.LayoutModifier
@@ -45,7 +46,16 @@ internal fun Modifier.liquidGlassSource(source: HazeState): Modifier =
 
 private object LiquidGlassSourceEffect : HazeEffectFactory<Unit> {
     override fun createRenderer(): HazeEffectRenderer<Unit> = object : HazeEffectRenderer<Unit> {
-        override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
+        override fun HazeEffectDrawScope.draw(style: Unit) {
+            // Haze 2.0.1 draws selected sources in its clipped effect-layer
+            // coordinates (drawInput applies modifierBounds.topLeft). Our
+            // RuntimeShader instead owns the full decoration-local rectangle.
+            // Undo that offset exactly once, even with expandLayerBounds=false:
+            // the internal layer still clips against the viewport. Otherwise
+            // the Dashboard's offscreen left edge translates its entire scene
+            // and causes a hard discontinuity at its visible right edge.
+            translate(-modifierBounds.left,-modifierBounds.top) { drawInput() }
+        }
     }
 }
 

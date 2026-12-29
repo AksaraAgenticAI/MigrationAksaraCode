@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH, FOCUSED_BASE, FOCUSED_SURFACE, FOCUSED_PANEL, FOCUSED_PANEL_CARD, STANDALONE_OWNER, NESTED_OWNER }
+    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH, FOCUSED_BASE, FOCUSED_SURFACE, FOCUSED_PANEL, FOCUSED_PANEL_CARD, OFFSCREEN_SOURCE, STANDALONE_OWNER, NESTED_OWNER }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -123,6 +123,8 @@ class LiquidGlassOpticalGateTest {
             Image(picture.asImageBitmap(),null,Modifier.matchParentSize().hazeSource(haze),contentScale=ContentScale.FillBounds)
             when (path) {
                 Path.RAW -> Unit
+                Path.OFFSCREEN_SOURCE -> Box(Modifier.offset((-28).dp,0.dp).size(172.dp,120.dp)
+                    .background(Color.Magenta).liquidGlassSource(haze))
                 Path.BASELINE -> Box(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp).graphicsLayer {
                     if(size.width>1f && size.height>1f) renderEffect = requireNotNull(old.effect(size.width,size.height,corner,density,lightX=motion().lightX))
                 }.hazeBlur(HazeInput.Sources(haze),style,HazePerformanceMode.Quality))
@@ -590,6 +592,23 @@ class LiquidGlassOpticalGateTest {
                 assertTrue("Nested lens compounded the parent's optics at $x,$yy",
                     distance(nested.getPixel(x,yy),own.getPixel(x,yy))<=12)
         } finally { compose.runOnUiThread { AksaraThemeState.set(theme) } }
+    }
+
+    @Test fun clippedHazeSourceUsesDecorationCoordinatesNotCroppedLayerOrigin() {
+        if(Build.VERSION.SDK_INT<33) return
+        compose.runOnIdle { variant=0 }
+        compose.setContent { Fixture() }
+        val raw=capture(Path.RAW)
+        val copied=capture(Path.OFFSCREEN_SOURCE)
+        keep(raw,"hotfix-offscreen-source-raw");keep(copied,"hotfix-offscreen-source-copy")
+        val density=compose.activity.resources.displayMetrics.density
+        fun px(dp:Int)=(dp*density).roundToInt()
+        val errors=(px(12)..px(138)).flatMap{x->(px(20)..px(100) step 3).map{y->
+            distance(raw.getPixel(x,y),copied.getPixel(x,y))
+        }}
+        File(evidenceDir(),"hotfix-source-coordinates.json").writeText(JSONObject()
+            .put("samples",errors.size).put("maxError",errors.max()).put("mismatched",errors.count{it>9}).toString(2))
+        assertTrue("Clipped Haze shifted its selected scene: ${errors.count{it>9}} / ${errors.size}, peak=${errors.max()}",errors.max()<=9)
     }
 
     @Test fun fullHeightOffscreenShellKeepsFocusContinuousAcrossItsVisibleEdgeAndCards() {
