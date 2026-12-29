@@ -237,7 +237,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
     role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
-    physics:Boolean=true, readable:Boolean=false, content: @Composable BoxScope.() -> Unit) {
+    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val haze = LocalBackdrop.current
     val requested = if(role == LiquidGlassRole.Auto) {
@@ -340,8 +340,8 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
         // A real lens draws its own edge. Keep a soft rim on fallback rows.
-        val rim=AksaraThemeState.isDefault&&!optical&&!useShader&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
-        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone).then(if(rim)Modifier.aksaraGlassRim(shape) else Modifier))
+        val rim=AksaraThemeState.isDefault&&!optical&&!useShader&&!windowGlass&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
+        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone).then(if(rim)Modifier.aksaraGlassRim(shape,fallbackRimStrength) else Modifier))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.
         // Keep intentional type weights, literary typography and dark camera/media ink intact.
@@ -373,9 +373,9 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
         Box(modifier.clip(shape).background(flat))
         return
     }
-    AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Row,border=Color.Transparent,physics=false) {
-        Box(Modifier.matchParentSize().aksaraGlassLift(shape,strength))
-    }
+    // A working lens owns its highlights. The fallback gets one selection cue only.
+    AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Row,border=Color.Transparent,
+        physics=false,fallbackRimStrength=1.8f*strength) {}
 }
 
 /** Soft selection cue on low-detail wallpaper without whitening the centre. */

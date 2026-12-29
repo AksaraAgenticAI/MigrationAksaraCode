@@ -664,16 +664,17 @@ internal object LiveWallpaperShaders {
                 + nearness(a+offset.yx)+nearness(a-offset.yx));
             float2 b = a-.46*cam*(z-0.35);
             // Gusts cross from the left. Boughs swing, twigs follow, leaves tremble.
-            float gust = noise(float2(b.x*0.0016, b.y*0.0009)+gusts);
-            gust = 0.12+0.87*gust*gust;
+            float gust = noise(float2(b.x*0.0016, b.y*0.0009)+gusts); gust = gust*gust*1.5+0.10;
+            // Shared wind field. Only foliage attenuates the wind at its attachment points.
+            float sway = 0.12+0.58*(gust-0.10);
             float close = smoothstep(0.45, 0.85, z); float reach = mix(0.10, 1.0, close)*smoothstep(0.08, 0.3, z);
             float ph = noise(b*0.0036)*10.0; float ph2 = noise(b*0.0125+31.0)*9.0;   // slow enough that a leaf moves as one piece
-            float2 bend = float2(4.0*gust+6.0*gust*sin(wind[0].x+b.y*0.0022), 8.0*gust*sin(wind[0].y+b.x*0.003));
-            float2 twig = 3.1*gust*float2(sin(wind[0].z+ph), cos(wind[0].w+ph*1.3));
-            float2 tremble = 1.3*gust*float2(sin(wind[1].x+ph2), cos(wind[1].y+ph2*1.2))*close;
+            float2 bend = float2(4.0*sway+6.0*sway*sin(wind[0].x+b.y*0.0022), 8.0*sway*sin(wind[0].y+b.x*0.003));
+            float2 twig = 3.1*sway*float2(sin(wind[0].z+ph), cos(wind[0].w+ph*1.3));
+            float2 tremble = 1.3*sway*float2(sin(wind[1].x+ph2), cos(wind[1].y+ph2*1.2))*close;
             half3 c = view(b-(bend+twig+tremble)*reach*.68);
             // Leaves that turn in the wind catch the sky.
-            c *= half(1.0+0.047*close*gust*sin(wind[1].z+ph2));
+            c *= half(1.0+0.047*close*sway*sin(wind[1].z+ph2));
             // A diffuse sky lifts the darkest foliage without flattening midtones.
             float luma = dot(float3(c),float3(.2126,.7152,.0722));
             c += half3(.069,.052,.060)*half(1.0-smoothstep(.035,.29,luma));

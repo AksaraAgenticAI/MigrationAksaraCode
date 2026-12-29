@@ -255,3 +255,7 @@ In Aksara, new installations and Reset use the rain scene. Living on Android 13 
 ### 2026-12-29 · Rose and kitten motion
 
 Rose in the Mist uses diffuse ambient light with no overhead shafts. Retain the maple, fog, wind, birds and drifting leaves. Avoid darkening the sky with animated noise. A Parliament of Kittens uses individual breathing, ear orientation, muzzle and jaw responses with a shared Blender relief rig for the coat and eyes. Preserve the five original faces, Still pictures, touch, time, playback and voice interactions.
+
+### Liquid Glass 3.2 (owner direction, 2026-12-29)
+
+On the active lens path, the shared shader alone supplies reflections. Straight stretches refract the scene without white bands. Rounded turns receive a restrained directional highlight and a reduced Fresnel contribution. Never stack the three painted rim strokes over a sampled selector. Preserve the selection cue for fallback rendering and flat themes. Check both a uniform wallpaper for unwanted outlines and a patterned one for displacement.

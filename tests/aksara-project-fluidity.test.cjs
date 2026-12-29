@@ -92,7 +92,10 @@ test("physical lens: real scene sampling, rim-only dispersion, white tilt specul
  assert.match(shader,/lightDir = normalize\(float3\(light, 0\.8\)\)/); assert.match(shader,/dot\(n,halfDir\)/);
  // Liquid Glass 2.0 never darkens the scene, and its light exists only inside the bevel: no outline.
  assert.doesNotMatch(shader,/luminance|half\(1\.0\)\s*-/);
- assert.match(shader,/half reflected = half\(bevel \* strength \* \(fresnel\*0\.45 \+ spec\*0\.16\)\)/);
+ assert.match(shader,/float arc = smoothstep\(0\.0, 0\.72, 2\.0 \* abs\(normal\.x \* normal\.y\)\)/);
+ assert.match(shader,/if \(arc <= 0\.0\) return scene;/);
+ assert.match(shader,/half reflected = half\(arc \* bevel \* strength \* \(fresnel\*0\.18 \+ spec\*0\.14\)\)/);
+ assert.match(shader,/float spec = pow\(max\(dot\(n,halfDir\),0\.0\), 20\.0\)/);
  assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
