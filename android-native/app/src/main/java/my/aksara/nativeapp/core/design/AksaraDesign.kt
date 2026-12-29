@@ -72,7 +72,7 @@ object AksaraGlassTokens {
     // One modal material for sheets, settings, approvals and registered dialogs.
     val modalBlur = 8.dp
     val modalWallpaperFocusBlur = 20.dp
-    val clearWallpaperFocusBlur = 5.dp
+    // A strong focus blur made every optical lens sample fog instead of wallpaper.\n    // Keep a small depth cue while preserving scene detail for refraction.\n    val clearWallpaperFocusBlur = 1.5.dp
     // Owner-approved 2026-12-24 (Liquid Glass 2.0): no tint at all where the lens draws the glass. Its thick rim shows
     // the shape; white ink stays readable through its weight and the adaptive contrast policy, never a dark layer.
     // Android 12 and older have no lens, so there the earlier 8% still marks where the glass is.
