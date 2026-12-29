@@ -98,7 +98,7 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
    throw error;
   }
   if(onDelta&&!functionTask){acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();}
-  let data,candidate={},reply="",usageMetadata=null,firstFunctionUsage=null,localOutputLimit=false;
+  let data,candidate={},reply="",usageMetadata=null,firstFunctionUsage=null,localOutputLimit=false,limitReason=null;
   const visible=c=>(c?.content?.parts||[]).filter(p=>typeof p.text==="string"&&!p.thought).map(p=>p.text).join("");
   if(onDelta&&!functionTask&&response.body&&/text\/event-stream/i.test(response.headers.get("content-type")||"")){
    const unified=r.unifiedIntent?Intent.createUnifiedStream(r.unifiedIntent.question):null;
@@ -111,10 +111,10 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
     const remaining=(r.replyLimit||LEGACY_REPLY_CHARS)-reply.length;
     if(text.length>remaining){
      if(r.format==="json")throw fail(502,"Structured reply exceeds session envelope.");
-     const accepted=replyPrefix(text,remaining);reply+=accepted;if(accepted){shown=true;onDelta(accepted);}localOutputLimit=true;return false;
+     const accepted=replyPrefix(text,remaining);reply+=accepted;if(accepted){shown=true;onDelta(accepted);}localOutputLimit=true;limitReason="session_limit";return false;
     }
     reply+=text;shown=true;onDelta(text);
-    if(r.format!=="json"&&!candidate.finishReason&&timeIsUp(deadline)){localOutputLimit=true;return false;}
+    if(r.format!=="json"&&!candidate.finishReason&&timeIsUp(deadline)){localOutputLimit=true;limitReason="gateway_deadline";return false;}
    }return !candidate.finishReason;},{signal:control.signal});
    responseEnded=true;
    if(!candidate.finishReason&&!localOutputLimit)throw fail(502,"Aliran Gemini terputus.");
@@ -156,10 +156,11 @@ async function gemini(r,system,question,tools,{signal,onDelta,onAccepted,deadlin
   if(!localOutputLimit&&!["STOP","MAX_TOKENS"].includes(candidate.finishReason))throw fail(502,say("Gemini did not confirm a complete answer.","Gemini tidak mengesahkan jawapan lengkap."));
   if(candidate.finishReason==="MAX_TOKENS"&&r.format==="json")throw fail(502,"Provider truncated structured output.");
   const bounded=finalizeReply(reply.trim(),r.replyLimit||LEGACY_REPLY_CHARS,localOutputLimit||candidate.finishReason==="MAX_TOKENS",r.format);
+  if(bounded.partial&&!limitReason)limitReason=reply.trim().length>(r.replyLimit||LEGACY_REPLY_CHARS)?"session_limit":"provider_output_limit";
   reply=bounded.reply;
   if(r.format==="json"&&!Potential.validJson(reply))throw fail(502,say("Gemini's JSON is not valid.","JSON Gemini tidak sah."));
   if(slot&&r.purpose==="chat")Pool.success(slot.slot,{model,latencyMs:Date.now()-started});
-  return {reply:reply.trim(),provider:"gemini",model,data,candidate,outputBudget:outputDecision,partial:bounded.partial,...(functionExecuted?{normalizedUsage:require("./aksara-provider-usage").combine("gemini",[firstFunctionUsage,data?.usageMetadata])}:{}),mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
+  return {reply:reply.trim(),provider:"gemini",model,data,candidate,outputBudget:outputDecision,partial:bounded.partial,...(limitReason?{partialReason:limitReason}:{}),...(functionExecuted?{normalizedUsage:require("./aksara-provider-usage").combine("gemini",[firstFunctionUsage,data?.usageMetadata])}:{}),mediaAccepted:r.media.length+r.files.length,toolsUsed:[...(Potential.codeEvidence(candidate)?["code_execution"]:[]),...(functionExecuted?["native_function_calculator"]:[])],reasoningRequested:r.effort,reasoningParameterSent:!!body.generationConfig.thinkingConfig};
  }catch(e){
   const error=control.signal.aborted&&!signal?.aborted&&!e.status?fail(504,"Gemini inference timeout"):e;
   // The same distinction as the shared provider transport: a finished response without an answer is not an interrupted one.

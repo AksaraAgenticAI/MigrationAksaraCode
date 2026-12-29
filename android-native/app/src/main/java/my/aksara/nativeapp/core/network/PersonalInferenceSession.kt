@@ -206,7 +206,7 @@ internal class PersonalInferenceSession(
         val sources=if(searched)citations!!.withQueries(credential.profile.provider) else emptyList()
         val tools=if(searched)listOf(ProviderHostedSearch.toolId(credential.profile.provider)) else emptyList()
         return ChatEvent.Done(if(truncated)reply+"\n\n[Provider output limit reached.]" else reply,providerId,sources,model=model,
-            usage=usage,toolsUsed=tools,
+            usage=usage,toolsUsed=tools,partial=truncated,partialReason=if(truncated)"provider_output_limit" else "",
             evidenceLevel=EvidenceIntegrity.normalizeLevel(if(credential.profile.provider=="gemini")"grounded_search" else "search_excerpt",tools,sources.size),
             researchStatus=if(searched)"provider-search" else "not_requested",
             nativeAudit=mapOf("Access mode" to access.mode,"Transport" to "Direct personal provider",
