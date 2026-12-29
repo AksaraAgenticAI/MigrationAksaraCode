@@ -17,6 +17,17 @@ const Potential=require("./aksara-native-provider-potential");
 const Intent=require("./aksara-native-intent");
 const Ilmu=require("./lib/aksara-ilmu");
 const naraStreamRejected=Credentials.scoped(()=>new Map(),{observations:true});
+// Only fixed diagnostic labels can enter gateway logs. Never log raw error messages,
+// stack data, request headers, prompts or provider credentials.
+function safeFailure(err,stage){
+ const name=["TypeError","AbortError","TimeoutError","SyntaxError","Error"].includes(err?.name)?err.name:"Other";
+ const message=typeof err?.message==="string"?err.message:"";
+ const category=name==="TypeError"&&message.includes("Invalid redirect value")&&message.includes("fetch_redirect_error")?"redirect_flag_missing":
+  name==="TypeError"&&stage==="fetch_dispatch"&&/redirect/i.test(message)?"redirect_rejected":
+  Number(err?.status)>0?"upstream_or_admission_http":name==="AbortError"||name==="TimeoutError"?"timeout_or_abort":
+  name==="TypeError"&&stage==="fetch_dispatch"?"transport_type_error":name==="SyntaxError"?"invalid_payload":"other";
+ return {failureStage:stage,errorName:name,errorCategory:category};
+}
 function cooldownUntil(id){return Registry.cooldownUntil(id);}
 function naraStreamingAllowed(model,now=Date.now()){return (naraStreamRejected.get(model)||0)<=now;}
 const freeQuotaFailures=Credentials.scoped(()=>new Map(),{observations:true}); // 402: real upstream free-quota exhaustion, not a 15-second outage.
@@ -214,7 +225,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining)),signal);
   let emitted=false,acceptedStream=false,responseEnded=false,acting=false,textless=false,textTimer;
-  let firstUpstreamText=false;
+  let firstUpstreamText=false,failureStage="prepare";
   const trace=Credentials.event()?.onProviderTiming;
   const providerTiming=(event,fields={})=>trace?.(event,{provider:provider.id,...fields});
   const holds=[]; // what this attempt reserved from the paid allowance
@@ -328,9 +339,11 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      const models=pinnedMcp||holds.some(hold=>hold.admitted)?[body.model]:taskRoute?Ilmu.continuing(taskRoute):Ilmu.modelsFor(ownKind);
      // An inner step or a part of a project has to be quick and complete: the plan's model answers it without thinking first, as the fast model does.
      // Everything else it thinks about, also in Quick Thinking: it does so only from "medium" up, and it is unreliable when it does not.
+     failureStage="quota_admission";
      return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,deadline,stopped:()=>control.signal.aborted,
-      send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
+      send:async()=>{failureStage="fetch_dispatch";providerTiming("upstream_dispatch",{attemptMs:Date.now()-attemptStarted});const response=await fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal});failureStage="response_headers";return response;}});
     }
+    failureStage="fetch_dispatch";
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
     const alternate=provider.id==="apisfreellm"&&allowAlternateEndpoint&&!synthetic&&!images.length&&!inline&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
@@ -347,7 +360,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     return response;
    };
    if(provider.id==="crowllm"&&!await Mesh.crowFree(model,{signal:control.signal}))throw Object.assign(Error("CrowLLM zero price not verified"),{status:503,reason:"free_price_unverified",retryAfterSeconds:60});
-   let res=await send(),rejectedDetails=null;
+   let res=await send(),rejectedDetails=null;failureStage="response_headers";
    // Nara documents stream:true for its chat endpoint. Only an explicit
    // unsupported-stream rejection (before any output) permits a buffered retry.
    if(naraModel&&body.stream&&[400,422].includes(res.status)){
@@ -355,7 +368,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     const message=String(rejectedDetails?.error?.message||rejectedDetails?.message||"");
     if(/stream(?:ing)?/i.test(message)&&/(?:not supported|unsupported|not available|not allowed|does not support|must be false)/i.test(message)&&!control.signal.aborted){
      naraStreamRejected.set(naraModel,Date.now()+10*60*1000);
-     delete body.stream;res=await send();rejectedDetails=null;
+     delete body.stream;res=await send();failureStage="response_headers";rejectedDetails=null;
     }
    }
    if(!res.ok){
@@ -394,6 +407,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     provider.id===Ilmu.ID?value===body.model:Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
+    failureStage="sse_read";
     let full="",finish="",model=body.model,usage=null,sent=0;
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     const marked=await readSSE(res.body,chunk=>{
@@ -428,7 +442,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      // Accept optional trailing usage within a single short terminal window.
      return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter","ilmu"].includes(provider.id));
     },{signal:control.signal,afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
-    responseEnded=true;
+    responseEnded=true;failureStage="terminal_validation";
     providerTiming("upstream_terminal",{finishReason:["stop","length","tool_calls","content_filter"].includes(finish)?finish:null,
      marked,partialReason:localLimitReason,attemptMs:Date.now()-attemptStarted});
     // Several compatible servers close with the terminal marker alone, without a finish reason.
@@ -448,7 +462,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
     if(!acceptedStream)control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
-    data=await readBoundedJson(res);responseEnded=true;if(holds.length)holds.at(-1).usage=data?.usage;
+    failureStage="buffered_read";data=await readBoundedJson(res);responseEnded=true;failureStage="terminal_validation";if(holds.length)holds.at(-1).usage=data?.usage;
     modelReported=typeof data?.model==="string"&&!!data.model.trim();
    }
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
@@ -543,7 +557,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id===Ilmu.ID&&!["unified_contract","invalid_json","output_limit","response_too_large"].includes(err.reason)){
     Ilmu.gaveNothing();
     // The only trace of why the main provider did not answer. Nothing of the question or the key is in it.
-    if(!Ilmu.stopped())console.warn("[ilmu] no answer",{effort:reasoningLevel,status:Number(err.status||0),reason:err.reason||err.name,errorType:err.errorType||err.cause?.code||"",stream:!!onDelta,elapsedMs:Date.now()-attemptStarted});
+    if(!Ilmu.stopped())console.warn("[ilmu] no answer",{effort:reasoningLevel,status:Number(err.status||0),reason:err.reason||err.name,errorType:err.errorType||err.cause?.code||"",stream:!!onDelta,elapsedMs:Date.now()-attemptStarted,...safeFailure(err,failureStage)});
     // No answer at all: a server error, a broken connection, an empty reply, or a long wait. A short time limit proves nothing.
     const code=Number(err.status||0);
     // ILMU says it charges nothing when no output came before its own deadline.
@@ -555,7 +569,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     else if(holds.length&&!emitted&&!textless&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
    }
    providerTiming("upstream_failure",{status:Number(err.status)||null,accepted:acceptedStream,
-    outcome:signal?.aborted?"aborted":err.name==="AbortError"?"timeout":"error",attemptMs:Date.now()-attemptStarted});
+    outcome:signal?.aborted?"aborted":err.name==="AbortError"?"timeout":"error",attemptMs:Date.now()-attemptStarted,...safeFailure(err,failureStage)});
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
    // broke or ran out of time is different, because the request may still be running there; it is not repeated.

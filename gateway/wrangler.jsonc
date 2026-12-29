@@ -13,6 +13,7 @@
   },
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["GatewayLedger"]}],
   "vars": {
+    "AKSARA_FREE_FALLBACKS": "true",
     "ILMU_DAILY_LIMIT_MYR": "20",
     "ILMU_DAILY_LIMIT_PER_IP_MYR": "20",
     "ILMU_WEEKLY_LIMIT_MYR": "50",

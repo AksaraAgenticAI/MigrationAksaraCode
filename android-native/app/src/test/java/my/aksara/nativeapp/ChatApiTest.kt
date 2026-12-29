@@ -286,6 +286,33 @@ class ChatApiTest {
             assertEquals(1,server.requestCount)
         }
     }
+    @Test fun fragmentedLongGatewayStreamPreservesEveryDeltaAndOneTerminal()=runBlocking {
+        MockWebServer().use { server ->
+            val pieces=(1..120).map{"Bahagian $it: pembiasan cahaya ☀. "}
+            val answer=pieces.joinToString("")
+            val wire=buildString {
+                append("{\"type\":\"start\",\"version\":1}\n")
+                pieces.forEachIndexed { index, text ->
+                    if(index%10==0) append("{\"type\":\"ping\"}\n")
+                    append(JSONObject().put("type","delta").put("text",text).toString()).append('\n')
+                }
+                append(JSONObject().put("type","done").put("nativeProtocol",1).put("reply",answer)
+                    .put("provider","ilmu").put("model","ilmu-glm-5.3-flash").put("partial",false).toString()).append('\n')
+            }
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson")
+                .setChunkedBody(wire,7).throttleBody(1024,100,java.util.concurrent.TimeUnit.MILLISECONDS))
+            server.start()
+            val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","fixture")).toList()
+            assertEquals(answer,events.filterIsInstance<ChatEvent.Delta>().joinToString(""){it.text})
+            val done=events.filterIsInstance<ChatEvent.Done>().single()
+            assertEquals(answer,done.reply)
+            assertEquals("ilmu",done.provider)
+            assertEquals("ilmu-glm-5.3-flash",done.model)
+            assertFalse(done.partial)
+            assertEquals(1,server.requestCount)
+            assertNotNull(server.takeRequest().getHeader("X-Aksara-Request-Id"))
+        }
+    }
     @Test fun streamClosedBeforeFirstTokenIsReportedInEnglishAndNeverReplayed()=runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody("{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n"))

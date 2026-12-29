@@ -35,7 +35,7 @@ private object AksaraReportClient {
                 .put("title",title)
                 .put("description",description)
                 .put("publicDisclosureConfirmed",true)
-            val origin=BackendRoutes.PRODUCTION.trimEnd('/')
+            val origin=BackendRoutes.configuredOrigin.trimEnd('/')
             val request=Request.Builder()
                 .url(origin+"/.netlify/functions/aksara-report-issue")
                 .header("Origin",origin)

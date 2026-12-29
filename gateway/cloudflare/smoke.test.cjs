@@ -6,6 +6,66 @@ const path = require("node:path");
 const test = require("node:test");
 const {Miniflare, convertV4MiniflareOptions} = require("miniflare");
 
+// Reproduce the exact historical compatibility error without a real upstream,
+// then verify the fail-closed option does not follow a redirect with credentials.
+test("workerd rejects the old redirect option before dispatch; configured flag rejects redirects", async () => {
+  const config = JSON.parse(readFileSync(path.join(__dirname, "../wrangler.jsonc"), "utf8"));
+  assert.ok(config.compatibility_flags.includes("fetch_redirect_error"));
+  for (const flags of [config.compatibility_flags.filter(f => f !== "fetch_redirect_error"),config.compatibility_flags]) {
+    const calls=[];
+    const probe = new Miniflare(convertV4MiniflareOptions({cf:false,workers:[{
+      name:"probe",modules:true,scriptPath:"probe.js",
+      script:`export default {async fetch(){try{await fetch("https://fixture.invalid/first",{redirect:"error",headers:{Authorization:"Bearer fixture-only"}});return Response.json({ok:true});}catch(e){return Response.json({name:e.name,message:e.message});}}}`,
+      compatibilityDate:config.compatibility_date,compatibilityFlags:flags,
+      outboundService:async req => {
+        calls.push(req.url);
+        return Response.redirect("https://redirect.invalid/never",302);
+      }
+    }]}));
+    try {
+      const response=await probe.dispatchFetch("https://probe.invalid");
+      const error=await response.json();
+      assert.equal(error.name,"TypeError");
+      if (!flags.includes("fetch_redirect_error")) {
+        assert.match(error.message,/Invalid redirect value.*fetch_redirect_error/);
+        assert.deepEqual(calls,[]);
+      } else {
+        assert.deepEqual(calls,["https://fixture.invalid/first"]);
+      }
+    } finally { await probe.dispose(); }
+  }
+});
+
+function delayedSse(model,duration,effort) {
+  const encoder=new TextEncoder(),pieces=[];
+  const count=duration/15;
+  for(let i=1;i<=count;i++)pieces.push(`Bahagian ${effort} ${i}: pembiasan cahaya ☀.`+(i<count?" ":""));
+  let timer, start=Date.now(),index=0;
+  const wire=(delta,finish=null,usage)=>"data: "+JSON.stringify({model,choices:[{index:0,delta,finish_reason:finish}],...(usage?{usage}: {})})+"\n\n";
+  const stream=new ReadableStream({
+    start(controller) {
+      const enqueue=value=>{
+        const bytes=encoder.encode(value);
+        // Split a multibyte UTF-8 code point across transport chunks.
+        const cut=bytes.indexOf(0xe2);
+        if(cut>=0){controller.enqueue(bytes.slice(0,cut+1));controller.enqueue(bytes.slice(cut+1));}
+        else controller.enqueue(bytes);
+      };
+      enqueue(wire({reasoning_content:"fixture-hidden-reasoning"}));
+      const tick=()=>{
+        enqueue(wire({content:pieces[index++]}));
+        if(index===pieces.length){
+          enqueue(wire({},"stop",{prompt_tokens:30,completion_tokens:count*15,total_tokens:30+count*15}));
+          enqueue("data: [DONE]\n\n");controller.close();
+        } else timer=setTimeout(tick,Math.max(0,start+(index+1)*15000-Date.now()));
+      };
+      timer=setTimeout(tick,15000);
+    },
+    cancel(){clearTimeout(timer);}
+  });
+  return {stream,reply:pieces.join("")};
+}
+
 test("Worker runtime routes streaming chat and commits its quota ledger atomically", async t => {
   const bundle = mkdtempSync(path.join(os.tmpdir(), "aksara-worker-"));
   t.after(() => rmSync(bundle, {recursive: true, force: true}));
@@ -19,6 +79,8 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   const allowedIp = "192.0.2.21";
   const config = JSON.parse(readFileSync(path.join(gateway, "wrangler.jsonc"), "utf8"));
   const calls = [];
+  let behavior="normal";
+  const expectedLong=new Map();
   const worker = new Miniflare(convertV4MiniflareOptions({
     cf: false,
     workers: [{
@@ -29,18 +91,35 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
       compatibilityDate: config.compatibility_date,
       compatibilityFlags: config.compatibility_flags,
       bindings: {
+        ...config.vars,
         ALLOWED_ORIGIN: origin,
         AKSARA_PREVIEW_ALLOWED_IP: allowedIp,
-        ILMU_API_KEY: "fixture-ilmu-key"
+        ILMU_API_KEY: "fixture-ilmu-key",
+        GROQ_API_KEY:"fixture-groq-key",GROQ_FREE_CONFIRMED:"true"
       },
       outboundService: async request => {
         calls.push(request.url);
-        assert.equal(request.url, "https://api.ilmu.ai/v1/chat/completions");
-        assert.equal(request.headers.get("Authorization"), "Bearer fixture-ilmu-key");
-        const {model, stream} = await request.json();
+        const ilmu=request.url==="https://api.ilmu.ai/v1/chat/completions";
+        if(ilmu){
+          assert.equal(request.headers.get("Authorization"), "Bearer fixture-ilmu-key");
+          assert.equal(request.headers.get("X-ILMU-No-Capture"),"true");
+        }else{
+          assert.equal(request.url,"https://api.groq.com/openai/v1/chat/completions");
+          assert.equal(request.headers.get("Authorization"),"Bearer fixture-groq-key");
+        }
+        const {model, stream,reasoning_effort:effort} = await request.json();
+        if(ilmu&&behavior==="rest")return Response.json({error:{code:"server_error"}},{status:503,headers:{"retry-after":"60"}});
+        if(ilmu&&behavior==="long"){
+          assert.equal(model,"ilmu-glm-5.3-flash");
+          const duration={low:60,medium:120,high:300}[effort];
+          assert.ok(duration);
+          const fixture=delayedSse(model,duration,effort);
+          expectedLong.set(effort,fixture.reply);
+          return new Response(fixture.stream,{headers:{"content-type":"text/event-stream"}});
+        }
         assert.equal(stream, true);
         const frames = [
-          {model, choices: [{index: 0, delta: {content: "ILMU fixture OK"}}]},
+          {model, choices: [{index: 0, delta: {content: ilmu?"ILMU fixture OK":"Free fallback fixture OK"}}]},
           {model, choices: [{index: 0, delta: {}, finish_reason: "stop"}],
             usage: {prompt_tokens: 30, completion_tokens: 4, total_tokens: 34}}
         ];
@@ -71,6 +150,15 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   const denied = await worker.dispatchFetch(url, {method: "OPTIONS",
     headers: {...headers, "CF-Connecting-IP": "192.0.2.22"}});
   assert.equal(denied.status, 403);
+  for (const route of ["aksara-native-stream","aksara-native-chat","aksara-native-mcp","aksara-installation",
+    "bilik-antara-live-token","aksara-large-upload","aksara-report-issue","studio-image","studio-enhance"]) {
+    const forbidden=await worker.dispatchFetch(origin+"/.netlify/functions/"+route,{
+      method:"POST",headers:{...headers,"CF-Connecting-IP":"192.0.2.22","x-nf-client-connection-ip":allowedIp},body:"{}"});
+    assert.equal(forbidden.status,403,route);
+  }
+  const wrongOrigin=await worker.dispatchFetch(url,{method:"POST",headers:{...headers,Origin:"https://other.invalid"},body:"{}"});
+  assert.equal(wrongOrigin.status,403);
+  assert.deepEqual(calls,[],"denied requests cannot dispatch upstream");
   const response = await worker.dispatchFetch(url, {method: "POST", headers, body: JSON.stringify(payload)});
   const body = await response.text();
   assert.equal(response.status, 200, body);
@@ -91,8 +179,78 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   assert.equal(terminal.reply, "ILMU fixture OK");
   assert.ok(providerFrames.some(frame => frame.type === "delta"));
   assert.equal(calls.length, 1);
-
+  assert.equal(terminal.model,"ilmu-glm-5.3-flash");
+  assert.equal(terminal.partial??false,false);
+  // Run the 60/120/300 second gates concurrently using the same gateway and
+  // ledger, no external inference and no changes to the production deadlines.
+  behavior="long";
+  const readLong=async(effort,seconds,i)=>{
+    const id=`00000000-0000-4000-8000-00000000000${i}`;
+    const started=Date.now();
+    const response=await worker.dispatchFetch(url,{
+      method:"POST",headers:{...headers,"X-Aksara-Request-Id":id},
+      body:JSON.stringify({...payload,calculatorOnly:false,nativeIntentResolved:true,question:"Write a continuous fixture essay.",
+        nativePlan:{...payload.nativePlan,effort}})
+    });
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get("X-Aksara-Request-Id"),id);
+    let pending="",frames=[],firstDelta=0;
+    for await(const part of response.body.pipeThrough(new TextDecoderStream())){
+      pending+=part;
+      let end;
+      while((end=pending.indexOf("\n"))>=0){
+        const frame=JSON.parse(pending.slice(0,end));pending=pending.slice(end+1);
+        frames.push(frame);
+        if(frame.type==="delta"&&!firstDelta)firstDelta=Date.now()-started;
+      }
+    }
+    assert.equal(pending,"");
+    const final=frames.at(-1),elapsedMs=Date.now()-started;
+    assert.equal(final.type,"done",JSON.stringify(final));
+    assert.equal(final.provider,"ilmu");
+    assert.equal(final.model,"ilmu-glm-5.3-flash");
+    assert.equal(final.partial??false,false);
+    assert.equal(final.reply,expectedLong.get(effort));
+    assert.equal(frames.filter(f=>f.type==="delta").map(f=>f.text).join(""),final.reply);
+    assert.equal(frames.filter(f=>f.type==="done"||f.type==="error").length,1);
+    assert.ok(frames.some(f=>f.type==="ping"));
+    assert.ok(firstDelta>0&&firstDelta<30000);
+    assert.ok(elapsedMs>=seconds*1000-500&&elapsedMs<330000,`elapsed ${elapsedMs}`);
+    assert.ok(!JSON.stringify(frames).includes("fixture-hidden-reasoning"));
+    console.info("controlled streaming gate",{seconds,effort,elapsedMs,firstDelta,deltaCount:frames.filter(f=>f.type==="delta").length,pings:frames.filter(f=>f.type==="ping").length});
+  };
+  await Promise.all([readLong("low",60,1),readLong("medium",120,2),readLong("high",300,3)]);
+  assert.equal(calls.length,4);
   const {GATEWAY_LEDGER} = await worker.getBindings("gateway");
+  const ilmuLedger=GATEWAY_LEDGER.get(GATEWAY_LEDGER.idFromName("ilmu"));
+  const monthKey="month/"+new Date(Date.now()+8*3600000).toISOString().slice(0,7);
+  const settled=(await ilmuLedger.read(monthKey)).data;
+  assert.ok(settled.spent>0);
+  assert.deepEqual(settled.held,{},"all completed actual Worker reservations settle");
+  assert.ok(!JSON.stringify(settled).includes(allowedIp),"ledger stores only a keyed network hash");
+  assert.deepEqual([config.vars.ILMU_DAILY_LIMIT_MYR,config.vars.ILMU_DAILY_LIMIT_PER_IP_MYR,
+    config.vars.ILMU_WEEKLY_LIMIT_MYR,config.vars.ILMU_MONTHLY_LIMIT_MYR],["20","20","50","80"]);
+  behavior="rest";
+  const fallbackPayload={...payload,calculatorOnly:false,nativeIntentResolved:true,equalProviderPool:true,contextFallback:true,question:"Say OK.",
+    nativePlan:{...payload.nativePlan,providers:["ilmu","groq"],equalProviderPool:true,contextFallback:true}};
+  let fallbackIndex=0;
+  const fallback=async()=>{
+    const r=await worker.dispatchFetch(url,{method:"POST",headers:{...headers,"X-Aksara-Request-Id":`00000000-0000-4000-8000-10000000000${++fallbackIndex}`},body:JSON.stringify(fallbackPayload)});
+    const frames=(await r.text()).trim().split("\n").map(JSON.parse);
+    assert.equal(frames.at(-1).type,"done",JSON.stringify(frames.at(-1)));
+    assert.equal(frames.at(-1).provider,"groq");
+    assert.equal(frames.at(-1).reply,"Free fallback fixture OK");
+    assert.equal(frames.filter(f=>f.type==="done"||f.type==="error").length,1);
+  };
+  await fallback();
+  const before=calls.filter(u=>u==="https://api.ilmu.ai/v1/chat/completions").length;
+  assert.equal(before,5);
+  await fallback();
+  assert.equal(calls.filter(u=>u==="https://api.ilmu.ai/v1/chat/completions").length,before,"rest must not contact ILMU");
+
+
+  const duringRest=(await ilmuLedger.read(monthKey)).data;
+  assert.ok(duringRest.rest>Date.now(),"provider Retry-After remains enforced by the shared Durable Object");
   const stub = GATEWAY_LEDGER.get(GATEWAY_LEDGER.idFromName("test"));
   const first = await stub.write("month/test", {spent: 10}, {onlyIfNew: true});
   assert.equal(first.modified, true);

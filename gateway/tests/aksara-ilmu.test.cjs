@@ -516,6 +516,30 @@ test("a connection check costs nothing and tells nobody what was spent",async()=
   assert.deepEqual((await health()).ilmu,{state:"server_not_configured"}));
 });
 
+test("redirect compatibility failures are correlated without raw errors or credentials",async()=>{
+ const trace=[],logs=[],originalWarn=console.warn;
+ try {
+  console.warn=(...args)=>logs.push(args);
+  await using({fetch:async(url,opts)=>{
+   if(url===API)throw new TypeError('Invalid redirect value. Enable fetch_redirect_error. '+KEY);
+   const {model}=JSON.parse(opts.body);
+   return sse([chunk(model,{content:"Free fallback"},"stop")]);
+  }},async()=>{
+   const out=await post(body({...chatting,nativeIntentResolved:true},{equalProviderPool:true,contextFallback:true}),
+    {onDelta(){},onProviderTiming:(name,fields)=>trace.push({name,...fields}),streamDeadline:Date.now()+45000});
+   assert.equal(out.provider,"groq");
+   assert.ok(trace.some(t=>t.name==="upstream_dispatch"&&t.provider==="ilmu"));
+   const failure=trace.find(t=>t.name==="upstream_failure"&&t.provider==="ilmu");
+   assert.equal(failure.failureStage,"fetch_dispatch");
+   assert.equal(failure.errorName,"TypeError");
+   assert.equal(failure.errorCategory,"redirect_flag_missing");
+   assert.equal(failure.accepted,false);
+   assert.ok(!JSON.stringify({trace,logs}).includes(KEY));
+   assert.ok(!JSON.stringify({trace,logs}).includes("Invalid redirect value"));
+  });
+ }finally{console.warn=originalWarn;}
+});
+
 test("one question asks ILMU once, however it fails, and what follows is what Free Fallback did before ILMU",async()=>{
  const failures={
   "a broken connection":()=>{throw new TypeError("fetch failed");},
