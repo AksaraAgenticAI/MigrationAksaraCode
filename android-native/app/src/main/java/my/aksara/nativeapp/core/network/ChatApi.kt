@@ -567,8 +567,16 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.") }
                         if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L);trace("firstDelta")}
+                        if (event is ChatEvent.Done) {
+                            val audit=mapOf(
+                                "Gateway endpoint" to res.request.url.host,
+                                "Gateway request ID" to requestId,
+                                "Gateway request correlated" to (res.header("X-Aksara-Request-Id")==requestId).toString(),
+                                "Gateway HTTP elapsed ms" to ((System.nanoTime()-transportStarted)/1_000_000L).toString())
+                            send(event.copy(nativeAudit=event.nativeAudit+audit))
+                            trace("terminal="+event.partialReason.ifBlank { if(event.partial)"partial" else "complete" }); done = true; break
+                        }
                         if (event != null) send(event)
-                        if (event is ChatEvent.Done) { trace("terminal="+event.partialReason.ifBlank { if(event.partial)"partial" else "complete" }); done = true; break }
                     }
                     if (!done) {
                         trace("terminal=missing")
