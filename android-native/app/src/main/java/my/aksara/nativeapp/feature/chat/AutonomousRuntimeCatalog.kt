@@ -55,7 +55,11 @@ internal object AutonomousRuntimeCatalog {
     // Direct inference must not be cut off by old gateway-oriented planner wrappers.
     // Parent task cancellation and the actual provider transport remain authoritative.
     fun inferenceWait(api:ChatApi,legacyMs:Long):Long =
-        if(api.usesPersonalInference())my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else legacyMs
+        if(api.usesPersonalInference())my.aksara.nativeapp.core.network.ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS
+        else if(my.aksara.nativeapp.core.network.ChatTransportBudget.previewGatewayEnabled&&
+            api.origin==my.aksara.nativeapp.core.network.BackendRoutes.configuredOrigin)
+            maxOf(legacyMs,my.aksara.nativeapp.core.network.ChatTransportBudget.gatewayCollectionTimeoutMs)
+        else legacyMs
     suspend fun query(api:ChatApi,question:String,synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap",phase:String="inference"):my.aksara.nativeapp.core.network.ChatEvent.Done{
         val started=android.os.SystemClock.elapsedRealtime()
         val steps=currentCoroutineContext()[Steps]

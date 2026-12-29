@@ -42,7 +42,7 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
 sealed interface ChatEvent {
     data class Delta(val text: String) : ChatEvent
     /** [refused]: why the attempt before this stage ended, when another route is asked instead. */
-    data class Stage(val phase:String,val refused:InferenceFailure?=null):ChatEvent
+    data class Stage(val phase:String,val refused:InferenceFailure?=null,val audit:Map<String,String> = emptyMap()):ChatEvent
     data class Done(val reply: String, val provider: String, val sources: List<Pair<String, String>>,
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
@@ -131,6 +131,16 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
 internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
+    private const val PREVIEW_CALL_TIMEOUT_SECONDS = 350L
+    val previewGatewayEnabled: Boolean get() = BackendRoutes.configuredOrigin != BackendRoutes.PRODUCTION
+    val gatewayCollectionTimeoutMs: Long
+        get() = if (previewGatewayEnabled) (PREVIEW_CALL_TIMEOUT_SECONDS + 20L) * 1000L else COLLECTION_TIMEOUT_MS
+
+    fun extendPreviewCall(call: Call, origin: String) {
+        if (previewGatewayEnabled && origin == BackendRoutes.configuredOrigin) {
+            call.timeout().timeout(PREVIEW_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }
+    }
     // Long direct inference is distinct from connection setup and short gateway requests.
     const val DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L * 60L
     const val DIRECT_COLLECTION_TIMEOUT_MS = (DIRECT_INFERENCE_TIMEOUT_SECONDS + 20L) * 1000L
@@ -500,24 +510,40 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
     /** Continue a closed text response only on its original gateway route. No device failover. */
-    internal fun textSuffix(route:TaskInferenceRoute,question:String):Flow<ChatEvent> = flow {
+    internal fun textSuffix(route:TaskInferenceRoute,question:String,thoughtMode:String):Flow<ChatEvent> = flow {
         require(!route.direct&&personalSession==null&&adaptiveDraft==null)
         val request=JSONObject().put("question",question).put("adaptiveTaskInference",true)
-            .put("adaptiveTaskRoute",route.encode()).put("nativeSynthesis",true)
+            .put("adaptiveTaskRoute",route.encode()).put("nativeSynthesis",true).put("thoughtMode",thoughtMode)
             .put("equalProviderPool",true).put("webSearchEnabled",false).put("textSuffix",true)
         NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(request)) }
     }.onEach{if(it is ChatEvent.Done)ProviderTelemetry.observe(it.provider,it.usage,it.quota)}
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race
         // with publishing its reference. The worker belongs to this flow's scope.
-        val call = client.newCall(Dispatch.track(request(BackendRoutes.STREAM, payload)))
+        val requestId = java.util.UUID.randomUUID().toString()
+        val streamRequest = request(BackendRoutes.STREAM, payload).newBuilder()
+            .header("X-Aksara-Request-Id", requestId).build()
+        val call = client.newCall(Dispatch.track(streamRequest))
+        ChatTransportBudget.extendPreviewCall(call, origin)
+        val transportStarted=System.nanoTime()
+        fun trace(event: String) {
+            emitChatTiming("requestId=$requestId $event elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)
+        }
         val work = launchSafely(
-            onError = { close(BackendNetworkErrors.translate(it,origin)) },
+            onError = {
+                trace("transportError="+when(it) {
+                    is java.io.InterruptedIOException -> "timeout"
+                    is ApiFailure -> "http_"+it.status
+                    is AnswerInterrupted -> "interrupted"
+                    else -> "transport"
+                })
+                close(BackendNetworkErrors.translate(it,origin))
+            },
             block = {
-                val transportStarted=System.nanoTime()
                 var firstFrame=false
                 val response = try { call.execute() } catch(e: IOException) { throw if(Dispatch.neverSent(call)) NeverSentException(e) else e }
                 response.use { res ->
+                    trace("gatewayHeaders="+res.code+" correlated="+(res.header("X-Aksara-Request-Id")==requestId))
                     if (res.code in listOf(404, 405, 501)) {
                         // An explicit unsupported route can safely fall back before inference.
                         val result = postRaw(BackendRoutes.CHAT, payload)
@@ -548,14 +574,58 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         if(line.isNotBlank()){
                             val frame=JSONObject(line)
                             if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
+                            if(frame.optString("type")=="transport"){
+                                if(res.header("X-Aksara-Request-Id")==requestId&&frame.optString("requestId")==requestId&&frame.optString("runtime")=="cloudflare"){
+                                    val audit=buildMap<String,String>{
+                                        put("Gateway attempt endpoint",res.request.url.host)
+                                        put("Gateway attempt request ID",requestId)
+                                        put("Gateway attempt runtime","cloudflare")
+                                        val timeoutMs=TimeUnit.NANOSECONDS.toMillis(call.timeout().timeoutNanos())
+                                        if(timeoutMs>0)put("Android HTTP deadline ms",timeoutMs.toString())
+                                        frame.optString("versionId").takeIf{runCatching{java.util.UUID.fromString(it).toString()==it}.getOrDefault(false)}?.let{put("Worker attempt revision",it)}
+                                        for((key,label) in mapOf("envelopeMs" to "Gateway attempt envelope ms","streamBudgetMs" to "Gateway attempt stream budget ms",
+                                            "inferenceBudgetMs" to "Gateway attempt inference deadline ms","providerRemainingMs" to "Provider attempt remaining deadline ms")){
+                                            (frame.opt(key) as? Number)?.toLong()?.takeIf{it in 0..400_000L}?.let{put(label,it.toString())}
+                                        }
+                                        if(frame.optString("attemptProvider")=="ilmu"&&frame.optString("attemptModel") in setOf("ilmu-glm-5.3-flash","ilmu-mini-v3.3","ilmu-nemo-nano")){
+                                            put("Gateway attempted provider","ilmu")
+                                            put("Gateway attempted model",frame.optString("attemptModel"))
+                                        }
+                                    }
+                                    send(ChatEvent.Stage("",audit=audit))
+                                }
+                                continue
+                            }
                         }
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.") }
-                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L)}
+                        if(event is ChatEvent.Delta&&event.text.isNotEmpty()&&!firstFrame){firstFrame=true;emitChatTiming("firstDeltaTransportMs="+(System.nanoTime()-transportStarted)/1_000_000L);trace("firstDelta")}
+                        if(event is ChatEvent.Done){
+                            val transport=JSONObject(line).optJSONObject("gatewayTransport")
+                            val correlated=res.header("X-Aksara-Request-Id")==requestId
+                            val audit=buildMap<String,String>{
+                                put("Gateway endpoint",res.request.url.host)
+                                put("Gateway request ID",requestId)
+                                put("Gateway request correlated",correlated.toString())
+                                put("Gateway HTTP elapsed ms",((System.nanoTime()-transportStarted)/1_000_000L).toString())
+                                val timeoutMs=TimeUnit.NANOSECONDS.toMillis(call.timeout().timeoutNanos())
+                                if(timeoutMs>0)put("Android HTTP deadline ms",timeoutMs.toString())
+                                if(correlated&&transport!=null&&transport.optString("requestId")==requestId){
+                                    transport.optString("runtime").takeIf{it in setOf("cloudflare","netlify")}?.let{put("Gateway runtime",it)}
+                                    transport.optString("versionId").takeIf{runCatching{java.util.UUID.fromString(it).toString()==it}.getOrDefault(false)}?.let{put("Worker deployment revision",it)}
+                                    for((key,label) in mapOf("envelopeMs" to "Gateway envelope ms","streamBudgetMs" to "Gateway stream budget ms",
+                                        "inferenceBudgetMs" to "Gateway inference deadline ms","providerRemainingMs" to "Provider remaining deadline ms","elapsedMs" to "Gateway elapsed ms")){
+                                        (transport.opt(key) as? Number)?.toLong()?.takeIf{it in 0..400_000L}?.let{put(label,it.toString())}
+                                    }
+                                }
+                            }
+                            send(event.copy(nativeAudit=event.nativeAudit+audit))
+                            trace("terminal="+event.partialReason.ifBlank { if(event.partial)"partial" else "complete" }); done = true; break
+                        }
                         if (event != null) send(event)
-                        if (event is ChatEvent.Done) { done = true; break }
                     }
                     if (!done) {
+                        trace("terminal=missing")
                         // Record where the stream ended so a physical test can separate a gateway/function
                         // limit (before first token) from a mid-answer cut.
                         emitChatTiming("streamEnded="+(if(firstFrame)"afterFirstToken" else "beforeFirstToken")+" chars=$chars elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)

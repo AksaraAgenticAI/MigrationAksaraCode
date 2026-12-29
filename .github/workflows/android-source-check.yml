@@ -176,8 +176,12 @@ jobs:
         if: ${{ hashFiles('gateway/package-lock.json') != '' }}
         working-directory: gateway
         run: |
-          npm ci --omit=dev
+          npm ci
           npm test
+      - name: Cloudflare Worker runtime smoke test
+        if: ${{ hashFiles('gateway/wrangler.jsonc') != '' }}
+        working-directory: gateway
+        run: npm run test:cloudflare
 
   scope:
     if: github.event_name == 'pull_request'
@@ -360,6 +364,7 @@ jobs:
           path: ${{ runner.temp }}/local-generative-evidence/
           if-no-files-found: error
           retention-days: 30
+
 
   android-release:
     needs: [scope, native-engines]

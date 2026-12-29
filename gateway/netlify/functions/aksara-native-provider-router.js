@@ -17,6 +17,17 @@ const Potential=require("./aksara-native-provider-potential");
 const Intent=require("./aksara-native-intent");
 const Ilmu=require("./lib/aksara-ilmu");
 const naraStreamRejected=Credentials.scoped(()=>new Map(),{observations:true});
+// Only fixed diagnostic labels can enter gateway logs. Never log raw error messages,
+// stack data, request headers, prompts or provider credentials.
+function safeFailure(err,stage){
+ const name=["TypeError","AbortError","TimeoutError","SyntaxError","Error"].includes(err?.name)?err.name:"Other";
+ const message=typeof err?.message==="string"?err.message:"";
+ const category=name==="TypeError"&&message.includes("Invalid redirect value")&&message.includes("fetch_redirect_error")?"redirect_flag_missing":
+  name==="TypeError"&&stage==="fetch_dispatch"&&/redirect/i.test(message)?"redirect_rejected":
+  Number(err?.status)>0?"upstream_or_admission_http":name==="AbortError"||name==="TimeoutError"?"timeout_or_abort":
+  name==="TypeError"&&stage==="fetch_dispatch"?"transport_type_error":name==="SyntaxError"?"invalid_payload":"other";
+ return {failureStage:stage,errorName:name,errorCategory:category};
+}
 function cooldownUntil(id){return Registry.cooldownUntil(id);}
 function naraStreamingAllowed(model,now=Date.now()){return (naraStreamRejected.get(model)||0)<=now;}
 const freeQuotaFailures=Credentials.scoped(()=>new Map(),{observations:true}); // 402: real upstream free-quota exhaustion, not a 15-second outage.
@@ -130,9 +141,34 @@ function retryAfterSeconds(fallback=3,cloudflareAI=null){
  // provider even though another one has already recovered.
  return providers.length?Math.max(1,Math.min(...providers.map(p=>p.retryAfterSeconds))):fallback;
 }
-function blockedClassifierPrefix(text){
- const value=String(text).replace(/\*\*/g,"").trimStart().toLowerCase();
- return ["user safety:","response safety:"].some(prefix=>prefix.startsWith(value)||value.startsWith(prefix));
+// Classifier detection concerns only the leading prefix. The old loop
+// normalized the entire growing answer on every token (quadratic work).
+// Track exactly the same Markdown-bold pairs, leading whitespace, and
+// case-insensitive prefix across frame boundaries, then stop inspecting.
+function classifierPrefixGuard(){
+ const prefixes=["user safety:","response safety:"];
+ let normalized="",pendingStar=false,state="pending";
+ const consume=value=>{
+  if(!normalized&&!value.trim())return;
+  normalized+=value.toLowerCase();
+  if(prefixes.some(prefix=>normalized.startsWith(prefix)))state="blocked";
+  else if(!prefixes.some(prefix=>prefix.startsWith(normalized)))state="allowed";
+ };
+ return delta=>{
+  if(state!=="pending")return state;
+  for(const c of delta){
+   if(pendingStar){
+    pendingStar=false;
+    if(c==="*")continue;
+    consume("*");
+    if(state!=="pending")break;
+   }
+   if(c==="*"){pendingStar=true;continue;}
+   consume(c);
+   if(state!=="pending")break;
+  }
+  return state;
+ };
 }
 function errorToCooldown(status){
  return status===429?60000:status>=500||status===408?20000:status===401||status===403||status===404?300000:15000;
@@ -214,6 +250,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining)),signal);
   let emitted=false,acceptedStream=false,responseEnded=false,acting=false,textless=false,textTimer;
+  let firstUpstreamText=false,failureStage="prepare";
+  const trace=Credentials.event()?.onProviderTiming;
+  const providerTiming=(event,fields={})=>trace?.(event,{provider:provider.id,...fields});
   const holds=[]; // what this attempt reserved from the paid allowance
   try{
    const headers={"Content-Type":"application/json"};
@@ -276,7 +315,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
          .replace("Tiada alat carian, URL atau pelaksanaan kod aktif.", "Alat yang dibekalkan oleh pelayan tersedia.")}
        :m);
    }
-   const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
+   let dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
    const outputDecision=Potential.modelOutputDecision(provider.id,model,outputGrant,Date.now(),mediaModel);
    const body={model,messages:providerMessages,temperature:0.35,...(outputDecision.tokens===null?{}:{max_tokens:outputDecision.tokens}),...(onDelta?{stream:true}:{} )};
    if(naraModel&&!naraStreamingAllowed(naraModel))delete body.stream;
@@ -325,9 +364,14 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      const models=pinnedMcp||holds.some(hold=>hold.admitted)?[body.model]:taskRoute?Ilmu.continuing(taskRoute):Ilmu.modelsFor(ownKind);
      // An inner step or a part of a project has to be quick and complete: the plan's model answers it without thinking first, as the fast model does.
      // Everything else it thinks about, also in Quick Thinking: it does so only from "medium" up, and it is unreliable when it does not.
-     return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,stopped:()=>control.signal.aborted,
-      send:()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal})});
+     failureStage="quota_admission";
+     return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,deadline,stopped:()=>control.signal.aborted,
+      send:async()=>{failureStage="fetch_dispatch";
+       // ILMU.shape has now appended its actual search policy and finalized messages.
+       if(!functionExecuted)dispatchMetrics=dispatchTextMetrics(body.messages,messages.length-2);
+       providerTiming("upstream_dispatch",{attemptMs:Date.now()-attemptStarted});const response=await fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal});failureStage="response_headers";return response;}});
     }
+    failureStage="fetch_dispatch";
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
     const alternate=provider.id==="apisfreellm"&&allowAlternateEndpoint&&!synthetic&&!images.length&&!inline&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
@@ -344,7 +388,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     return response;
    };
    if(provider.id==="crowllm"&&!await Mesh.crowFree(model,{signal:control.signal}))throw Object.assign(Error("CrowLLM zero price not verified"),{status:503,reason:"free_price_unverified",retryAfterSeconds:60});
-   let res=await send(),rejectedDetails=null;
+   let res=await send(),rejectedDetails=null;failureStage="response_headers";
    // Nara documents stream:true for its chat endpoint. Only an explicit
    // unsupported-stream rejection (before any output) permits a buffered retry.
    if(naraModel&&body.stream&&[400,422].includes(res.status)){
@@ -352,7 +396,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     const message=String(rejectedDetails?.error?.message||rejectedDetails?.message||"");
     if(/stream(?:ing)?/i.test(message)&&/(?:not supported|unsupported|not available|not allowed|does not support|must be false)/i.test(message)&&!control.signal.aborted){
      naraStreamRejected.set(naraModel,Date.now()+10*60*1000);
-     delete body.stream;res=await send();rejectedDetails=null;
+     delete body.stream;res=await send();failureStage="response_headers";rejectedDetails=null;
     }
    }
    if(!res.ok){
@@ -378,6 +422,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // HTTP 200 establishes provider admission. Give accepted streaming
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
+   providerTiming("upstream_headers",{streaming:!!onDelta,attemptMs:Date.now()-attemptStarted,remainingDeadlineMs:Math.max(0,deadline-Date.now()),
+    model:provider.id===Ilmu.ID&&Object.hasOwn(Ilmu.MODELS,body.model)?body.model:null});
    if(onDelta){
     acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();
     // A model may think until the time is gone. While somebody else can still answer, it is left before that. Nothing was shown
@@ -389,40 +435,53 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     provider.id===Ilmu.ID?value===body.model:Array.isArray(unifiedIntent.allowedModels)?unifiedIntent.allowedModels.includes(value):value===unifiedIntent.model);
    const boundUnifiedModel=!!unifiedIntent&&provider.id==="workers_ai";
    if(body.stream&&onDelta&&res.body&&/text\/event-stream/i.test(res.headers?.get("content-type")||"")){
-    let full="",finish="",model=body.model,usage=null,sent=0;
+    failureStage="sse_read";
+    let full="",finish="",model=body.model,usage=null,sent=0,checkedModel=Symbol("unchecked model");
+    const prefixGuard=classifierPrefixGuard();
     const unified=unifiedIntent?Intent.createUnifiedStream(unifiedIntent.question):null;
     const marked=await readSSE(res.body,chunk=>{
-     if(typeof chunk.model==="string"&&chunk.model.trim()){
+     if(typeof chunk.model==="string"&&(!modelReported||chunk.model!==model)&&chunk.model.trim()){
       if(unified&&(!acceptsUnifiedModel(chunk.model)||modelReported&&chunk.model!==model))throw Object.assign(new Error("Unified stream model mismatch"),{status:502,reason:"unified_contract"});
       model=chunk.model;modelReported=true;
      }
-     if(provider.id==="nararouter"&&model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
-    if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
+     if(model!==checkedModel){
+      if(provider.id==="nararouter"&&model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
+      if(classifierModel(model))throw Object.assign(new Error("Classifier is not a chat model"),{status:502});
+      checkedModel=model;
+     }
      if(chunk.usage){usage=chunk.usage;if(holds.length)holds.at(-1).usage=usage;}
      else if(chunk.x_groq?.usage)usage=chunk.x_groq.usage;
-     if(!Array.isArray(chunk.choices)||chunk.choices.length>1||
-        chunk.choices.some(c=>!c||c.index!==undefined&&c.index!==0))
+     const choices=chunk.choices,choice=Array.isArray(choices)?choices[0]:null;
+     if(!Array.isArray(choices)||choices.length>1||
+        choices.length===1&&(!choice||choice.index!==undefined&&choice.index!==0))
        throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
-     const choice=chunk.choices[0];
      if(unified&&finish&&choice&&(choice.delta?.content||choice.delta?.tool_calls?.length||choice.delta?.function_call||choice.delta?.refusal||choice.finish_reason&&choice.finish_reason!==finish))throw Object.assign(new Error("Unified stream data after terminal frame"),{status:502});
      if(choice?.finish_reason)finish=choice.finish_reason;
      if(choice?.delta?.tool_calls?.length)acting=true;
      const delta=unified&&choice?unified.openAI(choice.delta??{}):visibleContent(choice?.delta?.content);
      if(typeof delta==="string"&&delta){
-      if(full.length+delta.length>replyLimit){
+      if(!firstUpstreamText){firstUpstreamText=true;providerTiming("upstream_first_text",{attemptMs:Date.now()-attemptStarted});}
+      const before=full.length;
+      let acceptedDelta=delta;
+      if(before+delta.length>replyLimit){
        if(format==="json")throw new Error("Structured reply exceeds session envelope.");
-       full+=replyPrefix(delta,replyLimit-full.length);localOutputLimit=true;localLimitReason="session_limit";
-      }else full+=delta;
-      // Guard classifier prefixes, but do not hold 160 characters of an ordinary answer.
-      if((!unified||modelReported||boundUnifiedModel)&&!blockedClassifierPrefix(full)&&full.length>sent){
-       emitted=true;onDelta(full.slice(sent));sent=full.length;
+       acceptedDelta=replyPrefix(delta,replyLimit-before);localOutputLimit=true;localLimitReason="session_limit";
+      }
+      full+=acceptedDelta;
+      const prefixState=prefixGuard(acceptedDelta);
+      // A safe prefix is stable. Forward each accepted chunk directly once
+      // prior pending text has been released, without slicing the whole reply.
+      if((!unified||modelReported||boundUnifiedModel)&&prefixState==="allowed"&&full.length>sent){
+       emitted=true;onDelta(sent===before?acceptedDelta:full.slice(sent));sent=full.length;
        if(!finish&&!localOutputLimit&&format!=="json"&&timeIsUp(deadline)){localOutputLimit=true;localLimitReason="gateway_deadline";}
       }
      }
      // Accept optional trailing usage within a single short terminal window.
      return !localOutputLimit&&(!finish||!usage&&["groq","openrouter","nararouter","ilmu"].includes(provider.id));
     },{signal:control.signal,afterTerminal:()=>!!finish,graceMs:Math.max(0,Math.min(200,deadline-Date.now()-25))});
-    responseEnded=true;
+    responseEnded=true;failureStage="terminal_validation";
+    providerTiming("upstream_terminal",{finishReason:["stop","length","tool_calls","content_filter"].includes(finish)?finish:null,
+     marked,partialReason:localLimitReason,attemptMs:Date.now()-attemptStarted});
     // Several compatible servers close with the terminal marker alone, without a finish reason.
     if(!finish&&marked&&full.trim())finish="stop";
     if(unified){
@@ -440,7 +499,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     data={model,usage,choices:[{message:{content:full},finish_reason:localOutputLimit?"length":finish}]};
    }else{
     if(!acceptedStream)control.extend(Math.min(bufferedTimeoutMs,firstResponseDeadline-Date.now()));
-    data=await readBoundedJson(res);responseEnded=true;if(holds.length)holds.at(-1).usage=data?.usage;
+    failureStage="buffered_read";data=await readBoundedJson(res);responseEnded=true;failureStage="terminal_validation";if(holds.length)holds.at(-1).usage=data?.usage;
     modelReported=typeof data?.model==="string"&&!!data.model.trim();
    }
    if(provider.id==="nararouter"&&data?.model&&data.model!==naraModel)throw Object.assign(new Error("Unapproved NaraRouter model"),{status:502});
@@ -527,7 +586,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="workers_ai")routingState.recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
    }
-   return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,...(bounded.partial?{partialReason:localLimitReason|| (text.trim().length>replyLimit?"session_limit":"provider_output_limit")}:{}),task,attempts,elapsedMs:Date.now()-attemptStarted,
+   return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:provider.id===Ilmu.ID&&Number.isSafeInteger(body.max_tokens)?{...outputDecision,tokens:body.max_tokens,source:"ilmu_adapter_limit"}:outputDecision,partial:bounded.partial,...(bounded.partial?{partialReason:localLimitReason|| (text.trim().length>replyLimit?"session_limit":"provider_output_limit")}:{}),task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||provider.id===Ilmu.ID&&!!body.reasoning_effort||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(failure){
    const err=textless?Object.assign(new Error("No text in time"),{status:504,reason:"no_text_in_time"}):failure;
@@ -535,7 +594,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id===Ilmu.ID&&!["unified_contract","invalid_json","output_limit","response_too_large"].includes(err.reason)){
     Ilmu.gaveNothing();
     // The only trace of why the main provider did not answer. Nothing of the question or the key is in it.
-    if(!Ilmu.stopped())console.warn("[ilmu] no answer",{effort:reasoningLevel,status:Number(err.status||0),reason:err.reason||err.name,errorType:err.errorType||err.cause?.code||"",stream:!!onDelta,elapsedMs:Date.now()-attemptStarted});
+    if(!Ilmu.stopped())console.warn("[ilmu] no answer",{effort:reasoningLevel,status:Number(err.status||0),reason:err.reason||err.name,errorType:err.errorType||err.cause?.code||"",stream:!!onDelta,elapsedMs:Date.now()-attemptStarted,...safeFailure(err,failureStage)});
     // No answer at all: a server error, a broken connection, an empty reply, or a long wait. A short time limit proves nothing.
     const code=Number(err.status||0);
     // ILMU says it charges nothing when no output came before its own deadline.
@@ -546,6 +605,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(holds.length&&err.retryStated)holds.at(-1).rest=Math.min(300,err.retryAfterSeconds);
     else if(holds.length&&!emitted&&!textless&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
    }
+   providerTiming("upstream_failure",{status:Number(err.status)||null,accepted:acceptedStream,
+    outcome:signal?.aborted?"aborted":err.name==="AbortError"?"timeout":"error",attemptMs:Date.now()-attemptStarted,...safeFailure(err,failureStage)});
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
    // broke or ran out of time is different, because the request may still be running there; it is not repeated.
@@ -677,4 +738,4 @@ async function mcpRoute(ai,signal,geminiModel,vision=false,avoid=""){
  }
  return null;
 }
-module.exports={unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,complete,configured,enabled,freeCatalog,availability,retryAfterSeconds};
+module.exports={classifierPrefixGuard,unifiedIntentRoute,evaluateMediaPool,resolveMediaRoute,mcpRoute,complete,configured,enabled,freeCatalog,availability,retryAfterSeconds};

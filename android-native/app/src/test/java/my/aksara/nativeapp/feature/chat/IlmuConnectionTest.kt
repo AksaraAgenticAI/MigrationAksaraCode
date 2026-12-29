@@ -10,6 +10,15 @@ class IlmuConnectionTest {
     private fun read(state:String,row:String="online")=IlmuConnection.parse(JSONObject(
         """{"ilmu":{"state":"$state","spentMyr":1.5},"providers":[{"id":"groq","status":"online"},{"id":"ilmu","status":"$row"}]}"""))
 
+    @Test fun previewAdmissionFailureIsNotAnUnreachableGatewayOrAProviderRefusal(){
+        val failure=my.aksara.nativeapp.core.network.ApiFailure(403,"Gateway preview access denied.")
+        val denied=IlmuConnection.failed(failure,preview=true)
+        assertEquals("preview_access_denied",denied.state)
+        assertEquals(403,denied.httpStatus?:-1)
+        assertFalse(denied.connected)
+        assertTrue(denied.label{english,_->english}.contains("HTTP 403"))
+        assertEquals("gateway_http",IlmuConnection.failed(failure,preview=false).state)
+    }
     @Test fun connectedNeedsTheGatewayAndTheProvider(){
         assertTrue(read("ready").connected);assertTrue(read("ready","ready").connected)
         assertFalse("no amount is shown, even if a gateway sends one",read("ready").label().contains("RM"))

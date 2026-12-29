@@ -363,6 +363,8 @@ test('every pull request validates the Cortex application without signing secret
   const setup=read('.github/actions/android-build-setup/action.yml');
   assert.match(setup,/prepare_cortex_online\.sh/);
   assert.equal(compile.match(/uses: \.\/\.github\/actions\/android-build-setup/g).length,2);
+  // Cloudflare preview APK production is paused; ordinary debug and release still compile.
+  assert.doesNotMatch(compile,/android-cloudflare-preview|aksara-cloudflare-preview-apks|-PaksaraPreviewGateway/);
   // main requires android-compile, so it has to wait for every part and accept no failed or missing one.
   const gate=compile.slice(compile.indexOf('\n  android-compile:'));
   assert.match(gate,/needs: \[scope, android-debug, android-release, android-device\]/);

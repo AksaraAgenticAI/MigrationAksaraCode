@@ -2,6 +2,7 @@ package my.aksara.nativeapp
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.collect
 import my.aksara.nativeapp.core.network.*
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.*
@@ -283,6 +284,91 @@ class ChatApiTest {
             val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","q")).toList()
             assertEquals(1,events.size)
             assertEquals("RM5,000",(events.single() as ChatEvent.Done).reply)
+            assertEquals(1,server.requestCount)
+        }
+    }
+    @Test fun fragmentedLongGatewayStreamPreservesEveryDeltaAndOneTerminal()=runBlocking {
+        MockWebServer().use { server ->
+            val pieces=(1..120).map{"Bahagian $it: pembiasan cahaya ☀. "}
+            val answer=pieces.joinToString("")
+            val wire=buildString {
+                append("{\"type\":\"start\",\"version\":1}\n")
+                pieces.forEachIndexed { index, text ->
+                    if(index%10==0) append("{\"type\":\"ping\"}\n")
+                    append(JSONObject().put("type","delta").put("text",text).toString()).append('\n')
+                }
+                append(JSONObject().put("type","done").put("nativeProtocol",1).put("reply",answer)
+                    .put("provider","ilmu").put("model","ilmu-glm-5.3-flash").put("partial",false).toString()).append('\n')
+            }
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson")
+                .setChunkedBody(wire,7).throttleBody(1024,100,java.util.concurrent.TimeUnit.MILLISECONDS))
+            server.start()
+            val events=ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","fixture")).toList()
+            assertEquals(answer,events.filterIsInstance<ChatEvent.Delta>().joinToString(""){it.text})
+            val done=events.filterIsInstance<ChatEvent.Done>().single()
+            assertEquals(answer,done.reply)
+            assertEquals("ilmu",done.provider)
+            assertEquals("ilmu-glm-5.3-flash",done.model)
+            assertFalse(done.partial)
+            assertEquals(1,server.requestCount)
+            assertNotNull(server.takeRequest().getHeader("X-Aksara-Request-Id"))
+        }
+    }
+    @Test fun gatewayDiagnosticsRequireCorrelatedHttpAndTerminalRequestIds()=runBlocking {
+        MockWebServer().use { server ->
+            val attempts=java.util.concurrent.atomic.AtomicInteger()
+            server.dispatcher=object:Dispatcher(){
+                override fun dispatch(request:RecordedRequest):MockResponse{
+                    val id=request.getHeader("X-Aksara-Request-Id")!!
+                    val data=JSONObject().put("type","done").put("nativeProtocol",1).put("reply","OK")
+                        .put("provider","ilmu").put("model","ilmu-glm-5.3-flash")
+                        .put("gatewayTransport",JSONObject().put("requestId",if(attempts.getAndIncrement()==0)id else "wrong")
+                            .put("runtime","cloudflare").put("versionId","11111111-1111-4111-8111-111111111111")
+                            .put("envelopeMs",330000).put("streamBudgetMs",328500).put("inferenceBudgetMs",326900))
+                    return MockResponse().setHeader("Content-Type","application/x-ndjson")
+                        .setHeader("X-Aksara-Request-Id",id).setBody(data.toString()+"\n")
+                }
+            }
+            server.start()
+            val api=ChatApi(server.url("/").toString().removeSuffix("/"))
+            val first=api.chat(JSONObject().put("question","fixture")).toList().filterIsInstance<ChatEvent.Done>().single()
+            val request=server.takeRequest()
+            assertEquals(request.getHeader("X-Aksara-Request-Id"),first.nativeAudit["Gateway request ID"])
+            assertEquals(server.hostName,first.nativeAudit["Gateway endpoint"])
+            assertEquals("cloudflare",first.nativeAudit["Gateway runtime"])
+            assertEquals("330000",first.nativeAudit["Gateway envelope ms"])
+            assertEquals("326900",first.nativeAudit["Gateway inference deadline ms"])
+            assertEquals("11111111-1111-4111-8111-111111111111",first.nativeAudit["Worker deployment revision"])
+            val second=api.chat(JSONObject().put("question","fixture")).toList().filterIsInstance<ChatEvent.Done>().single()
+            assertFalse(second.nativeAudit.containsKey("Gateway envelope ms"))
+            assertEquals(2,server.requestCount)
+        }
+    }
+    @Test fun interruptedCloudflareStreamRetainsCorrelatedAttemptWithoutClaimingCompletion()=runBlocking {
+        MockWebServer().use { server ->
+            server.dispatcher=object:Dispatcher(){
+                override fun dispatch(request:RecordedRequest):MockResponse{
+                    val id=request.getHeader("X-Aksara-Request-Id")!!
+                    fun diagnostic(correlation:String)=JSONObject().put("type","transport").put("requestId",correlation)
+                        .put("runtime","cloudflare").put("versionId","11111111-1111-4111-8111-111111111111")
+                        .put("inferenceBudgetMs",326900).put("attemptProvider","ilmu").put("attemptModel","ilmu-glm-5.3-flash")
+                    return MockResponse().setHeader("Content-Type","application/x-ndjson")
+                        .setHeader("X-Aksara-Request-Id",id).setBody(diagnostic("wrong").toString()+"\n"+
+                            diagnostic(id).toString()+"\n"+JSONObject().put("type","delta").put("text","Partial text").toString()+"\n")
+                }
+            }
+            server.start()
+            val received=mutableListOf<ChatEvent>()
+            var failure:Throwable?=null
+            try{ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("question","fixture")).collect{received.add(it)}}catch(e:Throwable){failure=e}
+            val stage=received.filterIsInstance<ChatEvent.Stage>().single()
+            val request=server.takeRequest()
+            assertEquals(request.getHeader("X-Aksara-Request-Id"),stage.audit["Gateway attempt request ID"])
+            assertEquals("ilmu-glm-5.3-flash",stage.audit["Gateway attempted model"])
+            assertEquals("326900",stage.audit["Gateway attempt inference deadline ms"])
+            assertEquals("Partial text",received.filterIsInstance<ChatEvent.Delta>().single().text)
+            assertTrue(received.none{it is ChatEvent.Done})
+            assertEquals(StreamEnd.message(true),failure?.message)
             assertEquals(1,server.requestCount)
         }
     }

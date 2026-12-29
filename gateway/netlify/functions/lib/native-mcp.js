@@ -66,14 +66,14 @@ function validateAdaptiveMcp(p){
 async function adaptiveMcpRoute(signal,vision=false,avoid){
  const model=modelFor("low");
  const geminiReady=Pool.snapshot(Credentials.env(),model).some(slot=>slot.status!=="offline");
- return Router.mcpRoute(Cloudflare.create({env:Credentials.env()}),signal,geminiReady?model:null,vision,avoid);
+ return Router.mcpRoute(Cloudflare.forRequest(),signal,geminiReady?model:null,vision,avoid);
 }
 async function compatibleMcp(r,system,signal,deadline){
  const declaration=pinnedMcpDecisionTool().functionDeclarations[0];
  const tool=r.mcpNativeDecision?{type:"function",function:{name:declaration.name,description:declaration.description,parameters:declaration.parametersJsonSchema}}:null;
  return Router.complete({system,question:r.q,history:[],mediaImages:r.media,format:"json",only:[r.recipient],attachIdentity:false,
   signal,deadline,timeoutMs:Math.max(1,deadline-Date.now()),maxTokens:r.outputBudget,reasoningLevel:"low",
-  cloudflareAI:Cloudflare.create({env:Credentials.env()}),pinnedMcp:{provider:r.recipient,model:r.model,tool,replay:r.replay,
+  cloudflareAI:Cloudflare.forRequest(),pinnedMcp:{provider:r.recipient,model:r.model,tool,replay:r.replay,
    parse:call=>parseCompatibleMcp(call,r.recipient,r.model)}});
 }
 function validatePinnedMcp(p){

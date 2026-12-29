@@ -17,6 +17,11 @@ plugins {
 require(providers.gradleProperty("aksaraDedicatedGateway").orNull?.toBooleanStrict() != false) { "Aksara requires its dedicated gateway." }
 require(providers.gradleProperty("aksaraNativeCore").orNull?.toBooleanStrict() != false) { "Aksara requires Native Core." }
 val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
+val previewGatewayOrigin = providers.gradleProperty("aksaraPreviewGateway").orNull?.also { origin ->
+    require(origin.matches(Regex("https://aksara-gateway\\.[a-z0-9][a-z0-9-]{0,62}\\.workers\\.dev"))) {
+        "aksaraPreviewGateway must use the aksara-gateway workers.dev HTTPS origin."
+    }
+}
 fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 // Public OAuth client identifiers only. Never include a client secret in the APK.
 val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId").orElse(providers.environmentVariable("AKSARA_GITHUB_MCP_CLIENT_ID")).getOrElse("")
@@ -181,7 +186,10 @@ android {
         buildConfigField("String", "SOURCE_COMMIT_SHA", "\"$sourceSha\"")
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".dev" }
+        getByName("debug") {
+            applicationIdSuffix = ".dev"
+            previewGatewayOrigin?.let { buildConfigField("String", "API_ORIGIN", quotedBuildConfig(it)) }
+        }
         // Packaged unsigned. The trusted release workflow signs it, or publishes nothing.
         getByName("release") {
             isDebuggable = false

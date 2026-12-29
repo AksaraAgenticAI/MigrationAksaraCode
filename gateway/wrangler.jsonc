@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aksara-gateway",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled": true},
+  "version_metadata": {"binding": "AKSARA_WORKER_VERSION"},
+  "ai": {"binding": "AI"},
+  "durable_objects": {
+    "bindings": [{"name": "GATEWAY_LEDGER", "class_name": "GatewayLedger"}]
+  },
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["GatewayLedger"]}],
+  "vars": {
+    "AKSARA_FREE_FALLBACKS": "true",
+    "ILMU_DAILY_LIMIT_MYR": "20",
+    "ILMU_DAILY_LIMIT_PER_IP_MYR": "20",
+    "ILMU_WEEKLY_LIMIT_MYR": "50",
+    "ILMU_MONTHLY_LIMIT_MYR": "80"
+  }
+}

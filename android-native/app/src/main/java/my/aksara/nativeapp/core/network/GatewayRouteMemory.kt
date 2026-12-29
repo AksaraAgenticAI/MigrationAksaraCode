@@ -59,6 +59,8 @@ internal class GatewayRouteMemory(
         if(mainReady)missing=null else{missing=at;rows.remove(MAIN)}
         save(JSONObject().also{o->rows.forEach{(id,row)->o.put(id,JSONObject().put("n",row.numbers).put("at",row.at).put("rev",row.revision))}}.toString())
     }
+    /** Authoritative health says the key is configured. Never erase an observed provider wait. */
+    @Synchronized fun confirmMainConfigured(){missing=null}
     /** Whether the gateway should be asked first because its main provider can answer: not while that rests, and not while
      * the gateway recently said that it is not set up there. */
     @Synchronized fun mainAvailable():Boolean{

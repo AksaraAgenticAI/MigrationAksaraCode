@@ -196,11 +196,16 @@ test("performance work preserves canonical fingerprint and avoids idle ambient p
  const coordinator=source("ChatDerivedContextCoordinator.kt");
  const ready=coordinator.slice(coordinator.indexOf("suspend fun retrieveReady("),coordinator.indexOf("suspend fun indexCompletedTurn("));
  assert.match(ready,/!derivedIndexMutex\.tryLock\(\)/);
- assert.match(ready,/withTimeoutOrNull\(budgetMs\)[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint\.compute\(semanticCorpus\)\s*\{\s*ensureActive\(\)\s*\}[\s\S]*?indexedContextFingerprint!=fingerprint[\s\S]*?engine\.retrieve\(/);
+ assert.match(ready,/awaitOptionalLocalWork\(scope,budgetMs\)[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint\.compute\(semanticCorpus\)\s*\{\s*ensureActive\(\)\s*\}[\s\S]*?indexedContextFingerprint!=fingerprint[\s\S]*?engine\.retrieve\(/);
  const recall=source("ChatContextRecall.kt");
  assert.match(vm,/foregroundRecallMs/);
  // Local retrieval and the optional cloud ranking share one time budget.
  assert.match(recall,/budgetMs = remaining\(startedAtMs\)/);
+ // A coroutine timeout cannot preempt blocking ONNX. The existing owner
+ // scope owns native work; the caller stops awaiting without releasing a busy lock.
+ const bounded=coordinator.slice(coordinator.indexOf("internal suspend fun <T> awaitOptionalLocalWork"),coordinator.indexOf("internal class ChatDerivedContextCoordinator"));
+ assert.match(bounded,/owner\.async\(Dispatchers.IO\)[\s\S]*?withTimeoutOrNull\(budgetMs\)\{work\.await\(\)\}[\s\S]*?finally\{work\.cancel\(\)\}/);
+ assert.match(ready,/engine\.retrieve\([\s\S]*?finally\{derivedIndexMutex\.unlock\(\)\}/);
  assert.match(recall,/val budget = remaining\(startedAtMs\)\.coerceAtMost\(1200L\)[\s\S]*?withTimeoutOrNull\(budget\) \{ NativeSemanticRetrieval\.rank/);
  assert.match(fp,/messages.forEach \{ row ->\s*checkActive\(\)/);
  assert.match(screen,/if\(!ambientEligible\)\{snapshotFlow \{ ambientEligible \}.first \{ it \};continue\}/);

@@ -230,6 +230,11 @@ internal class PublicInferenceEngine(
         // A gateway that just failed is asked again only when nothing else can take the question.
         return gateway.takeUnless{paused}?:direct.maxByOrNull{measured(it,needs)*modelScore(it,needs)}?:gateway
     }
+    /** Only called after the authenticated preview's ILMU health check succeeds. */
+    internal fun previewAdmissionVerified(){
+        health.previewAdmissionVerified()
+        gatewayRoutes?.confirmMainConfigured()
+    }
     private fun gatewayPaused()=health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds!=null
 
     /** Answer once. Another route is asked only after a definite refusal, and never after visible text. */

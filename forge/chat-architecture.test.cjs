@@ -36,7 +36,7 @@ function ownershipErrors(sources) {
     errors.push("Erase lock order changed");
   if(!/derivedContext\.clearDerivedContext\(\)[\s\S]*?contextStore\.save\(cleared\)[\s\S]*?store\.save\(plan\.archive, plan\.starts\)/.test(sources.ChatSessionMutationCoordinator))
     errors.push("Session deletion must clear derived context before canonical archive");
-  if(!/withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*(?:\/\/[^\n]*\n\s*)*(?:handoffEvent\?\.let\{consumeEvent\(it\)\}|var next=handoffEvent\s*\n\s*var steps=0\s*\n\s*while\(next!=null&&isCurrentRequest\(\)\))/.test(sources.ChatInferenceTransport))
+  if(!/withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.gatewayCollectionTimeoutMs\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*(?:\/\/[^\n]*\n\s*)*(?:handoffEvent\?\.let\{consumeEvent\(it\)\}|var next=handoffEvent\s*\n\s*var steps=0\s*\n\s*while\(next!=null&&isCurrentRequest\(\)\))/.test(sources.ChatInferenceTransport))
     errors.push("Typed handoff must execute after transport collection releases scheduler");
   return errors;
 }

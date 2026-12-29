@@ -142,6 +142,9 @@ test('the native engines are built once and shared, and a release takes only wha
   const engines = read('android-native/ci/native_engines.py');
   for (const workflow of [source, release]) assert.match(workflow, /uses: \.\/\.github\/workflows\/native-engines\.yml/);
   assert.equal(source.match(/needs: \[scope, native-engines\]/g).length, 2);
+  // Only normal debug and release consumers remain while the Cloudflare APK preview is paused.
+  assert.doesNotMatch(source,/android-cloudflare-preview:|aksara-cloudflare-preview-apks/);
+  assert.equal(source.match(/uses: \.\/\.github\/workflows\/native-engines\.yml/g).length,1);
   assert.match(release, /needs: \[workstation, native-engines\]/);
   assert.match(setup, /native_engines\.py fetch concat-arm64-v8a concat-x86_64/);
   assert.match(release, /native_engines\.py fetch sherpa/);

@@ -46,7 +46,7 @@ function requestControl(timeoutMs,parent){
 // inside its own response is marked `conclusive`: that response is over. A broken connection is not marked,
 // because the provider may still be working on the request.
 async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}={}){
- const reader=body.getReader(),decoder=new TextDecoder();let buffer="",terminalDeadline=null,marked=false;
+ const reader=body.getReader(),decoder=new TextDecoder(),separator=/\r?\n\r?\n/g;let buffer="",terminalDeadline=null,marked=false;
  // Adapter streams (including an in-process Workers binding) are not
  // necessarily coupled to fetch's AbortSignal. Explicitly unblock their read.
  let wakeAbort;
@@ -54,7 +54,10 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
  const checkAbort=()=>{if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");};
  signal?.addEventListener("abort",abort,{once:true});
  const block=text=>{
-  const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
+  // Ordinary provider tokens are one SSE data line. Do not allocate four
+  // intermediate arrays for every one; retain the complete multiline path.
+  const data=text.startsWith("data:")&&!text.includes("\n")?text.slice(5).trimStart():
+   text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
   if(data==="[DONE]"){marked=true;return false;}
   if(!data)return true;
   let parsed;try{parsed=JSON.parse(data);}catch(_){throw Object.assign(new Error(say("The AI stream is not valid.","Aliran AI tidak sah.")),{reason:"malformed_stream",conclusive:true});}
@@ -87,7 +90,6 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
    const {value,done}=frame;
    // All complete separators from the old buffer were consumed on the previous read.
    // Revisit only its last three characters (a CRLF/CRLF separator is at most four).
-   const separator=/\r?\n\r?\n/g;
    separator.lastIndex=Math.max(0,buffer.length-3);
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw new Error(say("The AI stream is too long.","Aliran AI melebihi had."));

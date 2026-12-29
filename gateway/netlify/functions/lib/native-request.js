@@ -174,6 +174,7 @@ function validate(p){
  const publicPage=p.publicEvidence===true&&webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&
     !history.length&&!episode&&!doc&&!media.length&&!files.length&&typeof p.publicPage==="string"&&q.includes(p.publicPage)?PublicUrl.safeUrl(p.publicPage):null;
  if(p.publicPage!==undefined&&!publicPage)throw fail(400,"A public page needs one public HTTPS address.");
+ if(p.publicEvidence===true&&!publicQuery&&!publicPage)throw fail(400,"Public evidence requires an isolated non-private query of 4–180 characters or a valid public page.");
  const search=!!publicQuery&&!publicPage;
  const webQuery=publicQuery||q.slice(0,180);
  // This only affects answer planning after actual admission; never a grant

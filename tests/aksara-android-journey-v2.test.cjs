@@ -21,7 +21,7 @@ test("Main Chat keeps gateway watchdogs and direct stream inactivity distinct",(
  const transport=fs.readFileSync(path.join(path.dirname(vmPath),"ChatInferenceTransport.kt"),"utf8");
  assert.match(vm,/inferenceTransport\.collect\(route\.api,route\.bridge,payload/);
  // A direct turn may stream for longer than the gateway watchdog; its sockets bound inactivity instead.
- assert.match(transport,/if\(hasPersonalSession&&!collaborate\|\|!hasPersonalSession&&api\.usesPublicInference\(\)\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.COLLECTION_TIMEOUT_MS\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
+ assert.match(transport,/if\(hasPersonalSession&&!collaborate\|\|!hasPersonalSession&&api\.usesPublicInference\(\)\)events\.collect\{deferOrConsume\(it\)\}\s*else withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.gatewayCollectionTimeoutMs\)\{\s*events\.collect \{ deferOrConsume\(it\) \}/);
  const core=path.join(path.dirname(vmPath),"../../core/network");
  const personal=fs.readFileSync(path.join(core,"PersonalInferenceSession.kt"),"utf8");
  assert.match(personal,/readTimeout\(165,TimeUnit.SECONDS\)/);

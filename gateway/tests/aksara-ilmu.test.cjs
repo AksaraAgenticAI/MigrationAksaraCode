@@ -68,7 +68,7 @@ test("a request asks ILMU first with the documented private request, and the key
   // 600 new and 400 cached input tokens and 100 output tokens of the reasoning model.
   const {day,ips,week,weekly,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.match(week,/^\d{4}-\d\d-\d\d$/);assert.equal(weekly,ledger.today);assert.deepEqual(Object.values(ips),[ledger.today]);
   assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
-  delete ledger.closed;assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{}});
+  delete ledger.closed;assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{},liveWeekCarry:true});
  });
 });
 
@@ -101,6 +101,77 @@ test("streaming answers arrive in parts, end once, and record the reported cost"
   const parts=[],out=await post(body(),{onDelta:t=>parts.push(t),streamDeadline:Date.now()+40000});
   assert.equal(out.reply,"Hai dunia");assert.equal(parts.join(""),"Hai dunia");assert.equal(out.provider,"ilmu");
   assert.ok(only(store).spent>0);assert.deepEqual(only(store).held,{});
+ });
+});
+
+test("incremental classifier guard holds split bold labels and releases ordinary answers",()=>{
+ for(const label of ["user safety:","response safety:"]){
+  const wire="  **"+label.toUpperCase()+"** safe";
+  for(let cut=0;cut<=wire.length;cut++){
+   const guard=Router.classifierPrefixGuard();
+   assert.notEqual(guard(wire.slice(0,cut)),"allowed");
+   assert.equal(guard(wire.slice(cut)),"blocked");
+  }
+ }
+ for(const pieces of [["User"," safety is important."],[" **","Ordinary"," answer**"],["Hello"," response safety:"]]){
+  const guard=Router.classifierPrefixGuard();
+  assert.equal(pieces.map(guard).at(-1),"allowed");
+ }
+});
+test("dense ILMU stream is exact, keeps hidden reasoning private, and settles once",async()=>{
+ const pieces=Array.from({length:5550},(_,i)=>i===5549?"tamat.":i%10===0?"cahaya ☀ ":"kata ");
+ const expected=pieces.join(""),urls=[],parts=[];
+ await using({fetch:async(url,options)=>{
+  urls.push(url);const {model,stream}=JSON.parse(options.body);assert.equal(stream,true);
+  const frames=[chunk(model,{reasoning_content:"fixture-private-reasoning"}),...pieces.map(content=>chunk(model,{content})),chunk(model,{},"stop")];
+  const encoder=new TextEncoder();
+  return new Response(new ReadableStream({start(controller){
+   for(const f of frames)controller.enqueue(encoder.encode("data: "+JSON.stringify(f)+"\n\n"));
+   controller.enqueue(encoder.encode("data: [DONE]\n\n"));controller.close();
+  }}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const out=await post(body({nativeReplyEnvelope:2}),{onDelta:t=>parts.push(t),streamDeadline:Date.now()+40000});
+  assert.equal(out.status,200);assert.equal(out.reply,expected);assert.equal(parts.join(""),expected);
+  assert.equal(parts.length,pieces.length);assert.deepEqual(urls,[API]);assert.deepEqual(only(store).held,{});
+  assert.ok(!out.text.includes("fixture-private-reasoning"));
+ });
+});
+
+test("Cloudflare NDJSON first and later deltas arrive without waiting for the terminal",async()=>{
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ let releaseSecond,releaseTerminal,calls=0;
+ await using({fetch:async(url,options)=>{
+  calls++;assert.equal(url,API);
+  const {model}=JSON.parse(options.body),encoder=new TextEncoder();
+  const wire=f=>encoder.encode("data: "+JSON.stringify(f)+"\n\n");
+  return new Response(new ReadableStream({start(c){
+   c.enqueue(wire(chunk(model,{content:"Pertama. "})));
+   releaseSecond=()=>c.enqueue(wire(chunk(model,{content:"Kedua."})));
+   releaseTerminal=()=>{c.enqueue(wire(chunk(model,{},"stop")));c.enqueue(encoder.encode("data: [DONE]\n\n"));c.close();};
+  }}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const res=await stream(new Request("https://aksara.test/",{method:"POST",body:body({nativeIntentResolved:true})}),null,"",null,
+   {gateway:{streamLimitMs:330000,versionId:"11111111-1111-4111-8111-111111111111"}});
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const frames=[];let pending="",timer;
+  try{
+   const read=async()=>{for(;;){
+    const {value,done}=await reader.read();if(done)break;
+    pending+=value;let end;
+    while((end=pending.indexOf("\n"))>=0){
+     const f=JSON.parse(pending.slice(0,end));pending=pending.slice(end+1);frames.push(f);
+     // The fixture refuses to produce the next token/terminal until the
+     // preceding delta has arrived. This proves the writer cannot starve.
+     if(f.type==="delta"&&f.text==="Pertama. ")releaseSecond();
+     if(f.type==="delta"&&f.text==="Kedua.")releaseTerminal();
+    }
+   }};
+   await Promise.race([read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Buffered delta was not flushed")),2500);})]);
+  }finally{clearTimeout(timer);await reader.cancel();}
+  assert.equal(frames.filter(f=>f.type==="delta").map(f=>f.text).join(""),"Pertama. Kedua.");
+  assert.equal(frames.at(-1).type,"done");assert.equal(frames.at(-1).reply,"Pertama. Kedua.");
+  assert.equal(frames.filter(f=>f.type==="done"||f.type==="error").length,1);
+  assert.equal(calls,1);assert.deepEqual(only(store).held,{});
  });
 });
 
@@ -387,6 +458,65 @@ test("a used-up week stops what is paid until Monday in Malaysia, also across a 
  });
 });
 
+test("a hold crossing the month reserves concurrency and settles into the same running week",async()=>{
+ const payload={model:Ilmu.FAST,messages:[],max_tokens:1000};
+ const midnight=Date.UTC(2026,11,31,16);
+ await using({env:{ILMU_MAX_CONCURRENT:"1",ILMU_WEEKLY_LIMIT_MYR:"0.1"},fetch:async()=>assert.fail()},async store=>{
+  const december=await Ilmu.reserve(payload,midnight-1000);
+  await assert.rejects(Ilmu.reserve(payload,midnight+1000),{reason:"too_many_at_once"});
+  process.env.ILMU_MAX_CONCURRENT="2";
+  const january=await Ilmu.reserve(payload,midnight+1000);
+  assert.equal(store.rows.get("month/2027-01").data.spent,0);
+  december.usage={prompt_tokens:500000,completion_tokens:0};
+  await Ilmu.settle(december,midnight+2000);
+  await Ilmu.settle(december,midnight+3000);
+  assert.equal(store.rows.get("month/2026-12").data.weekly,100000);
+  assert.equal((await Ilmu.usage(midnight+3000)).week.left,0);
+  await assert.rejects(Ilmu.reserve(payload,midnight+3000),{reason:"weekly_limit"});
+  await Ilmu.settle({...january,charged:false},midnight+3000);
+ });
+});
+
+test("an admission written after the month boundary cannot dispatch ILMU",async()=>{
+ const midnight=Date.UTC(2026,11,31,16),originalNow=Date.now;
+ await using({fetch:async()=>assert.fail()},async store=>{
+  let now=midnight-1;
+  const write=store.setJSON;
+  store.setJSON=async(...args)=>{
+   const result=await write(...args);
+   now=midnight;
+   return result;
+  };
+  const holds=[];
+  try{
+   Date.now=()=>now;
+   await assert.rejects(Ilmu.ask({messages:[]},[Ilmu.FAST],{
+    effort:"low",holds,send:async()=>assert.fail("nothing was dispatched")
+   }),{reason:"spending_ledger_busy"});
+   assert.equal(holds.length,1);
+   assert.equal(holds[0].charged,false);
+   await Ilmu.settle(holds);
+   assert.deepEqual(store.rows.get("month/2026-12").data.held,{});
+   assert.equal(store.rows.get("month/2026-12").data.spent,0);
+  }finally{Date.now=originalNow;}
+ });
+});
+
+test("the hold covers a longer inference deadline and releases on settlement",async()=>{
+ const payload={model:Ilmu.FAST,messages:[],max_tokens:1000};
+ const start=Date.UTC(2026,11,29,4);
+ await using({env:{ILMU_MAX_CONCURRENT:"1"},fetch:async()=>assert.fail()},async store=>{
+  const active=await Ilmu.reserve(payload,start,start+300000);
+  await assert.rejects(Ilmu.reserve(payload,start+120000),{reason:"too_many_at_once"});
+  await assert.rejects(Ilmu.reserve(payload,start+300000),{reason:"too_many_at_once"});
+  await Ilmu.settle({...active,charged:false},start+300000);
+  const after=await Ilmu.reserve(payload,start+300001);
+  assert.equal(Object.keys(only(store).held).length,1);
+  await Ilmu.settle({...after,charged:false},start+300002);
+  assert.deepEqual(only(store).held,{});
+ });
+});
+
 test("one network that used up its day does not take ILMU from the others",async()=>{
  const urls=[],plain=JSON.parse(body());delete plain.adaptiveCredentials;
  const dear={prompt_tokens:0,completion_tokens:4200000,total_tokens:4200000};
@@ -455,6 +585,30 @@ test("a connection check costs nothing and tells nobody what was spent",async()=
  });
  await using({env:{ILMU_API_KEY:undefined},fetch:async()=>Response.json({data:[]})},async()=>
   assert.deepEqual((await health()).ilmu,{state:"server_not_configured"}));
+});
+
+test("redirect compatibility failures are correlated without raw errors or credentials",async()=>{
+ const trace=[],logs=[],originalWarn=console.warn;
+ try {
+  console.warn=(...args)=>logs.push(args);
+  await using({fetch:async(url,opts)=>{
+   if(url===API)throw new TypeError('Invalid redirect value. Enable fetch_redirect_error. '+KEY);
+   const {model}=JSON.parse(opts.body);
+   return sse([chunk(model,{content:"Free fallback"},"stop")]);
+  }},async()=>{
+   const out=await post(body({...chatting,nativeIntentResolved:true},{equalProviderPool:true,contextFallback:true}),
+    {onDelta(){},onProviderTiming:(name,fields)=>trace.push({name,...fields}),streamDeadline:Date.now()+45000});
+   assert.equal(out.provider,"groq");
+   assert.ok(trace.some(t=>t.name==="upstream_dispatch"&&t.provider==="ilmu"));
+   const failure=trace.find(t=>t.name==="upstream_failure"&&t.provider==="ilmu");
+   assert.equal(failure.failureStage,"fetch_dispatch");
+   assert.equal(failure.errorName,"TypeError");
+   assert.equal(failure.errorCategory,"redirect_flag_missing");
+   assert.equal(failure.accepted,false);
+   assert.ok(!JSON.stringify({trace,logs}).includes(KEY));
+   assert.ok(!JSON.stringify({trace,logs}).includes("Invalid redirect value"));
+  });
+ }finally{console.warn=originalWarn;}
 });
 
 test("one question asks ILMU once, however it fails, and what follows is what Free Fallback did before ILMU",async()=>{
@@ -654,6 +808,34 @@ test("the ledger works through Netlify's library in a Lambda-style function and 
  process.env.NETLIFY_BLOBS_CONTEXT=encoded({edgeURL:"https://cached.blobs.test",uncachedEdgeURL:"https://uncached.blobs.test",token:"t",siteID:"site",deployID:"deploy"});
  try{await edge(async()=>assert.equal((await post(body(),{headers})).provider,"ilmu"));}
  finally{if(old===undefined)delete process.env.NETLIFY_BLOBS_CONTEXT;else process.env.NETLIFY_BLOBS_CONTEXT=old;}
+});
+
+test("stream timing correlates upstream, gateway and Android request IDs without logging content",async()=>{
+ const requestId="d0e68f93-cbb4-4f21-ba3c-fc1b51d7f8fa",answer="private fixture reply",logs=[];
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const info=console.info;
+ console.info=(tag,value)=>{if(tag==="[aksara-stream]")logs.push(value);};
+ try{
+  await using({fetch:async(url,{body:sent})=>{
+   assert.equal(url,API);
+   const {model}=JSON.parse(sent);
+   return sse([chunk(model,{content:answer}),chunk(model,{},"stop")]);
+  }},async()=>{
+   const request=new Request("https://aksara-native-gateway.netlify.app/x",{
+    method:"POST",headers:{"X-Aksara-Request-Id":requestId},body:body({},{providers:["ilmu"]})});
+   const response=await stream(request);
+   assert.equal(response.headers.get("X-Aksara-Request-Id"),requestId);
+   const frames=(await response.text()).trim().split("\n").map(JSON.parse);
+   assert.equal(frames.at(-1).reply,answer);
+   assert.ok(logs.every(log=>log.requestId===requestId));
+   const events=logs.map(log=>log.event);
+   for(const phase of ["start","upstream_headers","upstream_first_text","first_delta","upstream_terminal","terminal"]){
+    assert.ok(events.includes(phase),JSON.stringify(events));
+   }
+   assert.equal(logs.find(log=>log.event==="upstream_terminal").finishReason,"stop");
+   assert.doesNotMatch(JSON.stringify(logs),/private fixture reply|fixture-ilmu-api-key|Terangkan lubang hitam/);
+  });
+ }finally{console.info=info;}
 });
 
 test("the streaming function brings the ledger library itself, because its package holds nothing that only a require() names",async()=>{
@@ -1040,4 +1222,52 @@ test("a closed chat suffix stays on the selected GLM model even when credit runs
    else assert.notEqual(result.status,200);
   });
  }
+});
+
+/** Same bounded long answer routes Android actually uses. Delay Response headers,
+ * not just SSE deltas; honor the AbortSignal like fetch. Never use paid traffic. */
+function delayedResponse(signal,ms,make){
+ return new Promise((resolve,reject)=>{
+  if(signal.aborted)return reject(new DOMException("aborted","AbortError"));
+  const stop=()=>{clearTimeout(timer);reject(new DOMException("aborted","AbortError"));};
+  const timer=setTimeout(()=>{signal.removeEventListener("abort",stop);resolve(make());},ms);
+  signal.addEventListener("abort",stop,{once:true});
+ });
+}
+test("preview unified Android request survives delayed ILMU HTTP headers without dropping intent or replaying",async()=>{
+ const seen=[],deltas=[],trace=[];
+ await using({fetch:async(url,options)=>{
+  const wire=JSON.parse(options.body);seen.push(wire);
+  assert.equal(url,API);assert.equal(wire.stream,true);assert.ok(wire.tools?.length);
+  return delayedResponse(options.signal,14000,()=>sse([chunk(wire.model,{reasoning_content:"hidden"}),chunk(wire.model,{content:"Jawapan lengkap."},"stop")]));
+ }},async()=>{
+  const result=await post(body({...chatting,nativeReplyEnvelope:2},{effort:"medium",providers:["ilmu"],equalProviderPool:true,contextFallback:true,outputBudgetMode:"provider"}),
+   {gateway:{streamLimitMs:330000},onDelta:t=>deltas.push(t),onProviderTiming:(name,f)=>trace.push({name,...f}),streamDeadline:Date.now()+327000});
+  assert.equal(result.status,200,result.text);assert.equal(result.model,Ilmu.REASONING);
+  assert.equal(result.routing.intentMode,"unified_stream");assert.deepEqual(deltas,["Jawapan lengkap."]);assert.equal(seen.length,1);
+  assert.equal(result.partial??false,false);assert.equal(result.outputBudget.tokens,seen[0].max_tokens);
+  assert.equal(result.outputBudget.source,"ilmu_adapter_limit");
+  const prompt=result.nativeAnalysis.prompt,dispatch=result.nativeAnalysis.dispatch;
+  assert.equal(prompt.scope,"assembled_before_provider_adapter");
+  assert.ok(prompt.actionBytes>0&&prompt.coreBytes>0&&prompt.personaBytes>0);
+  assert.equal(prompt.baseSystemBytes+prompt.augmentationBytes,prompt.assembledSystemBytes);
+  assert.equal(dispatch.systemBytes,seen[0].messages.filter(m=>m.role==="system").reduce((n,m)=>n+Buffer.byteLength(m.content,"utf8"),0));
+  assert.equal(dispatch.totalTextBytes,dispatch.systemBytes+dispatch.historyBytes+dispatch.questionBytes);
+  assert.ok(trace.find(t=>t.name==="upstream_headers").attemptMs>=14000);
+ });
+});
+test("preview exact GLM suffix retains buffered integrity beyond the old 18 second cap",async()=>{
+ const seen=[],trace=[];
+ await using({fetch:async(url,options)=>{
+  const wire=JSON.parse(options.body);seen.push(wire);
+  assert.equal(url,API);assert.equal(wire.stream??false,false);
+  return delayedResponse(options.signal,20000,()=>reply(wire.model,"Jawapan sambungan."));
+ }},async()=>{
+  const result=await post(body({textSuffix:true,nativeSynthesis:true,webSearchEnabled:false,adaptiveTaskInference:true,
+   equalProviderPool:true,adaptiveTaskRoute:{provider:"ilmu",model:Ilmu.REASONING}},{effort:"high",equalProviderPool:true,providers:["ilmu"]}),
+   {gateway:{streamLimitMs:330000},onDelta(){assert.fail("A buffered exact suffix may not publish unvalidated text");},onProviderTiming:(name,f)=>trace.push({name,...f}),streamDeadline:Date.now()+327000});
+  assert.equal(result.status,200,result.text);assert.equal(result.adaptiveTaskRouteVerified,true);
+  assert.equal(result.model,Ilmu.REASONING);assert.equal(result.reply,"Jawapan sambungan.");assert.equal(seen.length,1);
+  assert.equal(result.outputBudget.tokens,seen[0].max_tokens);assert.ok(trace.find(t=>t.name==="upstream_headers").attemptMs>=20000);
+ });
 });
