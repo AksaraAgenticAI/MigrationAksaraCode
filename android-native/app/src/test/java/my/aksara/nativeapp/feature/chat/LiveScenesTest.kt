@@ -6,6 +6,87 @@ import org.junit.Test
 import kotlin.math.abs
 
 class LiveScenesTest {
+    @Test fun firefliesGatherReleaseAndReturnToRestInBothOrientations() {
+        for (aspect in listOf(.45, 2.2)) {
+            val swarm = FireflySwarm().apply { this.aspect = aspect }
+            val target = floatArrayOf(.5f, .5f)
+            fun spread() = swarm.flies.map { kotlin.math.hypot(it.x - .5, it.y - .5) }.average()
+            val initial = spread()
+            for (i in 0..90) swarm.advance(i / 30.0, target)
+            val gathered = spread()
+            assertTrue(swarm.swift && gathered < initial * .5)
+            swarm.advance(3.0, null)
+            assertEquals(0.0, swarm.waveAge, 1e-8)
+            for (i in 91..240) swarm.advance(i / 30.0, null)
+            assertTrue(!swarm.swift && spread() > gathered * 1.5)
+            assertTrue(swarm.flies.all { it.glow in 0.0..1.0 && it.x in 0.0..1.0 && it.y in 0.0..1.0 })
+        }
+    }
+
+    @Test fun firefliesShareTheSameFlightAtBothFrameRates() {
+        fun fly(rate: Int) = FireflySwarm().also { swarm ->
+            swarm.music = true
+            swarm.voice = .8
+            for (i in 0..rate) swarm.advance(i.toDouble() / rate, null)
+        }
+        val slow = fly(30)
+        val fast = fly(60)
+        for (i in slow.flies.indices) {
+            assertEquals(slow.flies[i].x, fast.flies[i].x, 1e-8)
+            assertEquals(slow.flies[i].glow, fast.flies[i].glow, 1e-8)
+        }
+        val before = fast.clock
+        fast.advance(3600.0, null)
+        assertTrue(fast.clock - before in 0.09..0.101)
+    }
+
+    @Test fun bettaUsesOneSimulationAcrossDrawingRates() {
+        fun swim(hz: Int): BettaRig {
+            val rig = BettaRig()
+            val finger = floatArrayOf(.58f, .37f)
+            for (i in 0..2*hz) rig.advance(i.toDouble() / hz, finger)
+            return rig
+        }
+        val slow = swim(30)
+        val fast = swim(60)
+        assertEquals(slow.x, fast.x, 1e-8)
+        assertEquals(slow.y, fast.y, 1e-8)
+        assertEquals(slow.wave, fast.wave, 1e-8)
+        assertTrue(fast.x > .57 && fast.y < .4 && fast.swift)
+        assertTrue(fast.bubbles.count { it.age < 5 } >= 5)
+        val before = fast.clock
+        fast.advance(9000.0, null)
+        assertTrue(fast.clock - before in 0.09..0.101)
+    }
+
+    @Test fun bettaRestsAtNightAndRespondsToVoiceAndMusic() {
+        fun scene(night: Double, music: Boolean, sound: Double) = BettaRig().also {
+            it.night = night
+            it.music = music
+            it.sound = sound
+            for (i in 0..30) it.advance(i / 60.0, null)
+        }
+        val rest = scene(1.0, false, 0.0)
+        val day = scene(0.0, false, 0.0)
+        assertTrue(rest.wave < day.wave)
+        assertTrue(scene(1.0, true, 0.0).wave > day.wave)
+        assertTrue(scene(1.0, false, 1.0).voice > .9)
+    }
+
+    @Test fun swipeMovesThePetalAndKeepsTheFishInFrame() {
+        val rig = BettaRig()
+        rig.advance(0.0, null)
+        rig.advance(.05, floatArrayOf(.24f, .56f))
+        rig.advance(.10, floatArrayOf(.38f, .56f))
+        assertTrue(rig.swift && rig.petalX > .245)
+        for (i in 4..1800) {
+            rig.aspect = if (i < 900) .45 else 2.2
+            rig.advance(i / 30.0, null)
+            assertTrue(rig.x in 0.09..0.82 && rig.y in 0.22..0.78)
+            assertTrue(rig.petalX in 0.105..0.83 && rig.petalY in 0.15..0.82)
+        }
+    }
+
     private val kittens = 0 until 5
     private fun KittenScene.gaze(i: Int) = look[i * 4]
     private fun KittenScene.lid(i: Int) = look[i * 4 + 2]

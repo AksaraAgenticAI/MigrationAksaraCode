@@ -461,7 +461,8 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch"
+    "liquid-touch",
+    "customization"
    ]
   },
   {
@@ -932,6 +933,7 @@
    },
    "ranked": [
     "dashboard-widgets",
+    "customization",
     "writing-studio"
    ]
   },
@@ -1206,7 +1208,7 @@
     "reverse-gravity",
     "liquid-touch",
     "settings-map",
-    "customization"
+    "experience-design"
    ]
   },
   {
@@ -1519,7 +1521,8 @@
    },
    "ranked": [
     "sara-character",
-    "settings-map"
+    "settings-map",
+    "customization"
    ]
   },
   {
