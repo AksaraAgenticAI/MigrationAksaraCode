@@ -345,6 +345,10 @@ test("Glass controls share the unfiltered scene and preserve flat-theme fallback
   assert.match(design,/if\(clearDetail\) Color.Transparent/);
   assert.match(design,/fun AksaraSelectionLens[\s\S]*?background\(flat\)[\s\S]*?AksaraGlassSurface\(modifier/);
   assert.doesNotMatch(design,/background\(Color.White.copy\(alpha=\.26f\*strength/);
+  const lens=design.slice(design.indexOf("fun AksaraSelectionLens"),design.indexOf("fun Modifier.aksaraGlassLift"));
+  assert.doesNotMatch(lens,/\.aksaraGlassLift\(|\.aksaraGlassRim\(|drawOutline\(/);
+  assert.match(lens,/fallbackRimStrength=1\.8f\*strength/);
+  assert.match(design,/val rim=AksaraThemeState\.isDefault&&!optical&&!useShader&&!windowGlass&&/);
   assert.match(workspace,/AksaraSelectionLens\([\s\S]*sharedPosition\?\.value/);
   for(const orientation of ["true","false"])
     assert.ok(selectors.includes("AksaraSelectionLens(Modifier.liquidSpan(span,vertical="+orientation));

@@ -2,6 +2,14 @@
 
 Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Dashboard, plugins, Studio, settings, media and consent windows. This is a merge requirement, not a suggestion.
 
+## Fluidity 3.0 interactive motion (owner direction 2026-12-29)
+
+1. Keep the shared motion policy, existing haptics and gesture owners. Native pointer observation is passive. Press position drives the layers and release speed adjusts spring stiffness.
+2. Chat and Cortex dashboard cards tilt under a finger and illuminate only the touched area. Send, voice and New Chat move their artwork within a stationary target. A scroll or cancelled gesture releases the effect.
+3. Limit wallpaper travel to available overscan. Foreground scene details respond independently of the main artwork. Keep the same clock, fused sensor, shaders and lifecycle.
+4. Reveal new local quotes and Today's Reflection without reflow. Keep streaming replies unchanged. Usage progress and displayed percentages move together while accessibility reports the final value. Long playing titles scroll at most twice.
+5. In Customize, a horizontal pager holds the outgoing wallpaper beneath the incoming card. Swipe to browse and tap to apply. Keep thumbnails still. Retain the two-column grid for reduced motion and single options.
+
 ## Locked design system
 
 - Reuse Attachment-style Liquid Glass: shared Floating/Modal optical material, light tint, transparency, minimal nested glass and no hard white outline.
@@ -248,6 +256,14 @@ Owner-approved 2026-12-26 (scroll edges, pull to refresh and the Crypto pages; p
 - Crypto shows Bitcoin, Market and News without a sentence under them. A tap on Market opens all coins, a tap on News opens all headlines, and a headline there opens in Browser. Both are pages of Crypto: they grow out of their card, follow the back gesture, and return to Crypto where it was. Each coin says Shariah-compliant or Not verified beside its symbol. The date of the check, CoinGecko and "Not investment advice" are in About, under Open source licences.
 - A change in price is white on a green or red tag, so that it can be read over any wallpaper.
 
-### 2026-12-29 · The Letter Beneath the Water
+### 2026-12-29 · When the Rain Remembers
 
-New installations and Reset use the betta in Aksara. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Retain saved choices and existing retired-ID mappings. Keep kittens and mist available. Where Fireflies Gather adds a fourth Living and Still choice using the same in-app controls. Only the kittens and the mist offer phone wallpaper placement in the Living picker. The betta uses the existing in-app frame clock, motion controls and touch stream.
+In Aksara, new installations and Reset use A Parliament of Kittens; When the Rain Remembers remains an optional scene. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Both choices are in Customize → Wallpaper. Preserve valid saved choices. The rain uses the existing in-app frame clock and touch stream. Only kittens and mist offer phone wallpaper placement in the Living picker.
+
+### 2026-12-29 · Rose and kitten motion
+
+Rose in the Mist uses diffuse ambient light with no overhead shafts. Retain the maple, fog, wind, birds and drifting leaves. Avoid darkening the sky with animated noise. A Parliament of Kittens uses individual breathing, ear orientation, muzzle and jaw responses with a shared Blender relief rig for the coat and eyes. Preserve the five original faces, Still pictures, touch, time, playback and voice interactions.
+
+### Liquid Glass 3.2 (owner direction, 2026-12-29)
+
+On the active lens path, the shared shader alone supplies reflections. Straight stretches refract the scene without white bands. Rounded turns receive a restrained directional highlight and a reduced Fresnel contribution. Never stack the three painted rim strokes over a sampled selector. Preserve the selection cue for fallback rendering and flat themes. Check both a uniform wallpaper for unwanted outlines and a patterned one for displacement.

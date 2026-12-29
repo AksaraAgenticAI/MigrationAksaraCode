@@ -79,7 +79,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT }
+    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -97,7 +97,7 @@ class LiquidGlassOpticalGateTest {
         val stripe = (6 * density).roundToInt().coerceAtLeast(2)
         val picture = remember(width,height,stripe,variant) {
             Bitmap.createBitmap(IntArray(width*height) { i ->
-                if ((i % width / stripe + i / width / (stripe*3) + variant) % 2 == 0) 0xffe8e8e8.toInt() else 0xff202020.toInt()
+                if (variant == 2) 0xff806e60.toInt() else if ((i % width / stripe + i / width / (stripe*3) + variant) % 2 == 0) 0xffe8e8e8.toInt() else 0xff202020.toInt()
             },width,height,Bitmap.Config.ARGB_8888)
         }
         val haze = remember { HazeState() }
@@ -125,6 +125,10 @@ class LiquidGlassOpticalGateTest {
                         renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
                     }
                 }.liquidGlassSource(haze))
+                Path.SEARCH -> CompositionLocalProvider(LocalBackdrop provides haze) {
+                    AksaraGlassSurface(Modifier.offset(8.dp,37.dp).size(164.dp,46.dp),
+                        radius=999.dp,role=LiquidGlassRole.Row,physics=false) {}
+                }
                 Path.SELECT_LEFT, Path.SELECT_RIGHT -> CompositionLocalProvider(LocalBackdrop provides haze) {
                     AksaraGlassSurface(Modifier.matchParentSize(),radius=18.dp,role=LiquidGlassRole.Modal,physics=false) {
                         val left=if(path==Path.SELECT_LEFT) 24.dp else 96.dp
@@ -284,6 +288,36 @@ class LiquidGlassOpticalGateTest {
             assertTrue("Production backdrop stale",distance(newSource.getPixel(x,y),newGlass.getPixel(x,y))<=9)
         } finally {
             compose.runOnUiThread { AksaraThemeState.set(previousTheme) }
+        }
+    }
+
+    @Test fun flatWallpaperKeepsStraightEdgesClearAndCurvedHighlightsVisible() {
+        if(Build.VERSION.SDK_INT<33) return
+        val previous=AksaraThemeState.theme
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("default"); variant=2 }
+            compose.setContent { Fixture() }
+            val raw=capture(Path.RAW)
+            val density=compose.activity.resources.displayMetrics.density
+            fun px(dp:Int)=(dp*density).roundToInt()
+            fun verify(which:Path, straight:IntRange, top:Int, bottom:Int, cap:IntRange) {
+                val image=capture(which)
+                keep(image,"uniform-${which.name}")
+                fun delta(x:Int,y:Int)=distance(raw.getPixel(x,y),image.getPixel(x,y))
+                for(x in px(straight.first)..px(straight.last)) {
+                    for(y in px(top)..px(bottom)) {
+                        if(y<px(top+10) || y>=px(bottom-10))
+                            assertTrue("$which white band at $x,$y",delta(x,y)<=9)
+                    }
+                }
+                assertTrue("$which lost its curved highlight", (px(cap.first)..px(cap.last)).any { x ->
+                    (px(bottom-20) until px(bottom)).any { y -> delta(x,y)>9 }
+                })
+            }
+            verify(Path.SELECT_LEFT,51..57,36,84,25..46)
+            verify(Path.SEARCH,50..130,37,83,9..30)
+        } finally {
+            compose.runOnUiThread { AksaraThemeState.set(previous) }
         }
     }
 

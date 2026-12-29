@@ -237,7 +237,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
     role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
-    physics:Boolean=true, readable:Boolean=false, content: @Composable BoxScope.() -> Unit) {
+    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val haze = LocalBackdrop.current
     val requested = if(role == LiquidGlassRole.Auto) {
@@ -340,8 +340,8 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         // Always draw the shared material even when backdrop sampling is unavailable.
         val animatedTone=if(material==LiquidGlassRole.Modal&&AksaraThemeState.isDefault&&modalTintScale!=1f)tone.copy(alpha=tone.alpha*modalTintScale.coerceIn(0f,1f)) else tone
         // A real lens draws its own edge. Keep a soft rim on fallback rows.
-        val rim=AksaraThemeState.isDefault&&!optical&&!useShader&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
-        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone).then(if(rim)Modifier.aksaraGlassRim(shape) else Modifier))
+        val rim=AksaraThemeState.isDefault&&!optical&&!useShader&&!windowGlass&&!(material==LiquidGlassRole.Content&&animatedTone.alpha==0f)
+        if(!windowGlass)Box(Modifier.matchParentSize().background(animatedTone).then(if(rim)Modifier.aksaraGlassRim(shape,fallbackRimStrength) else Modifier))
         val textSurface=if(AksaraThemeState.isLight)animatedTone.compositeOver(parentSurface) else null
         // Material Text in isolated and registered UI surfaces shares the optical body default.
         // Keep intentional type weights, literary typography and dark camera/media ink intact.
@@ -373,9 +373,9 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
         Box(modifier.clip(shape).background(flat))
         return
     }
-    AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Row,border=Color.Transparent,physics=false) {
-        Box(Modifier.matchParentSize().aksaraGlassLift(shape,strength))
-    }
+    // A working lens owns its highlights. The fallback gets one selection cue only.
+    AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Row,border=Color.Transparent,
+        physics=false,fallbackRimStrength=1.8f*strength) {}
 }
 
 /** Soft selection cue on low-detail wallpaper without whitening the centre. */
@@ -392,6 +392,7 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
 
 @Composable fun AksaraButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null,
     size: Float = 12f, height: Dp = 44.dp, radius: Dp = 13.dp, enabled: Boolean = true, contentColor: Color = AksaraColors.text, iconSize:Dp?=null, navigationInk:Boolean=false) {
+    val touch=if(icon=="new-message")rememberTouchMotion(enabled) else null
     val engine=icon=="code"||icon=="terminal"
     val controlRadius=if((icon!=null && label.isEmpty()) || label in setOf("×","‹")) 999.dp else maxOf(radius,17.dp)
     val controlShape=RoundedCornerShape(controlRadius)
@@ -402,8 +403,8 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
     }
     val edge=AksaraColors.border
     val neutralEdge=if(LocalAksaraMotionLocked.current)edge else uiAccent().copy(alpha=edge.alpha)
-    AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=neutralEdge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
-        Row(Modifier.align(Alignment.Center).padding(horizontal = if(size<10f)6.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if(size<10f)4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).then(touch?.observer ?: Modifier).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=neutralEdge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f) {
+        Row(Modifier.align(Alignment.Center).then(touch?.magnet ?: Modifier).padding(horizontal = if(size<10f)6.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if(size<10f)4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) AksaraIcon(icon, Modifier.size(iconSize?:if(icon=="code")15.dp else if(icon=="terminal")17.dp else if(icon=="brain")23.dp else if(icon=="send")19.dp else if(icon=="voice"&&size<10)12.dp else if(size<10)15.dp else 18.dp), contentColor,navigationInk=navigationInk)
             if (label.isNotEmpty()) AksaraText(label, size = size, line = size*1.4f, weight = 500, color = contentColor)
         }

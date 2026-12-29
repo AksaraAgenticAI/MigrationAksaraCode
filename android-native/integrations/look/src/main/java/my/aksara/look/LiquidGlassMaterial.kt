@@ -148,13 +148,19 @@ object LiquidGlassMaterial {
                 scene.r = backdrop.eval(bounded(p + d*1.025)).r;
                 scene.b = backdrop.eval(bounded(p + d*0.975)).b;
             }
-            // Fresnel-inspired rim reflection (Schlick), directional specular lobe.
+            // Flat stretches share a normal. Reflecting a constant light there paints a
+            // stripe across the whole track. Admit highlights only on the curved returns.
+            if (bevel <= 0.0) return scene;
+            float arc = smoothstep(0.0, 0.72, 2.0 * abs(normal.x * normal.y));
+            if (arc <= 0.0) return scene;
             float3 n = float3(normal * sinI, cosI);
             float3 lightDir = normalize(float3(light, 0.8));
             float3 halfDir = normalize(lightDir + float3(0.0,0.0,1.0));
             float fresnel = 0.034 + 0.966 * pow(1.0 - cosI, 5.0);
-            float spec = pow(max(dot(n,halfDir),0.0), 12.0);
-            half reflected = half(bevel * strength * (fresnel*0.45 + spec*0.16));
+            float spec = pow(max(dot(n,halfDir),0.0), 20.0);
+            // Preserve neutral colour and the source alpha. The return opposite the
+            // light retains only a faint grazing reflection, even on a dark backdrop.
+            half reflected = half(arc * bevel * strength * (fresnel*0.18 + spec*0.14));
             // Premultiplied colour, preserving source alpha.
             scene.rgb = clamp(scene.rgb + (half3(scene.a)-scene.rgb)*reflected, half3(0.0),half3(scene.a));
             return scene;

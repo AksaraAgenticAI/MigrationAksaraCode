@@ -77,7 +77,7 @@ internal fun quoteOfDay(count:Int,epochDay:Long):Int = if(count<=0)-1 else Math.
             AksaraText(uiLabel("Today's Reflection","Renungan Hari Ini"),size=16f,line=22f,weight=650,color=ink)
             // Leaves the sky and the sun clear above the words.
             Spacer(Modifier.height(minHeight*.36f))
-            AksaraText(quote.translation,size=20f,line=28f,color=ink,family=FontFamily.Serif,readable=true)
+            AksaraText(quote.translation,Modifier.reflectionReveal(quote.translation),size=20f,line=28f,color=ink,family=FontFamily.Serif,readable=true)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){

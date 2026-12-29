@@ -81,14 +81,14 @@ class SensoryExperienceTest {
     }
 
     @Test fun everyWallpaperHasAStillAndALiveVersion() {
-        assertEquals(setOf("the_letter_beneath_the_water", "where_fireflies_gather", "a_parliament_of_kittens", "rose_in_the_mist"), builtInWallpaperIds)
+        assertEquals(setOf("when_the_rain_remembers", "a_parliament_of_kittens", "rose_in_the_mist"), builtInWallpaperIds)
         assertEquals(builtInWallpaperIds.map { "live:$it" }, liveWallpaperIds)
         for (id in liveWallpaperIds) assertTrue(id, LiveWallpaperShaders.source(id).isNotEmpty() && liveWallpaperBase(id) in builtInWallpaperIds)
         val missing = File("/nonexistent/aksara")
         assertTrue(wallpaperSupported("rose_in_the_mist", missing, missing))
         assertFalse("an imported video that no longer exists is never selected", wallpaperSupported("video", missing, missing))
         assertFalse(wallpaperSupported("custom", missing, missing))
-        assertEquals("the betta is the default on the JVM without shaders", "the_letter_beneath_the_water", AksaraAppearance().wallpaper)
+        assertEquals("kittens are the still default below API 33", "a_parliament_of_kittens", AksaraAppearance().wallpaper)
     }
 
     @Test fun aRemovedWallpaperBecomesTheKittensStillOrLiveAsItWas() {

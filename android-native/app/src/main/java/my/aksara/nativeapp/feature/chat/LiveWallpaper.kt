@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +31,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -112,11 +115,10 @@ private const val DAY_MILLIS = 86_400_000L
 private class LiveMap(val name: String, val resource: Int, val data: Boolean = false, val tiles: Boolean = false)
 private val grain = LiveMap("grain", R.drawable.live_grain, data = true, tiles = true)
 private fun liveMaps(id: String): List<LiveMap> = when (id) {
-    "live:where_fireflies_gather" -> listOf(LiveMap("river", wallpaperResource(id)), grain)
-    "live:the_letter_beneath_the_water" -> listOf(LiveMap("sea", R.drawable.live_letter_sea),
-        LiveMap("fish", R.drawable.live_letter_fish), LiveMap("petal", R.drawable.live_letter_petal), grain)
+    "live:when_the_rain_remembers" -> listOf(LiveMap("city", R.drawable.live_rain_city),
+        LiveMap("mist", R.drawable.live_rain_fog), grain)
     "live:a_parliament_of_kittens" -> listOf(LiveMap("photo", wallpaperResource(id)), LiveMap("asleep", R.drawable.live_kittens_asleep),
-        LiveMap("depth", R.drawable.live_kittens_depth, data = true), grain)
+        LiveMap("depth", R.drawable.live_kittens_depth, data = true), LiveMap("rig", R.drawable.live_kittens_rig, data = true), grain)
     "live:rose_in_the_mist" -> listOf(LiveMap("photo", wallpaperResource(id)),
         LiveMap("depth", R.drawable.live_mist_depth, data = true), grain, LiveMap("", R.drawable.live_mist_leaves))
     else -> emptyList()
@@ -166,7 +168,14 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             }
         }
     }
-    Canvas(modifier) { with(painter) { paint(time.longValue, LiveTouch.at, AksaraTilt.x, AksaraTilt.y, LiveSinger.at) } }
+    val depth=moving && aksaraMotionAllowed()
+    Canvas(modifier) {
+        with(painter) {
+            // Sensor updates are sampled at the existing scene frame cadence, not a second draw clock.
+            val lean = if(depth) Snapshot.withoutReadObservation { Offset(AksaraTilt.x,AksaraTilt.y) } else Offset.Zero
+            paint(time.longValue, LiveTouch.at, lean.x, lean.y, LiveSinger.at)
+        }
+    }
 }
 
 /** One live wallpaper with its pictures and programs. It paints any surface: a screen of Aksara, or the phone's own wallpaper. */
@@ -193,7 +202,7 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
         // The same crop as the shader: the kittens stay at the right edge.
         val scale = maxOf(size.width / images[0].width, size.height / images[0].height)
         fun place(from: Offset, to: FloatArray) {
-            if (scene.viewportInput) {
+            if (scene is RainScene) {
                 to[0] = from.x / size.width.coerceAtLeast(1f)
                 to[1] = from.y / size.height.coerceAtLeast(1f)
             } else {
@@ -217,7 +226,11 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
             drawRect(brush, Offset(left, top), Size(right - left, bottom - top))
         }
         between()
-        with(scene) { details(images) }
+        // Move only foreground particles. Face, eyes and touch coordinates share one crop.
+        val travel=size.minDimension*.012f
+        translate(leanX.coerceIn(-1f,1f)*travel,leanY.coerceIn(-1f,1f)*travel) {
+            with(scene) { details(images) }
+        }
     }
 
     companion object {

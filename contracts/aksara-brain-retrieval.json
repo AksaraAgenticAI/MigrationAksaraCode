@@ -461,8 +461,7 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch",
-    "customization"
+    "liquid-touch"
    ]
   },
   {
@@ -933,7 +932,6 @@
    },
    "ranked": [
     "dashboard-widgets",
-    "customization",
     "writing-studio"
    ]
   },
@@ -1856,8 +1854,8 @@
    },
    "ranked": [
     "experience-design",
-    "document-intelligence",
-    "customization"
+    "customization",
+    "document-intelligence"
    ]
   },
   {

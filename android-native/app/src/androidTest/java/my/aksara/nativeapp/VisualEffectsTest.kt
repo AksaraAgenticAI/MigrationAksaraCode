@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.view.TextureView
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,6 +22,10 @@ import kotlin.math.abs
 import my.aksara.nativeapp.core.design.AksaraAppearanceController
 import my.aksara.nativeapp.core.design.LocalAksaraAppearance
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
+import my.aksara.nativeapp.feature.chat.LiveClock
+import my.aksara.nativeapp.feature.chat.LivePainter
+import my.aksara.nativeapp.feature.chat.LiveShaderWallpaper
+import my.aksara.nativeapp.feature.chat.forgetLiveArtwork
 import my.aksara.nativeapp.feature.chat.LiquidTouchController
 import my.aksara.nativeapp.feature.chat.LiquidTouchLayer
 import my.aksara.nativeapp.feature.chat.NativeResourceGovernor
@@ -192,17 +197,47 @@ class VisualEffectsTest {
     @Test fun aLiveWallpaperNeverKeepsThePictureOfTheOneBefore(){
         val kittens="live:a_parliament_of_kittens";val mist="live:rose_in_the_mist"
         val wallpaper=androidx.compose.runtime.mutableStateOf(kittens)
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 33)
         aksara.screen=ActivityScenario.launch(VisualTestActivity::class.java)
-        aksara.screen.onActivity{it.setContent{my.aksara.nativeapp.feature.chat.LiveShaderWallpaper(wallpaper.value,Modifier.fillMaxSize())}}
-        Thread.sleep(3_000);val first=corner()
+        // The animated fog changes the mean colour even when it is the correct scene.
+        // Compare the switching host against independently constructed real shader frames at
+        // the same clock instant, not against a possibly transient still-photo bridge.
+        val instant=LiveClock.now
+        fun reference(id:String):IntArray {
+            val painter=checkNotNull(LivePainter.load(aksara.app,id))
+            val drawn=java.util.concurrent.atomic.AtomicBoolean(false)
+            aksara.screen.onActivity{it.setContent{
+                Canvas(Modifier.fillMaxSize()){
+                    with(painter){paint(instant,null,0f,0f)}
+                    drawn.set(true)
+                }
+            }}
+            aksara.until("reference shader draws $id"){drawn.get()}
+            // Wait for the submitted frame to reach the window before reading the screen.
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            Thread.sleep(250)
+            return corner()
+        }
+        val first=reference(kittens)
+        val other=reference(mist)
+        assertTrue("references are distinct ${first.toList()} ${other.toList()}",far(first,other)>60)
+        // Discard decoded cache to exercise the actual asynchronous replacement path.
+        forgetLiveArtwork()
+        aksara.screen.onActivity{it.setContent{LiveShaderWallpaper(wallpaper.value,Modifier.fillMaxSize(),moving=false)}}
+        fun expect(name:String,expected:IntArray,previous:IntArray){
+            var actual=corner()
+            aksara.until(name,detail={"${expected.toList()} ${actual.toList()}"}){
+                actual=corner();far(expected,actual)<30 && far(previous,actual)>30
+            }
+        }
+        expect("the kittens load",first,other)
         aksara.main{wallpaper.value=mist}
-        var other=first
-        aksara.until("the mist replaces the kittens",detail={"${first.toList()} ${other.toList()}"}){other=corner();far(first,other)>60}
+        expect("the mist replaces the kittens",other,first)
         repeat(3){
             aksara.main{wallpaper.value=kittens}
-            aksara.until("the kittens are back",detail={"${first.toList()} ${corner().toList()}"}){far(first,corner())<30}
+            expect("the kittens are back",first,other)
             aksara.main{wallpaper.value=mist}
-            aksara.until("the mist is back",detail={"${other.toList()} ${corner().toList()}"}){far(other,corner())<30}
+            expect("the mist is back",other,first)
         }
     }
 }

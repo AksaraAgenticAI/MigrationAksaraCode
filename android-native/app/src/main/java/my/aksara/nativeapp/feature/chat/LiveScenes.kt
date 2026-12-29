@@ -33,8 +33,6 @@ import kotlin.math.tanh
 internal interface LiveScene {
     /** Something is moving that thirty frames a second would show in steps. */
     val swift: Boolean get() = false
-    /** Free-moving foreground subjects take input in fractions of the visible screen. */
-    val viewportInput: Boolean get() = false
     /** [seconds] never goes back. [finger] is where the person touches, in scene coordinates, or null. */
     fun advance(seconds: Double, finger: FloatArray?)
     /** What the scene can feel around it: the [hour] of the day, 0 to 24, and whether music plays. */
@@ -105,6 +103,8 @@ internal class KittenScene : LiveScene {
     private class Kitten { val pose = DoubleArray(3); val speed = DoubleArray(3); val gaze = DoubleArray(2); val petted = Petted(); var pupil = 0.0; var awake = 0.0
         val lean = DoubleArray(2); val drift = DoubleArray(2); val lag = DoubleArray(2); val swing = DoubleArray(2); var dance = 0.0; var rest = 0.0; var admires = 0.0 }
     private val kittens = List(COUNT) { Kitten() }
+    private val motion = Array(COUNT) { KittenMotion(it) }
+    private val muscles = FloatArray(12)
     private var now = 0.0
     private var last = -1.0
     private var held = false
@@ -242,7 +242,10 @@ internal class KittenScene : LiveScene {
             if (i == 0) lids = 0.0
             lids = maxOf(lids, abs(lid - look[i * 4 + 2]) / step)
             kitten.pupil += ((if (alert) .20 else .03 * sin(now * .6 + i)) - kitten.pupil) * (1 - exp(-step * 3))
-            val breath = sin(now * (1.75 + .35 * chance(i, 9)) + i * 1.7)
+            val secondary = motion[i]
+            secondary.advance(step, now, kitten.gaze[0], kitten.speed[0], petted.ease,
+                maxOf(tired, lid * kitten.rest), alert, voice)
+            val breath = secondary.breath
             pose.put(i * 4, kitten.pose[0], kitten.pose[1], kitten.pose[2] + .006 * breath, breath)
             look.put(i * 4, kitten.gaze[0] * (1 - lid * .5), kitten.gaze[1] * .8, lid, kitten.pupil)
             val late = (-kitten.speed[2] * .10 - kitten.speed[0] * .035).coerceIn(-.13, .13)
@@ -252,7 +255,8 @@ internal class KittenScene : LiveScene {
                 val beat = now / every + chance(i, ear + 51)
                 val t = part(beat) * every
                 val twitch = if (chance(floor(beat).toInt(), i * 2 + ear) > .38 - .22 * lively && t < .7) exp(-t * 6.5) * sin(t * 31) * .34 else 0.0
-                flick[i * 2 + ear] = (side * (twitch + (if (hears) -.11 else if (alert) -.05 else 0.0) + (if (ear == 0) petted.left else petted.right)) + late + .012 * sin(now * 1.1 + i + ear)).toFloat()
+                flick[i * 2 + ear] = (side * (twitch + (if (hears) -.11 else if (alert) -.05 else 0.0) + (if (ear == 0) petted.left else petted.right)) + late +
+                    secondary.listen * (if (side * secondary.listen > 0) 1.0 else .46) + .012 * sin(now * 1.1 + i + ear)).toFloat()
             }
         }
     }
@@ -320,6 +324,7 @@ internal class KittenScene : LiveScene {
                 light(shader)
                 shader.setFloatUniform("face", near[0]); shader.setFloatUniform("ears", near[1]); shader.setFloatUniform("pose", near[2])
                 shader.setFloatUniform("flick", near[3]); shader.setFloatUniform("turn", turn); shader.setFloatUniform("body", bodies)
+                shader.setFloatUniform("muscle", muscles)
                 shader.setFloatUniform("touch", touch); shader.setFloatUniform("fur", fur)
             }
             if (bottom > 0 && top < height) piece.draw(BODY, x(FROM), top, width, bottom, coat)
@@ -351,7 +356,8 @@ internal class KittenScene : LiveScene {
     private fun gather(i: Int) {
         for (n in 0..2) {
             val k = i + n - 1
-            if (k !in 0 until COUNT) { near[0].fill(-9000f, n * 4, n * 4 + 4); near[1].fill(-9000f, n * 4, n * 4 + 4); near[2].fill(0f, n * 4, n * 4 + 4); bodies.fill(0f, n * 4, n * 4 + 4); continue }
+            if (k !in 0 until COUNT) { muscles.fill(0f, n * 4, n * 4 + 4); near[0].fill(-9000f, n * 4, n * 4 + 4); near[1].fill(-9000f, n * 4, n * 4 + 4); near[2].fill(0f, n * 4, n * 4 + 4); bodies.fill(0f, n * 4, n * 4 + 4); continue }
+            muscles.put(n * 4, motion[k].pads, motion[k].jaw, k * 200.0 + 100 - (face[k * 4 + 1].toInt() / 4), kittens[k].petted.ease)
             for (j in 0..3) { bodies[n * 4 + j] = body[k * 4 + j]; near[0][n * 4 + j] = face[k * 4 + j]; near[1][n * 4 + j] = ears[k * 4 + j]; near[2][n * 4 + j] = pose[k * 4 + j] }
             for (ear in 0..1) { near[3][n * 4 + ear * 2] = cos(flick[k * 2 + ear]); near[3][n * 4 + ear * 2 + 1] = sin(flick[k * 2 + ear]) }
             turn[n * 4] = cos(pose[k * 4 + 2]); turn[n * 4 + 1] = sin(pose[k * 4 + 2]); turn[n * 4 + 2] = neck(k, 0); turn[n * 4 + 3] = neck(k, 1)
@@ -380,13 +386,12 @@ internal class KittenScene : LiveScene {
     private val balls = floatArrayOf(0f, 2f, 31f, 26.5f, -3f, -2f, 28f, 26.5f, 0f, 0f, 28f, 28f, -2f, -2f, 28f, 28f, -4f, 0f, 33f, 26.5f, -1f, 0f, 28f, 26.5f, 0f, 0f, 35f, 30.5f, -2f, 0f, 32f, 31.5f, 0f, 0f, 33f, 28.5f, -2f, 0f, 31f, 29.5f)
 }
 
-/** A wood in the mist: gusts, four sheets of fog, shafts of light, birds and falling leaves. */
+/** A wood in the mist: gusts, three layers of diffuse fog, birds and falling leaves. */
 internal class MistScene : LiveScene {
     private var now = 0.0
     private val wind = FloatArray(8)
     private val gusts = FloatArray(2)
     private val drift = FloatArray(SHEETS * 4)
-    private val rays = FloatArray(4)
     private val bird = FloatArray(28)
     private val fall = FloatArray(44)
     private val turn = FloatArray(44)
@@ -402,7 +407,6 @@ internal class MistScene : LiveScene {
             drift[i * 4] = cells(x); drift[i * 4 + 1] = cells(y)
             drift[i * 4 + 2] = cells(x * 1.8 + t * .05 + slot); drift[i * 4 + 3] = cells(y * 1.8 - t * .04 + slot)
         }
-        rays[0] = cells(t * .05); rays[1] = cells(t * .10); rays[3] = (.7 + .3 * sin(t * .35)).toFloat()
         flock(t)
         for (i in 0 until 11) {
             val h = chance(i, 2); val near = chance(i, 8); val big = near * near * near
@@ -427,7 +431,7 @@ internal class MistScene : LiveScene {
 
     @RequiresApi(33) override fun paint(width: Float, height: Float, leanX: Float, leanY: Float, piece: LivePiece) = piece.draw(0, 0f, 0f, width, height) { shader ->
         shader.setFloatUniform("cam", (9 * sin(now * .21)).toFloat() + leanX * 12f, (5 * sin(now * .17 + 1)).toFloat() + leanY * 12f)
-        shader.setFloatUniform("wind", wind); shader.setFloatUniform("gusts", gusts); shader.setFloatUniform("drift", drift); shader.setFloatUniform("rays", rays)
+        shader.setFloatUniform("wind", wind); shader.setFloatUniform("gusts", gusts); shader.setFloatUniform("drift", drift)
     }
 
     private val wings = Path()
@@ -452,7 +456,7 @@ internal class MistScene : LiveScene {
             val wide = turn[i * 4] * scale; val tilt = turn[i * 4 + 1]; val big = turn[i * 4 + 2]
             // Close to the lens a leaf is out of focus; far away the air is in front of it.
             val soft = (big * 4).toInt().coerceAtMost(3); source.offsetTo(soft * LEAF, 0)
-            val haze = .10f + .28f * (1 - big); val light = (.62f + .55f * (.5f + .5f * tilt)) * (1 - haze)
+            val haze = .16f + .32f * (1 - big); val light = (.91f + .15f * tilt) * (1 - haze)
             paint.colorFilter = ColorMatrixColorFilter(floatArrayOf(light, 0f, 0f, 0f, 194 * haze, 0f, light, 0f, 0f, 155 * haze, 0f, 0f, light, 0f, 153 * haze, 0f, 0f, 0f, 1f, 0f))
             paint.alpha = (255 * turn[i * 4 + 3] * (.96f - .16f * big)).toInt()
             canvas.save()
@@ -471,8 +475,7 @@ private fun FloatArray.put(at: Int, a: Double, b: Double, c: Double, d: Double) 
 }
 
 internal fun liveScene(id: String): LiveScene = when (id) {
-    "live:the_letter_beneath_the_water" -> LetterScene()
-    "live:where_fireflies_gather" -> FireflyScene()
+    "live:when_the_rain_remembers" -> RainScene()
     "live:rose_in_the_mist" -> MistScene()
     "live:a_parliament_of_kittens" -> KittenScene()
     else -> error("No scene for $id")
@@ -511,6 +514,8 @@ internal object LiveWallpaperShaders {
 
     /** Heads turn as solid shapes, over their depth. One kitten and its neighbours. */
     private const val BODY = """
+        uniform shader rig;
+        uniform float4 muscle[3]; // pads, jaw, atlas row offset, pressure
         uniform float4 face[3];   // centre of the head, tilt of the face, depth of the head
         uniform float4 ears[3];   // left ear, right ear
         uniform float4 pose[3];   // yaw, pitch, roll, breath
@@ -524,10 +529,28 @@ internal object LiveWallpaperShaders {
             float2 move = float2(0.0); float2 trail = float2(0.0); float skin = 1.0;
             for (int i = 0; i < 3; i++) {
                 float2 d = a-face[i].xy; float r = length(d*float2(1.0, 1.08));
-                if (r > 420.0) continue;
-                // What is nearer to the lens travels further when the head turns.
-                float head = 1.0-smoothstep(150.0, 330.0, r);
-                move += head*(pose[i].xy*(12.0+34.0*(1.0-smoothstep(0.0, 260.0, r))+60.0*(z-face[i].w))+(spin(a-turn[i].zw, turn[i].xy)-(a-turn[i].zw)));
+                if (r > 380.0) continue;
+                // Blender skin response, one 148 x 200 tile per kitten. Both eye and coat passes
+                // invert the same pose. The relief includes the muzzle and the bridge of the nose.
+                float2 uv = float2(a.x*.25-118.0, a.y*.25+muscle[i].z);
+                float3 weights = float3(rig.eval(uv).rgb);
+                float head = 1.0-smoothstep(145.0, 317.0, r);
+                float lever = 180.0*weights.r;
+                float2 rotate = spin(a-turn[i].zw, turn[i].xy)-(a-turn[i].zw);
+                move += head*(rotate + pose[i].xy*10.0) + pose[i].xy*float2(.265,.225)*lever;
+                // Whisker pads fan out symmetrically. The lower jaw follows the breath and
+                // settles later. Work relative to each kitten's tilted eye line.
+                if (r < 175.0) {
+                    float2 axis = float2(cos(face[i].z),sin(face[i].z));
+                    float2 local = spin(d,float2(axis.x,-axis.y));
+                    float2 chin = (local-float2(0.0,88.0))/float2(63.0,36.0);
+                    float2 nose = (local-float2(0.0,30.0))/float2(25.0,21.0);
+                    float pads = weights.b*muscle[i].x;
+                    float2 delta = float2(clamp(local.x/32.0,-1.0,1.0)*pads,
+                        muscle[i].y*exp(-dot(chin,chin))-.52*pads-.36*muscle[i].x*exp(-dot(nose,nose)));
+                    delta.y -= 3.2*muscle[i].w*head;
+                    move += spin(delta,axis)*(1.0-smoothstep(134.0,175.0,r));
+                }
                 // The body leads, and carries the head.
                 float2 low = d-float2(45.0, 85.0);
                 move += body[i].xy*(1.0-(1.0-head)*smoothstep(170.0, 320.0, length(low)));
@@ -538,9 +561,10 @@ internal object LiveWallpaperShaders {
                 move += pose[i].w*(exp(-dot(chest, chest)/26000.0)*(normalize(chest+0.01)*3.5+float2(-1.5, -5.0))+head*float2(-0.6, -2.6));
                 // An ear turns about its root.
                 float2 e = a-ears[i].xy; float2 stem = ears[i].xy+(face[i].xy-ears[i].xy)*0.42;
-                move += exp(-dot(e, e)/4200.0)*(spin(a-stem, flick[i].xy)-(a-stem));
-                e = a-ears[i].zw; stem = ears[i].zw+(face[i].xy-ears[i].zw)*0.42;
-                move += exp(-dot(e, e)/4200.0)*(spin(a-stem, flick[i].zw)-(a-stem));
+                float which = 1.0-smoothstep(96.0,162.0,length(e));
+                move += weights.g*which*(spin(a-stem, flick[i].xy)-(a-stem));
+                stem = ears[i].zw+(face[i].xy-ears[i].zw)*0.42;
+                move += weights.g*(1.0-which)*(spin(a-stem, flick[i].zw)-(a-stem));
             }
             // Fur: it stirs in the air, trails behind a turn, and is parted and combed by a hand. Eyes and nose keep their shape.
             half4 air = grain.eval(fract((a*0.043+fur.xy)/32.0)*256.0); float2 tuft = float2(air.r, air.b)-0.5;
@@ -584,7 +608,9 @@ internal object LiveWallpaperShaders {
             }
             // The lids. Each is the kitten's own fur, hung on a rim that travels: the rim keeps its shape, and the fur behind it
             // stretches as far as the brow and the cheek. Nothing beside the eye moves, so there is no edge to see.
-            float lid = look.z; float t = q.x/1.42;
+            // The outer canthus lags the inner one slightly. Both eyes seal at full closure.
+            float lid = look.z + (one ? .11 : -.11)*look.z*(1.0-look.z);
+            float t = q.x/1.42;
             if (lid > 0.0 && abs(t) < 1.0 && d.y > -80.0 && d.y < 70.0) {
                 float bell = 1.0-t*t; float arch = 1.03*bell*sqrt(sqrt(bell))*(1.0+0.55*t*t)*o.w;
                 float shutAt = o.y+(one ? 0.426 : -0.426)*o.w*t*bell+0.30*o.w*bell*sqrt(bell);
@@ -596,7 +622,8 @@ internal object LiveWallpaperShaders {
                 half3 fold = mix(view(at+spin(float2(d.x, own), tilt)), asleep.eval(at+spin(float2(d.x, nap), tilt)-shut).rgb, half(smoothstep(0.05, 0.7, lid)));
                 float gap = smoothstep(-1.2, 1.2, d.y-upper)*smoothstep(-1.2, 1.2, lower-d.y)*smoothstep(0.0, 3.5, lower-upper);
                 c *= half(1.0-0.45*exp(-max(d.y-upper, 0.0)/8.0)*gap*smoothstep(0.0, 0.25, lid)*(1.0-smoothstep(0.85, 1.05, length(q))));   // its shadow on the eye
-                c = mix(fold, c, half(gap));
+                float join = smoothstep(.0,.085,lid)*(1.0-smoothstep(.88,1.0,abs(t)));
+                c = mix(c, mix(fold, c, half(gap)), half(join));
                 c *= half(1.0-0.42*exp(-(d.y-lower)*(d.y-lower)*0.22)*smoothstep(0.0, 0.3, lid)*(1.0-smoothstep(0.36, 0.76, abs(t))));   // the wet rim of the lower lid
                 // Where the lids touch it is dark, in the kitten's own colour: widest in the middle, gone before the corners, and soft
                 // on both sides. The fur below shows through, so it is nowhere a drawn line.
@@ -618,7 +645,6 @@ internal object LiveWallpaperShaders {
         uniform float4 wind[2];  // phases of the boughs, the twigs and the leaves
         uniform float2 gusts;
         uniform float4 drift[3]; // three sheets of mist: where each one is, and where its swirl is
-        uniform float4 rays;     // where the shafts are, and how bright
         const float2 ART = float2(1152.0, 2496.0);
         half3 view(float2 a) { return photo.eval(clamp(a, float2(1.0), ART-float2(1.0))).rgb; }
         float nearness(float2 a) { return float(depth.eval(clamp(a*0.25, float2(1.0), ART*0.25-float2(1.0))).r); }
@@ -631,42 +657,46 @@ internal object LiveWallpaperShaders {
         half4 main(float2 p) {
             float s = max(size.x/ART.x, size.y/ART.y)*1.045;
             float2 a = (p-size*0.5)/s+ART*0.5;
-            // Near things move against far ones.
-            float z = nearness(a);
-            float2 b = a-cam*(z-0.35);
+            // Filter the depth silhouette before moving it. A hard depth step dragged a second
+            // dark edge across fine branches when the camera and wind pointed opposite ways.
+            float2 offset = float2(6.0,0.0);
+            float z = .4*nearness(a)+.15*(nearness(a+offset)+nearness(a-offset)
+                + nearness(a+offset.yx)+nearness(a-offset.yx));
+            float2 b = a-.46*cam*(z-0.35);
             // Gusts cross from the left. Boughs swing, twigs follow, leaves tremble.
             float gust = noise(float2(b.x*0.0016, b.y*0.0009)+gusts); gust = gust*gust*1.5+0.10;
+            // Shared wind field. Only foliage attenuates the wind at its attachment points.
+            float sway = 0.12+0.58*(gust-0.10);
             float close = smoothstep(0.45, 0.85, z); float reach = mix(0.10, 1.0, close)*smoothstep(0.08, 0.3, z);
             float ph = noise(b*0.0036)*10.0; float ph2 = noise(b*0.0125+31.0)*9.0;   // slow enough that a leaf moves as one piece
-            float2 bend = float2(20.0*gust+7.0*gust*sin(wind[0].x+b.y*0.0022), 8.0*gust*sin(wind[0].y+b.x*0.003));
-            float2 twig = 5.5*gust*float2(sin(wind[0].z+ph), cos(wind[0].w+ph*1.3));
-            float2 tremble = 2.4*gust*float2(sin(wind[1].x+ph2), cos(wind[1].y+ph2*1.2))*close;
-            half3 c = view(b-(bend+twig+tremble)*reach);
+            float2 bend = float2(4.0*sway+6.0*sway*sin(wind[0].x+b.y*0.0022), 8.0*sway*sin(wind[0].y+b.x*0.003));
+            float2 twig = 3.1*sway*float2(sin(wind[0].z+ph), cos(wind[0].w+ph*1.3));
+            float2 tremble = 1.3*sway*float2(sin(wind[1].x+ph2), cos(wind[1].y+ph2*1.2))*close;
+            half3 c = view(b-(bend+twig+tremble)*reach*.68);
             // Leaves that turn in the wind catch the sky.
-            c *= half(1.0+0.16*close*gust*sin(wind[1].z+ph2));
+            c *= half(1.0+0.047*close*sway*sin(wind[1].z+ph2));
+            // A diffuse sky lifts the darkest foliage without flattening midtones.
+            float luma = dot(float3(c),float3(.2126,.7152,.0722));
+            c += half3(.069,.052,.060)*half(1.0-smoothstep(.035,.29,luma));
             // Three sheets of mist hang at three distances. Each one hides only what is behind it.
-            half3 air = mix(half3(0.70, 0.50, 0.51), half3(0.82, 0.71, 0.69), half(smoothstep(1700.0, 200.0, a.y)));
+            half3 air = mix(half3(0.70, 0.50, 0.51), half3(0.82, 0.71, 0.69), half(1.0-smoothstep(200.0, 1700.0, a.y)));
             for (int i = 0; i < 3; i++) {
                 float n = float(i); float at = 0.12+n*0.30;
                 float f = sheet(a-cam*(at-0.35), drift[i]);
-                float body = smoothstep(0.40, 0.72, f)*(1.0-smoothstep(at-0.05, at+0.13, z));
+                float body = smoothstep(0.27, 0.83, f)*(1.0-smoothstep(at-0.05, at+0.13, z));
                 float low = mix(0.30, 1.0, smoothstep(350.0, 1500.0, a.y))*mix(0.88, 0.52, n/2.0);
-                c = mix(c, air*half(1.0-0.07*n), half(body*low));
+                // Fog only scatters light into darker trees. Moving noise cannot cut dark holes in the sky.
+                half3 scattered = max(c,air*half(1.0-0.045*n));
+                c = mix(c, scattered, half(body*low*.48));
             }
-            // Low sun behind the mist: shafts between the trees, only in the air and not on the near leaves.
-            float2 lamp = a-float2(380.0, -260.0); float ang = atan(lamp.x, lamp.y);
-            float ray = fbm(float2(ang*10.0+rays.x, rays.y));
-            ray = smoothstep(0.42, 0.80, ray)*(1.0-smoothstep(700.0, 2300.0, length(lamp)))*(1.0-0.85*close);
-            c += half3(0.075, 0.056, 0.046)*half(ray*rays.w);
-            c += half((hash(p+seed)-0.5)*0.014);
+            c += half((hash(p)-0.5)*0.0035);
             return half4(clamp(c, half3(0.0), half3(1.0)), 1.0);
         }
     """
 
     /** The programs of a live wallpaper, in the order in which its scene numbers them. */
     fun source(id: String): List<String> = when (id) {
-        "live:the_letter_beneath_the_water" -> listOf(COMMON + LetterShaders.WATER, COMMON + LetterShaders.FISH, COMMON + LetterShaders.PETAL)
-        "live:where_fireflies_gather" -> listOf(COMMON + FireflyScene.RIVER)
+        "live:when_the_rain_remembers" -> listOf(COMMON + RainScene.RAIN)
         "live:a_parliament_of_kittens" -> listOf(COMMON + LIGHT + WALL, COMMON + LIGHT + BODY + HEAD, COMMON + LIGHT + BODY + EYES)
         "live:rose_in_the_mist" -> listOf(COMMON + MIST)
         else -> emptyList()

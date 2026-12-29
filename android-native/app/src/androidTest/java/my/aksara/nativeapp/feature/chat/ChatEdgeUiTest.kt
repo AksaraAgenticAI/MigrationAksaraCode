@@ -45,12 +45,10 @@ class ChatEdgeUiTest {
     /** The phone's own compiler and its uniform sizes, which no source check can judge. */
     @Test fun everyShaderCompilesAndTakesItsScene() {
         assumeTrue(Build.VERSION.SDK_INT >= 33)
-        val letter = "live:the_letter_beneath_the_water"
-        assertTrue(my.aksara.nativeapp.core.design.AksaraAppearance().wallpaper == letter)
-        assertTrue(!PhoneWallpaper.canOffer(letter))
-        assertTrue(!PhoneWallpaper.canOffer("live:where_fireflies_gather"))
-        assertTrue(PhoneWallpaper.canOffer("live:a_parliament_of_kittens"))
-        assertTrue(PhoneWallpaper.canOffer("live:rose_in_the_mist"))
+        val rain = "live:when_the_rain_remembers"
+        assertTrue(my.aksara.nativeapp.core.design.AksaraAppearance().wallpaper == "live:a_parliament_of_kittens")
+        assertTrue(!PhoneWallpaper.canOffer(rain))
+        assertTrue(wallpaperResource(rain) == my.aksara.nativeapp.R.drawable.when_the_rain_remembers)
         RuntimeShader(ScrollEdge.SHADER)
         for (id in liveWallpaperIds) {
             val scene = liveScene(id)
@@ -91,20 +89,6 @@ class ChatEdgeUiTest {
                 checkNotNull(image).use {
                     val plane = it.planes[0]
                     val seen = (0 until 40).map { n -> plane.buffer.getInt((n * 19 + 10) * plane.rowStride + (n * 53 % 340 + 10) * plane.pixelStride) }.toSet()
-                    if (id == "live:the_letter_beneath_the_water") {
-                        // Check both foreground textures actually reached the surface, not just the sea.
-                        var white = 0
-                        var red = 0
-                        for (y in 300 until 650 step 2) for (x in 10 until 355 step 2) {
-                            val offset = y * plane.rowStride + x * plane.pixelStride
-                            val r = plane.buffer.get(offset).toInt() and 255
-                            val g = plane.buffer.get(offset + 1).toInt() and 255
-                            val b = plane.buffer.get(offset + 2).toInt() and 255
-                            if (x > 135 && minOf(r, g, b) > 105) white++
-                            if (x < 130 && r > 70 && r > 2 * maxOf(g, b)) red++
-                        }
-                        assertTrue("missing betta ($white) or petal ($red)", white > 200 && red > 15)
-                    }
                     assertTrue("$id has only ${seen.size} colours", seen.size > 12)
                 }
             }

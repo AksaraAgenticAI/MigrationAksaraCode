@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -195,7 +196,10 @@ internal fun swipeMedia(media:IslandMedia,controls:IslandMediaControls,right:Boo
         Row(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onOpen),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             IslandArtwork(activity,52.dp,12.dp)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                AksaraText(media.title.ifBlank{activity.label},size=14.5f,weight=600,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
+                val marquee=aksaraMotionAllowed() && media.playing
+                AksaraText(media.title.ifBlank{activity.label},
+                    if(marquee) Modifier.basicMarquee(iterations=2,initialDelayMillis=1200) else Modifier,
+                    size=14.5f,weight=600,maxLines=if(marquee)1 else 2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=uiExternalStatusTextColor(AksaraUnifiedGlass.primary))
                 AksaraText(media.artist.ifBlank{activity.label},size=12f,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
             }
         }

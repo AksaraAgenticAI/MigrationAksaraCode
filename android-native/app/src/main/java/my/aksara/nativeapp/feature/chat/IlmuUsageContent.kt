@@ -1,6 +1,11 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.roundToInt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,12 +56,21 @@ import my.aksara.nativeapp.core.network.ChatApi
 }
 
 @Composable private fun UsageRow(name:String,left:Int,resets:String?){
+    val motion=aksaraMotionAllowed()
+    val count=remember { Animatable(if(motion)0f else left.toFloat()) }
+    LaunchedEffect(left,motion) {
+        if(motion) count.animateTo(left.toFloat(),tween(420)) else count.snapTo(left.toFloat())
+    }
+    // Zero is a status ("Used up"), never an intermediate percentage.
+    val shown=if(!motion || left==0) left else count.value.roundToInt().coerceIn(1,100)
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){},verticalArrangement=Arrangement.spacedBy(7.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
             AksaraText(name,Modifier.weight(1f),size=15f,line=20f,weight=650)
-            AksaraText(IlmuUsage.leftLabel(left),size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
+            AksaraText(IlmuUsage.leftLabel(shown),if(shown==left) Modifier else Modifier.clearAndSetSemantics {
+                contentDescription=IlmuUsage.leftLabel(left)
+            },tabularNums=true,size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
         }
-        IslandProgressBar(left/100f,null,height=6.dp,ink=if(left<=IlmuUsage.LOW)AksaraSemanticColour.failure else AksaraUnifiedGlass.primary)
+        IslandProgressBar(shown/100f,null,height=6.dp,ink=if(left<=IlmuUsage.LOW)AksaraSemanticColour.failure else AksaraUnifiedGlass.primary)
         if(resets!=null)AksaraText(resets,size=12f,line=16f,color=AksaraUnifiedGlass.secondary)
     }
 }

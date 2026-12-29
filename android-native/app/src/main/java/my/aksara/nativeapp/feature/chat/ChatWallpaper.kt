@@ -28,10 +28,13 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
         // Liquid Glass only; flat themes, reduced motion and protected literary screens keep a fixed wallpaper.
         val parallax=AksaraThemeState.isDefault&&aksaraMotionAllowed()
         if(parallax)AksaraTilt.Provide(tilts)
-        val depth=if(parallax)Modifier.graphicsLayer{
-            val shift=10.dp.toPx()
+        val requested=LocalAksaraAppearance.current?.state?.wallpaper ?: defaultWallpaperId
+        val depth=if(parallax && requested !in liveWallpaperIds)Modifier.graphicsLayer{
+            // Keep sufficient crop even in a narrow split window.
+            val shift=minOf(10.dp.toPx(),size.minDimension*.028f)
             scaleX=1.06f;scaleY=1.06f
-            translationX=AksaraTilt.x*shift;translationY=AksaraTilt.y*shift
+            translationX=AksaraTilt.x.coerceIn(-1f,1f)*shift
+            translationY=AksaraTilt.y.coerceIn(-1f,1f)*shift
         } else Modifier
         ChatWallpaperContent(Modifier.fillMaxSize().then(depth),moving)
         if(AksaraThemeState.isDefault) {
@@ -84,8 +87,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 
 /** Packaged artwork resource for a static or live wallpaper id. */
 internal fun wallpaperResource(id: String): Int = when (liveWallpaperBase(id)) {
-    "the_letter_beneath_the_water" -> R.drawable.the_letter_beneath_the_water
-    "where_fireflies_gather" -> R.drawable.where_fireflies_gather
+    "when_the_rain_remembers" -> R.drawable.when_the_rain_remembers
     "rose_in_the_mist" -> R.drawable.rose_in_the_mist
     else -> R.drawable.a_parliament_of_kittens
 }
