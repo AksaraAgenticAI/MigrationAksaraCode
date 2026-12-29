@@ -55,6 +55,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  if(request.method!=="POST")return fail(405,say("Use POST.","Gunakan POST."));
  if(request.headers.get("origin")&&request.headers.get("origin")!==origin)return fail(403,say("This origin is not allowed.","Origin tidak dibenarkan."));
  if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,say("The request is too large.","Permintaan terlalu besar."));
+ const gateway=context?.gateway;
  let body;try{body=await readNativeBody(request);}catch(e){return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
  const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false,terminal=false,firstDelta=false;
  let resolveStop;
@@ -79,7 +80,9 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     emit({type:"start",version:1});
     beat();
     // Reserve platform/serialization overhead and account for request upload time; never trust a client deadline.
-    const streamBudget=Math.max(1,Math.min(50000,limitMs()-1500-(Date.now()-ingressStarted)));
+    const envelope=gateway?.streamLimitMs??limitMs();
+    const ceiling=gateway?envelope:50000;
+    const streamBudget=Math.max(1,Math.min(ceiling,envelope-1500-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     trace("start",{streamBudget});
     let timeout;
@@ -90,7 +93,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     },streamBudget);
     let response,bookkeeping=null;
     const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,streamDeadline,onProviderTiming:trace,afterAnswer:work=>{bookkeeping=work;},
+      signal:abort.signal,streamDeadline,gateway,onProviderTiming:trace,afterAnswer:work=>{bookkeeping=work;},
       onStage:phase=>{trace("stage",{phase});emit({type:"stage",phase});},
       onDelta:text=>{
        if(!firstDelta){firstDelta=true;trace("first_delta");}

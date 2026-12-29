@@ -110,7 +110,7 @@ async function handler(event){
  if(event.httpMethod!=="POST")return response(405,{error:say("Use POST.","Gunakan POST.")});
  if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return response(413,{error:say("The request is too large.","Permintaan terlalu besar.")});
  let p,r;try{p=JSON.parse(event.body);r=validate(p);}catch(e){return response(e.status||400,{error:e.status?e.message:say("The JSON is not valid.","JSON tidak sah.")});}
- const flags=Security.flags(),ai=Cloudflare.create({env:Credentials.env()});
+ const flags=Security.flags(),ai=Cloudflare.forRequest();
  if(r.purpose==="health"){
   const target=p.probeProvider===undefined?"":p.probeProvider;
   if(target!==""&&(!PROVIDERS.includes(target)||p.probe!==true))return response(400,{error:"Invalid provider probe target."});
@@ -147,7 +147,7 @@ async function handler(event){
  }
  // Only the server-side NDJSON wrapper supplies the longer absolute deadline.
  const extendedStream=r.purpose==="chat"&&typeof event.onDelta==="function"&&Number.isSafeInteger(event.streamDeadline);
- const inferenceBudget=extendedStream?Math.max(1,Math.min(50000,event.streamDeadline-Date.now())):24500;
+ const inferenceBudget=extendedStream?Math.max(1,Math.min(event.gateway?.streamLimitMs??50000,event.streamDeadline-Date.now())):24500;
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
  let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
  const preAdmissionFailures=new Map();

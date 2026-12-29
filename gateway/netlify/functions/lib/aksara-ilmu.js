@@ -165,7 +165,9 @@ const ledger={
  // imports the library itself and puts it here.
  library:()=>require("@netlify/blobs"),
  store(){
-  const {getStore}=ledger.library(),event=Credentials.event(),options={name:"aksara-ilmu-spend-v1",consistency:"strong"};
+  const event=Credentials.event();
+  if(event?.gateway)return event.gateway.ilmuLedger;
+  const {getStore}=ledger.library(),options={name:"aksara-ilmu-spend-v1",consistency:"strong"};
   // A Lambda-style function receives its storage access in the event. The library's connectLambda leaves out the uncached
   // address, without which every strongly consistent read is refused.
   if(event?.blobs){

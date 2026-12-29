@@ -4,12 +4,13 @@ const {AsyncLocalStorage}=require("node:async_hooks");
 const context=new AsyncLocalStorage(),ingress=new AsyncLocalStorage();
 const {createHmac,randomBytes}=require("node:crypto");
 // Never persist, return or log this keyed partition. A revision alone is not authentication.
-const partitionKey=randomBytes(32), retained=new Map(), RETENTION_MS=30*60*1000, MAX_PARTITIONS=128;
+let partitionKey;
+const retained=new Map(), RETENTION_MS=30*60*1000, MAX_PARTITIONS=128;
 function observationPartition(rows){
  const now=Date.now();
  for(const [id,entry] of retained)if(now-entry.at>=RETENTION_MS)retained.delete(id);
  const material=Object.keys(rows).sort().map(id=>[id,rows[id].revision,rows[id].accountId||"",rows[id].key]);
- const id=createHmac("sha256",partitionKey).update(JSON.stringify(material)).digest("hex");
+ const id=createHmac("sha256",partitionKey??=randomBytes(32)).update(JSON.stringify(material)).digest("hex");
  let entry=retained.get(id);
  if(!entry){entry={at:now,states:new Map()};}
  retained.delete(id);entry.at=now;retained.set(id,entry);

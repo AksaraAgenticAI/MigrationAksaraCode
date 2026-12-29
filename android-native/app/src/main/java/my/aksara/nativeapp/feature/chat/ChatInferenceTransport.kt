@@ -144,7 +144,7 @@ internal class ChatInferenceTransport(
         // sends keep their transport deadline; specialized research keeps its guard.
         // The same holds when a public endpoint may answer: each exchange has its own inactivity limit.
         if(hasPersonalSession&&!collaborate||!hasPersonalSession&&api.usesPublicInference())events.collect{deferOrConsume(it)}
-        else withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
+        else withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.gatewayCollectionTimeoutMs){
             events.collect { deferOrConsume(it) }
         }
         // Provider-native calls, validated compatibility proposals and gateway handoffs run after the provider
@@ -215,7 +215,7 @@ internal class ChatInferenceTransport(
                 var spoke=false
                 val continuation=StringBuilder()
                 val outcome=runCatching{
-                    withTimeout(if(gateway)ChatTransportBudget.COLLECTION_TIMEOUT_MS else Long.MAX_VALUE){
+                    withTimeout(if(gateway)ChatTransportBudget.gatewayCollectionTimeoutMs else Long.MAX_VALUE){
                         resume(step.map{it.observation}).collect{event->
                             if(!isCurrentRequest())return@collect
                             when(event){

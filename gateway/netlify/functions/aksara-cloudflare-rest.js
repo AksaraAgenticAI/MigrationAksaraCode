@@ -113,4 +113,8 @@ function create({env=Credentials.env(),fetchFn=globalThis.fetch}={}){
   }
  };
 }
-module.exports={MODEL,VISION_MODEL,settings,readiness,probe,create};
+function forRequest(){
+ const binding=Credentials.event()?.aiBinding;
+ return binding&&Credentials.revision("workers_ai")==="default"?binding:create({env:Credentials.env()});
+}
+module.exports={MODEL,VISION_MODEL,settings,readiness,probe,create,forRequest};

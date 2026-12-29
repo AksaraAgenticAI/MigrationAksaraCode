@@ -131,6 +131,16 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
 internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
+    private const val PREVIEW_CALL_TIMEOUT_SECONDS = 350L
+    val previewGatewayEnabled: Boolean get() = BackendRoutes.configuredOrigin != BackendRoutes.PRODUCTION
+    val gatewayCollectionTimeoutMs: Long
+        get() = if (previewGatewayEnabled) (PREVIEW_CALL_TIMEOUT_SECONDS + 20L) * 1000L else COLLECTION_TIMEOUT_MS
+
+    fun extendPreviewCall(call: Call, origin: String) {
+        if (previewGatewayEnabled && origin == BackendRoutes.configuredOrigin) {
+            call.timeout().timeout(PREVIEW_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }
+    }
     // Long direct inference is distinct from connection setup and short gateway requests.
     const val DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L * 60L
     const val DIRECT_COLLECTION_TIMEOUT_MS = (DIRECT_INFERENCE_TIMEOUT_SECONDS + 20L) * 1000L
@@ -514,6 +524,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val streamRequest = request(BackendRoutes.STREAM, payload).newBuilder()
             .header("X-Aksara-Request-Id", requestId).build()
         val call = client.newCall(Dispatch.track(streamRequest))
+        ChatTransportBudget.extendPreviewCall(call, origin)
         val transportStarted=System.nanoTime()
         fun trace(event: String) {
             emitChatTiming("requestId=$requestId $event elapsedMs="+(System.nanoTime()-transportStarted)/1_000_000L)

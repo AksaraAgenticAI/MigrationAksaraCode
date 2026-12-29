@@ -6,7 +6,7 @@ test("negotiated native status frames reflect actual operation boundaries",()=>{
  assert.match(gateway,/nativeLifecycleEvents===true/);
  assert.match(gateway,/reportStage\("semantic_intent"\);\s*intentDecision=await resolveIntent/);
  assert.match(gateway,/reportStage\("provider_connecting"\);\s*try/);
- assert.match(read("gateway/netlify/functions/aksara-native-stream.mjs"),/onStage:phase=>emit\(\{type:"stage",phase\}\)/);
+ assert.match(read("gateway/netlify/functions/aksara-native-stream.mjs"),/onStage:phase=>\{[^\n]*emit\(\{type:"stage",phase\}\)/);
  const transport=read(main+"feature/chat/ChatInferenceTransport.kt");
  assert.match(transport,/incoming is ChatEvent.Stage/);
  assert.match(transport,/if\(!sawFirstDelta&&finishedEvent==null\)/);
