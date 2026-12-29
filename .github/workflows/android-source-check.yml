@@ -366,67 +366,6 @@ jobs:
           retention-days: 30
 
 
-  # Independent artifact build: ordinary Android verification and release still
-  # run unchanged, and a preview failure still fails the required aggregate.
-  android-cloudflare-preview:
-    needs: [scope, native-engines]
-    if: ${{ !cancelled() && needs.native-engines.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/cloudflare-gateway-preview' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      actions: read
-      contents: read
-      attestations: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
-        with:
-          fetch-depth: 2
-      - name: Set up the Android build
-        uses: ./.github/actions/android-build-setup
-        with:
-          github-token: ${{ github.token }}
-      # Distinct owner-only, IP-restricted preview artifact. The normal debug artifact above
-      # and all release builds retain Netlify; never mistake them for a Cloudflare phone test.
-      - name: Assemble explicit Cloudflare preview debug APK
-        working-directory: android-native
-        env:
-          PREVIEW_ORIGIN: https://aksara-gateway.mshaifulridhwan.workers.dev
-          AKSARA_PREVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          # A PR merge ref can differ from the deployed head. Refuse ambiguous APK provenance.
-          git diff --exit-code "$AKSARA_PREVIEW_HEAD_SHA" HEAD --
-          ./gradlew --no-daemon --stacktrace "-PaksaraPreviewGateway=$PREVIEW_ORIGIN" :app:assembleDebug
-          config=app/build/generated/source/buildConfig/debug/my/aksara/nativeapp/BuildConfig.java
-          test -f "$config"
-          grep -F "API_ORIGIN = \"$PREVIEW_ORIGIN\"" "$config"
-          grep -F "SOURCE_COMMIT_SHA = \"$AKSARA_PREVIEW_HEAD_SHA\"" "$config"
-          apk=app/build/outputs/apk/debug/app-debug.apk
-          python3 ci/check_dex_linkage.py "$apk"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
-          mkdir -p "$RUNNER_TEMP/cloudflare-preview"
-          # Inspect the assembled APK's actual DEX (not only generated source).
-          analyzer="$(command -v apkanalyzer || find "$ANDROID_HOME/cmdline-tools" -path '*/bin/apkanalyzer' -type f -print -quit)"
-          test -x "$analyzer"
-          "$analyzer" dex code --class my.aksara.nativeapp.core.network.BackendRoutes "$apk" > "$RUNNER_TEMP/cloudflare-preview/backend-route.dex.txt"
-          grep -F "$PREVIEW_ORIGIN" "$RUNNER_TEMP/cloudflare-preview/backend-route.dex.txt"
-          "$analyzer" dex code --class my.aksara.nativeapp.feature.chat.ChatViewModel "$apk" > "$RUNNER_TEMP/cloudflare-preview/chat-route.dex.txt"
-          grep -F "$PREVIEW_ORIGIN" "$RUNNER_TEMP/cloudflare-preview/chat-route.dex.txt"
-          "$analyzer" dex code --class my.aksara.nativeapp.core.network.ChatTransportBudget "$apk" > "$RUNNER_TEMP/cloudflare-preview/chat-budget.dex.txt"
-          grep -Ei '0x15e|\b350\b' "$RUNNER_TEMP/cloudflare-preview/chat-budget.dex.txt"
-          "$analyzer" manifest application-id "$apk" | grep -Fx io.renaissance.dev
-          cp "$apk" "$RUNNER_TEMP/cloudflare-preview/aksara-cloudflare-preview.apk"
-          printf 'Origin: %s\nPR head: %s\nBuild ref: %s\n' "$PREVIEW_ORIGIN" "$AKSARA_PREVIEW_HEAD_SHA" "$(git rev-parse HEAD)" > "$RUNNER_TEMP/cloudflare-preview/provenance.txt"
-          (cd "$RUNNER_TEMP/cloudflare-preview" && sha256sum aksara-cloudflare-preview.apk > SHA256SUMS)
-      - name: Upload only the explicit Cloudflare preview APK
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: aksara-cloudflare-preview-apks
-          path: ${{ runner.temp }}/cloudflare-preview/
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
-
   android-release:
     needs: [scope, native-engines]
     # Runs on main too: that is where the build cache of every pull request comes from.
@@ -615,7 +554,7 @@ jobs:
 
   # Required on main. A skipped required check counts as passed, so this always reports and only accepts a skip the scope asked for.
   android-compile:
-    needs: [scope, android-debug, android-release, android-device, android-cloudflare-preview]
+    needs: [scope, android-debug, android-release, android-device]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.build != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -625,12 +564,9 @@ jobs:
           DEBUG: ${{ needs.android-debug.result }}
           RELEASE: ${{ needs.android-release.result }}
           DEVICE: ${{ needs.android-device.result }}
-          CLOUDFLARE_PREVIEW: ${{ needs.android-cloudflare-preview.result }}
-          REQUIRE_CLOUDFLARE_PREVIEW: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/cloudflare-gateway-preview' }}
           EMULATOR: ${{ needs.scope.outputs.emulator != 'false' || startsWith(github.head_ref, 'repair/') }}
         run: |
           set -euo pipefail
           echo "debug=$DEBUG release=$RELEASE device=$DEVICE emulator=$EMULATOR"
           [[ "$DEBUG" == success && "$RELEASE" == success ]]
           [[ "$DEVICE" == success || ( "$EMULATOR" == false && "$DEVICE" == skipped ) ]]
-          [[ "$CLOUDFLARE_PREVIEW" == success || ( "$REQUIRE_CLOUDFLARE_PREVIEW" == false && "$CLOUDFLARE_PREVIEW" == skipped ) ]]
