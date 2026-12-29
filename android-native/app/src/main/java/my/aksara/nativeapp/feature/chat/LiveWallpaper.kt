@@ -112,6 +112,8 @@ private const val DAY_MILLIS = 86_400_000L
 private class LiveMap(val name: String, val resource: Int, val data: Boolean = false, val tiles: Boolean = false)
 private val grain = LiveMap("grain", R.drawable.live_grain, data = true, tiles = true)
 private fun liveMaps(id: String): List<LiveMap> = when (id) {
+    "live:the_letter_beneath_the_water" -> listOf(LiveMap("sea", R.drawable.live_letter_sea),
+        LiveMap("fish", R.drawable.live_letter_fish), LiveMap("petal", R.drawable.live_letter_petal), grain)
     "live:a_parliament_of_kittens" -> listOf(LiveMap("photo", wallpaperResource(id)), LiveMap("asleep", R.drawable.live_kittens_asleep),
         LiveMap("depth", R.drawable.live_kittens_depth, data = true), grain)
     "live:rose_in_the_mist" -> listOf(LiveMap("photo", wallpaperResource(id)),
@@ -137,7 +139,13 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
     }
     val images = art
     if (images == null) { if (bridge) StillWallpaper(id, modifier); return }
-    val painter = remember(id, images) { LivePainter(id, images) }
+    val painter = remember(id, images) {
+        try { LivePainter(id, images) } catch (failure: IllegalArgumentException) {
+            android.util.Log.w("LiveWallpaper", "Shader rejected for $id", failure)
+            null
+        }
+    }
+    if (painter == null) { StillWallpaper(id, modifier); return }
     val time = remember { mutableLongStateOf(LiveClock.now) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(painter, moving) {
@@ -163,7 +171,7 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
 /** One live wallpaper with its pictures and programs. It paints any surface: a screen of Aksara, or the phone's own wallpaper. */
 @androidx.annotation.RequiresApi(33)
 internal class LivePainter(id: String, private val images: List<Bitmap>) {
-    private val scene = if (id == "live:rose_in_the_mist") MistScene() else KittenScene()
+    private val scene = liveScene(id)
     private val finger = FloatArray(2)
     private val singer = FloatArray(2)
     private val programs = LiveWallpaperShaders.source(id).map { code ->
@@ -183,7 +191,15 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
         val seconds = liveSeconds(now)
         // The same crop as the shader: the kittens stay at the right edge.
         val scale = maxOf(size.width / images[0].width, size.height / images[0].height)
-        fun place(from: Offset, to: FloatArray) { to[0] = images[0].width - (size.width - from.x) / scale; to[1] = (from.y - size.height / 2) / scale + images[0].height / 2f }
+        fun place(from: Offset, to: FloatArray) {
+            if (scene is LetterScene) {
+                to[0] = from.x / size.width.coerceAtLeast(1f)
+                to[1] = from.y / size.height.coerceAtLeast(1f)
+            } else {
+                to[0] = images[0].width - (size.width - from.x) / scale
+                to[1] = (from.y - size.height / 2) / scale + images[0].height / 2f
+            }
+        }
         if (at != null) place(at, finger)
         if (singing != null) place(singing, singer)
         // A wall clock that costs one call a frame; the scenes only care about the hour.

@@ -247,3 +247,7 @@ Owner-approved 2026-12-26 (scroll edges, pull to refresh and the Crypto pages; p
 - A pull down at the very top refreshes Today, Weather, Crypto, Market and News. The Dynamic Island says "Refreshing" while it runs and "Refresh failed" for a moment when nothing new came; what was shown stays. The page follows the finger a little. A gesture that has scrolled the page does not refresh. These pages have no refresh button; a screen reader finds Refresh as an action of the page. Browser has no pull to refresh.
 - Crypto shows Bitcoin, Market and News without a sentence under them. A tap on Market opens all coins, a tap on News opens all headlines, and a headline there opens in Browser. Both are pages of Crypto: they grow out of their card, follow the back gesture, and return to Crypto where it was. Each coin says Shariah-compliant or Not verified beside its symbol. The date of the check, CoinGecko and "Not investment advice" are in About, under Open source licences.
 - A change in price is white on a green or red tag, so that it can be read over any wallpaper.
+
+### 2026-12-29 · The Letter Beneath the Water
+
+New installations and Reset use the betta in Aksara. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Retain saved choices and existing retired-ID mappings. Keep the two other scenes available. Only the kittens and the mist offer phone wallpaper placement in the Living picker. The betta uses the existing in-app frame clock, motion controls and touch stream.

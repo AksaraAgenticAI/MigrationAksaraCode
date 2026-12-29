@@ -59,6 +59,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - **Liquid Touch** moves water over the Main Chat wallpaper under your finger. **Gravity** drops the chat bubbles when you shake the phone, and **Reverse Gravity** pulls them back.
+- The Letter Beneath the Water is the default in Aksara. Touch the water to guide the betta. Hold for bubbles.
 - Built-in, photo, video and living wallpapers, with separate icon and font colours.
 - English or Malay, and layouts for portrait, landscape, tablets, foldables and split screen.
 

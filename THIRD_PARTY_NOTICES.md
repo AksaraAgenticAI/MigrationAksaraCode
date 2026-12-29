@@ -89,6 +89,8 @@ The Android tokenizer bridge is built from the pinned Rust crate graph in `andro
 
 ### Built-in wallpapers
 
+The Letter Beneath the Water and its separate water, betta and rose petal illustrations were generated for Aksara with OpenAI image generation. The motion is computed locally.
+
 A Parliament of Kittens and Rose in the Mist, with their depth, closed-eye and leaf pictures, were generated for Aksara on 2026-12-25 and are not photographs of a real place or of real animals. They were made with Z-Image Turbo (Apache-2.0) and its Qwen3-4B text encoder (Apache-2.0), measured with Depth Anything V2 Small (Apache-2.0) and enlarged with Real-ESRGAN (BSD-3-Clause). None of these programs or models is shipped. The AGSL shaders and the behaviour of the kittens are Aksara's own code.
 
 ## Free Fallback provider marks
