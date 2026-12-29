@@ -35,6 +35,37 @@ class ContinuityTest {
         assertEquals(2,calls)
         assertSame(partial,AnswerContinuation.extend(partial,"q",{false}){_,_->error("consent revoked")})
     }
+    @Test fun repeatedAnchorWithNewTextKeepsOriginalPartial()=runBlocking {
+        val anchor=text.takeLast(48).trimStart()
+        for(separator in listOf("", " ", "\n")){
+            val result=AnswerContinuation.extend(partial,"q",{true}){_,_->
+                answer(anchor+separator+anchor+"tas.")
+            }
+            assertSame(partial,result)
+        }
+    }
+    @Test fun refusedBeforeDispatchKeepsCommittedSectionResumable()=runBlocking {
+        val saved=DocumentSections.Draft(listOf("Arrival","Return"),listOf("She arrived."),listOf("Mira"))
+        var persisted=saved
+        var calls=0
+        val refused=runCatching {
+            DocumentSections.write("story",saved,{persisted=it},beforeRequest={error("Route changed")}){
+                calls++
+                answer("unexpected")
+            }
+        }
+        assertTrue(refused.isFailure)
+        assertEquals(0,calls)
+        assertEquals(saved,persisted)
+        val result=DocumentSections.write("story",DocumentSections.decode(persisted.encode()),{persisted=it}){
+            assertTrue(persisted.pending)
+            calls++
+            answer("She returned.\n[[STATE]] End")
+        }
+        assertEquals("She arrived.\n\nShe returned.",result)
+        assertEquals(1,calls)
+        assertTrue(persisted.complete)
+    }
     @Test fun stopDuringSuffixCannotDispatchAgain()=runBlocking {
         var calls=0
         val result=runCatching{AnswerContinuation.extend(partial,"q",{true}){_,_->calls++;throw CancellationException("Stop")}}

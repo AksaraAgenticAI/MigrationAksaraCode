@@ -39,6 +39,8 @@ internal object AnswerContinuation {
                 !next.reply.startsWith(anchor)||next.partial&&prefix(next)==null)return result
             val suffix=next.reply.drop(anchor.length)
             val added=(prefix(next)?:next.reply).drop(anchor.length)
+            // A repeated join would duplicate the tail, even with new prose after it.
+            if(added.trimStart().startsWith(anchor))return result
             if(added.isBlank()||text.endsWith(added)||text.length+suffix.length>SESSION_MESSAGE_MAX_CHARS)return result
             result=result.copy(reply=text+suffix,partial=next.partial,partialReason=next.partialReason,
                 usage=null,quota=next.quota,nativeAudit=result.nativeAudit+("Text continuations" to (index+1).toString()))

@@ -333,9 +333,10 @@ internal object AutonomousCore {
                             var step=prior?.draft?.parts?.size?:-1
                             DocumentSections.write(goal,prior?.draft,{draft->
                                 AutonomousJournal.saveDraft(context,id,kind,planned.objective,binding,requireNotNull(route),draft)
-                            }){prompt->
+                            },beforeRequest={
                                 ensureActive()
                                 check(AdaptiveContextSharing.allowed(context)&&binding==api.autonomousRouteBinding())
+                            }){prompt->
                                 val phase=if(step<0)"outline" else "section."+(step+1)
                                 emit("autonomous.content."+phase,"running")
                                 val answer=withTimeout(AutonomousRuntimeCatalog.inferenceWait(scoped,90_000L)){
