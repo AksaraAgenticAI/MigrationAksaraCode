@@ -13,6 +13,10 @@ import kotlinx.coroutines.withContext
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -147,9 +151,13 @@ private val liveWallpaperOptions=listOf(
                 "Video"->listOfNotNull(("video" to uiLabel("Imported Video","Video Diimport")).takeIf{controller.video.isFile})
                 else->builtInWallpaperOptions+listOfNotNull(("custom" to uiLabel("Imported Photo","Gambar Diimport")).takeIf{controller.photo.isFile})
             }
-            // The pictures themselves are the choice, two beside each other; the page behind already shows the chosen one in use.
             if(options.isNotEmpty())AksaraSettingsCluster {
-                Column(Modifier.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                if(options.size>1 && aksaraMotionAllowed()) key(wallpaperKind) {
+                    WallpaperStack(options,appearance.wallpaper,controller){id->
+                        notice=""
+                        controller.wallpaper(id)
+                    }
+                } else Column(Modifier.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     options.chunked(2).forEach{pair->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             pair.forEach{(id,title)->WallpaperCard(id,title,appearance.wallpaper==id,controller,Modifier.weight(1f)){notice="";controller.wallpaper(id)}}
@@ -216,6 +224,30 @@ private val liveWallpaperOptions=listOf(
         AksaraText(title,Modifier.padding(horizontal=4.dp),size=13f,line=18f,weight=600,maxLines=2)
     }
 }
+/** Horizontal deck. Browsing never applies a wallpaper or starts another renderer. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun WallpaperStack(
+    options:List<Pair<String,String>>,selected:String,controller:AksaraAppearanceController,onChoose:(String)->Unit
+) {
+    val pager=rememberPagerState(initialPage=options.indexOfFirst{it.first==selected}.coerceAtLeast(0)) { options.size }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=10.dp)) {
+        val inset=maxOf(maxWidth*.15f,(maxWidth-270.dp)/2)
+        HorizontalPager(state=pager,contentPadding=PaddingValues(horizontal=inset),
+            pageSpacing=12.dp,key={options[it].first},modifier=Modifier.fillMaxWidth()) { index ->
+            val (id,title)=options[index]
+            // Hold the outgoing page under its successor, reversing exactly on back-drag.
+            WallpaperCard(id,title,selected==id,controller,Modifier.fillMaxWidth().graphicsLayer {
+                val behind=(pager.currentPage-index+pager.currentPageOffsetFraction).coerceIn(0f,1f)
+                val direction=if(layoutDirection==LayoutDirection.Rtl) -1f else 1f
+                translationX=direction*behind*(size.width+12.dp.toPx())*.90f
+                scaleX=1f-.12f*behind
+                scaleY=scaleX
+                alpha=1f-behind*behind
+            }) { onChoose(id) }
+        }
+    }
+}
+
 /** One wallpaper as a tall picture with its name; a still one, so that a page of them costs nothing. */
 @Composable private fun WallpaperCard(id:String,title:String,chosen:Boolean,controller:AksaraAppearanceController,modifier:Modifier,onClick:()->Unit) {
     Column(modifier.aksaraBouncyClick(onClick=onClick).semantics{selected=chosen;contentDescription=title},verticalArrangement=Arrangement.spacedBy(7.dp)) {
