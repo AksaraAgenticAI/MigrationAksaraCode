@@ -510,10 +510,10 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
     /** Continue a closed text response only on its original gateway route. No device failover. */
-    internal fun textSuffix(route:TaskInferenceRoute,question:String):Flow<ChatEvent> = flow {
+    internal fun textSuffix(route:TaskInferenceRoute,question:String,thoughtMode:String):Flow<ChatEvent> = flow {
         require(!route.direct&&personalSession==null&&adaptiveDraft==null)
         val request=JSONObject().put("question",question).put("adaptiveTaskInference",true)
-            .put("adaptiveTaskRoute",route.encode()).put("nativeSynthesis",true)
+            .put("adaptiveTaskRoute",route.encode()).put("nativeSynthesis",true).put("thoughtMode",thoughtMode)
             .put("equalProviderPool",true).put("webSearchEnabled",false).put("textSuffix",true)
         NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(request)) }
     }.onEach{if(it is ChatEvent.Done)ProviderTelemetry.observe(it.provider,it.usage,it.quota)}

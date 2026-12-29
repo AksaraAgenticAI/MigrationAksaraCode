@@ -36,7 +36,7 @@ internal object NativeResponseAudit {
             }.takeIf{it.isNotEmpty()}?.let{put(GATEWAY_ROUTES,it.joinToString(" · "))}
         }
         val outputBudget=item.optJSONObject("outputBudget")
-        outputBudget?.optString("source")?.takeIf{it in setOf("provider_default","model_metadata","request_grant","model_and_grant","legacy_grant")}?.let{put("Output budget source",it)}
+        outputBudget?.optString("source")?.takeIf{it in setOf("provider_default","model_metadata","request_grant","model_and_grant","legacy_grant","ilmu_adapter_limit")}?.let{put("Output budget source",it)}
         number("Output token limit sent",outputBudget,"tokens")
         (item.opt("partial") as? Boolean)?.takeIf{it}?.let{put("Output incomplete","true")}
         if(routing?.optString("policy")=="observed_health_latency")put("Routing policy","observed_health_latency")
@@ -55,6 +55,14 @@ internal object NativeResponseAudit {
         number("Prompt sections",prompt,"outputSections")
         number("Prompt duplicates",prompt,"duplicates")
         number("Prompt characters",prompt,"characters")
+        if(prompt?.optString("scope")=="assembled_before_provider_adapter"){
+            number("Brain core bytes",prompt,"coreBytes")
+            number("Persona bytes",prompt,"personaBytes")
+            number("Action instruction bytes",prompt,"actionBytes")
+            number("Product knowledge bytes",prompt,"knowledgeBytes")
+            number("System augmentation bytes",prompt,"augmentationBytes")
+            number("Assembled system bytes",prompt,"assembledSystemBytes")
+        }
         val dispatch=a?.optJSONObject("dispatch")
         if(dispatch?.optString("scope")=="selected_route_text_only_excludes_wire_tools_media_and_internal_calls"){
             fun bytes(label:String,key:String){val n=(dispatch.opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it%1==0.0&&it in 0.0..2_000_000.0}?.toLong();n?.let{put(label,it.toString())}}

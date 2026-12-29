@@ -290,7 +290,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
          .replace("Tiada alat carian, URL atau pelaksanaan kod aktif.", "Alat yang dibekalkan oleh pelayan tersedia.")}
        :m);
    }
-   const dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
+   let dispatchMetrics=dispatchTextMetrics(providerMessages,messages.length-2);
    const outputDecision=Potential.modelOutputDecision(provider.id,model,outputGrant,Date.now(),mediaModel);
    const body={model,messages:providerMessages,temperature:0.35,...(outputDecision.tokens===null?{}:{max_tokens:outputDecision.tokens}),...(onDelta?{stream:true}:{} )};
    if(naraModel&&!naraStreamingAllowed(naraModel))delete body.stream;
@@ -341,7 +341,10 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      // Everything else it thinks about, also in Quick Thinking: it does so only from "medium" up, and it is unreliable when it does not.
      failureStage="quota_admission";
      return Ilmu.ask(body,models,{effort:reasoningLevel,planEffort:ownKind.structured||ownKind.project||pinnedMcp?"low":reasoningLevel==="low"?"medium":reasoningLevel,search:ownSearch,holds,deadline,stopped:()=>control.signal.aborted,
-      send:async()=>{failureStage="fetch_dispatch";providerTiming("upstream_dispatch",{attemptMs:Date.now()-attemptStarted});const response=await fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal});failureStage="response_headers";return response;}});
+      send:async()=>{failureStage="fetch_dispatch";
+       // ILMU.shape has now appended its actual search policy and finalized messages.
+       if(!functionExecuted)dispatchMetrics=dispatchTextMetrics(body.messages,messages.length-2);
+       providerTiming("upstream_dispatch",{attemptMs:Date.now()-attemptStarted});const response=await fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal});failureStage="response_headers";return response;}});
     }
     failureStage="fetch_dispatch";
     if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
@@ -549,7 +552,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(provider.id==="workers_ai")routingState.recentWorkersAI={model:data.model||body.model,at:Date.now()};
    // A real answer is stronger evidence than a cached synthetic health probe.
    }
-   return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:outputDecision,partial:bounded.partial,...(bounded.partial?{partialReason:localLimitReason|| (text.trim().length>replyLimit?"session_limit":"provider_output_limit")}:{}),task,attempts,elapsedMs:Date.now()-attemptStarted,
+   return {...(continuation?{continuation}:{}),reply:bounded.reply,provider:provider.id,model:data.model||body.model,modelReported,taskRouteVerified,mediaAccepted:inline?mediaInputs.length:images.length,usage:data.usage||null,...(functionExecuted?{normalizedUsage:require("./lib/aksara-provider-usage").combine(provider.id,[firstFunctionUsage,data.usage])}:{}),quota:require("./lib/aksara-provider-usage").quota(finalQuotaHeaders??res.headers),dispatchMetrics,outputBudget:provider.id===Ilmu.ID&&Number.isSafeInteger(body.max_tokens)?{...outputDecision,tokens:body.max_tokens,source:"ilmu_adapter_limit"}:outputDecision,partial:bounded.partial,...(bounded.partial?{partialReason:localLimitReason|| (text.trim().length>replyLimit?"session_limit":"provider_output_limit")}:{}),task,attempts,elapsedMs:Date.now()-attemptStarted,
      reasoningRequested:reasoningLevel,reasoningParameterSent:provider.id==="groq"&&!groqVision||provider.id==="workers_ai"||provider.id===Ilmu.ID&&!!body.reasoning_effort||!!body.reasoning||!!body.thinking||!!body.chat_template_kwargs||Number.isFinite(body.reasoning_budget)||body.reasoning_effort==="high",toolsOffered:builtTools.map(t=>t.type),sources:provider.id==="groq"&&Capabilities.executed(provider.id,data).includes("browser_search")?Potential.groqSources(data):[],toolsUsed:[...Capabilities.executed(provider.id,data),...(functionExecuted?["native_function_calculator"]:[]),...(sharedFunction?["gateway_function_calculator"]:[]),...(images.length?["consented_image_fallback"]:[]),...(inline?["consented_inline_media"]:[])]};
   }catch(failure){
    const err=textless?Object.assign(new Error("No text in time"),{status:504,reason:"no_text_in_time"}):failure;

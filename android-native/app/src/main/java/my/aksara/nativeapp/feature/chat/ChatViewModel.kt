@@ -389,7 +389,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         dreamingExecutionStatus=null,executionToolNames=emptyMap(),
         lastProvider = "", lastModel = "", lastResearchStatus = "",
         lastToolsUsed = emptyList(), lastEvidenceLevel = "not_checked",
-        lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
+        lastReviewApplied = null, lastRequestMs=null,lastFirstTokenMs=null,lastRetrievalMs=null,lastRetrievalStatus="",lastSemanticMatches=0,lastGraphMatches=0,lastDocumentRetrievalMs=null,lastDocumentChunks=0,lastDocumentSelectedChunks=0,nativeTrace=null
     )
     fun dismissError() { mutable.update { it.copy(error = null) } }
     /** For Search Chats: conversations with the same meaning, from the recall index on this device. */
@@ -443,7 +443,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private suspend fun productKnowledge(question:String,previous:List<Message>):Pair<AksaraBrain,List<String>> {
         val app=getApplication<Application>()
         val brain=withContext(Dispatchers.IO){AksaraBrain.load(app)}
-        val semantic=if(!NativeResourceGovernor.allowEmbeddingWork(app))emptyList() else runCatchingCancellable{derivedContext.readyEngine()?.selectBrainSections(app,question)}.getOrNull().orEmpty()
+        val semantic=if(!NativeResourceGovernor.allowEmbeddingWork(app))emptyList() else runCatchingCancellable{derivedContext.selectBrainSections(question)}.getOrNull().orEmpty()
         return brain to withContext(Dispatchers.Default){brain.select(question,previous.lastOrNull{it.role=="user"}?.text.orEmpty(),semantic)}
     }
     /** Continues an unfinished task from its own checkpoint, as a new turn the owner asked for. */

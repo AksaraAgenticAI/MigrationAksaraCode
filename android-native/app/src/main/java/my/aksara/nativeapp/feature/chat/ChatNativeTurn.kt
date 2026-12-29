@@ -27,18 +27,19 @@ internal class ChatNativeTurn(private val host: ChatTurnHost, private val diagno
         if (health != null) NativeRuntimeBus.publish("provider.health", if (result.researchStatus == "native_unavailable") "unavailable" else "ok", elapsed, true)
         if (!turn.publicOnly && host.memoryAvailable)
             host.savedContext = NativeRuntimePlanner.learn(host.savedContext, plan.requests, result, elapsed)
-        NativeEcosystemBridge.chatCompleted()
-        if (plan.requests.any { it.tool == NativeToolRouter.Tool.RESEARCH } && result.researchStatus == "research_findings")
+        val complete=!result.partial&&result.researchStatus!="native_unavailable"
+        if(complete)NativeEcosystemBridge.chatCompleted()
+        if (complete&&plan.requests.any { it.tool == NativeToolRouter.Tool.RESEARCH } && result.researchStatus == "research_findings")
             NativeEcosystemBridge.researchCompleted()
         state.update { value -> value.copy(
-            messages = value.messages.map { if (it.id == turn.assistant.id) it.copy(text = reply, incomplete = false,
+            messages = value.messages.map { if (it.id == turn.assistant.id) it.copy(text = reply, incomplete = result.partial, failureClass=if(result.partial)"partial" else null,
                 provider = result.provider, model = result.model, researchStatus = result.researchStatus,
                 toolsUsed = result.toolsUsed, evidenceLevel = result.evidenceLevel, studioImageId = result.studioImageId) else it },
             lastProvider = result.provider, lastModel = result.model, lastResearchStatus = result.researchStatus,
             lastToolsUsed = result.toolsUsed, lastEvidenceLevel = result.evidenceLevel,
-            nativeTrace = value.nativeTrace?.let { it.copy(audit = it.audit + result.nativeAudit) },
+            nativeTrace = value.nativeTrace?.let { it.copy(audit = it.audit + result.nativeAudit,outcome=if(result.partial)"partial" else if(!complete)"unavailable" else "done") },
             lastRequestMs = elapsed, learning = AksaraContinuousLearning.snapshot(host.savedContext),
-            completedRequests = value.completedRequests + 1, responsePhase = "finalizing") }
+            completedRequests = value.completedRequests + if(complete)1 else 0, failedRequests=value.failedRequests+if(complete)0 else 1, responsePhase = "finalizing") }
     }
 
     private companion object {

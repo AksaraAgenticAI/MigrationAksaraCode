@@ -26,6 +26,7 @@ internal object ChatAutonomousTurnRunner {
     ): Outcome {
         val steps=AutonomousRuntimeCatalog.Steps()
         var responseTool="autonomous.task"
+        var deliveredPartial=false
         val result=try{
             val requested=typedTask?:AutonomousCore.onDevice(question)
             val textProject=requested.agent==AutonomousCore.Agent.PROJECT&&(effective?.documentText?:documentText).isNotBlank()&&(effective?.mediaJson?:"[]")=="[]"&&(effective?.receiptsJson?:"[]")=="[]"&&!hasInlineMediaOrUploads
@@ -74,7 +75,10 @@ internal object ChatAutonomousTurnRunner {
             my.aksara.nativeapp.AksaraPermissions.offerNotifications(ctx)
             val file=AutonomousCore.execute(ctx,api,assistantId,task,progress,steps=steps,approve=approve)
             val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")appText("Source code only; it was not run.\n","Kod sumber sahaja, tidak dijalankan.\n") else ""
-            val title=withContext(Dispatchers.IO){AutonomousWorkspace.resultTitle(file)}
+            val title=withContext(Dispatchers.IO){
+                deliveredPartial=file.extension=="zip"&&(AutonomousWorkspace.partial(file)||AutonomousWorkspace.unverified(file))
+                AutonomousWorkspace.resultTitle(file)
+            }
             val download=if(AutonomousDownload.requested(task.objective)){
                 try{
                     progress("autonomous.download","running")
@@ -87,7 +91,7 @@ internal object ChatAutonomousTurnRunner {
                     appText("\nThe file is in the app, but it could not be saved automatically. Use Save.","\nFail tersedia dalam aplikasi, tetapi simpan automatik gagal. Gunakan Save.")
                 }
             }else ""
-            title+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))appText("Use Play, Save or Share.","Gunakan Play, Save atau Share.") else appText("Use Open, Save or Share.","Gunakan Open, Save atau Share."))+download to true
+            title+"\n\n"+file.name+" · "+file.length()+" bytes\n"+detail+(if(file.extension in setOf("mp4","mp3","wav","m4a"))appText("Use Play, Save or Share.","Gunakan Play, Save atau Share.") else appText("Use Open, Save or Share.","Gunakan Open, Save atau Share."))+download to !deliveredPartial
             }
         }catch(e:Exception){
             if(e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException)throw e
@@ -105,6 +109,6 @@ internal object ChatAutonomousTurnRunner {
             progress("autonomous.task",if(unknown)"partial" else "unavailable")
             (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else appText("**Aksara Autonomous · failed**","**Aksara Autonomous · gagal**"))+"\n\n"+(e.message?.take(200)?:"Runtime is unavailable.")+"\nID: "+assistantId to false
         }
-        return Outcome(result.first, result.second, responseTool,steps.snapshot())
+        return Outcome(result.first, result.second, responseTool,steps.snapshot(),partial=deliveredPartial)
     }
 }

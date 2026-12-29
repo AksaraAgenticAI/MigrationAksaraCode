@@ -1152,3 +1152,51 @@ test("a closed chat suffix stays on the selected GLM model even when credit runs
   });
  }
 });
+
+/** Same bounded long answer routes Android actually uses. Delay Response headers,
+ * not just SSE deltas; honor the AbortSignal like fetch. Never use paid traffic. */
+function delayedResponse(signal,ms,make){
+ return new Promise((resolve,reject)=>{
+  if(signal.aborted)return reject(new DOMException("aborted","AbortError"));
+  const stop=()=>{clearTimeout(timer);reject(new DOMException("aborted","AbortError"));};
+  const timer=setTimeout(()=>{signal.removeEventListener("abort",stop);resolve(make());},ms);
+  signal.addEventListener("abort",stop,{once:true});
+ });
+}
+test("preview unified Android request survives delayed ILMU HTTP headers without dropping intent or replaying",async()=>{
+ const seen=[],deltas=[],trace=[];
+ await using({fetch:async(url,options)=>{
+  const wire=JSON.parse(options.body);seen.push(wire);
+  assert.equal(url,API);assert.equal(wire.stream,true);assert.ok(wire.tools?.length);
+  return delayedResponse(options.signal,14000,()=>sse([chunk(wire.model,{reasoning_content:"hidden"}),chunk(wire.model,{content:"Jawapan lengkap."},"stop")]));
+ }},async()=>{
+  const result=await post(body({...chatting,nativeReplyEnvelope:2},{effort:"medium",providers:["ilmu"],equalProviderPool:true,contextFallback:true,outputBudgetMode:"provider"}),
+   {gateway:{streamLimitMs:330000},onDelta:t=>deltas.push(t),onProviderTiming:(name,f)=>trace.push({name,...f}),streamDeadline:Date.now()+327000});
+  assert.equal(result.status,200,result.text);assert.equal(result.model,Ilmu.REASONING);
+  assert.equal(result.routing.intentMode,"unified_stream");assert.deepEqual(deltas,["Jawapan lengkap."]);assert.equal(seen.length,1);
+  assert.equal(result.partial??false,false);assert.equal(result.outputBudget.tokens,seen[0].max_tokens);
+  assert.equal(result.outputBudget.source,"ilmu_adapter_limit");
+  const prompt=result.nativeAnalysis.prompt,dispatch=result.nativeAnalysis.dispatch;
+  assert.equal(prompt.scope,"assembled_before_provider_adapter");
+  assert.ok(prompt.actionBytes>0&&prompt.coreBytes>0&&prompt.personaBytes>0);
+  assert.equal(prompt.baseSystemBytes+prompt.augmentationBytes,prompt.assembledSystemBytes);
+  assert.equal(dispatch.systemBytes,seen[0].messages.filter(m=>m.role==="system").reduce((n,m)=>n+Buffer.byteLength(m.content,"utf8"),0));
+  assert.equal(dispatch.totalTextBytes,dispatch.systemBytes+dispatch.historyBytes+dispatch.questionBytes);
+  assert.ok(trace.find(t=>t.name==="upstream_headers").attemptMs>=14000);
+ });
+});
+test("preview exact GLM suffix retains buffered integrity beyond the old 18 second cap",async()=>{
+ const seen=[],trace=[];
+ await using({fetch:async(url,options)=>{
+  const wire=JSON.parse(options.body);seen.push(wire);
+  assert.equal(url,API);assert.equal(wire.stream??false,false);
+  return delayedResponse(options.signal,20000,()=>reply(wire.model,"Jawapan sambungan."));
+ }},async()=>{
+  const result=await post(body({textSuffix:true,nativeSynthesis:true,webSearchEnabled:false,adaptiveTaskInference:true,
+   equalProviderPool:true,adaptiveTaskRoute:{provider:"ilmu",model:Ilmu.REASONING}},{effort:"high",equalProviderPool:true,providers:["ilmu"]}),
+   {gateway:{streamLimitMs:330000},onDelta(){assert.fail("A buffered exact suffix may not publish unvalidated text");},onProviderTiming:(name,f)=>trace.push({name,...f}),streamDeadline:Date.now()+327000});
+  assert.equal(result.status,200,result.text);assert.equal(result.adaptiveTaskRouteVerified,true);
+  assert.equal(result.model,Ilmu.REASONING);assert.equal(result.reply,"Jawapan sambungan.");assert.equal(seen.length,1);
+  assert.equal(result.outputBudget.tokens,seen[0].max_tokens);assert.ok(trace.find(t=>t.name==="upstream_headers").attemptMs>=20000);
+ });
+});

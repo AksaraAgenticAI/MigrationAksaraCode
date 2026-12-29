@@ -108,7 +108,17 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
           assert.equal(request.url,"https://api.groq.com/openai/v1/chat/completions");
           assert.equal(request.headers.get("Authorization"),"Bearer fixture-groq-key");
         }
-        const {model, stream,reasoning_effort:effort} = await request.json();
+        const {model, stream,reasoning_effort:effort,tools} = await request.json();
+        if(ilmu&&behavior==="android_headers"){
+          assert.equal(stream,true);assert.ok(tools?.length,"Android unified intent must remain active");
+          await new Promise(resolve=>setTimeout(resolve,14000));
+        }
+        if(ilmu&&behavior==="suffix"){
+          assert.equal(stream??false,false);
+          await new Promise(resolve=>setTimeout(resolve,20000));
+          return Response.json({model,choices:[{index:0,message:{content:"Exact suffix OK"},finish_reason:"stop"}],
+            usage:{prompt_tokens:30,completion_tokens:4,total_tokens:34}});
+        }
         if(ilmu&&behavior==="rest")return Response.json({error:{code:"server_error"}},{status:503,headers:{"retry-after":"60"}});
         if(ilmu&&behavior==="long"){
           assert.equal(model,"ilmu-glm-5.3-flash");
@@ -233,6 +243,31 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   };
   await Promise.all([readLong("low",60,1),readLong("medium",120,2),readLong("high",300,3)]);
   assert.equal(calls.length,4);
+  behavior="android_headers";
+  const unifiedStart=Date.now(),unifiedId="00000000-0000-4000-8000-200000000001";
+  const androidShape={...payload,calculatorOnly:false,nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,nativeReplyEnvelope:2,
+    allowedNativeHandoffActions:["studio.generate","linux.probe"],question:"Explain light in an essay.",
+    nativePlan:{...payload.nativePlan,effort:"medium",equalProviderPool:true,contextFallback:true,outputBudgetMode:"provider"}};
+  const unified=await worker.dispatchFetch(url,{method:"POST",headers:{...headers,"X-Aksara-Request-Id":unifiedId},body:JSON.stringify(androidShape)});
+  const unifiedFrames=(await unified.text()).trim().split("\n").map(JSON.parse);
+  const unifiedDone=unifiedFrames.at(-1);
+  assert.equal(unifiedDone.type,"done");assert.equal(unifiedDone.routing.intentMode,"unified_stream");
+  assert.equal(unifiedDone.model,"ilmu-glm-5.3-flash");assert.equal(unifiedDone.partial??false,false);
+  assert.equal(unifiedDone.gatewayTransport.requestId,unifiedId);
+  assert.ok(Date.now()-unifiedStart>=14000);
+  assert.equal(calls.length,5,"one actual combined native inference");
+  behavior="suffix";
+  const suffixId="00000000-0000-4000-8000-200000000002",suffixStart=Date.now();
+  const suffix=await worker.dispatchFetch(url,{method:"POST",headers:{...headers,"X-Aksara-Request-Id":suffixId},
+    body:JSON.stringify({...payload,calculatorOnly:false,nativeSynthesis:true,webSearchEnabled:false,adaptiveTaskInference:true,textSuffix:true,
+      equalProviderPool:true,adaptiveTaskRoute:{provider:"ilmu",model:"ilmu-glm-5.3-flash"},question:"Continue exactly from the anchor.",
+      nativePlan:{...payload.nativePlan,effort:"high",equalProviderPool:true}})});
+  const suffixFrames=(await suffix.text()).trim().split("\n").map(JSON.parse);
+  const suffixDone=suffixFrames.at(-1);
+  assert.equal(suffixDone.type,"done");assert.equal(suffixDone.adaptiveTaskRouteVerified,true);
+  assert.equal(suffixDone.reply,"Exact suffix OK");assert.equal(suffixDone.gatewayTransport.requestId,suffixId);
+  assert.equal(suffixFrames.filter(f=>f.type==="delta").length,0);
+  assert.ok(Date.now()-suffixStart>=20000);assert.equal(calls.length,6,"one exact buffered suffix");
   const {GATEWAY_LEDGER} = await worker.getBindings("gateway");
   const ilmuLedger=GATEWAY_LEDGER.get(GATEWAY_LEDGER.idFromName("ilmu"));
   const monthKey="month/"+new Date(Date.now()+8*3600000).toISOString().slice(0,7);
@@ -256,7 +291,7 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   };
   await fallback();
   const before=calls.filter(u=>u==="https://api.ilmu.ai/v1/chat/completions").length;
-  assert.equal(before,5);
+  assert.equal(before,7);
   await fallback();
   assert.equal(calls.filter(u=>u==="https://api.ilmu.ai/v1/chat/completions").length,before,"rest must not contact ILMU");
 

@@ -28,6 +28,29 @@ class PublicModelCollaborationTest {
         assertEquals(listOf("Source" to source),result.sources)
         assertTrue(stages.contains("research.synthesis" to "returned"))
     }
+    @Test fun partialFindingOrSynthesisRetainsEvidenceButCannotBecomeComplete()=runBlocking {
+        for(partialFinding in listOf(true,false)){
+            val observed=if(partialFinding)evidence.copy(partial=true,partialReason="gateway_deadline") else evidence
+            val result=DeepResearchEngine.collaboratePublic("Kotlin",{_,_->},evidence={observed},
+                synthesis={ChatEvent.Done("Reviewed","byok_openai",emptyList(),model="review-model",
+                    partial=!partialFinding,partialReason=if(partialFinding)"" else "provider_output_limit")})
+            assertTrue(result.partial)
+            assertEquals("research_partial",result.researchStatus)
+            assertEquals(if(partialFinding)"gateway_deadline" else "provider_output_limit",result.partialReason)
+            assertEquals(listOf("Source" to source),result.sources)
+            assertTrue(result.reply.contains("Observed evidence"))
+        }
+    }
+    @Test fun aPublicResearchAngleCarriesTheTopicWithoutTheOrchestrationPrompt(){
+        val query=DeepResearchEngine.publicQuery("Kotlin coroutines","Primary evidence")
+        assertEquals("Kotlin coroutines — Primary evidence",query)
+        assertThrows(IllegalArgumentException::class.java){
+            DeepResearchEngine.publicQuery("a".repeat(180),"Primary evidence")
+        }
+        assertThrows(IllegalArgumentException::class.java){
+            DeepResearchEngine.publicQuery("kata laluan: private","Primary evidence")
+        }
+    }
     @Test fun missingEvidenceDoesNotSpendPersonalAllowance()=runBlocking {
         val result=DeepResearchEngine.collaboratePublic("Cari web tentang Kotlin",{_,_->},
             evidence={evidence.copy(evidenceLevel="links_only")},

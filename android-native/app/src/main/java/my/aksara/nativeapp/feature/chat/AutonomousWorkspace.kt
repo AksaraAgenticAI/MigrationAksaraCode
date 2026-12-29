@@ -165,16 +165,17 @@ internal object AutonomousWorkspace {
         val findings=restored?.findings.orEmpty().filter{it.answer.sources.isNotEmpty()&&it.answer.evidenceLevel !in setOf("no_external_evidence","links_only","not_checked","")}.toMutableList()
         var savedSummary=restored?.synthesis
         if(findings.size!=DeepResearchEngine.angles.size)savedSummary=null
-        suspend fun persist(){
-            withContext(NonCancellable+Dispatchers.IO){checkpoint.save(ResearchCheckpoint.Snapshot(topic,findings.toList(),savedSummary,emptyList()))}
-        }
         val failures=mutableListOf<String>()
+        suspend fun persist(){
+            withContext(NonCancellable+Dispatchers.IO){checkpoint.save(ResearchCheckpoint.Snapshot(topic,findings.toList(),savedSummary,
+                (failures+DeepResearchEngine.partialIssues(findings,savedSummary)).distinct()))}
+        }
         val strictOwned=!withContext(Dispatchers.IO){automaticRoute(api.autonomousRouteBinding())}
         val requestedUrls=Regex("""https?://[^\s<>]+""",RegexOption.IGNORE_CASE).findAll(topic).map{it.value.trimEnd('.',',',';',')')}.toSet()
         for(angle in DeepResearchEngine.angles){
             if(findings.any{it.angle==angle}){emit("autonomous.research.checkpoint","returned");continue}
             try{
-                val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.prompt(topic,angle),publicEvidence=true)}
+                val answer=withTimeout(150_000){AutonomousRuntimeCatalog.query(api,DeepResearchEngine.publicQuery(topic,angle),publicEvidence=true)}
                 findings+=DeepResearchEngine.Finding(angle,answer)
                 savedSummary=null
                 if(answer.sources.isEmpty()||answer.evidenceLevel in setOf("no_external_evidence","links_only","not_checked",""))failures+=angle+": not enough evidence yet"
@@ -187,6 +188,7 @@ internal object AutonomousWorkspace {
         val evidence=findings.joinToString("\n\n"){it.angle+"\n"+it.answer.reply.take(6500)+"\n"+it.answer.sources.joinToString("\n"){s->s.second}}.take(24000)
         val summary=savedSummary?:try{withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,150_000L)){AutonomousRuntimeCatalog.query(api,"Sintesis bukti berikut; jangan cipta sumber. "+evidence,synthesis=true)}
             .also{savedSummary=it;persist()}}catch(e:TimeoutCancellationException){if(strictOwned)throw e;failures+="Sintesis timeout";null}catch(e:CancellationException){throw e}catch(e:Exception){if(strictOwned)throw e;failures+=appText("Synthesis failed","Sintesis gagal");null}
+        failures+=DeepResearchEngine.partialIssues(findings,summary)
         val sourcedUrls=findings.flatMap{it.answer.sources}.map{it.second.trimEnd('/')}.toSet()
         if(requestedUrls.any{it.trimEnd('/') !in sourcedUrls})failures+=appText("The requested URL was not found among the sources.","URL yang diminta belum disahkan dalam metadata sumber.")
         val report=DeepResearchEngine.report(topic,findings,summary,failures,emit)

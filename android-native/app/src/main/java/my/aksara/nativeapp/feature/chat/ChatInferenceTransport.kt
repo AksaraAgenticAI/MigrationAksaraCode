@@ -278,7 +278,7 @@ internal class ChatInferenceTransport(
                 isCurrentRequest()&&adaptiveSharingAllowed()&&withContext(Dispatchers.IO){AutonomousWorkspace.automaticRoute(api.autonomousRouteBinding())}
             }){route,prompt->
                 var answer:ChatEvent.Done?=null
-                api.textSuffix(route,prompt).collect{if(it is ChatEvent.Done)answer=it}
+                api.textSuffix(route,prompt,payload.optString("thoughtMode")).collect{if(it is ChatEvent.Done)answer=it}
                 checkNotNull(answer)
             }
             consumeEvent(resumed.copy(nativeAudit=resumed.nativeAudit+mapOf("Initial cutoff" to partial.partialReason.ifBlank{"unknown"}, "Final cutoff" to if(resumed.partial)resumed.partialReason.ifBlank{"unknown"} else "none")))

@@ -48,7 +48,16 @@ let clockFormatter;
 function clockLine(now=new Date()){
  return (clockFormatter??=new Intl.DateTimeFormat("ms-MY",{timeZone:"Asia/Kuala_Lumpur",weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})).format(now);
 }
-function systemFor(r,actions=""){return Analysis.prompt(systemParts(r,actions)).text;}
+function assembleSystem(r,actions=""){
+ const stable=stableParts(r),request=requestParts(r);
+ const built=Analysis.prompt([...stable,actions,...request]);
+ const bytes=value=>Buffer.byteLength(String(value||"").trim(),"utf8");
+ // Counts are actual named inputs, before exact block deduplication and
+ // per-turn augmentation. The selected adapter's final byte count is separate.
+ return {...built,stats:{...built.stats,coreBytes:bytes(stable[0]),personaBytes:bytes(stable[1]),
+  actionBytes:bytes(actions),knowledgeBytes:bytes(request[0]),baseSystemBytes:Buffer.byteLength(built.text,"utf8")}};
+}
+function systemFor(r,actions=""){return assembleSystem(r,actions).text;}
 // Exact text byte accounting at the route boundary, not a tokenizer or billable-token estimate.
 function contextMetrics(system,question,history){
  const bytes=s=>Buffer.byteLength(String(s||""),"utf8");
@@ -75,4 +84,4 @@ function contextFor(r,research){
  const content=[r.url?Security.wrapUntrusted("PUBLIC_TARGET_URL",r.url,1800):"",r.episode?Security.wrapUntrusted("NATIVE_EPISODIC",r.episode,4500):"",table?Security.wrapUntrusted("NATIVE_TABLE_PROFILE",JSON.stringify(table),6000):"",decisions.length?Security.wrapUntrusted("NATIVE_DECISIONS",JSON.stringify(decisions),1800):"",docProfile.characters?Security.wrapUntrusted("DOCUMENT_OFFSETS",JSON.stringify(docProfile),1500):"",Security.wrapUntrusted("NATIVE_MEMORY",r.notes),Security.wrapUntrusted("NATIVE_SUMMARY",r.summary,4000),Security.wrapUntrusted("NATIVE_IDEAS",r.ideas.join("\n"),1500),Security.wrapUntrusted("DOCUMENT",r.doc,40000),refs.length?Security.wrapUntrusted("PUBLIC_REFERENCES",JSON.stringify(refs),24000):"",Security.wrapUntrusted("WEB_READ_REPORT",research?.webReadReport?JSON.stringify(research.webReadReport):"",16000),Security.wrapUntrusted("GOOGLE_GROUNDED_SYNTHESIS",research?.groundedSummary,4000)].filter(Boolean).join("\n");
  return {question:composeTurn(r.q,content),context:content,refs,docProfile,table,decisionCount:decisions.length};
 }
-module.exports={IDENTITY_REVISION,composeTurn,contextFor,systemFor,contextMetrics,systemParts};
+module.exports={IDENTITY_REVISION,composeTurn,contextFor,assembleSystem,systemFor,contextMetrics,systemParts};

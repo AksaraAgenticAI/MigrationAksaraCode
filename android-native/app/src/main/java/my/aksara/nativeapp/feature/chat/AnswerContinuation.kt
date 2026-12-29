@@ -42,8 +42,11 @@ internal object AnswerContinuation {
             // A repeated join would duplicate the tail, even with new prose after it.
             if(added.trimStart().startsWith(anchor))return result
             if(added.isBlank()||text.endsWith(added)||text.length+suffix.length>SESSION_MESSAGE_MAX_CHARS)return result
+            val transportKeys=setOf("Gateway endpoint","Gateway request ID","Gateway request correlated","Gateway runtime",
+                "Worker deployment revision","Gateway inference deadline ms","Gateway envelope ms","Gateway HTTP elapsed ms","Android HTTP deadline ms")
+            val continuationAudit=next.nativeAudit.filterKeys{it in transportKeys}.mapKeys{(key,_)->"Continuation ${index+1} $key"}
             result=result.copy(reply=text+suffix,partial=next.partial,partialReason=next.partialReason,
-                usage=null,quota=next.quota,nativeAudit=result.nativeAudit+("Text continuations" to (index+1).toString()))
+                usage=null,quota=next.quota,nativeAudit=result.nativeAudit+continuationAudit+("Text continuations" to (index+1).toString()))
         }
         return result
     }
