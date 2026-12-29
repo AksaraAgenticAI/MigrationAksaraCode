@@ -2754,6 +2754,13 @@ test("a page the owner names is read with its query and across public sites, nev
  assert.equal((await W.fetchPublic("https://short.example.org/a",{request,lookup})).reason,"redirect_blocked");
  assert.equal((await W.read("https://example.org/a?token=secret",{fetchImpl})).status,"unsafe-or-unsupported-url");
 });
+test("explicit public evidence never silently downgrades into ordinary inference for an inadmissible query",()=>{
+ const isolated=G.validate(req({question:"Kotlin coroutines primary evidence",publicEvidence:true,webSearchEnabled:true}));
+ assert.equal(isolated.search,true);
+ for(const question of ["a".repeat(181),"kata laluan: private"]){
+  assert.throws(()=>G.validate(req({question,publicEvidence:true,webSearchEnabled:true})),/isolated non-private query/);
+ }
+});
 test("one public page is granted only for an address the question itself carries",()=>{
  const url="https://github.com/AksaraAgenticAI/MigrationAksaraCode",base={question:"Baca "+url,publicEvidence:true,webSearchEnabled:true};
  const r=G.validate(req({...base,publicPage:url}));
