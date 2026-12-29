@@ -124,7 +124,7 @@ test('video wallpaper: asynchronous preparation, replacement shows at once, idle
   assert.match(l, /key\(file\.path, revision, videoSize\) \{\n\s*val host = remember \{ Any\(\) \}/);
 });
 
-test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps and at 60 for swift movements, artwork decoded once and shared', () => {
+test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps and at 60 only while a lid moves, artwork decoded once and shared', () => {
   const l = read(main + 'feature/chat/LiveWallpaper.kt');
   // A live wallpaper is offered as a still picture of its own, decoded at the size of its card.
   assert.match(read(main + 'feature/chat/AksaraCustomize.kt'), /LIVING->liveWallpaperOptions[\s\S]*WallpaperCard\(id,title[\s\S]*WallpaperPicture\(id,controller\)/);
@@ -135,14 +135,11 @@ test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps
   assert.match(l, /android\.util\.LruCache<Int, Bitmap>\(40 shl 20\)/);
 });
 
-test('all four packaged wallpapers have still and living versions', () => {
+test('two wallpapers replace every earlier one, and each has a live version', () => {
   const read2 = f => read(main + f);
   const scenes = read2('feature/chat/LiveScenes.kt'), a = read2('core/design/AksaraAppearance.kt'), c = read2('feature/chat/AksaraCustomize.kt');
   const res = 'android-native/app/src/main/res/drawable-nodpi/';
-  for (const [id, title, maps] of [
-    ['the_letter_beneath_the_water', 'The Letter Beneath the Water', ['live_letter_sea', 'live_letter_fish', 'live_letter_petal']],
-    ["where_fireflies_gather", "Where Fireflies Gather", []],
-    ['a_parliament_of_kittens', 'A Parliament of Kittens', ['live_kittens_asleep', 'live_kittens_depth']],
+  for (const [id, title, maps] of [['a_parliament_of_kittens', 'A Parliament of Kittens', ['live_kittens_asleep', 'live_kittens_depth']],
     ['rose_in_the_mist', 'Rose in the Mist', ['live_mist_leaves', 'live_mist_depth']]]) {
     assert.ok(c.includes(`"${id}" to "${title}"`) && c.includes(`"live:${id}" to "${title}"`), id);
     assert.ok(scenes.includes(`"live:${id}" -> listOf(COMMON + `), id);

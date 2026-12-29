@@ -64,14 +64,10 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
-    "the_letter_beneath_the_water" to "The Letter Beneath the Water",
-    "where_fireflies_gather" to "Where Fireflies Gather",
     "a_parliament_of_kittens" to "A Parliament of Kittens",
     "rose_in_the_mist" to "Rose in the Mist"
 )
 private val liveWallpaperOptions=listOf(
-    "live:the_letter_beneath_the_water" to "The Letter Beneath the Water",
-    "live:where_fireflies_gather" to "Where Fireflies Gather",
     "live:a_parliament_of_kittens" to "A Parliament of Kittens",
     "live:rose_in_the_mist" to "Rose in the Mist"
 )
@@ -159,7 +155,7 @@ private val liveWallpaperOptions=listOf(
                 }
             }
             when(wallpaperKind){
-                LIVING->if(android.os.Build.VERSION.SDK_INT>=33 && appearance.wallpaper in liveWallpaperIds && PhoneWallpaper.canOffer(appearance.wallpaper)){
+                LIVING->if(appearance.wallpaper in liveWallpaperIds){
                     val none=uiLabel("This phone cannot show living wallpapers.","Telefon ini tidak menyokong wallpaper hidup.")
                     AksaraButton(uiLabel("Use on Your Phone","Guna di Telefon"),{notice=if(PhoneWallpaper.offer(context,appearance.wallpaper))"" else none},Modifier.fillMaxWidth(),icon="phone",height=50.dp,size=14f)
                 }

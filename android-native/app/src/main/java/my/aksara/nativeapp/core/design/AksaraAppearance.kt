@@ -100,21 +100,20 @@ internal fun migratedAppearanceHex(raw:String?):String {
     val hex=raw?.trim()?.removePrefix("#")?.uppercase(java.util.Locale.ROOT)
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
-/** Each packaged picture has a Living version. */
-internal const val letterWallpaperId="the_letter_beneath_the_water"
-internal val builtInWallpaperIds=setOf(letterWallpaperId,"where_fireflies_gather","a_parliament_of_kittens","rose_in_the_mist")
+/** Owner decision 2026-12-25: these two replace every earlier wallpaper, and each has a live version. */
+internal val builtInWallpaperIds=setOf("a_parliament_of_kittens","rose_in_the_mist")
 /** Live wallpapers rendered in real time over their packaged artwork. */
-internal val liveWallpaperIds=listOf("live:$letterWallpaperId","live:where_fireflies_gather","live:a_parliament_of_kittens","live:rose_in_the_mist")
+internal val liveWallpaperIds=listOf("live:a_parliament_of_kittens","live:rose_in_the_mist")
 /** What is shown when nothing else can be. */
 internal const val fallbackWallpaperId="a_parliament_of_kittens"
 /** The first wallpaper of a new installation and of Reset: live where the phone can draw it. A saved choice is kept. */
-internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:$letterWallpaperId" else letterWallpaperId
+internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:$fallbackWallpaperId" else fallbackWallpaperId
 /** Wallpapers that are gone, static or live. */
 private val retiredWallpapers=setOf(
     "ocean","the_art_of_returning","the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
     "the_apothecarys_rose","the_creation_of_cat","midnight_rain","deep_into_space","after_the_sunset","the_last_train_home"
 )
-/** A saved wallpaper id after retirement: a removed wallpaper keeps the historical kitten fallback, still or live as it was. Anything else is kept. */
+/** A saved wallpaper id after retirement: a removed wallpaper becomes the default one, still or live as it was. Anything else is kept. */
 internal fun migratedWallpaperId(id:String?):String? = when {
     id==null||liveWallpaperBase(id) !in retiredWallpapers->id
     id.startsWith("live:")->"live:$fallbackWallpaperId"

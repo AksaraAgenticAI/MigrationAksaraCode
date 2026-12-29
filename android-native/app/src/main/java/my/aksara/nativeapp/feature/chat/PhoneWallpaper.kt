@@ -137,16 +137,9 @@ abstract class PhoneWallpaper(private val id: String, private val figure: Boolea
 
     companion object {
         const val SARA = "sara_in_the_mist"
-        private fun serviceFor(id: String) = when (id) {
-            "live:rose_in_the_mist" -> RosePhoneWallpaper::class.java
-            "live:a_parliament_of_kittens" -> KittensPhoneWallpaper::class.java
-            SARA -> SaraPhoneWallpaper::class.java
-            else -> null
-        }
-        fun canOffer(id: String) = serviceFor(id) != null
         /** Opens Android's own preview, where the person puts it on the home screen, the lock screen or both. False when the phone has none. */
         fun offer(context: Context, id: String): Boolean {
-            val service = serviceFor(id) ?: return false
+            val service = when (id) { "live:rose_in_the_mist" -> RosePhoneWallpaper::class.java; SARA -> SaraPhoneWallpaper::class.java; else -> KittensPhoneWallpaper::class.java }
             val exact = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, service))
             return listOf(exact, Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)).any { runCatching { context.startActivity(it) }.isSuccess }
         }
