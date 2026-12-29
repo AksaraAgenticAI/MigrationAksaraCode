@@ -96,10 +96,13 @@ test("physical lens: real scene sampling, rim-only dispersion, white tilt specul
  assert.doesNotMatch(shader,/if \(arc <= 0\.0\) return scene;/);
  assert.match(shader,/float endLight = smoothstep\(0\.58,0\.98,along\)/);
  assert.match(shader,/float localReflection = max\(arc, endLight\*0\.36\)/);
- assert.match(shader,/half reflected = half\(bevel \* strength \* reflectionScale/);
- assert.match(shader,/float spec = pow\(max\(dot\(n,halfDir\),0\.0\), 12\.0\)/);
+ assert.match(shader,/half reflected = half\(reflectionProfile \* strength \* reflectionScale/);
+ assert.match(shader,/float spec = pow\(max\(dot\(n,halfDir\),0\.0\), 8\.0\)/);
  assert.match(shader,/float coverage = smoothstep\(0\.0,min\(band\*0\.3,travelBudget\*0\.1875\),dist\)/);
  assert.match(shader,/scene \*= half\(coverage\)/);
+ assert.match(shader,/float reflectionProfile = smoothstep\(0\.0,0\.30,t\) \* \(1\.0-smoothstep\(0\.30,1\.0,t\)\)/);
+ assert.match(shader,/if \(nested > 0\.5\) coverage = 1\.0/);
+ assert.match(read(main+"core/design/AksaraDesign.kt"),/LocalFocusedGlassBackdrop\.current\?\.takeIf \{ it.original === rawBackdrop \}\?\.visible \?: rawBackdrop/);
  assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });

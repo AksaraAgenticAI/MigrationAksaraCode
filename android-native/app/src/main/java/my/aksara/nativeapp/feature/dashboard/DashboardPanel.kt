@@ -151,8 +151,8 @@ private val panelRadius=28.dp
             }
         }
         val dialogScene=if(flat)flatPanel else scene
-        AksaraModalFocusLayer(dialogScene,dialogFocus,Modifier.fillMaxSize())
-        if(dialogOpen)CompositionLocalProvider(LocalBackdrop provides dialogScene,LocalFluidPages provides null,LocalFluidPage provides null) { dialog() }
+        val focused=AksaraModalFocusLayer(dialogScene,dialogFocus,Modifier.fillMaxSize())
+        if(dialogOpen)CompositionLocalProvider(LocalBackdrop provides dialogScene,LocalFocusedGlassBackdrop provides focused,LocalFluidPages provides null,LocalFluidPage provides null) { dialog() }
     }
 }
 

@@ -33,6 +33,7 @@ object LiquidGlassMaterial {
         val touchX: Float = 0f, val touchY: Float = 0f, val press: Float = 0f,
         val strength: Float = 1f, val dispersion: Boolean = true,
         val reflectionScale: Float = 1f,
+        val nested: Boolean = false,
     ) {
         val valid: Boolean get() = lightX.isFinite() && lightY.isFinite() && touchX.isFinite() && touchY.isFinite() &&
             press.isFinite() && strength.isFinite() && reflectionScale.isFinite()
@@ -66,6 +67,7 @@ object LiquidGlassMaterial {
             shader.setFloatUniform("strength", motion.strength.coerceIn(0f, 1f))
             shader.setFloatUniform("dispersion", if (motion.dispersion) 1f else 0f)
             shader.setFloatUniform("reflectionScale", motion.reflectionScale.coerceIn(0.75f, 1.5f))
+            shader.setFloatUniform("nested", if (motion.nested) 1f else 0f)
             previousGeometry = geometry
             previousMotion = motion
             return true
@@ -114,6 +116,7 @@ object LiquidGlassMaterial {
         uniform float strength;
         uniform float dispersion;
         uniform float reflectionScale;
+        uniform float nested;
 
         float2 bounded(float2 pos) {
             return clamp(pos, float2(0.5), sourceExtent - float2(0.5));
@@ -169,15 +172,23 @@ object LiquidGlassMaterial {
             float2 position = abs(local)/max(center,float2(1.0));
             float along = abs(normal.y)*position.x + abs(normal.x)*position.y;
             float endLight = smoothstep(0.58,0.98,along);
-            float3 n = float3(normal * sinI, cosI);
+            // Refraction has two opposite slopes to restore the original
+            // sample at both boundaries. Reflecting both slopes as if they
+            // were two separate interfaces produces twin bands. Integrate
+            // the reflected light into ONE convex shoulder with a single
+            // depth lobe, using its representative outward-facing normal.
+            float reflectedSin = 0.48;
+            float reflectedCos = sqrt(1.0-reflectedSin*reflectedSin);
+            float3 n = float3(normal * reflectedSin, reflectedCos);
             float3 lightDir = normalize(float3(light, 0.8));
             float3 halfDir = normalize(lightDir + float3(0.0,0.0,1.0));
-            float fresnel = 0.034 + 0.966 * pow(1.0 - cosI, 5.0);
-            float spec = pow(max(dot(n,halfDir),0.0), 12.0);
+            float fresnel = 0.034 + 0.966 * pow(1.0 - reflectedCos, 5.0);
+            float spec = pow(max(dot(n,halfDir),0.0), 8.0);
             float localReflection = max(arc, endLight*0.36);
             float shoulder = (0.008 + 0.004*max(dot(normal,light),0.0))*(1.0-endLight);
-            half reflected = half(bevel * strength * reflectionScale *
-                (localReflection * (fresnel*0.42 + spec*0.26) + shoulder));
+            float reflectionProfile = smoothstep(0.0,0.30,t) * (1.0-smoothstep(0.30,1.0,t));
+            half reflected = half(reflectionProfile * strength * reflectionScale *
+                (localReflection * (fresnel*0.42 + spec*0.20) + shoulder));
             // Premultiplied reflected colour; geometric coverage is applied below.
             scene.rgb = clamp(scene.rgb + (half3(scene.a)-scene.rgb)*reflected, half3(0.0),half3(scene.a));
             // Geometric coverage, not a material-opacity/tint layer. On the
@@ -185,6 +196,10 @@ object LiquidGlassMaterial {
             // backdrop already on screen rather than cutting a sharp copy of it.
             // Coverage is confined to the outer 1.5dp; the body remains clear.
             float coverage = smoothstep(0.0,min(band*0.3,travelBudget*0.1875),dist);
+            // A nested independently sampled lens replaces, rather than
+            // alpha-stacking, the parent optics inside its real clip. The
+            // platform's rounded clip owns antialiasing of this boundary.
+            if (nested > 0.5) coverage = 1.0;
             scene *= half(coverage);
             return scene;
         }

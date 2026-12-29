@@ -55,6 +55,8 @@ import my.aksara.look.aksaraGlass
 import my.aksara.nativeapp.core.design.FluidityLens
 import my.aksara.nativeapp.core.design.HistoricalGlass32
 import my.aksara.nativeapp.core.design.AksaraGlassSurface
+import my.aksara.nativeapp.core.design.AksaraModalFocusLayer
+import my.aksara.nativeapp.core.design.LocalFocusedGlassBackdrop
 import my.aksara.nativeapp.core.design.AksaraSelectionLens
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.LiquidGlassRole
@@ -80,7 +82,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH }
+    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH, FOCUSED_BASE, FOCUSED_SURFACE, STANDALONE_OWNER, NESTED_OWNER }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -136,6 +138,19 @@ class LiquidGlassOpticalGateTest {
                         renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
                     }
                 }.liquidGlassSource(haze))
+                Path.FOCUSED_BASE, Path.FOCUSED_SURFACE -> {
+                    val focused = requireNotNull(AksaraModalFocusLayer(haze,{1f},Modifier.matchParentSize(),takesTouch=false))
+                    if(path==Path.FOCUSED_SURFACE) CompositionLocalProvider(LocalBackdrop provides haze,LocalFocusedGlassBackdrop provides focused) {
+                        AksaraGlassSurface(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp),radius=22.dp,
+                            role=LiquidGlassRole.Modal,physics=false) {}
+                    }
+                }
+                Path.STANDALONE_OWNER, Path.NESTED_OWNER -> CompositionLocalProvider(LocalBackdrop provides haze) {
+                    if(path==Path.NESTED_OWNER) AksaraGlassSurface(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp),
+                        radius=22.dp,role=LiquidGlassRole.Modal,physics=false) {
+                        AksaraSelectionLens(Modifier.offset(6.dp,4.dp).size(60.dp,48.dp),24.dp,Color.Transparent)
+                    } else AksaraSelectionLens(Modifier.offset(14.dp,12.dp).size(60.dp,48.dp),24.dp,Color.Transparent)
+                }
                 Path.SEARCH -> CompositionLocalProvider(LocalBackdrop provides haze) {
                     AksaraGlassSurface(Modifier.offset(8.dp,37.dp).size(164.dp,46.dp),
                         radius=999.dp,role=LiquidGlassRole.Row,physics=false) {}
@@ -487,6 +502,61 @@ class LiquidGlassOpticalGateTest {
                 AksaraWallpaper.attach(compose.activity)
             }
         }
+    }
+
+    @Test fun standaloneSearchCapHasOneReflectedShoulderNotTwinBands() {
+        if(Build.VERSION.SDK_INT<33) return
+        val theme=AksaraThemeState.theme
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("default");variant=2 }
+            compose.setContent { Fixture() }
+            val raw=capture(Path.RAW)
+            val search=capture(Path.SEARCH)
+            keep(search,"hotfix-single-search-shoulder")
+            val density=compose.activity.resources.displayMetrics.density
+            // Same un-nested Search capsule and bottom-left arc in physical report.
+            // The previous hotfix produced two strong radial maxima (41/47)
+            // with an intervening valley of 17 on this exact API35 fixture.
+            val samples=(22 downTo 11).map { r ->
+                val x=((31-r*.5f)*density).roundToInt()
+                val y=((60+r*.8660254f)*density).roundToInt()
+                distance(raw.getPixel(x,y),search.getPixel(x,y))
+            }
+            File(evidenceDir(),"hotfix-single-shoulder.json").writeText(JSONObject().put("samples",JSONArray(samples)).toString(2))
+            assertTrue("The glass must still have a visible highlight: $samples",samples.max()>=25)
+            for(i in samples.indices) for(j in i+1 until samples.size) for(k in j+1 until samples.size) {
+                val peak=minOf(samples[i],samples[k])
+                assertTrue("Two separated reflection bands: $samples",peak<20 || peak-samples[j]<12)
+            }
+        } finally { compose.runOnUiThread { AksaraThemeState.set(theme) } }
+    }
+
+    @Test fun modalSamplesTheActualVisibleFocusAndNestedSelectionReplacesParentOptics() {
+        if(Build.VERSION.SDK_INT<33) return
+        val theme=AksaraThemeState.theme
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("default") }
+            compose.setContent { Fixture() }
+            val raw=capture(Path.RAW)
+            val focus=capture(Path.FOCUSED_BASE)
+            val glass=capture(Path.FOCUSED_SURFACE)
+            keep(focus,"hotfix-visible-focus");keep(glass,"hotfix-glass-on-focus")
+            val density=compose.activity.resources.displayMetrics.density
+            fun px(dp:Int)=(dp*density).roundToInt()
+            val y=px(60)
+            // Interior of the lens must NOT reveal the original sharp checkerboard.
+            val region=px(112)..px(140)
+            assertTrue("Fixture focus must actually affect wallpaper",region.any{distance(raw.getPixel(it,y),focus.getPixel(it,y))>60})
+            for(x in region) assertTrue("Lens sampled a different/clear scene at $x",distance(focus.getPixel(x,y),glass.getPixel(x,y))<=12)
+            val nested=capture(Path.NESTED_OWNER)
+            val own=capture(Path.STANDALONE_OWNER)
+            keep(nested,"hotfix-nested-owner");keep(own,"hotfix-standalone-owner")
+            // Inside the child (including its upper bevel), a nested lens
+            // must render the same original input, not the parent's reflection.
+            for(x in px(40)..px(48)) for(yy in px(15)..px(23))
+                assertTrue("Nested lens compounded the parent's optics at $x,$yy",
+                    distance(nested.getPixel(x,yy),own.getPixel(x,yy))<=12)
+        } finally { compose.runOnUiThread { AksaraThemeState.set(theme) } }
     }
 
     /** Actual Android Haze/RenderEffect with a coordinate ramp. The shipped
