@@ -14,6 +14,10 @@ npm run test:cloudflare
 
 The Cloudflare smoke test bundles through Wrangler and executes in workerd. It verifies the streaming calculator, request ID and concurrent writes to its SQLite Durable Object. It requires no Cloudflare credentials or inference credit.
 
+## Workers Builds
+
+For a Git-connected preview, set the Worker’s build branch to `feat/cloudflare-gateway-preview` and the root directory to `gateway`. Leave the separate build command empty. Set the deploy command to the Wrangler command below with the account’s Workers subdomain. Once connected, a push to the selected branch triggers the first build. A deployment is ready for smoke testing when the gateway responds at the function path and the designated operator IP is configured.
+
 ## Account preview
 
 Use an authorized Cloudflare session. Confirm `aksara-gateway` is available in the intended account. Replace the example Workers subdomain with the account's actual subdomain. The Worker accepts requests at this origin from the one operator IP configured as a secret.
