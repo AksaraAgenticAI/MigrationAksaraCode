@@ -172,6 +172,12 @@ any other setup.
 - `X-ILMU-No-Capture: true` is sent with every request.
 - When ILMU gives no answer, the function log in Netlify says why: a line `[ilmu] no answer` with the status and reason, without the
   question or the key. `spending_ledger_unavailable` means Aksara itself held the question back, because it could not record the cost.
+- For a streaming cutoff, match `requestId` in Android's AksaraChatTiming diagnostics with `[aksara-stream]` in Netlify Functions logs.
+  The gateway records ingress, upstream headers, first visible upstream text, first NDJSON delta, terminal reason and cancellation
+  where observed. If the Netlify process stops before it writes a terminal record, compare the last event with Android's outcome.
+  The trace records timing and route metadata only. It omits prompts, outputs, addresses and credentials.
+- A reservation covers the server's inference deadline plus settlement time. The ledger reads the prior month's active reservations
+  and weekly contribution across the MYT boundary, including settlements arriving after the next month starts.
 - The app and the gateway's status answer show no amounts, only what is left in percent and the seconds until a limit starts again. Today is the tighter of the shared
   limit and the one for the caller's network. The plan's share is what ILMU last reported (`x-ilmu-token-balance`) of 5 million tokens, not a live balance: it is absent until ILMU has reported it and again after 31 days without a report, and 0 once ILMU
   says that it is used up. Requests that are still running count with the amount they hold. The shares come from Aksara's own ledger, which estimates searches and unreported costs; the bill is in the ILMU console. While a limit or an empty balance lasts, the page says that ILMU rests and

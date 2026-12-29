@@ -78,7 +78,7 @@ test("optical lens follows rounded geometry and Markdown segmentation runs off m
  assert.match(read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),/length\(outside\)/);
  assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source\)\}/);
 });
-test("physical lens: real scene sampling, rim-only dispersion, white tilt specular and no darkening",()=>{
+test("physical lens: real scene sampling, rim-only dispersion and scene-toned shoulder",()=>{
  // Owner-approved 2026-12-21 (UX Evolution): specular, touch and dispersion replace the
  // earlier pass-through lens. The scene is still sampled, never replaced by a decorative gradient.
  const lens=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
@@ -87,10 +87,11 @@ test("physical lens: real scene sampling, rim-only dispersion, white tilt specul
  assert.match(shader,/return scene;/);
  // Spectral separation only inside the rim bevel, and only for red/blue sample offsets of a few percent.
  assert.match(shader,/if \(dispersion > 0\.5 && bevel > 0\.03\) \{[\s\S]*?scene\.r = backdrop\.eval\(bounded\(p \+ d\*1\.025\)\)\.r[\s\S]*?scene\.b = backdrop\.eval\(bounded\(p \+ d\*0\.975\)\)\.b[\s\S]*?\}/);
- // Specular is neutral white light (no tinted glow) and premultiplied-safe.
- assert.match(shader,/scene\.rgb = clamp\(scene\.rgb \+ \(half3\(scene\.a\)-scene\.rgb\)\*reflected, half3\(0\.0\),half3\(scene\.a\)\)/);
+ // The shoulder uses scene colour and stays premultiplied-safe; no opaque white fill.
+ assert.match(shader,/scene\.rgb = clamp\(scene\.rgb \* \(1\.0 \+ reflected\), half3\(0\.0\),half3\(scene\.a\)\)/);
+ assert.doesNotMatch(shader,/half3\(scene\.a\)-scene\.rgb/);
  assert.match(shader,/lightDir = normalize\(float3\(light, 0\.8\)\)/); assert.match(shader,/dot\(n,halfDir\)/);
- // Liquid Glass 2.0 never darkens the scene, and its light exists only inside the bevel: no outline.
+ // The bevel may have a signed shadow/light shoulder, confined to one profile without an outline.
  assert.doesNotMatch(shader,/luminance|half\(1\.0\)\s*-/);
  assert.match(shader,/float arc = smoothstep\(0\.0, 0\.72, 2\.0 \* abs\(normal\.x \* normal\.y\)\)/);
  assert.doesNotMatch(shader,/if \(arc <= 0\.0\) return scene;/);
@@ -288,4 +289,47 @@ test("offscreen full-height glass retains right-side sampling support and one op
   const gate=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/LiquidGlassOpticalGateTest.kt");
   assert.match(gate,/fullHeightOffscreenShellKeepsFocusContinuousAcrossItsVisibleEdgeAndCards/);
   assert.match(gate,/No optical body along the straight side/);
+});
+
+
+// A sharper focused source exposed the finite-pixel discontinuity in a nested
+// card: unlike a standalone lens, it replaces the parent's pixels at full
+// coverage. Keep that ownership, but independently join its optical vector
+// and reflection to the source. This is a mathematical/source guard, not a
+// substitute for the unchanged Android high-contrast pixel gate.
+test("nested clear glass joins the source without flattening its interior or folding the lens",()=>{
+  const k=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
+  assert.match(k,/float boundaryJoin = mix\(1\.0,coverage,nested\)/);
+  assert.match(k,/d \*= boundaryJoin;[\s\S]*?half4 scene = backdrop\.eval\(bounded\(p \+ d\)\)/);
+  assert.match(k,/float fresnelContribution = fresnel\*0\.62;/);
+  assert.match(k,/float specularContribution = spec\*0\.20;/);
+  assert.match(k,/\(0\.35 \+ fresnelContribution \+ specularContribution\) \* boundaryJoin/);
+  assert.match(k,/if \(nested > 0\.5\) coverage = 1\.0/);
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/val clearWallpaperFocusBlur = 1\.5\.dp/);
+  const original=(dist,band,density)=>{
+    const si=.92*Math.sin(Math.PI*dist/band),ci=Math.sqrt(1-si*si),st=si/1.45,ct=Math.sqrt(1-st*st);
+    return Math.min((si*ct-ci*st)*band*.58,8*density*.97);
+  };
+  const join=(dist,band,density)=>{
+    const t=Math.max(0,Math.min(1,dist/Math.min(band*.3,1.5*density)));
+    return t*t*(3-2*t);
+  };
+  for(const density of [1,1.5,2,3,4]) {
+    for(const width of [2,3,5,10,18]) {
+      const band=width*density;
+      const bend=dist=>original(dist,band,density)*join(dist,band,density);
+      assert.equal(bend(0),0);
+      assert.ok(Math.abs(bend(band))<1e-8);
+      // No folded or reversed source coordinate at the sharper boundary.
+      const step=band/10000;
+      for(let i=1;i<=10000;i++) assert.ok(Math.abs(bend(i*step)-bend((i-1)*step))/step<1);
+      // The edge transition cannot reduce the lens body / peak refraction.
+      assert.equal(bend(band/2),original(band/2,band,density));
+    }
+    const band=18*density;
+    assert.ok(original(.5,band,density)*join(.5,band,density)<.07);
+  }
+  const gate=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/LiquidGlassOpticalGateTest.kt");
+  assert.match(gate,/assertTrue\("Nested card cuts its enclosing shell: \$child",child\.max\(\)<=24\)/);
 });

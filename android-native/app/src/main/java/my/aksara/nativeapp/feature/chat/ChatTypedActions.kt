@@ -53,7 +53,7 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
     private fun refused(text: String) = ChatEvent.Done(text, "aksara_local", emptyList(), model = "native-action-v1", researchStatus = "native_unavailable")
 
     private fun finished(result: ChatAutonomousTurnRunner.Outcome) = ChatEvent.Done(result.text, "aksara_local", emptyList(),
-        model = ChatAutonomousTurn.MODEL, researchStatus = if (result.success) "native_observation" else "native_unavailable", toolsUsed = result.reportedTools(),nativeAudit=result.audit,partial=result.partial)
+        model = ChatAutonomousTurn.MODEL, researchStatus = if (result.partial) "native_partial" else if (result.success) "native_observation" else "native_unavailable", toolsUsed = result.reportedTools(),nativeAudit=result.audit,partial=result.partial,partialReason=if(result.partial)"unknown" else "")
 
     private suspend fun runTask(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {
         if (!turn.nativeEligible) return refused("An autonomous task needs a message without an attachment or Skill. No task was run.", "Tugasan autonomi memerlukan giliran tanpa lampiran atau Skill. Tiada tugasan dijalankan.")

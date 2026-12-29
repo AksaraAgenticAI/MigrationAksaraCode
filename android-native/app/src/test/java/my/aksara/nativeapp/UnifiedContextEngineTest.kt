@@ -17,11 +17,52 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.feature.chat.awaitOptionalLocalWork
 
 /** Retrieved history without the always-present chronological anchors, which are asserted in their own test. */
 private fun core(r:UnifiedContextEngine.RetrievedContext)=r.history.filterNot{it.text.startsWith("[Anchor kronologi")}.map{it.id}
 
 class UnifiedContextEngineTest {
+    @Test fun timedOutNativeWorkCannotKeepTheForegroundWaitingForANonCooperativeCall()=runBlocking{
+        val owner=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+kotlinx.coroutines.Dispatchers.IO)
+        val entered=java.util.concurrent.CountDownLatch(1)
+        val release=java.util.concurrent.CountDownLatch(1)
+        val finished=java.util.concurrent.CountDownLatch(1)
+        try{
+            val deferred=async{
+                awaitOptionalLocalWork(owner,1000L){
+                    entered.countDown()
+                    try{release.await(); "late"}finally{finished.countDown()}
+                }
+            }
+            assertTrue(withContext(kotlinx.coroutines.Dispatchers.IO){entered.await(5,java.util.concurrent.TimeUnit.SECONDS)})
+            val returned=withTimeout(5000L){deferred.await()}
+            assertEquals(null,returned)
+            assertEquals(1L,finished.count)
+        }finally{release.countDown();owner.cancel()}
+        assertTrue(withContext(kotlinx.coroutines.Dispatchers.IO){finished.await(5,java.util.concurrent.TimeUnit.SECONDS)})
+    }
+    @Test fun noEligibleMemoryNeverInvokesTheEmbeddingRuntime()=runBlocking{
+        val embedding=FakeEmbedding()
+        val index=FakeIndex()
+        val engine=UnifiedContextEngine(index,embedding,"e5-test-v1")
+        val unfinished=listOf(Message("u","user","new question",at=1),
+            Message("a","assistant","",at=2,incomplete=true))
+        val privateRows=listOf(Message("p","user","kata laluan aku ialah kucing",at=3),
+            Message("r","assistant","private",at=4))
+        for(corpus in listOf(emptyList(),unfinished,privateRows)){
+            val result=engine.retrieve(emptyList(),"Explain light","",true,semanticMessages=corpus)
+            assertFalse(result.rankingPerformed)
+            assertTrue(result.semanticMatches.isEmpty())
+            assertTrue(result.graphMatches.isEmpty())
+        }
+        assertEquals(0,embedding.calls)
+        assertTrue(index.sourceHashes.isEmpty())
+    }
     @Test fun e5IdleArchiveResumesAfterResourcePauseWithoutRebuildingCompletedRows()=runBlocking{
         val index=FakeIndex()
         val embedding=FakeEmbedding()

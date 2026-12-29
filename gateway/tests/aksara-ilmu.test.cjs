@@ -68,7 +68,7 @@ test("a request asks ILMU first with the documented private request, and the key
   // 600 new and 400 cached input tokens and 100 output tokens of the reasoning model.
   const {day,ips,week,weekly,...ledger}=only(store);assert.match(day,/^\d{4}-\d\d-\d\d$/);assert.match(week,/^\d{4}-\d\d-\d\d$/);assert.equal(weekly,ledger.today);assert.deepEqual(Object.values(ips),[ledger.today]);
   assert.ok(!JSON.stringify(only(store)).includes("10.9."),"the ledger holds no address");
-  delete ledger.closed;assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{}});
+  delete ledger.closed;assert.deepEqual(ledger,{spent:600*.55+400*.1+100*1.85,today:600*.55+400*.1+100*1.85,held:{},liveWeekCarry:true});
  });
 });
 
@@ -93,6 +93,20 @@ test("every thinking depth reaches the reasoning model as its own effort",async(
  });
 });
 
+test("incremental classifier guard holds split bold labels and releases ordinary answers",()=>{
+ for(const label of ["user safety:","response safety:"]){
+  const wire="  **"+label.toUpperCase()+"** safe";
+  for(let cut=0;cut<=wire.length;cut++){
+   const guard=Router.classifierPrefixGuard();
+   assert.notEqual(guard(wire.slice(0,cut)),"allowed");
+   assert.equal(guard(wire.slice(cut)),"blocked");
+  }
+ }
+ for(const pieces of [["User"," safety is important."],[" **","Ordinary"," answer**"],["Hello"," response safety:"]]){
+  const guard=Router.classifierPrefixGuard();
+  assert.equal(pieces.map(guard).at(-1),"allowed");
+ }
+});
 test("streaming answers arrive in parts, end once, and record the reported cost",async()=>{
  await using({fetch:async(url,options)=>{
   const {model,stream}=JSON.parse(options.body);assert.equal(stream,true);
@@ -387,6 +401,65 @@ test("a used-up week stops what is paid until Monday in Malaysia, also across a 
  });
 });
 
+test("a hold crossing the month reserves concurrency and settles into the same running week",async()=>{
+ const payload={model:Ilmu.FAST,messages:[],max_tokens:1000};
+ const midnight=Date.UTC(2026,11,31,16);
+ await using({env:{ILMU_MAX_CONCURRENT:"1",ILMU_WEEKLY_LIMIT_MYR:"0.1"},fetch:async()=>assert.fail()},async store=>{
+  const december=await Ilmu.reserve(payload,midnight-1000);
+  await assert.rejects(Ilmu.reserve(payload,midnight+1000),{reason:"too_many_at_once"});
+  process.env.ILMU_MAX_CONCURRENT="2";
+  const january=await Ilmu.reserve(payload,midnight+1000);
+  assert.equal(store.rows.get("month/2027-01").data.spent,0);
+  december.usage={prompt_tokens:500000,completion_tokens:0};
+  await Ilmu.settle(december,midnight+2000);
+  await Ilmu.settle(december,midnight+3000);
+  assert.equal(store.rows.get("month/2026-12").data.weekly,100000);
+  assert.equal((await Ilmu.usage(midnight+3000)).week.left,0);
+  await assert.rejects(Ilmu.reserve(payload,midnight+3000),{reason:"weekly_limit"});
+  await Ilmu.settle({...january,charged:false},midnight+3000);
+ });
+});
+
+test("an admission written after the month boundary cannot dispatch ILMU",async()=>{
+ const midnight=Date.UTC(2026,11,31,16),originalNow=Date.now;
+ await using({fetch:async()=>assert.fail()},async store=>{
+  let now=midnight-1;
+  const write=store.setJSON;
+  store.setJSON=async(...args)=>{
+   const result=await write(...args);
+   now=midnight;
+   return result;
+  };
+  const holds=[];
+  try{
+   Date.now=()=>now;
+   await assert.rejects(Ilmu.ask({messages:[]},[Ilmu.FAST],{
+    effort:"low",holds,send:async()=>assert.fail("nothing was dispatched")
+   }),{reason:"spending_ledger_busy"});
+   assert.equal(holds.length,1);
+   assert.equal(holds[0].charged,false);
+   await Ilmu.settle(holds);
+   assert.deepEqual(store.rows.get("month/2026-12").data.held,{});
+   assert.equal(store.rows.get("month/2026-12").data.spent,0);
+  }finally{Date.now=originalNow;}
+ });
+});
+
+test("the hold covers a longer inference deadline and releases on settlement",async()=>{
+ const payload={model:Ilmu.FAST,messages:[],max_tokens:1000};
+ const start=Date.UTC(2026,11,29,4);
+ await using({env:{ILMU_MAX_CONCURRENT:"1"},fetch:async()=>assert.fail()},async store=>{
+  const active=await Ilmu.reserve(payload,start,start+300000);
+  await assert.rejects(Ilmu.reserve(payload,start+120000),{reason:"too_many_at_once"});
+  await assert.rejects(Ilmu.reserve(payload,start+300000),{reason:"too_many_at_once"});
+  await Ilmu.settle({...active,charged:false},start+300000);
+  const after=await Ilmu.reserve(payload,start+300001);
+  assert.equal(Object.keys(only(store).held).length,1);
+  await Ilmu.settle({...after,charged:false},start+300002);
+  assert.deepEqual(only(store).held,{});
+ });
+});
+
 test("one network that used up its day does not take ILMU from the others",async()=>{
  const urls=[],plain=JSON.parse(body());delete plain.adaptiveCredentials;
  const dear={prompt_tokens:0,completion_tokens:4200000,total_tokens:4200000};
@@ -654,6 +727,34 @@ test("the ledger works through Netlify's library in a Lambda-style function and 
  process.env.NETLIFY_BLOBS_CONTEXT=encoded({edgeURL:"https://cached.blobs.test",uncachedEdgeURL:"https://uncached.blobs.test",token:"t",siteID:"site",deployID:"deploy"});
  try{await edge(async()=>assert.equal((await post(body(),{headers})).provider,"ilmu"));}
  finally{if(old===undefined)delete process.env.NETLIFY_BLOBS_CONTEXT;else process.env.NETLIFY_BLOBS_CONTEXT=old;}
+});
+
+test("stream timing correlates upstream, gateway and Android request IDs without logging content",async()=>{
+ const requestId="d0e68f93-cbb4-4f21-ba3c-fc1b51d7f8fa",answer="private fixture reply",logs=[];
+ const {default:stream}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const info=console.info;
+ console.info=(tag,value)=>{if(tag==="[aksara-stream]")logs.push(value);};
+ try{
+  await using({fetch:async(url,{body:sent})=>{
+   assert.equal(url,API);
+   const {model}=JSON.parse(sent);
+   return sse([chunk(model,{content:answer}),chunk(model,{},"stop")]);
+  }},async()=>{
+   const request=new Request("https://aksara-native-gateway.netlify.app/x",{
+    method:"POST",headers:{"X-Aksara-Request-Id":requestId},body:body({},{providers:["ilmu"]})});
+   const response=await stream(request);
+   assert.equal(response.headers.get("X-Aksara-Request-Id"),requestId);
+   const frames=(await response.text()).trim().split("\n").map(JSON.parse);
+   assert.equal(frames.at(-1).reply,answer);
+   assert.ok(logs.every(log=>log.requestId===requestId));
+   const events=logs.map(log=>log.event);
+   for(const phase of ["start","upstream_headers","upstream_first_text","first_delta","upstream_terminal","terminal"]){
+    assert.ok(events.includes(phase),JSON.stringify(events));
+   }
+   assert.equal(logs.find(log=>log.event==="upstream_terminal").finishReason,"stop");
+   assert.doesNotMatch(JSON.stringify(logs),/private fixture reply|fixture-ilmu-api-key|Terangkan lubang hitam/);
+  });
+ }finally{console.info=info;}
 });
 
 test("the streaming function brings the ledger library itself, because its package holds nothing that only a require() names",async()=>{

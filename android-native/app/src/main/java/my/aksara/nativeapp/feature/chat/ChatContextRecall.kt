@@ -26,19 +26,33 @@ internal class ChatContextRecall(private val host: ChatTurnHost) {
     /** [completed] is the answer when ranking is unavailable: an unsupported device or a cold index must not break chat. */
     suspend fun select(turn: ChatTurn, completed: List<Message>, limits: PersonalContextBudget.Limits?, startedAtMs: Long): Selection {
         val plain = Selection(completed)
-        if (!ContextPolicy.canRankHistory(turn.question, state.value.archive.size, savedContext.memoryNotes) || !host.memoryAvailable ||
-            !NativeResourceGovernor.allowEmbeddingWork(host.app)) return plain
+        // The persisted current turn already contains a user row plus its unfinished
+        // assistant placeholder. Do not count those as the memory corpus.
+        val corpus=state.value.archive.filterNot { it.id == turn.user.id || it.id == turn.assistant.id }
+        val notes=savedContext.memoryNotes
+        if (!ContextPolicy.canRankHistory(turn.question, corpus.size, notes) || !host.memoryAvailable ||
+            !NativeResourceGovernor.allowEmbeddingWork(host.app)) {
+            state.update { it.copy(lastRetrievalStatus=if(corpus.isEmpty()&&notes.isBlank())"empty" else "not_admitted") }
+            return plain
+        }
+        val recallStarted=SystemClock.elapsedRealtime()
+        val budget=remaining(startedAtMs)
         return try {
             state.update { it.copy(responsePhase = "recall") }
             val engine = host.derivedContext.readyEngine()
-            val corpus = if (engine == null) emptyList() else state.value.archive.filterNot { it.id == turn.user.id || it.id == turn.assistant.id }
-            val notes = savedContext.memoryNotes
             val retrieval = engine?.let {
                 host.derivedContext.retrieveReady(it, ConversationTurns.answeredPairs(turn.previous), corpus, turn.question,
                     limits?.chars ?: NativeMemoryIntegrity.MEMORY_BUDGET, limits?.turns ?: 24,
                     savedContext.learning.factStamps, notes, state.value.sessionStarts, budgetMs = remaining(startedAtMs))
             }
-            state.update { it.copy(lastRetrievalMs = SystemClock.elapsedRealtime() - startedAtMs) }
+            val elapsed=SystemClock.elapsedRealtime()-recallStarted
+            state.update { it.copy(lastRetrievalMs=elapsed,lastRetrievalStatus=when{
+                engine==null->"not_ready"
+                retrieval==null&&elapsed>=budget->"timed_out"
+                retrieval==null->"unavailable"
+                !retrieval.rankingPerformed->"empty"
+                else->"ranked"
+            }) }
             if (retrieval == null) return plain
             state.update { it.copy(lastSemanticMatches = retrieval.semanticMatches.size, lastGraphMatches = retrieval.graphMatches.size) }
             Selection(ConversationTurns.withoutOpenQuestions(retrieval.history),

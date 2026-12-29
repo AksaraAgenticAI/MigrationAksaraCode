@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import main from "./aksara-native-chat.js";
 import language from "./lib/app-language.js";
 import Ilmu from "./lib/aksara-ilmu.js";
@@ -42,21 +43,26 @@ export async function readNativeBody(request,limit=MAX_BODY){
 }
 export default (request,...grants)=>inLanguage(request.headers,()=>stream(request,...grants));
 async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null){
- const ingressStarted=Date.now();
+ const ingressStarted=Date.now(),clientId=request.headers.get("X-Aksara-Request-Id");
+ const requestId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(clientId||"")?clientId:randomUUID();
+ const trace=(event,fields={})=>console.info("[aksara-stream]",{requestId,event,elapsedMs:Date.now()-ingressStarted,...fields});
  const origin=process.env.ALLOWED_ORIGIN||ORIGIN;
  const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
-  "Access-Control-Allow-Headers":"Content-Type","Content-Type":"application/x-ndjson; charset=utf-8",
-  "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
+  "Access-Control-Allow-Headers":"Content-Type, X-Aksara-Request-Id","Content-Type":"application/x-ndjson; charset=utf-8",
+  "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin","X-Aksara-Request-Id":requestId};
  const fail=(status,error)=>Response.json({error},{status,headers:{...headers,"Content-Type":"application/json; charset=utf-8"}});
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(request.method!=="POST")return fail(405,say("Use POST.","Gunakan POST."));
  if(request.headers.get("origin")&&request.headers.get("origin")!==origin)return fail(403,say("This origin is not allowed.","Origin tidak dibenarkan."));
  if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,say("The request is too large.","Permintaan terlalu besar."));
  let body;try{body=await readNativeBody(request);}catch(e){return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
- const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false;
+ const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false,terminal=false,firstDelta=false;
  let resolveStop;
  const stopped=new Promise(resolve=>{resolveStop=resolve;});
- const stop=()=>{abort.abort();resolveStop(null);};
+ const stop=()=>{
+  if(!terminal&&!abort.signal.aborted)trace("client_disconnect");
+  abort.abort();resolveStop(null);
+ };
  request.signal.addEventListener("abort",stop,{once:true});
  if(request.signal.aborted)stop();
  const frames=new ReadableStream({
@@ -75,14 +81,21 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     // Reserve platform/serialization overhead and account for request upload time; never trust a client deadline.
     const streamBudget=Math.max(1,Math.min(50000,limitMs()-1500-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
+    trace("start",{streamBudget});
     let timeout;
     timeout=setTimeout(()=>{
+      terminal=true;trace("gateway_timeout",{streamBudget});
       emit({type:"error",status:504,code:"STREAM_INTERRUPTED",interruption:"timeout",error:"The provider did not finish within the gateway streaming time limit. Your message is kept; tap Retry.",retryAfterSeconds:3});
       stop();
     },streamBudget);
     let response,bookkeeping=null;
     const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,streamDeadline,afterAnswer:work=>{bookkeeping=work;},onStage:phase=>emit({type:"stage",phase}),onDelta:text=>emit({type:"delta",text})});
+      signal:abort.signal,streamDeadline,onProviderTiming:trace,afterAnswer:work=>{bookkeeping=work;},
+      onStage:phase=>{trace("stage",{phase});emit({type:"stage",phase});},
+      onDelta:text=>{
+       if(!firstDelta){firstDelta=true;trace("first_delta");}
+       emit({type:"delta",text});
+      }});
     // The app closes the connection as soon as it has the final frame, and Stop closes it at any time. What was spent is still written.
     settled=answer.catch(()=>{}).then(()=>bookkeeping);
     context?.waitUntil?.(settled);
@@ -90,9 +103,14 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     finally{clearTimeout(timeout);}
     if(!response)return;
     const data=JSON.parse(response.body||"{}");
+    terminal=true;
+    trace("terminal",{status:response.statusCode,
+     partialReason:["gateway_deadline","provider_output_limit","session_limit","unknown"].includes(data.partialReason)?data.partialReason:null,
+     interruption:["timeout","upstream"].includes(data.interruption)?data.interruption:null,
+     handoff:data.nativeAction?.action==="deep_research"?"deep_research":data.nativeAction?"other":null});
     if(response.statusCode>=400)emit({type:"error",status:response.statusCode,...data});
     else emit({type:"done",...data});
-   }catch(_){try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
+   }catch(_){if(!terminal&&!abort.signal.aborted){terminal=true;trace("gateway_error");}try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
     clearTimeout(heartbeat);
     // The answer is out. The function may be ended with the stream, so the ledger is written before it closes, within bounds.
