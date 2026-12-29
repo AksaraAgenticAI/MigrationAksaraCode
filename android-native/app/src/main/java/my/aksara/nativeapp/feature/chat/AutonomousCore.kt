@@ -11,6 +11,7 @@ import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.core.linux.CortexNativeAgentEngine
 import my.aksara.nativeapp.core.network.ChatApi
+import my.aksara.nativeapp.core.network.TaskInferenceRoute
 import my.aksara.nativeapp.core.network.PersonalMediaRequest
 import my.aksara.nativeapp.core.network.PersonalVideoReceipt
 import org.json.JSONObject
@@ -102,9 +103,11 @@ internal object AutonomousCore {
                 val planned=semanticPlan(reply,task.objective)
                 emit("autonomous.plan","returned")
                 return planned.copy(inlineInput=task.inlineInput,backgroundArtifactId=task.backgroundArtifactId)
-            }catch(e:TimeoutCancellationException){failure=e}
-            catch(e:CancellationException){throw e}
-            catch(e:Exception){failure=e}
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){
+                if(e is java.io.IOException)throw e
+                failure=e
+            }
         }
         emit("autonomous.plan","unavailable")
         throw IllegalStateException("The semantic planner failed or the task is not supported; check the provider and runtime capability.",failure)
@@ -146,7 +149,7 @@ internal object AutonomousCore {
         progress("autonomous.scene","returned")
         return base.copy(scene=scene,backgroundArtifactId=task.backgroundArtifactId)
     }
-    suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File = coroutineScope {
+    suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit,steps:AutonomousRuntimeCatalog.Steps=AutonomousRuntimeCatalog.Steps(),approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File = coroutineScope {
         val caller=requireNotNull(currentCoroutineContext()[Job])
         val scopedApproval:(suspend (McpChatTools.Approval)->Boolean)?=if(approve!=null&&task.agent in setOf(Agent.AUTO,Agent.PROJECT_AGENT,Agent.MEDIA_AGENT)) { proposal->
             withContext(Dispatchers.Main){coroutineScope{
@@ -159,7 +162,7 @@ internal object AutonomousCore {
 
         AutonomousMediaService.runWork(context,id,task.kind==Kind.VIDEO||task.kind==Kind.ZIP||task.agent==Agent.AUTO,progress,timeoutMs=if(task.kind==Kind.ZIP||task.agent==Agent.AUTO||task.agent==Agent.MEDIA_AGENT)7_200_000L else if(api.usesPersonalInference())2_160_000L else 2_100_000L,
             resumeProjectId=when(task.agent){Agent.PROJECT->id;Agent.PROJECT_RESUME->task.objective.trim();else->null}){emit->
-            dispatch(context,api,id,task,emit,scopedApproval)
+            withContext(steps){dispatch(context,api,id,task,emit,scopedApproval)}
         }
     }
 
@@ -314,16 +317,47 @@ internal object AutonomousCore {
                 try{
                     emit("autonomous.content","running")
                     val mode=withContext(Dispatchers.IO){my.aksara.nativeapp.core.network.NativeCognitivePlan.savedMode(context)}
-                    val content=staged?.content?:withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,90_000L)){AutonomousRuntimeCatalog.query(api,
+                    val goal=
                         "Produce the actual requested "+kind.name+" content, not instructions for making the file. "+
                         (if(kind==Kind.CODE)"Return raw Python source only, no fences. Source will NOT be executed. " else AutonomousExtraFormats.instructions(kind))+
                         (pdfPages?.let{"Use plain text with about "+(it*25)+" short lines, enough for exactly "+it+" pages; do not use page-number headers. "}?: "")+
-                        "User request: "+planned.objective,mode=mode).reply}
+                        "User request: "+planned.objective
+                    val content=staged?.content?:withContext(Dispatchers.IO){
+                        val binding=api.autonomousRouteBinding()
+                        if(kind in DocumentSections.kinds&&planned.agent==Agent.GATEWAY&&planned.objective.length in 1..4000&&
+                            AutonomousWorkspace.automaticRoute(binding)&&AdaptiveContextSharing.allowed(context)){
+                            ensureActive()
+                            val prior=resumeId?.let{AutonomousJournal.claimDraft(context,it,planned,binding,id)}
+                            var route=prior?.route
+                            val scoped=api.withTaskInference(route){route=it}
+                            var step=prior?.draft?.parts?.size?:-1
+                            DocumentSections.write(goal,prior?.draft,{draft->
+                                AutonomousJournal.saveDraft(context,id,kind,planned.objective,binding,requireNotNull(route),draft)
+                            },beforeRequest={
+                                ensureActive()
+                                check(AdaptiveContextSharing.allowed(context)&&binding==api.autonomousRouteBinding())
+                            }){prompt->
+                                val phase=if(step<0)"outline" else "section."+(step+1)
+                                emit("autonomous.content."+phase,"running")
+                                val answer=withTimeout(AutonomousRuntimeCatalog.inferenceWait(scoped,90_000L)){
+                                    AutonomousRuntimeCatalog.query(scoped,prompt,synthesis=true,mode=mode,phase=phase)
+                                }
+                                check(answer.provider!="aksara_local"&&answer.actionTurn==null&&answer.nativeAction==null&&route!=null)
+                                emit("autonomous.content."+phase,if(answer.partial)"partial" else "returned")
+                                step++
+                                answer
+                            }
+                        }else{
+                            require(resumeId==null){"Restore the original route and sharing permission to continue."}
+                            withTimeout(AutonomousRuntimeCatalog.inferenceWait(api,90_000L)){AutonomousRuntimeCatalog.query(api,goal,mode=mode).reply}
+                        }
+                    }
                     require(content.isNotBlank()&&content.length<=100_000){"Content is empty or too large."}
                     withContext(Dispatchers.IO){AutonomousJournal.stage(context,id,kind,content,pdfPages)}
                     emit("autonomous.content","returned")
                     emit("autonomous.export","running")
                     val output=withContext(Dispatchers.IO){AutonomousArtifacts.create(context,id,kind,content,pdfPages)}
+                    withContext(Dispatchers.IO){require(AutonomousArtifacts.lookup(context,id)?.file==output)}
                     emit("autonomous.export","returned")
                     AutonomousJournal.write(context,id,"complete",null)
                     withContext(Dispatchers.IO){AutonomousJournal.clearStage(context,id);if(resumeId!=null){AutonomousJournal.clearStage(context,resumeId);AutonomousJournal.write(context,resumeId,"complete",null)}}
@@ -637,7 +671,46 @@ internal object AutonomousJournal {
         row.put("status","recovered").put("recoveredArtifact",artifactId)
         replaceReceipt(context,original,row)
     }
-    /** What the owner may continue from this task's own checkpoint, without repeating inference, an agent or a charge. */
+    internal data class SavedDraft(val kind:AutonomousCore.Kind,val objective:String,val binding:String,
+        val route:TaskInferenceRoute,val draft:DocumentSections.Draft)
+    private fun draftFile(context:Context,id:String):AtomicFile{
+        require(valid(id))
+        val file=File(directory(context),"$id.sections")
+        require(listOf(file,File("$file.bak"),File("$file.new")).none{Files.isSymbolicLink(it.toPath())})
+        return AtomicFile(file)
+    }
+    @Synchronized fun saveDraft(context:Context,id:String,kind:AutonomousCore.Kind,objective:String,binding:String,
+        route:TaskInferenceRoute,draft:DocumentSections.Draft){
+        val data=draft.encode().put("kind",kind.name).put("objective",objective).put("binding",binding).put("route",route.encode())
+        val bytes=data.toString().toByteArray()
+        require(bytes.size<=1600000)
+        val file=draftFile(context,id)
+        val out=file.startWrite()
+        try{out.write(bytes);file.finishWrite(out)}catch(e:Exception){file.failWrite(out);throw e}
+    }
+    @Synchronized fun savedDraft(context:Context,id:String):SavedDraft?=runCatching{
+        draftFile(context,id).openRead().use{input->
+            require(input.channel.size() in 1L..1600000L)
+            val row=JSONObject(String(input.readBytes(),Charsets.UTF_8))
+            val kind=AutonomousCore.Kind.valueOf(row.getString("kind"))
+            require(kind in DocumentSections.kinds&&row.getString("objective").length in 1..4000)
+            SavedDraft(kind,row.getString("objective"),row.getString("binding"),TaskInferenceRoute.decode(row.getJSONObject("route")),DocumentSections.decode(row))
+        }
+    }.getOrNull()
+    @Synchronized fun claimDraft(context:Context,id:String,task:AutonomousCore.Task,binding:String,nextId:String):SavedDraft{
+        require(read(context,id).getString("status") in setOf("running","failed","cancelled"))
+        val saved=requireNotNull(savedDraft(context,id))
+        require(saved.binding==binding&&saved.kind==task.kind&&saved.objective==task.objective&&!saved.draft.pending)
+        require(staged(context,id)==null&&AutonomousArtifacts.lookup(context,id)==null)
+        require(nextId!=id)
+        val target=draftFile(context,nextId).baseFile
+        require(!target.exists()&&!File("$target.bak").exists()&&!File("$target.new").exists())
+        // Both owners live in the same private directory. A crash cannot leave two claimable copies.
+        Files.move(draftFile(context,id).baseFile.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        write(context,id,"continued",null)
+        return saved
+    }
+    /** Local export, read-only video recovery or a new section after a committed boundary. */
     @Synchronized fun continuation(context:Context,id:String):AutonomousCore.Task?=runCatching{
         val row=read(context,id)
         when{
@@ -646,9 +719,13 @@ internal object AutonomousJournal {
                 videoReceipt(context,id)
                 AutonomousCore.media(PersonalMediaRequest.recovery(id))
             }
-            row.optString("status") in setOf("running","failed","cancelled")->
-                (staged(context,id)?.kind?:AutonomousCore.Kind.VIDEO.takeIf{runCatching{resumeSpec(context,id)}.isSuccess})
+            row.optString("status") in setOf("running","failed","cancelled")->{
+                val saved=savedDraft(context,id)
+                if(saved!=null&&staged(context,id)==null&&!saved.draft.pending&&AdaptiveContextSharing.allowed(context))
+                    AutonomousCore.Task(saved.kind,AutonomousCore.Agent.GATEWAY,saved.objective,continues=id)
+                else (staged(context,id)?.kind?:AutonomousCore.Kind.VIDEO.takeIf{runCatching{resumeSpec(context,id)}.isSuccess})
                     ?.let{AutonomousCore.Task(it,AutonomousCore.Agent.LOCAL,"",continues=id)}
+            }
             else->null
         }
     }.getOrNull()
@@ -710,7 +787,7 @@ internal object AutonomousJournal {
         emit("autonomous.export","returned")
         output
     }
-    fun clearStage(context:Context,id:String){require(valid(id));AtomicFile(File(directory(context),id+".stage")).delete()}
+    fun clearStage(context:Context,id:String){require(valid(id));AtomicFile(File(directory(context),id+".stage")).delete();draftFile(context,id).delete()}
 }
 
 internal object AutonomousArtifacts {
@@ -722,10 +799,15 @@ internal object AutonomousArtifacts {
         require(!Files.isSymbolicLink(base.toPath()))
         return File(base,id).also{require(!Files.isSymbolicLink(it.toPath()))}
     }
+    internal fun digest(file:File):String{
+        val hash=java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use{input->val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;hash.update(buffer,0,n)}}
+        return hash.digest().joinToString(""){byte->"%02x".format(byte.toInt() and 255)}
+    }
     fun mark(context:Context,id:String,kind:AutonomousCore.Kind,file:File){
         require(file==File(folder(context,id),kind.nameOnDisk)&&file.isFile&&!Files.isSymbolicLink(file.toPath())&&file.length() in 1..MAX)
         val atomic=AtomicFile(File(file.parentFile,"ready.json"));val out=atomic.startWrite()
-        try{out.write(JSONObject().put("kind",kind.name).put("bytes",file.length()).toString().toByteArray());atomic.finishWrite(out)}
+        try{out.write(JSONObject().put("kind",kind.name).put("bytes",file.length()).put("sha256",digest(file)).toString().toByteArray());atomic.finishWrite(out)}
         catch(e:Exception){atomic.failWrite(out);throw e}
     }
     fun lookup(context:Context,id:String):Artifact?=runCatching{
@@ -734,6 +816,7 @@ internal object AutonomousArtifacts {
         val json=JSONObject(marker.readText());val kind=AutonomousCore.Kind.valueOf(json.getString("kind"))
         val file=File(dir,kind.nameOnDisk)
         require(!Files.isSymbolicLink(file.toPath())&&file.isFile&&file.length() in 1..MAX&&file.length()==json.getLong("bytes"))
+        if(json.has("sha256"))require(json.getString("sha256")==digest(file))
         Artifact(file,kind)
     }.getOrNull()
     private fun xml(s:String)=s.filter{it=='\t'||it=='\n'||it=='\r'||it.code>=32}.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
@@ -746,6 +829,7 @@ internal object AutonomousArtifacts {
             when(kind){
                 AutonomousCore.Kind.PDF->{
                     val doc=PdfDocument()
+                    val expectedPages:Int
                     try{
                         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=12f;typeface=Typeface.create("sans-serif",Typeface.NORMAL)}
                         val lines=content.lines().flatMap{line->
@@ -758,6 +842,7 @@ internal object AutonomousArtifacts {
                             require(lines.size in pdfPages..(43*pdfPages)){"PDF content does not fit the requested page count."}
                             List(pdfPages){i->lines.subList(i*lines.size/pdfPages,(i+1)*lines.size/pdfPages)}
                         }
+                        expectedPages=pages.size
                         pages.forEachIndexed{i,chunk->
                             val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create())
                             chunk.forEachIndexed{j,line->page.canvas.drawText(line,48f,48f+17*j,paint)}
@@ -768,18 +853,24 @@ internal object AutonomousArtifacts {
                     require(output.inputStream().use{val head=ByteArray(5);it.read(head)==5&&head.contentEquals("%PDF-".toByteArray())})
                     android.os.ParcelFileDescriptor.open(output,android.os.ParcelFileDescriptor.MODE_READ_ONLY).use{fd->
                         android.graphics.pdf.PdfRenderer(fd).use{renderer->
-                            require(renderer.pageCount>0&&(pdfPages==null||renderer.pageCount==pdfPages)){"PDF failed page verification."}
+                            require(renderer.pageCount==expectedPages&&renderer.pageCount>0&&(pdfPages==null||renderer.pageCount==pdfPages)){"PDF failed page verification."}
                         }
                     }
                 }
                 AutonomousCore.Kind.DOCX->{
+                    val documentXml="""<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"""+content.lines().joinToString(""){"<w:p><w:r><w:t xml:space=\"preserve\">"+xml(it)+"</w:t></w:r></w:p>"}+"<w:sectPr/></w:body></w:document>"
                     ZipOutputStream(output.outputStream()).use{zip->
                         fun entry(name:String,text:String){zip.putNextEntry(ZipEntry(name));zip.write(text.toByteArray(Charsets.UTF_8));zip.closeEntry()}
                         entry("[Content_Types].xml","""<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""")
                         entry("_rels/.rels","""<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""")
-                        entry("word/document.xml","""<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"""+content.lines().joinToString(""){"<w:p><w:r><w:t xml:space=\"preserve\">"+xml(it)+"</w:t></w:r></w:p>"}+"<w:sectPr/></w:body></w:document>")
+                        entry("word/document.xml",documentXml)
                     }
-                    ZipFile(output).use{require(it.getEntry("word/document.xml")!=null&&it.getEntry("[Content_Types].xml")!=null)}
+                    ZipFile(output).use{zip->
+                        require(zip.getEntry("[Content_Types].xml")!=null&&zip.getEntry("_rels/.rels")!=null)
+                        val document=requireNotNull(zip.getEntry("word/document.xml"))
+                        val expected=documentXml.toByteArray()
+                        require(document.size==expected.size.toLong()&&zip.getInputStream(document).use{it.readBytes().contentEquals(expected)})
+                    }
                 }
                 AutonomousCore.Kind.CSV,AutonomousCore.Kind.JSON,AutonomousCore.Kind.HTML,AutonomousCore.Kind.XLSX,AutonomousCore.Kind.PPTX->AutonomousExtraFormats.write(kind,content,output)
                 AutonomousCore.Kind.ZIP,AutonomousCore.Kind.IMAGE,AutonomousCore.Kind.AUDIO,AutonomousCore.Kind.SPEECH,AutonomousCore.Kind.WAV_AUDIO->error("This format needs a dedicated engine.")

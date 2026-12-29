@@ -182,7 +182,7 @@ test("an answer that is still being written when time runs out is closed as inco
   let shown="";const deadline=Date.now()+1700;
   await Credentials.run({body:body(),headers:{}},async()=>{
    const out=await Router.complete({system:"s",history:[],question:"q",maxTokens:null,only:["ilmu"],reasoningLevel:"low",attachIdentity:false,onDelta:t=>{shown+=t;},deadline,timeoutMs:1700});
-   assert.equal(out.partial,true);assert.match(shown,/^(kata )+/);assert.ok(out.reply.startsWith(shown.trim()));return {body:"{}"};
+   assert.equal(out.partial,true);assert.equal(out.partialReason,"gateway_deadline");assert.match(shown,/^(kata )+/);assert.ok(out.reply.startsWith(shown.trim()));return {body:"{}"};
   });
   assert.ok(Date.now()<deadline);assert.ok(stopped,"nothing more is generated or paid for");
   assert.deepEqual(only(store).held,{},"the ledger is settled");
@@ -1024,4 +1024,20 @@ test("an answer after a web search is shown while it is written",async()=>{
   assert.equal(out.status,200,out.text);assert.equal(out.provider,"ilmu",out.text);assert.deepEqual(shown,["Menang ","2-1."]);
   assert.deepEqual(models,[[Ilmu.REASONING,true],[Ilmu.REASONING,true]]);assert.deepEqual(out.sources.map(x=>x.url),["https://example.org/berita"]);
  });
+});
+
+test("a closed chat suffix stays on the selected GLM model even when credit runs out",async()=>{
+ for(const allowed of [true,false]){
+  const asked=[];
+  await using({plan:true,fetch:async(url,options)=>{
+   const {model}=JSON.parse(options.body);asked.push(model);
+   return allowed?reply(model):refused(402,"billing.no_allocation");
+  }},async()=>{
+   const result=await post(body({textSuffix:true,nativeSynthesis:true,webSearchEnabled:false,adaptiveTaskInference:true,
+    equalProviderPool:true,adaptiveTaskRoute:{provider:"ilmu",model:Ilmu.REASONING}},{equalProviderPool:true}));
+   assert.deepEqual(asked,[Ilmu.REASONING]);
+   if(allowed){assert.equal(result.adaptiveTaskRouteVerified,true);assert.equal(result.model,Ilmu.REASONING);}
+   else assert.notEqual(result.status,200);
+  });
+ }
 });

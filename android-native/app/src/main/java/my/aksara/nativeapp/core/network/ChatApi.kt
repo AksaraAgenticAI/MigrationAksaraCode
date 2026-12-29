@@ -49,7 +49,7 @@ sealed interface ChatEvent {
         val thoughtLedger: List<ThoughtEntry> = emptyList(),
         val reviewApplied: Boolean? = null, val nativeAudit: Map<String,String> = emptyMap(), val evidenceLinks: List<NativeEvidenceLink> = emptyList(), val studioImageId:String?=null, val nativeAction:NativeActionDirective?=null, val actionTurn:NativeActionTurn?=null, val usage:ProviderUsage?=null, val quota:ProviderQuota?=null, val adaptiveTaskRouteVerified:Boolean=false,val partial:Boolean=false,
         /** Answered by a public endpoint this device asked itself: its action results return to that same conversation. */
-        val direct:Boolean=false) : ChatEvent
+        val direct:Boolean=false,val partialReason:String="") : ChatEvent
 }
 open class ApiFailure(val status: Int, message: String, val retryAfter: String? = null,
     /** A provider may already have worked on this request, so no other route may be asked. */
@@ -92,6 +92,7 @@ object Ndjson {
                     model = item.optString("model").take(if(item.optBoolean("adaptiveTaskRouteVerified"))140 else 100),
                     adaptiveTaskRouteVerified = item.optBoolean("adaptiveTaskRouteVerified"),
                     partial = item.optBoolean("partial"),
+                    partialReason = item.optString("partialReason").takeIf { it in setOf("gateway_deadline","provider_output_limit","session_limit","unknown") }.orEmpty(),
                     researchStatus = item.optString("researchStatus").take(65),
                     toolsUsed = toolNames,
                     evidenceLevel = EvidenceIntegrity.normalizeLevel(
@@ -314,6 +315,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val body=kotlinx.coroutines.withContext(Dispatchers.Default){
             if(inference) NativeRequestPolicy.prepare(payload) else JSONObject(payload.toString())
         }
+        if(inference&&body.optBoolean("textSuffix")){
+            val provider=body.getJSONObject("adaptiveTaskRoute").getString("provider")
+            val plan=body.getJSONObject("nativePlan")
+            val admitted=plan.getJSONArray("providers")
+            require((0 until admitted.length()).any{admitted.getString(it)==provider})
+            plan.put("providers",JSONArray().put(provider))
+        }
         var adaptiveDispatch=false
         var routeKeys:GatewayRouteKeys?=null
         // Added only at dispatch, after policy/context construction. Never written to a chat payload,
@@ -324,6 +332,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){adaptiveDraft?.let{listOf(it)}?:adaptiveVault?.adaptiveCredentials().orEmpty()}
             }catch(e:CancellationException){throw e}
             catch(_:Exception){throw IOException("Encrypted credential vault unavailable")}
+            if(body.optBoolean("textSuffix")&&credentials.isNotEmpty())throw IOException("Route changed")
             if(inference)gatewayRoutes()?.let{memory->
                 val used=credentials.associate{it.profile.provider to it.revision}
                 routeKeys=GatewayRouteKeys(used)
@@ -490,6 +499,14 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
     }).onEach{event->
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
+    /** Continue a closed text response only on its original gateway route. No device failover. */
+    internal fun textSuffix(route:TaskInferenceRoute,question:String):Flow<ChatEvent> = flow {
+        require(!route.direct&&personalSession==null&&adaptiveDraft==null)
+        val request=JSONObject().put("question",question).put("adaptiveTaskInference",true)
+            .put("adaptiveTaskRoute",route.encode()).put("nativeSynthesis",true)
+            .put("equalProviderPool",true).put("webSearchEnabled",false).put("textSuffix",true)
+        NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(request)) }
+    }.onEach{if(it is ChatEvent.Done)ProviderTelemetry.observe(it.provider,it.usage,it.quota)}
     private fun chatUnscheduled(payload: JSONObject): Flow<ChatEvent> = callbackFlow {
         // The call exists before the worker starts, so cancellation cannot race
         // with publishing its reference. The worker belongs to this flow's scope.

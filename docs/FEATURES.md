@@ -91,6 +91,8 @@ A provider or model appearing in a list does not mean it is online.
 
 ## How Aksara handles a request
 
+With Context Sharing enabled and no personal or custom key, a plain Adaptive gateway answer cut by the output or time budget can ask for up to two new text segments on the same model. A mismatched join, session ceiling or uncertain disconnect leaves the answer incomplete. Eligible PDF, DOCX, report and text tasks can plan up to 40 sections within 100,000 characters. Continue can start the next section from a saved boundary. A pending call is never replayed by that checkpoint. A file receipt verifies bytes, not literary quality.
+
 **Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from AI Models, Aksara Free Fallback, BYOK. Available tools depend on the selected model and account.
 
 **ILMU** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a daily, a weekly and a monthly spending limit and sends nothing paid once one is reached; the Claw Free plan then answers while it has tokens. A refusal before the answer begins, or a question it is still thinking about when the time is nearly over, goes on to the free providers; an answer that has begun is never repeated elsewhere. Quick Thinking, Autonomous and Deep Reasoning use the reasoning model at different depths, connector tasks use the Claw Free model first, and project steps use a fast paid one. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-trial).

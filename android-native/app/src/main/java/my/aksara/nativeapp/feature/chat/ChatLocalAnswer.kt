@@ -34,7 +34,8 @@ internal fun ChatState.answeredByRunner(assistantId: String, result: ChatAutonom
         assistantId, result.text, model, succeeded = result.success,
         researchStatus = if (result.success) "native_observation" else "native_unavailable",
         toolsUsed = result.reportedTools(),
-    ).copy(error = null)
+    ).let{state->state.copy(error=null,nativeTrace=state.nativeTrace?.let{it.copy(audit=it.audit+result.audit)},
+        messages=if(!result.partial)state.messages else state.messages.map{if(it.id==assistantId)it.copy(incomplete=true,failureClass="partial") else it})}
 
 internal fun ChatAutonomousTurnRunner.Outcome.reportedTools(): List<String> =
     if (responseTool == "autonomous.artifact" && !success) emptyList() else listOf(responseTool)

@@ -37,6 +37,15 @@ class AutonomousReceiptTest {
         row.put("status","failed")
         assertNull(AutonomousJournal.recoveryArtifactId(row){true})
     }
+    @Test fun artifactDigestChangesWhenBytesChangeAtSameLength(){
+        val file=java.io.File.createTempFile("aksara-receipt-",".txt")
+        try{
+            file.writeText("chapter one")
+            val first=AutonomousArtifacts.digest(file)
+            file.writeText("chapter two")
+            assertNotEquals(first,AutonomousArtifacts.digest(file))
+        }finally{file.delete()}
+    }
     @Test fun localExportCheckpointPreservesPdfPageContractAndRejectsMedia(){
         val checkpoint=AutonomousJournal.ExportCheckpoint(AutonomousCore.Kind.PDF,"fixture",3)
         assertEquals(checkpoint,AutonomousJournal.decodeExport(checkpoint.encode()))

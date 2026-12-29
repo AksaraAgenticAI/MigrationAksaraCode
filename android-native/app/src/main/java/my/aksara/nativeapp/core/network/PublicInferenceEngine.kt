@@ -428,7 +428,7 @@ internal class PublicInferenceEngine(
             // A reader is told that an answer was cut; a program gets the text as it is, marked incomplete.
             val result=ChatEvent.Done(if(turn.truncated&&chat)turn.text+"\n\n[Provider output limit reached.]" else turn.text,route.provider.id,emptyList(),
                 model=if(task)route.model.id else turn.model.ifBlank{route.model.id}.take(100),usage=turn.usage,researchStatus="not_requested",direct=true,
-                partial=turn.truncated&&!chat,adaptiveTaskRouteVerified=task,
+                partial=turn.truncated,partialReason=if(turn.truncated)"provider_output_limit" else "",adaptiveTaskRouteVerified=task,
                 nativeAudit=mapOf("Access mode" to "Adaptive","Transport" to "Direct public endpoint","Requested model" to route.model.id,
                     "Fallback used" to fallback.toString(),"Routing admission" to when{
                         needs.images.isNotEmpty()->"consented_image"

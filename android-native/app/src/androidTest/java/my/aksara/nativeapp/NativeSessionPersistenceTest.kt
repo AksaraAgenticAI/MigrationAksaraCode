@@ -34,8 +34,52 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 import java.util.UUID
+import java.io.RandomAccessFile
+import my.aksara.nativeapp.feature.chat.AutonomousArtifacts
+import my.aksara.nativeapp.feature.chat.AutonomousCore
+import my.aksara.nativeapp.feature.chat.AutonomousJournal
+import my.aksara.nativeapp.feature.chat.DocumentSections
+import my.aksara.nativeapp.core.network.TaskInferenceRoute
 
 class NativeSessionPersistenceTest {
+    @Test fun exportedFilesMustOpenAndSameSizeCorruptionInvalidatesTheirReceipts(){
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        for(kind in listOf(AutonomousCore.Kind.PDF,AutonomousCore.Kind.DOCX)){
+            val id=UUID.randomUUID().toString()
+            val file=AutonomousArtifacts.create(context,id,kind,"Chapter one\nMira arrived.\n\nChapter two\nShe returned.")
+            try{
+                assertEquals(file,AutonomousArtifacts.lookup(context,id)?.file)
+                RandomAccessFile(file,"rw").use{out->
+                    val first=out.read()
+                    out.seek(0)
+                    out.write(first xor 1)
+                }
+                assertNull(AutonomousArtifacts.lookup(context,id))
+            }finally{file.parentFile?.deleteRecursively()}
+        }
+    }
+
+    @Test fun onlyOneContinuationCanClaimACommittedSection(){
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val ids=List(3){UUID.randomUUID().toString()}
+        val binding="adaptive:"+"a".repeat(64)
+        val task=AutonomousCore.typed("docx","story").copy(continues=ids[0])
+        val draft=DocumentSections.Draft(listOf("Arrival","Return"),listOf("She arrived."),listOf("Mira"))
+        try{
+            AutonomousJournal.write(context,ids[0],"cancelled",null)
+            AutonomousJournal.saveDraft(context,ids[0],AutonomousCore.Kind.DOCX,"story",binding,TaskInferenceRoute("ilmu","ilmu-mini-v3.3"),draft)
+            assertTrue(runCatching{AutonomousJournal.claimDraft(context,ids[0],task,"changed",ids[1])}.isFailure)
+            AutonomousJournal.claimDraft(context,ids[0],task,binding,ids[1])
+            assertEquals(draft,AutonomousJournal.savedDraft(context,ids[1])?.draft)
+            assertTrue(runCatching{AutonomousJournal.claimDraft(context,ids[0],task,binding,ids[2])}.isFailure)
+        }finally{
+            ids.forEach{id->
+                AutonomousJournal.clearStage(context,id)
+                java.io.File(context.filesDir,"autonomous-journal/$id.json").delete()
+            }
+        }
+    }
+
     private val context=InstrumentationRegistry.getInstrumentation().targetContext
     /** Every encrypted byte of the conversation archive (manifest and session segments). */
     private fun archiveBytes():ByteArray=File(context.noBackupFilesDir,"sessions-v2").listFiles().orEmpty()

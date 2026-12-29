@@ -84,6 +84,7 @@ internal class ChatInferenceTransport(
             }else nativeBridge.executePlan(plan,progress)
             return actual.copy(nativeAudit=actual.nativeAudit+audit)
         }
+        var partialText:ChatEvent.Done?=null
         suspend fun consumeEvent(incoming:ChatEvent){
             if (!isCurrentRequest()) return
             if(incoming is ChatEvent.Stage){
@@ -97,7 +98,7 @@ internal class ChatInferenceTransport(
                     ChatEvent.Delta(controlFilter?.delta(text)?:text)
                 }
                 is ChatEvent.Done->{
-                    val framed=inlineMemory?.finish(incoming.reply)
+                    val framed=if(partialText!=null)null else inlineMemory?.finish(incoming.reply)
                     val done=if(framed==null)incoming else {
                         if(!incoming.partial&&incoming.provider!="aksara_local"&&incoming.sources.isEmpty()&&incoming.toolsUsed.isEmpty()&&
                             incoming.researchStatus in setOf("","not_requested")&&framed.reply.isNotBlank())
@@ -133,6 +134,7 @@ internal class ChatInferenceTransport(
         var handoffEvent:ChatEvent.Done?=null
         suspend fun deferOrConsume(incoming:ChatEvent){
             if(incoming is ChatEvent.Done && (incoming.nativeAction!=null||incoming.actionTurn!=null))handoffEvent=incoming
+            else if(incoming is ChatEvent.Done&&incoming.partial)partialText=incoming
             else consumeEvent(incoming)
         }
         val turnRun=ActionTurnRun(label)
@@ -263,6 +265,23 @@ internal class ChatInferenceTransport(
                 // No usable continuation: the executed results stand as the answer.
             }
             next=turnRun.conclude(preface,current,gateway).copy(actionTurn=null,nativeAction=null)
+        }
+        if(handoffEvent==null&&isCurrentRequest())partialText?.let{partial->
+            // Strip hidden memory/control frames before forming any continuation context.
+            val visible=if(hasPersonalSession)partial.reply else NativeActionFrame.stripControl(inlineMemory?.finish(partial.reply)?.reply?:partial.reply)
+            val safe=partial.copy(reply=visible)
+            if(streamed.isEmpty())pending.append(visible)
+            pending.flush()
+            val resumed=if(hasPersonalSession||publicOnly||hasEpisode||payload.optString("documentText").isNotBlank()||
+                listOf("media","fileUploads").any{(payload.optJSONArray(it)?.length()?:0)>0})safe
+            else AnswerContinuation.extend(safe,question,{
+                isCurrentRequest()&&adaptiveSharingAllowed()&&withContext(Dispatchers.IO){AutonomousWorkspace.automaticRoute(api.autonomousRouteBinding())}
+            }){route,prompt->
+                var answer:ChatEvent.Done?=null
+                api.textSuffix(route,prompt).collect{if(it is ChatEvent.Done)answer=it}
+                checkNotNull(answer)
+            }
+            consumeEvent(resumed.copy(nativeAudit=resumed.nativeAudit+("Initial cutoff" to partial.partialReason.ifBlank{"unknown"})))
         }
         return Outcome(finishedEvent,inlineProposal)
     }

@@ -18,7 +18,7 @@ internal object DeepResearchEngine {
     /** [mode]: research is always deep; the plan and the content of a project follow the owner's Thinking Mode. */
     suspend fun query(api:ChatApi, question:String, synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap"):ChatEvent.Done {
         val payload=ChatPayload.chatPayload(question,emptyList(),mode,"",false,"",emptyList())
-        if(synthesis)payload.put("nativeSynthesis",true)
+        if(synthesis)payload.put("nativeSynthesis",true).put("webSearchEnabled",false)
         require(!synthesis||!publicEvidence){"Research synthesis must stay on the selected inference route."}
         suspend fun answer(events:Flow<ChatEvent>):ChatEvent.Done{
             var done:ChatEvent.Done?=null

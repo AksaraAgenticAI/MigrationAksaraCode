@@ -7,7 +7,7 @@ import my.aksara.nativeapp.core.network.ChatApi
 
 /** Executes one typed or on-device task. Does not own messages, scopes or persistence. */
 internal object ChatAutonomousTurnRunner {
-    data class Outcome(val text: String, val success: Boolean, val responseTool: String)
+    data class Outcome(val text: String, val success: Boolean, val responseTool: String,val audit:Map<String,String> = emptyMap(),val partial:Boolean=false)
 
     suspend fun run(
         ctx: Application,
@@ -24,6 +24,7 @@ internal object ChatAutonomousTurnRunner {
         /** A validated typed task; without one, [question] is a fixed on-device conversion. */
         typedTask:AutonomousCore.Task?=null
     ): Outcome {
+        val steps=AutonomousRuntimeCatalog.Steps()
         var responseTool="autonomous.task"
         val result=try{
             val requested=typedTask?:AutonomousCore.onDevice(question)
@@ -71,7 +72,7 @@ internal object ChatAutonomousTurnRunner {
             }else{
             responseTool="autonomous.artifact"
             my.aksara.nativeapp.AksaraPermissions.offerNotifications(ctx)
-            val file=AutonomousCore.execute(ctx,api,assistantId,task,progress,approve=approve)
+            val file=AutonomousCore.execute(ctx,api,assistantId,task,progress,steps=steps,approve=approve)
             val detail=if(file.extension=="zip")withContext(Dispatchers.IO){AutonomousWorkspace.bundleSummary(file)}+"\n" else if(file.extension=="py")appText("Source code only; it was not run.\n","Kod sumber sahaja, tidak dijalankan.\n") else ""
             val title=withContext(Dispatchers.IO){AutonomousWorkspace.resultTitle(file)}
             val download=if(AutonomousDownload.requested(task.objective)){
@@ -91,10 +92,19 @@ internal object ChatAutonomousTurnRunner {
         }catch(e:Exception){
             if(e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException)throw e
             markUnavailable()
+            val draft=withContext(Dispatchers.IO){AutonomousJournal.savedDraft(ctx,assistantId)?.draft}
+            if(draft!=null){
+                progress("autonomous.content","partial")
+                val reason=if(draft.pending)appText("Incomplete or unconfirmed section. No automatic replay.","Bahagian terpotong atau belum disahkan. Tiada permintaan diulang secara automatik.")
+                    else appText("Saved sections are kept.","Bahagian yang siap telah disimpan.")
+                val preview=(draft.parts+draft.fragment).joinToString("\n\n").takeLast(6000)
+                return Outcome(appText("**Incomplete document**","**Dokumen belum siap**")+" "+draft.parts.size+"/"+draft.outline.size+
+                    "\n"+reason+"\nID: "+assistantId+"\n\n"+preview,false,responseTool,steps.snapshot(),partial=true)
+            }
             val unknown=e is AgentOutcomeUnverified
             progress("autonomous.task",if(unknown)"partial" else "unavailable")
             (if(unknown)"**Aksara Autonomous · Outcome Unknown**" else appText("**Aksara Autonomous · failed**","**Aksara Autonomous · gagal**"))+"\n\n"+(e.message?.take(200)?:"Runtime is unavailable.")+"\nID: "+assistantId to false
         }
-        return Outcome(result.first, result.second, responseTool)
+        return Outcome(result.first, result.second, responseTool,steps.snapshot())
     }
 }
