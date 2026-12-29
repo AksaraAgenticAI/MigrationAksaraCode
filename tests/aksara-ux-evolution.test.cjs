@@ -13,7 +13,9 @@ test('touch-responsive glass observes on the Initial pass and never consumes ges
   const block = d.slice(d.indexOf('val touchInput'), d.indexOf('} else Modifier', d.indexOf('val touchInput')));
   assert.doesNotMatch(block, /consume\(/);
   // Tilt and press are read in the layer block only, not in composition.
-  assert.match(d, /renderEffect=lens\?\.value\?\.effect\([\s\S]*?lightX=if\(physics\) AksaraTilt\.x\*\.9f[\s\S]*?touchAmount=touchPress\?\.value\?:0f,physics=physics\)/);
+  assert.match(d, /liquidGlassBackdrop\(haze,lens,radiusPx\) \{[\s\S]*?lightX=if\(interactive\) AksaraTilt\.x\*\.9f[\s\S]*?press=touchPress\?\.value\?:0f,[\s\S]*?dispersion=interactive/);
+  const adapter = read(main + 'core/design/LiquidGlassBackdrop.kt');
+  assert.match(adapter, /graphicsLayer \{[\s\S]*?val input = motion\(\)[\s\S]*?renderEffect = lens.effect/);
 });
 
 test('tilt uses sensor fusion with lifecycle-bounded registration and a still fallback', () => {
@@ -86,11 +88,14 @@ test('Sound Effect and Haptic Feedback live in Voice & Audio > Speech, in the ow
 test('the Dynamic Island shares the glass but stays still: no tilt, touch or dispersion on its surface', () => {
   const n = read(main + 'feature/chat/AksaraWorkspaceNavigation.kt');
   assert.match(n, /testTag="dynamic-island-surface"\}[^\n]*role=LiquidGlassRole\.Floating,border=Color\.Transparent,\s*\/\/[^\n]*\n\s*physics=false\)/);
-  const f = read(main + 'core/design/AksaraFluidity.kt');
-  assert.match(f, /if \(physics > 0\.5 && bevel > 0\.002\)/);
-  assert.match(f, /pressure\*0\.035\*physics/);
-  assert.match(f, /setFloatUniform\("touch",next\[6\],next\[7\],if\(physics\)press else 0f\)/);
-  assert.match(read(main + 'core/design/AksaraDesign.kt'), /val touchPress = if\(useShader && physics\)/);
+  const f = read('android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt');
+  assert.match(f, /if \(dispersion > 0\.5 && bevel > 0\.03\)/);
+  assert.match(f, /float pressure = touch.z \* exp/);
+  assert.match(f, /setFloatUniform\("touch", motion\.touchX, motion\.touchY, motion\.press\.coerceIn\(0f, 1f\)\)/);
+  const d = read(main + 'core/design/AksaraDesign.kt');
+  assert.match(d, /val interactive = optical && physics/);
+  assert.match(d, /val touchPress = if\(useShader && interactive\)/);
+  assert.match(d, /press=touchPress\?\.value\?:0f,[\s\S]*?dispersion=interactive/);
 });
 
 test('protected domains are untouched by the sensory work', () => {
@@ -101,7 +106,7 @@ test('protected domains are untouched by the sensory work', () => {
 
 test('protected glass (physics=false) never reads tilt, so tilting does not rebuild the Dynamic Island lens', () => {
   const d = read(main + 'core/design/AksaraDesign.kt');
-  assert.match(d, /lightX=if\(physics\) AksaraTilt\.x\*\.9f else 0f,lightY=if\(physics\) 1f-AksaraTilt\.y\*\.5f else 1f/);
+  assert.match(d, /lightX=if\(interactive\) AksaraTilt\.x\*\.9f else 0f,\s*lightY=if\(interactive\) 1f-AksaraTilt\.y\*\.5f else 1f/);
 });
 
 test('video wallpaper: asynchronous preparation, replacement shows at once, idle decoder released, failures not retried', () => {

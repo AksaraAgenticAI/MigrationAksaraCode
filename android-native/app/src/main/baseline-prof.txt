@@ -21977,7 +21977,6 @@ SPLmy/aksara/nativeapp/core/design/AksaraColors;->getForegroundInk-0d7_KjU()J
 HSPLmy/aksara/nativeapp/core/design/AksaraColors;->getMuted-0d7_KjU()J
 HSPLmy/aksara/nativeapp/core/design/AksaraColors;->getText-0d7_KjU()J
 Lmy/aksara/nativeapp/core/design/AksaraDesignKt;
-SPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->$r8$lambda$Hgbrjxcc5xVQw531oowfmL4BO2k()Lmy/aksara/nativeapp/core/design/FluidityLens;
 PLmy/aksara/nativeapp/core/design/AksaraDesignKt;->$r8$lambda$SiUWbSNC40IXuG4g5rsoumtNAt0(ZLandroidx/compose/ui/graphics/GraphicsLayerScope;)Lkotlin/Unit;
 SPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->$r8$lambda$hm9oHtyd2j9F0oz3EAyLeUgJOJI(Landroidx/compose/ui/graphics/Shape;Lkotlin/Lazy;FFZ[FLandroidx/compose/animation/core/Animatable;Landroidx/compose/ui/graphics/GraphicsLayerScope;)Lkotlin/Unit;
 SPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->$r8$lambda$iPKx8Imo2vgmpe1eeTNwm9m2H9o(Ljava/util/List;Ljava/lang/String;JLandroidx/compose/ui/graphics/drawscope/DrawScope;)Lkotlin/Unit;
@@ -21987,7 +21986,6 @@ HPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraButton-DnV8Q04(Ljava/l
 PLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraButton_DnV8Q04$lambda$1$0(ZLandroidx/compose/ui/graphics/GraphicsLayerScope;)Lkotlin/Unit;
 HPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraButton_DnV8Q04$lambda$2(FLjava/lang/String;Landroidx/compose/ui/unit/Dp;JZLjava/lang/String;Landroidx/compose/foundation/layout/BoxScope;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraGlassSurface-j6ahpZM(Landroidx/compose/ui/Modifier;FFLandroidx/compose/ui/graphics/Brush;JLandroidx/compose/ui/graphics/Shape;FLmy/aksara/nativeapp/core/design/LiquidGlassRole;Landroidx/compose/ui/graphics/Color;FLandroidx/compose/ui/graphics/Color;FZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
-SPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraGlassSurface_j6ahpZM$lambda$0$0()Lmy/aksara/nativeapp/core/design/FluidityLens;
 HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraGlassSurface_j6ahpZM$lambda$7$0$0(Landroidx/compose/ui/graphics/Shape;Lkotlin/Lazy;FFZ[FLandroidx/compose/animation/core/Animatable;Landroidx/compose/ui/graphics/GraphicsLayerScope;)Lkotlin/Unit;
 HSPLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraGlassSurface_j6ahpZM$lambda$7$1(Lkotlin/jvm/functions/Function3;Landroidx/compose/foundation/layout/BoxScope;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 PLmy/aksara/nativeapp/core/design/AksaraDesignKt;->AksaraGlassSurface_j6ahpZM$lambda$8(Landroidx/compose/ui/Modifier;FFLandroidx/compose/ui/graphics/Brush;JLandroidx/compose/ui/graphics/Shape;FLmy/aksara/nativeapp/core/design/LiquidGlassRole;Landroidx/compose/ui/graphics/Color;FLandroidx/compose/ui/graphics/Color;FZLkotlin/jvm/functions/Function3;IIILandroidx/compose/runtime/Composer;I)Lkotlin/Unit;
@@ -22391,14 +22389,6 @@ PLmy/aksara/nativeapp/core/design/FluidityInteractionKt$fluidityBackProgress$1$1
 PLmy/aksara/nativeapp/core/design/FluidityInteractionKt$fluidityBackProgress$1$1;->invoke(Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 HPLmy/aksara/nativeapp/core/design/FluidityInteractionKt$fluidityBackProgress$1$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 PLmy/aksara/nativeapp/core/design/FluidityInteractionKt$fluidityBackProgress$1$1$1;-><init>(Landroidx/compose/runtime/MutableFloatState;Landroidx/compose/runtime/State;)V
-Lmy/aksara/nativeapp/core/design/FluidityLens;
-SPLmy/aksara/nativeapp/core/design/FluidityLens;-><clinit>()V
-SPLmy/aksara/nativeapp/core/design/FluidityLens;-><init>()V
-SPLmy/aksara/nativeapp/core/design/FluidityLens;->effect$q(FF)F
-HSPLmy/aksara/nativeapp/core/design/FluidityLens;->effect(FFFFFFFFFFZ)Landroidx/compose/ui/graphics/RenderEffect;
-Lmy/aksara/nativeapp/core/design/FluidityLens$Companion;
-SPLmy/aksara/nativeapp/core/design/FluidityLens$Companion;-><init>()V
-SPLmy/aksara/nativeapp/core/design/FluidityLens$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 Lmy/aksara/nativeapp/core/design/FluidityMarkdownKt;
 SPLmy/aksara/nativeapp/core/design/FluidityMarkdownKt;-><clinit>()V
 HSPLmy/aksara/nativeapp/core/design/FluidityMarkdownKt;->markdownPresentationNeeded(Ljava/lang/String;)Z

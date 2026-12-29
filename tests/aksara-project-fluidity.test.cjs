@@ -9,11 +9,22 @@ const cortex="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("optical shader preserves one material across IME states",()=>{
   const d=read(main+"core/design/AksaraDesign.kt"),f=read(main+"core/design/AksaraFluidity.kt");
-  assert.match(f,/createRuntimeShaderEffect/);
-  assert.match(f,/backdrop.eval\(samplePoint\)/);
-  assert.match(d,/val useShader = optical && AksaraThemeState\.isDefault && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
-  assert.match(d,/val opticalShape=shape[\s\S]*?this\.shape=opticalShape;clip=true/);
-  assert.doesNotMatch(f,/color\.rgb \*= half\(1\.0\)-shade/);
+  const k=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),a=read(main+"core/design/LiquidGlassBackdrop.kt");
+  assert.match(k,/createRuntimeShaderEffect/);
+  assert.match(k,/backdrop.eval\(bounded\(p \+ d\)\)/);
+  assert.match(d,/val wantsShader = samplesBackdrop && !windowGlass && AksaraThemeState\.isDefault && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
+  assert.match(d,/Box\(modifier\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
+  assert.match(d,/if\(lens != null\)[\s\S]*?liquidGlassBackdrop\(haze,lens,radiusPx\)[\s\S]*?else \{[\s\S]*?hazeBlur/);
+  assert.match(a,/child\.place\(-pad, -pad\)/);
+  for(const axis of ["minIntrinsicWidth","maxIntrinsicWidth","minIntrinsicHeight","maxIntrinsicHeight"])
+    assert.match(a,new RegExp("override fun IntrinsicMeasureScope\\."+axis+"[^\\n]*= 0"));
+  assert.doesNotMatch(a,/constraints\.maxWidth|constraints\.maxHeight/);
+  assert.match(a,/val w = constraints.minWidth[\s\S]*?val h = constraints.minHeight/);
+  assert.match(a,/Geometry\(w,h,radiusPx,density,[\s\S]*?size\.width,size\.height,pad,pad\)/);
+  assert.match(a,/HazeSampling\.FullResolution/);
+  assert.match(a,/drawInput\(\)/);
+  assert.doesNotMatch(a,/hazeBlur/);
+  assert.doesNotMatch(k,/color\.rgb \*= half\(1\.0\)-shade/);
   assert.match(d,/ime -> 2.dp/);
   assert.match(d,/optical && AksaraThemeState\.isDefault -> AksaraGlassTokens\.wallpaperOpticalBlur[\s\S]*?ime -> 2\.dp[\s\S]*?optical -> 6\.dp/);
   assert.match(d,/val wallpaperOpticalBlur = 3\.dp/);
@@ -63,25 +74,25 @@ test("refresh hint defers to Android and is scoped to active foreground work",()
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/FluidityRefreshHint\(active=!overlayVisible/);
 });
 test("optical lens follows rounded geometry and Markdown segmentation runs off main",()=>{
- assert.match(read(main+"core/design/AksaraFluidity.kt"),/uniform float corner/);
- assert.match(read(main+"core/design/AksaraFluidity.kt"),/length\(outside\)/);
+ assert.match(read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),/uniform float corner/);
+ assert.match(read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),/length\(outside\)/);
  assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source\)\}/);
 });
 test("physical lens: real scene sampling, rim-only dispersion, white tilt specular and no darkening",()=>{
  // Owner-approved 2026-12-21 (UX Evolution): specular, touch and dispersion replace the
  // earlier pass-through lens. The scene is still sampled, never replaced by a decorative gradient.
- const lens=read(main+"core/design/AksaraFluidity.kt");
+ const lens=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
  const shader=lens.split('const val SOURCE = """')[1].split('"""')[0];
- assert.match(shader,/half4 scene = backdrop\.eval\(samplePoint\);/);
+ assert.match(shader,/half4 scene = backdrop\.eval\(bounded\(p \+ d\)\);/);
  assert.match(shader,/return scene;/);
  // Spectral separation only inside the rim bevel, and only for red/blue sample offsets of a few percent.
- assert.match(shader,/if \(physics > 0\.5 && bevel > 0\.002\) \{[\s\S]*?bend\*1\.06[\s\S]*?bend\*0\.94[\s\S]*?\}/);
+ assert.match(shader,/if \(dispersion > 0\.5 && bevel > 0\.03\) \{[\s\S]*?scene\.r = backdrop\.eval\(bounded\(p \+ d\*1\.025\)\)\.r[\s\S]*?scene\.b = backdrop\.eval\(bounded\(p \+ d\*0\.975\)\)\.b[\s\S]*?\}/);
  // Specular is neutral white light (no tinted glow) and premultiplied-safe.
- assert.match(shader,/scene\.rgb = min\(scene\.rgb\*half\(1\.03\) \+ half3\(sheen\)\*scene\.a, half3\(scene\.a\)\)/);
- assert.match(shader,/dot\(normal, -normalize\(light/);
+ assert.match(shader,/scene\.rgb = clamp\(scene\.rgb \+ \(half3\(scene\.a\)-scene\.rgb\)\*reflected, half3\(0\.0\),half3\(scene\.a\)\)/);
+ assert.match(shader,/lightDir = normalize\(float3\(light, 0\.8\)\)/); assert.match(shader,/dot\(n,halfDir\)/);
  // Liquid Glass 2.0 never darkens the scene, and its light exists only inside the bevel: no outline.
  assert.doesNotMatch(shader,/luminance|half\(1\.0\)\s*-/);
- assert.match(shader,/half sheen = half\(\(near\*near\*0\.34 \+ far\*far\*0\.16\)\*bevel\*strength/);
+ assert.match(shader,/half reflected = half\(bevel \* strength \* \(fresnel\*0\.45 \+ spec\*0\.16\)\)/);
  assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
@@ -149,7 +160,9 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.match(f,/LocalFluidityIme = compositionLocalOf/);
   assert.match(d,/val ime = material == LiquidGlassRole.Floating && LocalFluidityIme.current/);
   assert.match(d,/material == LiquidGlassRole.Bubble -> AksaraGlassTokens.bubbleBlur/);
-  assert.match(d,/val samplingClip=if\(material==LiquidGlassRole.Bubble\)Modifier else Modifier.clip\(shape\)/);
+  assert.match(d,/val samplesBackdrop = optical \|\| material == LiquidGlassRole.Bubble/);
+  assert.match(d,/val interactive = optical && physics/);
+  assert.match(d,/LocalOpticalBackdrop provides \(if\(samplesBackdrop\) haze/);
   // No elevation shadow under translucent glass (post-build #754 edge audit).
   assert.match(d,/Box\(modifier\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
   assert.doesNotMatch(d,/Modifier\.shadow\(/);
@@ -185,4 +198,40 @@ test("global motion policy reaches in-flight page springs and switch draws",()=>
  assert.match(p,/page === carriedPage && carried != 0f/);
  assert.match(m,/drawBehind\{drawRect\(thumbInk.copy\(alpha=.45f\+\.55f\*at.coerceIn\(0f,1f\)\)\)\}/);
  assert.match(s,/DashboardPanel\(state,dashboardScroll,active=screenActive&&page.live/);
+});
+
+test("native integrated glass uses the same optical kernel and aligned displayed source",()=>{
+  const root="android-native/integrations/look/src/main/java/my/aksara/look/";
+  const w=read(root+"WindowPicture.kt"),look=read(root+"AksaraLook.kt"),glass=read(root+"Glass.kt"),sheets=read(root+"Sheets.kt");
+  assert.match(w,/LiquidGlassMaterial\.Renderer\.create\(\)/);
+  assert.match(w,/hardwareOptics = glass && Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated/);
+  assert.match(w,/scene\(AksaraWallpaper.clear, if \(rim\) pad else 0\)/);
+  assert.match(w,/width\+2\*pad,height\+2\*pad,pad.toFloat\(\),pad.toFloat\(\)/);
+  assert.match(w,/scene\(AksaraWallpaper.settled\)/);
+  assert.doesNotMatch(w,/uniform shader|RuntimeShader\(/);
+  assert.match(look,/windowFor\(owner: View\)/);
+  assert.match(look,/context is Activity\) return context.window.decorView/);
+  assert.match(glass,/GlassSurface\(with\(density\)/);
+  assert.match(sheets,/InsetDrawable\(GlassSurface/);
+  // Integrated media keeps its actual scene: authored live poster/video
+  // first frame, not a second live wallpaper or a captured foreign screen.
+  assert.match(read(main+"core/design/IntegratedAppearance.kt"),/video as its first frame/);
+});
+
+test("production keeps one optical kernel and the original baseline only for paired tests",()=>{
+  const look="android-native/integrations/look/src/main/java/my/aksara/look/";
+  const old=read(main+"core/design/AksaraFluidity.kt");
+  const baseline=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/core/design/FluidityLens.kt");
+  assert.doesNotMatch(old,/class FluidityLens|RuntimeShader|uniform shader/);
+  assert.doesNotMatch(read("android-native/app/src/main/baseline-prof.txt"),/core\/design\/FluidityLens/);
+  // Exact baseline class from pre-adoption main; moving it cannot make the
+  // old path artificially slower or faster in the paired fixture.
+  assert.equal(require("node:crypto").createHash("sha256").update(baseline.slice(baseline.indexOf("internal class FluidityLens"))).digest("hex"),
+    "0c320b1f0f40bd4605ffdd6fae2662051189025fa2ccacc805195c9db57f18f6");
+  const kernel=read(look+"LiquidGlassMaterial.kt"),win=read(look+"WindowPicture.kt");
+  assert.doesNotMatch(kernel,/listOf\(|Pair<Geometry|motion\.copy\(/);
+  assert.match(kernel,/previousGeometry == geometry && previousMotion == motion/);
+  assert.match(kernel,/shader\.setInputShader\("backdrop", input\)/);
+  assert.match(win,/changedPicture \|\| placed != lastPlaced/);
+  assert.match(win,/paint\.shader = visibleScene/);
 });
