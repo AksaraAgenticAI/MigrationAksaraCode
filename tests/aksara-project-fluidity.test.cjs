@@ -279,7 +279,7 @@ test("offscreen full-height glass retains right-side sampling support and one op
   const adapter=read(main+"core/design/LiquidGlassBackdrop.kt");
   assert.match(adapter,/OpticalInsets\(room\(origin.x\),room\(origin.y\),\s*room\(root.width - coordinates.size.width - origin.x\),\s*room\(root.height - coordinates.size.height - origin.y\)\)/);
   assert.match(adapter,/w \+ pad.left \+ pad.right,h \+ pad.top \+ pad.bottom/);
-  assert.match(adapter,/translate\(-modifierBounds.left,-modifierBounds.top\) \{ drawInput\(\) \}/);
+  assert.match(adapter,/translate\(-modifierBounds.left,-modifierBounds.top\) \{ this@draw\.drawInput\(\) \}/);
   const dashboard=read(main+"feature/dashboard/DashboardPanel.kt");
   assert.match(dashboard,/bevelLimitDp=DashboardLayout.PADDING-2f/);
   const profile=t=>Math.pow(Math.max(0,Math.sin(Math.PI*t)),1.35);

@@ -54,7 +54,7 @@ private object LiquidGlassSourceEffect : HazeEffectFactory<Unit> {
             // the internal layer still clips against the viewport. Otherwise
             // the Dashboard's offscreen left edge translates its entire scene
             // and causes a hard discontinuity at its visible right edge.
-            translate(-modifierBounds.left,-modifierBounds.top) { drawInput() }
+            translate(-modifierBounds.left,-modifierBounds.top) { this@draw.drawInput() }
         }
     }
 }
