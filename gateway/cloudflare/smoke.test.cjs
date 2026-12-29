@@ -17,6 +17,8 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   });
   const origin = "https://aksara-gateway.fixture.workers.dev";
   const allowedIp = "192.0.2.21";
+  const config = JSON.parse(readFileSync(path.join(gateway, "wrangler.jsonc"), "utf8"));
+  const calls = [];
   const worker = new Miniflare(convertV4MiniflareOptions({
     cf: false,
     workers: [{
@@ -24,9 +26,29 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
       modules: true,
       script: readFileSync(path.join(bundle, "worker.js"), "utf8"),
       scriptPath: "worker.js",
-      compatibilityDate: "2026-12-17",
-      compatibilityFlags: ["nodejs_compat"],
-      bindings: {ALLOWED_ORIGIN: origin, AKSARA_PREVIEW_ALLOWED_IP: allowedIp},
+      compatibilityDate: config.compatibility_date,
+      compatibilityFlags: config.compatibility_flags,
+      bindings: {
+        ALLOWED_ORIGIN: origin,
+        AKSARA_PREVIEW_ALLOWED_IP: allowedIp,
+        ILMU_API_KEY: "fixture-ilmu-key"
+      },
+      outboundService: async request => {
+        calls.push(request.url);
+        assert.equal(request.url, "https://api.ilmu.ai/v1/chat/completions");
+        assert.equal(request.headers.get("Authorization"), "Bearer fixture-ilmu-key");
+        const {model, stream} = await request.json();
+        assert.equal(stream, true);
+        const frames = [
+          {model, choices: [{index: 0, delta: {content: "ILMU fixture OK"}}]},
+          {model, choices: [{index: 0, delta: {}, finish_reason: "stop"}],
+            usage: {prompt_tokens: 30, completion_tokens: 4, total_tokens: 34}}
+        ];
+        const wire = frames.map(frame => "data: " + JSON.stringify(frame) + "\n\n").join("");
+        return new Response(wire + "data: [DONE]\n\n", {
+          headers: {"Content-Type": "text/event-stream"}
+        });
+      },
       durableObjects: {GATEWAY_LEDGER: {className: "GatewayLedger", useSQLite: true}}
     }]
   }));
@@ -57,6 +79,18 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   assert.deepEqual(frames.map(frame => frame.type), ["start", "done"]);
   assert.equal(frames[1].reply, "42");
   assert.equal(frames[1].model, "native-calculator");
+
+  const providerResponse = await worker.dispatchFetch(url, {
+    method: "POST", headers,
+    body: JSON.stringify({...payload, calculatorOnly: false, nativeIntentResolved: true, question: "Say OK."})
+  });
+  const providerFrames = (await providerResponse.text()).trim().split("\n").map(JSON.parse);
+  const terminal = providerFrames.at(-1);
+  assert.equal(terminal.type, "done", JSON.stringify({terminal, calls}));
+  assert.equal(terminal.provider, "ilmu");
+  assert.equal(terminal.reply, "ILMU fixture OK");
+  assert.ok(providerFrames.some(frame => frame.type === "delta"));
+  assert.equal(calls.length, 1);
 
   const {GATEWAY_LEDGER} = await worker.getBindings("gateway");
   const stub = GATEWAY_LEDGER.get(GATEWAY_LEDGER.idFromName("test"));
