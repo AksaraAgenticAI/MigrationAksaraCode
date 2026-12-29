@@ -18,14 +18,15 @@ object LiquidGlassMaterial {
         val width: Float, val height: Float, val corner: Float, val density: Float,
         val sourceWidth: Float = width, val sourceHeight: Float = height,
         val left: Float = 0f, val top: Float = 0f,
+        val bevelLimitDp: Float = 18f,
     ) {
         val valid: Boolean get() = width.isFinite() && height.isFinite() && corner.isFinite() && density.isFinite() &&
             sourceWidth.isFinite() && sourceHeight.isFinite() && left.isFinite() && top.isFinite() &&
-            width > 1f && height > 1f && density > 0f && corner >= 0f && left >= 0f && top >= 0f &&
+            bevelLimitDp.isFinite() && bevelLimitDp >= 2f && width > 1f && height > 1f && density > 0f && corner >= 0f && left >= 0f && top >= 0f &&
             sourceWidth >= left + width && sourceHeight >= top + height
         val radius: Float get() = corner.coerceIn(0f, min(width, height) * .5f)
         /** Maximum bevel width in source pixels. Source adapters may request matching outsets. */
-        val bevel: Float get() = (min(width, height) * .245f).coerceIn(2f * density, 18f * density).coerceAtMost(min(width, height) * .5f)
+        val bevel: Float get() = (min(width, height) * .36f).coerceIn(2f * density, bevelLimitDp * density).coerceAtMost(min(width, height) * .5f)
     }
 
     data class Motion(
@@ -184,11 +185,16 @@ object LiquidGlassMaterial {
             float3 halfDir = normalize(lightDir + float3(0.0,0.0,1.0));
             float fresnel = 0.034 + 0.966 * pow(1.0 - reflectedCos, 5.0);
             float spec = pow(max(dot(n,halfDir),0.0), 8.0);
-            float localReflection = max(arc, endLight*0.36);
-            float shoulder = (0.008 + 0.004*max(dot(normal,light),0.0))*(1.0-endLight);
-            float reflectionProfile = smoothstep(0.0,0.30,t) * (1.0-smoothstep(0.30,1.0,t));
+            // The old cap-only light left most of a pill optically blank.
+            // Reflect a finite directional environment across the convex
+            // shoulder, with stronger localized highlights towards the caps.
+            // One broad lobe, zero at both boundaries; no continuous rim,
+            // opaque body, extra tint or secondary reflection pass.
+            float facing = 0.5 + 0.5 * dot(normal,normalize(light + float2(0.0001,0.0)));
+            float localReflection = mix(0.30 + 0.18*facing,1.0,max(arc,endLight*0.36));
+            float reflectionProfile = pow(max(0.0,sin(3.14159265*t)),1.35);
             half reflected = half(reflectionProfile * strength * reflectionScale *
-                (localReflection * (fresnel*0.42 + spec*0.20) + shoulder));
+                localReflection * (fresnel*0.62 + spec*0.20));
             // Premultiplied reflected colour; geometric coverage is applied below.
             scene.rgb = clamp(scene.rgb + (half3(scene.a)-scene.rgb)*reflected, half3(0.0),half3(scene.a));
             // Geometric coverage, not a material-opacity/tint layer. On the

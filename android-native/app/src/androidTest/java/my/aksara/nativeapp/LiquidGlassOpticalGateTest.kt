@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH, FOCUSED_BASE, FOCUSED_SURFACE, STANDALONE_OWNER, NESTED_OWNER }
+    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH, FOCUSED_BASE, FOCUSED_SURFACE, FOCUSED_PANEL, FOCUSED_PANEL_CARD, STANDALONE_OWNER, NESTED_OWNER }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -138,12 +138,22 @@ class LiquidGlassOpticalGateTest {
                         renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
                     }
                 }.liquidGlassSource(haze))
-                Path.FOCUSED_BASE, Path.FOCUSED_SURFACE -> {
+                Path.FOCUSED_BASE, Path.FOCUSED_SURFACE, Path.FOCUSED_PANEL, Path.FOCUSED_PANEL_CARD -> {
                     val focused = requireNotNull(AksaraModalFocusLayer(haze,{1f},Modifier.matchParentSize(),takesTouch=false))
                     if(path==Path.FOCUSED_SURFACE) CompositionLocalProvider(LocalBackdrop provides haze,LocalFocusedGlassBackdrop provides focused) {
                         AksaraGlassSurface(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp),radius=22.dp,
                             role=LiquidGlassRole.Modal,physics=false) {}
                     }
+                    if(path==Path.FOCUSED_PANEL || path==Path.FOCUSED_PANEL_CARD)
+                        CompositionLocalProvider(LocalBackdrop provides haze,LocalFocusedGlassBackdrop provides focused) {
+                            // Full-height shell with a left edge outside the viewport, just like Dashboard.
+                            AksaraGlassSurface(Modifier.offset((-28).dp,0.dp).size(172.dp,120.dp),
+                                radius=20.dp,role=LiquidGlassRole.Modal,physics=false,bevelLimitDp=10f) {
+                                if(path==Path.FOCUSED_PANEL_CARD) AksaraGlassSurface(
+                                    Modifier.offset(80.dp,33.dp).size(80.dp,54.dp),radius=14.dp,
+                                    role=LiquidGlassRole.Row,physics=false,border=Color.Transparent) {}
+                            }
+                        }
                 }
                 Path.STANDALONE_OWNER, Path.NESTED_OWNER -> CompositionLocalProvider(LocalBackdrop provides haze) {
                     if(path==Path.NESTED_OWNER) AksaraGlassSurface(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp),
@@ -331,9 +341,24 @@ class LiquidGlassOpticalGateTest {
                 keep(image,"uniform-${which.name}")
                 fun delta(x:Int,y:Int)=distance(raw.getPixel(x,y),image.getPixel(x,y))
                 for(x in px(straight.first)..px(straight.last)) {
-                    for(y in px(top)..px(bottom)) {
-                        if(y<px(top+10) || y>=px(bottom-10))
-                            assertTrue("$which white band at $x,$y",delta(x,y)<=9)
+                    // The owner explicitly requires a visible broad straight
+                    // shoulder, not the previous completely invisible body.
+                    // Retain the <=9 boundary limit; additionally reject a
+                    // narrow or doubled radial light band and overbright rim.
+                    for(profile in listOf(
+                        (0..15).map{d->delta(x,px(top+d))},
+                        (1..16).map{d->delta(x,px(bottom-d))})) {
+                        assertTrue("$which white boundary at $x: $profile",profile.first()<=9)
+                        val peak=profile.max()
+                        assertTrue("$which overbright straight rim at $x: $profile",peak<=70)
+                        if(peak>15){
+                            assertTrue("$which thin white band at $x: $profile",profile.count{it>=peak*.5f}>=4)
+                            assertTrue("$which highlight is at the clip: $profile",profile.indexOf(peak)>=3)
+                        }
+                        for(i in profile.indices) for(j in i+1 until profile.size) for(k in j+1 until profile.size) {
+                            val both=minOf(profile[i],profile[k])
+                            assertTrue("$which double straight reflection: $profile",both<20||both-profile[j]<12)
+                        }
                     }
                 }
                 assertTrue("$which lost its curved highlight", (px(cap.first)..px(cap.last)).any { x ->
@@ -523,6 +548,14 @@ class LiquidGlassOpticalGateTest {
                 distance(raw.getPixel(x,y),search.getPixel(x,y))
             }
             File(evidenceDir(),"hotfix-single-shoulder.json").writeText(JSONObject().put("samples",JSONArray(samples)).toString(2))
+            // A uniform scene cannot reveal refraction by itself: the straight
+            // shoulder also needs directional reflection, rather than isolated caps.
+            val straight=(1..15).map { d ->
+                val x=(90*density).roundToInt();val y=((83-d)*density).roundToInt()
+                distance(raw.getPixel(x,y),search.getPixel(x,y))
+            }
+            File(evidenceDir(),"hotfix-body-profile.json").writeText(JSONObject().put("straight",JSONArray(straight)).toString(2))
+            assertTrue("No optical body along the straight side: $straight",straight.count{it>=15}>=4)
             assertTrue("The glass must still have a visible highlight: $samples",samples.max()>=25)
             for(i in samples.indices) for(j in i+1 until samples.size) for(k in j+1 until samples.size) {
                 val peak=minOf(samples[i],samples[k])
@@ -556,6 +589,28 @@ class LiquidGlassOpticalGateTest {
             for(x in px(40)..px(48)) for(yy in px(15)..px(23))
                 assertTrue("Nested lens compounded the parent's optics at $x,$yy",
                     distance(nested.getPixel(x,yy),own.getPixel(x,yy))<=12)
+        } finally { compose.runOnUiThread { AksaraThemeState.set(theme) } }
+    }
+
+    @Test fun fullHeightOffscreenShellKeepsFocusContinuousAcrossItsVisibleEdgeAndCards() {
+        if(Build.VERSION.SDK_INT<33) return
+        val theme=AksaraThemeState.theme
+        try {
+            compose.runOnUiThread { AksaraThemeState.set("default");variant=0 }
+            compose.setContent { Fixture() }
+            val focus=capture(Path.FOCUSED_BASE)
+            val panel=capture(Path.FOCUSED_PANEL)
+            val cards=capture(Path.FOCUSED_PANEL_CARD)
+            keep(focus,"hotfix-panel-focus");keep(panel,"hotfix-panel-shell");keep(cards,"hotfix-panel-card")
+            val density=compose.activity.resources.displayMetrics.density
+            fun px(dp:Int)=(dp*density).roundToInt()
+            // The source's recorded focus must join at the precise visible
+            // right edge, including rows crossing strong checkerboard contrast.
+            val shell=(px(26)..px(94)).map { y -> distance(focus.getPixel(px(144)-1,y),panel.getPixel(px(144)-1,y)) }
+            val child=(px(50)..px(70)).map { y -> distance(panel.getPixel(px(132)-1,y),cards.getPixel(px(132)-1,y)) }
+            File(evidenceDir(),"hotfix-panel-boundaries.json").writeText(JSONObject().put("shell",JSONArray(shell)).put("card",JSONArray(child)).toString(2))
+            assertTrue("Offscreen shell cuts its visible focus: $shell",shell.max()<=24)
+            assertTrue("Nested card cuts its enclosing shell: $child",child.max()<=24)
         } finally { compose.runOnUiThread { AksaraThemeState.set(theme) } }
     }
 

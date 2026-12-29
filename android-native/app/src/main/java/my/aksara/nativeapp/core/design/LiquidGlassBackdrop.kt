@@ -2,7 +2,7 @@ package my.aksara.nativeapp.core.design
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -58,23 +58,30 @@ internal fun Modifier.liquidGlassBackdrop(
     source: HazeState,
     lens: LiquidGlassMaterial.Renderer,
     radiusPx: Float,
+    focusedScene: Boolean = false,
+    bevelLimitDp: Float = 18f,
     motion: () -> LiquidGlassMaterial.Motion,
 ): Modifier {
-    val requested = with(LocalDensity.current) { 8.dp.roundToPx() }
+    // The captured focus node already has a blur. Give its existing filter
+    // enough input beyond a panel edge even when another edge is offscreen.
+    val requested = with(LocalDensity.current) { (if(focusedScene) 24.dp else 8.dp).roundToPx() }
     val overscan = remember(requested) { BackdropOverscan(requested) }
     return onGloballyPositioned { coordinates ->
         // A capture that starts outside the root is clipped at the scene origin.
         // Keep the layer and shader in the same coordinate space, even mid-slide.
         val origin = coordinates.positionInRoot()
         val root = coordinates.findRootCoordinates().size
-        val room = minOf(minOf(origin.x, origin.y),
-            root.width - coordinates.size.width - origin.x,
-            root.height - coordinates.size.height - origin.y)
-        overscan.margin.intValue = room.toInt().coerceIn(0, requested)
+        // Each side owns its own room. The full-height, left-offscreen
+        // Dashboard previously forced ALL outsets to zero, including the
+        // visible right edge. This cropped the recorded focus input there.
+        fun room(value: Float) = value.toInt().coerceIn(0, requested)
+        overscan.insets.value = OpticalInsets(room(origin.x),room(origin.y),
+            room(root.width - coordinates.size.width - origin.x),
+            room(root.height - coordinates.size.height - origin.y))
     }.then(overscan).graphicsLayer {
-        val pad = overscan.margin.intValue.toFloat()
-        val w = size.width - 2 * pad
-        val h = size.height - 2 * pad
+        val pad = overscan.insets.value
+        val w = size.width - pad.left - pad.right
+        val h = size.height - pad.top - pad.bottom
         // Preserve the previous Fluidity quantization; stable gestures and tilt
         // reuse the cached RenderEffect. No input is read during composition.
         val input = motion()
@@ -84,7 +91,7 @@ internal fun Modifier.liquidGlassBackdrop(
             press = press, touchX = if (press > 0f) q(input.touchX, 1f) else 0f,
             touchY = if (press > 0f) q(input.touchY, 1f) else 0f)
         renderEffect = lens.effect(LiquidGlassMaterial.Geometry(w,h,radiusPx,density,
-            size.width,size.height,pad,pad),stable)?.asComposeRenderEffect()
+            size.width,size.height,pad.left.toFloat(),pad.top.toFloat(),bevelLimitDp),stable)?.asComposeRenderEffect()
     }.liquidGlassSource(source)
 }
 
@@ -94,8 +101,9 @@ internal fun Modifier.liquidGlassBackdrop(
  * Default LayoutModifier intrinsics run a synthetic unbounded measure; only
  * the final matchParentSize pass is eligible to allocate the padded layer.
  */
+private data class OpticalInsets(val left:Int,val top:Int,val right:Int,val bottom:Int)
 private class BackdropOverscan(requested: Int) : LayoutModifier {
-    val margin = mutableIntStateOf(requested)
+    val insets = mutableStateOf(OpticalInsets(requested,requested,requested,requested))
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = 0
@@ -110,8 +118,8 @@ private class BackdropOverscan(requested: Int) : LayoutModifier {
             val child = measurable.measure(Constraints.fixed(w,h))
             return layout(w,h) { child.place(0,0) }
         }
-        val pad = margin.intValue
-        val child = measurable.measure(Constraints.fixed(w + 2 * pad,h + 2 * pad))
-        return layout(w,h) { child.place(-pad, -pad) }
+        val pad = insets.value
+        val child = measurable.measure(Constraints.fixed(w + pad.left + pad.right,h + pad.top + pad.bottom))
+        return layout(w,h) { child.place(-pad.left, -pad.top) }
     }
 }

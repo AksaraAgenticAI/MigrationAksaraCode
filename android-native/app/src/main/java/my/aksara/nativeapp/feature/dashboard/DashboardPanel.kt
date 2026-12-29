@@ -142,7 +142,10 @@ private val panelRadius=28.dp
                 // Keeps taps on the panel from closing it. Not clickable: that would merge everything inside into one button.
                 .pointerInput(Unit){detectTapGestures{}}
                 .testTag("dashboard-panel"),
-                radius=panelRadius,blur=AksaraModalStyle.blur,role=LiquidGlassRole.Modal,border=Color.Transparent,physics=false) {
+                radius=panelRadius,blur=AksaraModalStyle.blur,role=LiquidGlassRole.Modal,border=Color.Transparent,physics=false,
+                // The common material's shell shoulder ends before its cards.
+                // No child replaces a displaced parent pixel at a card boundary.
+                bevelLimitDp=DashboardLayout.PADDING-2f) {
                 Column(Modifier.fillMaxSize().padding(start=panelRadius)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start+WindowInsetsSides.Vertical))
                     .padding(top=LocalWorkspaceIslandHeight.current)) {

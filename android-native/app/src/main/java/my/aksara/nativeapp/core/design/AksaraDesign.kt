@@ -241,7 +241,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
     role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
-    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, reflectionScale:Float=1f, content: @Composable BoxScope.() -> Unit) {
+    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, reflectionScale:Float=1f, bevelLimitDp:Float=18f, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val rawBackdrop = LocalBackdrop.current
     val haze = LocalFocusedGlassBackdrop.current?.takeIf { it.original === rawBackdrop }?.visible ?: rawBackdrop
@@ -330,7 +330,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         if(windowGlass)Box(Modifier.matchParentSize().aksaraGlass(radius,tone))
         else if(samplesBackdrop) {
             if(lens != null) {
-                Box(Modifier.matchParentSize().liquidGlassBackdrop(haze,lens,radiusPx) {
+                Box(Modifier.matchParentSize().liquidGlassBackdrop(haze,lens,radiusPx,focusedScene=haze !== rawBackdrop,bevelLimitDp=bevelLimitDp) {
                     LiquidGlassMaterial.Motion(
                         lightX=if(interactive) AksaraTilt.x*.9f else 0f,
                         lightY=if(interactive) 1f-AksaraTilt.y*.5f else 1f,
