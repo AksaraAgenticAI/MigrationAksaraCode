@@ -199,8 +199,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         )
     }
     }
-    AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
-    CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
+    val focused=AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())
+    val workspaceFocus=my.aksara.nativeapp.feature.chat.LocalWorkspaceVisibleFocus.current
+    SideEffect { workspaceFocus?.value=focused }
+    DisposableEffect(workspaceFocus) { onDispose { workspaceFocus?.value=null } }
+    CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress,LocalFocusedGlassBackdrop provides focused) {
     CortexDialogs(vm,dashboardScroll,::setInput,onEraseLocal,privacyEnabled)
     }
     }

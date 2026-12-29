@@ -208,6 +208,10 @@ internal val LocalOpenText = staticCompositionLocalOf { false }
 /** Inside an integrated app the glass samples the wallpaper of that app's window, as everything there does. */
 internal val LocalWindowGlass = staticCompositionLocalOf { false }
 val LocalBackdrop = staticCompositionLocalOf<HazeState> { error("Backdrop source missing") }
+/** An already-displayed focus scene, never a rendered glass or foreground.
+ * Retain the original input identity so isolated/native scenes cannot inherit it. */
+internal data class FocusedGlassBackdrop(val original:HazeState,val visible:HazeState)
+internal val LocalFocusedGlassBackdrop = staticCompositionLocalOf<FocusedGlassBackdrop?> { null }
 // Optional screen-local outline accent; the default preserves the shared theme palette.
 val LocalGlassOutlineAccent = staticCompositionLocalOf<Color?> { null }
 /** CSS gradient angles use physical viewport geometry, rather than corner-to-corner offsets. */
@@ -237,16 +241,18 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
     role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
-    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, content: @Composable BoxScope.() -> Unit) {
+    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, reflectionScale:Float=1f, bevelLimitDp:Float=18f, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
-    val haze = LocalBackdrop.current
+    val rawBackdrop = LocalBackdrop.current
+    val haze = LocalFocusedGlassBackdrop.current?.takeIf { it.original === rawBackdrop }?.visible ?: rawBackdrop
+    val nestedScene = LocalOpticalBackdrop.current === haze
     val requested = if(role == LiquidGlassRole.Auto) {
         if(depth == 0) LiquidGlassRole.Floating else LiquidGlassRole.Row
     } else role
     // Nested controls read the original source, never their parent's composited pixels.
     // Resolve them as rows to avoid adding another press observer or modal focus owner.
     val nestedOptical = (requested == LiquidGlassRole.Floating || requested == LiquidGlassRole.Modal || requested == LiquidGlassRole.Bubble) &&
-        LocalOpticalBackdrop.current === haze
+        nestedScene
     val material = if(nestedOptical) LiquidGlassRole.Row else requested
     // Only Floating has an IME-dependent visible blur/elevation branch. Bubble
     // and Modal resolve fixed blur before that branch.
@@ -324,12 +330,12 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
         if(windowGlass)Box(Modifier.matchParentSize().aksaraGlass(radius,tone))
         else if(samplesBackdrop) {
             if(lens != null) {
-                Box(Modifier.matchParentSize().liquidGlassBackdrop(haze,lens,radiusPx) {
+                Box(Modifier.matchParentSize().liquidGlassBackdrop(haze,lens,radiusPx,focusedScene=haze !== rawBackdrop,bevelLimitDp=bevelLimitDp) {
                     LiquidGlassMaterial.Motion(
                         lightX=if(interactive) AksaraTilt.x*.9f else 0f,
                         lightY=if(interactive) 1f-AksaraTilt.y*.5f else 1f,
                         touchX=touchPoint[0],touchY=touchPoint[1],press=touchPress?.value?:0f,
-                        strength=refractionScale,dispersion=interactive)
+                        strength=refractionScale,dispersion=interactive,reflectionScale=reflectionScale,nested=nestedScene)
                 })
             } else {
                 // API < 33, inactive workspace or unavailable runtime shader:
@@ -375,7 +381,7 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
     }
     // A working lens owns its highlights. The fallback gets one selection cue only.
     AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Row,border=Color.Transparent,
-        physics=false,fallbackRimStrength=1.8f*strength) {}
+        physics=false,fallbackRimStrength=1.8f*strength,reflectionScale=1.35f*strength) {}
 }
 
 /** Soft selection cue on low-detail wallpaper without whitening the centre. */
@@ -475,17 +481,33 @@ internal fun aksaraBackdropBlur(radius:Dp):HazeBlurStyle = HazeBlurStyle {
 }
 
 /** A sibling of the wallpaper source and modal, never part of either optical layer. */
-@Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier) {
+@Composable internal fun AksaraModalFocusLayer(scene:HazeState,progress:Float,modifier:Modifier=Modifier):FocusedGlassBackdrop? =
     AksaraModalFocusLayer(scene,{progress},modifier)
-}
-/** Reads its progress here, so that the screen under it is not composed again for every step of the blur. */
-@Composable internal fun AksaraModalFocusLayer(scene:HazeState,motion:()->Float,modifier:Modifier=Modifier,takesTouch:Boolean=true) {
+
+/** Captures only the already visible wallpaper focus, never glass or content.
+ * The original source stays separate for functional focus/further overlays. */
+@Composable internal fun AksaraModalFocusLayer(scene:HazeState,motion:()->Float,modifier:Modifier=Modifier,takesTouch:Boolean=true):FocusedGlassBackdrop? {
     val progress=motion()
-    if(progress<=.001f)return
+    if(progress<=.001f)return null
     val strength=progress.coerceIn(0f,1f)
     val focusRadius=if(AksaraThemeState.isDefault) AksaraGlassTokens.clearWallpaperFocusBlur
         else AksaraGlassTokens.modalWallpaperFocusBlur
     val style=remember(strength,focusRadius){aksaraBackdropBlur(focusRadius*strength)}
-    Box(modifier.graphicsLayer{alpha=FluidMotion.cover(strength)}.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality))
-        .then(if(takesTouch)Modifier.pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}} else Modifier))
+    val cover=FluidMotion.cover(strength)
+    val shield=if(takesTouch)Modifier.pointerInput(Unit){awaitPointerEventScope{while(true){awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}} else Modifier
+    // Flat themes and unsupported devices retain their exact former path.
+    if(!AksaraThemeState.isDefault || android.os.Build.VERSION.SDK_INT<33) {
+        Box(modifier.graphicsLayer{alpha=cover}.then(Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality)).then(shield))
+        return null
+    }
+    val visible=remember(scene){HazeState()}
+    // During opening, capture the actual raw-plus-focus composite, not a
+    // partially transparent focus copy that a lens would blend a second time.
+    // At rest the existing opaque focus pass is the only child and only blur.
+    Box(modifier.hazeSource(visible).then(shield)) {
+        if(cover<.999f) Box(Modifier.matchParentSize().liquidGlassSource(scene))
+        Box(Modifier.matchParentSize().graphicsLayer{alpha=cover}.then(
+            Modifier.hazeBlur(HazeInput.Sources(scene),style,HazePerformanceMode.Quality)))
+    }
+    return remember(scene,visible){FocusedGlassBackdrop(scene,visible)}
 }

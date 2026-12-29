@@ -147,7 +147,26 @@ class ChatJourneyTest {
     private fun answered(text:String)=state("the answer \"$text\""){!it.busy&&it.messages.lastOrNull()?.let{m->m.role=="assistant"&&!m.incomplete&&m.text==text}==true}.messages
     private fun List<Message>.questions()=filter{it.role=="user"}
     /** The Dynamic Island offers Retry for whatever ended the last answer, with or without visible text. */
-    private fun retry()=see(By.desc(Pattern.compile("Retry|Cuba semula"))).click()
+    private fun retry(){
+        val selector=By.desc(Pattern.compile("Retry|Cuba semula"))
+        val before=server.asked.size
+        // The recovery island morphs from the streaming island. A cached
+        // accessibility node can still point at its previous hit rectangle.
+        // Acquire a stable, fresh target before the ONE physical tap. Do
+        // not bypass Retry or relax any of the original transport counts.
+        see(selector)
+        val deadline=SystemClock.uptimeMillis()+30_000
+        while(true){
+            assertTrue("Retry never became stable: "+situation(),SystemClock.uptimeMillis()<deadline)
+            instrumentation.uiAutomation.run{serviceInfo=serviceInfo}
+            val bounds=device.findObject(selector)?.visibleBounds
+            SystemClock.sleep(350)
+            instrumentation.uiAutomation.run{serviceInfo=serviceInfo}
+            val current=device.findObject(selector)
+            if(bounds!=null&&current!=null&&current.visibleBounds==bounds){current.click();break}
+        }
+        state("explicit Retry is admitted"){it.busy||server.asked.size>before}
+    }
 
     /** Taps Stop once it stays in place: the Dynamic Island still moves while an answer starts. Taps again only if that missed. */
     private fun halt(){

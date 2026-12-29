@@ -54,7 +54,7 @@ test("Today and Cortex use direct navigation without slide, and the header keeps
   assert.match(s,/LocalWorkspaceSelection provides workspaceSelection/);
   assert.doesNotMatch(top,/oleh Shaiful Ridhwan|AksaraGlassSurface/);
   assert.match(n,/fun AksaraWorkspaceSwitch\(/);
-  assert.match(s,/if\(todayOpen\) TodayScreen/);
+  assert.match(s,/if\(todayOpen\) CompositionLocalProvider\(LocalFocusedGlassBackdrop provides todayFocused\) \{\s*TodayScreen/);
   assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });
 test("Today opens its calendar, prayer and market details and keeps wallpaper and freshness; prayer countdown is detail-only",()=>{
@@ -93,7 +93,7 @@ test("Header lens is scoped and Code content sits on the shared wallpaper like M
   // The new Snell-inspired kernel still scales edge displacement by physical
   // bevel width and requested refraction strength; default header stays full strength.
   assert.match(f,/float sinI = 0\.92 \* bevel;/);
-  assert.match(f,/float bend = \(sinI\*cosT - cosI\*sinT\) \* band \* 1\.85 \* strength;/);
+  assert.match(f,/float bend = \(sinI\*cosT - cosI\*sinT\) \* band \* 0\.58 \* strength;/);
   assert.match(f,/float2 d = -normal \* bend;/);
   assert.match(f,/backdrop\.eval\(bounded\(p \+ d\)\)/);
   assert.match(d,/strength=refractionScale,dispersion=interactive/);
@@ -124,7 +124,7 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.match(s,/val scene=if\(flatTheme\) flatScene else wallpaperBackdrop/);
   assert.match(s,/aksaraModalForeground\(!flatTheme && active && \(detailWindow!=null \|\| detailFocus>\.001f\)\)/);
   assert.match(s,/if\(flatTheme && [^\n]*hazeSource\(scene\)/);
-  assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress\)/);
+  assert.match(s,/CompositionLocalProvider\(LocalBackdrop provides scene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides backProgress\)/);
   assert.match(s,/LocalFluidityIme provides imeOpen/);
   assert.match(s,/val feedActive=active && resumed/);
   assert.match(s,/LaunchedEffect\(feedActive,epoch,refreshTick,permissionLocation,manualPrayerZone,clock.toLocalDate\(\)\)/);
@@ -134,7 +134,7 @@ test("Today has one direct workspace route, one overlay host and five shared gla
   assert.match(fs.readFileSync(path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp/feature/crypto/CryptoExperience.kt"),"utf8"),
     /PageRefresh\.run\(\{model\.load\(context,true\)\},\{model\.chart\(context,range,true\)\}\)/);
   assert.match(c,/TodayScreen\(active=true/);
-  assert.match(c,/if\(todayOpen\) TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
+  assert.match(c,/if\(todayOpen\) CompositionLocalProvider\(LocalFocusedGlassBackdrop provides todayFocused\) \{\s*TodayScreen\(active=true,onBack=\{todayOpen=false\}/);
   assert.match(c,/screenActive=currentPage==chatPage && !todayOpen/);
   assert.match(s,/AksaraDialogHeader\(uiLabel\("Today","Hari Ini"\),onBack=onBack\)/);
   assert.match(c,/enabled=screenActive && overlay!=null/);

@@ -203,8 +203,8 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
             })
         }
         } // Voice scene ends before the picker.
-        AksaraModalFocusLayer(voiceScene,voiceFocus,Modifier.fillMaxSize())
-        if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFluidityBackProgress provides pickerBack){
+        val focused=AksaraModalFocusLayer(voiceScene,voiceFocus,Modifier.fillMaxSize())
+        if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides pickerBack){
         Box(Modifier.fillMaxSize().clickable{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || stylePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){

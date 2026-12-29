@@ -142,7 +142,10 @@ private val panelRadius=28.dp
                 // Keeps taps on the panel from closing it. Not clickable: that would merge everything inside into one button.
                 .pointerInput(Unit){detectTapGestures{}}
                 .testTag("dashboard-panel"),
-                radius=panelRadius,blur=AksaraModalStyle.blur,role=LiquidGlassRole.Modal,border=Color.Transparent,physics=false) {
+                radius=panelRadius,blur=AksaraModalStyle.blur,role=LiquidGlassRole.Modal,border=Color.Transparent,physics=false,
+                // The common material's shell shoulder ends before its cards.
+                // No child replaces a displaced parent pixel at a card boundary.
+                bevelLimitDp=DashboardLayout.PADDING-2f) {
                 Column(Modifier.fillMaxSize().padding(start=panelRadius)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start+WindowInsetsSides.Vertical))
                     .padding(top=LocalWorkspaceIslandHeight.current)) {
@@ -151,8 +154,8 @@ private val panelRadius=28.dp
             }
         }
         val dialogScene=if(flat)flatPanel else scene
-        AksaraModalFocusLayer(dialogScene,dialogFocus,Modifier.fillMaxSize())
-        if(dialogOpen)CompositionLocalProvider(LocalBackdrop provides dialogScene,LocalFluidPages provides null,LocalFluidPage provides null) { dialog() }
+        val focused=AksaraModalFocusLayer(dialogScene,dialogFocus,Modifier.fillMaxSize())
+        if(dialogOpen)CompositionLocalProvider(LocalBackdrop provides dialogScene,LocalFocusedGlassBackdrop provides focused,LocalFluidPages provides null,LocalFluidPage provides null) { dialog() }
     }
 }
 

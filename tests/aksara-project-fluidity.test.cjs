@@ -14,13 +14,13 @@ test("optical shader preserves one material across IME states",()=>{
   assert.match(k,/backdrop.eval\(bounded\(p \+ d\)\)/);
   assert.match(d,/val wantsShader = samplesBackdrop && !windowGlass && AksaraThemeState\.isDefault && LocalWorkspaceOpticsReady\.current && android\.os\.Build\.VERSION\.SDK_INT >= 33/);
   assert.match(d,/Box\(modifier\.clip\(shape\)\.then\(edge\)\.then\(touchInput\)\)/);
-  assert.match(d,/if\(lens != null\)[\s\S]*?liquidGlassBackdrop\(haze,lens,radiusPx\)[\s\S]*?else \{[\s\S]*?hazeBlur/);
-  assert.match(a,/child\.place\(-pad, -pad\)/);
+  assert.match(d,/if\(lens != null\)[\s\S]*?liquidGlassBackdrop\(haze,lens,radiusPx,focusedScene=haze !== rawBackdrop,bevelLimitDp=bevelLimitDp\)[\s\S]*?else \{[\s\S]*?hazeBlur/);
+  assert.match(a,/child\.place\(-pad\.left, -pad\.top\)/);
   for(const axis of ["minIntrinsicWidth","maxIntrinsicWidth","minIntrinsicHeight","maxIntrinsicHeight"])
     assert.match(a,new RegExp("override fun IntrinsicMeasureScope\\."+axis+"[^\\n]*= 0"));
   assert.doesNotMatch(a,/constraints\.maxWidth|constraints\.maxHeight/);
   assert.match(a,/val w = constraints.minWidth[\s\S]*?val h = constraints.minHeight/);
-  assert.match(a,/Geometry\(w,h,radiusPx,density,[\s\S]*?size\.width,size\.height,pad,pad\)/);
+  assert.match(a,/Geometry\(w,h,radiusPx,density,[\s\S]*?size\.width,size\.height,pad\.left\.toFloat\(\),pad\.top\.toFloat\(\),bevelLimitDp\)/);
   assert.match(a,/HazeSampling\.FullResolution/);
   assert.match(a,/drawInput\(\)/);
   assert.doesNotMatch(a,/hazeBlur/);
@@ -93,9 +93,16 @@ test("physical lens: real scene sampling, rim-only dispersion, white tilt specul
  // Liquid Glass 2.0 never darkens the scene, and its light exists only inside the bevel: no outline.
  assert.doesNotMatch(shader,/luminance|half\(1\.0\)\s*-/);
  assert.match(shader,/float arc = smoothstep\(0\.0, 0\.72, 2\.0 \* abs\(normal\.x \* normal\.y\)\)/);
- assert.match(shader,/if \(arc <= 0\.0\) return scene;/);
- assert.match(shader,/half reflected = half\(arc \* bevel \* strength \* \(fresnel\*0\.18 \+ spec\*0\.14\)\)/);
- assert.match(shader,/float spec = pow\(max\(dot\(n,halfDir\),0\.0\), 20\.0\)/);
+ assert.doesNotMatch(shader,/if \(arc <= 0\.0\) return scene;/);
+ assert.match(shader,/float endLight = smoothstep\(0\.58,0\.98,along\)/);
+ assert.match(shader,/float localReflection = mix\(0\.30 \+ 0\.18\*facing,1\.0,max\(arc,endLight\*0\.36\)\)/);
+ assert.match(shader,/half reflected = half\(reflectionProfile \* strength \* reflectionScale/);
+ assert.match(shader,/float spec = pow\(max\(dot\(n,halfDir\),0\.0\), 8\.0\)/);
+ assert.match(shader,/float coverage = smoothstep\(0\.0,min\(band\*0\.3,travelBudget\*0\.1875\),dist\)/);
+ assert.match(shader,/scene \*= half\(coverage\)/);
+ assert.match(shader,/float reflectionProfile = pow\(max\(0\.0,sin\(3\.14159265\*t\)\),1\.35\)/);
+ assert.match(shader,/if \(nested > 0\.5\) coverage = 1\.0/);
+ assert.match(read(main+"core/design/AksaraDesign.kt"),/LocalFocusedGlassBackdrop\.current\?\.takeIf \{ it.original === rawBackdrop \}\?\.visible \?: rawBackdrop/);
  assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
@@ -237,4 +244,48 @@ test("production keeps one optical kernel and the original baseline only for pai
   assert.match(kernel,/shader\.setInputShader\("backdrop", input\)/);
   assert.match(win,/changedPicture \|\| placed != lastPlaced/);
   assert.match(win,/paint\.shader = visibleScene/);
+});
+
+
+// The mathematical mapping is independently checked across the entire clear
+// bevel, not just a few saved screenshots. Android pixel evidence remains
+// mandatory; this host calculation does not execute AGSL.
+test("3.2 boundary displacement is replaced by a continuous non-folding Snell shoulder",()=>{
+  const k=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
+  const old=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/core/design/HistoricalGlass32.kt");
+  const src=old.split('const val SOURCE = """')[1].split('"""')[0];
+  assert.equal(require("node:crypto").createHash("sha256").update(src).digest("hex"),"a643e6ce03b3114dbb0989797cf883473ba3febea04502f062c6e8359218fc7e");
+  assert.match(k,/float bevel = max\(0\.0,sin\(3\.14159265 \* t\)\)/);
+  assert.match(k,/float bend = \(sinI\*cosT - cosI\*sinT\) \* band \* 0\.58 \* strength/);
+  const bend=t=>{
+    const si=.92*Math.sin(Math.PI*t),ci=Math.sqrt(1-si*si),st=si/1.45,ct=Math.sqrt(1-st*st);
+    return (si*ct-ci*st)*.58;
+  };
+  assert.ok(Math.abs(bend(0))<1e-8 && Math.abs(bend(1))<1e-8);
+  assert.ok(bend(.5)>.25);
+  for(let i=1;i<=10000;i++){
+    // Both inward and outward derivatives must keep source coordinates ordered.
+    assert.ok(Math.abs(bend(i/10000)-bend((i-1)/10000))*10000<.67);
+  }
+  assert.match(k,/d \*= min\(1\.0,min\(ratio\.x,ratio\.y\)\)/);
+  const win=read("android-native/integrations/look/src/main/java/my/aksara/look/WindowPicture.kt");
+  assert.match(win,/\(selected \|\| selectionLens\) && glass && lens == null && visibleScene != null/);
+  assert.match(win,/SELECTED_MOTION else STILL_MOTION/);
+});
+
+// Keep the actual source uncut on each axis and ensure the two independently
+// sampled Dashboard surfaces do not own overlapping edge refraction.
+test("offscreen full-height glass retains right-side sampling support and one optical shoulder",()=>{
+  const adapter=read(main+"core/design/LiquidGlassBackdrop.kt");
+  assert.match(adapter,/OpticalInsets\(room\(origin.x\),room\(origin.y\),\s*room\(root.width - coordinates.size.width - origin.x\),\s*room\(root.height - coordinates.size.height - origin.y\)\)/);
+  assert.match(adapter,/w \+ pad.left \+ pad.right,h \+ pad.top \+ pad.bottom/);
+  assert.match(adapter,/translate\(-modifierBounds.left,-modifierBounds.top\) \{ this@draw\.drawInput\(\) \}/);
+  const dashboard=read(main+"feature/dashboard/DashboardPanel.kt");
+  assert.match(dashboard,/bevelLimitDp=DashboardLayout.PADDING-2f/);
+  const profile=t=>Math.pow(Math.max(0,Math.sin(Math.PI*t)),1.35);
+  assert.ok(profile(0)<1e-9&&profile(1)<1e-9);
+  for(let i=1;i<=500;i++){assert.ok(profile(i/1000)>=profile((i-1)/1000));assert.ok(profile(.5+i/1000)<=profile(.5+(i-1)/1000));}
+  const gate=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/LiquidGlassOpticalGateTest.kt");
+  assert.match(gate,/fullHeightOffscreenShellKeepsFocusContinuousAcrossItsVisibleEdgeAndCards/);
+  assert.match(gate,/No optical body along the straight side/);
 });
