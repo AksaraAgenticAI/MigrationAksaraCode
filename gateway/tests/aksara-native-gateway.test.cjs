@@ -355,11 +355,12 @@ test("native gateway wraps an active long answer as NDJSON without replay or a c
   let pending=[],pings=0,transport=[];
   const next=async()=>{while(true){if(pending.length){const f=pending.shift();if(f.type==="ping"){pings++;continue;}if(f.type==="transport"){transport.push(f);continue;}return f;}const chunk=await reader.read();if(chunk.done)return null;pending.push(...decoder.decode(chunk.value).split("\n").filter(Boolean).map(line=>JSON.parse(line)));}};
   assert.equal((await next()).type,"start");
-  // The platform ended this site's streams at 30 seconds, so the answer has to be over before that.
-  assert.ok(incoming.streamDeadline>Date.now()+24000&&incoming.streamDeadline<=Date.now()+27000);
+  // The owner-confirmed credit-based Free plan permits 60s. The shorter
+  // historical 30s app default is no longer imposed without an override.
+  assert.ok(incoming.streamDeadline>Date.now()+54000&&incoming.streamDeadline<=Date.now()+57000);
   for(let i=0;i<25;i++){t.mock.timers.tick(1000);await Promise.resolve();}
   incoming.onDelta("sebahagian");assert.equal((await next()).type,"delta");
-  assert.equal(pings,0,"no artificial keepalive consumes credit");assert.equal(transport[0].envelopeMs,30000);
+  assert.equal(pings,0,"no artificial keepalive consumes credit");assert.equal(transport[0].envelopeMs,60000);
   t.mock.timers.tick(1000);
   release({statusCode:200,body:JSON.stringify({reply:"sebahagian akhirnya lengkap",nativeProtocol:1})});
   assert.equal((await next()).type,"done");
@@ -2866,7 +2867,7 @@ test("Netlify Functions obey operator envelope, emit bounded provenance and neve
  const old=backend.handler,previous=process.env.AKSARA_STREAM_LIMIT_SECONDS;
  t.mock.timers.enable({apis:["setTimeout","Date"],now:9000000});
  const id="b909d63e-cd1d-4a01-8de6-83990d08bffe";
- for(const [value,expected] of [[undefined,30000],["30",30000],["40",40000],["60",60000],["61",30000],["300",30000],["40.5",30000]]){
+ for(const [value,expected] of [[undefined,60000],["",60000],["30",30000],["40",40000],["60",60000],["61",30000],["300",30000],["40.5",30000]]){
   assert.equal(functionEnvelopeMs({AKSARA_STREAM_LIMIT_SECONDS:value}),expected);
  }
  try{
@@ -2916,7 +2917,7 @@ test("Netlify Server preview admits changing mobile IPs only on exact deploy and
   const response=await preview(new Request(base+"/api/aksara-native-stream-preview",{method:"POST",headers:{"x-nf-client-connection-ip":"198.51.100.7"},body:"{}"}),ctx);
   const frames=(await response.text()).trim().split("\n").map(JSON.parse);
   assert.equal(calls,1);assert.equal(seen.headers["x-nf-client-connection-ip"],ctx.ip);
-  assert.equal(seen.streamRuntime,"netlify-server-preview");assert.equal(seen.streamEnvelopeMs,330000);
+  assert.equal(seen.streamRuntime,"netlify-server-preview");assert.equal(seen.streamEnvelopeMs,1800000);
   assert.equal(frames.find(f=>f.type==="transport").runtime,"netlify-server-preview");
   assert.equal(frames.at(-1).type,"done");assert.ok(!frames.some(f=>f.type==="ping"));
  }finally{backend.handler=old;}

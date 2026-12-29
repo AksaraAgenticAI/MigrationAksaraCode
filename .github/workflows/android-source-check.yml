@@ -395,8 +395,8 @@ jobs:
           "$analyzer" dex code --class my.aksara.nativeapp.feature.chat.ChatViewModel "$apk" > "$RUNNER_TEMP/netlify-preview/chat-route.dex.txt"
           grep -F "$PREVIEW_ORIGIN" "$RUNNER_TEMP/netlify-preview/chat-route.dex.txt"
           "$analyzer" dex code --class my.aksara.nativeapp.core.network.ChatTransportBudget "$apk" > "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
-          grep -Ei '0x15e|\b350\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
-          grep -Ei '0x5a550|\b370000\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
+          grep -Ei '0x71c|\b1820\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
+          grep -Ei '0x1c1380|\b1840000\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
           "$analyzer" manifest application-id "$apk" | grep -Fx io.renaissance.dev.preview
           "$analyzer" manifest debuggable "$apk" | grep -Fx true
           cp "$apk" "$RUNNER_TEMP/netlify-preview/aksara-netlify-preview.apk"

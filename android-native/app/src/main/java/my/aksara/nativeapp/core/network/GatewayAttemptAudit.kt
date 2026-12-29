@@ -32,9 +32,10 @@ internal class GatewayAttemptAudit(
         val commit=frame.optString("deploymentRevision")
         if(commit.length==40&&commit.all{it in '0'..'9'||it in 'a'..'f'})
             remote["Gateway deployment revision"]=commit
+        val remoteLimitMs=if(expectedRuntime=="netlify-server-preview")1_800_000.0 else 60_000.0
         for((key,label) in fields){
             val value=(frame.opt(key) as? Number)?.toDouble()?:continue
-            if(value.isFinite()&&value%1==0.0&&value in 0.0..330_000.0)remote[label]=value.toLong().toString()
+            if(value.isFinite()&&value%1==0.0&&value in 0.0..remoteLimitMs)remote[label]=value.toLong().toString()
         }
         if(frame.optString("attemptProvider")=="ilmu"&&frame.optString("attemptModel") in ilmuModels){
             attempted["Gateway attempted provider"]="ilmu"

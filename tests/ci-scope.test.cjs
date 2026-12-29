@@ -101,9 +101,11 @@ test('preview transport is isolated by exact route and explicit debug budget',()
   assert.match(routes,/if\(!debug\|\|origin!=configured\)return false/);
   assert.match(routes,/if\(server&&netlifyPreviewOrigin\(origin,configured,debug\)\)NETLIFY_PREVIEW_STREAM else STREAM/);
   assert.match(api,/CALL_TIMEOUT_SECONDS = 170L/);
-  assert.match(api,/PREVIEW_CALL_TIMEOUT_SECONDS = 350L/);
-  assert.match(api,/if\(BackendRoutes\.netlifyPreviewOrigin\(origin\)\)call\.timeout\(\)\.timeout\(PREVIEW_CALL_TIMEOUT_SECONDS,TimeUnit\.SECONDS\)/);
+  assert.match(api,/SERVER_PREVIEW_CALL_TIMEOUT_SECONDS = 1820L/);
+  assert.match(api,/if\(BackendRoutes\.streamPath\(origin\)==BackendRoutes\.NETLIFY_PREVIEW_STREAM\)\s*call\.timeout\(\)\.timeout\(SERVER_PREVIEW_CALL_TIMEOUT_SECONDS,TimeUnit\.SECONDS\)/);
   assert.match(api,/if \(streamPath==BackendRoutes\.STREAM && res.code in listOf\(404, 405, 501\)\)/);
   assert.match(api,/if\(streamPath==BackendRoutes\.NETLIFY_PREVIEW_STREAM\)"netlify-server-preview" else "netlify"/);
   assert.match(receipt,/frame\.optString\("runtime"\)!=expectedRuntime/);
+  assert.match(api,/if\(BackendRoutes\.streamPath\(origin\)==BackendRoutes\.NETLIFY_PREVIEW_STREAM\)\s*\(SERVER_PREVIEW_CALL_TIMEOUT_SECONDS\+20L\)\*1000L else COLLECTION_TIMEOUT_MS/);
+  assert.match(receipt,/if\(expectedRuntime=="netlify-server-preview"\)1_800_000\.0 else 60_000\.0/);
 });

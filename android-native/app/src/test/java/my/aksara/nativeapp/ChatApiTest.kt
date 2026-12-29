@@ -318,7 +318,7 @@ class ChatApiTest {
                 override fun dispatch(request:RecordedRequest):MockResponse {
                     val id=requireNotNull(request.getHeader("X-Aksara-Request-Id"))
                     val transport=JSONObject().put("type","transport").put("requestId",id).put("runtime","netlify")
-                        .put("versionId","0123456789abcdef01234567").put("envelopeMs",90_000)
+                        .put("versionId","0123456789abcdef01234567").put("envelopeMs",60_000)
                         .put("attemptProvider","ilmu").put("attemptModel","ilmu-glm-5.3-flash")
                     return MockResponse().setHeader("Content-Type","application/x-ndjson")
                         .setHeader("X-Aksara-Request-Id",id)
@@ -340,7 +340,7 @@ class ChatApiTest {
             assertEquals("netlify",stages.last().audit["Gateway attempt runtime"])
             assertEquals("ilmu",stages.last().audit["Gateway attempted provider"])
             assertEquals("ilmu-glm-5.3-flash",stages.last().audit["Gateway attempted model"])
-            assertEquals("90000",stages.last().audit["Gateway attempt envelope ms"])
+            assertEquals("60000",stages.last().audit["Gateway attempt envelope ms"])
             assertNotNull(stages.last().audit["Gateway attempt first delta ms"])
             assertNotNull(stages.last().audit["Gateway attempt last delta ms"])
             assertEquals("separa",events.filterIsInstance<ChatEvent.Delta>().single().text)
@@ -410,20 +410,29 @@ class ChatApiTest {
 
     @Test fun serverRuntimeMetadataRequiresExplicitServerExpectationAndRemainsBounded(){
         val transport=JSONObject().put("requestId","same-id").put("runtime","netlify-server-preview")
-            .put("envelopeMs",330_000).put("streamBudgetMs",330_001).put("inferenceBudgetMs",327_000)
+            .put("envelopeMs",1_800_000).put("streamBudgetMs",1_800_001).put("inferenceBudgetMs",1_797_000)
         val function=GatewayAttemptAudit("fixture","same-id",170_000,165_000)
-        val server=GatewayAttemptAudit("fixture","same-id",350_000,165_000,"netlify-server-preview")
+        val server=GatewayAttemptAudit("fixture","same-id",1_820_000,165_000,"netlify-server-preview")
         function.correlated=true
         server.correlated=true
         assertFalse(function.accept(transport))
         assertTrue(server.accept(transport))
         val audit=server.attempt(40_000)
         assertEquals("netlify-server-preview",audit["Gateway attempt runtime"])
-        assertEquals("330000",audit["Gateway attempt envelope ms"])
-        assertEquals("327000",audit["Gateway attempt inference deadline ms"])
+        assertEquals("1800000",audit["Gateway attempt envelope ms"])
+        assertEquals("1797000",audit["Gateway attempt inference deadline ms"])
         assertNull(audit["Gateway attempt stream budget ms"])
-        assertEquals("350000",audit["Android HTTP deadline ms"])
+        assertEquals("1820000",audit["Android HTTP deadline ms"])
         assertEquals("165000",audit["Android HTTP idle timeout ms"])
         assertFalse(server.accept(transport.put("runtime","netlify")))
+        // A Functions receipt may truthfully advertise its full 60s ceiling,
+        // but cannot imply that Server's long-running envelope applies to it.
+        transport.put("envelopeMs",60_000).put("streamBudgetMs",60_001)
+        assertTrue(function.accept(transport))
+        val functionAudit=function.attempt(40_000)
+        assertEquals("60000",functionAudit["Gateway attempt envelope ms"])
+        assertNull(functionAudit["Gateway attempt stream budget ms"])
+        assertNull(functionAudit["Gateway attempt inference deadline ms"])
+        assertEquals("170000",functionAudit["Android HTTP deadline ms"])
     }
 }

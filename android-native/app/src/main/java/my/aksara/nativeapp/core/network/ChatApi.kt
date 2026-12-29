@@ -137,12 +137,16 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
 internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
-    private const val PREVIEW_CALL_TIMEOUT_SECONDS = 350L
+    // Netlify Server's documented maximum wall time is 30 minutes. Only
+    // its explicitly selected debug route receives the transport safety margin.
+    private const val SERVER_PREVIEW_CALL_TIMEOUT_SECONDS = 1820L
     fun gatewayCollectionTimeoutMs(origin:String):Long =
-        if(BackendRoutes.netlifyPreviewOrigin(origin))(PREVIEW_CALL_TIMEOUT_SECONDS+20L)*1000L else COLLECTION_TIMEOUT_MS
+        if(BackendRoutes.streamPath(origin)==BackendRoutes.NETLIFY_PREVIEW_STREAM)
+            (SERVER_PREVIEW_CALL_TIMEOUT_SECONDS+20L)*1000L else COLLECTION_TIMEOUT_MS
 
     fun extendPreviewCall(call:Call,origin:String) {
-        if(BackendRoutes.netlifyPreviewOrigin(origin))call.timeout().timeout(PREVIEW_CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+        if(BackendRoutes.streamPath(origin)==BackendRoutes.NETLIFY_PREVIEW_STREAM)
+            call.timeout().timeout(SERVER_PREVIEW_CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
     }
     // Long direct inference is distinct from connection setup and short gateway requests.
     const val DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L * 60L

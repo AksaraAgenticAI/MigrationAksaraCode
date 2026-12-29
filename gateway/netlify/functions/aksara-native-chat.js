@@ -150,7 +150,7 @@ async function handler(event){
  // Only a server-owned transport policy can set this envelope; request JSON
  // is never consulted. Direct/legacy internal callers retain the old bound.
  const explicitEnvelope=extendedStream&&Number.isSafeInteger(event.streamEnvelopeMs)&&
-  event.streamEnvelopeMs>=20000&&event.streamEnvelopeMs<=(event.streamRuntime==="netlify-server-preview"?330000:60000)?event.streamEnvelopeMs:0;
+  event.streamEnvelopeMs>=20000&&event.streamEnvelopeMs<=(event.streamRuntime==="netlify-server-preview"?1800000:60000)?event.streamEnvelopeMs:0;
  const inferenceBudget=extendedStream?Math.max(1,Math.min(explicitEnvelope||50000,event.streamDeadline-Date.now())):24500;
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
  event.onProviderTiming?.("inference_budget",{inferenceBudgetMs:inferenceBudget});

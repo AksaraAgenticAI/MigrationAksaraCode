@@ -9,10 +9,14 @@ const {say,inLanguage}=language;
 // NDJSON separates partial text from a committed final answer.
 const ORIGIN="https://aksara-native-gateway.netlify.app";
 const MAX_BODY=5400000;
-// Native Functions have a documented 60s ceiling; this site's last measured
-// invocation stopped at 30s. Verify the actual deployment before raising it.
+// Owner confirmed this site now uses the credit-based Free plan. Native
+// Functions have a documented 60s maximum; absence of an override therefore
+// uses 60s, not the historical 30s application deadline. A malformed explicit
+// override retains the conservative bound rather than silently extending it.
 export const functionEnvelopeMs=(env=process.env)=>{
- const seconds=Number(env.AKSARA_STREAM_LIMIT_SECONDS);
+ const configured=env.AKSARA_STREAM_LIMIT_SECONDS;
+ if(configured===undefined||configured==="")return 60000;
+ const seconds=Number(configured);
  return 1000*(Number.isSafeInteger(seconds)&&seconds>=20&&seconds<=60?seconds:30);
 };
 const maxQueuedBytes=4*1024*1024;
@@ -50,7 +54,7 @@ export function netlifyServerPreviewStream(request,context){
 async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null,serverPreview=false){
  const ingressStarted=Date.now(),clientId=request.headers.get("X-Aksara-Request-Id");
  const requestId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(clientId||"")?clientId:randomUUID();
- const runtime=serverPreview?"netlify-server-preview":"netlify",envelopeMs=serverPreview?330000:functionEnvelopeMs(),platformDeadline=ingressStarted+envelopeMs;
+ const runtime=serverPreview?"netlify-server-preview":"netlify",envelopeMs=serverPreview?1800000:functionEnvelopeMs(),platformDeadline=ingressStarted+envelopeMs;
  const boundedId=value=>typeof value==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(value)?value:null;
  const versionId=boundedId(context?.deploy?.id||process.env.DEPLOY_ID);
  const platformRequestId=boundedId(context?.requestId);
@@ -172,8 +176,11 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
    finally{
     try{flush();}catch(_){stop("gateway_write_failure");}
     // The answer is out. The function may be ended with the stream, so the ledger is written before it closes, within bounds.
-    let limit;
-    await Promise.race([settled,new Promise(resolve=>{limit=setTimeout(resolve,Math.max(0,Math.min(3000,platformDeadline-Date.now()-250)));})]);clearTimeout(limit);
+    const settlementWindow=Math.min(3000,platformDeadline-Date.now()-250);
+    if(settlementWindow>0){
+     let limit;
+     await Promise.race([settled,new Promise(resolve=>{limit=setTimeout(resolve,settlementWindow);})]);clearTimeout(limit);
+    }
     trace("stream_closed",{terminal,deltaCount,firstDeltaMs,lastDeltaMs});
     request.signal.removeEventListener("abort",stop);
     if(!cancelled){try{controller.close();}catch(_){}}
