@@ -151,6 +151,14 @@ object LiquidGlassMaterial {
             // Compression also returns to the scene at the actual clip boundary.
             float entry = smoothstep(0.0, min(band*0.35,travelBudget*0.375), dist);
             d -= toTouch * pressure * 0.07 * strength * entry;
+            // Edge continuity is independent of the optical body and illumination.
+            // Ordinary surfaces have geometric coverage at the clip; nested lenses
+            // replace the parent at full coverage, so their *optical displacement*
+            // must also ease to the shared backdrop at the first sampled pixels.
+            // This is a spatial transition, not extra blur, tint or a second pass.
+            float coverage = smoothstep(0.0,min(band*0.3,travelBudget*0.1875),dist);
+            float boundaryJoin = mix(1.0,coverage,nested);
+            d *= boundaryJoin;
             // Limit the vector continuously, not its two axes independently.
             // Reserve room for the red sample; do not create a strip of repeated
             // boundary pixels when the source reaches a window edge.
@@ -196,15 +204,18 @@ object LiquidGlassMaterial {
             // Modulate the sampled scene with one environment lobe. Blending
             // towards opaque white made every low-contrast wallpaper read as
             // a milky line, especially after the modal focus pass.
+            // Fresnel and localized specular remain independent contributions;
+            // neither controls the Snell displacement or the geometry.
+            float fresnelContribution = fresnel*0.62;
+            float specularContribution = spec*0.20;
             half reflected = half(reflectionProfile * strength * reflectionScale *
                 localReflection * (facing - 0.45) * 0.45 *
-                (0.35 + fresnel*0.62 + spec*0.20));
+                (0.35 + fresnelContribution + specularContribution) * boundaryJoin);
             scene.rgb = clamp(scene.rgb * (1.0 + reflected), half3(0.0),half3(scene.a));
             // Geometric coverage, not a material-opacity/tint layer. On the
             // focus backdrop, let the premultiplied edge meet the actual
             // backdrop already on screen rather than cutting a sharp copy of it.
             // Coverage is confined to the outer 1.5dp; the body remains clear.
-            float coverage = smoothstep(0.0,min(band*0.3,travelBudget*0.1875),dist);
             // A nested independently sampled lens replaces, rather than
             // alpha-stacking, the parent optics inside its real clip. The
             // platform's rounded clip owns antialiasing of this boundary.

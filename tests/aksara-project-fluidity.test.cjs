@@ -290,3 +290,46 @@ test("offscreen full-height glass retains right-side sampling support and one op
   assert.match(gate,/fullHeightOffscreenShellKeepsFocusContinuousAcrossItsVisibleEdgeAndCards/);
   assert.match(gate,/No optical body along the straight side/);
 });
+
+
+// A sharper focused source exposed the finite-pixel discontinuity in a nested
+// card: unlike a standalone lens, it replaces the parent's pixels at full
+// coverage. Keep that ownership, but independently join its optical vector
+// and reflection to the source. This is a mathematical/source guard, not a
+// substitute for the unchanged Android high-contrast pixel gate.
+test("nested clear glass joins the source without flattening its interior or folding the lens",()=>{
+  const k=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
+  assert.match(k,/float boundaryJoin = mix\(1\.0,coverage,nested\)/);
+  assert.match(k,/d \*= boundaryJoin;[\s\S]*?half4 scene = backdrop\.eval\(bounded\(p \+ d\)\)/);
+  assert.match(k,/float fresnelContribution = fresnel\*0\.62;/);
+  assert.match(k,/float specularContribution = spec\*0\.20;/);
+  assert.match(k,/\(0\.35 \+ fresnelContribution \+ specularContribution\) \* boundaryJoin/);
+  assert.match(k,/if \(nested > 0\.5\) coverage = 1\.0/);
+  const design=read(main+"core/design/AksaraDesign.kt");
+  assert.match(design,/val clearWallpaperFocusBlur = 1\.5\.dp/);
+  const original=(dist,band,density)=>{
+    const si=.92*Math.sin(Math.PI*dist/band),ci=Math.sqrt(1-si*si),st=si/1.45,ct=Math.sqrt(1-st*st);
+    return Math.min((si*ct-ci*st)*band*.58,8*density*.97);
+  };
+  const join=(dist,band,density)=>{
+    const t=Math.max(0,Math.min(1,dist/Math.min(band*.3,1.5*density)));
+    return t*t*(3-2*t);
+  };
+  for(const density of [1,1.5,2,3,4]) {
+    for(const width of [2,3,5,10,18]) {
+      const band=width*density;
+      const bend=dist=>original(dist,band,density)*join(dist,band,density);
+      assert.equal(bend(0),0);
+      assert.ok(Math.abs(bend(band))<1e-8);
+      // No folded or reversed source coordinate at the sharper boundary.
+      const step=band/10000;
+      for(let i=1;i<=10000;i++) assert.ok(Math.abs(bend(i*step)-bend((i-1)*step))/step<1);
+      // The edge transition cannot reduce the lens body / peak refraction.
+      assert.equal(bend(band/2),original(band/2,band,density));
+    }
+    const band=18*density;
+    assert.ok(original(.5,band,density)*join(.5,band,density)<.07);
+  }
+  const gate=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/LiquidGlassOpticalGateTest.kt");
+  assert.match(gate,/assertTrue\("Nested card cuts its enclosing shell: \$child",child\.max\(\)<=24\)/);
+});
