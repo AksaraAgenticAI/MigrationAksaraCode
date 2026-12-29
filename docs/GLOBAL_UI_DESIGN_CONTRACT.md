@@ -2,6 +2,14 @@
 
 Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Dashboard, plugins, Studio, settings, media and consent windows. This is a merge requirement, not a suggestion.
 
+## Fluidity 3.0 interactive motion (owner direction 2026-12-29)
+
+1. Keep the shared motion policy, existing haptics and gesture owners. Native pointer observation is passive. Press position drives the layers and release speed adjusts spring stiffness.
+2. Chat and Cortex dashboard cards tilt under a finger and illuminate only the touched area. Send, voice and New Chat move their artwork within a stationary target. A scroll or cancelled gesture releases the effect.
+3. Limit wallpaper travel to available overscan. Foreground scene details respond independently of the main artwork. Keep the same clock, fused sensor, shaders and lifecycle.
+4. Reveal new local quotes and Today's Reflection without reflow. Keep streaming replies unchanged. Usage progress and displayed percentages move together while accessibility reports the final value. Long playing titles scroll at most twice.
+5. In Customize, a horizontal pager holds the outgoing wallpaper beneath the incoming card. Swipe to browse and tap to apply. Keep thumbnails still. Retain the two-column grid for reduced motion and single options.
+
 ## Locked design system
 
 - Reuse Attachment-style Liquid Glass: shared Floating/Modal optical material, light tint, transparency, minimal nested glass and no hard white outline.
@@ -250,7 +258,7 @@ Owner-approved 2026-12-26 (scroll edges, pull to refresh and the Crypto pages; p
 
 ### 2026-12-29 · When the Rain Remembers
 
-In Aksara, new installations and Reset use the rain scene. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Both choices are in Customize → Wallpaper. Preserve valid saved choices. The rain uses the existing in-app frame clock and touch stream. Only kittens and mist offer phone wallpaper placement in the Living picker.
+In Aksara, new installations and Reset use A Parliament of Kittens; When the Rain Remembers remains an optional scene. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Both choices are in Customize → Wallpaper. Preserve valid saved choices. The rain uses the existing in-app frame clock and touch stream. Only kittens and mist offer phone wallpaper placement in the Living picker.
 
 ### 2026-12-29 · Rose and kitten motion
 

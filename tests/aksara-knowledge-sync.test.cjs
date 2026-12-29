@@ -175,7 +175,7 @@ test("knowledge matches the implemented product",()=>{
  const entries=[...catalog.matchAll(/Entry\("(connector-[a-z]+)","([^"]+)"/g)];
  assert.equal(entries.length,4);
  for(const [,,name] of entries)assert.ok(offered.includes(name),name);
- assert.match(section("customization").text,/lalai ialah When the Rain Remembers/);
+ assert.match(section("customization").text,/lalai ialah A Parliament of Kittens/);
  assert.match(read(app+"core/design/AksaraAppearance.kt"),/val wallpaper:String=defaultWallpaperId/);
 });
 

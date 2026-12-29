@@ -27,6 +27,8 @@ internal class RainScene : LiveScene {
         private val height = (288000f / width).roundToInt()
         val field = RainField(width, height)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        var renderedAt = Double.NaN
+        var waterInput: BitmapShader? = null
     }
 
     @RequiresApi(33)
@@ -35,14 +37,21 @@ internal class RainScene : LiveScene {
         val ratio = (width / height).coerceIn(.25f, 4f)
         val current = pane?.takeIf { abs(it.ratio / ratio - 1f) < .12f } ?: Pane(ratio).also { pane = it }
         val field = current.field
-        field.advance(seconds, contact, leanX.coerceIn(-1f, 1f))
-        current.bitmap.setPixels(field.pixels, 0, field.width, 0, 0, field.width, field.height)
+        // A layout or backdrop redraw can happen without the scene clock advancing.
+        // Never wipe twice or upload a duplicate bitmap at that same instant.
+        if (current.renderedAt != seconds || current.waterInput == null) {
+            field.advance(seconds, contact, leanX.coerceIn(-1f, 1f))
+            current.bitmap.setPixels(field.pixels, 0, field.width, 0, 0, field.width, field.height)
+            current.waterInput = BitmapShader(current.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                filterMode = BitmapShader.FILTER_MODE_LINEAR
+            }
+            current.renderedAt = seconds
+        }
         piece.draw(0, 0f, 0f, width, height) { shader ->
-            // Rebind after the pixel update so the render thread samples this frame's generation.
-            val input = BitmapShader(current.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            input.filterMode = BitmapShader.FILTER_MODE_LINEAR
-            shader.setInputBuffer("water", input)
+            // Rebind each new bitmap generation so the render thread sees the update.
+            shader.setInputBuffer("water", checkNotNull(current.waterInput))
             shader.setFloatUniform("fieldSize", field.width.toFloat(), field.height.toFloat())
+            shader.setFloatUniform("cityLean", leanX.coerceIn(-1f,1f), leanY.coerceIn(-1f,1f))
         }
     }
 
@@ -54,12 +63,15 @@ internal class RainScene : LiveScene {
             uniform shader mist;
             uniform shader water;
             uniform float2 fieldSize;
+            uniform float2 cityLean;
             float heightAt(float2 p) {
                 return float(water.eval(p).r) * (255.0 / 28.0);
             }
             half4 main(float2 p) {
                 float2 art = float2(540.0,1200.0);
-                float2 q = (p-size*.5)/max(size.x/art.x,size.y/art.y)+art*.5;
+                // Move the city within a bounded overscan. Water samples and touch stay in screen space.
+                float2 q = (p-size*.5)/(max(size.x/art.x,size.y/art.y)*1.035)+art*.5
+                         - cityLean*art*.009;
                 float2 pixel = p/size*fieldSize;
                 float2 layer = float2(water.eval(pixel).rg);
                 float veil = 1.0-layer.y;

@@ -296,11 +296,15 @@ private const val LAUNCH_MS=130
     val primary=module.primary
     val secondary=module.secondary
     val launch=rememberDashboardLaunch(onClick)
-    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height).aksaraMotionClick(hapticFeedback=false,onClick=launch.open)
+    val touch=rememberTouchMotion()
+    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height)
+        .then(touch?.observer ?: Modifier).aksaraMotionClick(hapticFeedback=false,onClick=launch.open)
+        .then(touch?.tilt ?: Modifier)
         .semantics(mergeDescendants=true){contentDescription="$primary, $secondary"}.testTag("dashboard-module-${module.id}"),
         radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
+        if(touch!=null) Box(Modifier.matchParentSize().then(touch.spotlight))
         Column(Modifier.fillMaxWidth().padding(DashboardLayout.CARD_PADDING.dp)) {
-            Box(Modifier.size(DashboardLayout.CARD_ICON.dp).graphicsLayer{scaleX=launch.logo.value;scaleY=launch.logo.value},contentAlignment=Alignment.Center) {
+            Box(Modifier.size(DashboardLayout.CARD_ICON.dp).then(touch?.magnet ?: Modifier).graphicsLayer{scaleX=launch.logo.value;scaleY=launch.logo.value},contentAlignment=Alignment.Center) {
                 if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(DashboardLayout.CARD_ICON.dp),contentScale=ContentScale.Fit)
                 else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
             }

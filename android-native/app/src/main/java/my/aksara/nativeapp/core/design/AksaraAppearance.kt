@@ -108,7 +108,7 @@ internal val liveWallpaperIds=listOf("live:$rainWallpaperId","live:a_parliament_
 /** What is shown when nothing else can be. */
 internal const val fallbackWallpaperId="a_parliament_of_kittens"
 /** The first wallpaper of a new installation and of Reset: live where the phone can draw it. A saved choice is kept. */
-internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:$rainWallpaperId" else rainWallpaperId
+internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:$fallbackWallpaperId" else fallbackWallpaperId
 /** Wallpapers that are gone, static or live. */
 private val retiredWallpapers=setOf(
     "ocean","the_art_of_returning","the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",

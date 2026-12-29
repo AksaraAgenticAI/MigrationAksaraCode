@@ -88,7 +88,7 @@ class SensoryExperienceTest {
         assertTrue(wallpaperSupported("rose_in_the_mist", missing, missing))
         assertFalse("an imported video that no longer exists is never selected", wallpaperSupported("video", missing, missing))
         assertFalse(wallpaperSupported("custom", missing, missing))
-        assertEquals("rain is the still default below API 33", "when_the_rain_remembers", AksaraAppearance().wallpaper)
+        assertEquals("kittens are the still default below API 33", "a_parliament_of_kittens", AksaraAppearance().wallpaper)
     }
 
     @Test fun aRemovedWallpaperBecomesTheKittensStillOrLiveAsItWas() {

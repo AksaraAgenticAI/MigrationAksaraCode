@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +31,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import my.aksara.nativeapp.core.design.aksaraMotionAllowed
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -165,7 +168,14 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
             }
         }
     }
-    Canvas(modifier) { with(painter) { paint(time.longValue, LiveTouch.at, AksaraTilt.x, AksaraTilt.y, LiveSinger.at) } }
+    val depth=moving && aksaraMotionAllowed()
+    Canvas(modifier) {
+        with(painter) {
+            // Sensor updates are sampled at the existing scene frame cadence, not a second draw clock.
+            val lean = if(depth) Snapshot.withoutReadObservation { Offset(AksaraTilt.x,AksaraTilt.y) } else Offset.Zero
+            paint(time.longValue, LiveTouch.at, lean.x, lean.y, LiveSinger.at)
+        }
+    }
 }
 
 /** One live wallpaper with its pictures and programs. It paints any surface: a screen of Aksara, or the phone's own wallpaper. */
@@ -216,7 +226,11 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
             drawRect(brush, Offset(left, top), Size(right - left, bottom - top))
         }
         between()
-        with(scene) { details(images) }
+        // Move only foreground particles. Face, eyes and touch coordinates share one crop.
+        val travel=size.minDimension*.012f
+        translate(leanX.coerceIn(-1f,1f)*travel,leanY.coerceIn(-1f,1f)*travel) {
+            with(scene) { details(images) }
+        }
     }
 
     companion object {

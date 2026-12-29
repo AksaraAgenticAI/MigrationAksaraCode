@@ -71,11 +71,12 @@ internal fun ReactiveThinkingButton(
 
 @Composable
 internal fun ReactiveSendButton(enabled: Boolean, controlSize:Dp, onClick: () -> Unit) {
-    Box(Modifier.size(controlSize).aksaraMotionClick(enabled=enabled,hapticFeedback=false,onClick=onClick).semantics {
+    val sendTouch=rememberTouchMotion(enabled)
+    Box(Modifier.size(controlSize).then(sendTouch?.observer ?: Modifier).aksaraMotionClick(enabled=enabled,hapticFeedback=false,onClick=onClick).semantics {
         contentDescription = "Hantar soalan"
         testTag = "send-glass-button"
     },contentAlignment=Alignment.Center) {
-        AksaraSendGlyph(enabled)
+        AksaraSendGlyph(enabled,sendTouch?.magnet ?: Modifier)
     }
 }
 
@@ -109,7 +110,8 @@ internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
     val motion=aksaraMotionAllowed()&&motionVisible
     val scale by animateFloatAsState(if(pressed&&motion)AksaraMotionTokens.pressScale else 1f,
         animationSpec=if(motion)spring(dampingRatio=.85f,stiffness=650f) else snap(),label="voice press")
-    Box(Modifier.size(40.dp).graphicsLayer{scaleX=scale;scaleY=scale}.pointerInput(Unit){
+    val micTouch=rememberTouchMotion(motionVisible)
+    Box(Modifier.size(40.dp).then(micTouch?.observer ?: Modifier).graphicsLayer{scaleX=scale;scaleY=scale}.pointerInput(Unit){
         val gesture=VoiceHoldGesture(72.dp.toPx())
         awaitEachGesture {
             val down=awaitFirstDown()
@@ -140,7 +142,7 @@ internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
         contentDescription="Voice Menu";stateDescription=status.description;testTag="voice-composer-button"
         onClick { if(hapticAllowed)AksaraHaptics.play(hapticView,AksaraHapticEvent.TAP);tap();true }
     },contentAlignment=Alignment.Center){
-        AksaraIcon("mic",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
+        AksaraIcon("mic",Modifier.size(21.dp).then(micTouch?.magnet ?: Modifier),AksaraUnifiedGlass.primary)
     }
 }
 
