@@ -381,8 +381,8 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                 }
             }
             } // Today scene ends before the overlay.
-            AksaraModalFocusLayer(scene,detailFocus,Modifier.fillMaxSize())
-            if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress) {
+            val focused=AksaraModalFocusLayer(scene,detailFocus,Modifier.fillMaxSize())
+            if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides backProgress) {
             if(detailWindow=="weather")WeatherExperience(onClose={closeDetail()})
             else if(detailWindow=="crypto")CryptoExperience(onClose={closeDetail()})
             else if(!showLocationDialog) {

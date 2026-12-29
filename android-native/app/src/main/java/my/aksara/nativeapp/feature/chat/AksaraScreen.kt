@@ -64,6 +64,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.*
 
+/** The active workspace focus also sits beneath the separately hosted Dynamic Island. */
+internal val LocalWorkspaceVisibleFocus = staticCompositionLocalOf<MutableState<FocusedGlassBackdrop?>?> { null }
+
 /** Only move the chat by the actual overflow, never an arbitrary huge distance. */
 internal fun visibleMessageOverflow(
     itemOffset:Int,itemHeight:Int,viewportEnd:Int,afterPadding:Int
@@ -345,6 +348,9 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // invisible modal input shield after session/activity lifecycle changes.
     var todayOpen by remember { mutableStateOf(false) }
     val workspaceBackdrop=remember { HazeState() }
+    val pageFocusForIsland=remember { mutableStateOf<FocusedGlassBackdrop?>(null) }
+    var todayFocusForIsland by remember { mutableStateOf<FocusedGlassBackdrop?>(null) }
+    var islandFocusForIsland by remember { mutableStateOf<FocusedGlassBackdrop?>(null) }
     val modalRegistry=remember { AksaraModalRegistry() }
     val registeredFocus by aksaraModalFocusProgress(modalRegistry.active)
     val registeredFocusVisible=modalRegistry.active||registeredFocus>.001f
@@ -493,7 +499,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // A page over the whole chat: the living wallpaper rests behind it and the tilt lets go. Small panels leave both alone.
     val sceneCovered=page!=chatPage||todayOpen||workspaceChatOverlay.value?.let(::coversScene)==true
     val chatExposed=page==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&!registeredFocusVisible&&!keyboardOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()
-    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
+    CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalWorkspaceVisibleFocus provides pageFocusForIsland,LocalLiquidTouch provides liquidTouch,LocalChatExposed provides chatExposed) {
     val launchVeil=LaunchWelcome.veil()
     Box(Modifier.fillMaxSize().liveWallpaperTouch().then(LaunchWelcome.watch())) {
         // The one wallpaper renderer is outside the destination's saveable-state scope.
@@ -610,16 +616,20 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         onExternalConsumed={ id->if(chatLaunch?.id==id)chatLaunch=null })
       }
       }
-      AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
-      if(todayOpen) TodayScreen(active=true,onBack={todayOpen=false},
-          onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop)
+      val todayFocused=AksaraModalFocusLayer(todayBackdrop,dashboardFocus,Modifier.fillMaxSize())
+      SideEffect { todayFocusForIsland=todayFocused }
+      if(todayOpen) CompositionLocalProvider(LocalFocusedGlassBackdrop provides todayFocused) {
+          TodayScreen(active=true,onBack={todayOpen=false},
+              onDialogVisibilityChange={todayDialogVisible=it},modalBackdrop=todayBackdrop)
       }
-      AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
+      }
+      val islandFocused=AksaraModalFocusLayer(islandScene,islandFocus,Modifier.fillMaxSize())
+      SideEffect { islandFocusForIsland=islandFocused }
       BackHandler(enabled=islandOpen){islandOpen=false}
       }
       }
     }
-    AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
+    val registeredFocused=AksaraRegisteredModalHost(modalRegistry,workspaceBackdrop,registeredFocus)
     // Touching anywhere else shrinks the grown island again.
     if(islandOpen)Box(Modifier.fillMaxSize().clickable(remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){islandOpen=false}.testTagCompat("dynamic-island-outside"))
     // One stable presentation above the registered modal stack: the same surface, small or grown.
@@ -630,7 +640,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         // The space kept for the island is that of its small form; growing covers the page instead of moving it.
         var presentedHeight by remember{mutableIntStateOf(0)}
         LaunchedEffect(presentedHeight,islandFocusVisible){if(!islandFocusVisible)islandHeight=presentedHeight}
-        CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
+        CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop,
+            LocalFocusedGlassBackdrop provides (registeredFocused ?: islandFocusForIsland ?: todayFocusForIsland ?: pageFocusForIsland.value)) {
             val headerTop=aksaraDeviceMargins().top+if(page==chatPage&&workspaceHeaderHidden(keyboardOpen))0.dp else 63.dp
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .then(launchVeil).onSizeChanged{presentedHeight=it.height}) {
@@ -1337,8 +1348,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 }
             }
             }
-            AksaraModalFocusLayer(scene,{thinkingFocus.value},Modifier.fillMaxSize(),takesTouch=composerThinkingOpen)
-            if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene){
+            val thinkingFocused=AksaraModalFocusLayer(scene,{thinkingFocus.value},Modifier.fillMaxSize(),takesTouch=composerThinkingOpen)
+            if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene,LocalFocusedGlassBackdrop provides thinkingFocused){
                 // The composer provider sheet is a sibling of the IME-aware chat column.
                 // Resize its own available viewport; the wallpaper and focus layer stay full-screen.
                 Box(Modifier.fillMaxSize()){
@@ -1350,13 +1361,16 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     }
                 }
             }
-            AksaraModalFocusLayer(scene,{pages.focus.value},Modifier.fillMaxSize(),takesTouch=overlay!=null)
+            val pageFocused=AksaraModalFocusLayer(scene,{pages.focus.value},Modifier.fillMaxSize(),takesTouch=overlay!=null)
+            val workspaceFocus=LocalWorkspaceVisibleFocus.current
+            SideEffect { if(screenActive) workspaceFocus?.value=pageFocused ?: thinkingFocused }
+            DisposableEffect(workspaceFocus) { onDispose { workspaceFocus?.value=null } }
             fun closeOverlay(){overlay=null}
             // The page in front, and whichever is still on its way out.
             pages.pages.sortedBy{if(it.live)1 else if(it.above)2 else 0}.forEach{page->key(page.family){
             val overlay=page.kind
             fun reopen(){pages.live.let{if(it==null)open(page.kind)}}
-            @Composable fun Content()=CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","quote-library"))) {
+            @Composable fun Content()=CompositionLocalProvider(LocalBackdrop provides scene,LocalFocusedGlassBackdrop provides pageFocused,LocalFluidityBackProgress provides (if(fluidity)backProgress else null),LocalAksaraMotionLocked provides false,LocalAksaraPrecisionProtected provides (overlay in setOf("library","novel","quote-library"))) {
                 Box(Modifier.fillMaxSize().then(
                     if(overlayNeedsImeSpace(overlay)) Modifier.imePadding() else Modifier
                 )) {
