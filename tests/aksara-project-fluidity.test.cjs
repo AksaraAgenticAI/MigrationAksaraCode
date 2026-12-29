@@ -78,7 +78,7 @@ test("optical lens follows rounded geometry and Markdown segmentation runs off m
  assert.match(read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),/length\(outside\)/);
  assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source\)\}/);
 });
-test("physical lens: real scene sampling, rim-only dispersion, white tilt specular and no darkening",()=>{
+test("physical lens: real scene sampling, rim-only dispersion and scene-toned shoulder",()=>{
  // Owner-approved 2026-12-21 (UX Evolution): specular, touch and dispersion replace the
  // earlier pass-through lens. The scene is still sampled, never replaced by a decorative gradient.
  const lens=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
@@ -87,10 +87,11 @@ test("physical lens: real scene sampling, rim-only dispersion, white tilt specul
  assert.match(shader,/return scene;/);
  // Spectral separation only inside the rim bevel, and only for red/blue sample offsets of a few percent.
  assert.match(shader,/if \(dispersion > 0\.5 && bevel > 0\.03\) \{[\s\S]*?scene\.r = backdrop\.eval\(bounded\(p \+ d\*1\.025\)\)\.r[\s\S]*?scene\.b = backdrop\.eval\(bounded\(p \+ d\*0\.975\)\)\.b[\s\S]*?\}/);
- // Specular is neutral white light (no tinted glow) and premultiplied-safe.
- assert.match(shader,/scene\.rgb = clamp\(scene\.rgb \+ \(half3\(scene\.a\)-scene\.rgb\)\*reflected, half3\(0\.0\),half3\(scene\.a\)\)/);
+ // The shoulder uses scene colour and stays premultiplied-safe; no opaque white fill.
+ assert.match(shader,/scene\.rgb = clamp\(scene\.rgb \* \(1\.0 \+ reflected\), half3\(0\.0\),half3\(scene\.a\)\)/);
+ assert.doesNotMatch(shader,/half3\(scene\.a\)-scene\.rgb/);
  assert.match(shader,/lightDir = normalize\(float3\(light, 0\.8\)\)/); assert.match(shader,/dot\(n,halfDir\)/);
- // Liquid Glass 2.0 never darkens the scene, and its light exists only inside the bevel: no outline.
+ // The bevel may have a signed shadow/light shoulder, confined to one profile without an outline.
  assert.doesNotMatch(shader,/luminance|half\(1\.0\)\s*-/);
  assert.match(shader,/float arc = smoothstep\(0\.0, 0\.72, 2\.0 \* abs\(normal\.x \* normal\.y\)\)/);
  assert.doesNotMatch(shader,/if \(arc <= 0\.0\) return scene;/);
