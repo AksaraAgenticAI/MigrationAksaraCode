@@ -93,9 +93,13 @@ test("physical lens: real scene sampling, rim-only dispersion, white tilt specul
  // Liquid Glass 2.0 never darkens the scene, and its light exists only inside the bevel: no outline.
  assert.doesNotMatch(shader,/luminance|half\(1\.0\)\s*-/);
  assert.match(shader,/float arc = smoothstep\(0\.0, 0\.72, 2\.0 \* abs\(normal\.x \* normal\.y\)\)/);
- assert.match(shader,/if \(arc <= 0\.0\) return scene;/);
- assert.match(shader,/half reflected = half\(arc \* bevel \* strength \* \(fresnel\*0\.18 \+ spec\*0\.14\)\)/);
- assert.match(shader,/float spec = pow\(max\(dot\(n,halfDir\),0\.0\), 20\.0\)/);
+ assert.doesNotMatch(shader,/if \(arc <= 0\.0\) return scene;/);
+ assert.match(shader,/float endLight = smoothstep\(0\.58,0\.98,along\)/);
+ assert.match(shader,/float localReflection = max\(arc, endLight\*0\.36\)/);
+ assert.match(shader,/half reflected = half\(bevel \* strength \* reflectionScale/);
+ assert.match(shader,/float spec = pow\(max\(dot\(n,halfDir\),0\.0\), 12\.0\)/);
+ assert.match(shader,/float coverage = smoothstep\(0\.0,min\(band\*0\.3,travelBudget\*0\.1875\),dist\)/);
+ assert.match(shader,/scene \*= half\(coverage\)/);
  assert.doesNotMatch(shader,/\bglare\b|neon|gold|purple/i);
  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/role=LiquidGlassRole.Content/);
 });
@@ -237,4 +241,31 @@ test("production keeps one optical kernel and the original baseline only for pai
   assert.match(kernel,/shader\.setInputShader\("backdrop", input\)/);
   assert.match(win,/changedPicture \|\| placed != lastPlaced/);
   assert.match(win,/paint\.shader = visibleScene/);
+});
+
+
+// The mathematical mapping is independently checked across the entire clear
+// bevel, not just a few saved screenshots. Android pixel evidence remains
+// mandatory; this host calculation does not execute AGSL.
+test("3.2 boundary displacement is replaced by a continuous non-folding Snell shoulder",()=>{
+  const k=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
+  const old=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/core/design/HistoricalGlass32.kt");
+  const src=old.split('const val SOURCE = """')[1].split('"""')[0];
+  assert.equal(require("node:crypto").createHash("sha256").update(src).digest("hex"),"a643e6ce03b3114dbb0989797cf883473ba3febea04502f062c6e8359218fc7e");
+  assert.match(k,/float bevel = max\(0\.0,sin\(3\.14159265 \* t\)\)/);
+  assert.match(k,/float bend = \(sinI\*cosT - cosI\*sinT\) \* band \* 0\.58 \* strength/);
+  const bend=t=>{
+    const si=.92*Math.sin(Math.PI*t),ci=Math.sqrt(1-si*si),st=si/1.45,ct=Math.sqrt(1-st*st);
+    return (si*ct-ci*st)*.58;
+  };
+  assert.ok(Math.abs(bend(0))<1e-8 && Math.abs(bend(1))<1e-8);
+  assert.ok(bend(.5)>.25);
+  for(let i=1;i<=10000;i++){
+    // Both inward and outward derivatives must keep source coordinates ordered.
+    assert.ok(Math.abs(bend(i/10000)-bend((i-1)/10000))*10000<.67);
+  }
+  assert.match(k,/d \*= min\(1\.0,min\(ratio\.x,ratio\.y\)\)/);
+  const win=read("android-native/integrations/look/src/main/java/my/aksara/look/WindowPicture.kt");
+  assert.match(win,/\(selected \|\| selectionLens\) && glass && lens == null && visibleScene != null/);
+  assert.match(win,/SELECTED_MOTION else STILL_MOTION/);
 });

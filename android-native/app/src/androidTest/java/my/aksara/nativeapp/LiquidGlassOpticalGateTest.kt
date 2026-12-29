@@ -53,6 +53,7 @@ import my.aksara.look.GlassSurface
 import my.aksara.look.WallpaperPicture
 import my.aksara.look.aksaraGlass
 import my.aksara.nativeapp.core.design.FluidityLens
+import my.aksara.nativeapp.core.design.HistoricalGlass32
 import my.aksara.nativeapp.core.design.AksaraGlassSurface
 import my.aksara.nativeapp.core.design.AksaraSelectionLens
 import my.aksara.nativeapp.core.design.AksaraThemeState
@@ -79,7 +80,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH }
+    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -97,12 +98,16 @@ class LiquidGlassOpticalGateTest {
         val stripe = (6 * density).roundToInt().coerceAtLeast(2)
         val picture = remember(width,height,stripe,variant) {
             Bitmap.createBitmap(IntArray(width*height) { i ->
-                if (variant == 2) 0xff806e60.toInt() else if ((i % width / stripe + i / width / (stripe*3) + variant) % 2 == 0) 0xffe8e8e8.toInt() else 0xff202020.toInt()
+                if (variant == 2) 0xff806e60.toInt() else if (variant == 3) {
+                    val grey = (24+((i%width)/density*8).roundToInt()).coerceAtMost(235)
+                    android.graphics.Color.rgb(grey,grey,grey)
+                } else if ((i % width / stripe + i / width / (stripe*3) + variant) % 2 == 0) 0xffe8e8e8.toInt() else 0xff202020.toInt()
             },width,height,Bitmap.Config.ARGB_8888)
         }
         val haze = remember { HazeState() }
         val old = remember { FluidityLens() }
         val lens = remember { requireNotNull(LiquidGlassMaterial.Renderer.create()) { "RuntimeShader compilation failed" } }
+        val previous = remember { requireNotNull(HistoricalGlass32.Renderer.create()) }
         val canvasLens = remember { requireNotNull(LiquidGlassMaterial.Renderer.create()) }
         val input = remember(picture) { BitmapShader(picture,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP) }
         val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
@@ -119,6 +124,12 @@ class LiquidGlassOpticalGateTest {
                 Path.BASELINE -> Box(Modifier.offset(8.dp,8.dp).size(164.dp,104.dp).graphicsLayer {
                     if(size.width>1f && size.height>1f) renderEffect = requireNotNull(old.effect(size.width,size.height,corner,density,lightX=motion().lightX))
                 }.hazeBlur(HazeInput.Sources(haze),style,HazePerformanceMode.Quality))
+                Path.PREVIOUS_32 -> Box(Modifier.matchParentSize().graphicsLayer {
+                    if (size.width > 2*pad+1 && size.height > 2*pad+1) {
+                        val g = HistoricalGlass32.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
+                        renderEffect = requireNotNull(previous.effect(g,HistoricalGlass32.Motion(lightX=motion().lightX,lightY=-1f))).asComposeRenderEffect()
+                    }
+                }.liquidGlassSource(haze))
                 Path.CANDIDATE -> Box(Modifier.matchParentSize().graphicsLayer {
                     if (size.width > 2*pad+1 && size.height > 2*pad+1) {
                         val geometry = LiquidGlassMaterial.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
@@ -478,6 +489,31 @@ class LiquidGlassOpticalGateTest {
         }
     }
 
+    /** Actual Android Haze/RenderEffect with a coordinate ramp. The shipped
+     * shader should reproduce the abrupt cut; the candidate must maintain
+     * measurable refraction but join the depicted scene at the boundary. */
+    @Test fun actual32BoundaryJumpIsRemovedWithoutFlatteningTheLens() {
+        if(Build.VERSION.SDK_INT<33) return
+        compose.runOnIdle { variant=3 }
+        compose.setContent { Fixture() }
+        val raw=capture(Path.RAW)
+        val previous=capture(Path.PREVIOUS_32)
+        val candidate=capture(Path.CANDIDATE)
+        keep(raw,"hotfix-boundary-raw");keep(previous,"hotfix-boundary-32");keep(candidate,"hotfix-boundary-candidate")
+        val density=compose.activity.resources.displayMetrics.density
+        val y=raw.height/2
+        val x=(8*density).roundToInt()
+        val oldJump=distance(raw.getPixel(x,y),previous.getPixel(x,y))
+        val newJump=distance(raw.getPixel(x,y),candidate.getPixel(x,y))
+        val shoulder=(x+1..(22*density).roundToInt()).maxOf { distance(raw.getPixel(it,y),candidate.getPixel(it,y)) }
+        File(evidenceDir(),"hotfix-boundary.json").writeText(JSONObject()
+            .put("x",x).put("y",y).put("density",density.toDouble())
+            .put("oldJump",oldJump).put("newJump",newJump).put("shoulder",shoulder).toString(2))
+        assertTrue("3.2 must reproduce the abrupt edge on the ramp: $oldJump",oldJump>=60)
+        assertTrue("Boundary must approach raw scene: old=$oldJump new=$newJump",newJump<=24 && newJump*2<oldJump)
+        assertTrue("Candidate must still refract at the inner shoulder: $shoulder",shoulder>=30)
+    }
+
     private fun repeatedFrames(which:Path): List<Long> {
         val window=compose.activity.window
         val frames=Collections.synchronizedList(mutableListOf<Long>())
@@ -500,6 +536,27 @@ class LiquidGlassOpticalGateTest {
         val result=frames.toList()
         check(result.size>=20) { "Insufficient actual measured frames for $which: ${result.size}" }
         return result
+    }
+
+    @Test fun repeated32PerformanceComparison() {
+        if(Build.VERSION.SDK_INT<33) return
+        compose.setContent { Fixture() }
+        fun p95(xs:List<Long>)=xs.sorted()[(ceil(xs.size*.95).toInt()-1).coerceIn(0,xs.lastIndex)]
+        val baseline=List(3){repeatedFrames(Path.PREVIOUS_32)}
+        val bp=baseline.map(::p95).sorted()
+        val threshold=bp.last()+maxOf(bp.last()-bp.first(),bp[1]/20)
+        val report=JSONObject().put("baselineCommit","c2c18fec3e626a9753e424435903b476aba5419b")
+            .put("method","Same Android debug fixture, exact frozen 3.2 renderer; not physical GPU")
+            .put("baselineFramesNs",JSONArray(baseline.map{JSONArray(it)}))
+            .put("baselineP95Ns",JSONArray(bp)).put("thresholdP95Ns",threshold)
+        val file=File(evidenceDir(),"hotfix-frame-comparison-32.json")
+        file.writeText(report.toString(2))
+        val candidate=List(3){repeatedFrames(Path.CANDIDATE)}
+        val cp=candidate.map(::p95).sorted()
+        report.put("candidateFramesNs",JSONArray(candidate.map{JSONArray(it)}))
+            .put("candidateP95Ns",JSONArray(cp)).put("candidateWithinFixtureTolerance",cp[1]<=threshold)
+        file.writeText(report.toString(2))
+        println("AKSARA_GLASS_HOTFIX_GATE="+report)
     }
 
     @Test fun establishRepeatedBaselineBeforeCandidateMeasurement() {

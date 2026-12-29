@@ -237,7 +237,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 @Composable fun AksaraGlassSurface(modifier: Modifier = Modifier, radius: Dp = 13.dp, blur: Dp = 2.dp,
     brush: Brush = GlassGradient, border: Color = AksaraColors.border, shape: Shape = RoundedCornerShape(radius), saturation:Float=1.1f,
     role: LiquidGlassRole = LiquidGlassRole.Auto, bubbleTint: Color? = null, refractionScale:Float=1f, surfaceTint:Color?=null, modalTintScale:Float=1f,
-    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, content: @Composable BoxScope.() -> Unit) {
+    physics:Boolean=true, readable:Boolean=false, fallbackRimStrength:Float=1f, reflectionScale:Float=1f, content: @Composable BoxScope.() -> Unit) {
     val depth = LocalGlassDepth.current
     val haze = LocalBackdrop.current
     val requested = if(role == LiquidGlassRole.Auto) {
@@ -329,7 +329,7 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
                         lightX=if(interactive) AksaraTilt.x*.9f else 0f,
                         lightY=if(interactive) 1f-AksaraTilt.y*.5f else 1f,
                         touchX=touchPoint[0],touchY=touchPoint[1],press=touchPress?.value?:0f,
-                        strength=refractionScale,dispersion=interactive)
+                        strength=refractionScale,dispersion=interactive,reflectionScale=reflectionScale)
                 })
             } else {
                 // API < 33, inactive workspace or unavailable runtime shader:
@@ -375,7 +375,7 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
     }
     // A working lens owns its highlights. The fallback gets one selection cue only.
     AksaraGlassSurface(modifier,radius=radius,role=LiquidGlassRole.Row,border=Color.Transparent,
-        physics=false,fallbackRimStrength=1.8f*strength) {}
+        physics=false,fallbackRimStrength=1.8f*strength,reflectionScale=1.35f*strength) {}
 }
 
 /** Soft selection cue on low-detail wallpaper without whitening the centre. */

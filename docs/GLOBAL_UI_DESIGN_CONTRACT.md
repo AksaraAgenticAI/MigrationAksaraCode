@@ -267,3 +267,7 @@ Rose in the Mist uses diffuse ambient light with no overhead shafts. Retain the 
 ### Liquid Glass 3.2 (owner direction, 2026-12-29)
 
 On the active lens path, the shared shader alone supplies reflections. Straight stretches refract the scene without white bands. Rounded turns receive a restrained directional highlight and a reduced Fresnel contribution. Never stack the three painted rim strokes over a sampled selector. Preserve the selection cue for fallback rendering and flat themes. Check both a uniform wallpaper for unwanted outlines and a patterned one for displacement.
+
+### Liquid Glass 3.2 visual regression hotfix (owner direction, 2026-12-29)
+
+Physical reports show the original white strokes concealed a clear-scene discontinuity. The sampled lens must join the backdrop at its actual boundary, bend through a continuous shoulder and return to the unmodified interior. Confine geometric premultiplied coverage to the outer 1.5 dp (or less on small controls); this is not a body opacity, blur or tint. Preserve the existing source, focus, layouts, flat themes and shared renderer; finite direction-dependent reflections on the shoulder identify the surface without continuous white bands. Native selection should use material reflectance on a working lens, not painted rims. Validate actual Kittens captures, a coordinate ramp, the existing striped and uniform fixtures, selection motion and measured repeated 3.2 baseline before comparing candidate performance. Physical acceptance remains owner-owned.

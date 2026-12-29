@@ -32,9 +32,10 @@ object LiquidGlassMaterial {
         val lightX: Float = 0f, val lightY: Float = -1f,
         val touchX: Float = 0f, val touchY: Float = 0f, val press: Float = 0f,
         val strength: Float = 1f, val dispersion: Boolean = true,
+        val reflectionScale: Float = 1f,
     ) {
         val valid: Boolean get() = lightX.isFinite() && lightY.isFinite() && touchX.isFinite() && touchY.isFinite() &&
-            press.isFinite() && strength.isFinite()
+            press.isFinite() && strength.isFinite() && reflectionScale.isFinite()
     }
 
     /** A renderer is owned by one surface; mutable uniforms must never be shared across views. */
@@ -64,6 +65,7 @@ object LiquidGlassMaterial {
             shader.setFloatUniform("touch", motion.touchX, motion.touchY, motion.press.coerceIn(0f, 1f))
             shader.setFloatUniform("strength", motion.strength.coerceIn(0f, 1f))
             shader.setFloatUniform("dispersion", if (motion.dispersion) 1f else 0f)
+            shader.setFloatUniform("reflectionScale", motion.reflectionScale.coerceIn(0.75f, 1.5f))
             previousGeometry = geometry
             previousMotion = motion
             return true
@@ -111,6 +113,7 @@ object LiquidGlassMaterial {
         uniform float3 touch;
         uniform float strength;
         uniform float dispersion;
+        uniform float reflectionScale;
 
         float2 bounded(float2 pos) {
             return clamp(pos, float2(0.5), sourceExtent - float2(0.5));
@@ -125,44 +128,64 @@ object LiquidGlassMaterial {
             float2 outside = max(q, float2(0.0));
             float2 normal = length(outside) > 0.0001 ? normalize(outside) * sign(local) :
                 (q.x > q.y ? float2(sign(local.x),0.0) : float2(0.0,sign(local.y)));
-            float rise = clamp(1.0 - dist / max(band,0.001), 0.0, 1.0);
-            float bevel = rise * rise * (3.0 - 2.0 * rise);
-            // Tilted surface normal and approximate glass/air Snell displacement.
+            // A continuous optical shoulder: zero displacement at the geometric boundary
+            // and at the untouched interior. The old monotone bevel displaced the
+            // picture by its maximum at the clip, visibly cutting ears and fur.
+            float t = clamp(dist / max(band,0.001), 0.0, 1.0);
+            if (t >= 1.0 && touch.z <= 0.0) return backdrop.eval(bounded(p));
+            float bevel = max(0.0,sin(3.14159265 * t));
             float sinI = 0.92 * bevel;
             float cosI = sqrt(max(1.0 - sinI*sinI, 0.0001));
             float sinT = sinI / 1.45;
             float cosT = sqrt(max(1.0 - sinT*sinT, 0.0001));
-            float bend = (sinI*cosT - cosI*sinT) * band * 1.85 * strength;
-            // Keep the bend continuous as a moving lens reaches the screen edge.
-            // bounded() still enforces the actual capture extent on every sample.
-            bend *= min(1.0, (travelBudget * 1.95) / (band * 1.85));
+            float bend = (sinI*cosT - cosI*sinT) * band * 0.58 * strength;
+            bend = min(bend, travelBudget * 0.97);
             float2 d = -normal * bend;
             float2 toTouch = xy - touch.xy;
             float reach = max(min(extent.x, extent.y) * 0.4, 1.0);
             float pressure = touch.z * exp(-dot(toTouch,toTouch)/(reach*reach));
-            d -= toTouch * pressure * 0.07 * strength;
-            float2 limit = float2(travelBudget * 0.97);
-            d = clamp(d, -limit, limit);
+            // Compression also returns to the scene at the actual clip boundary.
+            float entry = smoothstep(0.0, min(band*0.35,travelBudget*0.375), dist);
+            d -= toTouch * pressure * 0.07 * strength * entry;
+            // Limit the vector continuously, not its two axes independently.
+            // Reserve room for the red sample; do not create a strip of repeated
+            // boundary pixels when the source reaches a window edge.
+            float2 room = max(mix(p-float2(0.5),sourceExtent-float2(0.5)-p,
+                step(float2(0.0),d)),float2(0.0));
+            float2 allow = min(room,float2(travelBudget*0.97));
+            float2 ratio = mix(float2(1.0),allow / max(abs(d)*1.025,float2(0.0001)),
+                step(float2(0.0001),abs(d)));
+            d *= min(1.0,min(ratio.x,ratio.y));
             half4 scene = backdrop.eval(bounded(p + d));
             if (dispersion > 0.5 && bevel > 0.03) {
                 scene.r = backdrop.eval(bounded(p + d*1.025)).r;
                 scene.b = backdrop.eval(bounded(p + d*0.975)).b;
             }
-            // Flat stretches share a normal. Reflecting a constant light there paints a
-            // stripe across the whole track. Admit highlights only on the curved returns.
-            if (bevel <= 0.0) return scene;
+            if (t >= 1.0) return scene;
+            // Finite, directional illumination of the curved shoulder. A
+            // straight side still has a faint, spatially varying reflection,
+            // not an all-or-nothing corner gate and not a painted white rim.
             float arc = smoothstep(0.0, 0.72, 2.0 * abs(normal.x * normal.y));
-            if (arc <= 0.0) return scene;
+            float2 position = abs(local)/max(center,float2(1.0));
+            float along = abs(normal.y)*position.x + abs(normal.x)*position.y;
+            float endLight = smoothstep(0.58,0.98,along);
             float3 n = float3(normal * sinI, cosI);
             float3 lightDir = normalize(float3(light, 0.8));
             float3 halfDir = normalize(lightDir + float3(0.0,0.0,1.0));
             float fresnel = 0.034 + 0.966 * pow(1.0 - cosI, 5.0);
-            float spec = pow(max(dot(n,halfDir),0.0), 20.0);
-            // Preserve neutral colour and the source alpha. The return opposite the
-            // light retains only a faint grazing reflection, even on a dark backdrop.
-            half reflected = half(arc * bevel * strength * (fresnel*0.18 + spec*0.14));
-            // Premultiplied colour, preserving source alpha.
+            float spec = pow(max(dot(n,halfDir),0.0), 12.0);
+            float localReflection = max(arc, endLight*0.36);
+            float shoulder = (0.008 + 0.004*max(dot(normal,light),0.0))*(1.0-endLight);
+            half reflected = half(bevel * strength * reflectionScale *
+                (localReflection * (fresnel*0.42 + spec*0.26) + shoulder));
+            // Premultiplied reflected colour; geometric coverage is applied below.
             scene.rgb = clamp(scene.rgb + (half3(scene.a)-scene.rgb)*reflected, half3(0.0),half3(scene.a));
+            // Geometric coverage, not a material-opacity/tint layer. On the
+            // focus backdrop, let the premultiplied edge meet the actual
+            // backdrop already on screen rather than cutting a sharp copy of it.
+            // Coverage is confined to the outer 1.5dp; the body remains clear.
+            float coverage = smoothstep(0.0,min(band*0.3,travelBudget*0.1875),dist);
+            scene *= half(coverage);
             return scene;
         }
     """

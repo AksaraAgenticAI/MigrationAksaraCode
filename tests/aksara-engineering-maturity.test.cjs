@@ -93,7 +93,7 @@ test("Header lens is scoped and Code content sits on the shared wallpaper like M
   // The new Snell-inspired kernel still scales edge displacement by physical
   // bevel width and requested refraction strength; default header stays full strength.
   assert.match(f,/float sinI = 0\.92 \* bevel;/);
-  assert.match(f,/float bend = \(sinI\*cosT - cosI\*sinT\) \* band \* 1\.85 \* strength;/);
+  assert.match(f,/float bend = \(sinI\*cosT - cosI\*sinT\) \* band \* 0\.58 \* strength;/);
   assert.match(f,/float2 d = -normal \* bend;/);
   assert.match(f,/backdrop\.eval\(bounded\(p \+ d\)\)/);
   assert.match(d,/strength=refractionScale,dispersion=interactive/);

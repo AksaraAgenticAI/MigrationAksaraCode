@@ -174,7 +174,7 @@ open class GlassSurface(
             renderer?.paintShader(clearScene,
                 LiquidGlassMaterial.Geometry(width,height,corner,density,
                     width+2*pad,height+2*pad,pad.toFloat(),pad.toFloat()),
-                STILL_MOTION)
+                if (selected || selectionLens) SELECTED_MOTION else STILL_MOTION)
             else null
         val visibleScene = lens ?: if (hardwareOptics && !rim) clearScene
             else if (glass) scene(AksaraWallpaper.settled) else null
@@ -200,9 +200,9 @@ open class GlassSurface(
             else -> Color.TRANSPARENT
         }
         if (over.color != Color.TRANSPARENT) canvas.drawRoundRect(0f, 0f, width, height, corner, corner, over)
-        if ((selected || selectionLens) && glass && visibleScene != null) {
+        if ((selected || selectionLens) && glass && lens == null && visibleScene != null) {
             selectionEdge(canvas,width,height,corner)
-        } else if (selected) {
+        } else if (selected && lens == null) {
             over.color = if (!glass && Color.luminance(flat) > 0.5f) SELECTED_ON_LIGHT else SELECTED
             canvas.drawRoundRect(0f, 0f, width, height, corner, corner, over)
         }
@@ -216,6 +216,7 @@ open class GlassSurface(
 
     companion object {
         private val STILL_MOTION = LiquidGlassMaterial.Motion(lightY=1f,dispersion=false)
+        private val SELECTED_MOTION = LiquidGlassMaterial.Motion(lightY=1f,dispersion=false,reflectionScale=1.35f)
         private val SELECTED = Color.argb(56, 255, 255, 255)
         private val SELECTED_ON_LIGHT = Color.argb(28, 0, 0, 0)
         private val NO_LENS = Color.argb(20, 10, 23, 34)
