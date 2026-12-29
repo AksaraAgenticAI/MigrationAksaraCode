@@ -112,6 +112,7 @@ private const val DAY_MILLIS = 86_400_000L
 private class LiveMap(val name: String, val resource: Int, val data: Boolean = false, val tiles: Boolean = false)
 private val grain = LiveMap("grain", R.drawable.live_grain, data = true, tiles = true)
 private fun liveMaps(id: String): List<LiveMap> = when (id) {
+    "live:where_fireflies_gather" -> listOf(LiveMap("river", wallpaperResource(id)), grain)
     "live:the_letter_beneath_the_water" -> listOf(LiveMap("sea", R.drawable.live_letter_sea),
         LiveMap("fish", R.drawable.live_letter_fish), LiveMap("petal", R.drawable.live_letter_petal), grain)
     "live:a_parliament_of_kittens" -> listOf(LiveMap("photo", wallpaperResource(id)), LiveMap("asleep", R.drawable.live_kittens_asleep),
@@ -192,7 +193,7 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
         // The same crop as the shader: the kittens stay at the right edge.
         val scale = maxOf(size.width / images[0].width, size.height / images[0].height)
         fun place(from: Offset, to: FloatArray) {
-            if (scene is LetterScene) {
+            if (scene.viewportInput) {
                 to[0] = from.x / size.width.coerceAtLeast(1f)
                 to[1] = from.y / size.height.coerceAtLeast(1f)
             } else {

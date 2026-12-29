@@ -250,4 +250,4 @@ Owner-approved 2026-12-26 (scroll edges, pull to refresh and the Crypto pages; p
 
 ### 2026-12-29 · The Letter Beneath the Water
 
-New installations and Reset use the betta in Aksara. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Retain saved choices and existing retired-ID mappings. Keep the two other scenes available. Only the kittens and the mist offer phone wallpaper placement in the Living picker. The betta uses the existing in-app frame clock, motion controls and touch stream.
+New installations and Reset use the betta in Aksara. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Retain saved choices and existing retired-ID mappings. Keep kittens and mist available. Where Fireflies Gather adds a fourth Living and Still choice using the same in-app controls. Only the kittens and the mist offer phone wallpaper placement in the Living picker. The betta uses the existing in-app frame clock, motion controls and touch stream.

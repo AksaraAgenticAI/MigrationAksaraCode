@@ -167,7 +167,7 @@ test("knowledge matches the implemented product",()=>{
  assert.ok(modes.length>=3);for(const mode of modes)assert.ok(section("thinking-context").text.includes(mode),mode);
  const wallpapers=read(app+"feature/chat/AksaraCustomize.kt");
  for(const m of wallpapers.match(/val builtInWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/to "([^"]+)"/g))assert.ok(section("customization").text.includes(m[1]),m[1]);
- assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,3,"customization says that all three wallpapers have a live version");
+ assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,4,"customization says that all four wallpapers have a live version");
  const attachments=[...read(app+"feature/chat/AttachmentsPopover.kt").matchAll(/AttachmentMenuItem\("([^"]+)","[^"]+","[^"]+"\)/g)].map(m=>m[1]);
  assert.ok(attachments.length>=10);
  for(const name of attachments)assert.ok(all.includes(name),name);

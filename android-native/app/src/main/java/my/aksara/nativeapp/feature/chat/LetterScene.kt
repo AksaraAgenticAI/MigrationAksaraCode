@@ -13,6 +13,7 @@ import kotlin.math.sin
 internal class LetterScene : LiveScene {
     private val rig = BettaRig()
     override val swift get() = rig.swift
+    override val viewportInput get() = true
 
     override fun feel(hour: Double, music: Boolean) {
         rig.night = drowsiness(hour)

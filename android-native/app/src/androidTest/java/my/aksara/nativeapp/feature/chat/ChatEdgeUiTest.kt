@@ -48,6 +48,7 @@ class ChatEdgeUiTest {
         val letter = "live:the_letter_beneath_the_water"
         assertTrue(my.aksara.nativeapp.core.design.AksaraAppearance().wallpaper == letter)
         assertTrue(!PhoneWallpaper.canOffer(letter))
+        assertTrue(!PhoneWallpaper.canOffer("live:where_fireflies_gather"))
         assertTrue(PhoneWallpaper.canOffer("live:a_parliament_of_kittens"))
         assertTrue(PhoneWallpaper.canOffer("live:rose_in_the_mist"))
         RuntimeShader(ScrollEdge.SHADER)

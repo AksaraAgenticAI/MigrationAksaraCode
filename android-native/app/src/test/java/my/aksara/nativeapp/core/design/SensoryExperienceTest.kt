@@ -81,7 +81,7 @@ class SensoryExperienceTest {
     }
 
     @Test fun everyWallpaperHasAStillAndALiveVersion() {
-        assertEquals(setOf("the_letter_beneath_the_water", "a_parliament_of_kittens", "rose_in_the_mist"), builtInWallpaperIds)
+        assertEquals(setOf("the_letter_beneath_the_water", "where_fireflies_gather", "a_parliament_of_kittens", "rose_in_the_mist"), builtInWallpaperIds)
         assertEquals(builtInWallpaperIds.map { "live:$it" }, liveWallpaperIds)
         for (id in liveWallpaperIds) assertTrue(id, LiveWallpaperShaders.source(id).isNotEmpty() && liveWallpaperBase(id) in builtInWallpaperIds)
         val missing = File("/nonexistent/aksara")

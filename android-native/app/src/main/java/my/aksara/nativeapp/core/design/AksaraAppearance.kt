@@ -102,9 +102,9 @@ internal fun migratedAppearanceHex(raw:String?):String {
 }
 /** Each packaged picture has a Living version. */
 internal const val letterWallpaperId="the_letter_beneath_the_water"
-internal val builtInWallpaperIds=setOf(letterWallpaperId,"a_parliament_of_kittens","rose_in_the_mist")
+internal val builtInWallpaperIds=setOf(letterWallpaperId,"where_fireflies_gather","a_parliament_of_kittens","rose_in_the_mist")
 /** Live wallpapers rendered in real time over their packaged artwork. */
-internal val liveWallpaperIds=listOf("live:$letterWallpaperId","live:a_parliament_of_kittens","live:rose_in_the_mist")
+internal val liveWallpaperIds=listOf("live:$letterWallpaperId","live:where_fireflies_gather","live:a_parliament_of_kittens","live:rose_in_the_mist")
 /** What is shown when nothing else can be. */
 internal const val fallbackWallpaperId="a_parliament_of_kittens"
 /** The first wallpaper of a new installation and of Reset: live where the phone can draw it. A saved choice is kept. */

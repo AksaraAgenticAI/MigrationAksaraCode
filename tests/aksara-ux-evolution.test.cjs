@@ -135,12 +135,13 @@ test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps
   assert.match(l, /android\.util\.LruCache<Int, Bitmap>\(40 shl 20\)/);
 });
 
-test('all three packaged wallpapers have still and living versions', () => {
+test('all four packaged wallpapers have still and living versions', () => {
   const read2 = f => read(main + f);
   const scenes = read2('feature/chat/LiveScenes.kt'), a = read2('core/design/AksaraAppearance.kt'), c = read2('feature/chat/AksaraCustomize.kt');
   const res = 'android-native/app/src/main/res/drawable-nodpi/';
   for (const [id, title, maps] of [
     ['the_letter_beneath_the_water', 'The Letter Beneath the Water', ['live_letter_sea', 'live_letter_fish', 'live_letter_petal']],
+    ["where_fireflies_gather", "Where Fireflies Gather", []],
     ['a_parliament_of_kittens', 'A Parliament of Kittens', ['live_kittens_asleep', 'live_kittens_depth']],
     ['rose_in_the_mist', 'Rose in the Mist', ['live_mist_leaves', 'live_mist_depth']]]) {
     assert.ok(c.includes(`"${id}" to "${title}"`) && c.includes(`"live:${id}" to "${title}"`), id);

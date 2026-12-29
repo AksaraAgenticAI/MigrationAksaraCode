@@ -33,6 +33,8 @@ import kotlin.math.tanh
 internal interface LiveScene {
     /** Something is moving that thirty frames a second would show in steps. */
     val swift: Boolean get() = false
+    /** Free-moving foreground subjects take input in fractions of the visible screen. */
+    val viewportInput: Boolean get() = false
     /** [seconds] never goes back. [finger] is where the person touches, in scene coordinates, or null. */
     fun advance(seconds: Double, finger: FloatArray?)
     /** What the scene can feel around it: the [hour] of the day, 0 to 24, and whether music plays. */
@@ -470,6 +472,7 @@ private fun FloatArray.put(at: Int, a: Double, b: Double, c: Double, d: Double) 
 
 internal fun liveScene(id: String): LiveScene = when (id) {
     "live:the_letter_beneath_the_water" -> LetterScene()
+    "live:where_fireflies_gather" -> FireflyScene()
     "live:rose_in_the_mist" -> MistScene()
     "live:a_parliament_of_kittens" -> KittenScene()
     else -> error("No scene for $id")
@@ -663,6 +666,7 @@ internal object LiveWallpaperShaders {
     /** The programs of a live wallpaper, in the order in which its scene numbers them. */
     fun source(id: String): List<String> = when (id) {
         "live:the_letter_beneath_the_water" -> listOf(COMMON + LetterShaders.WATER, COMMON + LetterShaders.FISH, COMMON + LetterShaders.PETAL)
+        "live:where_fireflies_gather" -> listOf(COMMON + FireflyScene.RIVER)
         "live:a_parliament_of_kittens" -> listOf(COMMON + LIGHT + WALL, COMMON + LIGHT + BODY + HEAD, COMMON + LIGHT + BODY + EYES)
         "live:rose_in_the_mist" -> listOf(COMMON + MIST)
         else -> emptyList()

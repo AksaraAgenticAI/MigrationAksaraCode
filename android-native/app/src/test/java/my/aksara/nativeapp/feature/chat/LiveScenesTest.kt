@@ -6,6 +6,40 @@ import org.junit.Test
 import kotlin.math.abs
 
 class LiveScenesTest {
+    @Test fun firefliesGatherReleaseAndReturnToRestInBothOrientations() {
+        for (aspect in listOf(.45, 2.2)) {
+            val swarm = FireflySwarm().apply { this.aspect = aspect }
+            val target = floatArrayOf(.5f, .5f)
+            fun spread() = swarm.flies.map { kotlin.math.hypot(it.x - .5, it.y - .5) }.average()
+            val initial = spread()
+            for (i in 0..90) swarm.advance(i / 30.0, target)
+            val gathered = spread()
+            assertTrue(swarm.swift && gathered < initial * .5)
+            swarm.advance(3.0, null)
+            assertEquals(0.0, swarm.waveAge, 1e-8)
+            for (i in 91..240) swarm.advance(i / 30.0, null)
+            assertTrue(!swarm.swift && spread() > gathered * 1.5)
+            assertTrue(swarm.flies.all { it.glow in 0.0..1.0 && it.x in 0.0..1.0 && it.y in 0.0..1.0 })
+        }
+    }
+
+    @Test fun firefliesShareTheSameFlightAtBothFrameRates() {
+        fun fly(rate: Int) = FireflySwarm().also { swarm ->
+            swarm.music = true
+            swarm.voice = .8
+            for (i in 0..rate) swarm.advance(i.toDouble() / rate, null)
+        }
+        val slow = fly(30)
+        val fast = fly(60)
+        for (i in slow.flies.indices) {
+            assertEquals(slow.flies[i].x, fast.flies[i].x, 1e-8)
+            assertEquals(slow.flies[i].glow, fast.flies[i].glow, 1e-8)
+        }
+        val before = fast.clock
+        fast.advance(3600.0, null)
+        assertTrue(fast.clock - before in 0.09..0.101)
+    }
+
     @Test fun bettaUsesOneSimulationAcrossDrawingRates() {
         fun swim(hz: Int): BettaRig {
             val rig = BettaRig()

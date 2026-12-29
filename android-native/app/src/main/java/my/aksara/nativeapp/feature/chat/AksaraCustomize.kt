@@ -65,11 +65,13 @@ private val appearancePresets=listOf(
 )
 private val builtInWallpaperOptions=listOf(
     "the_letter_beneath_the_water" to "The Letter Beneath the Water",
+    "where_fireflies_gather" to "Where Fireflies Gather",
     "a_parliament_of_kittens" to "A Parliament of Kittens",
     "rose_in_the_mist" to "Rose in the Mist"
 )
 private val liveWallpaperOptions=listOf(
     "live:the_letter_beneath_the_water" to "The Letter Beneath the Water",
+    "live:where_fireflies_gather" to "Where Fireflies Gather",
     "live:a_parliament_of_kittens" to "A Parliament of Kittens",
     "live:rose_in_the_mist" to "Rose in the Mist"
 )
