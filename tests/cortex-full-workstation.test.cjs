@@ -362,16 +362,12 @@ test('every pull request validates the Cortex application without signing secret
   const compile=source.slice(source.indexOf('\n  android-debug:'));
   const setup=read('.github/actions/android-build-setup/action.yml');
   assert.match(setup,/prepare_cortex_online\.sh/);
-  assert.equal(compile.match(/uses: \.\/\.github\/actions\/android-build-setup/g).length,3);
-  const preview=compile.slice(compile.indexOf("\n  android-cloudflare-preview:"),compile.indexOf("\n  android-release:"));
-  assert.match(preview,/-PaksaraPreviewGateway=\$PREVIEW_ORIGIN/);
-  assert.match(preview,/apksigner" verify "\$apk"/);
-  assert.match(preview,/dex code --class my\.aksara\.nativeapp\.core\.network\.BackendRoutes/);
-  assert.match(preview,/name: aksara-cloudflare-preview-apks/);
+  assert.equal(compile.match(/uses: \.\/\.github\/actions\/android-build-setup/g).length,2);
+  // Cloudflare preview APK production is paused; ordinary debug and release still compile.
+  assert.doesNotMatch(compile,/android-cloudflare-preview|aksara-cloudflare-preview-apks|-PaksaraPreviewGateway/);
   // main requires android-compile, so it has to wait for every part and accept no failed or missing one.
   const gate=compile.slice(compile.indexOf('\n  android-compile:'));
-  assert.match(gate,/needs: \[scope, android-debug, android-release, android-device, android-cloudflare-preview\]/);
-  assert.match(gate,/"\$CLOUDFLARE_PREVIEW" == success \|\| \( "\$REQUIRE_CLOUDFLARE_PREVIEW" == false && "\$CLOUDFLARE_PREVIEW" == skipped \)/);
+  assert.match(gate,/needs: \[scope, android-debug, android-release, android-device\]/);
   assert.match(gate,/\[\[ "\$DEBUG" == success && "\$RELEASE" == success \]\]/);
   assert.match(gate,/"\$DEVICE" == success \|\| \( "\$EMULATOR" == false && "\$DEVICE" == skipped \)/);
   assert.match(compile,/:app:assembleRelease/);
