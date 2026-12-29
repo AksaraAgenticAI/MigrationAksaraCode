@@ -141,7 +141,7 @@ test('all three packaged wallpapers have still and living versions', () => {
   const res = 'android-native/app/src/main/res/drawable-nodpi/';
   for (const [id, title, maps] of [
     ['when_the_rain_remembers', 'When the Rain Remembers', ['live_rain_city', 'live_rain_fog']],
-    ['a_parliament_of_kittens', 'A Parliament of Kittens', ['live_kittens_asleep', 'live_kittens_depth']],
+    ['a_parliament_of_kittens', 'A Parliament of Kittens', ['live_kittens_asleep', 'live_kittens_depth', 'live_kittens_rig']],
     ['rose_in_the_mist', 'Rose in the Mist', ['live_mist_leaves', 'live_mist_depth']]]) {
     assert.ok(c.includes(`"${id}" to "${title}"`) && c.includes(`"live:${id}" to "${title}"`), id);
     assert.ok(scenes.includes(`"live:${id}" -> listOf(COMMON + `), id);
@@ -176,4 +176,14 @@ test('only Main Chat tilts, and the living wallpaper rests behind whole pages', 
   assert.match(s, /ChatWallpaper\([^\n]+tilts=!sceneCovered,moving=!sceneCovered\)/);
   assert.match(w, /tilts:Boolean=false,moving:Boolean=true/);
   assert.match(read(main + 'feature/chat/LiveWallpaper.kt'), /if \(!moving\) return@LaunchedEffect/);
+});
+
+test('Rose uses diffuse mist and both kitten passes share the baked rig', () => {
+  const src = read(main + 'feature/chat/LiveScenes.kt');
+  const mist = src.slice(src.indexOf('private const val MIST ='), src.indexOf('fun source(id: String)'));
+  assert.doesNotMatch(mist, /uniform float4 rays|float2 lamp|atan\(lamp|smoothstep\(1700\.0, 200\.0/);
+  assert.match(mist, /scattered = max\(c,/);
+  assert.match(src, /BODY \+ HEAD, COMMON \+ LIGHT \+ BODY \+ EYES/);
+  assert.match(src, /rig\.eval\(uv\)/);
+  assert.match(read(main + 'feature/chat/LiveWallpaper.kt'), /LiveMap\("rig", R.drawable.live_kittens_rig, data = true\)/);
 });

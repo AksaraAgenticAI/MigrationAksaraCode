@@ -251,3 +251,7 @@ Owner-approved 2026-12-26 (scroll edges, pull to refresh and the Crypto pages; p
 ### 2026-12-29 · When the Rain Remembers
 
 In Aksara, new installations and Reset use the rain scene. Living on Android 13 and later, Still on earlier versions and when motion is disabled. Both choices are in Customize → Wallpaper. Preserve valid saved choices. The rain uses the existing in-app frame clock and touch stream. Only kittens and mist offer phone wallpaper placement in the Living picker.
+
+### 2026-12-29 · Rose and kitten motion
+
+Rose in the Mist uses diffuse ambient light with no overhead shafts. Retain the maple, fog, wind, birds and drifting leaves. Avoid darkening the sky with animated noise. A Parliament of Kittens uses individual breathing, ear orientation, muzzle and jaw responses with a shared Blender relief rig for the coat and eyes. Preserve the five original faces, Still pictures, touch, time, playback and voice interactions.

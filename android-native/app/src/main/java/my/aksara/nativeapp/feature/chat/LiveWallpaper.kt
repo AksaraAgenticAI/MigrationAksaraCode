@@ -115,7 +115,7 @@ private fun liveMaps(id: String): List<LiveMap> = when (id) {
     "live:when_the_rain_remembers" -> listOf(LiveMap("city", R.drawable.live_rain_city),
         LiveMap("mist", R.drawable.live_rain_fog), grain)
     "live:a_parliament_of_kittens" -> listOf(LiveMap("photo", wallpaperResource(id)), LiveMap("asleep", R.drawable.live_kittens_asleep),
-        LiveMap("depth", R.drawable.live_kittens_depth, data = true), grain)
+        LiveMap("depth", R.drawable.live_kittens_depth, data = true), LiveMap("rig", R.drawable.live_kittens_rig, data = true), grain)
     "live:rose_in_the_mist" -> listOf(LiveMap("photo", wallpaperResource(id)),
         LiveMap("depth", R.drawable.live_mist_depth, data = true), grain, LiveMap("", R.drawable.live_mist_leaves))
     else -> emptyList()

@@ -6,6 +6,27 @@ import org.junit.Test
 import kotlin.math.abs
 
 class LiveScenesTest {
+    @Test fun eachKittenHasIndependentBreathAndDampedFacialMotion() {
+        val rig = Array(5) { KittenMotion(it) }
+        var peak = 0.0
+        var ear = 0.0
+        for (frame in 0..480) {
+            val touched = frame in 35..95
+            for (m in rig) {
+                val previous = m.breath
+                m.advance(1.0 / 60, frame / 60.0, if (touched) -.8 else 0.0,
+                    if (frame in 35..51) 1.4 else 0.0, 0.0, 0.0, touched, 0.0)
+                if (frame > 0) assertTrue(abs(m.breath - previous) < .07)
+                assertTrue(abs(m.jaw) < 3 && abs(m.pads) < 7 && abs(m.listen) < .22)
+                peak = maxOf(peak, m.pads)
+                ear = maxOf(ear, abs(m.listen))
+            }
+            if (frame == 240) assertTrue(rig.map { it.breath }.toSet().size == 5)
+        }
+        assertTrue(peak > 2 && ear > .05)
+        assertTrue(rig.all { abs(it.pads) < .6 && abs(it.listen) < .001 })
+    }
+
     @Test fun rainWipesAcrossSkippedInputPositionsAndFogsUpAgain() {
         for (width in listOf(360, 800, 540)) {
             val height = 288000 / width
