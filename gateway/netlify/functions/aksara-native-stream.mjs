@@ -48,11 +48,12 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  const gateway=context?.gateway;
  const runtime=gateway?"cloudflare":"netlify";
  const versionId=typeof gateway?.versionId==="string"&&/^[0-9a-f-]{36}$/i.test(gateway.versionId)?gateway.versionId:null;
- let inferenceBudgetMs=null,providerRemainingMs=null;
+ let inferenceBudgetMs=null,providerRemainingMs=null,transportObserver=null;
  const trace=(event,fields={})=>{
   if(event==="inference_budget")inferenceBudgetMs=fields.inferenceBudgetMs;
   if(event==="upstream_headers")providerRemainingMs=fields.remainingDeadlineMs;
   console.info("[aksara-stream]",{requestId,event,runtime,versionId,elapsedMs:Date.now()-ingressStarted,...fields});
+  if(event==="inference_budget"||event==="upstream_headers")transportObserver?.(event,fields);
  };
  const origin=process.env.ALLOWED_ORIGIN||ORIGIN;
  const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
@@ -92,6 +93,13 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     const streamBudget=Math.max(1,Math.min(ceiling,envelope-1500-(Date.now()-ingressStarted)));
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     trace("start",{streamBudget,envelopeMs:envelope});
+    // A hard platform kill cannot produce a terminal frame. Send correlated,
+    // bounded diagnostics before visible content, without declaring completion.
+    // No request text, credentials or arbitrary upstream fields are included.
+    if(gateway)transportObserver=(event,fields)=>emit({type:"transport",requestId,runtime,versionId,
+      envelopeMs:envelope,streamBudgetMs:streamBudget,inferenceBudgetMs,providerRemainingMs,
+      ...(event==="upstream_headers"&&fields.provider==="ilmu"&&Object.hasOwn(Ilmu.MODELS,fields.model)
+        ?{attemptProvider:"ilmu",attemptModel:fields.model}:{} )});
     let timeout;
     timeout=setTimeout(()=>{
       terminal=true;trace("gateway_timeout",{streamBudget});

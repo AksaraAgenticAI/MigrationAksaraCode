@@ -2,6 +2,10 @@
 // Credentials and ordinary state remain request-local. Explicitly opted-in numeric routing observations may survive in an isolated, process-local cache.
 const {AsyncLocalStorage}=require("node:async_hooks");
 const context=new AsyncLocalStorage(),ingress=new AsyncLocalStorage();
+// Internal symbol cannot be supplied by the HTTP caller. Share the already
+// validated-size JSON decode with the native handler, not a client field.
+const DECODED=Symbol("decoded native request");
+function decodedBody(event){return Object.hasOwn(event,DECODED)?event[DECODED]:JSON.parse(event.body);}
 const {createHmac,randomBytes}=require("node:crypto");
 // Never persist, return or log this keyed partition. A revision alone is not authentication.
 let partitionKey;
@@ -59,7 +63,7 @@ async function scope(event,handler){
  // Keep the ingress size limit before parsing; invalid ordinary payloads use existing error handling.
  if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return handler(event);
  let payload;try{payload=JSON.parse(event.body);}catch(_){return handler(event);}
- if(!payload||!Object.hasOwn(payload,"adaptiveCredentials"))return handler(event);
+ if(!payload||!Object.hasOwn(payload,"adaptiveCredentials"))return handler({...event,[DECODED]:payload});
  let overrides;try{overrides=parse(payload.adaptiveCredentials);}catch(_){
   return {statusCode:400,headers:{"Content-Type":"application/json","Cache-Control":"no-store"},body:JSON.stringify({nativeProtocol:1,error:"Invalid Adaptive credential configuration."})};
  }
@@ -67,7 +71,7 @@ async function scope(event,handler){
  delete payload.adaptiveCredentials;
  const continuity=payload.adaptiveRuntimeContinuity===true;
  delete payload.adaptiveRuntimeContinuity;
- if(!Object.keys(rows).length)return handler({...event,body:JSON.stringify(payload)});
+ if(!Object.keys(rows).length)return handler({...event,body:JSON.stringify(payload),[DECODED]:payload});
  return context.run({env:Object.assign(Object.create(process.env),overrides),revisions:Object.fromEntries(Object.entries(rows).map(([id,row])=>[id,row.revision])),states:new Map(),observations:continuity?observationPartition(rows):null},async()=>{
   const secrets=Object.values(rows).map(row=>row.key).sort((a,b)=>b.length-a.length);
   const redact=text=>secrets.reduce((value,key)=>value.split(key).join("[redacted]"),text);
@@ -82,7 +86,7 @@ async function scope(event,handler){
     const output=safe.slice(0,safe.length-keep);pending=safe.slice(safe.length-keep);
     if(output)event.onDelta(output);
   };
-  const result=await handler({...event,body:JSON.stringify(payload),...(event.onDelta?{onDelta:delta}:{})});
+  const result=await handler({...event,body:JSON.stringify(payload),[DECODED]:payload,...(event.onDelta?{onDelta:delta}:{})});
   // A trailing possible secret prefix is suppressed, even on cancellation or upstream failure.
   const data=JSON.parse(result.body||"{}");
   data.adaptiveCredentialRevision=1;
@@ -90,4 +94,4 @@ async function scope(event,handler){
   return {...result,body:JSON.stringify(scrub(data))};
  });
 }
-module.exports={env,event,scoped,run,parse,revision};
+module.exports={env,event,scoped,run,parse,revision,decodedBody};

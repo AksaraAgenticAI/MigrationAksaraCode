@@ -42,7 +42,7 @@ data class NativeActionDirective(val action:String,val prompt:String,val provide
 sealed interface ChatEvent {
     data class Delta(val text: String) : ChatEvent
     /** [refused]: why the attempt before this stage ended, when another route is asked instead. */
-    data class Stage(val phase:String,val refused:InferenceFailure?=null):ChatEvent
+    data class Stage(val phase:String,val refused:InferenceFailure?=null,val audit:Map<String,String> = emptyMap()):ChatEvent
     data class Done(val reply: String, val provider: String, val sources: List<Pair<String, String>>,
         val model: String = "", val researchStatus: String = "", val toolsUsed: List<String> = emptyList(),
         val evidenceLevel: String = "no_external_evidence", val outputFormat: String = "",
@@ -574,6 +574,28 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         if(line.isNotBlank()){
                             val frame=JSONObject(line)
                             if(frame.optString("type")=="done")verifyNative(frame,BackendRoutes.STREAM,call.request())
+                            if(frame.optString("type")=="transport"){
+                                if(res.header("X-Aksara-Request-Id")==requestId&&frame.optString("requestId")==requestId&&frame.optString("runtime")=="cloudflare"){
+                                    val audit=buildMap<String,String>{
+                                        put("Gateway attempt endpoint",res.request.url.host)
+                                        put("Gateway attempt request ID",requestId)
+                                        put("Gateway attempt runtime","cloudflare")
+                                        val timeoutMs=TimeUnit.NANOSECONDS.toMillis(call.timeout().timeoutNanos())
+                                        if(timeoutMs>0)put("Android HTTP deadline ms",timeoutMs.toString())
+                                        frame.optString("versionId").takeIf{runCatching{java.util.UUID.fromString(it).toString()==it}.getOrDefault(false)}?.let{put("Worker attempt revision",it)}
+                                        for((key,label) in mapOf("envelopeMs" to "Gateway attempt envelope ms","streamBudgetMs" to "Gateway attempt stream budget ms",
+                                            "inferenceBudgetMs" to "Gateway attempt inference deadline ms","providerRemainingMs" to "Provider attempt remaining deadline ms")){
+                                            (frame.opt(key) as? Number)?.toLong()?.takeIf{it in 0..400_000L}?.let{put(label,it.toString())}
+                                        }
+                                        if(frame.optString("attemptProvider")=="ilmu"&&frame.optString("attemptModel") in setOf("ilmu-glm-5.3-flash","ilmu-mini-v3.3","ilmu-nemo-nano")){
+                                            put("Gateway attempted provider","ilmu")
+                                            put("Gateway attempted model",frame.optString("attemptModel"))
+                                        }
+                                    }
+                                    send(ChatEvent.Stage("",audit=audit))
+                                }
+                                continue
+                            }
                         }
                         val event = Ndjson.parse(line)
                         if (event is ChatEvent.Delta) { chars += event.text.length; if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.") }

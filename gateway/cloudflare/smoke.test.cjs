@@ -81,6 +81,7 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   const calls = [];
   let behavior="normal";
   const expectedLong=new Map();
+  const densePieces=Array.from({length:5550},(_,i)=>i===5549?"tamat.":i%10===0?"cahaya ☀ ":"kata ");
   const worker = new Miniflare(convertV4MiniflareOptions({
     cf: false,
     workers: [{
@@ -120,6 +121,17 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
             usage:{prompt_tokens:30,completion_tokens:4,total_tokens:34}});
         }
         if(ilmu&&behavior==="rest")return Response.json({error:{code:"server_error"}},{status:503,headers:{"retry-after":"60"}});
+        if(ilmu&&behavior==="dense"){
+          assert.equal(stream,true);assert.ok(tools?.length);
+          const encoder=new TextEncoder();
+          const wire=delta=>"data: "+JSON.stringify({model,choices:[{index:0,delta,finish_reason:null}]})+"\n\n";
+          let index=-1;
+          return new Response(new ReadableStream({pull(controller){
+            if(index===-1){controller.enqueue(encoder.encode(wire({reasoning_content:"fixture-hidden-reasoning"})));index++;}
+            else if(index<densePieces.length){controller.enqueue(encoder.encode(wire({content:densePieces[index++]})));}
+            else {controller.enqueue(encoder.encode("data: "+JSON.stringify({model,choices:[{index:0,delta:{},finish_reason:"stop"}],usage:{prompt_tokens:30,completion_tokens:5550,total_tokens:5580}})+"\n\ndata: [DONE]\n\n"));controller.close();}
+          }}),{headers:{"content-type":"text/event-stream"}});
+        }
         if(ilmu&&behavior==="long"){
           assert.equal(model,"ilmu-glm-5.3-flash");
           const duration={low:60,medium:120,high:300}[effort];
@@ -189,6 +201,13 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   assert.equal(terminal.provider, "ilmu");
   assert.equal(terminal.reply, "ILMU fixture OK");
   assert.ok(providerFrames.some(frame => frame.type === "delta"));
+  const admission=providerFrames.find(frame=>frame.type==="transport"&&frame.attemptProvider==="ilmu");
+  assert.equal(admission.requestId,requestId);
+  assert.equal(admission.attemptModel,"ilmu-glm-5.3-flash");
+  assert.equal(admission.versionId,"11111111-1111-4111-8111-111111111111");
+  assert.ok(admission.providerRemainingMs>320000);
+  assert.ok(providerFrames.indexOf(admission)<providerFrames.findIndex(frame=>frame.type==="delta"));
+
   assert.equal(calls.length, 1);
   assert.equal(terminal.model,"ilmu-glm-5.3-flash");
   assert.equal(terminal.partial??false,false);
@@ -256,6 +275,19 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   assert.equal(unifiedDone.gatewayTransport.requestId,unifiedId);
   assert.ok(Date.now()-unifiedStart>=14000);
   assert.equal(calls.length,5,"one actual combined native inference");
+  behavior="dense";
+  const denseId="00000000-0000-4000-8000-200000000003";
+  const dense=await worker.dispatchFetch(url,{method:"POST",headers:{...headers,"X-Aksara-Request-Id":denseId},body:JSON.stringify(androidShape)});
+  const denseFrames=(await dense.text()).trim().split("\n").map(JSON.parse);
+  const denseDone=denseFrames.at(-1);
+  assert.equal(denseDone.type,"done");assert.equal(denseDone.model,"ilmu-glm-5.3-flash");
+  assert.equal(denseDone.partial??false,false);assert.equal(denseDone.gatewayTransport.requestId,denseId);
+  assert.equal(denseDone.reply,densePieces.join(""));
+  assert.equal(denseFrames.filter(f=>f.type==="delta").map(f=>f.text).join(""),denseDone.reply);
+  assert.equal(denseFrames.filter(f=>f.type==="delta").length,densePieces.length);
+  assert.equal(denseFrames.filter(f=>f.type==="done"||f.type==="error").length,1);
+  assert.ok(!JSON.stringify(denseFrames).includes("fixture-hidden-reasoning"));
+  assert.equal(calls.length,6,"dense native inference dispatches once");
   behavior="suffix";
   const suffixId="00000000-0000-4000-8000-200000000002",suffixStart=Date.now();
   const suffix=await worker.dispatchFetch(url,{method:"POST",headers:{...headers,"X-Aksara-Request-Id":suffixId},
@@ -267,7 +299,7 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   assert.equal(suffixDone.type,"done");assert.equal(suffixDone.adaptiveTaskRouteVerified,true);
   assert.equal(suffixDone.reply,"Exact suffix OK");assert.equal(suffixDone.gatewayTransport.requestId,suffixId);
   assert.equal(suffixFrames.filter(f=>f.type==="delta").length,0);
-  assert.ok(Date.now()-suffixStart>=20000);assert.equal(calls.length,6,"one exact buffered suffix");
+  assert.ok(Date.now()-suffixStart>=20000);assert.equal(calls.length,7,"one exact buffered suffix");
   const {GATEWAY_LEDGER} = await worker.getBindings("gateway");
   const ilmuLedger=GATEWAY_LEDGER.get(GATEWAY_LEDGER.idFromName("ilmu"));
   const monthKey="month/"+new Date(Date.now()+8*3600000).toISOString().slice(0,7);
@@ -291,7 +323,7 @@ test("Worker runtime routes streaming chat and commits its quota ledger atomical
   };
   await fallback();
   const before=calls.filter(u=>u==="https://api.ilmu.ai/v1/chat/completions").length;
-  assert.equal(before,7);
+  assert.equal(before,8);
   await fallback();
   assert.equal(calls.filter(u=>u==="https://api.ilmu.ai/v1/chat/completions").length,before,"rest must not contact ILMU");
 

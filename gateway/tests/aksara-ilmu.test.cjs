@@ -104,6 +104,39 @@ test("streaming answers arrive in parts, end once, and record the reported cost"
  });
 });
 
+test("incremental classifier guard holds split bold labels and releases ordinary answers",()=>{
+ for(const label of ["user safety:","response safety:"]){
+  const wire="  **"+label.toUpperCase()+"** safe";
+  for(let cut=0;cut<=wire.length;cut++){
+   const guard=Router.classifierPrefixGuard();
+   assert.notEqual(guard(wire.slice(0,cut)),"allowed");
+   assert.equal(guard(wire.slice(cut)),"blocked");
+  }
+ }
+ for(const pieces of [["User"," safety is important."],[" **","Ordinary"," answer**"],["Hello"," response safety:"]]){
+  const guard=Router.classifierPrefixGuard();
+  assert.equal(pieces.map(guard).at(-1),"allowed");
+ }
+});
+test("dense ILMU stream is exact, keeps hidden reasoning private, and settles once",async()=>{
+ const pieces=Array.from({length:5550},(_,i)=>i===5549?"tamat.":i%10===0?"cahaya ☀ ":"kata ");
+ const expected=pieces.join(""),urls=[],parts=[];
+ await using({fetch:async(url,options)=>{
+  urls.push(url);const {model,stream}=JSON.parse(options.body);assert.equal(stream,true);
+  const frames=[chunk(model,{reasoning_content:"fixture-private-reasoning"}),...pieces.map(content=>chunk(model,{content})),chunk(model,{},"stop")];
+  const encoder=new TextEncoder();
+  return new Response(new ReadableStream({start(controller){
+   for(const f of frames)controller.enqueue(encoder.encode("data: "+JSON.stringify(f)+"\n\n"));
+   controller.enqueue(encoder.encode("data: [DONE]\n\n"));controller.close();
+  }}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const out=await post(body({nativeReplyEnvelope:2}),{onDelta:t=>parts.push(t),streamDeadline:Date.now()+40000});
+  assert.equal(out.status,200);assert.equal(out.reply,expected);assert.equal(parts.join(""),expected);
+  assert.equal(parts.length,pieces.length);assert.deepEqual(urls,[API]);assert.deepEqual(only(store).held,{});
+  assert.ok(!out.text.includes("fixture-private-reasoning"));
+ });
+});
+
 const chatting={equalProviderPool:true,nativeIntentRouting:true,contextFallback:true,allowedNativeHandoffActions:["studio.generate","linux.probe"]};
 test("structured tool calls keep their ids, and unusable arguments run nothing",async()=>{
  const name=Intent.unifiedDeclaration().name;let args='{"action":"studio.generate","prompt":"A cat"}',urls=[],offered=0;

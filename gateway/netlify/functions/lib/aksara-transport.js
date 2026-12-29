@@ -54,7 +54,10 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
  const checkAbort=()=>{if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");};
  signal?.addEventListener("abort",abort,{once:true});
  const block=text=>{
-  const data=text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
+  // Ordinary provider tokens are one SSE data line. Do not allocate four
+  // intermediate arrays for every one; retain the complete multiline path.
+  const data=text.startsWith("data:")&&!text.includes("\n")?text.slice(5).trimStart():
+   text.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart()).join("\n");
   if(data==="[DONE]"){marked=true;return false;}
   if(!data)return true;
   let parsed;try{parsed=JSON.parse(data);}catch(_){throw Object.assign(new Error(say("The AI stream is not valid.","Aliran AI tidak sah.")),{reason:"malformed_stream",conclusive:true});}

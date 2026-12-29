@@ -109,7 +109,7 @@ async function handler(event){
  if(event.httpMethod==="OPTIONS")return response(204,{});
  if(event.httpMethod!=="POST")return response(405,{error:say("Use POST.","Gunakan POST.")});
  if(typeof event.body!=="string"||Buffer.byteLength(event.body)>5400000)return response(413,{error:say("The request is too large.","Permintaan terlalu besar.")});
- let p,r;try{p=JSON.parse(event.body);r=validate(p);}catch(e){return response(e.status||400,{error:e.status?e.message:say("The JSON is not valid.","JSON tidak sah.")});}
+ let p,r;try{p=Credentials.decodedBody(event);r=validate(p);}catch(e){return response(e.status||400,{error:e.status?e.message:say("The JSON is not valid.","JSON tidak sah.")});}
  const flags=Security.flags(),ai=Cloudflare.forRequest();
  if(r.purpose==="health"){
   const target=p.probeProvider===undefined?"":p.probeProvider;
