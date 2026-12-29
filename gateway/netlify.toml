@@ -10,3 +10,8 @@
 # context is changed; the owner still controls publication.
 [context.deploy-preview.environment]
   NODE_VERSION = "24"
+
+# Only production builds are filtered. Deploy Previews and branch validation
+# retain existing behavior. Build hooks/manual deploys remain operator-controlled.
+[context.production]
+  ignore = "bash ./scripts/netlify-ignore-production.sh"
