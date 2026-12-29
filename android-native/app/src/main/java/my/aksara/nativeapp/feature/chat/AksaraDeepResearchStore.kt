@@ -32,6 +32,7 @@ internal class ResearchCheckpoint(context:Context,scope:String?=null){
     }
     private fun encode(done:ChatEvent.Done)=JSONObject().put("type","done").put("reply",done.reply)
         .put("provider",done.provider).put("model",done.model).put("researchStatus",done.researchStatus)
+        .put("partial",done.partial).put("partialReason",done.partialReason)
         .put("toolsUsed",JSONArray(done.toolsUsed)).put("evidenceProfile",JSONObject().put("level",done.evidenceLevel))
         .put("sources",JSONArray().apply{done.sources.take(40).forEach{(title,url)->put(JSONObject().put("title",title).put("url",url))}})
         .put("evidenceGraph",graph(done))
