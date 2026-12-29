@@ -32,7 +32,8 @@ internal class UnifiedContextEngine(
         val selectedMemory: String,
         val graphMatches: List<Message> = emptyList(),
         val memoryTopics:List<String> = emptyList(),
-        val skillTopics:List<String> = emptyList()
+        val skillTopics:List<String> = emptyList(),
+        val rankingPerformed:Boolean = true
     )
 
     // The same encrypted vector table and E5 runtime also serve canonical
@@ -349,6 +350,22 @@ internal class UnifiedContextEngine(
         }
         val activeHistory=if(invented.isEmpty())eligibleMessages else eligibleMessages.map{attributed(it)}
         val history = ContextPolicy.selectHistory(activeHistory, question, maxHistoryChars, maxHistoryTurns, fillSpare=false)
+        // Explicit owner revisions outrank older conversational assertions. Keep
+        // the archive intact for explicit historical recall, but do not promote a
+        // superseded topic into the current inference context.
+        val eligibleSemanticIds = ContextPolicy.withoutSupersededPairs(semanticMessages, factStamps)
+            .map { it.id }.toSet()
+        // A turn whose extracted fact the owner forgot is never promoted back through any derived path.
+        val forgottenSources = factStamps.filter { it.forgotten && it.sourceMessageId.isNotBlank() }.mapTo(HashSet()) { it.sourceMessageId }
+        val pairsBySource = recallPairs(semanticMessages).filter { it.first.id in eligibleSemanticIds && it.second.id in eligibleSemanticIds && it.first.id !in forgottenSources }
+            .associateBy { hash(it.first.id) }
+        // Empty or fully excluded history is normal for a fresh chat. No graph,
+        // vector or encoder call can recover an eligible source when there are
+        // no complete eligible pairs or canonical notes/skills.
+        if(pairsBySource.isEmpty()&&canonicalEntries(memoryNotes).isEmpty()){
+            return@withContext RetrievedContext(ContextPolicy.selectHistory(activeHistory,question,maxHistoryChars,maxHistoryTurns),
+                emptyList(),ContextPolicy.selectMemory(memoryNotes,question),rankingPerformed=false)
+        }
         val vectors=semanticQueryWindows(question).map{part->
             ensureActive()
             embeddingRuntime.embed(part,EmbeddingPurpose.QUERY)
@@ -359,15 +376,6 @@ internal class UnifiedContextEngine(
         val matches=vectors.flatMap{vectorIndex.search(it,modelVersion,8)}
             .filter{it.similarity>=MIN_SEMANTIC_SIMILARITY}
             .sortedByDescending{it.similarity}.distinctBy{it.sourceIdHash}
-        // Explicit owner revisions outrank older conversational assertions. Keep
-        // the archive intact for explicit historical recall, but do not promote a
-        // superseded topic into the current inference context.
-        val eligibleSemanticIds = ContextPolicy.withoutSupersededPairs(semanticMessages, factStamps)
-            .map { it.id }.toSet()
-        // A turn whose extracted fact the owner forgot is never promoted back through any derived path.
-        val forgottenSources = factStamps.filter { it.forgotten && it.sourceMessageId.isNotBlank() }.mapTo(HashSet()) { it.sourceMessageId }
-        val pairsBySource = recallPairs(semanticMessages).filter { it.first.id in eligibleSemanticIds && it.second.id in eligibleSemanticIds && it.first.id !in forgottenSources }
-            .associateBy { hash(it.first.id) }
         val semanticPairs = matches.filter { it.similarity.isFinite() && it.similarity <= 1f }
             .sortedByDescending { it.similarity }
             .mapNotNull { match -> pairsBySource[match.sourceIdHash]?.let { listOf(it.first, it.second) } }
