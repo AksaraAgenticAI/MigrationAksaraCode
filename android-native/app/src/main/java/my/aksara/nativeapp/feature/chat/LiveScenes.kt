@@ -33,13 +33,13 @@ import kotlin.math.tanh
 internal interface LiveScene {
     /** Something is moving that thirty frames a second would show in steps. */
     val swift: Boolean get() = false
-    /** [seconds] never goes back. [finger] is where the person touches, in artwork pixels, or null. */
+    /** [seconds] never goes back. [finger] is where the person touches, in scene coordinates, or null. */
     fun advance(seconds: Double, finger: FloatArray?)
     /** What the scene can feel around it: the [hour] of the day, 0 to 24, and whether music plays. */
     fun feel(hour: Double, music: Boolean) {}
     /** In Voice Chat: the person speaks, or Aksara does, and how loud it is, 0 to 1. */
     fun hear(listening: Boolean, speaking: Boolean, level: Float) {}
-    /** Where somebody sings beside the picture, in artwork pixels, or null. */
+    /** Where somebody sings beside the picture, in scene coordinates, or null. */
     fun watch(singer: FloatArray?) {}
     /** Paints the picture in one or more rectangles, each with one of the programs of [LiveWallpaperShaders.source]. */
     @RequiresApi(33) fun paint(width: Float, height: Float, leanX: Float, leanY: Float, piece: LivePiece)
@@ -468,7 +468,14 @@ private fun FloatArray.put(at: Int, a: Double, b: Double, c: Double, d: Double) 
     this[at] = a.toFloat(); this[at + 1] = b.toFloat(); this[at + 2] = c.toFloat(); this[at + 3] = d.toFloat()
 }
 
-/** The AGSL of the live wallpapers. Every length is in artwork pixels. */
+internal fun liveScene(id: String): LiveScene = when (id) {
+    "live:when_the_rain_remembers" -> RainScene()
+    "live:rose_in_the_mist" -> MistScene()
+    "live:a_parliament_of_kittens" -> KittenScene()
+    else -> error("No scene for $id")
+}
+
+/** The AGSL of the living wallpapers. */
 internal object LiveWallpaperShaders {
     private const val COMMON = """
         uniform shader grain;   // tiles without a seam; 32 cells across
@@ -655,6 +662,7 @@ internal object LiveWallpaperShaders {
 
     /** The programs of a live wallpaper, in the order in which its scene numbers them. */
     fun source(id: String): List<String> = when (id) {
+        "live:when_the_rain_remembers" -> listOf(COMMON + RainScene.RAIN)
         "live:a_parliament_of_kittens" -> listOf(COMMON + LIGHT + WALL, COMMON + LIGHT + BODY + HEAD, COMMON + LIGHT + BODY + EYES)
         "live:rose_in_the_mist" -> listOf(COMMON + MIST)
         else -> emptyList()

@@ -45,9 +45,13 @@ class ChatEdgeUiTest {
     /** The phone's own compiler and its uniform sizes, which no source check can judge. */
     @Test fun everyShaderCompilesAndTakesItsScene() {
         assumeTrue(Build.VERSION.SDK_INT >= 33)
+        val rain = "live:when_the_rain_remembers"
+        assertTrue(my.aksara.nativeapp.core.design.AksaraAppearance().wallpaper == rain)
+        assertTrue(!PhoneWallpaper.canOffer(rain))
+        assertTrue(wallpaperResource(rain) == my.aksara.nativeapp.R.drawable.when_the_rain_remembers)
         RuntimeShader(ScrollEdge.SHADER)
         for (id in liveWallpaperIds) {
-            val scene = if (id == "live:rose_in_the_mist") MistScene() else KittenScene()
+            val scene = liveScene(id)
             scene.advance(12.0, null)
             val programs = LiveWallpaperShaders.source(id).map { RuntimeShader(it) }
             scene.paint(1080f, 2400f, .2f, -.1f) { program, _, _, _, _, uniforms -> uniforms(programs[program]) }

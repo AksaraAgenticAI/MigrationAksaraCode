@@ -6,6 +6,35 @@ import org.junit.Test
 import kotlin.math.abs
 
 class LiveScenesTest {
+    @Test fun rainWipesAcrossSkippedInputPositionsAndFogsUpAgain() {
+        for (width in listOf(360, 800, 540)) {
+            val height = 288000 / width
+            val field = RainField(width, height)
+            val middle = height / 2 * width + width / 2
+            fun cleared() = (field.pixels[middle] ushr 8) and 255
+            field.advance(0.0, null, 0f)
+            assertEquals(0, cleared())
+            field.advance(.03, floatArrayOf(.1f, .5f), 0f)
+            field.advance(.06, floatArrayOf(.9f, .5f), 0f)
+            assertTrue(cleared() >= 250)
+            field.advance(3600.0, null, 0f)
+            assertTrue("resume must not erase the interaction", cleared() >= 240)
+            repeat(45) { field.advance(3600 + (it + 1) / 30.0, null, -.5f) }
+            assertTrue(cleared() in 150..200)
+        }
+    }
+
+    @Test fun rainMovesAndRepeatingTheSameTimestampDoesNotAdvanceIt() {
+        val field = RainField(360, 800)
+        field.advance(0.0, null, 0f)
+        val initial = field.pixels.clone()
+        assertTrue(initial.count { (it and 0xff0000) != 0 } > 1000)
+        field.advance(0.0, null, 0f)
+        assertTrue(initial.contentEquals(field.pixels))
+        repeat(10) { field.advance((it + 1) / 30.0, null, .4f) }
+        assertTrue(initial.indices.count { initial[it] != field.pixels[it] } > 1000)
+    }
+
     private val kittens = 0 until 5
     private fun KittenScene.gaze(i: Int) = look[i * 4]
     private fun KittenScene.lid(i: Int) = look[i * 4 + 2]

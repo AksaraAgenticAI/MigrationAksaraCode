@@ -19,6 +19,8 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 | <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat with the Chat and Code switch above and the message bar below, over the living kitten wallpaper"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
 | Ask, attach a file or talk | Twelve applications and your chats | Ubuntu in the terminal | Tools and tutorials for the workspace |
 
+New installations start with **When the Rain Remembers**. Swipe to clear the rain over Kuala Lumpur on Android 13 and later. The Still version is also available in Settings → Customize → Wallpaper. Valid saved selections stay in place.
+
 The screens show the default Liquid Glass theme and A Parliament of Kittens, a living wallpaper that looks around and follows your finger. Light and Dark themes are in Settings, Customize.
 
 ## Get started
