@@ -130,11 +130,11 @@ object LiquidGlassMaterial {
             float cosI = sqrt(max(1.0 - sinI*sinI, 0.0001));
             float sinT = sinI / 1.45;
             float cosT = sqrt(max(1.0 - sinT*sinT, 0.0001));
-            // Bound the offset by the real overscan. Large sheets previously stretched
-            // the same last texel across a wide band beyond the source.
+            float bend = (sinI*cosT - cosI*sinT) * band * 1.85 * strength;
+            // Fit the full refraction curve into the captured margin without
+            // flattening its peaks. The final clamp also covers touch motion.
             float available = min(origin.x, origin.y);
-            float travel = available > 0.0 ? min(band * 1.85, available * 1.95) : band * 1.85;
-            float bend = (sinI*cosT - cosI*sinT) * travel * strength;
+            if (available > 0.0) bend *= min(1.0, (available * 1.95) / (band * 1.85));
             float2 d = -normal * bend;
             float2 toTouch = xy - touch.xy;
             float reach = max(min(extent.x, extent.y) * 0.4, 1.0);
