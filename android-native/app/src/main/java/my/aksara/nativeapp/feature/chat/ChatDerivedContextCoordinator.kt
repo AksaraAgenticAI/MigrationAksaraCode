@@ -7,6 +7,19 @@ import kotlinx.coroutines.sync.withLock
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.FactStamp
 
+/**
+ * Optional native ONNX calls may finish after cancellation because they are blocking.
+ * Run them under the existing owner scope, not the foreground turn's structured
+ * child scope. The caller stops awaiting at its budget; a busy index retains its
+ * lock until the actual native operation unwinds, so nothing is concurrently mutated.
+ */
+internal suspend fun <T> awaitOptionalLocalWork(owner:CoroutineScope,budgetMs:Long,block:suspend ()->T):T? {
+    if(budgetMs<=0)return null
+    val work=owner.async(Dispatchers.IO){block()}
+    return try{withTimeoutOrNull(budgetMs){work.await()}}
+    finally{work.cancel()}
+}
+
 /** Owns optional local embedding runtime and derived indexes.
  * Encrypted canonical memory remains in SessionContextStore/SessionStore.
  * Erasure uses the existing ViewModel coroutine scope. */
@@ -177,19 +190,29 @@ internal class ChatDerivedContextCoordinator(
         maxHistoryChars:Int,maxHistoryTurns:Int,factStamps:List<FactStamp>,memoryNotes:String,
         semanticSessionStarts:List<String>,budgetMs:Long=1500L
     ):UnifiedContextEngine.RetrievedContext? {
-        if(budgetMs<=0||indexClearJob?.isActive==true||!derivedIndexMutex.tryLock())return null
-        return try{
-            if(indexedContextFingerprint==null||engine!==unifiedContextEngine)return null
-            // Include the full archive identity check in the existing foreground
-            // budget, not a separate unbounded scan before admission.
-            withTimeoutOrNull(budgetMs){
+        if(budgetMs<=0||indexClearJob?.isActive==true)return null
+        return awaitOptionalLocalWork(scope,budgetMs){
+            if(indexClearJob?.isActive==true||!derivedIndexMutex.tryLock())return@awaitOptionalLocalWork null
+            try{
+                if(indexedContextFingerprint==null||engine!==unifiedContextEngine)return@awaitOptionalLocalWork null
                 val fingerprint=withContext(Dispatchers.Default){ChatContextFingerprint.compute(semanticCorpus){ensureActive()}}
-                if(indexedContextFingerprint!=fingerprint||engine!==unifiedContextEngine)return@withTimeoutOrNull null
+                if(indexedContextFingerprint!=fingerprint||engine!==unifiedContextEngine)return@awaitOptionalLocalWork null
                 engine.retrieve(completed,question,memoryNotes,memoryEnabled=true,
                     maxHistoryChars=maxHistoryChars,maxHistoryTurns=maxHistoryTurns,semanticMessages=semanticCorpus,
                     factStamps=factStamps,semanticSessionStarts=semanticSessionStarts)
-            }
-        }finally{derivedIndexMutex.unlock()}
+            }finally{derivedIndexMutex.unlock()}
+        }
+    }
+
+    suspend fun selectBrainSections(question:String,budgetMs:Long=250L):List<String>{
+        val engine=readyEngine()?:return emptyList()
+        return awaitOptionalLocalWork(scope,budgetMs){
+            if(!derivedIndexMutex.tryLock())return@awaitOptionalLocalWork emptyList()
+            try{
+                if(engine!==unifiedContextEngine||indexClearJob?.isActive==true)return@awaitOptionalLocalWork emptyList()
+                engine.selectBrainSections(app,question,budgetMs)
+            }finally{derivedIndexMutex.unlock()}
+        }.orEmpty()
     }
 
     suspend fun indexCompletedTurn(
