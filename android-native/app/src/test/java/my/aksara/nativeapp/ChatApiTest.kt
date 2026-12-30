@@ -289,17 +289,36 @@ class ChatApiTest {
         MockWebServer().use { server ->
             val pings="{\"type\":\"ping\"}\n".repeat(9)
             val terminal="{\"type\":\"done\",\"nativeProtocol\":1,\"reply\":\"late answer\",\"provider\":\"fixture\"}\n"
-            // Scale 45s pings and a 165s read budget down for the real socket
-            // fixture; the gateway's virtual-clock test exercises 180s silence.
+            // Real socket fixture: response spans the idle budget, but each
+            // chunk arrives well within it. The earlier 165ms budget was
+            // susceptible to CI scheduler pauses during concurrent DEX work.
+            // Production remains 165s, with the gateway virtual-clock test.
+            val readBudgetMs=2000L
             server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson")
-                .setBody(pings+terminal).throttleBody(16,40,java.util.concurrent.TimeUnit.MILLISECONDS))
+                .setBody(pings+terminal).throttleBody(16,200,java.util.concurrent.TimeUnit.MILLISECONDS))
             server.start()
-            val client=OkHttpClient.Builder().readTimeout(165,java.util.concurrent.TimeUnit.MILLISECONDS)
-                .callTimeout(5,java.util.concurrent.TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+            val client=OkHttpClient.Builder().readTimeout(readBudgetMs,java.util.concurrent.TimeUnit.MILLISECONDS)
+                .callTimeout(15,java.util.concurrent.TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
             val started=System.nanoTime()
             val events=ChatApi(server.url("/").toString().removeSuffix("/"),client).chat(JSONObject().put("question","q")).toList()
-            assertTrue(java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started)>165)
+            assertTrue(java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started)>readBudgetMs)
             assertEquals("late answer",(events.single() as ChatEvent.Done).reply)
+            assertEquals(1,server.requestCount)
+        }
+    }
+    @Test fun aTrulyIdleSocketStillTimesOutWithoutRequestReplay()=runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson")
+                .setBody("{\"type\":\"done\",\"nativeProtocol\":1,\"reply\":\"late answer\",\"provider\":\"fixture\"}\n")
+                .setBodyDelay(5,java.util.concurrent.TimeUnit.SECONDS))
+            server.start()
+            val client=OkHttpClient.Builder().readTimeout(2,java.util.concurrent.TimeUnit.SECONDS)
+                .callTimeout(15,java.util.concurrent.TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+            var failure:Throwable?=null
+            try {
+                ChatApi(server.url("/").toString().removeSuffix("/"),client).chat(JSONObject().put("question","q")).toList()
+            } catch(e:java.io.IOException){failure=e}
+            assertTrue(generateSequence(failure){it.cause}.any{it is java.net.SocketTimeoutException})
             assertEquals(1,server.requestCount)
         }
     }
