@@ -11,6 +11,7 @@ const panel=read(main+"feature/dashboard/DashboardPanel.kt");
 const modules=read(main+"feature/dashboard/DashboardModules.kt");
 const screen=read(main+"feature/chat/AksaraScreen.kt");
 const settings=read(main+"feature/chat/AksaraSettings.kt");
+const directory=read(main+"feature/core/WorkspaceDirectory.kt");
 
 test("module identities live in one file, in the owner's order, without protected names",()=>{
  const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
@@ -27,7 +28,7 @@ test("a card needs a wired route or an Activity that resolves in this package",(
  assert.match(modules,/module\.route!=null\|\|module\.activity\?\.let\(resolves\)==true/);
  assert.match(modules,/Intent\(\)\.setClassName\(context,activity\)/);
  assert.match(modules,/packageManager\.resolveActivity\(/);
- assert.match(panel,/availableModules\(DashboardModules\.all\)\{moduleResolves\(context,it\)\}/);
+ assert.match(directory,/availableModules\(DashboardModules\.all\)\{moduleResolves\(context,it\)\}/);
  assert.doesNotMatch(panel,/coming soon|akan datang|placeholder/i);
  // Every in-app route a card can open has a branch in the chat screen or the overlay.
  const overlay=read(main+"feature/chat/AksaraOverlay.kt");
@@ -36,13 +37,13 @@ test("a card needs a wired route or an Activity that resolves in this package",(
 });
 
 test("panel content follows the approved order with Search Chats fixed above and New Chat below",()=>{
- const fixed=['"dashboard-search"','ChatSearchResults(','item("heading"'].map(x=>panel.indexOf(x));
+ const fixed=['"dashboard-search"','ChatSearchResults(','item("pinned"'].map(x=>panel.indexOf(x));
  assert.ok(fixed.every((at,i)=>at>0&&(i===0||at>fixed[i-1])),fixed.join());
  // Meaning is a read of the existing memory index, never a second store or a request to a provider.
  assert.match(read(main+"feature/chat/ChatDerivedContextCoordinator.kt"),/fun searchMeaning\([\s\S]{0,600}searchArchive\(/);
- const order=['item("heading"','itemsIndexed(modules','item("chats-divider"','item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
+ const order=['item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.match(panel,/DashboardHeading\("Explore AKSARA"\)/);
+ assert.doesNotMatch(panel,/DashboardHeading\("Explore AKSARA"\)/); assert.match(directory,/AksaraButton\("Explore Aksara"/);
  // A card answers a tap with sound, touch and its logo before the page covers it; reduced motion waits for nothing.
  assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
  assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
@@ -69,8 +70,8 @@ test("Main Chat has only Dashboard and Settings, and every moved entry has exact
  assert.doesNotMatch(screen,/"portal"|"search-hub"/);
  for(const gone of ["AksaraHub.kt","AksaraSearchHub.kt"])assert.ok(!fs.existsSync(path.join(root,main,"feature/chat",gone)),gone);
  // Both workspaces carry the Chat | Code selector.
- assert.match(top,/AksaraWorkspaceSwitch\(false,/);
- assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/AksaraWorkspaceSwitch\(true,/);
+ assert.match(screen,/WorkspaceBottomNavigation\(WorkspaceDestination.CHAT\)/);
+ assert.match(require("./lib/ui-source.cjs").cortexWorkspace(),/WorkspaceBottomNavigation\(WorkspaceDestination.CODE\)/);
 });
 
 test("no screen locks its orientation and the main window is laid out again in place",()=>{
@@ -155,7 +156,7 @@ test("Explore cards show a single category line above the original logo and defe
  assert.match(modules,/dashboard_mochy,category="Music"/);
  assert.match(card,/AksaraText\(primary,[^\n]*maxLines=1[\s\S]*painterResource\(module.artwork\)/);
  assert.doesNotMatch(card,/module.secondary/);
- assert.match(panel,/DashboardCard\(module,heights\[index\],fit\)\{onCategory\(module.category\)\}/);
- assert.match(panel,/ExploreMenu\(title,available,.*openModule\(context,it,onNavigate\)/);
+ assert.match(directory,/DashboardCard\(item,heights\[index\],fit\)[\s\S]*category=item.category/);
+ assert.match(directory,/ExploreMenu\(title,modules,[\s\S]*openModule\(context,module\)/);
  assert.match(panel,/modules.filter\{it.category==title\}/);
 });

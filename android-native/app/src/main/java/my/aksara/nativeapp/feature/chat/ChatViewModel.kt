@@ -159,7 +159,12 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     runCatching { RetiredChatGptAccount.erase(app) }
                     runCatching { ChatBackupCoordinator.cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir) }
                 }
-                val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
+                val snapshot = withContext(Dispatchers.IO) {
+                    val loaded=store.loadSnapshot()
+                    try{DefaultPinnedChats.seed(app,store,loaded)}
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){store.loadSnapshot()}
+                }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
                 var canonicalMigrationPending=false
                 try {

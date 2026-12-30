@@ -45,46 +45,47 @@ internal class WorkspaceNavigation(val navigate:(Int)->Unit) {
     fun consumePage(){requestedPage=null}
     fun linux(slot:String?=null) { requestedSlot=slot; navigate(2) }
     fun consumeSlot(){requestedSlot=null}
+    private var returnDestination:WorkspaceDestination?=null
+    fun select(destination:WorkspaceDestination){
+        returnDestination=null;requestedPage=null;requestedSlot=null;navigate(destination.page)
+    }
+    fun fromDirectory(destination:WorkspaceDestination,route:String,cortex:Boolean=false){
+        returnDestination=destination
+        if(cortex){requestedSlot="route:"+route;navigate(2)}
+        else {requestedPage=route;navigate(1)}
+    }
+    fun returnFromDirectory():Boolean {
+        val destination=returnDestination?:return false
+        returnDestination=null;requestedPage=null;requestedSlot=null;navigate(destination.page);return true
+    }
 }
-internal val LocalWorkspaceSelection=staticCompositionLocalOf<State<Float>?>{null}
 internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigation?>{null}
 
-/** The Chat | Code selector in the centre of the Main Chat and Cortex headers. */
-@Composable internal fun AksaraWorkspaceSwitch(linux:Boolean,modifier:Modifier=Modifier) {
+/** Four root destinations; child modules reuse the original workspace routes. */
+internal enum class WorkspaceDestination(val page:Int,val label:String,val icon:String) {
+    CHAT(1,"Chat","chat-module"), CODE(2,"Code","terminal"), CORE(3,"Core","layers"), EXPLORE(4,"Explore","grid")
+}
+@Composable internal fun WorkspaceBottomNavigation(selected:WorkspaceDestination,modifier:Modifier=Modifier) {
     val navigation=LocalWorkspaceNavigation.current
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    // Keep the allocated header slot and its center; narrow only the glass and its hit area.
-    // The limit comes first: after fillMaxWidth it has no effect, and a landscape header stretched the selector.
-    // 42 dp a side is one header icon and its gap: the selector keeps the width it had when Search and Hub stood there.
-    Box(modifier,contentAlignment=Alignment.Center) {
-    AksaraGlassSurface(Modifier.padding(horizontal=42.dp).widthIn(max=318.dp).fillMaxWidth(.88f).height(40.dp),radius=999.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(3.dp)) {
-        val sharedPosition=LocalWorkspaceSelection.current
-        val hapticContext=androidx.compose.ui.platform.LocalContext.current
-        val position by animateFloatAsState(if(linux)1f else 0f,animationSpec=if(aksaraMotionAllowed())spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),label="workspace selection")
-        val thumbWidth=maxWidth/2
-        AksaraSelectionLens(Modifier.width(thumbWidth).fillMaxHeight().offset {
-            androidx.compose.ui.unit.IntOffset(kotlin.math.round(thumbWidth.toPx()*(sharedPosition?.value?:position)).toInt(),0)
-        },999.dp,AksaraThemeState.selectedSurface)
-        Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
-            listOf("Chat","Code").forEachIndexed { index,label ->
-                val selected=(index==1)==linux
-                Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                    .aksaraMotionClick(selected=selected,onClick={
-                        if(!selected) {
-                            focus.clearFocus(force=true)
-                            keyboard?.hide()
-                            AksaraFeedback.play(hapticContext,AksaraSound.SWITCH)
-                            if(index==0)navigation?.chat() else navigation?.linux()
-                        }
-                    }),contentAlignment=Alignment.Center) {
-                    AksaraText(label,size=12f,weight=if(selected)700 else 500,color=if(selected)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+    val context=LocalContext.current
+    AksaraGlassSurface(modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().heightIn(min=56.dp),
+        radius=24.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            WorkspaceDestination.entries.forEach { item ->
+                val current=item==selected
+                Column(Modifier.weight(1f).heightIn(min=56.dp)
+                    .aksaraMotionClick(selected=current,onClick={
+                        if(!current){focus.clearFocus(force=true);keyboard?.hide();AksaraFeedback.play(context,AksaraSound.SWITCH);navigation?.select(item)}
+                    }).semantics{contentDescription=item.label;testTag="workspace-nav-"+item.label.lowercase();this.role=androidx.compose.ui.semantics.Role.Tab},
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                    val ink=if(current)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary
+                    AksaraIcon(item.icon,Modifier.size(22.dp),ink,navigationInk=true)
+                    AksaraText(item.label,size=11f,weight=if(current)650 else 500,color=ink)
                 }
             }
         }
-        }
-    }
     }
 }
 

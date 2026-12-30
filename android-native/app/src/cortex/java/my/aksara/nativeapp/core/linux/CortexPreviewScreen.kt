@@ -18,7 +18,8 @@ import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceWallpaperBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceSceneBackdrop
 import my.aksara.nativeapp.feature.chat.LocalWorkspaceNavigation
-import my.aksara.nativeapp.feature.chat.AksaraWorkspaceSwitch
+import my.aksara.nativeapp.feature.chat.WorkspaceBottomNavigation
+import my.aksara.nativeapp.feature.chat.WorkspaceDestination
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderIcon
 import my.aksara.nativeapp.feature.chat.WorkspaceHeaderRow
 import my.aksara.nativeapp.feature.chat.WorkspaceIslandSlot
@@ -67,6 +68,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val savedFolder=rememberSaveable { mutableStateOf("") }
     val dialogs=remember(inputPreferences){CortexDialogState(inputPreferences,savedFolder)}
     with(dialogs) {
+    var directoryRoute by remember{mutableStateOf(false)}
+    LaunchedEffect(requestedSlot){
+        if(requestedSlot?.startsWith("route:")==true){
+            val route=requestedSlot.removePrefix("route:")
+            if(isCortexHubPage(route)){openFromExplore(route);directoryRoute=true}
+            navigation?.consumeSlot()
+        }
+    }
+    LaunchedEffect(dialog,directoryRoute){if(directoryRoute&&dialog.isEmpty()){directoryRoute=false;navigation?.returnFromDirectory()}}
     LaunchedEffect(selectedSlot){vm.resetExtraModifiers()}
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // The shared guest IPC file cannot prove which program originated it. Bind each one-shot
@@ -147,7 +157,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         WorkspaceHeaderRow {
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();AksaraFeedback.play(context,AksaraSound.DASHBOARD);openFromHeader(CortexDialogState.DASHBOARD)})
-            AksaraWorkspaceSwitch(true,Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
             WorkspaceHeaderIcon("settings","Settings",{openFromHeader("Settings")})
         }
         WorkspaceIslandSlot(true)
@@ -235,6 +245,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             // Composer text is submitted as a whole line; terminal modifiers never carry over into it.
             onFocused=vm::resetExtraModifiers
         )
+        if(!imeOpen)WorkspaceBottomNavigation(WorkspaceDestination.CODE)
     }
     }
     val focused=AksaraModalFocusLayer(scene,modalFocus,Modifier.fillMaxSize())

@@ -65,14 +65,7 @@ private val panelRadius=28.dp
     var actionsFor by rememberSaveable{mutableStateOf<String?>(null)}
     val actionSession=sessions.firstOrNull{it.startId==actionsFor}
     var search by rememberSaveable{mutableStateOf<String?>(null)}
-    val context=LocalContext.current
-    val available=remember(context){availableModules(DashboardModules.all){moduleResolves(context,it)}}
-    val modules=remember(available){available.distinctBy{it.category}}
-    var category by rememberSaveable{mutableStateOf<String?>(null)}
-    DashboardFrame(active,onClose,dialogOpen=actionSession!=null||category!=null,dialog={
-        category?.let { title->
-            ExploreMenu(title,available,{category=null}){openModule(context,it,onNavigate)}
-        }
+    DashboardFrame(active,onClose,dialogOpen=actionSession!=null,dialog={
         if(actionSession!=null)ConversationActionsDialog(actionSession,state.sessionMarks,enabled=state.loaded&&!state.busy,onClose={actionsFor=null},
             onPin=onPin,onRename=onRename,onExport=onExportSession,onDelete=onDeleteSession)
     }) { columns,close->
@@ -83,7 +76,7 @@ private val panelRadius=28.dp
         if(query.isNotBlank())ChatSearchResults(query,sessions,state.sessionMarks,state.loaded&&!state.busy,onSearchMeaning){hit->
             onFound(hit,query);close()
         } else DashboardContent(state,sessions,scroll,columns,
-            modules=modules,onCategory={category=it},onNavigate=onNavigate,
+            onNavigate=onNavigate,
             onRestore={id->onRestoreSession(id);close()},
             onActions={actionsFor=it})
         AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewChat,
@@ -182,7 +175,6 @@ private val panelRadius=28.dp
 
 @Composable private fun ColumnScope.DashboardContent(
     state:ChatState,sessions:List<ArchivedConversation>,scroll:LazyGridState,columns:Int,
-    modules:List<DashboardModule>,onCategory:(String)->Unit,
     onNavigate:(String)->Unit,onRestore:(String)->Unit,onActions:(String)->Unit
 ) {
     val marks=state.sessionMarks
@@ -194,16 +186,9 @@ private val panelRadius=28.dp
     val currentId=state.messages.firstOrNull()?.id
     val beyond=remember(scroll){scroll.beyond()}
     DashboardScroll { edge->
-    val fit=dashboardTitleFit(modules,maxWidth,columns)
-    val heights=dashboardCardHeights(modules,maxWidth,columns,fit)
     LazyVerticalGrid(GridCells.Fixed(columns),Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("dashboard-grid"),state=scroll,
         contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+14.dp,bottom=edge.bottom+12.dp),
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
-        item("heading",span=fullRow){DashboardHeading("Explore AKSARA")}
-        itemsIndexed(modules,key={_,it->"module-"+it.id},contentType={_,_->"module"}){index,module->
-            DashboardCard(module,heights[index],fit){onCategory(module.category)}
-        }
-        item("chats-divider",span=fullRow){DashboardDivider(Modifier.padding(top=6.dp))}
         if(pinned.isNotEmpty()) {
             item("pinned",span=fullRow){DashboardSection(uiLabel("Pinned","Disemat"))}
             items(pinned,key={"pinned-"+it.startId},span={GridItemSpan(maxLineSpan)},contentType={"chat"}){session->

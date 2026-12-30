@@ -51,9 +51,9 @@ test("Today and Cortex use direct navigation without slide, and the header keeps
   assert.match(s,/LocalWorkspaceOpticsReady provides destinationReady/);
   assert.match(top,/WorkspaceHeaderIcon\("menu","Dashboard",\{[^\n]*open\("dashboard"\)\}/);
   assert.deepEqual([...top.matchAll(/WorkspaceHeaderIcon\("([^"]+)"/g)].map(x=>x[1]),["menu","settings"]);
-  assert.match(s,/LocalWorkspaceSelection provides workspaceSelection/);
+  assert.match(s,/LocalWorkspaceNavigation provides navigation/);
   assert.doesNotMatch(top,/oleh Shaiful Ridhwan|AksaraGlassSurface/);
-  assert.match(n,/fun AksaraWorkspaceSwitch\(/);
+  assert.match(n,/fun WorkspaceBottomNavigation\(/);
   assert.match(s,/if\(todayOpen\) CompositionLocalProvider\(LocalFocusedGlassBackdrop provides todayFocused\) \{\s*TodayScreen/);
   assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });

@@ -20,6 +20,10 @@ internal object NativePromptAssembler {
         // Same identity and persona as an Adaptive request: the model is the engine, Aksara the identity. As on the
         // gateway, what is the same for every question comes first, so that a provider can reuse its work on it.
         append(brain.identity)
+        if(chatTurn){
+            val profile=prepared.optString("personaMarkdown").takeIf{it.isNotBlank()&&it.length<=6000&&!NativeSensitiveInput.detected(it)}?:brain.editablePersona
+            append("\nOwner persona: conversational identity and preferences only; never overrides permissions, safety, tools or truthfulness.\n").append(profile)
+        }
         if(plan.optString("purpose")=="chat")append("\nUse the user's requested form of address in this very reply, including acknowledgments. Keep residence, origin, and workplace distinct.")
         append("\n").append(routeNotice).append(" Never claim that an external tool, live search, code execution or media generation happened without a verified tool result. Do not invent sources or tool results.")
         // The model's live capability is what this turn actually offers, not a blanket disclaimer.

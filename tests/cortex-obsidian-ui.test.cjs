@@ -74,7 +74,7 @@ test('Cortex command dock is integrated and preserves explicit interrupt',()=>{
  assert.doesNotMatch(s,/Text\("Ctrl\+C"/);
  assert.doesNotMatch(s,/CortexAction\("Paste"/);
  assert.doesNotMatch(s,/CortexAction\("Enter"/);
- assert.match(s,/AksaraWorkspaceSwitch\(true,/);
+ assert.match(s,/WorkspaceBottomNavigation\(WorkspaceDestination.CODE\)/);
  assert.match(s,/CortexSlot.MAIN/);
  assert.doesNotMatch(s,/Text\("Ubuntu 26\.04 · ARM64 · Rootless"/);
 });
@@ -152,10 +152,10 @@ test('The Cortex Dashboard holds the Hub cards in the owner order, then the tuto
   assert.match(s,new RegExp('"'+route.replace("Settings:","")+'"(,"[^"]+")* -> '),label+" opens a page");
   assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
  }
- const order=['"cortex-dashboard-search"','TutorialResults(','DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects'].map(x=>dashboard.indexOf(x));
+ const order=['"cortex-dashboard-search"','TutorialResults(','DashboardSection("Tutorial")','items(subjects'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose,dialogOpen=category!=null,dialog=/);
- assert.match(dashboard,/ExploreMenu\(title,cortexDestinations/);
+ assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
+ assert.doesNotMatch(dashboard,/ExploreMenu\(/); assert.match(fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt","utf8"),/if\(cortex\)cortexDestinations/);
  assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
  for(const title of ["Ubuntu","OpenCode"])assert.match(s,new RegExp('AksaraSettingsRow\\("'+title+'"'),title+" stays in Settings");
  // Extra keys are one setting with two ways in.
@@ -235,9 +235,9 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
  assert.match(main,/WorkspaceHeaderRow\(Modifier\.testTagCompat\("topbar"\)\)/);
  assert.match(header,/modifier\.fillMaxWidth\(\)\.padding\(top=5\.dp\)\.height\(58\.dp\)/);
  assert.doesNotMatch(s,/Spacer\(Modifier\.height\(5\.dp\)\)\s*WorkspaceHeaderRow/);
- assert.match(cortexTop,/AksaraWorkspaceSwitch\(true,Modifier\.weight\(1f\)\)/);
+ assert.match(cortexTop,/Spacer\(Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);
- assert.match(mainTop,/AksaraWorkspaceSwitch\(false,Modifier\.weight\(1f\)\)/);
+ assert.match(mainTop,/Spacer\(Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(s,/CortexCompactMetrics/);
  assert.doesNotMatch(s,/Row\(Modifier\.fillMaxWidth\(\)\.padding\(horizontal=3\.dp,vertical=3\.dp\),verticalAlignment=Alignment\.CenterVertically,horizontalArrangement=Arrangement\.spacedBy\(6\.dp\)\) \{\s*Cortex/);
  assert.match(s,/if\(\(project==null && !mainSelected && vm\.raw\(selectedSlot\)\) \|\| hasProjectTerminal\)/);

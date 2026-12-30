@@ -138,3 +138,7 @@ node --test tests/*.test.cjs forge/*.test.cjs
 ```
 
 For the workstation build, see the [Cortex workflow](../.github/workflows/aksara-cortex-preview.yml).
+
+### Core and navigation
+
+Bottom navigation: Chat, Code, Core, Explore. Chat Dashboard contains only conversations and Cortex Dashboard contains tutorials; Explore contains both original app/tool directories and their menus. Core contains Persona.md and the existing Dreaming Memory controls. Persona.md can be read, edited, saved or reset using Typewriter paper and shared sound/haptic preferences. Markdown is stored independently from creative drafts, included in Settings backup and reset by local erasure. The default adapts to the user's conversation language; custom text is a preference, not tool authorization, and is withheld from isolated / context-sharing-off Adaptive requests. New installations seed Random Thoughts and Crazy Ideas as local starter conversations, without an inference call. Existing installs are not reseeded; pins and titles are ordinary session marks.

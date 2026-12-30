@@ -1,0 +1,90 @@
+package my.aksara.nativeapp.feature.core
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.linux.cortexDestinations
+import my.aksara.nativeapp.feature.chat.*
+import my.aksara.nativeapp.feature.dashboard.*
+import my.aksara.nativeapp.feature.writing.PersonaTypewriter
+
+/** Directory roots are lazy; module routes continue to use their existing owners. */
+@Composable internal fun WorkspaceDirectory(destination:WorkspaceDestination) {
+    val navigation=LocalWorkspaceNavigation.current
+    val context=LocalContext.current
+    val core=destination==WorkspaceDestination.CORE
+    var persona by rememberSaveable{mutableStateOf(false)}
+    var cortex by rememberSaveable{mutableStateOf(false)}
+    var category by rememberSaveable{mutableStateOf<String?>(null)}
+    val coreCards=remember{listOf(
+        DashboardModule("persona","Persona.md","","file-text",route="persona"),
+        DashboardModule("dreaming-memory","Dreaming Memory","","dreaming-memory",route="memory")
+    )}
+    val aksaraModules=remember(context){availableModules(DashboardModules.all){moduleResolves(context,it)}}
+    val modules=if(core)coreCards else if(cortex)cortexDestinations else aksaraModules
+    val cards=remember(modules){modules.distinctBy{it.category}}
+    val margins=aksaraDeviceMargins()
+    val aksaraScroll=rememberLazyGridState()
+    val cortexScroll=rememberLazyGridState()
+    BackHandler(enabled=category==null){
+        if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
+    }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=margins.horizontal)
+        .padding(top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally){
+        WorkspaceHeaderRow{
+            if(persona)WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
+            AksaraText(if(persona)"Persona.md" else destination.label,Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
+        }
+        WorkspaceIslandSlot(false)
+        if(persona){
+            Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
+        }else{
+            if(!core)Row(Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                AksaraButton("Explore Aksara",{cortex=false;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(!cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+                AksaraButton("Explore Cortex",{cortex=true;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+            }
+            BoxWithConstraints(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
+                val columns=if(core)2 else DashboardLayout.columns(maxWidth.value,androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                val fit=dashboardTitleFit(cards,maxWidth,columns)
+                val heights=dashboardCardHeights(cards,maxWidth,columns,fit)
+                LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.fillMaxSize().testTag("explore-grid"),state=if(cortex)cortexScroll else aksaraScroll,
+                    contentPadding=PaddingValues(DashboardLayout.PADDING.dp),horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)){
+                    itemsIndexed(cards,key={_,item->item.id}){index,item->
+                        DashboardCard(item,heights[index],fit){
+                            if(core){if(item.id=="persona")persona=true else navigation?.fromDirectory(destination,"settings:core-memory")}
+                            else category=item.category
+                        }
+                    }
+                }
+            }
+        }
+        WorkspaceBottomNavigation(destination)
+    }
+    category?.let { title->
+        ExploreMenu(title,modules,{category=null}){module->
+            if(cortex)module.route?.let{navigation?.fromDirectory(destination,it,cortex=true)}
+            else openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
+        }
+    }
+}
+
+@Composable internal fun PersonaAbout(){
+    AksaraText(uiLabel("About this file. This document defines Aksara's identity, personality and way of interacting with you. It begins with a default persona and can evolve through your guidance. You can edit it at any time. This note is not part of the file. Custom text is shared with eligible models when Context Sharing is enabled; never include secrets.",
+        "Tentang fail ini. Dokumen ini menentukan identiti, personaliti dan cara Aksara berinteraksi dengan anda. Anda boleh mengubahnya pada bila-bila masa. Nota ini bukan sebahagian fail. Teks tersuai dikongsi dengan model layak apabila Perkongsian Konteks aktif; jangan masukkan rahsia."),
+        size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
+}
+@Composable internal fun MemoryAbout(){
+    AksaraText(uiLabel("About this memory. Aksara learns from your conversations, retaining meaningful facts, preferences and experiences over time. Dreaming Memory helps refine and organise these memories, while relevant context supports future conversations. Memories may become outdated or inaccurate. You can review them and manage what Aksara remembers.",
+        "Tentang memori ini. Aksara belajar daripada perbualan anda, menyimpan fakta, keutamaan dan pengalaman yang bermakna. Dreaming Memory membantu memperhalusi dan mengatur memori ini. Memori boleh menjadi lapuk atau tersilap. Anda boleh menyemak dan mengurus perkara yang Aksara ingat."),
+        size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
+}
