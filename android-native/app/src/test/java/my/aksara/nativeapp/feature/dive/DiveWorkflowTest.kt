@@ -49,7 +49,7 @@ class DiveWorkflowTest {
         val task = controller.startTask("Turn to the next page twice", DivePlanner {
             plans++
             if (plans <= 2) DivePlan.Action(DiveActionKind.TAP, 0)
-            else DivePlan.Finish(true, "Two page changes observed")
+            else DivePlan.Finish(true, "Two page changes observed", listOf(DiveEvidenceRef.Element(0), DiveEvidenceRef.Receipt(1), DiveEvidenceRef.Receipt(2)))
         })!!
         repeat(2) {
             val approval = awaitApproval(controller)
@@ -60,7 +60,9 @@ class DiveWorkflowTest {
             yield()
         }
         val result = task.result.await()
-        assertTrue(result.successful)
+        assertFalse(result.successful)
+        assertTrue(result.locallyCompleted)
+        assertEquals(DiveObjectiveStatus.MODEL_ASSESSED_WITH_EVIDENCE, result.objective.status)
         assertEquals(2, result.acceptedSteps); assertEquals(2, result.verifiedSteps)
         assertEquals(2, port.calls); assertTrue(port.replayRejected)
         assertEquals(DivePhase.COMPLETED, controller.state.value.session.phase)
@@ -120,7 +122,9 @@ class DiveWorkflowTest {
             if (plans++ == 0) DivePlan.Action(DiveActionKind.OPEN_APP, app = "Reader")
             else DivePlan.Finish(true, "Reader visible")
         })!!
-        assertTrue(task.result.await().successful)
+        val result = task.result.await()
+        assertTrue(result.successful)
+        assertEquals(DiveObjectiveStatus.LOCALLY_PROVEN, result.objective.status)
         assertNull(controller.state.value.pendingApproval)
         assertEquals(1, port.calls)
     }

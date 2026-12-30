@@ -161,7 +161,13 @@ internal class DiveOverlay(private val service: DiveAccessibilityService) : Life
                 ).orEmpty()
                 val pending = snapshot.pendingApproval
                 val visualTask by service.visualTask.state.collectAsState()
-                LaunchedEffect(visualTask.request?.actionId) { if (visualTask.request != null) expanded = true }
+                val visualSharing by service.visualTask.sharing.collectAsState()
+                LaunchedEffect(visualTask.request?.actionId,visualTask.phase,visualSharing) {
+                    if (visualTask.request != null) {
+                        if (visualTask.phase == "approval" || (visualSharing == null && visualTask.phase in setOf("capture","preview"))) expanded = true
+                        else if (visualSharing != null && visualTask.phase in setOf("capturing","grounding","routine","checking")) expanded = false
+                    }
+                }
                 // New approvals are visible without the user searching for them.
                 LaunchedEffect(pending?.actionId) {
                     if (pending != null) expanded = true
@@ -180,6 +186,10 @@ internal class DiveOverlay(private val service: DiveAccessibilityService) : Life
                                 size = 13f, line = 18f, weight = 550, maxLines = 2,
                             )
                             WorkspaceStopControl(uiLabel("Stop Dive", "Hentikan Dive")) { DiveIslandRuntime.stop(service) }
+                        }
+                        if (visualSharing != null) {
+                            AksaraText(uiLabel("Vision sharing on · Revoke","Perkongsian visual aktif · Tarik balik"),
+                                Modifier.aksaraBouncyClick { service.visualTask.revoke() },size = 11f,line = 16f,maxLines = 1)
                         }
                         if (expanded) {
                             val maxHeight = (LocalConfiguration.current.screenHeightDp * .55f).dp
@@ -218,6 +228,10 @@ internal class DiveOverlay(private val service: DiveAccessibilityService) : Life
                                     }
                                 }
                                 if (receipt.isNotBlank()) AksaraText(receipt, size = 12f)
+                                visualSharing?.let { grant ->
+                                    AksaraText(uiLabel("Visual sharing active for ${grant.packageName}","Perkongsian visual aktif untuk ${grant.packageName}"),size = 12f,line = 18f)
+                                    AksaraButton(uiLabel("Revoke visual sharing","Tarik balik perkongsian visual"),service.visualTask::revoke)
+                                }
                                 DiveVisualTaskControls(service.visualTask, visualTask) { expanded = false }
                                 DiveVisualControls(service.visual, snapshot)
                                 // Reuse the actual workspace status mapper. Only

@@ -18,7 +18,13 @@ internal fun DiveVisualTaskControls(visual: DiveVisualTaskObservation, state: Di
     val request = state.request ?: return
     AksaraText(state.message,size=12f,line=18f)
     when(state.phase) {
-        "capture" -> AksaraButton(uiLabel("Capture this window locally","Tangkap tetingkap ini setempat"),{visual.capture(request.actionId)})
+        "capture" -> {
+            AksaraText(uiLabel(
+                "For this task only, permit ordinary windows in ${request.screen.packageName} to be captured after local privacy checks and sent to eligible ILMU/Adaptive Vision providers with the task goal. Routine navigation/scroll can run without repeated prompts. Sensitive or uncertain actions still need approval. Stop, app change or Revoke ends permission. Do not grant for private apps.",
+                "Untuk tugasan ini sahaja, benarkan tetingkap biasa dalam ${request.screen.packageName} ditangkap selepas semakan privasi setempat dan dihantar bersama matlamat tugasan kepada penyedia ILMU/Adaptive Vision yang layak. Navigasi/tatal biasa boleh berjalan tanpa kelulusan berulang. Tindakan sensitif atau tidak pasti masih memerlukan kelulusan. Henti, tukar aplikasi atau Tarik balik menamatkan izin. Jangan benarkan aplikasi peribadi."),size=12f,line=18f)
+            AksaraButton(uiLabel("Allow visual sharing for this task","Benarkan perkongsian visual untuk tugasan ini"),{if(visual.grantForTask(request.actionId)) onApproved()})
+            AksaraButton(uiLabel("Manual one-time capture instead","Tangkap sekali secara manual"),{visual.capture(request.actionId)})
+        }
         "preview" -> {
             state.preview?.let { Image(it.asImageBitmap(),uiLabel("Frozen local window","Imej tetingkap setempat"),Modifier.fillMaxWidth().heightIn(max=240.dp)) }
             AksaraText(uiLabel("Check for private details. The next button sends this one image and current task goal to eligible Adaptive Vision providers only.",

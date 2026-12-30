@@ -35,6 +35,7 @@ class DiveSyntheticFeedActivity : Activity() {
             setOnClickListener {
                 if (draft.text.toString() == "A lovely synthetic garden!") {
                     text = "Posted locally"
+                    isAccessibilityHeading = true
                     isEnabled = false
                 }
             }

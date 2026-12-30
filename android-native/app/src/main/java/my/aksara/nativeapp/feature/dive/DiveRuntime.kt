@@ -33,6 +33,9 @@ internal object DiveRuntime {
         val voiceTaskArmed: Boolean = false,
         internal val screen: DiveScreen = DiveScreen(),
         internal val prior: DivePriorContext? = null,
+        val taskId: String = "",
+        val objective: DiveObjectiveAssessment? = null,
+        val reviewRequired: Boolean = false,
     )
 
     private val controller = DiveController(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
@@ -64,10 +67,15 @@ internal object DiveRuntime {
     fun armVoiceTask(expectedGeneration: Long = state.value.session.generation): Boolean = controller.armVoiceTask(expectedGeneration)
     fun disarmVoiceTask(expectedGeneration: Long = state.value.session.generation) =
         controller.disarmVoiceTask(expectedGeneration)
-    fun cancelVoiceTask(expectedGeneration: Long) = controller.cancelVoiceTask(expectedGeneration)
+    fun cancelVoiceTask(expectedGeneration: Long, voiceTurnId: String? = null) =
+        controller.cancelVoiceTask(expectedGeneration, voiceTurnId)
+    fun interruptVoiceTask(expectedGeneration: Long, voiceTurnId: String? = null): DiveVoiceInterruption =
+        controller.interruptVoiceTask(expectedGeneration, voiceTurnId)
+    fun acknowledgeReview(generation: Long): Boolean = controller.acknowledgeReview(generation)
     suspend fun runArmedVoiceTask(goal: String, planner: DivePlanner,
-        expectedGeneration: Long = state.value.session.generation, followUp: Boolean = false): DiveTaskResult? =
-        controller.runArmedVoiceTask(goal, planner, expectedGeneration, followUp)
+        expectedGeneration: Long = state.value.session.generation, followUp: Boolean = false,
+        voiceTurnId: String? = null): DiveTaskResult? =
+        controller.runArmedVoiceTask(goal, planner, expectedGeneration, followUp, voiceTurnId)
 }
 
 /** Platform-neutral session runner; the only production instance is DiveRuntime's controller. */
@@ -84,7 +92,8 @@ internal class DiveController(
     private var visualGrant: DiveVisualTaskRequest? = null
     private var visualAcceptedId: String? = null
 
-    internal class Task(val generation: Long, val voice: Boolean, val prior: DivePriorContext?) {
+    internal class Task(val generation: Long, val voice: Boolean, val prior: DivePriorContext?,
+        val voiceTurnId: String?) {
         val id = UUID.randomUUID().toString()
         val result = CompletableDeferred<DiveTaskResult>()
         var job: Job? = null
@@ -146,7 +155,10 @@ internal class DiveController(
             "Dive stopped. An action already accepted by Android cannot be undone by Stop.", cancelled = true,
             acceptedSteps = previous.receipts.count { it.accepted },
             verifiedSteps = previous.receipts.count { it.screenChanged },
-            inputChanges = previous.receipts.count { it.inputChangeObserved }))
+            inputChanges = previous.receipts.count { it.inputChangeObserved },
+            objective = DiveObjectiveAssessment(
+                if (unresolvedEffects(previous.receipts, interrupted = true) > 0) DiveObjectiveStatus.UNVERIFIED else DiveObjectiveStatus.INCOMPLETE,
+                "Task interrupted; accepted effects cannot be undone.")))
     }
 
     @Synchronized fun observe(generation: Long, screen: DiveScreen): DiveRuntime.Snapshot {
@@ -179,15 +191,16 @@ internal class DiveController(
     }
 
     @Synchronized fun startTask(goal: String, planner: DivePlanner, voice: Boolean = false,
-        prior: DivePriorContext? = null): Task? {
+        prior: DivePriorContext? = null, voiceTurnId: String? = null): Task? {
         val old = mutable.value
         val port = device ?: return null
-        if (!old.session.isActive || old.session.taskRunning || task != null || goal.isBlank() ||
+        if (!old.session.isActive || old.reviewRequired || old.session.taskRunning || task != null || goal.isBlank() ||
             goal.any(DiveText::unsafeControl) || NativeSensitiveInput.detected(goal)) return null
-        val owner = Task(old.session.generation, voice, prior)
+        val owner = Task(old.session.generation, voice, prior, voiceTurnId)
         task = owner
         mutable.value = old.copy(session = old.session.copy(phase = DivePhase.PLANNING),
             goal = goal.trim(), step = 0, receipts = emptyList(), pendingApproval = null, prior = prior,
+            taskId = owner.id, objective = null, reviewRequired = false,
             statusText = "Planning", voiceTaskArmed = false)
         owner.job = scope.launch(start = CoroutineStart.LAZY) { execute(owner, goal.trim(), planner, port) }
         owner.job?.start()
@@ -195,19 +208,20 @@ internal class DiveController(
     }
 
     /** New owner instruction, same live session. Prior receipts are context, never authorization. */
-    @Synchronized fun startFollowUp(goal: String, planner: DivePlanner, voice: Boolean = false): Task? {
+    @Synchronized fun startFollowUp(goal: String, planner: DivePlanner, voice: Boolean = false,
+        voiceTurnId: String? = null): Task? {
         val old = mutable.value
-        if (!old.session.isActive || old.goal.isBlank() || goal.isBlank() ||
+        if (!old.session.isActive || old.reviewRequired || old.goal.isBlank() || goal.isBlank() ||
             goal.any(DiveText::unsafeControl) || NativeSensitiveInput.detected(goal)) return null
         val prior = DivePriorContext.capture(old.goal, old.receipts, old.prior)
         val active = task
         if (active != null) {
             if (old.session.phase != DivePhase.PAUSED || active.acceptedInFlight ||
-                old.receipts.any { it.accepted && !it.screenChanged && !it.inputAcceptedForReview }) return null
+                unresolvedEffects(old.receipts, interrupted = true) > 0) return null
             invalidateTask(old.copy(session = old.session.copy(phase = DivePhase.OBSERVING),
-                pendingApproval = null, statusText = "Follow-up", voiceTaskArmed = false))
+                pendingApproval = null, statusText = "Follow-up", voiceTaskArmed = false, taskId = ""))
         }
-        return startTask(goal, planner, voice = voice, prior = prior)
+        return startTask(goal, planner, voice = voice, prior = prior, voiceTurnId = voiceTurnId)
     }
 
     @Synchronized fun pause(generation: Long): Boolean {
@@ -278,7 +292,7 @@ internal class DiveController(
 
     @Synchronized fun armVoiceTask(expectedGeneration: Long = mutable.value.session.generation): Boolean {
         val old = mutable.value
-        if (old.session.generation != expectedGeneration || !old.session.isActive || old.session.taskRunning || task != null || device == null) return false
+        if (old.session.generation != expectedGeneration || !old.session.isActive || old.reviewRequired || old.session.taskRunning || task != null || device == null) return false
         mutable.value = old.copy(voiceTaskArmed = true)
         return true
     }
@@ -286,20 +300,52 @@ internal class DiveController(
         if (mutable.value.session.generation == expectedGeneration)
             mutable.value = mutable.value.copy(voiceTaskArmed = false)
     }
-    @Synchronized fun cancelVoiceTask(expectedGeneration: Long) {
+    @Synchronized fun cancelVoiceTask(expectedGeneration: Long, voiceTurnId: String? = null) {
         if (mutable.value.session.generation != expectedGeneration) return
+        val owner = task
+        if (voiceTurnId != null && (owner == null || !owner.voice || owner.voiceTurnId != voiceTurnId)) return
         disarmVoiceTask(expectedGeneration)
-        task?.takeIf { it.voice }?.let(::cancelOwned)
+        owner?.takeIf { it.voice }?.let(::cancelOwned)
+    }
+
+    @Synchronized fun interruptVoiceTask(expectedGeneration: Long, voiceTurnId: String? = null): DiveVoiceInterruption {
+        val old = mutable.value
+        if (old.session.generation != expectedGeneration) return DiveVoiceInterruption()
+        val owner = task?.takeIf { it.voice && (voiceTurnId == null || it.voiceTurnId == voiceTurnId) }
+            ?: return DiveVoiceInterruption(unverifiedEffects = if (old.reviewRequired && task == null)
+                unresolvedEffects(old.receipts, interrupted = true) else 0)
+        val accepted = old.receipts.count { it.accepted }
+        val unknown = unresolvedEffects(old.receipts, interrupted = true)
+        cancelOwned(owner)
+        return DiveVoiceInterruption(interrupted = true, acceptedActions = accepted, unverifiedEffects = unknown)
+    }
+
+    @Synchronized fun acknowledgeReview(generation: Long): Boolean {
+        val old = mutable.value
+        if (old.session.generation != generation || !old.session.isActive || task != null || !old.reviewRequired)
+            return false
+        mutable.value = old.copy(reviewRequired = false,
+            statusText = "Previous effect reviewed by owner. Its outcome is not marked verified.")
+        return true
+    }
+
+    private fun unresolvedEffects(receipts: List<DiveActionReceipt>, interrupted: Boolean = false): Int {
+        val pendingEditor = receipts.lastOrNull { it.kind == DiveActionKind.TYPE_TEXT && it.accepted }
+            ?.takeIf { editor -> receipts.none { it.step > editor.step && it.accepted && it.semanticRole == "draft_submission" } }
+        return receipts.count { it.accepted && (it.observedEvidence.isEmpty() || it == pendingEditor ||
+            interrupted && it.semanticRole == "draft_submission") }
     }
 
     /** Only a local, explicit one-shot arm can route a speech transcript into control. */
     suspend fun runArmedVoiceTask(goal: String, planner: DivePlanner,
-        expectedGeneration: Long = mutable.value.session.generation, followUp: Boolean = false): DiveTaskResult? {
+        expectedGeneration: Long = mutable.value.session.generation, followUp: Boolean = false,
+        voiceTurnId: String? = null): DiveTaskResult? {
         val owner = synchronized(this) {
-            if (mutable.value.session.generation != expectedGeneration || !mutable.value.voiceTaskArmed) return null
+            if (mutable.value.session.generation != expectedGeneration || mutable.value.reviewRequired ||
+                !mutable.value.voiceTaskArmed) return null
             disarmVoiceTask(expectedGeneration)
-            if (followUp && mutable.value.goal.isNotBlank()) startFollowUp(goal, planner, voice = true)
-            else startTask(goal, planner, voice = true)
+            if (followUp && mutable.value.goal.isNotBlank()) startFollowUp(goal, planner, voice = true, voiceTurnId = voiceTurnId)
+            else startTask(goal, planner, voice = true, voiceTurnId = voiceTurnId)
         } ?: return DiveTaskResult("Dive could not start this device task.")
         return try {
             owner.result.await()
@@ -312,8 +358,14 @@ internal class DiveController(
 
     @Synchronized private fun cancelOwned(owner: Task) {
         if (task !== owner) return
-        invalidateTask(mutable.value.copy(session = mutable.value.session.copy(phase = DivePhase.FAILED),
-            pendingApproval = null, statusText = "Task cancelled", voiceTaskArmed = false))
+        val old = mutable.value
+        val unknown = unresolvedEffects(old.receipts, interrupted = true)
+        val summary = if (unknown > 0) "Task interrupted after Android accepted an unverified effect. Review it before another task."
+            else "Task interrupted; accepted local receipts retained."
+        invalidateTask(old.copy(session = old.session.copy(phase = DivePhase.FAILED),
+            pendingApproval = null, statusText = summary, voiceTaskArmed = false, taskId = "",
+            reviewRequired = unknown > 0, objective = DiveObjectiveAssessment(
+                if (unknown > 0) DiveObjectiveStatus.UNVERIFIED else DiveObjectiveStatus.INCOMPLETE, summary)))
     }
 
     @Synchronized fun respond(generation: Long, actionId: String, revision: Long, allow: Boolean): Boolean {
@@ -380,7 +432,7 @@ internal class DiveController(
     }
 
     @Synchronized fun manualTapOnce(tap: DiveManualTap, expectedPort: DiveDevicePort? = null, call: () -> Boolean): Boolean =
-        (expectedPort == null || device === expectedPort) && DiveManualTapGate.matches(mutable.value, tap) && call()
+        (expectedPort == null || device === expectedPort) && !mutable.value.reviewRequired && DiveManualTapGate.matches(mutable.value, tap) && call()
 
     @Synchronized private fun prepareVisual(owner: Task, request: DiveVisualTaskRequest): Boolean {
         val snapshot = mutable.value
@@ -388,7 +440,7 @@ internal class DiveController(
             snapshot.screen.protectedSurface || snapshot.elements.any { it.editable }) return false
         visualGrant = request
         visualAcceptedId = null
-        return phase(owner, DivePhase.AWAITING_CONFIRMATION, "Visual fallback needs your permission")
+        return phase(owner, DivePhase.AWAITING_CONFIRMATION, "Checking visual fallback")
     }
 
     /** The visual helper owns ephemeral capture/marked-target consent, not task execution ownership. */
@@ -422,13 +474,29 @@ internal class DiveController(
         visualGrant = null
         visualAcceptedId = null
         task = null
-        mutable.value = mutable.value.copy(session = mutable.value.session.copy(
+        val old = mutable.value
+        val unknown = unresolvedEffects(old.receipts)
+        val objective = if (result.objective.status != DiveObjectiveStatus.NOT_ASSESSED) result.objective
+            else DiveObjectiveAssessment(if (unknown > 0) DiveObjectiveStatus.UNVERIFIED else DiveObjectiveStatus.INCOMPLETE,
+                result.message)
+        val unassessedSubmission = old.receipts.any { it.accepted && it.semanticRole == "draft_submission" } &&
+            objective.status != DiveObjectiveStatus.MODEL_ASSESSED_WITH_EVIDENCE
+        mutable.value = old.copy(session = old.session.copy(
             phase = if (result.locallyCompleted) DivePhase.COMPLETED else DivePhase.FAILED),
-            statusText = result.message, pendingApproval = null)
+            statusText = result.message, pendingApproval = null, taskId = "", objective = objective,
+            reviewRequired = unknown > 0 || unassessedSubmission)
         owner.result.complete(result.copy(
-            acceptedSteps = mutable.value.receipts.count { it.accepted },
-            verifiedSteps = mutable.value.receipts.count { it.screenChanged },
-            inputChanges = mutable.value.receipts.count { it.inputChangeObserved }))
+            acceptedSteps = old.receipts.count { it.accepted },
+            verifiedSteps = old.receipts.count { it.screenChanged },
+            inputChanges = old.receipts.count { it.inputChangeObserved }, objective = objective))
+    }
+
+    private fun finishAssessment(owner: Task, assessment: DiveObjectiveAssessment, localDraftComplete: Boolean = false) {
+        val local = assessment.status == DiveObjectiveStatus.LOCALLY_PROVEN
+        val model = assessment.status == DiveObjectiveStatus.MODEL_ASSESSED_WITH_EVIDENCE
+        finish(owner, DiveTaskResult(assessment.summary, successful = local,
+            locallyCompleted = local || model || localDraftComplete, spokenReceipt = assessment.summary,
+            objective = assessment))
     }
 
     private suspend fun execute(owner: Task, goal: String, planner: DivePlanner, port: DiveDevicePort) {
@@ -437,20 +505,23 @@ internal class DiveController(
             var draft: DiveDraft? = null
             var waitingAttempts = 0
             var plannerFailures = 0
+            var assessmentOnly = false
+            var assessmentAttempts = 0
             val rejectedActions = mutableSetOf<String>()
             val rejectedProposals = mutableSetOf<String>()
             val acceptedReactions = mutableSetOf<String>()
             var reactionSinceNavigation = false
             var visualReactionSinceNavigation = false
             // Side-effect budgets constrain only one device task, not normal chat or model reasoning.
-            for (step in 1..24) {
+            for (step in 1..25) {
+                if (step > 24 && !assessmentOnly) break
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     if (!awaitUnpaused(owner)) return
                     if (!phase(owner, DivePhase.PLANNING, "Planning step $step", step)) {
                         if (current(owner)) continue else return
                     }
-                    val before = observe(owner.generation, port.currentScreen())
+                    var before = observe(owner.generation, port.currentScreen())
                     if (!current(owner)) return
                     if (draft != null && (!port.isInputCurrent(draft.proof) || draft.proof.screen != before.screen)) {
                         finish(owner, DiveTaskResult("The draft or active editor changed. Review it directly; nothing was posted.")); return
@@ -458,8 +529,12 @@ internal class DiveController(
                     if (before.screen.protectedSurface) {
                         finish(owner, DiveTaskResult("This screen needs your direct attention.")); return
                     }
-                    val choice = try {
-                        plan(owner, planner, DivePlannerInput(goal, before.screen, before.receipts, owner.prior))
+                    if (assessmentOnly && ++assessmentAttempts > 2) {
+                        finishAssessment(owner, DiveObjectiveAssessment(DiveObjectiveStatus.UNVERIFIED,
+                            "Objective could not be grounded in a stable current observation; no further action was sent.")); return
+                    }
+                    var choice = try {
+                        plan(owner, planner, DivePlannerInput(goal, before.screen, before.receipts, owner.prior, assessmentOnly))
                     } catch (e: CancellationException) { throw e }
                     catch (_: java.io.IOException) {
                         // No action has been granted; reobserve once the existing route recovers.
@@ -474,32 +549,35 @@ internal class DiveController(
                     if (!current(owner)) return
                     val refreshed = observe(owner.generation, port.currentScreen())
                     if (refreshed.revision != before.revision) {
-                        if (++staleAttempts <= 3) continue
-                        finish(owner, DiveTaskResult("Screen kept changing before an action could be bound.")); return
+                        // A stable, unique semantic target may survive unrelated feed motion. Rebind
+                        // only against the refreshed revision BEFORE any local approval; never reuse approval.
+                        val rebound = (choice as? DivePlan.Action)?.takeIf { draft == null && !assessmentOnly }
+                            ?.let { DiveObjectiveVerification.rebind(it, before.screen, refreshed.screen) }
+                        if (rebound != null) { choice = rebound; before = refreshed }
+                        else {
+                            if (++staleAttempts <= 3) continue
+                            finish(owner, DiveTaskResult("Screen kept changing before an action could be bound.")); return
+                        }
+                    }
+                    if (assessmentOnly && choice !is DivePlan.Finish) {
+                        finishAssessment(owner, DiveObjectiveAssessment(DiveObjectiveStatus.UNVERIFIED,
+                            "Planner did not return a grounded final assessment. No further action was sent.")); return
                     }
                     if (choice is DivePlan.Finish) {
+                        val assessment = DiveObjectiveVerification.assess(goal, before.screen, before.receipts,
+                            choice, draftPending = draft != null)
                         if (draft != null) {
-                            val locallyObserved = before.receipts.filter { it.accepted }.all {
-                                it.screenChanged || it.inputChangeObserved
-                            }
-                            finish(owner, DiveTaskResult(
-                                "Android accepted the draft input. ${if (draft.proof.changeObserved) "An editor change was observed." else "No text-change event was observed."} " +
-                                    "Exact contents were not read. No post was approved or sent; review the draft in the app.",
-                                locallyCompleted = choice.completed && locallyObserved)); return
+                            val draftComplete = choice.completed && draft.proof.changeObserved &&
+                                before.receipts.filter { it.accepted }.all { it.observedEvidence.isNotEmpty() }
+                            finishAssessment(owner, assessment, localDraftComplete = draftComplete); return
                         }
-                        val accepted = before.receipts.count { it.accepted }
-                        val verified = before.receipts.count { it.screenChanged }
-                        val inputChanges = before.receipts.count { it.inputChangeObserved }
-                        // The planner's conclusion and OS receipts are different claims.
-                        val result = "Planner ${if (choice.completed) "finished" else "stopped"}: ${choice.message}. " +
-                            "$accepted action(s) accepted by Android; $verified visible screen change(s); $inputChanges input-change event(s)."
-                        val locallyObserved = accepted > 0 && before.receipts.filter { it.accepted }.all {
-                            it.screenChanged || it.inputChangeObserved
+                        if (choice.completed && assessment.status == DiveObjectiveStatus.UNVERIFIED &&
+                            !assessmentOnly && unresolvedEffects(before.receipts) == 0) {
+                            assessmentOnly = true
+                            assessmentAttempts = 0
+                            continue // one fresh read-only assessment, never a new mutation
                         }
-                        finish(owner, DiveTaskResult(result, successful = choice.completed && locallyObserved,
-                            spokenReceipt = "Dive ${if (choice.completed) "finished" else "stopped"}. " +
-                                 "$accepted action(s) accepted by Android; $verified visible screen change(s).",
-                            acceptedSteps = accepted, verifiedSteps = verified)); return
+                        finishAssessment(owner, assessment); return
                     }
                     if (choice is DivePlan.Wait) {
                         if (++waitingAttempts > 3) {
@@ -543,7 +621,8 @@ internal class DiveController(
                             if (!awaitUnpaused(owner)) return
                             continue
                         }
-                        val changed = accepted && result.accepted && result.screenChanged
+                        val evidence = if (accepted && result.accepted) result.observedEvidence else emptySet()
+                        val changed = evidence.isNotEmpty()
                         if (accepted && result.reaction) {
                             reactionSinceNavigation = true
                             visualReactionSinceNavigation = true
@@ -554,7 +633,9 @@ internal class DiveController(
                         }
                         record(owner, DiveActionReceipt(step, "Visual gesture",
                             if (accepted && !changed) "Android accepted; visual outcome not verified" else result.detail,
-                            result.kind, accepted, changed, semanticRole = if (result.reaction) "reaction" else "visual"))
+                            result.kind, accepted, DiveObservationEvidence.SCREEN_CHANGED in evidence,
+                            semanticRole = if (result.reaction) "reaction" else "visual",
+                            observedEvidence = evidence))
                         if (!changed) {
                             finish(owner, DiveTaskResult(if (accepted)
                                 "Android accepted the visual gesture, but its result is unverified. Nothing was repeated."
@@ -661,6 +742,7 @@ internal class DiveController(
                     reaction?.let { acceptedReactions.add(it); reactionSinceNavigation = true }
                     if (!phase(owner, DivePhase.VERIFYING, "Checking step $step")) return
                     var changed = false
+                    var appVisible = false
                     var observedAfter = bound.screen
                     for (attempt in 0..10) {
                         currentCoroutineContext().ensureActive()
@@ -668,11 +750,11 @@ internal class DiveController(
                         if (!current(owner)) return
                         val after = observe(owner.generation, port.currentScreen()).screen
                         observedAfter = after
-                        changed = if (bound.launch != null) after.packageName == bound.launch.packageName
-                            else after != bound.screen && !after.protectedSurface
+                        changed = after != bound.screen && !after.protectedSurface
+                        appVisible = bound.launch?.let { after.packageName == it.packageName } == true
                         if (bound.command.kind == DiveActionKind.TYPE_TEXT) {
                             if (port.inputChangeObserved(bound)) break
-                        } else if (changed) break
+                        } else if (if (bound.launch != null) appVisible else changed) break
                     }
                     synchronized(this) { owner.acceptedInFlight = false }
                     if (changed && observedAfter != bound.screen &&
@@ -685,7 +767,8 @@ internal class DiveController(
                         if (proof == null) {
                             record(owner, DiveActionReceipt(step, "Enter text in selected field",
                                 "Android accepted input; editor identity/event could not be confirmed", bound.command.kind,
-                                true, changed, targetLabel = "Editable field", semanticRole = "editor"))
+                                true, changed, targetLabel = "Editable field", semanticRole = "editor",
+                                observedEvidence = if (changed) setOf(DiveObservationEvidence.SCREEN_CHANGED) else emptySet()))
                             finish(owner, DiveTaskResult("Android accepted input, but the editor changed or could not be bound. Review it directly; nothing was posted.")); return
                         }
                         draft = DiveDraft(proof, bound.command.text.orEmpty())
@@ -693,7 +776,11 @@ internal class DiveController(
                             if (proof.changeObserved) "Android reported text change; exact contents require owner review"
                             else "Android accepted input; no text-change event; exact contents require owner review",
                             bound.command.kind, true, changed, proof.changeObserved,
-                            inputAcceptedForReview = true, targetLabel = "Editable field", semanticRole = "editor"))
+                            inputAcceptedForReview = true, targetLabel = "Editable field", semanticRole = "editor",
+                            observedEvidence = buildSet {
+                                if (changed) add(DiveObservationEvidence.SCREEN_CHANGED)
+                                if (proof.changeObserved) add(DiveObservationEvidence.EDITOR_CHANGE_EVENT)
+                            }))
                         staleAttempts = 0
                         break
                     }
@@ -701,21 +788,37 @@ internal class DiveController(
                         if (bound.draft != null) {
                             if (changed) "Android accepted approved draft action; screen changed; delivery unverified"
                             else "Android accepted approved draft action; delivery unverified"
-                        } else if (changed) "Android accepted; live screen changed"
+                        } else if (appVisible) "Android accepted launch; requested app visible"
+                        else if (changed) "Android accepted; live screen changed"
                         else if (reaction != null) "Android accepted reaction; status not visible; no repeat"
                         else "Android accepted; result not visible",
-                        bound.command.kind, true, changed, targetLabel = receiptTarget(bound), semanticRole = receiptRole(bound)))
+                        bound.command.kind, true, changed, targetLabel = receiptTarget(bound), semanticRole = receiptRole(bound),
+                        observedEvidence = buildSet {
+                            if (changed) add(DiveObservationEvidence.SCREEN_CHANGED)
+                            if (appVisible) add(DiveObservationEvidence.APP_VISIBLE)
+                        }, targetPackage = bound.launch?.packageName ?: bound.screen.packageName))
                     if (bound.draft != null) {
-                        // One reviewed submission per task. No model retry, even when the resulting content is unknown.
-                        finish(owner, DiveTaskResult(
-                            "Android accepted the approved draft action. ${if (changed) "A visible screen change followed." else "No visible change was verified."} Delivery was not independently verified; nothing was repeated.",
-                            successful = changed && before.receipts.all { !it.accepted || it.screenChanged || it.inputAcceptedForReview },
-                            locallyCompleted = true)); return
+                        draft = null
+                        // One reviewed submission. If Android observed a change, ask ILMU only to assess
+                        // the current evidence; never accept a second mutation even if the model requests one.
+                        if (!changed) {
+                            finishAssessment(owner, DiveObjectiveAssessment(DiveObjectiveStatus.UNVERIFIED,
+                                "Android accepted the approved draft action; delivery unverified and no visible change. Review it directly; nothing was repeated.")); return
+                        }
+                        assessmentOnly = true
+                        assessmentAttempts = 0
+                        staleAttempts = 0
+                        break
                     }
-                    // A reaction click accepted by Android can be followed by another requested step, but
-                    // the reaction state remains unverified and that exact target cannot be toggled again.
-                    if (!changed && reaction == null) {
-                        finish(owner, DiveTaskResult("Android accepted the action, but its outcome was not visible. Review it before continuing.")); return
+                    if (appVisible) {
+                        DiveObjectiveVerification.localLaunchProof(goal, observedAfter, state.value.receipts)?.let {
+                            finishAssessment(owner, it); return
+                        }
+                    }
+                    // Any accepted-but-unobserved effect is terminal owner review, even a reaction.
+                    if (!(if (bound.launch != null) appVisible else changed)) {
+                        finishAssessment(owner, DiveObjectiveAssessment(DiveObjectiveStatus.UNVERIFIED,
+                            "Android accepted the action, but its outcome was not observed. Review it before another task; nothing was repeated.")); return
                     }
                     staleAttempts = 0
                     break
@@ -751,6 +854,12 @@ internal class DiveController(
         else -> "control"
     }
 }
+
+internal data class DiveVoiceInterruption(
+    val interrupted: Boolean = false,
+    val acceptedActions: Int = 0,
+    val unverifiedEffects: Int = 0,
+)
 
 /** Safe, bounded metadata. Editable values never enter this type; identity is local-only. */
 internal data class DiveElement(

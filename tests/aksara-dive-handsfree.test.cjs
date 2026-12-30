@@ -14,23 +14,40 @@ test("hands-free device mode is explicit, mutually exclusive with PTT, and never
   assert.match(controls,/DiveVoiceService.disableHandsFreeAgentMode\(context\)/);
   assert.match(live,/oneShot!=null\|\|handsFreeAgent!=null/);
   assert.match(live,/if\(isolated==null&&agent==null\)/);
-  assert.match(svc,/if \(\(taskTag != tag && agentTag != tag\) \|\| !turnAllowed\(request\)\)/);
-  assert.match(svc,/if \(agentTag == tag && !DiveRuntime.armVoiceTask\(request.generation\)\)/);
+  assert.match(svc,/if \(agentTag != modeTag \|\| !turnAllowed\(request\) \|\| !live.isHandsFreeTurnCurrent\(modeTag, turnId\)\)/);
+  assert.match(svc,/if \(!DiveRuntime.armVoiceTask\(request.generation\)\) return@withContext null/);
   assert.match(svc,/withContext\(Dispatchers.Main.immediate\)/);
 });
 
-test("fresh VAD speech and terminal receipt gate one agent turn; ASR is parked throughout action and spoken result",()=>{
-  assert.match(live,/handsFreeAgent\?\.speechStarted\(event.itemId\)==false/);
-  assert.match(live,/agent\?\.allowsFinal\(event.itemId\)==true/);
+test("fresh VAD speech revokes only the prior agent turn; no stale or echo transcript dispatch",()=>{
+  assert.match(live,/agent.speechStarted\(event.itemId,agentPlaybackActive\(\)\)/);
+  assert.match(live,/agent.revokeActiveTurn\(\)\?\.let\{previous/);
+  assert.match(live,/agentInterruptHandler\?\.invoke\(agent.tag,previous\)[\s\S]*interruptTurn\(\)/);
+  assert.match(live,/agent\?\.allowsFinal\(event.itemId\)==true&&updateAgentCaptureGate\(verifyHardware=true\)/);
   const accept=live.slice(live.indexOf("private fun submitHandsFreeDeviceTurn"),live.indexOf("private fun submitTurn(id"));
-  assert.match(accept,/if\(!input.claim\(\)\)return/);
-  assert.ok(accept.indexOf("closeAsr()") < accept.indexOf("submitTurn(id,question,input.tag)"));
-  const drain=live.slice(live.indexOf("private fun finishPlaybackIfReady"),live.indexOf("private fun prepareAudio"));
-  assert.match(drain,/head>=writtenFrames.get\(\)/);
-  assert.match(drain,/handsFreeAgent\?\.claimed==true/);
-  assert.match(drain,/handsFreeAgent\?\.nextUtterance\(\)[\s\S]*reconfigure\("Listening for the next device task/);
+  assert.match(accept,/input.isPlaybackEcho\(question\)/);
+  assert.match(accept,/input.claimTurnId\(\)\?:return/);
+  assert.match(accept,/input.openInterruptionWindow\(\)/);
+  assert.doesNotMatch(accept,/closeAsr\(\)/);
+  assert.match(accept,/submitTurn\(id,question,input.tag,token,previous\)/);
   assert.match(live,/sourceGeneration!=asrGeneration.get\(\)/);
+  assert.match(live,/handsFreeAgent\?\.audioForwarded\(\)/);
   assert.match(svc,/retainInConversation = false/);
+});
+
+test("hardware route gate prevents unsafe agent PCM during playback and uncertain-action review parks it",()=>{
+  assert.match(live,/shouldCapture=[\s\S]*?!focusSuspended&&!correctionPending&&updateAgentCaptureGate\(\)/);
+  assert.match(live,/feedbackRisk\|\|!updateAgentCaptureGate\(verifyHardware=true\)\) null/);
+  assert.match(live,/agentRoute=VoiceAgentDuplexEvidence\(communication\?\.id,communication\?\.type/);
+  assert.match(live,/runCatching\{echo\?\.enabled==true\}/);
+  assert.match(live,/agent.blockCapture\(\)/);
+  assert.match(svc,/DiveRuntime.interruptVoiceTask\(request.generation, previousTurnId\)/);
+  assert.match(svc,/DiveRuntime.state.value.reviewRequired\) \{\s*blockedByReview = true\s*return@withContext null/);
+  assert.match(svc,/parkAgentAfterReceipt = review/);
+  assert.match(live,/if\(answer.parkAgentAfterReceipt\)/);
+  assert.match(svc,/VoiceAgentWorkPhase.PLANNING/);
+  assert.match(svc,/VoiceAgentWorkPhase.ACTING/);
+  assert.match(svc,/VoiceAgentWorkPhase.VERIFYING/);
 });
 
 test("mode is visible in native bus and both Island hosts; Stop and mode-off cancel owned work",()=>{
@@ -51,7 +68,7 @@ test("deliberate interruption revokes current agent work and prepares a fresh ma
   assert.ok(interrupt.indexOf("live.interruptHandsFreeAgentForOneShot") < interrupt.indexOf("DiveRuntime.cancelVoiceTask"));
   assert.match(interrupt,/taskFollowUp = true/);
   const engineInterrupt=live.slice(live.indexOf("fun interruptHandsFreeAgentForOneShot"),live.indexOf("fun prepareOneShotInput"));
-  assert.match(engineInterrupt,/handsFreeAgent=null\s*interruptTurn\(\)/);
+  assert.match(engineInterrupt,/handsFreeAgent=null\s*activeAgentTicket=null\s*interruptTurn\(\)/);
   assert.match(engineInterrupt,/VoiceOneShotInput\(manualTag,previous.previousPushToTalk\)/);
   assert.match(engineInterrupt,/pushToTalk=true/);
   assert.doesNotMatch(engineInterrupt,/restoreVoiceInput\(/);

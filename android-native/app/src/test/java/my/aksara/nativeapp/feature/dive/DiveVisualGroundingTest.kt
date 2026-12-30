@@ -21,6 +21,17 @@ class DiveVisualGroundingTest {
         assertNull(DiveVisualGrounding.parse(scroll.replace("900","300")))
     }
 
+    @Test fun swipeRequiresBoundedDirectionAndMeaningfulVisibleRegion() {
+        val swipe = scroll.replace("\"scroll\"","\"swipe\"").replace("forward","left")
+        val left=requireNotNull(DiveVisualGrounding.parse(swipe))
+        assertEquals(DiveActionKind.SWIPE,left.kind)
+        assertTrue(left.horizontal)
+        assertEquals(DiveDirection.FORWARD,left.direction)
+        assertFalse(requireNotNull(DiveVisualGrounding.parse(swipe.replace("\"left\",","\"down\","))).horizontal)
+        assertNull(DiveVisualGrounding.parse(swipe.replace("\"left\",","\"arbitrary\",")))
+        assertNull(DiveVisualGrounding.parse(swipe.replace("800","110")))
+    }
+
     @Test fun rejectsModelAuthorityMalformedAndProtectedActions() {
         listOf(tap.dropLast(1)+",\"approval\":true}",tap.dropLast(1)+",\"left\":0}",
             tap+tap,tap.replace("800","800.0"),tap.replace("800","\"800\""),

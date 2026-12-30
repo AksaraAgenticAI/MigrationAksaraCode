@@ -14,12 +14,14 @@ internal data class DivePriorReceipt(
     val inputChangeObserved: Boolean,
     val inputAcceptedForReview: Boolean,
     val role: String,
+    val observedEvidence: Set<DiveObservationEvidence>,
 ) {
     fun json(): JSONObject = JSONObject().put("step", step).put("kind", kind.name.lowercase())
         .put("accepted", accepted).put("visible_change", screenChanged)
         .put("input_change_event", inputChangeObserved)
         .put("draft_needs_owner_review", inputAcceptedForReview)
         .put("role", role)
+        .put("observed_evidence", JSONArray(observedEvidence.map { it.name.lowercase() }))
 }
 
 internal class DivePriorContext private constructor(
@@ -53,7 +55,8 @@ internal class DivePriorContext private constructor(
             val earlier = continuation?.let { (it.earlier + Turn(it.priorGoal, it.receipts.takeLast(8))).takeLast(2) }.orEmpty()
             return DivePriorContext(objective, receipts.takeLast(24).map { receipt ->
                 DivePriorReceipt(receipt.step, receipt.kind, receipt.accepted, receipt.screenChanged,
-                    receipt.inputChangeObserved, receipt.inputAcceptedForReview, safeRole(receipt.semanticRole))
+                    receipt.inputChangeObserved, receipt.inputAcceptedForReview, safeRole(receipt.semanticRole),
+                    receipt.observedEvidence.toSet())
             }, earlier)
         }
     }

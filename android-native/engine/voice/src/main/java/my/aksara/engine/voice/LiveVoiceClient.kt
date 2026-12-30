@@ -61,7 +61,7 @@ data class VoiceState(
 /** A terminal GLM (or eligible Adaptive fallback) answer with its actual provider/model. */
 data class VoiceTurnAnswer(val text:String,val provider:String,val model:String,val partial:Boolean=false,
     val gatewayAdmissionMs:Long?=null,val providerFirstTextMs:Long?=null,val providerCompletionMs:Long?=null,val providerDispatchCount:Int?=null,
-    val retainInConversation:Boolean=true)
+    val retainInConversation:Boolean=true,val parkAgentAfterReceipt:Boolean=false)
 
 /**
  * One voice conversation, an epoch-bound ASR socket and a cancellable GLM→TTS turn.
@@ -99,6 +99,11 @@ class LiveVoiceClient(
     @Volatile private var turnHandler:(suspend (String,List<VoiceContextTurn>,String,(String)->Unit,(String)->Unit)->VoiceTurnAnswer)?=null
     private var oneShot:VoiceOneShotInput?=null
     private var handsFreeAgent:VoiceHandsFreeAgentInput?=null
+    @Volatile private var activeAgentTicket:Pair<String,String>?=null
+    @Volatile private var agentTurnHandler:(suspend (String,String,String?,String,String)->VoiceTurnAnswer)?=null
+    @Volatile private var agentInterruptHandler:((String,String)->Unit)?=null
+    @Volatile private var agentRoute:VoiceAgentDuplexEvidence?=null
+    @Volatile private var agentWorkPhase=VoiceAgentWorkPhase.LISTENING
     @Volatile private var oneShotHandler:(suspend (String,String,String)->VoiceTurnAnswer)?=null
     private var turnJob:Job?=null
     private var drainJob:Job?=null
@@ -135,17 +140,55 @@ class LiveVoiceClient(
     fun setTurnHandler(handler:suspend (String,List<VoiceContextTurn>,String,(String)->Unit,(String)->Unit)->VoiceTurnAnswer){turnHandler=handler}
     /** A tagged device callback is reachable only after isolated manual capture or explicit agent-mode VAD. */
     fun setOneShotTurnHandler(handler:suspend (tag:String,question:String,language:String)->VoiceTurnAnswer){oneShotHandler=handler}
+    fun setHandsFreeAgentTurnHandler(handler:suspend (modeTag:String,turnId:String,previousTurnId:String?,question:String,language:String)->VoiceTurnAnswer){agentTurnHandler=handler}
+    /** The callback must post to the local owner; it must never block the ASR/audio lock. */
+    fun setHandsFreeAgentInterruptHandler(handler:(modeTag:String,turnId:String)->Unit){agentInterruptHandler=handler}
+    fun isHandsFreeTurnCurrent(modeTag:String,turnId:String):Boolean {
+        val current=activeAgentTicket
+        return current!=null&&current.first==modeTag&&current.second==turnId
+    }
+
+    fun setHandsFreeAgentWorkPhase(phase:VoiceAgentWorkPhase){agentWorkPhase=phase}
+    private fun agentPlaybackActive()=state.value.phase=="speaking"||state.value.playbackWriting||queuedPackets.get()>0||localSpeaking
+    private fun agentCaptureAllowed(verifyHardware:Boolean):Boolean {
+        val playing=agentPlaybackActive()
+        // The cached route decides whether to start a native read; before forwarding
+        // any PCM during playback (or accepting its VAD start) corroborate CURRENT
+        // routed devices and the actual enabled AEC, not a previously verified route.
+        val evidence=if(playing&&verifyHardware){
+            val communication=runCatching{manager.communicationDevice}.getOrNull()
+            VoiceAgentDuplexEvidence(communication?.id,communication?.type,
+                runCatching{recorder?.routedDevice?.type}.getOrNull(),
+                runCatching{outputTrack?.routedDevice?.type}.getOrNull(),
+                runCatching{echo?.enabled==true}.getOrDefault(false))
+        }else agentRoute
+        return VoiceAgentBargeInPolicy.allows(
+            if(playing)VoiceAgentWorkPhase.SPEAKING else agentWorkPhase,playing,localSpeaking,evidence)
+    }
+    private fun updateAgentCaptureGate(verifyHardware:Boolean=false):Boolean {
+        val agent=handsFreeAgent?:return true
+        if(agent.parkAfterReceipt)return false
+        val allowed=agentCaptureAllowed(verifyHardware)
+        if(allowed)agent.unblockCapture()
+        else if(agent.blockCapture()){
+            socket?.clear()
+            asrTurns.discardPending()
+            micBytes=0
+        }
+        return allowed
+    }
 
     /**
      * The app must obtain explicit user opt-in. A fresh VAD socket is required, and mode
      * switching during ordinary answer playback is refused to avoid treating our audio as a goal.
      */
     @Synchronized fun enableHandsFreeAgentInput(tag:String):Boolean {
-        if(tag.isBlank()||oneShot!=null||handsFreeAgent!=null||oneShotHandler==null||
+        if(tag.isBlank()||oneShot!=null||handsFreeAgent!=null||agentTurnHandler==null||agentInterruptHandler==null||
             !running.get()||!state.value.mic||!captureConsent()||focusSuspended||answering()||
             state.value.phase in setOf("thinking","speaking"))return false
         interruptTurn()
         handsFreeAgent=VoiceHandsFreeAgentInput(tag,state.value.pushToTalk)
+        activeAgentTicket=null
         mutable.update{it.copy(pushToTalk=false,talkHeld=false,handsFreeAgentEnabled=true,
             handsFreeAgentProcessing=false,micLevel=0f,capturingAudio=false)}
         reconfigure("Preparing hands-free device agent…")
@@ -165,6 +208,7 @@ class LiveVoiceClient(
         val previous=handsFreeAgent?.takeIf{it.tag==agentTag}?:return false
         if(manualTag.isBlank()||oneShot!=null||!running.get()||!state.value.mic||!captureConsent()||focusSuspended)return false
         handsFreeAgent=null
+        activeAgentTicket=null
         interruptTurn()
         val input=VoiceOneShotInput(manualTag,previous.previousPushToTalk)
         oneShot=input
@@ -223,6 +267,7 @@ class LiveVoiceClient(
     @Synchronized private fun clearHandsFreeAgent(reconnect:Boolean,cancelAnswer:Boolean,interrupted:Boolean=cancelAnswer) {
         val input=handsFreeAgent?:return
         handsFreeAgent=null
+        activeAgentTicket=null
         restoreVoiceInput(input.previousPushToTalk,reconnect,cancelAnswer,interrupted)
     }
 
@@ -339,6 +384,7 @@ class LiveVoiceClient(
     @Synchronized private fun openAsr(id:Int){
         if(!active(id))return
         val socketId=asrGeneration.incrementAndGet()
+        handsFreeAgent?.newSocket()
         asrTurns.reset()
         micBytes=0
         speechEndMs=null;gatewayAsrFinalMs=null
@@ -380,10 +426,24 @@ class LiveVoiceClient(
                 catch(e:Exception){recover(id,"Audio could not be started: "+(e.message?:"unavailable"),false)}
             }
             is IlmuAsrEvent.SpeechStarted -> if(oneShot==null&&state.value.ready&&state.value.mic&&!focusSuspended&&!correctionPending){
-                if(handsFreeAgent?.speechStarted(event.itemId)==false)return
+                val agent=handsFreeAgent
+                if(agent!=null){
+                    if(!updateAgentCaptureGate(verifyHardware=true)){
+                        agent.retireSpeech(event.itemId)
+                        return
+                    }
+                    if(!agent.speechStarted(event.itemId,agentPlaybackActive()))return
+                    // Invalidate the engine token before the cancellation callback. The app
+                    // posts exact owner revocation to Main before the old coroutine is cancelled.
+                    agent.revokeActiveTurn()?.let{previous->
+                        activeAgentTicket=null
+                        agentInterruptHandler?.invoke(agent.tag,previous)
+                        interruptTurn()
+                        mutable.update{it.copy(handsFreeAgentProcessing=false)}
+                    }
+                }else interruptTurn()
                 asrTurns.expect(event.itemId)
                 speechEndMs=null;gatewayAsrFinalMs=null
-                interruptTurn()
                 mutable.update{it.copy(phase="listening",message="Listening to you…")}
             }
             is IlmuAsrEvent.SpeechStopped, is IlmuAsrEvent.Committed -> {
@@ -391,7 +451,7 @@ class LiveVoiceClient(
                 if(isolated!=null&&(event !is IlmuAsrEvent.Committed||!isolated.acknowledge(event.itemId)))return
                 val agent=handsFreeAgent
                 val eventItem=when(event){is IlmuAsrEvent.SpeechStopped->event.itemId;is IlmuAsrEvent.Committed->event.itemId;else->return}
-                if(agent!=null&&!agent.allowsFinal(eventItem))return
+                if(agent!=null&&(!updateAgentCaptureGate(verifyHardware=true)||!agent.allowsFinal(eventItem)))return
                 if(event is IlmuAsrEvent.SpeechStopped){asrTurns.expect(event.itemId);speechEndMs=clockMs()}
                 if(event is IlmuAsrEvent.Committed){asrTurns.expect(event.itemId,event.previousItemId);if(speechEndMs==null)speechEndMs=clockMs()}
                 micBytes=0
@@ -408,7 +468,7 @@ class LiveVoiceClient(
                     }
                 }else if(isolated!=null&&isolated.allowsFinal(event.itemId)){
                     asrTurns.complete(event.itemId,event.text)?.let{transcript->submitRecognizedTurn(id,transcript)}
-                }else if(agent?.allowsFinal(event.itemId)==true){
+                }else if(agent?.allowsFinal(event.itemId)==true&&updateAgentCaptureGate(verifyHardware=true)){
                     asrTurns.complete(event.itemId,event.text)?.let{transcript->submitHandsFreeDeviceTurn(id,transcript)}
                 }
             }
@@ -497,27 +557,31 @@ class LiveVoiceClient(
 
     @Synchronized private fun submitHandsFreeDeviceTurn(id:Int,question:String) {
         val input=handsFreeAgent?:return
-        if(question.isBlank()){
-            input.nextUtterance()
-            mutable.update{it.copy(phase="listening",message="No speech was recognized.")}
+        if(question.isBlank()||input.isPlaybackEcho(question)){
+            input.rejectStarted()
+            mutable.update{it.copy(phase="listening",message="Listening for your device instruction.")}
             return
         }
-        if(!input.claim())return
+        val token=input.claimTurnId()?:return
+        activeAgentTicket=input.tag to token
         mutable.update{it.copy(handsFreeAgentProcessing=true)}
-        // Park ASR and microphone transport during planning, local confirmation, device actions
-        // and the entire spoken receipt. A new VAD socket opens only after native playback drains.
-        closeAsr()
-        submitTurn(id,question,input.tag)
+        // Retain the current authorized VAD socket, but retire the consumed utterance IDs.
+        // A genuinely new start+final can now interrupt planning, acting, verifying or safe playback.
+        val previous=input.takeInterruptedTurn()
+        input.openInterruptionWindow()
+        submitTurn(id,question,input.tag,token,previous)
     }
 
-    @Synchronized private fun submitTurn(id:Int,question:String,oneShotTag:String?=null){
+    @Synchronized private fun submitTurn(id:Int,question:String,oneShotTag:String?=null,agentTurnId:String?=null,previousAgentTurnId:String?=null){
         if(!captureConsent()){
             if(oneShotTag!=null&&deviceTagIsCurrent(oneShotTag))interruptDeviceInput(reconnect=false,cancelAnswer=true)
             return
         }
         val handler=turnHandler
         val isolated=oneShotHandler
-        if((oneShotTag==null&&handler==null)||(oneShotTag!=null&&isolated==null)){
+        val agent=agentTurnHandler
+        if((oneShotTag==null&&handler==null)||(oneShotTag!=null&&agentTurnId==null&&isolated==null)||
+            (agentTurnId!=null&&agent==null)){
             if(oneShotTag!=null&&deviceTagIsCurrent(oneShotTag))interruptDeviceInput(reconnect=false,cancelAnswer=true)
             else mutable.update{it.copy(phase="listening",lastHeard=question,message="The voice chat adapter is unavailable.")}
             return
@@ -537,7 +601,8 @@ class LiveVoiceClient(
         val overlapAllowed=state.value.speaker&&state.value.volume>0f
         mutable.update{it.copy(phase="thinking",message="Aksara is preparing the reply…",lastHeard=question,lastSpoken="",transcriptWarning="",latency=activeTiming.trace.snapshot())}
         turnJob=scope.launch{
-            fun current()=active(id)&&turnGeneration==generation&&!focusSuspended&&captureConsent()
+            fun current()=active(id)&&turnGeneration==generation&&!focusSuspended&&captureConsent()&&
+                (agentTurnId==null||isHandsFreeTurnCurrent(checkNotNull(oneShotTag),agentTurnId))
             try{
                 coroutineScope {
                     val speech=CommittedVoiceSpeech(language)
@@ -580,7 +645,9 @@ class LiveVoiceClient(
                     try {
                         ensureActive()
                         if(!current())return@coroutineScope
-                        val answer=if(oneShotTag!=null)checkNotNull(isolated)(oneShotTag,question,language) else checkNotNull(handler)(question,history,language,{partial->
+                        val answer=if(agentTurnId!=null)checkNotNull(agent)(checkNotNull(oneShotTag),agentTurnId,previousAgentTurnId,question,language)
+                        else if(oneShotTag!=null)checkNotNull(isolated)(oneShotTag,question,language)
+                        else checkNotNull(handler)(question,history,language,{partial->
                             if(partial.isNotBlank())observeTiming(activeTiming){modelText()}
                             synchronized(this@LiveVoiceClient){if(current())mutable.update{it.copy(lastSpoken=partial)}}
                         },{delta->
@@ -595,6 +662,14 @@ class LiveVoiceClient(
                         synchronized(this@LiveVoiceClient){
                             if(!current())return@coroutineScope
                             if(answer.text.isBlank())throw IOException("The model returned no answer.")
+                            if(agentTurnId!=null){
+                                handsFreeAgent?.recordSpokenReceipt(answer.text)
+                                if(answer.parkAgentAfterReceipt){
+                                    handsFreeAgent?.parkAfterReceipt=true
+                                    handsFreeAgent?.blockCapture()
+                                    closeAsr()
+                                }
+                            }
                             mutable.update{it.copy(lastSpoken=answer.text,transcriptWarning=if(answer.partial)"The answer is incomplete." else "")}
                             if(!answer.partial&&answer.retainInConversation){
                                 val completed=VoiceContextSync.completedTurns(question,answer.text,answer.provider,answer.model)
@@ -635,7 +710,8 @@ class LiveVoiceClient(
                 }
             }catch(e:CancellationException){
                 synchronized(this@LiveVoiceClient){
-                    if(oneShotTag!=null&&deviceTagIsCurrent(oneShotTag))
+                    if(oneShotTag!=null&&deviceTagIsCurrent(oneShotTag)&&
+                        (agentTurnId==null||isHandsFreeTurnCurrent(oneShotTag,agentTurnId)))
                         interruptDeviceInput(reconnect=false,cancelAnswer=false,interrupted=true)
                 }
                 throw e
@@ -684,9 +760,15 @@ class LiveVoiceClient(
                     correctionPending=false
                     if(oneShot?.phase==VoiceOneShotPhase.ANSWERING)clearOneShot(reconnect=true,cancelAnswer=false)
                     else if(handsFreeAgent?.claimed==true){
-                        handsFreeAgent?.nextUtterance()
-                        mutable.update{it.copy(handsFreeAgentProcessing=false,lastHeard="",lastSpoken="")}
-                        reconfigure("Listening for the next device task…")
+                        val agent=checkNotNull(handsFreeAgent)
+                        activeAgentTicket=null
+                        if(agent.parkAfterReceipt)clearHandsFreeAgent(reconnect=false,cancelAnswer=false,interrupted=true)
+                        else {
+                            agent.nextUtterance()
+                            mutable.update{it.copy(handsFreeAgentProcessing=false,lastHeard="",lastSpoken="",
+                                phase=if(it.ready)"listening" else "reconnecting",message="Listening for the next device task…")}
+                            if(!state.value.ready)reconfigure("Listening for the next device task…")
+                        }
                     }
                     else mutable.update{current->if(!focusSuspended&&current.phase!="paused")
                         current.copy(phase=if(current.ready)"listening" else "paused",
@@ -699,6 +781,7 @@ class LiveVoiceClient(
     @Suppress("MissingPermission")
     @Synchronized private fun prepareAudio(id: Int) {
         if (!active(id) || recorder != null) return
+        agentRoute=null
         val transportQueue = Channel<Pair<Int, ByteArray>>(32)
         val transportQueuedPackets = AtomicInteger(0)
         packetQueue = transportQueue
@@ -877,7 +960,7 @@ class LiveVoiceClient(
                     sourceGeneration=asrGeneration.get()
                     val selected=state.value
                     shouldCapture=selected.ready&&VoiceAudioPolicy.captureAllowed(selected.mic,selected.pushToTalk,selected.talkHeld)&&
-                        !focusSuspended&&!correctionPending
+                        !focusSuspended&&!correctionPending&&updateAgentCaptureGate()
                 }
                 if(!shouldCapture){
                     if(input.recordingState==AudioRecord.RECORDSTATE_RECORDING)runCatching{input.stop()}
@@ -917,8 +1000,8 @@ class LiveVoiceClient(
                         val feedbackRisk=runCatching{manager.communicationDevice?.type}.getOrNull()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER&&
                             !current.echoCancellation&&current.phase=="speaking"&&!current.pushToTalk
                         if(!active(id)||sourceGeneration!=asrGeneration.get()||!captureConsent()||!current.ready||!VoiceAudioPolicy.captureAllowed(current.mic,current.pushToTalk,current.talkHeld)||
-                            focusSuspended||correctionPending||feedbackRisk) null
-                        else socket?.sendPcm(frame,0,n-n%2)?.also{if(it)micBytes+=n-n%2}==true
+                            focusSuspended||correctionPending||feedbackRisk||!updateAgentCaptureGate(verifyHardware=true)) null
+                        else socket?.sendPcm(frame,0,n-n%2)?.also{if(it){micBytes+=n-n%2;handsFreeAgent?.audioForwarded()}}==true
                     }
                     if(sent==null){
                         mutable.update{if(active(id))it.copy(capturingAudio=false,micLevel=0f)else it}
@@ -1060,6 +1143,10 @@ class LiveVoiceClient(
         val input = runCatching { recorder?.routedDevice }.getOrNull()
         val output = runCatching { outputTrack?.routedDevice }.getOrNull()
         val communication = runCatching { manager.communicationDevice }.getOrNull()
+        val previous=agentRoute
+        agentRoute=VoiceAgentDuplexEvidence(communication?.id,communication?.type,
+            input?.type?:previous?.takeIf{it.communicationId==communication?.id}?.inputType,
+            output?.type,runCatching{echo?.enabled==true}.getOrDefault(false))
         val displayOutput = if (output != null) deviceLabel(output) else
             communication?.let { deviceLabel(it) + " (not verified)" } ?: "Not verified"
         val displayInput = deviceLabel(input)
@@ -1080,13 +1167,16 @@ class LiveVoiceClient(
         unregisterRouteMonitors()
         val devices = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                agentRoute=null
                 onChangedAudioDevices(id)
             }
             override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+                agentRoute=null
                 onChangedAudioDevices(id)
             }
         }
         val listener = AudioManager.OnCommunicationDeviceChangedListener {
+            agentRoute=null
             scope.launch {
                 delay(250)
                 if (active(id)) updateObservedRoute(id)
@@ -1148,6 +1238,7 @@ class LiveVoiceClient(
     }
 
     @Synchronized fun selectAudioDevice(deviceId: Int?) {
+        agentRoute=null
         desiredRouteId=deviceId
         if(!running.get() || previousMode==null)return
         val id=epoch.get()

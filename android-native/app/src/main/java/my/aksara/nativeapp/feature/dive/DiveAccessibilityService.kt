@@ -30,6 +30,7 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
     internal val visualTask = DiveVisualTaskObservation(this, scope)
     override suspend fun visualStep(request: DiveVisualTaskRequest): DiveVisualStepResult = visualTask.run(request)
     private val inputTracker = DiveInputTracker()
+    private var inputTaskId = ""
     private var overlay: DiveOverlay? = null
     private var observerJob: Job? = null
     private var observedGeneration = -1L
@@ -72,8 +73,11 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                     overlay?.hide()
                     return@collectLatest
                 }
-                if (inputTracker.generation != snapshot.session.generation ||
-                    !snapshot.session.taskRunning) inputTracker.clear()
+                if (inputTaskId != snapshot.taskId || inputTracker.generation != snapshot.session.generation ||
+                    !snapshot.session.taskRunning) {
+                    inputTracker.clear()
+                    inputTaskId = snapshot.taskId
+                }
                 visual.sync(snapshot)
                 visualTask.sync(snapshot)
                 DiveIslandRuntime.sync(this@DiveAccessibilityService, snapshot)
@@ -92,6 +96,11 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
         if (locked()) { visual.cancel(); visualTask.cancel(); inputTracker.clear(); DiveRuntime.stopFromDevice(this); overlay?.hide(); return }
         // Re-read the actual active window even when event source is an excluded app or our overlay.
         // Returning early on an excluded event leaves a stale external target visible.
+        val snapshot = DiveRuntime.state.value
+        if (inputTaskId != snapshot.taskId) {
+            inputTracker.clear()
+            inputTaskId = snapshot.taskId
+        }
         val scan = fresh()
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
             val signal = inputSignal(event, scan, session.generation)
@@ -266,6 +275,7 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                             DiveActionKind.TYPE_TEXT -> {
                                 if (!live.isEditable || !live.supports(AccessibilityNodeInfo.ACTION_SET_TEXT) ||
                                     bound.element?.uniqueEditable != true) return@dispatchOnce DiveDispatch.STALE
+                                inputTaskId = DiveRuntime.state.value.taskId
                                 if (!inputTracker.arm(bound, SystemClock.uptimeMillis())) return@dispatchOnce DiveDispatch.BLOCKED
                                 live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command.text)
@@ -375,7 +385,9 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                 continue // Whole private subtree excluded, never query its children.
             }
             val privateField = DiveObservationPolicy.privateField(false, node.isEditable, node.className?.toString())
-            if (node.isVisibleToUser && node.isEnabled) {
+            val readOnlyStatus = !privateField && (node.isHeading || node.isSelected ||
+                node.liveRegion != android.view.View.ACCESSIBILITY_LIVE_REGION_NONE)
+            if (node.isVisibleToUser && (node.isEnabled || readOnlyStatus)) {
                 val actions = linkedSetOf<DiveActionKind>()
                 val directions = linkedSetOf<DiveDirection>()
                 val label: String?
@@ -387,20 +399,26 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                     }
                     label = if (actions.isEmpty()) null else "Editable field"
                 } else {
-                    if (node.isClickable && node.supports(AccessibilityNodeInfo.ACTION_CLICK)) actions.add(DiveActionKind.TAP)
-                    if (node.isLongClickable && node.supports(AccessibilityNodeInfo.ACTION_LONG_CLICK)) actions.add(DiveActionKind.LONG_PRESS)
-                    if (node.isScrollable && node.supports(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) directions.add(DiveDirection.FORWARD)
-                    if (node.isScrollable && node.supports(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) directions.add(DiveDirection.BACKWARD)
+                    if (node.isEnabled && node.isClickable && node.supports(AccessibilityNodeInfo.ACTION_CLICK)) actions.add(DiveActionKind.TAP)
+                    if (node.isEnabled && node.isLongClickable && node.supports(AccessibilityNodeInfo.ACTION_LONG_CLICK)) actions.add(DiveActionKind.LONG_PRESS)
+                    if (node.isEnabled && node.isScrollable && node.supports(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) directions.add(DiveDirection.FORWARD)
+                    if (node.isEnabled && node.isScrollable && node.supports(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) directions.add(DiveDirection.BACKWARD)
                     if (directions.isNotEmpty()) {
                         actions.add(DiveActionKind.SCROLL)
                         actions.add(DiveActionKind.SWIPE)
                     }
-                    label = actionableLabel(node)
+                    // Safe visible headings and selected labels can support a read-only objective
+                    // assessment. They never become controls and use the same privacy filter.
+                    label = if (actions.isEmpty() && readOnlyStatus)
+                        DiveObservationPolicy.shareableLabel((node.contentDescription ?: node.text)?.toString())
+                    else actionableLabel(node)
                 }
-                if (label != null && actions.isNotEmpty() && result.size < 80) {
+                val evidenceOnly = actions.isEmpty() && readOnlyStatus
+                if (label != null && (actions.isNotEmpty() || evidenceOnly) && result.size < 80) {
                     // Path, resource id, window, bounds, role and state bind the exact target locally.
                     val identity = nodeIdentity(node, path)
                     val presentation = when {
+                        evidenceOnly -> "evidence"
                         DiveActionKind.TAP in actions -> "tap"
                         DiveActionKind.SCROLL in actions -> "scroll"
                         DiveActionKind.LONG_PRESS in actions -> "long_press"

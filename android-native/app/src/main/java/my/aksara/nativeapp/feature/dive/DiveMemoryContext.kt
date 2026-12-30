@@ -78,17 +78,18 @@ internal class DiveMemoryContext(
         }
 
         /**
-         * Use the existing consented Adaptive chat route for selected memory. A bare
-         * memoryNotes field on synthesis forces the protected Gemini-only route, while
-         * project-inference mode selects a different ILMU model. Disable ordinary native
-         * intent and web tools; only the local Dive engine can execute a typed plan.
+         * Use the same existing Adaptive chat route with and without selected memory.
+         * A bare memoryNotes field on synthesis forces the protected Gemini-only route,
+         * while project-inference mode selects a different ILMU model. Avoid synthesis's
+         * separate output budget; local typed validation, not model JSON mode or native
+         * intent/web tools, owns action admission. Context sharing is scoped only to
+         * nonblank memory already consented and selected by recall().
          */
         fun attach(payload: JSONObject, notes: String): JSONObject {
-            if (notes.isBlank()) return payload
-            return payload.put("memoryNotes", notes)
-                .put("nativeSynthesis", false)
+            if (notes.isNotBlank()) payload.put("memoryNotes", notes)
+            return payload.put("nativeSynthesis", false)
                 .put("equalProviderPool", true)
-                .put("contextFallback", true)
+                .put("contextFallback", notes.isNotBlank())
                 .put("nativeIntentRouting", false)
                 .put("webSearchEnabled", false)
                 .put("allowedNativeHandoffActions", JSONArray())

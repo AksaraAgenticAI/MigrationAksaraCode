@@ -50,7 +50,7 @@ internal object DiveIslandPresentation {
             "executing" -> text("Executing device action", "Melaksanakan tindakan peranti")
             "verifying" -> text("Verifying action", "Mengesahkan tindakan")
             "paused" -> text("Device task paused", "Tugasan peranti dijeda")
-            "completed" -> text("Task complete", "Tugasan selesai")
+            "completed" -> text("Task result ready", "Hasil tugasan tersedia")
             "failed" -> text("Task needs attention", "Tugasan memerlukan perhatian")
             "observing" -> when (voice) {
                 "listening" -> text("ILMU listening", "ILMU mendengar")

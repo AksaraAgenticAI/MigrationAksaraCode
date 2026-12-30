@@ -97,7 +97,7 @@ internal fun DiveDeeperSettings() {
                     my.aksara.nativeapp.feature.dive.DivePhase.COMPLETED,
                     my.aksara.nativeapp.feature.dive.DivePhase.FAILED,
                 )
-                val canSubmit = (snapshot.session.phase.acceptsTask() || isFollowUp) && !handsFreeAgent && voiceTaskInput in setOf("idle", "paused")
+                val canSubmit = !snapshot.reviewRequired && (snapshot.session.phase.acceptsTask() || isFollowUp) && !handsFreeAgent && voiceTaskInput in setOf("idle", "paused")
                 AksaraText(uiLabel(
                     "Device task shares the goal and visible labels with ILMU / eligible Adaptive. Saved preferences require Memory and Context Sharing. Images need separate consent.",
                     "Tugasan kongsi matlamat dan label terpilih dengan ILMU / Adaptive yang layak. Keutamaan tersimpan memerlukan Memory dan Context Sharing. Imej perlukan kelulusan lain."

@@ -27,7 +27,8 @@ internal sealed interface DivePlan {
     ) : DivePlan
     data class RequestVisual(val reason: String) : DivePlan
     data class Wait(val reason: String) : DivePlan
-    data class Finish(val completed: Boolean, val message: String) : DivePlan
+    data class Finish(val completed: Boolean, val message: String,
+        val evidence: List<DiveEvidenceRef> = emptyList()) : DivePlan
 }
 
 internal data class DivePlannerInput(
@@ -35,6 +36,7 @@ internal data class DivePlannerInput(
     val screen: DiveScreen,
     val receipts: List<DiveActionReceipt>,
     val prior: DivePriorContext? = null,
+    val assessmentOnly: Boolean = false,
 )
 
 internal fun interface DivePlanner {
@@ -79,6 +81,12 @@ internal data class DiveActionReceipt(
     val inputAcceptedForReview: Boolean = false,
     val targetLabel: String = "",
     val semanticRole: String = "",
+    val observedEvidence: Set<DiveObservationEvidence> = buildSet {
+        if (screenChanged) add(DiveObservationEvidence.SCREEN_CHANGED)
+        if (inputChangeObserved) add(DiveObservationEvidence.EDITOR_CHANGE_EVENT)
+    },
+    // Local app target for deterministic launch proof; never serialized as a prior screen.
+    val targetPackage: String = "",
 )
 
 internal data class DiveTaskResult(
@@ -90,6 +98,7 @@ internal data class DiveTaskResult(
     val verifiedSteps: Int = 0,
     val inputChanges: Int = 0,
     val locallyCompleted: Boolean = successful,
+    val objective: DiveObjectiveAssessment = DiveObjectiveAssessment(),
 )
 
 /** Android adapter. Methods run on the owner scope (main in production). Never keep a live node across suspension. */
@@ -120,6 +129,8 @@ internal data class DiveVisualStepResult(
     val detail: String,
     val kind: DiveActionKind = DiveActionKind.TAP,
     val reaction: Boolean = false,
+    val observedEvidence: Set<DiveObservationEvidence> =
+        if (screenChanged) setOf(DiveObservationEvidence.SCREEN_CHANGED) else emptySet(),
 )
 
 /** Reversible app launch is autonomous only for an explicitly named ordinary launcher target.

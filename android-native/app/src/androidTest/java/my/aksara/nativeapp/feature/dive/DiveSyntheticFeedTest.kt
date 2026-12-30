@@ -28,15 +28,33 @@ class DiveSyntheticFeedTest {
         val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
             automation.executeShellCommand(command)).bufferedReader().use { it.readText().trim() }
-        fun safe(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+        // UiAutomation uses Runtime.exec(command), not a shell. Quoting an argument would
+        // persist literal quote characters in enabled_accessibility_services and prevent binding.
+        fun rawArgument(value: String): String {
+            require(value.isNotEmpty() && value.none { it.isWhitespace() || it.isISOControl() }) {
+                "Invalid emulator settings argument"
+            }
+            return value
+        }
+        fun getSetting(key: String) = shell("settings --user current get secure $key")
+        fun putSetting(key: String, value: String) {
+            shell("settings --user current put secure $key ${rawArgument(value)}")
+            assertEquals("Emulator secure setting must match exactly: $key", value, getSetting(key))
+        }
         fun restore(key: String, original: String) {
-            if (original == "null") shell("settings delete secure $key")
-            else shell("settings put secure $key ${safe(original)}")
+            if (original == "null") shell("settings --user current delete secure $key")
+            else if (original.isNotEmpty()) putSetting(key, original)
+            else shell("settings --user current delete secure $key")
         }
         val services = "enabled_accessibility_services"
         val enabled = "accessibility_enabled"
-        val originalServices = shell("settings get secure $services")
-        val originalEnabled = shell("settings get secure $enabled")
+        val originalServices = getSetting(services)
+        val originalEnabled = getSetting(enabled)
+        fun accessibilityDiagnostics(): String = shell("dumpsys accessibility").lineSequence()
+            .filter { it.contains("enabled", ignoreCase = true) || it.contains("bound", ignoreCase = true) ||
+                it.contains("binding", ignoreCase = true) || it.contains("suppress", ignoreCase = true) ||
+                it.contains(service.className) }
+            .take(45).joinToString("\n")
         fun waitFor(message: String, timeout: Long = 12_000, condition: () -> Boolean) {
             val deadline = SystemClock.uptimeMillis() + timeout
             while (SystemClock.uptimeMillis() < deadline) {
@@ -76,19 +94,31 @@ class DiveSyntheticFeedTest {
                 } ?: DivePlan.Finish(false, "Fixture editor unavailable")
                 4 -> select("Post", DiveActionKind.TAP)?.let { DivePlan.Action(DiveActionKind.TAP, index = it) }
                     ?: DivePlan.Finish(false, "Fixture post unavailable")
-                else -> DivePlan.Finish(true, "Synthetic local post")
+                else -> {
+                    assertTrue(input.assessmentOnly)
+                    val visiblePost = input.screen.elements.singleOrNull { it.label == "Posted locally" && it.kinds.isEmpty() }
+                    assertNotNull("Current read-only posted status must be observed", visiblePost)
+                    DivePlan.Finish(true, "Synthetic local post",
+                        listOf(DiveEvidenceRef.Receipt(5), DiveEvidenceRef.Element(visiblePost!!.index)))
+                }
             }
         }
         try {
             // Preserve any pre-existing emulator settings, never touch another user's services.
             val original = if (originalServices == "null") emptyList() else originalServices.split(':').filter { it.isNotBlank() }
-            shell("settings put secure $services ${safe((original + service.flattenToString()).distinct().joinToString(":"))}")
-            shell("settings put secure $enabled 1")
-            waitFor("Service not connected") {
-                manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
-                    val si = it.resolveInfo.serviceInfo
-                    si.packageName == target.packageName && si.name == service.className
+            val desired = (original + service.flattenToString()).distinct().joinToString(":")
+            putSetting(services, desired)
+            putSetting(enabled, "1")
+            try {
+                waitFor("Service not connected", timeout = 25_000) {
+                    manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
+                        val si = it.resolveInfo.serviceInfo
+                        si.packageName == target.packageName && si.name == service.className
+                    }
                 }
+            } catch (failure: AssertionError) {
+                throw AssertionError("${failure.message}\nsettings=$services:${getSetting(services)} " +
+                    "$enabled:${getSetting(enabled)}\n${accessibilityDiagnostics()}", failure)
             }
             // Start from Home rather than pre-launching fixture: the production service must launch it.
             shell("input keyevent KEYCODE_HOME")
@@ -130,6 +160,7 @@ class DiveSyntheticFeedTest {
             val receipts = DiveRuntime.state.value.receipts
             assertEquals(kinds, receipts.map { it.kind })
             assertTrue(receipts.all { it.accepted })
+            assertEquals(DiveObjectiveStatus.MODEL_ASSESSED_WITH_EVIDENCE, DiveRuntime.state.value.objective?.status)
             assertTrue(receipts[0].screenChanged)
             assertTrue(receipts[1].screenChanged)
             assertTrue(receipts[2].screenChanged)

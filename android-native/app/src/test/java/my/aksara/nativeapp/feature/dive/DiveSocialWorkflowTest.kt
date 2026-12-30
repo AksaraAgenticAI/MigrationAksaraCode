@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.dive
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeout
@@ -56,7 +57,9 @@ class DiveSocialWorkflowTest {
                         "Post" -> {
                             draftSeen = bound.draft
                             tracker.clear()
-                            screen = feed(window = 8, liked = true)
+                            screen = feed(window = 8, liked = true).let { observed ->
+                                observed.copy(elements = observed.elements + DiveElement(4, "Posted locally", "evidence"))
+                            }
                         }
                     }
                     else -> error("Unexpected fixture action")
@@ -94,7 +97,11 @@ class DiveSocialWorkflowTest {
                     assertTrue(input.receipts.last().inputChangeObserved)
                     assertFalse(input.receipts.last().screenChanged)
                 }
-                plan[next++]
+                if (input.assessmentOnly) {
+                    assertEquals(6, next++)
+                    DivePlan.Finish(true, "The approved post action changed the feed",
+                        listOf(DiveEvidenceRef.Element(4), DiveEvidenceRef.Receipt(3), DiveEvidenceRef.Receipt(5), DiveEvidenceRef.Receipt(6)))
+                } else plan[next++]
             })!!
         var prior = ""
         val descriptions = mutableListOf<String>()
@@ -112,9 +119,49 @@ class DiveSocialWorkflowTest {
         assertTrue(descriptions[2].contains("Nice post"))
         assertTrue(descriptions[3].contains("Nice post") && descriptions[3].contains("contents were not read"))
         assertEquals("Nice post", port.draftSeen!!.intendedText)
-        assertTrue(result.message.contains("Delivery was not independently verified"))
-        assertEquals(6, next) // No post replay or additional model dispatch after approved draft action.
+        assertTrue(result.message.contains("delivery was not independently verified", ignoreCase = true))
+        assertFalse(result.successful)
+        assertTrue(result.locallyCompleted)
+        assertEquals(DiveObjectiveStatus.MODEL_ASSESSED_WITH_EVIDENCE, result.objective.status)
+        assertEquals(7, next) // Exactly one read-only final assessment; no post replay or further mutation.
         assertFalse(controller.state.value.receipts.any { it.description.contains("Nice post") })
+    }
+
+    @Test fun interruptedApprovedPostWithObservedScreenStillRequiresOwnerReview() = runBlocking {
+        val controller = DiveController(this) {}
+        val port = Port(controller).apply { screen = composer() }
+        controller.attach(port); val generation = controller.begin().session.generation
+        assertTrue(controller.armVoiceTask(generation))
+        val assessment = CompletableDeferred<Unit>()
+        val voice = async {
+            var next = 0
+            controller.runArmedVoiceTask("Post Nice post", DivePlanner { input ->
+                when (next++) {
+                    0 -> DivePlan.Action(DiveActionKind.TYPE_TEXT, 0, text = "Nice post")
+                    1 -> DivePlan.Action(DiveActionKind.TAP, 1)
+                    else -> {
+                        assertTrue(input.assessmentOnly)
+                        assessment.complete(Unit)
+                        CompletableDeferred<DivePlan>().await()
+                    }
+                }
+            }, generation, voiceTurnId = "posting")
+        }
+        val type = approval(controller)
+        assertTrue(controller.respond(generation, type.actionId, type.revision, true))
+        val post = approval(controller, type.actionId)
+        assertTrue(controller.respond(generation, post.actionId, post.revision, true))
+        assessment.await()
+        val result = controller.interruptVoiceTask(generation, "posting")
+        assertTrue(result.interrupted)
+        assertEquals(2, result.acceptedActions)
+        assertTrue(result.unverifiedEffects > 0)
+        assertTrue(voice.await()!!.cancelled)
+        assertTrue(controller.state.value.reviewRequired)
+        assertTrue(controller.state.value.receipts.last().screenChanged)
+        assertEquals("draft_submission", controller.state.value.receipts.last().semanticRole)
+        assertFalse(controller.armVoiceTask(generation))
+        assertEquals(listOf(DiveActionKind.TYPE_TEXT, DiveActionKind.TAP), port.trace)
     }
 
     @Test fun acceptedWithoutEventNeedsExplicitOwnerReviewAndEditRevokesApproval() = runBlocking {
@@ -208,9 +255,12 @@ class DiveSocialWorkflowTest {
         var calls = 0
         val task = controller.startTask("Move visible control", DivePlanner {
             if (calls++ == 0) DivePlan.RequestVisual("semantic target not exposed")
-            else DivePlan.Finish(true, "Observed change")
+            else DivePlan.Finish(true, "Observed change", listOf(DiveEvidenceRef.Element(0), DiveEvidenceRef.Receipt(1)))
         })!!
-        assertTrue(task.result.await().successful)
+        val result = task.result.await()
+        assertFalse(result.successful)
+        assertTrue(result.locallyCompleted)
+        assertEquals(DiveObjectiveStatus.MODEL_ASSESSED_WITH_EVIDENCE, result.objective.status)
         assertEquals(1, port.accepted)
         assertEquals(DiveActionKind.DRAG, controller.state.value.receipts.single().kind)
     }
@@ -257,10 +307,10 @@ class DiveSocialWorkflowTest {
                     assertFalse(input.receipts.last().accepted)
                     DivePlan.Action(DiveActionKind.SCROLL, 0, direction = DiveDirection.FORWARD)
                 }
-                else -> DivePlan.Finish(true, "Observed feed navigation")
+                else -> DivePlan.Finish(true, "Observed feed navigation", listOf(DiveEvidenceRef.Element(0), DiveEvidenceRef.Receipt(1)))
             }
         })!!
-        assertTrue(task.result.await().successful)
+        assertTrue(task.result.await().locallyCompleted)
         assertEquals(listOf(DiveActionKind.SCROLL), port.trace)
         assertEquals(3, calls)
     }
@@ -279,10 +329,10 @@ class DiveSocialWorkflowTest {
             assertEquals("Scroll Feed", input.goal)
             assertEquals("Read Feed", input.prior?.priorGoal)
             if (input.receipts.isEmpty()) DivePlan.Action(DiveActionKind.SCROLL, 0, direction = DiveDirection.FORWARD)
-            else DivePlan.Finish(true, "Observed scroll")
+            else DivePlan.Finish(true, "Observed scroll", listOf(DiveEvidenceRef.Element(0), DiveEvidenceRef.Receipt(1)))
         })!!
         assertTrue(first.result.await().cancelled)
-        assertTrue(followUp.result.await().successful)
+        assertTrue(followUp.result.await().locallyCompleted)
         assertEquals(listOf(DiveActionKind.SCROLL), port.trace)
     }
 
@@ -293,7 +343,7 @@ class DiveSocialWorkflowTest {
         var calls = 0
         val task = controller.startTask("Type Hello as a draft only", DivePlanner {
             if (calls++ == 0) DivePlan.Action(DiveActionKind.TYPE_TEXT, 0, text = "Hello")
-            else DivePlan.Finish(true, "Draft entered")
+            else DivePlan.Finish(true, "Draft entered", listOf(DiveEvidenceRef.Receipt(1)))
         })!!
         val pending = approval(controller)
         assertTrue(controller.respond(pending.generation, pending.actionId, pending.revision, true))
@@ -302,7 +352,7 @@ class DiveSocialWorkflowTest {
         assertTrue(result.locallyCompleted)
         assertEquals(1, result.inputChanges)
         assertEquals(0, result.verifiedSteps)
-        assertTrue(result.message.contains("No post was approved or sent"))
+        assertTrue(result.message.contains("nothing was posted"))
         assertEquals(DivePhase.COMPLETED, controller.state.value.session.phase)
         assertEquals(listOf(DiveActionKind.TYPE_TEXT), port.trace)
     }

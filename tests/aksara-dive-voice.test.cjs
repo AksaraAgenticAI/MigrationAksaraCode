@@ -27,7 +27,7 @@ test("only a fresh explicitly committed isolated speech turn enters the device w
   assert.match(live,/closeAsr\(\)\s*submitTurn\(id,question,input.tag\)/);
   assert.match(svc,/setOneShotTurnHandler/);
   assert.match(svc,/DiveRuntime.armVoiceTask\(current.generation\)/);
-  assert.match(svc,/DiveRuntime.runArmedVoiceTask\(question, planner, request.generation,\s*followUp = agentTag == tag \|\| taskFollowUp\)/);
+  assert.match(svc,/DiveRuntime.runArmedVoiceTask\(question, planner, request.generation,\s*followUp = taskFollowUp, voiceTurnId = tag\)/);
   assert.match(svc,/DiveRuntime.cancelVoiceTask\(request.generation\)/);
   assert.match(svc,/NativeCognitivePlan.savedMode\(applicationContext\)/);
   assert.match(svc,/retainInConversation = false/);

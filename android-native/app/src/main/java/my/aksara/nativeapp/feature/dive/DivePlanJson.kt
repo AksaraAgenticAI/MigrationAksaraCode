@@ -22,7 +22,7 @@ internal object DivePlanJson {
         "scroll" to setOf("kind", "index", "direction"),
         "swipe" to setOf("kind", "index", "direction"),
         "type_text" to setOf("kind", "index", "text"),
-        "finish" to setOf("kind", "completed", "message"),
+        "finish" to setOf("kind", "completed", "message", "evidence"),
         "request_visual" to setOf("kind", "reason"),
         "wait" to setOf("kind", "reason"),
     )
@@ -31,7 +31,10 @@ internal object DivePlanJson {
         require(raw.length in 2..16384)
         val row = FlatObject(raw).read()
         val kind = row["kind"] as? String ?: error("Missing kind")
-        require(row.keys == argumentModels[kind])
+        // A legacy finish lacking evidence is decoded as ungrounded, never accepted as proof.
+        // It triggers one assessment-only replan rather than allowing another mutation.
+        require(row.keys == argumentModels[kind] ||
+            kind == "finish" && row.keys == setOf("kind", "completed", "message"))
         fun text(key: String): String = (row[key] as? String)?.takeIf {
             it.isNotBlank() && !it.any(DiveText::unsafeControl)
         } ?: error("Invalid text")
@@ -44,7 +47,24 @@ internal object DivePlanJson {
         when (kind) {
             "request_visual" -> DivePlan.RequestVisual(text("reason"))
             "wait" -> DivePlan.Wait(text("reason"))
-            "finish" -> DivePlan.Finish(row["completed"] as? Boolean ?: error("Invalid result"), text("message"))
+            "finish" -> {
+                val refs = if (row.containsKey("evidence")) {
+                    val rawRefs = row["evidence"] as? List<*> ?: error("Invalid evidence")
+                    rawRefs.map { rawRef ->
+                        val value = rawRef as? String ?: error("Invalid reference")
+                        val split = value.split(':')
+                        require(split.size == 2 && split[1].isNotEmpty() &&
+                            split[1].all { it in '0'..'9' } && (split[1].length == 1 || split[1][0] != '0'))
+                        val number = split[1].toInt()
+                        when (split[0]) {
+                            "element" -> DiveEvidenceRef.Element(number.also { require(it in 0..79) })
+                            "receipt" -> DiveEvidenceRef.Receipt(number.also { require(it in 1..24) })
+                            else -> error("Unknown evidence type")
+                        }
+                    }.also { require(it.distinct().size == it.size) }
+                } else emptyList()
+                DivePlan.Finish(row["completed"] as? Boolean ?: error("Invalid result"), text("message"), refs)
+            }
             "open_app" -> DivePlan.Action(DiveActionKind.OPEN_APP, app = text("app"))
             "back" -> DivePlan.Action(DiveActionKind.BACK)
             "tap" -> DivePlan.Action(DiveActionKind.TAP, index())
@@ -83,10 +103,25 @@ internal object DivePlanJson {
             error("Unclosed string")
         }
 
+        private fun stringArray(): List<String> {
+            expect('[')
+            space()
+            if (at < raw.length && raw[at] == ']') { at++; return emptyList() }
+            val list = ArrayList<String>()
+            while (true) {
+                require(list.size < 104) // at most 80 visible elements and 24 step receipts
+                list.add(string())
+                space(); require(at < raw.length)
+                if (raw[at++] == ']') return list
+                require(raw[at - 1] == ',')
+            }
+        }
+
         private fun value(): Any {
             space(); require(at < raw.length)
             return when (raw[at]) {
                 '"' -> string()
+                '[' -> stringArray()
                 't', 'f' -> {
                     val word = if (raw[at] == 't') "true" else "false"
                     require(raw.startsWith(word, at))

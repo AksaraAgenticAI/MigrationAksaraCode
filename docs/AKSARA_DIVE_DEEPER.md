@@ -51,14 +51,14 @@ provider, model-selection mechanism, memory database, root, ADB or Shizuku.
 - **Visual fallback:** when the model cannot resolve a semantic action, it may
   return a typed RequestVisual. The same task asks the owner for a window-only
   screenshot on Android 14+, runs existing Latin Malay/English Tesseract OCR,
-  then displays the RAM-only preview before a separate cloud image grant.
+  then offers either per-image approval or a deliberate task-scoped grant for the exact current ordinary app. A grant permits local captures/OCR, eligible Adaptive/ILMU vision sharing, and routine grounded navigation only; it is visible and revocable, and ends at task completion, app change, protected/editable screen, lock, Stop or disconnect.
   The approved image uses the existing Adaptive image route (ILMU GLM first
   where eligible) and returns a strict bounded visual target/scroll/drag
   proposal. No general-purpose coordinate command or protected-window capture.
 - The gesture path maps normalized coordinates inside the actual captured
   application window using Freedive-derived geometry, excludes occluding
   windows, overlays, keyboard, sensitive controls and invalid geometry, and
-  marks the target for local review. Exact approval precedes dispatch.
+  marks the target for local review. Routine scroll and narrowly locally corroborated navigation may use the active task grant. Ambiguous taps, reactions, drag, submission and sensitive mutations still require exact marked approval before dispatch.
   Just before the gesture, take a new local proof frame and compare the
   target pixels, true Android screenshot timestamp and geometry. Skydive's
   source-derived one-shot command gate correlates the dispatch ID to its
@@ -66,7 +66,7 @@ provider, model-selection mechanism, memory database, root, ADB or Shizuku.
   unverifiable gestures are not replayed. The same controller consumes the
   receipt and re-observes/replans; the visual reader is not a second agent.
 - The separate **Read this window locally** control remains read-only; it
-  cannot grant an action. No automatic screenshot upload, full-display fallback,
+  cannot grant an action. No screenshot upload outside a deliberate owner grant, full-display fallback,
   continuous screen recorder, protected-window bypass, or coordinate action
   on known sensitive/commit controls. Android 14's window screenshot is used
   instead of MediaProjection; any future projection would need new OS consent
@@ -79,7 +79,7 @@ provider, model-selection mechanism, memory database, root, ADB or Shizuku.
 
 The loop distinguishes a refused dispatch (no accepted side effect), a stale
 observation, Android acceptance, an exact metadata-only editor change, a new
-screen/frame and an actual goal conclusion. Loading/wait and verified refusal
+screen/frame and an actual goal conclusion. OS acceptance records dispatch only; local observations record the specific observed effect, and objective assessments explicitly distinguish local proof, model assessment with evidence, incomplete and unverified. A changed frame alone cannot complete an objective. An uncertain interrupted mutation requires owner review before the next task. Loading/wait and verified refusal
 can choose a different step or visual fallback. Bounded re-observation and
 side-effect guards prevent infinite loops and replay. Accepted mutations with
 unknown consequences stop and surface the receipt. Android acceptance alone is
@@ -121,13 +121,7 @@ foreground microphone permission and the existing shared capture lease.
 ASR → GLM → TTS stays on existing Netlify Server, existing user-selected
 Thinking Mode and language. Normal Voice Chat is separate. A deliberate
 push-to-talk task uses a fresh socket and exact committed ID; optional explicitly
-enabled hands-free Agent Mode uses a fresh VAD utterance and one-shot per-turn
-admission. The Island shows that mode. During admitted task/approval/TTS the
-capture stream is closed/parked so the agent cannot execute its own speech.
-A deliberate Interrupt with voice stops the voice-owned planner/audio and
-opens a fresh manual correction input, not an unsafe ambient second turn.
-Interrupted capture/transport failures park the microphone; the next normal
-utterance after a valid spoken receipt uses a fresh session. Stop invalidates
+enabled hands-free Agent Mode uses a distinct VAD utterance and one-shot per-turn admission. The Island shows actual interruption availability. During planning, action and verification, fresh user speech interrupts the voice-owned task, cancels inference and audio, and invalidates the previous action tokens. During playback, barge-in is available only on a corroborated duplex headset route or observed built-in input/output with Android AEC enabled (not a physical acoustic measurement); otherwise the microphone is parked and the explicit Interrupt control is available. An accepted but uncertain operation prevents a replacement task until the owner reviews it. Capture/transport failures park the microphone; old VAD finals and stale turn callbacks cannot execute a second task. Stop invalidates
 queued/modeled action grants and cancels inference, approval wait, capture and
 TTS. An already accepted Android operation or in-flight OS gesture cannot
 always be recalled; do not claim that Stop undoes it. Existing Voice Notes,

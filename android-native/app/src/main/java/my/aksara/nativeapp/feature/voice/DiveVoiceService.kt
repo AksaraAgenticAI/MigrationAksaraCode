@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.engine.voice.LiveVoiceClient
+import my.aksara.engine.voice.VoiceAgentWorkPhase
 import my.aksara.engine.voice.VoiceOneShotPhase
 import my.aksara.engine.voice.VoiceTurnAnswer
 import my.aksara.nativeapp.BuildConfig
@@ -46,6 +47,7 @@ import my.aksara.nativeapp.core.network.NativeCognitivePlan
 import my.aksara.nativeapp.core.network.SharedHttp
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 import my.aksara.nativeapp.feature.dive.DiveAdaptivePlanner
+import my.aksara.nativeapp.feature.dive.DiveObjectiveStatus
 import my.aksara.nativeapp.feature.dive.DiveRuntime
 import java.util.UUID
 
@@ -66,6 +68,8 @@ class DiveVoiceService : Service() {
         private val taskInputMutable = MutableStateFlow("idle")
         private val agentModeMutable = MutableStateFlow(false)
         private val agentProcessingMutable = MutableStateFlow(false)
+        private val agentBargeInMutable = MutableStateFlow(false)
+        internal val handsFreeAgentBargeInAvailable = agentBargeInMutable.asStateFlow()
         internal val handsFreeAgentMode = agentModeMutable.asStateFlow()
         internal val handsFreeAgentProcessing = agentProcessingMutable.asStateFlow()
         internal val status = statusMutable.asStateFlow()
@@ -261,25 +265,57 @@ class DiveVoiceService : Service() {
                     false, "", emptyList(), onText, onCommittedText)
             }
             live.setOneShotTurnHandler { tag, question, language ->
-                currentCoroutineContext().ensureActive()
-                // Admission and the controller's arm→claim are serialized on the same local main
-                // owner as mode-off/Stop. A stale tagged callback cannot arm a newer task after Stop.
                 val result = withContext(Dispatchers.Main.immediate) {
                     currentCoroutineContext().ensureActive()
-                    if ((taskTag != tag && agentTag != tag) || !turnAllowed(request))
-                        throw CancellationException("Dive voice task expired")
-                    // Manual mode was armed on deliberate hold. Persistent mode was explicitly enabled
-                    // once; only a final from its fresh VAD socket may arm the next device task.
-                    if (agentTag == tag && !DiveRuntime.armVoiceTask(request.generation)) return@withContext null
+                    if (taskTag != tag || !turnAllowed(request)) throw CancellationException("Dive voice task expired")
                     DiveRuntime.runArmedVoiceTask(question, planner, request.generation,
-                        followUp = agentTag == tag || taskFollowUp)
+                        followUp = taskFollowUp, voiceTurnId = tag)
                 }
                 currentCoroutineContext().ensureActive()
-                if ((taskTag != tag && agentTag != tag) || !turnAllowed(request)) throw CancellationException("Dive Voice ended")
+                if (taskTag != tag || !turnAllowed(request)) throw CancellationException("Dive Voice ended")
                 val receipt = DiveVoiceReceipt.describe(result != null, result?.successful == true,
-                    result?.cancelled == true, result?.acceptedSteps ?: 0, result?.verifiedSteps ?: 0, language)
+                    result?.cancelled == true, result?.acceptedSteps ?: 0, result?.verifiedSteps ?: 0, language, result?.objective?.status ?: DiveObjectiveStatus.NOT_ASSESSED)
+                VoiceTurnAnswer(receipt, "aksara_local", "dive-action-receipt", retainInConversation = false)
+            }
+            live.setHandsFreeAgentInterruptHandler { modeTag, previousTurnId ->
+                // The engine invokes this before cancelling its old audio/answer. Do not block
+                // the media lock; serialize the exact old controller token on the UI owner.
+                scope.launch {
+                    if (agentTag == modeTag && authorized(request))
+                        DiveRuntime.interruptVoiceTask(request.generation, previousTurnId)
+                }
+            }
+            live.setHandsFreeAgentTurnHandler { modeTag, turnId, previousTurnId, question, language ->
+                currentCoroutineContext().ensureActive()
+                var blockedByReview = false
+                val result = withContext(Dispatchers.Main.immediate) {
+                    currentCoroutineContext().ensureActive()
+                    if (agentTag != modeTag || !turnAllowed(request) || !live.isHandsFreeTurnCurrent(modeTag, turnId))
+                        throw CancellationException("Dive agent utterance expired")
+                    // The final repeats the exact old-token revoke if its speech-start callback
+                    // was still queued. It cannot cancel a later voice owner or a typed task.
+                    val interrupted = previousTurnId?.let { DiveRuntime.interruptVoiceTask(request.generation, it) }
+                    if (interrupted?.unverifiedEffects?.let { it > 0 } == true ||
+                        DiveRuntime.state.value.reviewRequired) {
+                        blockedByReview = true
+                        return@withContext null
+                    }
+                    if (!DiveRuntime.armVoiceTask(request.generation)) return@withContext null
+                    DiveRuntime.runArmedVoiceTask(question, planner, request.generation,
+                        followUp = true, voiceTurnId = turnId)
+                }
+                currentCoroutineContext().ensureActive()
+                if (agentTag != modeTag || !turnAllowed(request) || !live.isHandsFreeTurnCurrent(modeTag, turnId))
+                    throw CancellationException("Dive agent utterance superseded")
+                val review = blockedByReview || DiveRuntime.state.value.reviewRequired
+                val receipt = if (review) when (language) {
+                    "en" -> "A previous device action requires your review. I have not started another task."
+                    "zh" -> "之前的设备操作需要你检查。我没有开始新的任务。"
+                    else -> "Tindakan peranti sebelumnya perlu kau semak. Aku belum memulakan tugasan baharu."
+                } else DiveVoiceReceipt.describe(result != null, result?.successful == true,
+                    result?.cancelled == true, result?.acceptedSteps ?: 0, result?.verifiedSteps ?: 0, language, result?.objective?.status ?: DiveObjectiveStatus.NOT_ASSESSED)
                 VoiceTurnAnswer(receipt, "aksara_local", "dive-action-receipt",
-                    retainInConversation = false)
+                    retainInConversation = false, parkAgentAfterReceipt = review)
             }
             live.setSpokenLanguage(ilmuVoiceLanguage(restoreVoiceSpokenLanguage(prefs.getString("spoken_language", null))))
             live.setVoice(selectedIlmuVoice(this))
@@ -312,6 +348,7 @@ class DiveVoiceService : Service() {
                         runCatching { getSystemService(NotificationManager::class.java)
                             ?.notify(NOTIFICATION, notification(request, notifiedPaused, notifiedAgent)) }
                     }
+                    agentBargeInMutable.value = voiceState.handsFreeAgentEnabled && voiceState.capturingAudio
                     statusMutable.value = voiceState.phase
                     val phase = voiceWorkspacePhase(voiceState)
                     // StateFlow also carries audio levels; do not fill the runtime bus on each mic frame.
@@ -322,8 +359,16 @@ class DiveVoiceService : Service() {
                 }
             }
             scope.launch {
-                DiveRuntime.state.collect {
+                DiveRuntime.state.collect { snapshot ->
                     if (!authorized(request)) terminate(request)
+                    else live.setHandsFreeAgentWorkPhase(when (snapshot.session.phase.name) {
+                        "PLANNING" -> VoiceAgentWorkPhase.PLANNING
+                        "EXECUTING" -> VoiceAgentWorkPhase.ACTING
+                        "VERIFYING" -> VoiceAgentWorkPhase.VERIFYING
+                        "AWAITING_CONFIRMATION" -> VoiceAgentWorkPhase.APPROVAL
+                        "PAUSED" -> VoiceAgentWorkPhase.PAUSED
+                        else -> VoiceAgentWorkPhase.LISTENING
+                    })
                 }
             }
         } catch (_: Exception) {
@@ -382,6 +427,7 @@ class DiveVoiceService : Service() {
         }
         val active = enabled && agentTag != null
         agentProcessingMutable.value = active && processing
+        if (!active) agentBargeInMutable.value = false
         if (agentModeMutable.value != active) {
             agentModeMutable.value = active
             NativeRuntimeBus.publish(AGENT_BUS, if (active) "active" else "idle")
