@@ -5,6 +5,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
@@ -14,11 +15,14 @@ import kotlinx.coroutines.launch
 class DiveAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var overlay: DiveOverlay? = null
+    private var observerJob: Job? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        observerJob?.cancel()
+        overlay?.close()
         overlay = DiveOverlay(this)
-        scope.launch {
+        observerJob = scope.launch {
             DiveRuntime.state.collectLatest { snapshot ->
                 if (snapshot.session.phase == DivePhase.OBSERVING) overlay?.show()
                 else overlay?.hide()
@@ -35,20 +39,32 @@ class DiveAccessibilityService : AccessibilityService() {
             event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != activePackage) return
-        DiveRuntime.observe(session.generation, activePackage, compact(root))
+        DiveRuntime.observe(session.generation, activePackage, compact(root).map { it.first })
     }
 
     override fun onInterrupt() { DiveRuntime.stop() }
     override fun onDestroy() {
         DiveRuntime.stop()
+        observerJob?.cancel()
         scope.cancel()
         overlay?.close()
         overlay = null
         super.onDestroy()
     }
 
-    private fun compact(root: AccessibilityNodeInfo): List<DiveElement> {
-        val result = ArrayList<DiveElement>(80)
+    /** Only the overlay's explicit user button calls this, on the service main thread. */
+    internal fun manualTap(tap: DiveManualTap): Boolean {
+        if (!DiveManualTapGate.matches(DiveRuntime.state.value, tap)) return false
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != tap.packageName) return false
+        val target = compact(root).getOrNull(tap.index) ?: return false
+        if (target.first.label != tap.label || target.first.action != "tap") return false
+        if (!DiveManualTapGate.matches(DiveRuntime.state.value, tap)) return false
+        return target.second.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun compact(root: AccessibilityNodeInfo): List<Pair<DiveElement, AccessibilityNodeInfo>> {
+        val result = ArrayList<Pair<DiveElement, AccessibilityNodeInfo>>(80)
         val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
         queue.add(root to 0)
         var visited = 0
@@ -62,7 +78,7 @@ class DiveAccessibilityService : AccessibilityService() {
                     ?.replace(Regex("\\s+"), " ")?.trim()?.take(100).orEmpty()
                 if (label.isNotBlank() && (node.isClickable || node.isScrollable)) {
                     result.add(DiveElement(result.size, label,
-                        if (node.isScrollable) "scroll" else "tap"))
+                        if (node.isScrollable) "scroll" else "tap") to node)
                 }
             }
             if (depth < 12 && !privateField) {

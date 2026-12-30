@@ -101,9 +101,13 @@ and revalidate actual permissions, UI target and cancellation before dispatch.
 - The settings page shows recent controls after returning from another app.
   While observing, a small system-wide glass surface shows status and Stop via
   Android's accessibility overlay window. It is removed on Stop or disconnect.
-  This is a diagnostic prototype, not an agent action or full Dynamic Island.
-- The service has no gesture or screenshot capability. Model text cannot trigger
-  an action. The ILMU voice lifecycle remains untouched.
+  An expanded Controls view offers direct user taps on up to four live controls;
+  each tap rechecks session, revision, package, label and current Android node
+  before dispatch. No model can invoke this method. This is not an autonomous
+  agent action or full Dynamic Island.
+- The service has no gesture or screenshot capability. Direct user clicks use
+  node ACTION_CLICK; model text cannot trigger an action. The ILMU voice
+  lifecycle remains untouched.
 
 The OpenRing compact-tree design informed the bounded traversal, but no upstream
 source file or code was copied into this prototype. Adoption and provenance
