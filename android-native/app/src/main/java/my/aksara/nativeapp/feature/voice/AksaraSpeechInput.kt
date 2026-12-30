@@ -74,21 +74,9 @@ internal class AksaraSpeechInput(private val context:Context){
     var stopping by mutableStateOf(false);private set
     var error by mutableStateOf<String?>(null);private set
 
-    private data class Recovery(val purpose:String,val language:String,val callback:(String)->Unit,val cloud:Boolean=false)
+    private data class Recovery(val purpose:String,val language:String,val callback:(String)->Unit)
     private var recovery by mutableStateOf<Recovery?>(null)
     val recoveryPurpose:String? get()=recovery?.purpose
-    val cloudRecoveryPurpose:String? get()=recovery?.takeIf{it.cloud}?.purpose
-    fun retryWithIlmuRecognition(purpose:String):Boolean{
-        val request=recovery?.takeIf{it.purpose==purpose&&it.cloud}?:return false
-        recovery=null
-        IlmuVoiceConsent.set(context,true)
-        return start(request.purpose,request.language,finishOnUtterance=finishOnUtterance,onResult=request.callback)
-    }
-    fun declineIlmuRecognition(purpose:String){
-        val request=recovery?.takeIf{it.purpose==purpose&&it.cloud}?:return
-        recovery=null
-        startLocal(request.purpose,request.language,request.callback)
-    }
     private fun offerSystemRecovery(purpose:String,language:String,onResult:(String)->Unit,automatic:Boolean=true):Boolean{
         if(purpose=="hold"||!runCatching{SpeechRecognizer.isRecognitionAvailable(context)}.getOrDefault(false))return false
         if(automatic&&SpeechFallbackConsent.allowed(context))return startAndroid(purpose,language,true,onResult)
@@ -216,7 +204,7 @@ internal class AksaraSpeechInput(private val context:Context){
         if(recovery?.purpose==purpose){recovery=null;error="System recognition not selected"}
     }
     fun retryWithSystemRecognition(purpose:String):Boolean{
-        val request=recovery?.takeIf{it.purpose==purpose&&!it.cloud}?:return false
+        val request=recovery?.takeIf{it.purpose==purpose}?:return false
         recovery=null
         SpeechFallbackConsent.set(context,true)
         return start(request.purpose,request.language,allowSystemRecognition=true,finishOnUtterance=finishOnUtterance,onResult=request.callback)
@@ -230,13 +218,8 @@ internal class AksaraSpeechInput(private val context:Context){
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             error="Microphone permission required";return false
         }
-        if(!allowSystemRecognition&&BundledSpeech.engine(context)==SpeechEngine.ILMU){
-            if(IlmuVoiceConsent.allowed(context))return startIlmu(purpose,language,onResult)
-            // Hold-to-send has no consent modal: keep that turn local instead of silently uploading.
-            if(purpose=="hold"||IlmuVoiceConsent.explicitlyDisabled(context))return startLocal(purpose,language,onResult)
-            recovery=Recovery(purpose,language,onResult,cloud=true)
-            return false
-        }
+        if(!allowSystemRecognition&&BundledSpeech.engine(context)==SpeechEngine.ILMU)
+            return startIlmu(purpose,language,onResult)
         // App-owned audio routing for the Android recogniser needs API 33; older devices use the bundled engine.
         val bundled=!allowSystemRecognition&&(BundledSpeech.engine(context)==SpeechEngine.SHERPA||Build.VERSION.SDK_INT<33||
             (!AndroidAudioSource.supported(context)&&BundledSpeech.isAvailable(context)))
