@@ -124,14 +124,14 @@ test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilit
  assert.equal(B.REVISION,37);
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter","ilmu"]);
- for(const fact of ["Gemini Live","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
+ for(const fact of ["ILMU TTS","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
   assert.ok(all.includes(fact),fact);
  assert.match(all,/Kilo digunakan oleh Adaptive dalam Chat, bukan oleh agent Cortex/);
  // The Chat skill registry was retired; the brain must not advertise it.
  for(const gone of ["100 core playbook","Skill (dahulu Skill Plugins)","Connector (Skill dan MCP)"])assert.ok(!all.includes(gone),gone);
 });
 
-test("Gemini Live uses one canonical Android Brain and transport-only voice policy",()=>{
+test("ILMU Voice Chat uses one canonical Brain and transport-only voice policy",()=>{
  const assets=path.join(__dirname,"../android-native/app/src/main/assets");
  const script=fs.readFileSync(path.join(__dirname,"../scripts/sync-android-voice-brain.cjs"),"utf8");
  const brain=fs.readFileSync(path.join(assets,"aksara-brain.json"),"utf8");
@@ -140,11 +140,12 @@ test("Gemini Live uses one canonical Android Brain and transport-only voice poli
  assert.match(script,/voice-adaptive-policy/);
  assert.match(brain,/AKSARA SHARED BRAIN V37/);
  assert.match(brain,/Identiti tunggal aplikasi/);
- assert.match(voice,/BATAS VOICE GEMINI LIVE/);
- assert.match(voice,/Jangan dakwa boleh membuka Documents attachment/);
+ assert.match(voice,/VOICE CAPABILITIES/);
+ assert.match(voice,/Jangan mendakwa membuka lampiran/);
  assert.doesNotMatch(voice,/MOD CAHAYA|MOD GELAP|AKSARA SHARED BRAIN/);
- assert.match(content,/AksaraBrain.load\(context\).core/);
- assert.match(content,/assets.open\("voice-adaptive-policy.txt"\)/);
+ const gatewayVoice=require("../gateway/netlify/functions/lib/voice-adaptive-policy.generated.json");
+ assert.equal(gatewayVoice,voice);
+ assert.match(voice,/Shared Brain/);
  assert.doesNotMatch(content,/voice-native-brain-|voice-web-brain-|Mod aktif:/);
  for(const prefix of ["voice-native-brain-","voice-web-brain-"])
   for(const mode of ["cahaya","gelap"])assert.equal(fs.existsSync(path.join(assets,prefix+mode+".txt")),false);

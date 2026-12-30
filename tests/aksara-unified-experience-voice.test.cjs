@@ -2,10 +2,11 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-test("recording completion transcribes locally; send preserves audio",()=>{
+test("recording completion uses selected ILMU or local engine; send preserves audio",()=>{
  const notes=read("feature/chat/VoiceNotesContent.kt"),local=read("feature/voice/BundledSpeech.kt");
  assert.match(notes,/autoTranscribedPath!=file.absolutePath/);
- assert.match(notes,/transcript\.isBlank\(\)&&transcriptionJob==null\)transcribeFile\(file\)/);
+ assert.match(notes,/transcript\.isBlank\(\)&&transcriptionJob==null\)transcribeFile\(file,cloud=IlmuVoiceConsent\.selected\(context\)\)/);
+ assert.match(notes,/if\(e\.audioSent\)throw e/);
  assert.match(notes,/BundledSpeech\.transcribe\(app,file,/);
  assert.doesNotMatch(notes,/VoiceFileTranscription/);
  assert.match(local,/SherpaOnnxNative\.open\(/);
@@ -33,14 +34,18 @@ test("system speech fallback is on by default, disclosed, revocable and permissi
  assert.match(v,/speech.declineSystemRecognition\(purpose\)/);
  assert.match(v,/speech.retryWithSystemRecognition\(purpose\)/);
 });
-test("Aksara reuses the current Live Voice session with Malay-English code-switching",()=>{
- const voice=read("feature/voice/VoiceContent.kt");
- assert.match(voice,/You are Aksara/);
- assert.match(voice,/Sokong Bahasa Melayu Malaysia dan English/);
- assert.match(voice,/pengguna code-switch/);
- assert.match(voice,/val policy=identity\+"\\n"\+voiceStyleInstruction\(\)/);
- assert.match(voice,/val lock="Ikut bahasa pengguna pada setiap giliran/);
- assert.match(voice,/LaunchedEffect\(client,policy\)\{client\.updateIdentity\(policy\)\}/);
+test("Aksara uses ILMU Voice and the shared native conversation policy",()=>{
+ const voice=read("feature/voice/VoiceContent.kt"),adapter=read("feature/voice/VoiceChatTurnAdapter.kt");
+ const prompt=read("core/network/NativePromptAssembler.kt");
+ assert.match(voice,/LiveVoiceClient\(context,BuildConfig.API_ORIGIN/);
+ assert.match(voice,/setTurnHandler/);
+ assert.match(voice,/InstallationToken::current/);
+ assert.match(adapter,/OneQuestion.api\(context\)/);
+ assert.match(adapter,/AdaptiveContextSharing.allowed\(context\)/);
+ assert.match(adapter,/put\("voiceTurn",true\)/);
+ assert.match(adapter,/put\("voiceLanguage"/);
+ assert.match(prompt,/append\(brain.voicePolicy\)/);
+ assert.match(prompt,/natural Malay–English code-switching/);
  assert.match(voice,/context\.checkSelfPermission\(Manifest\.permission\.RECORD_AUDIO\)/);
 });
 

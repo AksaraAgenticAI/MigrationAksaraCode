@@ -83,7 +83,6 @@ class ChatApiTest {
         assertFalse(BackendRoutes.configuredOrigin.contains("workers.dev"))
         assertEquals("/.netlify/functions/aksara-native-chat",BackendRoutes.CHAT)
         assertEquals("/.netlify/functions/aksara-native-stream",BackendRoutes.STREAM)
-        assertEquals("/.netlify/functions/bilik-antara-live-token",BackendRoutes.LIVE_TOKEN)
     }
     @Test fun providerHealthCallsExactEndpointAndOrigin()=runBlocking {
         MockWebServer().use{server->

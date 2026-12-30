@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.ConnectorSharingPolicy
 import my.aksara.nativeapp.feature.voice.SpeechFallbackConsent
+import my.aksara.nativeapp.feature.voice.IlmuVoiceConsent
 
 /** Local controls only. Never imply control over remote provider retention or training. */
 @Composable
@@ -17,6 +18,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     val scope=rememberCoroutineScope()
     var policy by remember{mutableStateOf(ConnectorSharingPolicy.read(context))}
     var fallback by remember{mutableStateOf(SpeechFallbackConsent.allowed(context))}
+    var cloudVoice by remember{mutableStateOf(IlmuVoiceConsent.allowed(context))}
     var contextShared by remember{mutableStateOf(AdaptiveContextSharing.allowed(context))}
     var confirmErase by remember{mutableStateOf(false)}
     var erasing by remember{mutableStateOf(false)}
@@ -57,6 +59,10 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
                 note=uiLabel("System speech recognition may use its own network.","Pengecaman pertuturan sistem mungkin menggunakan rangkaian sendiri.")){choice->
                 SpeechFallbackConsent.set(context,choice==on);fallback=SpeechFallbackConsent.allowed(context)
             }
+            AksaraCompactSelector(uiLabel("ILMU Voice Data","Data Suara ILMU"),listOf(on,off),if(cloudVoice)on else off,enabled=enabled,icon="microphone",
+                note=uiLabel("Allow active microphone and selected reading text to reach ILMU.", "Benarkan audio mikrofon aktif dan teks bacaan terpilih dihantar ke ILMU.")){choice->
+                IlmuVoiceConsent.set(context,choice==on);cloudVoice=IlmuVoiceConsent.allowed(context)
+            }
             AksaraCompactSelector(uiLabel("Data Sharing","Perkongsian Data"),labels,labels[modes.indexOf(policy.mode)],enabled=enabled,icon="connectors",note=when(policy.mode){
                 ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("Approve a named provider once per connector request.","Luluskan penyedia tertentu sekali bagi setiap permintaan Connector.")
                 ConnectorSharingPolicy.Mode.ASK->uiLabel("Review private connector data before every provider exchange.","Semak data Connector peribadi sebelum setiap pertukaran dengan penyedia.")
@@ -76,7 +82,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
                 PrivacyNote(uiLabel("When the app is open and quiet, Dreaming Memory reads finished chats and keeps what is useful. The memory is stored on this phone; relevant parts go to the AI provider you use.","Apabila aplikasi dibuka dan senyap, Dreaming Memory membaca chat yang sudah siap dan menyimpan yang berguna. Memori disimpan dalam telefon ini; bahagian berkaitan dihantar kepada penyedia AI yang anda gunakan."))
                 PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
                 PrivacyNote(uiLabel("When Data Sharing is on, subsequent exchanges and eligible read-only actions within one named GitHub repository reuse the approval. When it is off, local-only inference is not yet available for these requests.","Apabila Perkongsian Data hidup, pertukaran berikutnya dan tindakan baca sahaja yang layak dalam satu repositori GitHub dinamakan menggunakan kelulusan sama. Apabila ia mati, inferens setempat belum tersedia untuk permintaan ini."))
-                PrivacyNote(uiLabel("Speech is recognised on this phone first. When that fails, Android's speech service takes over; this is on by default and the service may send audio online. Choose Ask under Voice Data to be asked first. Cloud voice processing follows the selected provider.","Pertuturan dikenal pasti pada telefon ini dahulu. Jika gagal, perkhidmatan pertuturan Android mengambil alih; ini hidup secara lalai dan perkhidmatan itu mungkin menghantar audio dalam talian. Pilih Tanya di Data Suara untuk ditanya dahulu. Pemprosesan suara awan mengikut penyedia."))
+                PrivacyNote(uiLabel("Speech is recognised on this phone first. When that fails, Android's speech service takes over; this is on by default and the service may send audio online. Choose Ask under Voice Data to be asked first. ILMU cloud voice is separate: it sends active microphone audio or selected reading text only when enabled; saved recordings stay local unless you request ILMU transcription.","Pertuturan dikenal pasti pada telefon ini dahulu. Jika gagal, perkhidmatan pertuturan Android mengambil alih; ini hidup secara lalai dan perkhidmatan itu mungkin menghantar audio dalam talian. Pilih Tanya di Data Suara untuk ditanya dahulu. Suara awan ILMU berasingan: audio mikrofon aktif atau teks bacaan terpilih dihantar hanya apabila dibenarkan; rakaman tersimpan kekal setempat melainkan transkripsi ILMU diminta."))
                 PrivacyNote(uiLabel("Local account and session storage. JSON export contains plain-text session archives, not original attachments or memory. Remote retention and training are controlled by each provider.","Akaun dan sesi disimpan setempat. Eksport JSON mengandungi arkib sesi teks biasa, bukan lampiran asal atau memori. Retensi dan latihan awan dikawal penyedia masing-masing."))
                 AksaraText("OCR (Tesseract)",size=14f,weight=650)
                 PrivacyNote(uiLabel("Image OCR runs entirely on-device with a packaged open-source engine. It makes no network requests and sends no usage metrics.","OCR imej diproses sepenuhnya pada peranti dengan enjin sumber terbuka yang dibungkus. Tiada permintaan rangkaian dan tiada metrik penggunaan dihantar."))

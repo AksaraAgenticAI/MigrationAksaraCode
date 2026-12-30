@@ -20,6 +20,8 @@
   {"name":"E5-Small","section":"askesis-memory","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/embedding/E5SmallEmbeddingRuntimeFactory.kt"],"core":true},
   {"name":"About Me","section":"memory-control","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMemoryContent.kt"],"core":true},
   {"name":"Voice Chat","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceContent.kt"],"core":true},
+  {"name":"ILMU ASR","section":"voice-audio","source":["gateway/netlify/server/voice.mjs","android-native/engine/voice/src/main/java/my/aksara/engine/voice/IlmuVoiceTransport.kt"]},
+  {"name":"ILMU TTS","section":"voice-audio","source":["gateway/netlify/server/voice.mjs","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt"]},
   {"name":"Voice Notes","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/VoiceNotesContent.kt"],"core":true},
   {"name":"Sherpa ONNX","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"]},
   {"name":"Listening Mode","section":"listening","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt"],"core":true},

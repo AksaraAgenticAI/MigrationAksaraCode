@@ -105,6 +105,14 @@ internal object TranscriptFollow{
 @Composable internal fun SpeechRecoveryControl(speech:AksaraSpeechInput,purpose:String){
     if(speech.recoveryPurpose!=purpose)return
     val context=LocalContext.current
+    if(speech.cloudRecoveryPurpose==purpose){
+        AksaraText(uiLabel("ILMU AI sends microphone audio to the cloud while listening. Allow it for future voice requests?", "ILMU AI menghantar audio mikrofon ke awan semasa mendengar. Benarkan untuk permintaan suara seterusnya?"),size=11f)
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            AksaraButton(uiLabel("Use Offline","Guna Luar Talian"),{speech.declineIlmuRecognition(purpose)},Modifier.weight(1f),height=36.dp)
+            AksaraButton(uiLabel("Allow ILMU","Benarkan ILMU"),{speech.retryWithIlmuRecognition(purpose)},Modifier.weight(1f),height=36.dp)
+        }
+        return
+    }
     val allowed=my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(context)
     if(!allowed)AksaraText(uiLabel("Your Android speech service may send audio online. Allow automatic system fallback for future microphone, notes and translation requests? You can revoke this in Settings, Audio.",
         "Perkhidmatan pengecaman Android mungkin menghantar audio dalam talian. Benarkan sandaran automatik untuk mikrofon, nota dan terjemahan? Kebenaran boleh ditarik balik dalam Tetapan, Audio."),size=11f)

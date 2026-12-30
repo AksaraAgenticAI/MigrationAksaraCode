@@ -4,12 +4,18 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import my.aksara.engine.voice.IlmuVoiceTransport
+import my.aksara.nativeapp.feature.voice.IlmuVoiceConsent
+import my.aksara.nativeapp.feature.voice.IlmuSecondaryVoice
 import my.aksara.nativeapp.core.design.plainMessagePreview
 import java.io.File
 import java.util.Locale
@@ -40,7 +46,7 @@ internal fun bestListenVoice(voices:List<ListenVoice>,wanted:Locale,usual:String
  */
 internal class MessageListenEngine(context:Context,private val scope:CoroutineScope,private val lasting:Boolean=false) {
     /** Not [complete]: more pieces come, and the voice waits for them at the end. */
-    private class Reading(val id:String,@Volatile var pieces:List<SpokenPiece>,val locale:Locale?,val sample:String,val localOnly:Boolean,@Volatile var complete:Boolean=true)
+    private class Reading(val id:String,@Volatile var pieces:List<SpokenPiece>,val locale:Locale?,val sample:String,val localOnly:Boolean,@Volatile var complete:Boolean=true,val cloud:Boolean=false)
     private var reading:Reading?=null
     /** Set by a call or a direction: the reading goes on by itself afterwards. */
     private var interrupted=false
@@ -61,6 +67,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     @Volatile var saying:my.aksara.nativeapp.feature.sara.SaraReading?=null;private set
     private var job:Job?=null
     private var player:MediaPlayer?=null
+    private var cloudTrack:AudioTrack?=null
     private var tts:TextToSpeech?=null
     private var ttsReady:CompletableDeferred<Int>?=null
     private var keepTtsWarm=false
@@ -109,9 +116,11 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         reading=null;grown=null;saying=null;paused=false;interrupted=false
         filePlaybackReady=false;filePlaybackPaused=false
         player?.let{runCatching{it.release()}};player=null
+        stopCloudTrack()
         if(keepTtsWarm)tts?.let{runCatching{it.stop()}} else releaseTts()
         abandonFocus()
     }
+    private fun stopCloudTrack(){cloudTrack?.let{track->runCatching{track.pause();track.flush();track.release()}};cloudTrack=null}
     private fun abandonFocus(){focus?.let{runCatching{manager?.abandonAudioFocusRequest(it)}};focus=null}
     /** False when something else holds the sound, such as a call. */
     private fun takeFocus():Boolean {
@@ -133,7 +142,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     }
     private fun hold(){
         paused=true;saying=null
-        generation++;job?.cancel();job=null;tts?.let{runCatching{it.stop()}}
+        generation++;job?.cancel();job=null;stopCloudTrack();tts?.let{runCatching{it.stop()}}
         publish("paused")
     }
     fun pause(){
@@ -151,18 +160,28 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         if(!paused)speak()
     }
     /** The new speed is heard at once, from the start of this sentence. */
-    fun speedChanged(){if(canPause&&!paused)speak()}
+    fun speedChanged(){
+        if(!canPause||paused)return
+        val track=cloudTrack
+        if(track!=null){
+            // TTS PCM is independent of speed. Do not incur another provider call for this sentence.
+            if(track.playState==AudioTrack.PLAYSTATE_PLAYING)
+                runCatching{track.playbackParams=PlaybackParams().setSpeed(ListenSpeed.of(app)).setPitch(1f)}
+            return
+        }
+        speak()
+    }
     /** Says one text with a voice installed on this phone, or stops saying it. */
-    fun toggle(id:String,source:String,locale:Locale?=null) {
+    fun toggle(id:String,source:String,locale:Locale?=null,allowCloud:Boolean=false) {
         if(activeId==id){stop();return}
         val text=listenText(source)
         val pieces=SpokenText.reply(source,locale?:MALAY)
         if(text.isBlank()||pieces.isEmpty()){stop();error="No readable text";return}
-        start(Reading(id,pieces,locale,text,localOnly=true),0)
+        start(Reading(id,pieces,locale,text,localOnly=true,cloud=allowCloud&&IlmuVoiceConsent.selected(app)),0)
     }
-    /** A book or a reply: sentences already found, from the one where the reader is. Always the phone's own voice. */
+    /** A book or reply: sentences already found. Explicit cloud voice selection enables ILMU; otherwise local. */
     fun read(id:String,pieces:List<SpokenPiece>,from:Int,locale:Locale?,complete:Boolean=true){
-        if(pieces.isNotEmpty())start(Reading(id,pieces,locale,"",localOnly=false,complete=complete),from.coerceIn(pieces.indices))
+        if(pieces.isNotEmpty())start(Reading(id,pieces,locale,"",localOnly=false,complete=complete,cloud=IlmuVoiceConsent.selected(app)),from.coerceIn(pieces.indices))
     }
     /** More of a reply that is still being written. When its beginning became another text, the voice starts there again. */
     fun extend(id:String,pieces:List<SpokenPiece>,complete:Boolean){
@@ -180,15 +199,15 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     private fun speak(){
         val now=reading?:return
         paused=false;interrupted=false;error=null
-        job?.cancel()
+        job?.cancel();stopCloudTrack()
         val token=++generation
         publish("running")
-        prepareTts()
+        if(!now.cloud||!IlmuVoiceConsent.selected(app))prepareTts()
         job=scope.launch {
             var waits=false
             try {
                 val locale=now.locale?:withContext(Dispatchers.Default){SpokenLanguage.detect(app,now.sample)}?:MALAY
-                waits=speakLocal(now,locale,token)
+                waits=if(now.cloud&&IlmuVoiceConsent.selected(app))speakCloud(now,locale,token) else speakLocal(now,locale,token)
             }catch(e:TimeoutCancellationException){if(generation==token){error="Speech engine initialization timed out";waits=lasting}}
             catch(e:CancellationException){throw e}
             catch(e:Exception){if(generation==token){error=e.message?:"Listen unavailable";waits=lasting}}
@@ -220,6 +239,74 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
             p.setOnErrorListener{_,_,_->if(continuation.isActive)continuation.resumeWith(Result.failure(IllegalStateException("Audio playback failed")));true}
             p.prepareAsync()
         }
+    }
+    /** Same sentence cursor and focus owner as offline reading; no replay after partial PCM. */
+    private suspend fun speakCloud(now:Reading,locale:Locale,token:Long):Boolean{
+        val changes=Channel<Unit>(Channel.CONFLATED)
+        grown={changes.trySend(Unit)}
+        val voice=app.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).getString("ilmu_voice","voice_1")
+            ?.takeIf{it in IlmuVoiceTransport.VOICES}?:"voice_1"
+        val language=locale.language.takeIf{it in setOf("ms","en","id","zh","yue")}
+            ?:return speakLocal(now,locale,token)
+        var index=piece
+        try{
+            while(generation==token){
+                currentCoroutineContext().ensureActive()
+                val sentence=now.pieces.getOrNull(index)
+                if(sentence==null){if(now.complete)return false;changes.receive();continue}
+                piece=index
+                if(!IlmuVoiceConsent.selected(app))return speakLocal(now,locale,token)
+                val speed=if(now.localOnly)1f else ListenSpeed.of(app)
+                var received=false
+                try{
+                    val minimum=AudioTrack.getMinBufferSize(IlmuVoiceTransport.OUTPUT_HZ,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)
+                    check(minimum>0){"Audio playback unavailable"}
+                    val track=AudioTrack.Builder().setAudioAttributes(attrs)
+                        .setAudioFormat(AudioFormat.Builder().setSampleRate(IlmuVoiceTransport.OUTPUT_HZ).setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                        .setBufferSizeInBytes(maxOf(minimum,IlmuVoiceTransport.OUTPUT_HZ/5*2)).setTransferMode(AudioTrack.MODE_STREAM).build()
+                    cloudTrack=track
+                    check(track.state==AudioTrack.STATE_INITIALIZED){"Audio playback unavailable"}
+                    var frames=0L
+                    // Native playback owns the full 0.75x–2x range; ILMU accepts a narrower speed range.
+                    IlmuSecondaryVoice.transport.speak(sentence.text,voice,language,1.0){bytes->
+                        currentCoroutineContext().ensureActive()
+                        check(IlmuVoiceConsent.selected(app)){"ILMU Voice Data disabled"}
+                        if(!received){
+                            received=true;track.play()
+                            track.playbackParams=PlaybackParams().setSpeed(if(now.localOnly)1f else ListenSpeed.of(app)).setPitch(1f)
+                            publish("playing")
+                            saying=my.aksara.nativeapp.feature.sara.SaraReading(sentence.text,speed).also{it.start()}
+                        }
+                        withContext(Dispatchers.IO){
+                            var offset=0
+                            while(offset<bytes.size){
+                                ensureActive()
+                                val written=track.write(bytes,offset,minOf(bytes.size-offset,3840),AudioTrack.WRITE_BLOCKING)
+                                check(written>0){"Audio playback interrupted"}
+                                offset+=written;frames+=written/2
+                            }
+                        }
+                    }
+                    // Do not advance the sentence before buffered audio really played.
+                    withTimeout((frames*1000/IlmuVoiceTransport.OUTPUT_HZ/ListenSpeed.steps.min()).toLong()+5_000L){
+                        while((track.playbackHeadPosition.toLong() and 0xFFFFFFFFL)<frames)delay(20)
+                    }
+                }catch(e:TimeoutCancellationException){
+                    if(!received){stopCloudTrack();my.aksara.nativeapp.core.network.RuntimeTelemetry.speechNote("ILMU TTS unavailable before playback; local voice");return speakLocal(now,locale,token)}
+                    error("ILMU audio playback interrupted")
+                }catch(e:CancellationException){throw e}
+                catch(e:Exception){
+                    if(!received){stopCloudTrack();my.aksara.nativeapp.core.network.RuntimeTelemetry.speechNote("ILMU TTS unavailable before playback; local voice");return speakLocal(now,locale,token)}
+                    error("ILMU audio playback interrupted")
+                }finally{if(generation==token){stopCloudTrack();saying=null}}
+                if(stopAfterSentence()&&piece<now.pieces.lastIndex){piece++;return true}
+                if(now.complete&&piece>=now.pieces.lastIndex)return false
+                delay(sentence.pauseMs)
+                index++
+            }
+            return false
+        }finally{changes.cancel()}
     }
     /** Says the pieces from [piece] on. True when it was asked to end after a sentence and waits at the next one. */
     private suspend fun speakLocal(now:Reading,locale:Locale,token:Long):Boolean {

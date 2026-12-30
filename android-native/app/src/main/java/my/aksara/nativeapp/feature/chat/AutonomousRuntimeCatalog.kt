@@ -13,6 +13,13 @@ internal object AutonomousRuntimeCatalog {
     internal class Steps: kotlin.coroutines.AbstractCoroutineContextElement(Key) {
         companion object Key:kotlin.coroutines.CoroutineContext.Key<Steps>
         private val rows=linkedMapOf<String,String>()
+        private val document=linkedMapOf<String,String>()
+        @Synchronized fun documentPlan(draft:DocumentSections.Draft){
+            document["Document sections planned"]=draft.outline.size.toString()
+            if(draft.targetWords>0)document["Provider planned words"]=draft.targetWords.toString()
+            if(draft.chapters>0)document["Document chapters planned"]=draft.chapters.toString()
+            document["Document sections completed"]=draft.parts.size.toString()
+        }
         @Synchronized fun record(phase:String,answer:my.aksara.nativeapp.core.network.ChatEvent.Done?,status:String,elapsed:Long){
             if(rows.size>=48)return
             val route=if(answer!=null&&answer.adaptiveTaskRouteVerified&&
@@ -20,7 +27,7 @@ internal object AutonomousRuntimeCatalog {
                 !my.aksara.nativeapp.core.network.NativeSensitiveInput.detected(answer.model))answer.provider+" / "+answer.model else "unverified"
             rows["Task "+(rows.size+1)+" "+phase]="$route · $status · $elapsed ms"
         }
-        @Synchronized fun snapshot()=rows.toMap()
+        @Synchronized fun snapshot()=rows.toMap()+document.toMap()
     }
     data class Skill(val id:String,val label:String,val paths:List<String>)
     val skills=listOf(

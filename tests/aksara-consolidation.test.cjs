@@ -34,9 +34,9 @@ test('Voice Chat: no local regex/keyword language classifier or drift-triggered 
     assert.ok(!policy.includes(symbol), `VoiceRecoveryPolicy still defines ${symbol}`);
   }
   assert.ok(!/Regex\(/.test(policy), 'recovery policy must not classify language');
-  const content = read(app + 'feature/voice/VoiceContent.kt');
-  assert.match(content, /tekaan ASR/, 'provider instruction must treat transcription as a hypothesis');
-  assert.match(content, /anggap ia salah dengar/, 'provider decides mis-hearing recovery in Malay');
+  const voicePolicy=read("android-native/app/src/main/assets/voice-adaptive-policy.txt");
+  assert.match(voicePolicy,/(?:tekaan|hipotesis) ASR/, 'provider instruction treats ASR as a hypothesis');
+  assert.match(voicePolicy,/jika tidak jelas/, 'provider decides mis-hearing recovery');
 });
 
 test('Chat: Skill Plugins and generic MCP are retired; official connectors and Cortex Skills/MCP remain', () => {
@@ -143,14 +143,18 @@ test('Mic transcript: complete text scrolls in a four-line viewport and drafts a
   assert.throws(() => validate(request('a'.repeat(limit + 1))), {status: 400});
 });
 
-test('Voice Chat: transcription language hint follows the explicit preference with a one-shot fallback', () => {
+test('Voice Chat: typed language selector, binary PCM and final transcript pipeline', () => {
   const live = read(voice + 'LiveVoiceClient.kt');
-  assert.match(live, /VoiceTranscriptionHint\.config\(transcriptionLanguages, transcriptionHintRejected\)/);
-  assert.equal((live.match(/dropRejectedHint\(id, code\)/g) || []).length, 2, 'setup error and pre-setup close both drop the hint once');
+  const transport = read(voice + 'IlmuVoiceTransport.kt');
   const content = read(app + 'feature/voice/VoiceContent.kt');
-  assert.match(content, /VoiceTranscriptionHint\.languageCodes\(spokenLanguage\)/);
-  const hint = read(voice + 'VoiceTranscriptionHint.kt');
-  assert.ok(!/Regex\(|transcript/.test(hint.slice(hint.indexOf('object VoiceTranscriptionHint'))), 'hint must never read transcript content');
+  assert.match(content, /live.setSpokenLanguage\(ilmuVoiceLanguage\(spokenLanguage\)\)/);
+  assert.match(transport, /addQueryParameter\("language",language/);
+  assert.match(transport, /input_audio_transcription.completed/);
+  assert.match(transport, /ws.send\(bytes.toByteString\(offset,count\)\)/);
+  assert.match(live, /asrTurns.complete\(event.itemId,event.text\)/);
+  assert.match(live, /submitTurn\(id,transcript\)/);
+  assert.doesNotMatch(live, /Gemini|BidiGenerateContent|generativelanguage.googleapis.com|live-token/);
+  assert.doesNotMatch(transport, /generativelanguage.googleapis.com|live-token/);
 });
 
 test('Provider continuation: a mid-answer cut keeps executed results; repeated calls end the loop', () => {

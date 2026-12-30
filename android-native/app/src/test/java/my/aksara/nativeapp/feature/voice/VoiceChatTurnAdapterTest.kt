@@ -1,0 +1,40 @@
+package my.aksara.nativeapp.feature.voice
+
+import my.aksara.engine.voice.VoiceContextTurn
+import my.aksara.nativeapp.core.network.NativeRequestPolicy
+import my.aksara.nativeapp.core.storage.Message
+import org.junit.Assert.*
+import org.junit.Test
+
+class VoiceChatTurnAdapterTest {
+    @Test fun spokenInputUsesSameNativeModeAndExplicitConsent(){
+        val history=listOf(Message("1","user","My cat is Nomi"),Message("2","assistant","Noted"))
+        val recent=listOf(VoiceContextTurn("user","My cat is Nomi"),VoiceContextTurn("assistant","Noted"))
+        val payload=VoiceChatTurnAdapter.payload("What is my cat's name?",history,recent,"gelap","ms",true,true,"",emptyList())
+        assertEquals("What is my cat's name?",payload.getString("question"))
+        assertTrue(payload.getBoolean("voiceTurn"))
+        assertEquals("ms",payload.getString("voiceLanguage"))
+        assertEquals(2,payload.getJSONArray("history").length())
+        val plan=NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan")
+        assertEquals("high",plan.getString("effort"))
+        assertTrue(plan.getBoolean("equalProviderPool"))
+        assertTrue(plan.getBoolean("contextFallback"))
+    }
+    @Test fun unsavedLocalToolReceiptAndItsQuestionCannotLeakThroughRecentVoiceContext(){
+        val recent=listOf(VoiceContextTurn("user","check local device status"),
+            VoiceContextTurn("assistant","private local receipt","aksara_local","native-action-v1"))
+        val payload=VoiceChatTurnAdapter.payload("what else?",emptyList(),recent,"cahaya","ms",true,false,"",emptyList())
+        assertEquals(0,payload.getJSONArray("history").length())
+        assertFalse(payload.toString().contains("private local receipt"))
+    }
+    @Test fun contextOptOutOmitsSavedAndRecentVoiceHistoryAndMemory(){
+        val payload=VoiceChatTurnAdapter.payload("hello",listOf(Message("1","user","do not share")),
+            listOf(VoiceContextTurn("user","private"),VoiceContextTurn("assistant","private reply")),
+            "cahaya","yue",false,true,"private notes",emptyList())
+        assertEquals("yue",payload.getString("voiceLanguage"))
+        assertEquals(0,payload.getJSONArray("history").length())
+        assertEquals("",payload.getString("memoryNotes"))
+        assertFalse(payload.getBoolean("contextFallback"))
+        assertEquals("hello",payload.getString("question"))
+    }
+}

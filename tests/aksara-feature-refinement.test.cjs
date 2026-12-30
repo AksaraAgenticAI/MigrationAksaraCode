@@ -38,10 +38,13 @@ test("Remove duplicate local admission ceilings without weakening actual transpo
  assert.match(readAt(studio,"StudioContracts.kt"),/MAX_PROMPT = 1200/);
 });
 
-test("Android Speech is the default, Sherpa stays built-in, and system recovery still requires consent",()=>{
+test("ILMU is the default, offline engines stay built-in, and system recovery still requires consent",()=>{
  const input=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/AksaraSpeechInput.kt"),"utf8");
  const model=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"),"utf8");
- assert.ok(model.includes('getString("asr_engine_v2", null) != "sherpa"'));
+ assert.match(model,/SpeechEngineSelection\.fromStored\(context\.getSharedPreferences/);
+ assert.match(model,/"sherpa"->SpeechEngine\.SHERPA[\s\S]*"android"->SpeechEngine\.ANDROID[\s\S]*else->SpeechEngine\.ILMU/);
+ assert.match(input,/IlmuVoiceConsent\.allowed\(context\)\)return startIlmu/);
+ assert.match(input,/!capture\.audioSent&&!stopping/);
  assert.ok(!/whisper/i.test(model));
  assert.ok(input.includes("return startSherpa(purpose,onResult)"));
  assert.ok(input.includes("automatic&&SpeechFallbackConsent.allowed(context)"));
@@ -84,8 +87,9 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
 });
 
-test("Speech shows two actual engine selectors and has no model download action",()=>{
+test("Speech shows ILMU first with two offline engine choices and no model download action",()=>{
  const ui=read("VoiceModelsContent.kt").split('    }else AksaraSettingsCluster(readable=true){\n        LocalVoiceTranslation.languages.forEach')[0];
+ assert.ok(ui.indexOf('SpeechEngineSelector("ILMU AI (Cloud)"') < ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"'));
  assert.ok(ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"') < ui.indexOf('SpeechEngineSelector("Android Speech Engine"'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.SHERPA)'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.ANDROID)'));

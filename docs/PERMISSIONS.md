@@ -15,6 +15,8 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 | `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |
 | `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model and update downloads, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
 
+ILMU is the primary/default speech engine. Microphone permission is not an API key: active cloud voice sessions transmit PCM and selected reading text via the authenticated Aksara Netlify gateway, whose ILMU credential remains server-side. The Voice Data controls and explicit local-only engine choice are respected. Older saved recordings are not uploaded in the background; transcription of an existing recording is user-triggered. Stop, permission withdrawal and leaving a microphone session close its capture. Offline speech and local recording are still available.
+
 Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media and accessibility permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
 
 ## Special access

@@ -27,7 +27,7 @@ test("Shared Brain keeps current product architecture without overstating provid
  assert.equal(B.REVISION,37);
  const Mesh=require("../netlify/functions/aksara-adaptive-mesh");
  assert.deepEqual(Mesh.CHAT_PROVIDERS,["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter","ilmu"]);
- for(const value of ["BYOK","Hybrid","Camera","Lightning Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation","Benchmark","Gemini Live","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
+ for(const value of ["BYOK","Hybrid","Camera","Lightning Browser","E5-Small","Knowledge Graph","Documents","MCP","Evaluation","Benchmark","ILMU TTS","AI Horde","ApisFree LLM","Kilo","SEA Lion","Crow LLM"])assert.ok(ALL.includes(value),value);
  // Kilo serves Adaptive Chat from the device and no provider is promised to be online.
  assert.match(ALL,/Kilo digunakan oleh Adaptive dalam Chat, bukan oleh agent Cortex/);
  assert.match(ALL,/Configured atau Ready bukan bukti Online/);

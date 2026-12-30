@@ -23,9 +23,9 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Voice
 
-- **Microphone** for dictation, **Voice Chat** for a live two-way conversation, **Voice Notes** with transcripts, and **Listening Mode** to hear replies.
-- Two speech engines: the Android Speech Engine and the offline Sherpa ONNX Engine.
-- **Live Translation** on the device between ten languages. Languages other than Malay and English need a downloaded pack.
+- **Voice Chat** uses real-time PCM16 over the Aksara Netlify Server WebSocket to ILMU ASR; the Adaptive inference route (ILMU GLM by default) produces each turn, and ILMU TTS streams spoken output. It is turn-based, not a direct speech-to-speech model. Five official catalogue voices are available.
+- **Microphone** (dictation), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit privacy choices remain respected. Saved recordings stay local unless transcription to the cloud is explicitly requested.
+- **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 
 ### Explore Aksara
 
@@ -92,7 +92,7 @@ A provider or model appearing in a list does not mean it is online.
 
 ## How Aksara handles a request
 
-With Context Sharing enabled and no personal or custom key, a plain Adaptive gateway answer cut by the output or time budget can ask for up to two new text segments on the same model. A mismatched join, session ceiling or uncertain disconnect leaves the answer incomplete. Eligible PDF, DOCX, report and text tasks can plan up to 40 sections within 100,000 characters. Continue can start the next section from a saved boundary. A pending call is never replayed by that checkpoint. A file receipt verifies bytes, not literary quality.
+With Context Sharing enabled and no personal or custom key, a plain Adaptive gateway answer cut by the output or time budget can ask for up to two new text segments on the same model. A mismatched join, session ceiling or uncertain disconnect leaves the answer incomplete. For eligible PDF, DOCX, report and text tasks, the selected provider chooses a plan and a total word target within the existing 40-section and 100,000-character bounds. A short draft can request additional sections on the same recorded route; explicit chapter counts and the provider's own planned length must be reached before export. Continue can start the next section from a saved boundary. A pending call is never replayed by that checkpoint. A file receipt verifies bytes, not literary quality or every aspect of the requested result.
 
 **Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from AI Models, Aksara Free Fallback, BYOK. Available tools depend on the selected model and account.
 

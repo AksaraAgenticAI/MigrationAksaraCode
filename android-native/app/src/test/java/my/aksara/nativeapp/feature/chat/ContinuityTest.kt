@@ -74,11 +74,12 @@ class ContinuityTest {
     }
     @Test fun shortContentAndCompleteCheckpointNeedNoFurtherRequests()=runBlocking {
         var calls=0
-        val short=DocumentSections.write("brief",null,{}){calls++;answer("CONTENT\nHello")}
+        val short=DocumentSections.write("brief",null,{}){calls++;answer(if(calls==1)
+            """{"sections":["Greeting"],"targetWords":1,"chapters":0}""" else "Hello\n[[STATE]] Done")}
         assertEquals("Hello",short)
         val complete=DocumentSections.Draft(listOf("first"),listOf("ready"),listOf("end"))
         assertEquals("ready",DocumentSections.write("brief",complete,{}){calls++;error("replayed")})
-        assertEquals(1,calls)
+        assertEquals(2,calls)
     }
     @Test fun checkpointSurvivesRestartWithoutRegeneratingSections()=runBlocking {
         var persisted=""
@@ -87,7 +88,7 @@ class ContinuityTest {
             DocumentSections.write("story",null,{d->
                 persisted=d.encode().toString()
                 if(d.parts.size==1)throw CancellationException("Stop")
-            }){calls++;answer(if(calls==1)"[\"Arrival\",\"Return\"]" else "Mira arrived.\n[[STATE]] Mira has the key")}
+            }){calls++;answer(if(calls==1)"""{"sections":["Arrival","Return"],"targetWords":4,"chapters":0}""" else "Mira arrived.\n[[STATE]] Mira has the key")}
         }
         assertTrue(attempt.exceptionOrNull() is CancellationException)
         val draft=DocumentSections.decode(JSONObject(persisted))
@@ -112,5 +113,34 @@ class ContinuityTest {
             assertEquals(1,calls)
             if(reply!=null)assertEquals(reply.reply,draft.fragment)
         }
+    }
+    @Test fun providerPlanMustHonorExplicitChapterCount()=runBlocking {
+        val attempted=runCatching{DocumentSections.write("minimum 10 bab",null,{}){
+            answer("""{"sections":["chapter 1"],"targetWords":10,"chapters":1}""")
+        }}
+        assertTrue(attempted.isFailure)
+    }
+    @Test fun shortDraftExpandsOnPinnedProviderPlanBeforeExport()=runBlocking {
+        var saved:DocumentSections.Draft?=null
+        var calls=0
+        val result=DocumentSections.write("a full story",null,{saved=it}){prompt->
+            calls++
+            when(calls){
+                1->answer("""{"sections":["Opening"],"targetWords":8,"chapters":0}""")
+                2->answer("One short opening.\n[[STATE]] Opening complete")
+                3->{assertTrue(prompt.contains("3 of 8"));answer("[\"Middle and ending\"]")}
+                else->answer("A longer middle and a decisive ending arrive here.\n[[STATE]] End")
+            }
+        }
+        assertEquals(4,calls)
+        assertTrue(result.contains("decisive ending"))
+        assertEquals(8,saved?.targetWords)
+        assertTrue(saved?.complete==true)
+    }
+    @Test fun chapterHeadingsMustBeDistinctBeforeExport()=runBlocking {
+        val draft=DocumentSections.Draft(listOf("One","Two"),listOf("Bab 1: Begin","Bab 1: End"),listOf("a","b"),
+            targetWords=6,chapters=2)
+        val failure=runCatching{DocumentSections.write("at least 2 bab",draft,{}){error("No request expected")}}
+        assertTrue(failure.isFailure)
     }
 }

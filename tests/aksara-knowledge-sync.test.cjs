@@ -10,6 +10,10 @@ const inventory=JSON.parse(read("contracts/aksara-brain-features.json"));
 const section=id=>B.SECTIONS.find(s=>s.id===id);
 const systemFor=(question,extra={})=>G.systemFor(G.validate({nativeProtocol:1,question,history:[],nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"]},...extra}));
 
+test("always-on Shared Brain stays under the Android compact-core contract",()=>{
+ assert.ok(B.CORE.length<4000,"core must stay compact (<4000 characters)");
+ assert.ok(B.CORE.includes("ILMU AI suara lalai"));
+});
 test("generated copies and the retrieval fixture are current",()=>{
  const r=spawnSync(process.execPath,[path.join(root,"scripts/sync-aksara-brain.cjs"),"--check"],{encoding:"utf8"});
  assert.equal(r.status,0,r.stderr);
@@ -108,7 +112,19 @@ test("every client route uses the shared Brain and leaves the user's words uncha
  assert.match(read(app+"feature/chat/ChatOnDeviceTurn.kt"),/host\.productKnowledge\(/,"on-device");
  assert.match(read(app+"core/network/NativePromptAssembler.kt"),/append\(brain\.identity\)[\s\S]*brain\.knowledge\(prepared\.optJSONArray\("knowledgeIds"\)/);
  for(const route of ["PersonalInferenceSession.kt","PublicInferenceEngine.kt"])assert.match(read(app+"core/network/"+route),/NativePromptAssembler\.system\(/,route);
- assert.match(read(app+"feature/voice/VoiceContent.kt"),/AksaraBrain\.load\(context\)\.core/);
+ const voice=read(app+"feature/voice/VoiceChatTurnAdapter.kt");
+ assert.match(voice,/AksaraBrain\.load\(context\)/);
+ assert.match(voice,/brain\.select\(question\)/);
+ assert.match(voice,/\.put\("voiceTurn",true\)/);
+ assert.match(voice,/api\.chat\(payload\)/);
+ const policy=read("android-native/app/src/main/assets/voice-adaptive-policy.txt");
+ const voiceSystem=systemFor("Terangkan E5-Small",{voiceTurn:true,voiceLanguage:"ms"});
+ assert.ok(voiceSystem.includes(policy.trim()),"gateway voice uses generated policy");
+ assert.ok(voiceSystem.includes(B.PRODUCT_IDENTITY),"voice uses canonical identity");
+ assert.ok(!systemFor("Terangkan E5-Small").includes(policy.trim()),"ordinary chat not changed");
+ assert.match(read(app+"core/network/AksaraBrain.kt"),/assets.open\("voice-adaptive-policy.txt"\)/);
+ assert.match(read(app+"core/network/NativePromptAssembler.kt"),/prepared.optBoolean\("voiceTurn"\)[\s\S]*append\(brain.voicePolicy\)/);
+
  assert.match(builder,/val promptQuestion = if\(publicOnly\) publicQuestion else question\n/);
  // Wording must not decide whether product knowledge or capabilities are supplied.
  assert.doesNotMatch(read(app+"core/network/AksaraBrain.kt"),/memoryNotes|MemoryStore/,"application knowledge is independent of user memory");

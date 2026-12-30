@@ -190,14 +190,21 @@ function validate(p){
  const format=!providerContextAnswer&&["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
  const preferred=history.length&&providers.includes(n.preferredProvider)?n.preferredProvider:"";
  const synthesis=p.nativeSynthesis===true;
+ // A typed presentation preference for ordinary chat, not a provider or tool grant.
+ const voiceTurn=p.voiceTurn===true;
+ if((Object.hasOwn(p,"voiceTurn")&&typeof p.voiceTurn!=="boolean")||
+    (voiceTurn&&(purpose!=="chat"||synthesis||taskInference))||
+    (Object.hasOwn(p,"voiceLanguage")&&(!voiceTurn||!["auto","ms","en","id","zh","yue"].includes(p.voiceLanguage))))
+  throw fail(400,"Invalid native voice turn scope.");
+ const voiceLanguage=voiceTurn?(p.voiceLanguage??"auto"):"";
  const providerManagedOutput=purpose==="chat"&&!synthesis&&p.calculatorOnly!==true&&n.outputBudgetMode==="provider";
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget);
- return {q,purpose,routeMemory:require("../aksara-native-runtime-v5").readMemory(p.adaptiveRouteMemory,Mesh.CHAT_PROVIDERS),observations,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),knowledgeIds:Brain.validIds(p.knowledgeIds),benchmarkProvider,task,effort,history,media,files,notes,summary,doc,documentName,episode,ideas,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,imageFallback,documentFallback,providers,url:publicPage,crawl:false,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,format,preferred,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,taskInference,taskRoute};
+ return {q,purpose,voiceTurn,voiceLanguage,routeMemory:require("../aksara-native-runtime-v5").readMemory(p.adaptiveRouteMemory,Mesh.CHAT_PROVIDERS),observations,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),knowledgeIds:Brain.validIds(p.knowledgeIds),benchmarkProvider,task,effort,history,media,files,notes,summary,doc,documentName,episode,ideas,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,imageFallback,documentFallback,providers,url:publicPage,crawl:false,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,format,preferred,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,taskInference,taskRoute};
 }
 function response(status,data){return {statusCode:status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Access-Control-Allow-Origin":Credentials.env().ALLOWED_ORIGIN||ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"},body:status===204?"":JSON.stringify({...data,nativeProtocol:1})};}
 function throttle(ip,purpose="chat",now=Date.now(),buckets=rate){
- const lane=purpose==="chat"?"chat":purpose==="health"?"health":"aux";
- const key=lane+":"+ip,limit=lane==="chat"?12:lane==="health"?3:4;
+ const lane=purpose==="chat"?"chat":purpose==="voice"?"voice":purpose==="health"?"health":"aux";
+ const key=lane+":"+ip,limit=lane==="chat"?12:lane==="voice"?60:lane==="health"?3:4;
  for(const [k,v] of buckets)if(now-v.start>=60000)buckets.delete(k);
  if(buckets.size>=4500&&!buckets.has(key))return true;
  const slot=buckets.get(key)||{start:now,count:0};slot.count++;buckets.set(key,slot);return slot.count>limit;

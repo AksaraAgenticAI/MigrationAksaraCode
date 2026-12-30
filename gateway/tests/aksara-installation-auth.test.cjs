@@ -101,3 +101,18 @@ test("Studio quota refuses to run without a dedicated salt and never falls back 
  try{await assert.rejects(()=>Quota.reserve(ev,10,"image",{store,now:Date.now()}),e=>e.status===503&&/STUDIO_HASH_SALT/.test(e.message));}
  finally{for(const k of ["STUDIO_HASH_SALT","CLOUDFLARE_API_TOKEN"])if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}
 });
+
+test("voice uses a bounded distinct minute lane, honors an explicit smaller cap, and shares configured daily allowance",async()=>{
+ const base={AKSARA_V5_REDIS_REST_URL:"https://x.upstash.io",AKSARA_V5_REDIS_REST_TOKEN:"t".repeat(20),AKSARA_V5_RATE_SALT:"r".repeat(30)};
+ const counts=new Map(),now=1_700_000_000_000;
+ const fetchImpl=async(url,init)=>{const key=JSON.parse(init.body)[3];counts.set(key,(counts.get(key)||0)+1);return {ok:true,json:async()=>({result:counts.get(key)})};};
+ const call=(ip,purpose,extra={})=>Guard.reserve({ip,purpose,env:{...base,...extra},fetchImpl,now});
+ for(let i=0;i<60;i++)assert.equal((await call("inst:one","voice")).limit,60);
+ await assert.rejects(call("inst:one","voice"),{status:429});
+ assert.equal((await call("inst:one","chat")).limit,12);
+ for(let i=0;i<3;i++)assert.equal((await call("inst:two","voice",{AKSARA_V5_PER_MINUTE:"3"})).limit,3);
+ await assert.rejects(call("inst:two","voice",{AKSARA_V5_PER_MINUTE:"3"}),{status:429});
+ const daily={AKSARA_V5_PER_DAY:"2"};
+ await call("inst:daily","voice",daily);await call("inst:daily","chat",daily);
+ await assert.rejects(call("inst:daily","voice",daily),e=>e.status===429&&/Daily/.test(e.message));
+});

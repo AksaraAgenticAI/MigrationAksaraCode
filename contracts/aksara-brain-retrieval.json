@@ -1107,8 +1107,8 @@
    },
    "ranked": [
     "execution-local-media",
-    "document-intelligence",
     "cortex-workstation",
+    "document-intelligence",
     "studio-antara"
    ]
   },
@@ -1248,8 +1248,8 @@
    },
    "ranked": [
     "product-history",
-    "retired-features",
     "camera-media",
+    "retired-features",
     "memory-control"
    ]
   },
@@ -1301,8 +1301,8 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "voice-audio",
-    "app-update"
+    "app-update",
+    "voice-audio"
    ]
   },
   {
@@ -1507,8 +1507,8 @@
    "ranked": [
     "sara-character",
     "retired-features",
-    "voice-audio",
-    "conversation-history"
+    "conversation-history",
+    "customization"
    ]
   },
   {
@@ -2014,6 +2014,31 @@
     "none": true
    },
    "ranked": []
+  },
+  {
+   "id": "feature-ilmu-voice-default",
+   "question": "Apakah enjin ILMU ASR dan ILMU TTS lalai untuk Voice Chat dan mikrofon?",
+   "expect": {
+    "first": "voice-audio"
+   },
+   "ranked": [
+    "voice-audio",
+    "retired-features",
+    "listening",
+    "ilmu-ai"
+   ]
+  },
+  {
+   "id": "feature-ilmu-voice-catalog",
+   "question": "What ILMU voice_1 and voice_5 catalogue voices can I select?",
+   "expect": {
+    "first": "voice-audio"
+   },
+   "ranked": [
+    "voice-audio",
+    "execution-lifecycle",
+    "listening"
+   ]
   }
  ]
 }

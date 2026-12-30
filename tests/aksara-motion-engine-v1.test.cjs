@@ -165,7 +165,7 @@ for(const [name,file,needles] of checks) test(name,()=>{
 
 test("Voice motion uses actual capture, playback and interruption owners",()=>{
   const source=fs.readFileSync(path.join(__dirname,"..","android-native/engine/voice/src/main/java/my/aksara/engine/voice/LiveVoiceClient.kt"),"utf8");
-  for(const needle of ["input.read(frame, 0, frameBytes, AudioRecord.READ_BLOCKING)","VoiceAudioPolicy.rms(frame,n)","socket?.send(packet)==true","val capturing=sent && VoiceAudioPolicy.captureAllowed","playback.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)","VoiceAudioPolicy.rms(bytes,count)","capturingAudio=enabled&&it.capturingAudio","playbackWriting=enabled&&it.playbackWriting","micLevel=0f,capturingAudio=false","playbackWriting=false,playbackLevel=0f"]) assert.ok(source.includes(needle),needle);
+  for(const needle of ["input.read(frame, 0, frameBytes, AudioRecord.READ_BLOCKING)","VoiceAudioPolicy.rms(frame,n)","socket?.sendPcm(frame,0,n-n%2)","val capturing=sent && VoiceAudioPolicy.captureAllowed","playback.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)","VoiceAudioPolicy.rms(bytes,count)","capturingAudio=enabled&&it.capturingAudio","playbackWriting=enabled&&it.playbackWriting","micLevel=0f,capturingAudio=false","playbackWriting=false,playbackLevel=0f"]) assert.ok(source.includes(needle),needle);
 });
 
 test("Thinking selection does not resurrect retired icon or slider",()=>{

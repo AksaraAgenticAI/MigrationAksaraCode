@@ -14,7 +14,15 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal enum class SpeechEngine { SHERPA, ANDROID }
+internal enum class SpeechEngine { ILMU, SHERPA, ANDROID }
+internal object SpeechEngineSelection {
+    fun fromStored(value:String?):SpeechEngine=when(value){
+        "sherpa"->SpeechEngine.SHERPA
+        "android"->SpeechEngine.ANDROID
+        else->SpeechEngine.ILMU
+    }
+    fun cloudAllowed(explicit:Boolean?,previousVoiceDataOn:Boolean)=explicit?:previousVoiceDataOn
+}
 
 internal object BundledSpeech {
     private const val ASSET = "speech/scicom-v1"
@@ -22,12 +30,12 @@ internal object BundledSpeech {
         "joiner.int8.onnx" to 3584346L, "tokens.txt" to 75767L, "silero_vad.onnx" to 643854L)
     private val installation = Mutex()
     fun engine(context: Context): SpeechEngine =
-        if (context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).getString("asr_engine_v2", null) != "sherpa")
-            SpeechEngine.ANDROID else SpeechEngine.SHERPA
+        SpeechEngineSelection.fromStored(context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).getString("asr_engine_v2", null))
 
     fun select(context: Context, engine: SpeechEngine) {
         context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).edit()
-            .putString("asr_engine_v2", if (engine == SpeechEngine.ANDROID) "android" else "sherpa").apply()
+            .putString("asr_engine_v2", engine.name.lowercase(java.util.Locale.ROOT)).apply()
+        IlmuVoiceConsent.set(context,engine==SpeechEngine.ILMU)
     }
 
     fun isAvailable(app: Context): Boolean =
