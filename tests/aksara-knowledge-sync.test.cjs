@@ -10,6 +10,10 @@ const inventory=JSON.parse(read("contracts/aksara-brain-features.json"));
 const section=id=>B.SECTIONS.find(s=>s.id===id);
 const systemFor=(question,extra={})=>G.systemFor(G.validate({nativeProtocol:1,question,history:[],nativePlan:{purpose:"chat",task:"general",effort:"low",providers:["groq"]},...extra}));
 
+test("always-on Shared Brain stays under the Android compact-core contract",()=>{
+ assert.ok(B.CORE.length<4000,"core must stay compact (<4000 characters)");
+ assert.ok(B.CORE.includes("ILMU AI suara lalai"));
+});
 test("generated copies and the retrieval fixture are current",()=>{
  const r=spawnSync(process.execPath,[path.join(root,"scripts/sync-aksara-brain.cjs"),"--check"],{encoding:"utf8"});
  assert.equal(r.status,0,r.stderr);
