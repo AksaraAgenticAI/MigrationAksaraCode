@@ -57,7 +57,7 @@ Actual single host-JVM paired backup fixture: 52,992,658 chars and identical enc
 - Gutenberg paragraph layout map evicts on LazyColumn disposal, leaving visible reading navigation, text selection, typography and current highlights unchanged. Startup IO process-owner cleanup removes orphan prior encrypted restore staging and historical plaintext staging (best-effort filesystem deletion; no new idle worker).
 - Preserve writing and poem full-read shelf for now: poem library truly uses document content; replacing it requires independent metadata/poem API parity and measurement. No unproven GPU/thermal improvements to Sara, no E5 idle evictions, no optical effects reduction, no R8 release minification. No physical PASS.
 
-Final combined source/harness sweep: 609 tests: 600 PASS, 7 SKIP (existing environment-gated checks), 2 FAIL on the disposable host (root-owned dpkg lifecycle probes also fail on unmodified exact main, pending Android Cortex validation). No new source-contract failure. Gateway 436/436 on integrated Stage 2, rerun at final HEAD.
+Final combined source/harness sweep: 609 tests: 600 PASS, 7 SKIP (existing environment-gated checks), 2 FAIL on the disposable host (root-owned dpkg lifecycle probes also fail on unmodified exact main, pending Android Cortex validation). No new source-contract failure. Gateway 436/436 on integrated Stage 2 and final combined Stage 4 after updating the stale revision-37 assertion to require revision 38 and correct retired/system wallpaper boundaries.
 
 ## Acceptance checkpoints
 
