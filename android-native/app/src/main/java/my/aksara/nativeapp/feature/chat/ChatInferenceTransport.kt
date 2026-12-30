@@ -206,7 +206,8 @@ internal class ChatInferenceTransport(
             if(repeatedOnly)turnRun.audit+=("Repeated calls" to "Identical calls reused their results; no further provider round trip")
             val exploreSharing=turnRun.results.none{it.toolsUsed.contains("explore.read")}||adaptiveSharingAllowed()
             val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
-                repeatedOnly||!exploreSharing||step.any{it.call.directive?.action=="explore.read"&&!AdaptiveReadback.approvedExplore(it)}->null
+                repeatedOnly->null
+                !exploreSharing||step.any{it.call.directive?.action=="explore.read"&&!AdaptiveReadback.approvedExplore(it)}->null
                 // A public endpoint receives what the shared pool would: public readings, or only that an action completed.
                 current.direct->PublicProviderCatalog.standaloneOnly(current.provider).let{standalone->
                     turn.resume?.takeIf{adaptiveSharingAllowed()&&ActionTurnRun.tellsPublicly(step,standalone)}?.let{resume->{_->resume(step.map{AdaptiveReadback.observation(it,standalone)})}}}

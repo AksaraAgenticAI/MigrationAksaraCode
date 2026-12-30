@@ -162,6 +162,7 @@ test('Provider continuation: a mid-answer cut keeps executed results; repeated c
   assert.match(t, /next=turnRun\.interrupted\(preface,continuation\.toString\(\),current\)/);
   assert.ok(!/if\(spoke\|\|e is CancellationException/.test(t), 'a spoken continuation failure discards executed results again');
   assert.match(t, /repeatedOnly->null/);
+  assert.match(t, /!exploreSharing\|\|step\.any\{it\.call\.directive\?\.action=="explore\.read"&&!AdaptiveReadback\.approvedExplore\(it\)\}->null/);
   const api = read(app + 'core/network/ChatApi.kt');
   // The message for an answer that never started or was cut is covered by InferenceRecoveryTest.
   assert.match(api, /StreamEnd\.message\(/);
