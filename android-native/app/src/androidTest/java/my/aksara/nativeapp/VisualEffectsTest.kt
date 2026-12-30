@@ -1,11 +1,17 @@
 package my.aksara.nativeapp
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.TextureView
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.uiautomator.By
@@ -15,6 +21,9 @@ import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** Retirement gate: real chat interaction, no old cosmetic workers/listeners, static artwork switching. */
 class VisualEffectsTest {
@@ -51,22 +60,51 @@ class VisualEffectsTest {
     @Test fun staticArtworkChangesAndRemainsStill(){
         val appearance=aksara.main{AksaraAppearanceController(aksara.app).apply{theme("default");wallpaper("the_stillness_of_ivory")}}
         aksara.screen=ActivityScenario.launch(VisualTestActivity::class.java)
-        aksara.screen.onActivity{it.setContent{CompositionLocalProvider(LocalAksaraAppearance provides appearance){ChatWallpaper(Modifier.fillMaxSize())}}}
+        val committed=AtomicReference<String?>()
+        aksara.screen.onActivity{it.setContent{
+            CompositionLocalProvider(LocalAksaraAppearance provides appearance){
+                val view=LocalView.current
+                val selected=appearance.state.wallpaper
+                // Register before drawing (ViewRoot captures callbacks before recording the frame).
+                DisposableEffect(view,selected){
+                    val observer=view.viewTreeObserver
+                    val callback=Runnable{committed.set(selected)}
+                    observer.registerFrameCommitCallback(callback)
+                    view.invalidate()
+                    onDispose{if(observer.isAlive)observer.unregisterFrameCommitCallback(callback)}
+                }
+                ChatWallpaper(Modifier.fillMaxSize())
+            }
+        }}
         fun image():IntArray{
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            val shot=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-            return try { IntArray(40){i->shot.getPixel(8+i%5*(shot.width-16)/5,shot.height*3/4+i/5*(shot.height/4-8)/8)} } finally{shot.recycle()}
+            // Sample the hardware-rendered app window, not the display compositor's temporary
+            // launcher/exit-transition blend. The actual artwork still has to be pixel-identical.
+            val copied=CountDownLatch(1)
+            var status=PixelCopy.ERROR_UNKNOWN
+            lateinit var shot:Bitmap
+            aksara.screen.onActivity{
+                val decor=it.window.decorView
+                shot=Bitmap.createBitmap(decor.width,decor.height,Bitmap.Config.ARGB_8888)
+                PixelCopy.request(it.window,shot,{result->status=result;copied.countDown()},Handler(Looper.getMainLooper()))
+            }
+            return try {
+                assertTrue("Window pixels were not delivered",copied.await(5,TimeUnit.SECONDS))
+                assertEquals("Window pixel copy",PixelCopy.SUCCESS,status)
+                IntArray(40){i->shot.getPixel(8+i%5*(shot.width-16)/5,shot.height*3/4+i/5*(shot.height/4-8)/8)}
+            } finally{shot.recycle()}
         }
-        // The launcher window can still cover the first Compose frames.
-        aksara.until("ivory artwork replaces launch window"){
-            image().count { android.graphics.Color.red(it)>160 }>=30
+        aksara.until("committed ivory artwork replaces launch window"){
+            committed.get()=="the_stillness_of_ivory" && image().let{pixels->
+                pixels.count { android.graphics.Color.red(it)>160 }>=30 && pixels.toSet().size>1
+            }
         }
         val first=image();Thread.sleep(600);assertArrayEquals(first,image())
-        aksara.main{appearance.wallpaper("rose_in_the_mist")}
-        aksara.until("artwork changes"){!first.contentEquals(image())}
+        aksara.main{committed.set(null);appearance.wallpaper("rose_in_the_mist")}
+        aksara.until("committed artwork changes"){committed.get()=="rose_in_the_mist"&&!first.contentEquals(image())}
         val second=image();Thread.sleep(600);assertArrayEquals(second,image())
-        aksara.main{appearance.wallpaper("the_stillness_of_ivory")}
-        aksara.until("original still returns"){first.contentEquals(image())}
+        aksara.main{committed.set(null);appearance.wallpaper("the_stillness_of_ivory")}
+        aksara.until("original still returns"){committed.get()=="the_stillness_of_ivory"&&first.contentEquals(image())}
+        Thread.sleep(600);assertArrayEquals(first,image())
         assertNoDecorativeWork()
     }
 }

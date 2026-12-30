@@ -100,6 +100,11 @@ class AndromedaAppearanceDeviceTest {
         assertEquals("Offline emulator only","1",app.shell("settings get global airplane_mode_on").trim())
         fun text(label:String)=app.find(By.text(label))
         fun click(label:String):Boolean=text(label)?.takeIf{it.isEnabled}?.let{it.click();true}?:false
+        // In pinned Mochy the text can be enabled independently of its actual
+        // clickable parent (notably the disabled Terms Continue button).
+        fun control(label:String):UiObject2?=text(label)?.let{node->
+            generateSequence(node){it.parent}.firstOrNull{it.isClickable}
+        }?.takeIf{it.isEnabled}
         val nav=By.desc("Library")
         val pageMarkers=listOf(By.text("Search your library"),By.text("Search your local music"),
             By.text("Search offline music"),By.text("Library songs will show up here"),By.text("Your playlists will show up here"))
@@ -110,9 +115,21 @@ class AndromedaAppearanceDeviceTest {
                 text("Terms of Use")!=null->{
                     // The packaged terms screen is local. This agreement is
                     // exercised only for a disposable synthetic installation.
-                    if(!click("Continue")&&!click("I've read all of this and I agree")){
-                        val w=app.device.displayWidth;val h=app.device.displayHeight
-                        app.device.swipe(w/2,h*3/4,w/2,h*2/5,18)
+                    val proceed=control("Continue")
+                    if(proceed!=null)proceed.click() else {
+                        val agree=control("I've read all of this and I agree")
+                        if(agree!=null){
+                            agree.click()
+                            // The agreement is a local toggle. Never toggle it
+                            // again while the button is becoming enabled.
+                            app.until("Mochy local terms agreement enables Continue",10_000){control("Continue")!=null}
+                        }else{
+                            val terms=app.find(By.clazz("android.widget.ScrollView").scrollable(true))
+                            if(terms!=null){
+                                val b=terms.visibleBounds
+                                app.device.swipe(b.centerX(),b.top+b.height()/2,b.centerX(),b.top+16,24)
+                            }
+                        }
                     }
                 }
                 click("I'm new to Mochy")->Unit

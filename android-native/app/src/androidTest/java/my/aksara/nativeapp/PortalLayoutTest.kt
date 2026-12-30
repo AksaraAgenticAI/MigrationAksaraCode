@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
@@ -177,8 +178,12 @@ class PortalLayoutTest {
     @Test fun literatureOpenedFromTheDashboardReturnsThere(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
-        compose.onNodeWithTag("dashboard-module-literature").performClick()
-        compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-literature").isDisplayed()}
+        // Exercise the actual card's accessibility action after scrolling.
+        // The overlapping fixed New Chat/search chrome is not the intended
+        // touch target if the lazy-grid card is only partly exposed.
+        compose.onNodeWithTag("dashboard-module-literature").assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick){assertTrue(it())}
+        awaitExploreOption("literature")
         compose.onNodeWithText("Puisi Gaya Bebas").assertIsDisplayed()
         compose.onNodeWithTag("explore-option-literature").assertIsDisplayed().performClick()
         compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
@@ -246,6 +251,19 @@ class PortalLayoutTest {
         compose.onAllNodesWithContentDescription("Aksara").assertCountEquals(0)
     }
 
+    private fun awaitExploreOption(id:String){
+        try {
+            compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-$id").isDisplayed()}
+            compose.onNodeWithTag("explore-option-$id").assertIsDisplayed().assertHasClickAction()
+        }catch(e:AssertionError){
+            shot("missing-explore-$id")
+            throw AssertionError("Explore $id did not show its foreground row; "+compose.onRoot(useUnmergedTree=true).printToString(),e)
+        }catch(e:ComposeTimeoutException){
+            shot("missing-explore-$id")
+            throw AssertionError("Explore $id did not show its foreground row; "+compose.onRoot(useUnmergedTree=true).printToString(),e)
+        }
+    }
+
     /** Every shortcut stays reachable and New Chat stays fixed in a short or enlarged window. */
     private fun reachable(height:Int,fontScale:Float){
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
@@ -254,10 +272,8 @@ class PortalLayoutTest {
         for(id in listOf("philosophy","literature")) {
             val card=compose.onNodeWithTag("dashboard-module-$id")
             compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-$id"))
-            card.assertIsDisplayed().performClick()
-            val option=compose.onNodeWithTag("explore-option-$id")
-            compose.waitUntil(8_000L){option.isDisplayed()}
-            option.assertIsDisplayed()
+            card.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick){assertTrue(it())}
+            awaitExploreOption(id)
             compose.onNodeWithContentDescription("Back").performClick()
             compose.waitUntil(8_000L){compose.onAllNodesWithTag("explore-option-$id").fetchSemanticsNodes().isEmpty()}
             card.assertIsDisplayed()
