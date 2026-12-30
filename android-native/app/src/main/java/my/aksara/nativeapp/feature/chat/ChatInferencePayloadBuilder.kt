@@ -40,7 +40,7 @@ internal class ChatInferencePayloadBuilder(
         val promptQuestion = if(publicOnly) publicQuestion else question
         val payload = ChatPayload.chatPayload(
             question = promptQuestion, completed = ContextPolicy.withoutSupersededPairs(
-                inferenceHistory, savedContext.learning.factStamps).map { row ->
+                inferenceHistory.filterNot{it.model==DefaultPinnedChats.MODEL}, savedContext.learning.factStamps).map { row ->
                 if(row.role=="assistant")row.copy(text=NativeActionFrame.stripControl(row.text)) else row
             }, thoughtMode = mode,
             summary = if(isolatedContext||!savedContext.memoryEnabled) "" else savedContext.summary, memoryEnabled = savedContext.memoryEnabled && !isolatedContext,
@@ -60,6 +60,8 @@ internal class ChatInferencePayloadBuilder(
                 DreamingKnowledge.shareableSources(inferenceMemoryNotes,mutable.value.archive,savedContext.learning.factStamps)
         )
         val adaptiveContextAllowed=AdaptiveContextSharing.allowed(app)
+        my.aksara.nativeapp.feature.core.PersonaProfile.customForInference(app,!isolatedContext&&!publicOnly&&(adaptiveContextAllowed||personalRoute!=null))
+            ?.let{payload.put("personaMarkdown",it)}
         val semanticRouting=(nativeEligible||actionOffer.attachment&&!publicOnly&&!isolatedContext)&&!hasEpisode
         if(semanticRouting){
             payload.put("nativeIntentRouting",true)

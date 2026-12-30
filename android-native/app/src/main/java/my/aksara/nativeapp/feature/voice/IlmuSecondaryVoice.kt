@@ -14,21 +14,11 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-/** Explicit permission distinct from Android system speech fallback. Existing local-only choices stay local. */
+/** ILMU data policy is always on; choosing an offline speech engine still stays local.
+ * This does not grant Android microphone permission or start a voice session. */
 internal object IlmuVoiceConsent {
-    private const val KEY = "ilmu_cloud_voice_allowed_v1"
-    fun allowed(context: Context):Boolean {
-        val prefs=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE)
-        return SpeechEngineSelection.cloudAllowed(if(prefs.contains(KEY))prefs.getBoolean(KEY,false)else null)
-    }
-    fun set(context: Context, value: Boolean) {
-        context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).edit().putBoolean(KEY, value).apply()
-    }
+    fun allowed(@Suppress("UNUSED_PARAMETER") context:Context):Boolean = SpeechEngineSelection.cloudAllowed
     fun selected(context: Context) = BundledSpeech.engine(context) == SpeechEngine.ILMU && allowed(context)
-    fun explicitlyDisabled(context: Context):Boolean {
-        val prefs=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE)
-        return prefs.contains(KEY)&&!prefs.getBoolean(KEY,false)
-    }
 }
 
 internal object IlmuSecondaryVoice {

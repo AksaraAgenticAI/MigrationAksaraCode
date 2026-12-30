@@ -24,7 +24,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 ### Voice
 
 - **Voice Chat** uses real-time PCM16 over the Aksara Netlify Server WebSocket to ILMU ASR; the Adaptive inference route (ILMU GLM by default) produces each turn, and ILMU TTS streams spoken output. It is turn-based, not a direct speech-to-speech model. Five official catalogue voices are available.
-- **Microphone** (dictation), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit privacy choices remain respected. Saved recordings stay local unless transcription to the cloud is explicitly requested.
+- **Microphone** (dictation), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit local engine choices remain respected. ILMU Voice Data is always on, with a read-only status in Privacy; microphone permission and active feature use still govern capture. Saved recordings stay local unless transcription to the cloud is explicitly requested.
 - **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 
 ### Explore Aksara
@@ -138,3 +138,7 @@ node --test tests/*.test.cjs forge/*.test.cjs
 ```
 
 For the workstation build, see the [Cortex workflow](../.github/workflows/aksara-cortex-preview.yml).
+
+### Core and navigation
+
+Bottom navigation: Chat, Code, Core, Explore. Chat Dashboard contains only conversations and Cortex Dashboard contains tutorials; Explore contains both original app/tool directories and their menus. Core contains Persona.md and the existing Dreaming Memory controls. Persona.md can be read, edited, saved or reset using Typewriter paper and shared sound/haptic preferences. Markdown is stored independently from creative drafts, included in Settings backup and reset by local erasure. The default adapts to the user's conversation language; custom text is a preference, not tool authorization. Chat and Voice Chat share the profile when their existing context consent allows it; Askesis uses the same local profile within its real context window, without cloud disclosure. Isolated and context-sharing-off Adaptive or Voice requests retain the default; an explicitly selected BYOK route follows its existing personal-provider scope. An undamaged empty archive (new or updated installation, or after the last normal conversation is deleted) receives Random Thoughts and Crazy Ideas as local starter conversations without inference. Existing nonempty archives, pins and titles are not overwritten. Full local-data erasure still wipes everything immediately; stock starters can return at next launch.

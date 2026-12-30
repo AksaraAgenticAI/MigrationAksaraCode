@@ -1,6 +1,6 @@
 # Aksara Andromeda — Stage 0–4 implementation ledger
 
-Owner approval 30 December 2026. Baseline main `1a3718afc88ca5b969f37421d396e730a1a6528d`, tree `a3e48eb157e7ceefbbbff00de35adb07a76694de`. One PR, staged commits, never merge, deploy or release until separate owner approval. The closed Dive Deeper PR stays closed. Production release remains unchanged.
+Owner approval 30 December 2026. Baseline main `1a3718afc88ca5b969f37421d396e730a1a6528d`, tree `a3e48eb157e7ceefbbbff00de35adb07a76694de`. One PR, staged commits, never merge, deploy or release until separate owner approval. Dive Deeper (#341) is cancelled by the owner and stays closed, unmerged. Its 73 added files are absent from the active product tree; existing Dynamic Island is retained. Production release remains unchanged.
 
 ## Stage 0 — baseline & measurement
 

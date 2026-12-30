@@ -19,7 +19,8 @@ internal class AksaraBrain private constructor(
     /** The gateway's NATIVE_IDENTITY (contract `persona`): voice and personality shared by every route. */
     val persona:String="",
     private val productIdentity:String="",
-    val voicePolicy:String=""
+    val voicePolicy:String="",
+    val editablePersona:String=""
 ){
     internal data class Section(val id:String,val title:String,val text:String,val domain:String="",val gist:String=""){
         /** What retrieval compares a question with: the subject first, then the facts. */
@@ -181,7 +182,7 @@ internal class AksaraBrain private constructor(
                 Section(item.getString("id"),item.getString("title"),item.getString("text"),item.optString("domain"),item.optString("gist"))
             }
             val persona=root.optJSONArray("persona")?.let{rows->(0 until rows.length()).joinToString("\n"){rows.getString(it)}}.orEmpty()
-            return AksaraBrain(core.toString(),sections,persona,root.optString("productIdentity"),voicePolicy)
+            return AksaraBrain(core.toString(),sections,persona,root.optString("productIdentity"),voicePolicy,root.optString("editablePersona"))
         }
     }
 }

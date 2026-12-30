@@ -75,13 +75,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     var permissionError by remember {mutableStateOf<String?>(null)}
     val admission=remember(client){VoiceSessionLease(VoiceCaptureOwner.lease)}
     fun closeLive(){client.close()}
-    fun cloudVoiceAllowed():Boolean {
-        if(IlmuVoiceConsent.allowed(context))return true
-        permissionError=backgroundUiLabel(context,"ILMU Voice Data is off. Enable it in Settings > Privacy to start Voice Chat.","Data Suara ILMU dimatikan. Aktifkan di Tetapan > Privasi untuk Voice Chat.")
-        return false
-    }
     fun startVoice():Boolean{
-        if(!cloudVoiceAllowed())return false
         val ticket=admission.admit()
         if(ticket==null){
             if(admission.active)return true
@@ -105,7 +99,6 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     val microphone=rememberAksaraPermission(AksaraPermission.MICROPHONE)
     val bluetooth=rememberAksaraPermission(AksaraPermission.BLUETOOTH)
     fun requestVoice(explicit:Boolean) {
-        if(!cloudVoiceAllowed())return
         microphone.request(explicit) { granted ->
             if(ended)return@request
             if(!granted) {
@@ -132,7 +125,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
             when(event){
                 Lifecycle.Event.ON_STOP -> {closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
                 Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startVoice()
-                Lifecycle.Event.ON_RESUME -> if(!cloudVoiceAllowed()){closeLive()}else if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){closeLive();permissionError=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Microphone permission required.","Kebenaran mikrofon diperlukan.")}
+                Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){closeLive();permissionError=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Microphone permission required.","Kebenaran mikrofon diperlukan.")}
                 else -> Unit
             }
         }

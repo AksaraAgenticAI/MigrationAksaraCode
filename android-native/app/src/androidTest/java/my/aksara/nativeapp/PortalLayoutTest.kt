@@ -2,6 +2,7 @@ package my.aksara.nativeapp
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import my.aksara.nativeapp.core.linux.*
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
 import my.aksara.nativeapp.feature.dashboard.*
+import my.aksara.nativeapp.feature.core.WorkspaceDirectory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,19 +78,24 @@ class PortalLayoutTest {
         compose.onNodeWithText("Project Gutenberg").assertExists()
     }
 
-    @Test fun dashboardShowsOnlyModulesThatCanOpen(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
-        compose.onNodeWithText("Explore AKSARA").assertIsDisplayed()
-        val available=availableModules(DashboardModules.all){moduleResolves(compose.activity,it)}.map{it.id}
-        for(module in DashboardModules.all) {
-            val card=compose.onNodeWithTag("dashboard-module-${module.id}")
-            if(module.id !in available)card.assertDoesNotExist()
-            else {
-                compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-${module.id}"))
-                card.assertIsDisplayed().assertHasClickAction()
-            }
+    @Composable private fun exploreDirectory(){
+        val scene=remember{HazeState()}
+        Box(Modifier.fillMaxSize()){
+            ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
+            CompositionLocalProvider(LocalBackdrop provides scene){WorkspaceDirectory(WorkspaceDestination.EXPLORE)}
         }
-        compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
+    }
+
+    @Test fun exploreShowsOnlyModulesThatCanOpen(){
+        compose.setContent { exploreDirectory() }
+        compose.onNodeWithText("Explore Aksara").assertIsDisplayed()
+        val available=availableModules(DashboardModules.all){moduleResolves(compose.activity,it)}.distinctBy{it.category}
+        for(module in available) {
+            val card=compose.onNodeWithTag("dashboard-module-${module.id}")
+            compose.onNodeWithTag("explore-grid").performScrollToNode(hasTestTag("dashboard-module-${module.id}"))
+            card.assertIsDisplayed().assertHasClickAction()
+        }
+        compose.onNodeWithTag("dashboard-new-chat").assertDoesNotExist()
     }
 
     /** The list goes on behind the composer to the end of the screen, but its last message rests above the composer. */
@@ -100,11 +107,11 @@ class PortalLayoutTest {
         compose.waitForIdle()
         shot("edge-chat-end")
         val composer = compose.onNodeWithTag("composer-form").assertIsDisplayed().getUnclippedBoundsInRoot()
-        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val nav = compose.onNodeWithTag("workspace-nav-chat").getUnclippedBoundsInRoot()
         val list = compose.onNodeWithTag("messages").getUnclippedBoundsInRoot()
         val conversation = compose.onNodeWithTag("conversation").getUnclippedBoundsInRoot()
         val last = compose.onNodeWithTag("chat-message-m29").getUnclippedBoundsInRoot()
-        assertTrue("the list ends at the end of the screen: $list $root", list.bottom >= root.bottom - 2.dp)
+        assertTrue("the list reaches the bottom navigation: $list $nav", list.bottom >= nav.top - 2.dp)
         assertTrue("the conversation keeps its place: $conversation $composer", conversation.bottom <= composer.top)
         assertTrue("the last message rests above the composer: $last $composer", last.bottom <= composer.top)
         // By a finger: a list moved by a program goes back to the newest message, which it follows.
@@ -140,15 +147,16 @@ class PortalLayoutTest {
         compose.onNodeWithText("Worldcoin").assertDoesNotExist()
     }
 
-    /** The cards go on behind the search pill and New Chat, and rest clear of both. */
-    @Test fun dashboardCardsPassBehindSearchAndNewChat() {
+    /** The chat list stays behind its fixed search and New Chat, without Explore cards. */
+    @Test fun dashboardChatsPassBehindSearchAndNewChat() {
         compose.setContent { AksaraScreen(ChatState(loaded = true), initialOverlay = "dashboard") }
         compose.waitForIdle()
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val grid = compose.onNodeWithTag("dashboard-grid").getUnclippedBoundsInRoot()
         val search = compose.onNodeWithTag("dashboard-search").getUnclippedBoundsInRoot()
         assertTrue("$grid $root", grid.top <= 1.dp && grid.bottom >= root.bottom - 1.dp)
-        assertTrue(compose.onNodeWithText("Explore AKSARA").getUnclippedBoundsInRoot().top >= search.bottom)
+        assertTrue(compose.onNodeWithText("Chats").getUnclippedBoundsInRoot().top >= search.bottom)
+        compose.onNodeWithTag("dashboard-module-literature").assertDoesNotExist()
         compose.onNodeWithTag("dashboard-grid").performTouchInput { swipeUp(startY = height * .7f, endY = height * .5f, durationMillis = 600) }
         compose.waitForIdle()
         shot("edge-dashboard")
@@ -175,24 +183,46 @@ class PortalLayoutTest {
         compose.onNodeWithText("Rendang perlukan kerisik.").assertIsDisplayed()
     }
 
-    @Test fun literatureOpenedFromTheDashboardReturnsThere(){
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
-        compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
-        // Exercise the actual card's accessibility action after scrolling.
-        // The overlapping fixed New Chat/search chrome is not the intended
-        // touch target if the lazy-grid card is only partly exposed.
-        compose.onNodeWithTag("dashboard-module-literature").assertIsDisplayed()
-            .performSemanticsAction(SemanticsActions.OnClick){assertTrue(it())}
+    @Test fun literatureRouteReturnsToExplore(){
+        val navigation=WorkspaceNavigation{}
+        compose.setContent { CompositionLocalProvider(LocalWorkspaceNavigation provides navigation) {
+            exploreDirectory()
+        }}
+        compose.onNodeWithTag("explore-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
+        compose.onNodeWithTag("dashboard-module-literature").assertIsDisplayed().performClick()
         awaitExploreOption("literature")
         compose.onNodeWithText("Puisi Gaya Bebas").assertIsDisplayed()
         compose.onNodeWithTag("explore-option-literature").assertIsDisplayed().performClick()
-        compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
-        compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-panel").fetchSemanticsNodes().isNotEmpty()}
+        compose.runOnIdle{
+            assertEquals(DashboardModules.LITERATURE_ROUTE,navigation.requestedPage)
+            assertTrue(navigation.returnFromDirectory())
+        }
     }
 
-    /** Every Hub card and tutorial subject opens its page, and closing that page returns to the Cortex Dashboard. */
-    @Test fun cortexDashboardOpensTheHubAndTutorials(){
+    @Test fun cortexExploreOpensExistingRoutes(){
+        var page=0
+        val navigation=WorkspaceNavigation{page=it}
+        compose.setContent { CompositionLocalProvider(LocalWorkspaceNavigation provides navigation) {
+            exploreDirectory()
+        }}
+        compose.onNodeWithText("Explore Cortex").performClick()
+        val grid=compose.onNodeWithTag("explore-grid")
+        for(module in cortexDestinations){
+            grid.performScrollToNode(hasTestTag("dashboard-module-${module.id}"))
+            compose.onNodeWithTag("dashboard-module-${module.id}").assertIsDisplayed().performClick()
+            awaitExploreOption(module.id)
+            compose.onNodeWithTag("explore-option-${module.id}").performClick()
+            compose.runOnIdle{
+                assertEquals("route:"+module.route,navigation.requestedSlot)
+                assertEquals(WorkspaceDestination.CODE.page,page)
+                assertTrue(navigation.returnFromDirectory())
+                assertEquals(WorkspaceDestination.EXPLORE.page,page)
+            }
+        }
+    }
+
+    /** Tutorial subjects remain in the Cortex Dashboard and retain their existing back stack. */
+    @Test fun cortexDashboardOpensTutorials(){
         val dialogs=CortexDialogState(compose.activity.getSharedPreferences("dashboard_fixture",0),mutableStateOf(""))
         dialogs.openFromHeader(CortexDialogState.DASHBOARD)
         compose.setContent {
@@ -209,13 +239,7 @@ class PortalLayoutTest {
             compose.runOnIdle{assertEquals(target,dialogs.dialog);dialogs.closeDialog();assertEquals(CortexDialogState.DASHBOARD,dialogs.dialog)}
         }
         val grid=compose.onNodeWithTag("cortex-dashboard-grid")
-        for((id,target) in listOf("projects" to "Projects","backup" to "Backup","ssh" to "SSH","github" to "GitHub","ubuntu" to "Settings:Ubuntu","opencode" to "Settings:OpenCode","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
-            grid.performScrollToNode(hasTestTag("dashboard-module-cortex-$id"))
-            compose.onNodeWithTag("dashboard-module-cortex-$id").assertIsDisplayed().performClick()
-            compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-cortex-$id").isDisplayed()}
-            compose.onNodeWithTag("explore-option-cortex-$id").assertIsDisplayed().performClick()
-            opens(target)
-        }
+        compose.onNodeWithTag("dashboard-module-cortex-projects").assertDoesNotExist()
         compose.waitUntil(5_000L){runCatching{grid.performScrollToNode(hasText("Terminal"))}.isSuccess}
         compose.onNodeWithText("Terminal").performClick()
         compose.runOnIdle{assertEquals("Terminal",dialogs.tutorialSubject)}
@@ -267,19 +291,19 @@ class PortalLayoutTest {
     /** Every shortcut stays reachable and New Chat stays fixed in a short or enlarged window. */
     private fun reachable(height:Int,fontScale:Float){
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
-            Box(Modifier.fillMaxWidth().height(height.dp)) { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
+            Box(Modifier.fillMaxWidth().height(height.dp)) { exploreDirectory() }
         }}
         for(id in listOf("philosophy","literature")) {
             val card=compose.onNodeWithTag("dashboard-module-$id")
-            compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-$id"))
+            compose.onNodeWithTag("explore-grid").performScrollToNode(hasTestTag("dashboard-module-$id"))
             card.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick){assertTrue(it())}
             awaitExploreOption(id)
             compose.onNodeWithContentDescription("Back").performClick()
             compose.waitUntil(8_000L){compose.onAllNodesWithTag("explore-option-$id").fetchSemanticsNodes().isEmpty()}
             card.assertIsDisplayed()
         }
-        compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
+        compose.onNodeWithTag("workspace-nav-explore").assertIsDisplayed()
     }
-    @Test fun dashboardRemainsReachableOnShortScreen()=reachable(480,1f)
-    @Test fun dashboardRemainsReachableInLandscapeWithLargeText()=reachable(360,1.3f)
+    @Test fun exploreRemainsReachableOnShortScreen()=reachable(480,1f)
+    @Test fun exploreRemainsReachableInLandscapeWithLargeText()=reachable(360,1.3f)
 }

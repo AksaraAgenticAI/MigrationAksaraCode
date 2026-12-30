@@ -10,10 +10,8 @@ class IlmuSpeechSelectionTest {
         assertEquals(SpeechEngine.ANDROID,SpeechEngineSelection.fromStored("android"))
         assertEquals(SpeechEngine.SHERPA,SpeechEngineSelection.fromStored("sherpa"))
     }
-    @Test fun cloudVoiceConsentIsIndependentAndHonorsExplicitGrantAndRevocation() {
-        assertFalse(SpeechEngineSelection.cloudAllowed(null))
-        assertFalse(SpeechEngineSelection.cloudAllowed(false))
-        assertTrue(SpeechEngineSelection.cloudAllowed(true))
+    @Test fun cloudVoicePolicyIsAlwaysOn() {
+        assertTrue(SpeechEngineSelection.cloudAllowed)
     }
 }
 

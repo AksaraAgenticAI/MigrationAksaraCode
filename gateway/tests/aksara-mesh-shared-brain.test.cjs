@@ -59,7 +59,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
  assert.match(voice,/VOICE ADAPTIVE/);assert.doesNotMatch(voice,/MOD CAHAYA|MOD GELAP|AKSARA SHARED BRAIN/);
  assert.match(ALL,/Forge ialah infrastruktur pembangunan/);
  assert.match(ALL,/pengguna tidak perlu mendaftar, menaip token atau memasukkan API key/);
- assert.match(ALL,/Cortex dibuka dengan pemilih Code di atas Main Chat, fail Linux melalui Storage dalam Cortex, dan System Monitor dalam Settings Cortex/);
+ assert.match(ALL,/Cortex dibuka dengan Code pada navigasi bawah, fail Linux melalui Storage dalam Cortex, dan System Monitor dalam Settings Cortex/);
  assert.match(ALL,/Cortex ada Dashboard sendiri/);
 });
 

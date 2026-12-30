@@ -171,7 +171,7 @@ test("knowledge matches the implemented product",()=>{
  assert.ok(opened.length>=10);
  const told=section("settings-map").text.match(/Mengikut susunan: (.*?)\. Notification menyenaraikan/)[1].replace(/ \([^)]*\)/g,"").split(/, | dan /);
  assert.deepEqual(told,opened);
- assert.match(settings.slice(settings.indexOf('"Chat & Lampiran" -> {')),/AksaraSettingsRow\("Dreaming Memory"/);
+ assert.match(read(app+"feature/core/WorkspaceDirectory.kt"),/DashboardModule\("dreaming-memory","Dreaming Memory"/);
  assert.doesNotMatch(all,/Settings (?:>|→) Dreaming Memory/);
  // Which ILMU model each kind of work asks first.
  const Ilmu=require("../gateway/netlify/functions/lib/aksara-ilmu"),model={[Ilmu.REASONING]:["model penaakulan","the reasoning model"],[Ilmu.PLAN]:["Claw Free dahulu","the Claw Free model first"],[Ilmu.FAST]:["model pantas","a fast paid one"]};

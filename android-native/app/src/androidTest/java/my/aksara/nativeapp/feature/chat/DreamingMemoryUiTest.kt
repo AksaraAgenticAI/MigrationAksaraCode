@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.chat
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -13,6 +14,7 @@ import java.io.File
 import my.aksara.nativeapp.VisualTestActivity
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.storage.*
+import my.aksara.nativeapp.feature.core.WorkspaceDirectory
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -88,19 +90,43 @@ class DreamingMemoryUiTest {
         assertFalse(notes.contains("kopi"));assertTrue(notes.contains(name))
     }
 
-    @Test fun dreamingMemoryStandsAboveSessionInChatAndReportIsLast(){
+    @Test fun reportIsLastAndChatSettingsRetainSessionsWithoutDuplicateMemory(){
         compose.setContent { AksaraScreen(ChatState(loaded=true,memoryEnabled=true),initialOverlay="settings") }
         fun top(text:String)=compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
         assertTrue(top("Report a Problem")>top("About"))
         compose.onNodeWithText("Dreaming Memory").assertDoesNotExist()
         compose.onAllNodesWithText("Chat").onLast().performScrollTo().performClick()
-        assertTrue(top("Session")>top("Dreaming Memory"))
-        compose.onNodeWithText("Dreaming Memory").performScrollTo().performClick()
+        for(text in listOf("Session","Export JSON","Import JSON"))compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Dreaming Memory").assertDoesNotExist()
+    }
+
+    @Test fun dreamingMemoryOpensFromCoreAndBackReturnsToCore(){
+        compose.setContent {
+            var page by remember{mutableIntStateOf(WorkspaceDestination.CHAT.page)}
+            val navigation=remember{WorkspaceNavigation{page=it}}
+            val workspace=rememberSaveableStateHolder()
+            val haze=remember{HazeState()}
+            Box(Modifier.fillMaxSize()){
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
+                CompositionLocalProvider(LocalBackdrop provides haze,LocalWorkspaceNavigation provides navigation){
+                    workspace.SaveableStateProvider(page){
+                        if(page==WorkspaceDestination.CORE.page)WorkspaceDirectory(WorkspaceDestination.CORE)
+                        else AksaraScreen(ChatState(loaded=true,memoryEnabled=true))
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("workspace-nav-core").performClick()
+        compose.onNodeWithTag("dashboard-module-persona").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed().performClick()
         for(text in listOf("Memory","About Me","Dream History","Clear Memory"))compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
         keep("settings-page")
-        // Back leads to the Chat page it was opened from.
+        compose.onNodeWithText("About Me").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Back").performClick()
-        for(text in listOf("Dreaming Memory","Session","Export JSON"))compose.onNodeWithText(text).assertExists()
-        listOf("Memory","About Me","Clear Memory").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.onNodeWithText("Clear Memory").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithTag("dashboard-module-persona").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
+        for(text in listOf("Memory","About Me","Clear Memory","Session"))compose.onNodeWithText(text).assertDoesNotExist()
     }
 }

@@ -13,7 +13,6 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.voice.LocalVoiceTranslation
 import my.aksara.nativeapp.feature.voice.BundledSpeech
 import my.aksara.nativeapp.feature.voice.SpeechEngine
-import my.aksara.nativeapp.feature.voice.IlmuVoiceConsent
 import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
 
 @Composable internal fun VoiceModelsContent(chatBusy:Boolean,speechSettings:@Composable ()->Unit={}){
@@ -40,16 +39,15 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     AksaraGlobalSelector(listOf("Speech","Translation"),tab){tab=it}
     if(tab=="Speech"){
         AksaraSettingsCluster {
-        var cloud by remember{mutableStateOf(IlmuVoiceConsent.allowed(app))}
         AksaraText(uiLabel("Selecting ILMU lets active microphone audio and selected reading text reach ILMU AI.","Memilih ILMU membenarkan audio mikrofon aktif dan teks bacaan terpilih dihantar kepada ILMU AI."),size=11f,line=16f)
-        SpeechEngineSelector("ILMU AI (Cloud)",true,speechEngine==SpeechEngine.ILMU&&cloud,!chatBusy){
-            BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU;cloud=true
+        SpeechEngineSelector("ILMU AI (Cloud)",true,speechEngine==SpeechEngine.ILMU,!chatBusy){
+            BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU
         }
         SpeechEngineSelector("Sherpa ONNX Engine",sherpaReady,speechEngine==SpeechEngine.SHERPA,!chatBusy){
-            BundledSpeech.select(app,SpeechEngine.SHERPA);speechEngine=SpeechEngine.SHERPA;cloud=false
+            BundledSpeech.select(app,SpeechEngine.SHERPA);speechEngine=SpeechEngine.SHERPA
         }
         SpeechEngineSelector("Android Speech Engine",androidReady,speechEngine==SpeechEngine.ANDROID,!chatBusy){
-            BundledSpeech.select(app,SpeechEngine.ANDROID);speechEngine=SpeechEngine.ANDROID;cloud=false
+            BundledSpeech.select(app,SpeechEngine.ANDROID);speechEngine=SpeechEngine.ANDROID
         }
         }
         speechSettings()
@@ -113,11 +111,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         }
     }
     AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=16f,weight=600)
-    VoiceDiagnosticRow("ILMU AI",when {
-        BundledSpeech.engine(app)!=SpeechEngine.ILMU->"Available to select"
-        IlmuVoiceConsent.allowed(app)->"Selected"
-        else->"Consent required"
-    })
+    VoiceDiagnosticRow("ILMU AI",if(BundledSpeech.engine(app)==SpeechEngine.ILMU)"Selected" else "Available to select")
     VoiceDiagnosticRow("Sherpa ONNX Engine",if(BundledSpeech.isAvailable(app)) {
         if(BundledSpeech.engine(app)==SpeechEngine.SHERPA)"Selected" else "Built-in"
     } else "Unavailable")

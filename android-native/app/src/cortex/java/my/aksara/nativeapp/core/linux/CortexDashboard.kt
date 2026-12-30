@@ -17,7 +17,7 @@ import my.aksara.nativeapp.feature.dashboard.*
 
 /** The Explore Cortex cards in display order. A route is the workspace dialog the card opens. A
  * "Settings:" route is a page of Cortex Settings, which keeps its own entry. */
-private val cortexDestinations=listOf(
+internal val cortexDestinations=listOf(
     DashboardModule("cortex-ubuntu","Ubuntu","Native ELF Loader","terminal",route="Settings:Ubuntu",artwork=R.drawable.dashboard_ubuntu),
     DashboardModule("cortex-opencode","OpenCode","Coding Agent","code",route="Settings:OpenCode",artwork=R.drawable.dashboard_opencode),
     DashboardModule("cortex-github","GitHub","Repositories","github",route="GitHub",artwork=R.drawable.dashboard_github),
@@ -40,31 +40,19 @@ internal fun isCortexHubPage(dialog:String)=
 @Composable internal fun CortexDashboard(scroll:LazyGridState,search:String?,onSearch:(String?)->Unit,onClose:()->Unit,onOpen:(String)->Unit,onTutorials:(String)->Unit) {
     val english=uiLabel("en","ms")=="en"
     val subjects=remember(english){CortexTutorials.all.map{it.category.text(english)}.distinct()}
-    var category by remember{mutableStateOf<String?>(null)}
-    DashboardFrame(active=true,onClose=onClose,dialogOpen=category!=null,dialog={
-        category?.let { title->
-            ExploreMenu(title,cortexDestinations,{category=null}){module->module.route?.let(onOpen)}
-        }
-    }) { columns,_->
+    DashboardFrame(active=true,onClose=onClose) { columns,_->
         DashboardSearchPill(uiLabel("Search Tutorials","Cari Tutorial"),search,onSearch,"cortex-dashboard-search",
             Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
         val query=search.orEmpty()
         if(query.isNotBlank())TutorialResults(query,english,onTutorials)
         else DashboardScroll { edge->
             val beyond=remember(scroll){scroll.beyond()}
-            val fit=dashboardTitleFit(cortexHubModules,maxWidth,columns)
-            val heights=dashboardCardHeights(cortexHubModules,maxWidth,columns,fit)
             val fullRow:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
             LazyVerticalGrid(GridCells.Fixed(columns),Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("cortex-dashboard-grid"),state=scroll,
                 contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+14.dp,bottom=edge.bottom+12.dp),
                 horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
-                item("heading",span=fullRow){DashboardHeading("Explore Cortex")}
-                itemsIndexed(cortexHubModules,key={_,it->it.id},contentType={_,_->"module"}){index,module->
-                    DashboardCard(module,heights[index],fit){category=module.category}
-                }
                 item("tutorials",span=fullRow){
                     Column(Modifier.fillMaxWidth()) {
-                        DashboardDivider(Modifier.padding(top=6.dp))
                         DashboardSection("Tutorial")
                     }
                 }

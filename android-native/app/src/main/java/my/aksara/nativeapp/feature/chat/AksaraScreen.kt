@@ -1,4 +1,5 @@
 package my.aksara.nativeapp.feature.chat
+import my.aksara.nativeapp.feature.core.WorkspaceDirectory
 
 import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.AksaraPermissions
@@ -392,7 +393,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         val request=nativeRequest?:return@LaunchedEffect
         when(request.target){
             "today"->{navigation.today();onNativeConsumed(request.id)}
-            "linux"->{navigation.navigate(linuxPage);onNativeConsumed(request.id)}
+            "linux"->{navigation.select(WorkspaceDestination.CODE);onNativeConsumed(request.id)}
+            "dashboard"->{navigation.select(WorkspaceDestination.EXPLORE);onNativeConsumed(request.id)}
             else -> {
                 navigation.navigate(chatPage)
                 if(request.uris.isNotEmpty()){
@@ -489,11 +491,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         label="island-space")
     // The spring runs a little past its target. Past zero that is a negative height, which layout refuses with a crash.
     val islandSlotHeight=islandSlotSpring.coerceAtLeast(0.dp)
-    val workspaceSelection=androidx.compose.animation.core.animateFloatAsState(if(currentPage==linuxPage)1f else 0f,
-        animationSpec=if(motionBudget&&aksaraAnimationsEnabled())androidx.compose.animation.core.spring(dampingRatio=.88f,stiffness=650f) else androidx.compose.animation.core.snap(),
-        label="shared workspace selection")
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceActionError provides attachmentError,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true},LocalWorkspaceSelection provides workspaceSelection){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceActionError provides attachmentError,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true}){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalWorkspaceVisibleFocus provides pageFocusForIsland) {
     val launchVeil=LaunchWelcome.veil()
@@ -525,6 +524,10 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       Box(Modifier.fillMaxSize().aksaraModalForeground(dashboardFocusVisible && !flatTheme)) {
       if (page == linuxPage) {
         my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
+      } else if(page==WorkspaceDestination.CORE.page||page==WorkspaceDestination.EXPLORE.page) {
+        CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
+            WorkspaceDirectory(if(page==WorkspaceDestination.CORE.page)WorkspaceDestination.CORE else WorkspaceDestination.EXPLORE)
+        }
       } else {
         AksaraScreen(workspaceChatState, growingReply=growingReply, growingReplyLength=growingReplyLength, growingReplyChunks=growingReplyChunks, onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
@@ -1088,6 +1091,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             "memory-session-manager"->sessionsParent.also{sessionsParent=null}
             else->if(overlay?.let(::overlayPage)==true)pageParent.also{pageParent=null} else null
         }
+        if(overlay==null)workspaceNavigation?.returnFromDirectory()
     }
     LaunchedEffect(workspaceNavigation?.requestedPage,screenActive){
         val page=workspaceNavigation?.requestedPage
@@ -1143,7 +1147,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                     top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally) {
                 if(!workspaceHeaderHidden(imeOpen)) WorkspaceHeaderRow(Modifier.testTagCompat("topbar")) {
                     WorkspaceHeaderIcon("menu","Dashboard",{AksaraFeedback.play(context,AksaraSound.DASHBOARD);open("dashboard")})
-                    AksaraWorkspaceSwitch(false,Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                     WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);open("settings")})
                 }
                 WorkspaceIslandSlot(false,state,onStop)
@@ -1333,6 +1337,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         }
                     )
                 }
+            if(!imeOpen) WorkspaceBottomNavigation(WorkspaceDestination.CHAT)
             }
             }
             val thinkingFocused=AksaraModalFocusLayer(scene,{thinkingFocus.value},Modifier.fillMaxSize(),takesTouch=composerThinkingOpen)

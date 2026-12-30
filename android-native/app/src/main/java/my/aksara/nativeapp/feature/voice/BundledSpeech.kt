@@ -21,7 +21,7 @@ internal object SpeechEngineSelection {
         "android"->SpeechEngine.ANDROID
         else->SpeechEngine.ILMU
     }
-    fun cloudAllowed(explicit:Boolean?)=explicit==true
+    const val cloudAllowed = true
 }
 
 internal object BundledSpeech {
@@ -35,7 +35,6 @@ internal object BundledSpeech {
     fun select(context: Context, engine: SpeechEngine) {
         context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).edit()
             .putString("asr_engine_v2", engine.name.lowercase(java.util.Locale.ROOT)).apply()
-        IlmuVoiceConsent.set(context,engine==SpeechEngine.ILMU)
     }
 
     fun isAvailable(app: Context): Boolean =

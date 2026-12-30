@@ -91,9 +91,9 @@
    },
    "ranked": [
     "voice-audio",
+    "memory-control",
     "conversation-history",
-    "mcp-connectors",
-    "sara-character"
+    "mcp-connectors"
    ]
   },
   {
@@ -1250,8 +1250,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "memory-control",
-    "retired-features"
+    "aksara-dashboard",
+    "memory-control"
    ]
   },
   {
@@ -1367,7 +1367,7 @@
     "offline-use",
     "askesis-memory",
     "dreaming-memory",
-    "memory-retrieval"
+    "memory-control"
    ]
   },
   {
@@ -2049,8 +2049,8 @@
    },
    "ranked": [
     "explore-content",
-    "aksara-dashboard",
     "today-library",
+    "aksara-dashboard",
     "writing-studio"
    ]
   }

@@ -52,7 +52,7 @@ class CortexComposerPositionTest {
         aksara.close()
     }
     private fun code(){
-        aksara.tap(By.text("Code")){aksara.view(TerminalView::class.java)!=null}
+        aksara.tap(By.desc("Code")){aksara.view(TerminalView::class.java)!=null}
         aksara.see(paste);aksara.see(enter)
         // The island's greeting stays for eight seconds after launch and takes a row above the terminal. Positions are
         // compared without it; no new greeting starts while Code is open.
@@ -90,9 +90,9 @@ class CortexComposerPositionTest {
         code()
         val height=aksara.device.displayHeight
         val (terminal,dock)=settled("the terminal ends above the composer",::aboveDock)
-        val header=aksara.see(By.text("Code")).visibleBounds
+        val header=aksara.see(By.desc("Dashboard")).visibleBounds
         aksara.shot("code-composer")
-        assertTrue("In the lowest part of the screen: $dock of $height",dock.top>height*.8f)
+        assertTrue("In the lowest part of the screen: $dock of $height",dock.top>height*.7f)
         assertTrue("Level with Main Chat: $chat, $dock",abs(chat.centerY()-dock.centerY())<=16*aksara.dp)
         assertTrue("The terminal starts below the header: $header, $terminal",terminal.top>=header.bottom)
         assertTrue("No empty band between them: $terminal, $dock",dock.top-terminal.bottom<=32*aksara.dp)

@@ -29,10 +29,10 @@ internal fun AksaraSettings(
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"privacy","Privacy"->"";"Memori & Privasi"->"Chat & Lampiran";"memory-summary"->"Dreaming Memory";else->initialSection}) }
+    var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"privacy","Privacy"->"";"Memori & Privasi"->"Chat & Lampiran";"memory-summary","core-memory"->"Dreaming Memory";else->initialSection}) }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
-    var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection=="memory-summary")MemoryPages.HOME else "") }
+    var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection in setOf("memory-summary","core-memory"))MemoryPages.HOME else "") }
     var confirmClearMemory by remember { mutableStateOf(false) }
     var confirmExport by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -40,7 +40,7 @@ internal fun AksaraSettings(
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
     val ilmu=remember{IlmuCheck()}
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank())expanded="Chat & Lampiran"};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank()){if(initialSection=="core-memory")onClose() else expanded="Chat & Lampiran"}};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
@@ -99,8 +99,11 @@ internal fun AksaraSettings(
                                 "Dreaming Memory" -> {
                                     val canEdit=state.loaded&&!state.busy
                                     AksaraMemoryContent(state,memoryPage,{memoryPage=it},onMemory)
-                                    if(memoryPage==MemoryPages.HOME)AksaraSettingsCluster {
-                                        AksaraSettingsLine(uiLabel("Clear Memory","Kosongkan Memori"),"trash",null,Modifier.aksaraBouncyClick(enabled=canEdit){confirmClearMemory=true},canEdit,AksaraSemanticColour.error)
+                                    if(memoryPage==MemoryPages.HOME){
+                                        AksaraSettingsCluster {
+                                            AksaraSettingsLine(uiLabel("Clear Memory","Kosongkan Memori"),"trash",null,Modifier.aksaraBouncyClick(enabled=canEdit){confirmClearMemory=true},canEdit,AksaraSemanticColour.error)
+                                        }
+                                        my.aksara.nativeapp.feature.core.MemoryAbout()
                                     }
                                 }
                                 "Chat & Lampiran" -> {
@@ -109,7 +112,6 @@ internal fun AksaraSettings(
                                     val draftDeleteFailed=uiLabel("Could not delete draft.","Gagal memadam draf.")
                                     val canEdit=state.loaded&&!state.busy
                                     AksaraSettingsCluster {
-                                        AksaraSettingsRow("Dreaming Memory","dreaming-memory",{notice="";memoryPage=MemoryPages.HOME;expanded="Dreaming Memory"})
                                         AksaraSettingsLine(uiLabel("Session","Sesi"),"history",null,Modifier.aksaraBouncyClick(enabled=canEdit,onClick=onSessions),canEdit)
                                     }
                                     AksaraGroupLabel(uiLabel("Files","Fail"))

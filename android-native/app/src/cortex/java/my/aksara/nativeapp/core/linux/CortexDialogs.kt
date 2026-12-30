@@ -58,6 +58,7 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
     }
     /** Opened from the header, so closing it returns to the workspace. */
     fun openFromHeader(destination:String){dialogOrigin="";fromTutorial=false;fromProjects=false;tutorialSearch=null;dialog=destination}
+    fun openFromExplore(destination:String){openFromHeader(destination);dialogOrigin="Explore"}
     /** Opened from the Dashboard, so closing it returns there. */
     fun openFromDashboard(destination:String,tutorialSubject:String=""){
         this.tutorialSubject=tutorialSubject
@@ -82,13 +83,14 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
             projects -> "Projects"
             tutorial -> "Tutorial Library"
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
-                if(dialogOrigin==DASHBOARD) "Doctor" else "Settings:Doctor"
+                if(dialogOrigin in setOf(DASHBOARD,"Explore")) "Doctor" else "Settings:Doctor"
             dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
             dialog=="Settings:Licences" -> "Settings:About Cortex"
             dialogOrigin==DASHBOARD && isCortexHubPage(dialog) -> {
                 dialogOrigin=""
                 DASHBOARD
             }
+            dialogOrigin=="Explore"&&isCortexHubPage(dialog)->{dialogOrigin="";""}
             dialog.startsWith("Settings:") -> "Settings"
             else -> {
                 dialogOrigin=""

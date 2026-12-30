@@ -277,4 +277,19 @@ class LocalChatRouteTest {
         assertTrue(LocalChatRoute.prompt("Bahasa apa?",emptyList(),"",false,contextTokens=2048,product=fact).contains(fact))
         assertFalse(LocalChatRoute.prompt("Bahasa apa?",emptyList(),"",false,contextTokens=640,product=fact).contains("LIVE TRANSLATION"))
     }
+    @Test fun localPersonaUsesTheSameProfileWithoutDroppingCurrentQuestion(){
+        val profile="# Personality\nSpeak casually in Malaysian Malay."
+        val prompt=LocalChatRoute.prompt("hello",emptyList(),"",false,contextTokens=2048,persona=profile)
+        assertTrue(prompt.contains(profile))
+        assertTrue(prompt.startsWith(NativeIdentity.localInstruction))
+        assertTrue(prompt.endsWith("hello"))
+        val tight=LocalChatRoute.prompt("hello",emptyList(),"",false,contextTokens=512,persona=profile)
+        assertFalse(tight.contains(profile))
+        assertTrue(tight.endsWith("hello"))
+        val longProfile=("# Personality\nSpeak casually.\n"+"Long line ".repeat(500))
+        val fitted=LocalChatRoute.fittedPersona(longProfile,"hello",1024)
+        assertTrue(fitted.contains("Speak casually."))
+        assertFalse(fitted.contains("Long line"))
+        assertTrue(fitted.toByteArray(Charsets.UTF_8).size<=512)
+    }
 }
