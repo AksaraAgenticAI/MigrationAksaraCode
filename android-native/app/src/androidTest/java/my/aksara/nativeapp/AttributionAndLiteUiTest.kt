@@ -260,6 +260,20 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithText("CC").assertDoesNotExist()
     }
 
+    @Test fun voiceLanguageIsIndependentOfPersonalityAndOffersOnlyThreeChoices() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="voice-fixture") }
+        compose.onNodeWithTag("voice-tune").performClick()
+        compose.onNodeWithTag("voice-language").assertExists().performClick()
+        compose.onNode(hasText("Malay") or hasText("Bahasa Melayu")).assertExists()
+        compose.onNode(hasText("English") or hasText("Bahasa Inggeris")).assertExists()
+        compose.onNodeWithText("Mandarin").assertExists()
+        compose.onNode(hasText("Automatic") or hasText("Automatik")).assertDoesNotExist()
+        compose.onNode(hasText("Indonesian") or hasText("Bahasa Indonesia")).assertDoesNotExist()
+        compose.onNode(hasText("Cantonese") or hasText("Kantonis")).assertDoesNotExist()
+        compose.onNodeWithText("Mandarin").performClick()
+        compose.onNodeWithTag("voice-language").assertExists()
+    }
+
     @Test fun dashboardAndMemoryManagementRemainSeparate() {
         compose.setContent { AksaraScreen(ChatState(loaded = true)) }
         compose.onNodeWithContentDescription("Search").assertDoesNotExist()

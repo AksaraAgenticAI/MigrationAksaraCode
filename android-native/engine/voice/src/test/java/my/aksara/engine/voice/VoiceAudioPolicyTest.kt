@@ -25,4 +25,11 @@ class VoiceAudioPolicyTest {
         assertTrue(VoiceAudioPolicy.rms(byteArrayOf(0,64,0,-64),4)>0.4f)
         assertEquals(0f,VoiceAudioPolicy.rms(byteArrayOf(1),1),0.00001f)
     }
+    @Test fun playbackRouteOnlySamplesServiceAtMeaningfulCadence(){
+        var last:Long?=null
+        val observed=(0L until 2_000L step 20L).count{now->
+            VoiceAudioPolicy.shouldObservePlaybackRoute(last,now).also{if(it)last=now}
+        }
+        assertEquals(4,observed)
+    }
 }

@@ -70,6 +70,16 @@ class AnswerTextIntegrityTest {
                 assertEquals(text,decoder.text)
             }
     }
+    @Test fun appendOnlyVoiceCommitIsAnExactCorrelatedPreDeltaStage(){
+        assertEquals(ChatEvent.Stage(VOICE_TEXT_COMMITTED),Ndjson.parse("""{"type":"stage","phase":"voice_text_committed"}"""))
+        assertNull(Ndjson.parse("""{"type":"stage","phase":"voice_text_committed_extra"}"""))
+        assertEquals(ChatEvent.Stage("researching"),Ndjson.parse("""{"type":"stage","phase":"researching"}"""))
+        assertTrue(voiceCommitAdmitted(true,true,null,false))
+        assertFalse(voiceCommitAdmitted(false,true,null,false))
+        assertFalse(voiceCommitAdmitted(true,false,null,false))
+        assertFalse(voiceCommitAdmitted(true,true,1L,false))
+        assertFalse(voiceCommitAdmitted(true,true,null,true))
+    }
     @Test fun aGatewayAnswerIsReadUnchanged(){
         for((name,text) in cases){
             for(split in splits(text))assertEquals(name,text,split.joinToString(""){

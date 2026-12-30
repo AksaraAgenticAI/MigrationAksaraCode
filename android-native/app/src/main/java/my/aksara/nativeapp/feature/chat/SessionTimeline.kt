@@ -28,3 +28,13 @@ fun groupSessions(archive: List<Message>, sessionStarts: List<String>): List<Arc
     flush()
     return result
 }
+
+/** Exact archive grouping, reused across updates to the live reply. The
+ * caller caches this only while the immutable archive and boundaries agree. */
+internal class ConversationArchiveProjection(archive: List<Message>, starts: List<String>) {
+    val latestFirst = groupSessions(archive, starts).asReversed()
+    fun contains(id: String?): Boolean = id != null && latestFirst.any { session -> session.messages.any { it.id == id } }
+    fun withVisible(current: List<Message>, alreadySaved: Boolean): List<ArchivedConversation> =
+        if (current.isNotEmpty() && !alreadySaved) listOf(ArchivedConversation(current.first().id, current)) + latestFirst
+        else latestFirst
+}

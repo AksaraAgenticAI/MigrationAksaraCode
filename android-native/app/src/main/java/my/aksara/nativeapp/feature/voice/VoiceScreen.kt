@@ -47,17 +47,16 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
     val modePicker=voiceDialog=="mode"
     val stylePicker=voiceDialog=="style"
+    val languagePicker=voiceDialog=="language"
     val voicePicker=voiceDialog=="voice"
     val tuning=voiceDialog=="tune"
     // Personality and Thinking Mode are opened from the voice settings and return there.
-    fun closeDialog(){voiceDialog=if(voiceDialog=="mode"||voiceDialog=="style"||voiceDialog=="voice")"tune" else null}
+    fun closeDialog(){voiceDialog=if(voiceDialog=="mode"||voiceDialog=="style"||voiceDialog=="language"||voiceDialog=="voice")"tune" else null}
     val spokenLanguageLabels=VoiceSpokenLanguages.associateWith { code -> when(code) {
         "ms-MY" -> uiLabel("Malay","Bahasa Melayu")
         "en" -> uiLabel("English","Bahasa Inggeris")
-        "id" -> uiLabel("Indonesian","Bahasa Indonesia")
         "zh" -> uiLabel("Mandarin","Mandarin")
-        "yue" -> uiLabel("Cantonese","Kantonis")
-        else -> uiLabel("Automatic","Automatik")
+        else -> uiLabel("Malay","Bahasa Melayu")
     }}
     val voiceLabels=listOf(
         uiLabel("Voice 1 · Female","Suara 1 · Wanita"),uiLabel("Voice 2 · Male","Suara 2 · Lelaki"),
@@ -216,9 +215,9 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides pickerBack){
         Box(Modifier.fillMaxSize().clickable{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || stylePicker || voicePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || stylePicker || languagePicker || voicePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
-                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(tuning||voicePicker)uiLabel("Voice","Suara") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
+                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(languagePicker)uiLabel("Language","Bahasa") else if(tuning||voicePicker)uiLabel("Voice","Suara") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
                         onBack={closeDialog()},size=17f
                     )
                     
@@ -243,6 +242,10 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Aksara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                             Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                         }
+                        Spacer(Modifier.height(8.dp))
+                        AksaraText(uiLabel("Language","Bahasa"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+                        Spacer(Modifier.height(4.dp))
+                        AksaraButton(spokenLanguageLabels.getValue(restoreVoiceSpokenLanguage(spokenLanguage)),{voiceDialog="language"},Modifier.fillMaxWidth().semantics{testTag="voice-language"},size=11f,height=42.dp,radius=17.dp)
                         Spacer(Modifier.height(8.dp))
                         AksaraButton(voiceLabels[voiceIds.indexOf(selectedVoice).coerceAtLeast(0)],{voiceDialog="voice"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)
                         Spacer(Modifier.height(8.dp));AksaraText(uiLabel("Volume","Volum"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp))
@@ -293,14 +296,34 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             " · AGC "+(if(state.automaticGainControl)"ON" else uiLabel("Unavailable","Tidak tersedia"))+
                             uiLabel(" · MIC level "," · Aras MIC ")+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
+                        val latency=state.latency
+                        val asr=state.asrMetrics
+                        val unavailable=uiLabel("Unavailable","Tiada ukuran")
+                        fun ms(value:Long?)=value?.let{"${it}ms"}?:unavailable
+                        fun count(value:Long?)=value?.toString()?:unavailable
+                        AksaraText(uiLabel("Voice latency · current turn","Latensi suara · giliran semasa"),size=12f,weight=600)
+                        AksaraText(uiLabel("ASR setup / gateway admission","Persediaan ASR / kemasukan gateway")+": "+ms(asr.setupMs)+" / "+ms(asr.admissionMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Speech stop → transcript / upstream final","Pertuturan berhenti → transkrip / akhir upstream")+": "+ms(latency.asrFinalMs)+" / "+ms(latency.gatewayAsrFinalMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Transcript → first text / model done","Transkrip → teks pertama / model siap")+": "+ms(latency.firstModelTextMs)+" / "+ms(latency.modelCompleteMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("GLM gateway admission / provider first / total","Kemasukan gateway GLM / teks provider / jumlah")+": "+ms(latency.gatewayGlmAdmissionMs)+" / "+ms(latency.gatewayGlmFirstTextMs)+" / "+ms(latency.gatewayGlmCompletionMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Transcript → TTS dispatch / TTS → first PCM","Transkrip → hantar TTS / TTS → PCM pertama")+": "+ms(latency.firstTtsRequestMs)+" / "+ms(latency.firstPcmMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("TTS gateway admission / upstream headers / PCM","Kemasukan gateway TTS / header upstream / PCM")+": "+ms(latency.gatewayAdmissionMs)+" / "+ms(latency.gatewayTtsHeaderMs)+" / "+ms(latency.gatewayFirstPcmMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Transcript → native write / playback head","Transkrip → tulis audio / kepala playback")+": "+ms(latency.firstNativeWriteMs)+" / "+ms(latency.firstPlaybackMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Speech stop → native playback (not acoustic)","Pertuturan berhenti → playback native (bukan akustik)")+": "+ms(latency.endToPlaybackMs),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("ASR socket commits / finals / PCM frames","Commit ASR / final / bingkai PCM")+": "+count(asr.commitCount)+" / "+count(asr.finalCount)+" / "+count(asr.pcmFrameCount),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("GLM provider dispatches / TTS requests","Penghantaran provider GLM / permintaan TTS")+": "+(latency.glmDispatchCount?.toString()?:uiLabel("Unavailable","Tiada ukuran"))+" / "+latency.ttsRequests,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("TTS input characters / last upstream completion / playback underruns","Aksara input TTS / akhir upstream / gangguan playback")+": "+latency.ttsRequestedCharacters+" / "+ms(latency.lastTtsUpstreamCompleteMs)+" / "+(latency.playbackUnderruns?.toString()?:uiLabel("Unavailable","Tiada ukuran")),size=10f,color=AksaraColors.muted)
                         }
                     } else if(modePicker){
                         my.aksara.nativeapp.feature.chat.ThinkingModeSelector(mode,onMode=onMode)
-                    } else {
-                        AksaraText(uiLabel("Spoken language","Bahasa pertuturan"),Modifier.fillMaxWidth(),size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+                    } else if(languagePicker){
                         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoiceSpokenLanguages.map{spokenLanguageLabels.getValue(it)},spokenLanguageLabels.getValue(restoreVoiceSpokenLanguage(spokenLanguage)),vertical=true){choice->
                             VoiceSpokenLanguages.firstOrNull{spokenLanguageLabels[it]==choice}?.let(onSpokenLanguage)
-                            voiceDialog=null
+                            voiceDialog="tune"
+                        }
+                    } else if(stylePicker){
+                        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("Aksara"),"Aksara",vertical=true){choice->
+                            onStyle(choice);voiceDialog="tune"
                         }
                     }
                 }

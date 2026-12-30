@@ -27,17 +27,19 @@ class AksaraMacrobenchmark {
     // Partial is what a person has after installation: the baseline profile and nothing else. None and Full are the ends of
     // the scale, and show how much any profile could gain on the same device.
     @Test fun coldStartup() = start(CompilationMode.Partial(), 15)
+    @Test fun warmStartup() = start(CompilationMode.Partial(), 15, StartupMode.WARM)
+    @Test fun hotStartup() = start(CompilationMode.Partial(), 15, StartupMode.HOT)
     @Test fun coldStartupUncompiled() = start(CompilationMode.None())
     @Test fun coldStartupCompiled() = start(CompilationMode.Full())
     @Test fun chatDashboardMotion() = motion(CompilationMode.Partial())
     @Test fun chatDashboardMotionUncompiled() = motion(CompilationMode.None())
     @Test fun chatDashboardMotionCompiled() = motion(CompilationMode.Full())
 
-    private fun start(compilation: CompilationMode, starts: Int = 6) = benchmark.measureRepeated(
+    private fun start(compilation: CompilationMode, starts: Int = 6, mode: StartupMode = StartupMode.COLD) = benchmark.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(StartupTimingMetric()),
         compilationMode = compilation,
-        startupMode = StartupMode.COLD,
+        startupMode = mode,
         iterations = starts
     ) { startActivityAndWait() }
 

@@ -333,11 +333,11 @@ internal class KittenScene : LiveScene {
             val middleY = (eyes[i * 4 + 1] + eyes[i * 4 + 3]) / 2 + pose[i * 4 + 1] * 46 + body[i * 4 + 1] + tip(i, 1)
             piece.draw(EYES, x(middleX - 142), y(middleY - 122), minOf(x(middleX + 142), width), y(middleY + 122)) { shader ->
                 coat(shader)
-                shader.setFloatUniform("shut", FloatArray(2) { closed[i * 2 + it] - if (it == 0) i * 320 else 0 })
-                shader.setFloatUniform("eyes", FloatArray(4) { eyes[i * 4 + it] })
-                shader.setFloatUniform("look", FloatArray(4) { look[i * 4 + it] })
+                shader.setFloatUniform("shut", closed[i * 2] - i * 320, closed[i * 2 + 1])
+                shader.setFloatUniform("eyes", eyes[i * 4], eyes[i * 4 + 1], eyes[i * 4 + 2], eyes[i * 4 + 3])
+                shader.setFloatUniform("look", look[i * 4], look[i * 4 + 1], look[i * 4 + 2], look[i * 4 + 3])
                 shader.setFloatUniform("lean", leanX.coerceIn(-1f, 1f), leanY.coerceIn(-1f, 1f))
-                shader.setFloatUniform("ball", balls.copyOfRange(i * 8, i * 8 + 8))
+                shader.setFloatUniform("ball", kittenBalls[i])
                 shader.setFloatUniform("tilt", cos(face[i * 4 + 2]), sin(face[i * 4 + 2]))
             }
         }
@@ -383,7 +383,9 @@ internal class KittenScene : LiveScene {
     private val eyes = floatArrayOf(848f, 382f, 965f, 320f, 847f, 777f, 971f, 711f, 821f, 1187f, 924f, 1112f, 837f, 1673f, 953f, 1598f, 839f, 2190f, 935f, 2099f)
     private val ears = floatArrayOf(685f, 303f, 945f, 153f, 680f, 688f, 965f, 518f, 643f, 1130f, 893f, 970f, 661f, 1598f, 906f, 1408f, 659f, 2144f, 864f, 1944f)
     private val closed = floatArrayOf(746f, 191f, 749f, 584f, 712f, 989f, 735f, 1475f, 727f, 1984f)
+    // The measured eyeball geometry never changes. Split once rather than allocate in every eye draw.
     private val balls = floatArrayOf(0f, 2f, 31f, 26.5f, -3f, -2f, 28f, 26.5f, 0f, 0f, 28f, 28f, -2f, -2f, 28f, 28f, -4f, 0f, 33f, 26.5f, -1f, 0f, 28f, 26.5f, 0f, 0f, 35f, 30.5f, -2f, 0f, 32f, 31.5f, 0f, 0f, 33f, 28.5f, -2f, 0f, 31f, 29.5f)
+    private val kittenBalls = Array(COUNT) { balls.copyOfRange(it * 8, it * 8 + 8) }
 }
 
 /** A wood in the mist: gusts, three layers of diffuse fog, birds and falling leaves. */

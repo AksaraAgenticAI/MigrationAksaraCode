@@ -45,6 +45,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 - [Autonomous execution and long-response continuity audit](android-rebuild/AUTONOMOUS-EXECUTION-CONTINUITY-AUDIT.md)
 - [Provider-led document and artifact runtime audit (PR #339)](android-rebuild/PROVIDER_LED_AUTONOMOUS_RUNTIME_AUDIT_2026-12-30.md)
 - [ILMU voice migration and regression audit](android-rebuild/ILMU-VOICE-MIGRATION.md)
+- [Performance V3 and ILMU voice refinement](android-rebuild/PERFORMANCE-V3-VOICE-REFINEMENT.md)
 - [Aksara Renaissance: global technical debt audit](android-rebuild/AKSARA-RENAISSANCE-TECHNICAL-DEBT-AUDIT.md)
 - [Cortex, OpenCode and terminal audit: checkpoint for an independent reviewer](android-rebuild/CORTEX-AUDIT-CHECKPOINT.md)
 - [Physical failure baseline](archive/CONNECTOR-EXECUTION-REPAIR.md)

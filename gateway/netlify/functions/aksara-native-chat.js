@@ -154,7 +154,7 @@ async function handler(event){
   event.streamEnvelopeMs>=20000&&event.streamEnvelopeMs<=(isNetlifyServer?1800000:60000)?event.streamEnvelopeMs:0;
  const inferenceBudget=extendedStream?Math.max(1,Math.min(explicitEnvelope||50000,event.streamDeadline-Date.now())):24500;
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
- event.onProviderTiming?.("inference_budget",{inferenceBudgetMs:inferenceBudget});
+ event.onProviderTiming?.("inference_budget",{inferenceBudgetMs:inferenceBudget,...(r.voiceTurn?{voiceTurn:true}:{})});
  // ILMU's real reasoning route can take >12s before headers. The measured
  // 29.7s first-delta preview does not prove a header timeout, so keep a
  // bounded 32s pre-admission window within the actual operator envelope,
@@ -460,11 +460,25 @@ async function handler(event){
   if(r.url&&research.status!=="page-read"&&tools.some(t=>t.url_context))order.sort((a,b)=>Number(b==="gemini")-Number(a==="gemini"));
   if(functionTask&&!r.imageFallback)order.sort((a,b)=>Number(Potential.nativeFunctionProvider(b))-Number(Potential.nativeFunctionProvider(a)));
   const taskRouteFor=provider=>r.taskRoute?.provider===provider?r.taskRoute:null;
+  // The app may speak completed sentences during an *ordinary* ILMU text
+  // stream, not a unified preface whose authoritative result could be a later
+  // native action. No action, provider, reasoning mode or retrieval is changed
+  // to obtain this optimization. URL/research/media/control-trailer outputs
+  // can be rewritten at finalization, so they remain terminal-only.
+  const voiceAppendOnly=r.voiceTurn&&!unifiedAnswer&&emit&&!attached&&!r.observations&&!r.episode&&
+    !r.search&&!r.searchUnavailable&&!r.url&&!r.crawl&&!r.documentFallback&&!r.imageFallback&&!r.nativeMediaGrant&&
+    !ownSearch&&!p.inlineMemoryNonce&&!functionTask&&!codeTask&&r.format==="default";
   for(const [index,provider] of order.entries()){
    const started=unifiedAnswer?unifiedStarted:Date.now();
    if(control.signal.aborted||!unifiedAnswer&&inferenceDeadline-Date.now()<800)break;
    if(!unifiedAnswer)routes.asked(provider);
-  if(!unifiedAnswer)reportStage("provider_connecting");
+   // Set commitment immediately before actual first visible text, never at
+   // provider dispatch/headers: an unanswered route may still fall back.
+   const voiceEmit=voiceAppendOnly&&provider===Ilmu.ID?text=>{
+    if(text&&!emitted)reportStage("voice_text_committed");
+    emit(text);
+   }:emit;
+   if(!unifiedAnswer)reportStage("provider_connecting");
    try{
     if(unifiedAnswer){answer=unifiedAnswer;dispatchMetrics=contextMetrics(system,question,r.history);}
     else if(provider==="gemini"){
@@ -476,7 +490,7 @@ async function handler(event){
      const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q:r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:question;
      const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,attemptCap(provider,!!emit)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,ownSearch:ownSearch&&!(r.search&&research.sources.length),firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,attemptCap(provider,!!emit)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:voiceEmit,reasoningLevel:r.effort,ownSearch:ownSearch&&!(r.search&&research.sources.length),firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");

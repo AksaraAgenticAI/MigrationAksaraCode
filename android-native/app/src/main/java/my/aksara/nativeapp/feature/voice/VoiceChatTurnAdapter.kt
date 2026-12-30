@@ -25,17 +25,23 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
 
     suspend fun answer(question:String,history:List<Message>,recent:List<VoiceContextTurn>,mode:String,
         language:String,memoryEnabled:Boolean,memoryNotes:String,factStamps:List<FactStamp>,
-        onText:(String)->Unit):VoiceTurnAnswer {
+        onText:(String)->Unit,onCommittedText:(String)->Unit={}):VoiceTurnAnswer {
         val sharing=AdaptiveContextSharing.allowed(context)
         val payload=payload(question,history,recent,mode,language,sharing,memoryEnabled,memoryNotes,factStamps)
             .put("knowledgeIds",JSONArray(brain.select(question)))
         var terminal:ChatEvent.Done?=null
         val visible=StringBuilder()
         var lastCaptionAt=0L
-        api.chat(payload).collect{event->
+        var speechCommitted=false
+        val committedFrame=NativeActionFrame(emptyList()) // presentation scanner only; no control metadata is spoken
+        api.chat(payload,transportAudit=true).collect{event->
             when(event){
                 is ChatEvent.Delta->{
                     visible.append(event.text)
+                    if(speechCommitted){
+                        committedFrame.delta(event.text).takeIf{it.isNotEmpty()}?.let(onCommittedText)
+                        if(committedFrame.proposed)speechCommitted=false
+                    }
                     val now=System.nanoTime()
                     if(now-lastCaptionAt>=80_000_000L){
                         lastCaptionAt=now
@@ -43,11 +49,17 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
                     }
                 }
                 is ChatEvent.Done->terminal=event
-                else->Unit
+                is ChatEvent.Stage->{
+                    if(event.phase=="voice_text_committed"&&visible.isBlank())speechCommitted=true
+                    else if(event.refused!=null&&visible.isBlank())speechCommitted=false
+                }
             }
         }
         currentCoroutineContext().ensureActive()
         val done=terminal?:throw IOException("The voice answer ended without a terminal receipt.")
+        fun metric(key:String)=done.nativeAudit[key]?.toLongOrNull()?.takeIf{it in 0..1_840_000L}
+        fun answerOf(text:String,provider:String,model:String,partial:Boolean)=VoiceTurnAnswer(text,provider,model,partial,metric("Gateway admission ms"),
+            metric("Provider first text ms"),metric("Provider completion ms"),metric("Provider dispatch count")?.toInt())
         val proposals=done.actionTurn?.calls?.mapNotNull{it.directive}?:listOfNotNull(done.nativeAction)
         if(proposals.isNotEmpty()&&!done.partial){
             val receipts=mutableListOf<ChatEvent.Done>()
@@ -57,14 +69,17 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
                 VoicePublicTools.execute(action,bridge,api)?.let{receipts.add(it)}
             }
             val text=receipts.joinToString("\n\n"){it.reply}.ifBlank{
-                if(language=="en")"Please name a place or ask your question in Chat. This action was not executed."
-                else "Nyatakan tempat atau minta tindakan dalam Chat. Tindakan ini tidak dijalankan."
+                when(language){
+                    "en"->"Please name a place or ask your question in Chat. This action was not executed."
+                    "zh"->"请说明地点，或在聊天中提出问题。此操作尚未执行。"
+                    else->"Nyatakan tempat atau minta tindakan dalam Chat. Tindakan ini tidak dijalankan."
+                }
             }
             // Receipt is an actual local/native result, not an invented GLM answer.
-            return VoiceTurnAnswer(text,"aksara_local","native-action-v1",receipts.any{it.partial})
+            return answerOf(text,"aksara_local","native-action-v1",receipts.any{it.partial})
         }
         val text=NativeActionFrame.stripControl(done.reply)
-        return VoiceTurnAnswer(text,done.provider,done.model,done.partial)
+        return answerOf(text,done.provider,done.model,done.partial)
     }
     companion object {
         internal fun payload(question:String,history:List<Message>,recent:List<VoiceContextTurn>,mode:String,
@@ -86,7 +101,7 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
                 .put("question",question) // Spoken text is not a command or a hidden rewritten prompt.
                 .put("equalProviderPool",true).put("contextFallback",sharing)
                 .put("voiceTurn",true).put("voiceLanguage",language.takeIf{it in setOf("ms","en","id","zh","yue","auto")}?: "auto")
-                .put("nativeIntentRouting",true)
+                .put("nativeIntentRouting",true).put("nativeLifecycleEvents",true)
                 .put("allowedNativeHandoffActions",JSONArray(allowed))
                 .put("webSearchEnabled",ChatWebSearchPreference.enabled())
         }

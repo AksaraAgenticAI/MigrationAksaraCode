@@ -76,7 +76,10 @@ test("refresh hint defers to Android and is scoped to active foreground work",()
 test("optical lens follows rounded geometry and Markdown segmentation runs off main",()=>{
  assert.match(read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),/uniform float corner/);
  assert.match(read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt"),/length\(outside\)/);
- assert.match(read(main+"core/design/FluidityMarkdown.kt"),/withContext\(Dispatchers.Default\)\{markdownSegments\(source\)\}/);
+ const markdown=read(main+"core/design/FluidityMarkdown.kt");
+ assert.match(markdown,/val segments=remember \{ MarkdownSegmentsCursor\(\) \}/);
+ assert.match(markdown,/withContext\(Dispatchers.Default\)\{segments.markdownSegments\(source\)\}/);
+ assert.match(markdown,/withContext\(Dispatchers.Default\)\{cursor.split\(source\)/);
 });
 test("physical lens: real scene sampling, rim-only dispersion and scene-toned shoulder",()=>{
  // Owner-approved 2026-12-21 (UX Evolution): specular, touch and dispersion replace the
@@ -332,4 +335,42 @@ test("nested clear glass joins the source without flattening its interior or fol
   }
   const gate=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/LiquidGlassOpticalGateTest.kt");
   assert.match(gate,/assertTrue\("Nested card cuts its enclosing shell: \$child",child\.max\(\)<=24\)/);
+});
+
+test("Performance V3 glass only changes native uniform groups with changed exact inputs",()=>{
+  const k=read("android-native/integrations/look/src/main/java/my/aksara/look/LiquidGlassMaterial.kt");
+  const update=k.slice(k.indexOf("private fun update("),k.indexOf("/** Android's RenderNode"));
+  // Full initialization and retry after failed setters; trigger only affected
+  // uniform groups while keeping the existing RenderEffect invalidation.
+  assert.match(update,/val oldGeometry = previousGeometry\s+val oldMotion = previousMotion/);
+  assert.match(update,/previousGeometry = null\s+previousMotion = null\s+effect = null\s+if \(oldGeometry != geometry\) \{/);
+  const staticGroup=update.split("if (oldGeometry != geometry) {")[1].split("}")[0];
+  const nativeNames=s=>[...s.matchAll(/shader\.setFloatUniform\("([^"]+)"/g)].map(x=>x[1]);
+  assert.deepEqual(nativeNames(staticGroup),["extent","sourceExtent","origin","corner","band","travelBudget"]);
+  for (const [uniform,fields] of Object.entries({
+    light:["lightX","lightY"],touch:["touchX","touchY","press"],strength:["strength"],
+    dispersion:["dispersion"],reflectionScale:["reflectionScale"],nested:["nested"]
+  })) {
+    const marker='shader.setFloatUniform("'+uniform+'"';
+    const condition=update.slice(update.lastIndexOf("if (oldMotion == null",update.indexOf(marker)),update.indexOf(marker));
+    for(const field of fields) assert.ok(condition.includes("oldMotion."+field) && condition.includes("motion."+field),uniform+" must track "+field);
+  }
+  assert.equal(nativeNames(update).length,12,"all twelve initial native uniforms retained");
+  assert.match(update,/previousGeometry = geometry\s+previousMotion = motion\s+return true/);
+  // A separate Android test exercises the native renderer with a fresh-lens
+  // pixel comparison; the evidence below is source cost, not measured GPU time.
+  const gate=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/LiquidGlassOpticalGateTest.kt");
+  assert.match(gate,/reusedLensMatchesFreshLensAfterLightChanges[\s\S]*?actual\.contentEquals\(expected\)/);
+});
+
+test("Performance V3 wallpaper binds only common frame constants once per shader, preserves every kitten band",()=>{
+  const live=read(main+"feature/chat/LiveWallpaper.kt"),scenes=read(main+"feature/chat/LiveScenes.kt");
+  assert.match(live,/private val frameBound = BooleanArray\(programs\.size\)/);
+  assert.match(live,/frameBound\.fill\(false\)[\s\S]*?scene\.paint\([\s\S]*?if \(!frameBound\[program\]\) \{\s*shader\.setFloatUniform\("size", size\.width, size\.height\)\s*shader\.setFloatUniform\("seed", seed\)\s*frameBound\[program\] = true\s*\}\s*uniforms\(shader\)\s*drawRect\(brush,/);
+  assert.match(scenes,/for \(i in 0 until COUNT\) \{[\s\S]*?piece\.draw\(BODY,[\s\S]*?piece\.draw\(EYES,/);
+  assert.match(scenes,/private val kittenBalls = Array\(COUNT\) \{ balls\.copyOfRange\(it \* 8, it \* 8 \+ 8\) \}/);
+  assert.match(scenes,/setFloatUniform\("shut", closed\[i \* 2\] - i \* 320, closed\[i \* 2 \+ 1\]\)/);
+  for(const name of ["eyes","look"]) assert.ok(scenes.includes(`setFloatUniform("${name}", ${name}[i * 4], ${name}[i * 4 + 1], ${name}[i * 4 + 2], ${name}[i * 4 + 3])`));
+  assert.match(scenes,/setFloatUniform\("ball", kittenBalls\[i\]\)/);
+  assert.doesNotMatch(scenes,/setFloatUniform\("(?:shut|eyes|look)", FloatArray|setFloatUniform\("ball", balls\.copyOfRange/);
 });

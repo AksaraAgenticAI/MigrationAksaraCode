@@ -49,11 +49,14 @@ data class VoiceState(
     val captureFrameMs: Int = 40,
     val capturingAudio: Boolean = false,
     val playbackWriting: Boolean = false,
-    val playbackLevel: Float = 0f
+    val playbackLevel: Float = 0f,
+    val latency:VoiceLatency=VoiceLatency(),
+    val asrMetrics:VoiceAsrMetrics=VoiceAsrMetrics(null,null,null,null,null,null)
 )
 
 /** A terminal GLM (or eligible Adaptive fallback) answer with its actual provider/model. */
-data class VoiceTurnAnswer(val text:String,val provider:String,val model:String,val partial:Boolean=false)
+data class VoiceTurnAnswer(val text:String,val provider:String,val model:String,val partial:Boolean=false,
+    val gatewayAdmissionMs:Long?=null,val providerFirstTextMs:Long?=null,val providerCompletionMs:Long?=null,val providerDispatchCount:Int?=null)
 
 /**
  * One voice conversation, an epoch-bound ASR socket and a cancellable GLM→TTS turn.
@@ -86,13 +89,33 @@ class LiveVoiceClient(
     private val asrTurns=VoiceAsrTurnOrder()
     private var correctionPending=false
     private var socket:IlmuAsrSession?=null
-    @Volatile private var spokenLanguage="auto"
+    @Volatile private var spokenLanguage="ms"
     @Volatile private var chosenVoice="voice_1"
-    @Volatile private var turnHandler:(suspend (String,List<VoiceContextTurn>,(String)->Unit)->VoiceTurnAnswer)?=null
+    @Volatile private var turnHandler:(suspend (String,List<VoiceContextTurn>,String,(String)->Unit,(String)->Unit)->VoiceTurnAnswer)?=null
     private var turnJob:Job?=null
     private var drainJob:Job?=null
     @Volatile private var turnGeneration=0L
     private var micBytes=0
+    private var speechEndMs:Long?=null
+    private var gatewayAsrFinalMs:Long?=null
+    private data class ActiveTiming(val generation:Int,val trace:VoiceTurnTiming,@Volatile var initialUnderruns:Int?=null)
+    @Volatile private var timing:ActiveTiming?=null
+    private fun clockMs()=System.nanoTime()/1_000_000L
+    private fun observeTiming(active:ActiveTiming,update:VoiceTurnTiming.()->VoiceLatency) {
+        if(timing!==active||playbackGeneration.get()!=active.generation)return
+        active.trace.update()
+        mutable.update{val report=active.trace.snapshot();if(timing===active&&it.latency!=report)it.copy(latency=report)else it}
+    }
+    @Synchronized private fun observeAsrMetrics(id:Int,socketId:Int,metrics:VoiceAsrMetrics){
+        if(!socketActive(id,socketId))return
+        gatewayAsrFinalMs=metrics.finalizationMs?:gatewayAsrFinalMs
+        mutable.update { state->
+            val old=state.asrMetrics
+            state.copy(asrMetrics=VoiceAsrMetrics(metrics.setupMs?:old.setupMs,metrics.admissionMs?:old.admissionMs,
+                metrics.finalizationMs?:old.finalizationMs,metrics.commitCount?:old.commitCount,metrics.finalCount?:old.finalCount,
+                metrics.pcmFrameCount?:old.pcmFrameCount))
+        }
+    }
     @Volatile private var captureConsent:()->Boolean={true}
     fun setCaptureConsent(check:()->Boolean){captureConsent=check}
     @Volatile private var localFallbackAllowed:()->Boolean={false}
@@ -101,9 +124,9 @@ class LiveVoiceClient(
     private class PlaybackMuted:IOException("Speaker muted")
 
     /** Configure the app's real chat adapter before the first capture. */
-    fun setTurnHandler(handler:suspend (String,List<VoiceContextTurn>,(String)->Unit)->VoiceTurnAnswer){turnHandler=handler}
+    fun setTurnHandler(handler:suspend (String,List<VoiceContextTurn>,String,(String)->Unit,(String)->Unit)->VoiceTurnAnswer){turnHandler=handler}
     @Synchronized fun setSpokenLanguage(language:String) {
-        val next=language.takeIf{it in setOf("auto","ms","en","id","zh","yue")}?: "auto"
+        val next=language.takeIf{it in setOf("ms","en","zh")}?: "ms"
         if(next==spokenLanguage)return
         spokenLanguage=next
         if(running.get()) reconfigure("Updating speech language…")
@@ -158,7 +181,7 @@ class LiveVoiceClient(
         recentVoiceTurns.clear()
         asrTurns.reset()
         mutable.value = mutable.value.copy(phase = "connecting", message = "Connecting to ILMU Voice…", startedAt = null, ready = false,
-            lastHeard = "", lastSpoken = "", transcriptWarning = "",
+            lastHeard = "", lastSpoken = "", transcriptWarning = "",latency=VoiceLatency(),
             microphoneDevice = "Not verified", outputDevice = "Not verified", routeWarning = "",
             routes = emptyList(), selectedRouteId = null, talkHeld = false, micLevel = 0f,
             echoCancellation = false, noiseSuppression = false, automaticGainControl = false)
@@ -187,6 +210,8 @@ class LiveVoiceClient(
         val socketId=asrGeneration.incrementAndGet()
         asrTurns.reset()
         micBytes=0
+        speechEndMs=null;gatewayAsrFinalMs=null
+        mutable.update{it.copy(asrMetrics=VoiceAsrMetrics(null,null,null,null,null,null))}
         mutable.update{if(answering())it.copy(ready=false,reconnectAttempt=attempts)
             else it.copy(phase=if(it.startedAt==null)"connecting" else "reconnecting",
                 message=if(it.startedAt==null)"Connecting to ILMU Voice…" else "Reconnecting voice…",
@@ -194,7 +219,7 @@ class LiveVoiceClient(
         connectJob=scope.launch{
             try{
                 if(!captureConsent()){endWithError("ILMU Voice Data is off.");return@launch}
-                val session=transport.openAsr(if(spokenLanguage=="yue")"auto" else spokenLanguage,state.value.pushToTalk){consume(it,id,socketId)}
+                val session=transport.openAsr(spokenLanguage,state.value.pushToTalk,onMetrics={observeAsrMetrics(id,socketId,it)}){consume(it,id,socketId)}
                 synchronized(this@LiveVoiceClient){
                     if(socketActive(id,socketId))socket=session else session.close()
                 }
@@ -224,12 +249,13 @@ class LiveVoiceClient(
             }
             is IlmuAsrEvent.SpeechStarted -> if(state.value.ready&&state.value.mic&&!focusSuspended&&!correctionPending){
                 asrTurns.expect(event.itemId)
+                speechEndMs=null;gatewayAsrFinalMs=null
                 interruptTurn()
                 mutable.update{it.copy(phase="listening",message="Listening to you…")}
             }
             is IlmuAsrEvent.SpeechStopped, is IlmuAsrEvent.Committed -> {
-                if(event is IlmuAsrEvent.SpeechStopped)asrTurns.expect(event.itemId)
-                if(event is IlmuAsrEvent.Committed)asrTurns.expect(event.itemId,event.previousItemId)
+                if(event is IlmuAsrEvent.SpeechStopped){asrTurns.expect(event.itemId);speechEndMs=clockMs()}
+                if(event is IlmuAsrEvent.Committed){asrTurns.expect(event.itemId,event.previousItemId);if(speechEndMs==null)speechEndMs=clockMs()}
                 micBytes=0
                 if(!focusSuspended&&!correctionPending&&state.value.mic&&!answering())
                     mutable.update{it.copy(phase="thinking",message="Transcribing speech…")}
@@ -308,75 +334,114 @@ class LiveVoiceClient(
         if(!captureConsent())return
         val handler=turnHandler
         if(handler==null){mutable.update{it.copy(phase="listening",lastHeard=question,message="The voice chat adapter is unavailable.")};return}
+        val speechEnd=speechEndMs
+        val gatewayFinal=gatewayAsrFinalMs
+        speechEndMs=null;gatewayAsrFinalMs=null
         interruptTurn()
         val generation=turnGeneration
         val audioGeneration=playbackGeneration.get()
+        val activeTiming=ActiveTiming(audioGeneration,VoiceTurnTiming(clockMs(),speechEnd,gatewayAsrFinalMs=gatewayFinal))
+        timing=activeTiming
         val history=recentVoiceTurns.toList()
         val voice=chosenVoice
+        // One language/voice snapshot for this admitted turn, even if the menu changes while GLM is working.
         val language=spokenLanguage
-        mutable.update{it.copy(phase="thinking",message="Aksara is preparing the reply…",lastHeard=question,lastSpoken="",transcriptWarning="")}
+        val overlapAllowed=state.value.speaker&&state.value.volume>0f
+        mutable.update{it.copy(phase="thinking",message="Aksara is preparing the reply…",lastHeard=question,lastSpoken="",transcriptWarning="",latency=activeTiming.trace.snapshot())}
         turnJob=scope.launch{
             fun current()=active(id)&&turnGeneration==generation&&!focusSuspended&&captureConsent()
             try{
-                val answer=handler(question,history){partial->
-                    synchronized(this@LiveVoiceClient){if(current())mutable.update{it.copy(lastSpoken=partial)}}
-                }
-                ensureActive()
-                synchronized(this@LiveVoiceClient){
-                    if(!current())return@launch
-                    if(answer.text.isBlank())throw IOException("The model returned no answer.")
-                    mutable.update{it.copy(lastSpoken=answer.text,transcriptWarning=if(answer.partial)"The answer is incomplete." else "")}
-                    if(!answer.partial){
-                        val completed=VoiceContextSync.completedTurns(question,answer.text,answer.provider,answer.model)
-                        completed.forEach{recentVoiceTurns.addLast(it)}
-                        while(recentVoiceTurns.size>24)recentVoiceTurns.removeFirst()
-                        if(completed.isNotEmpty())runCatching{onCompletedTurns(completed)}
-                    }
-                }
-                // A muted speaker needs no billable speech synthesis. Text remains available.
-                if(state.value.speaker&&state.value.volume>0f){
+                coroutineScope {
+                    val speech=CommittedVoiceSpeech(language)
                     var receivedPrimaryAudio=false
-                    try{
-                    for(part in VoiceTtsText.parts(answer.text)){
-                        ensureActive()
-                        if(!current()||!state.value.speaker||state.value.volume<=0f)break
-                        transport.speak(part,voice,language){bytes->
-                            var offset=0
-                            while(offset<bytes.size){
+                    // A single synthesis worker may overlap *committed* model text. It never blocks
+                    // inference on the audio queue and never issues concurrent/replayed TTS parts.
+                    val synthesis=async {
+                        try {
+                            while(true){
+                                val part=speech.next{queuedPackets.get()}?:break
                                 ensureActive()
-                                if(!current())throw CancellationException("Voice turn ended")
-                                if(!state.value.speaker||state.value.volume<=0f||playbackGeneration.get()!=audioGeneration)throw PlaybackMuted()
-                                receivedPrimaryAudio=true
-                                val end=minOf(offset+1_920,bytes.size)
-                                val packet=bytes.copyOfRange(offset,end)
-                                val queue=packetQueue
-                                val count=queuedPackets
-                                count.incrementAndGet()
-                                try{queue.send(audioGeneration to packet)}catch(e:Exception){count.decrementAndGet();throw e}
-                                offset=end
-                                synchronized(this@LiveVoiceClient){if(current())mutable.update{it.copy(phase="speaking",message="Aksara tengah jawab…")}}
+                                if(!current()||!state.value.speaker||state.value.volume<=0f||playbackGeneration.get()!=audioGeneration)break
+                                observeTiming(activeTiming){ttsRequest(part.codePointCount(0,part.length))}
+                                transport.speak(part,voice,language,onMetrics={metrics->
+                                    observeTiming(activeTiming){gateway(metrics.admissionMs,metrics.upstreamFirstPcmMs,metrics.upstreamHeaderMs,metrics.completionMs)}
+                                }){bytes->
+                                    var offset=0
+                                    while(offset<bytes.size){
+                                        ensureActive()
+                                        if(!current())throw CancellationException("Voice turn ended")
+                                        if(!state.value.speaker||state.value.volume<=0f||playbackGeneration.get()!=audioGeneration)throw PlaybackMuted()
+                                        if(!receivedPrimaryAudio)observeTiming(activeTiming){pcm()}
+                                        receivedPrimaryAudio=true
+                                        val end=minOf(offset+1_920,bytes.size)
+                                        val packet=bytes.copyOfRange(offset,end)
+                                        val queue=packetQueue
+                                        val count=queuedPackets
+                                        count.incrementAndGet()
+                                        try{queue.send(audioGeneration to packet)}catch(e:Exception){count.decrementAndGet();throw e}
+                                        offset=end
+                                        synchronized(this@LiveVoiceClient){if(current())mutable.update{if(it.phase=="speaking")it else it.copy(phase="speaking",message="Aksara tengah jawab…")}}
+                                    }
+                                }
+                            }
+                            null
+                        }catch(_:PlaybackMuted){null}
+                        catch(e:CancellationException){throw e}
+                        catch(e:Exception){e}
+                    }
+                    try {
+                        val answer=handler(question,history,language,{partial->
+                            if(partial.isNotBlank())observeTiming(activeTiming){modelText()}
+                            synchronized(this@LiveVoiceClient){if(current())mutable.update{it.copy(lastSpoken=partial)}}
+                        },{delta->
+                            if(current()&&overlapAllowed&&playbackGeneration.get()==audioGeneration){
+                                if(delta.isNotBlank())observeTiming(activeTiming){modelText()}
+                                speech.append(delta)
+                            }
+                        })
+                        ensureActive()
+                        observeTiming(activeTiming){modelComplete()}
+                        observeTiming(activeTiming){modelGateway(answer)}
+                        synchronized(this@LiveVoiceClient){
+                            if(!current())return@coroutineScope
+                            if(answer.text.isBlank())throw IOException("The model returned no answer.")
+                            mutable.update{it.copy(lastSpoken=answer.text,transcriptWarning=if(answer.partial)"The answer is incomplete." else "")}
+                            if(!answer.partial){
+                                val completed=VoiceContextSync.completedTurns(question,answer.text,answer.provider,answer.model)
+                                completed.forEach{recentVoiceTurns.addLast(it)}
+                                while(recentVoiceTurns.size>24)recentVoiceTurns.removeFirst()
+                                if(completed.isNotEmpty())runCatching{onCompletedTurns(completed)}
                             }
                         }
-                    }
-                    }catch(_:PlaybackMuted){ /* Explicit mute is not a synthesis failure. */ }
-                    catch(e:CancellationException){throw e}
-                    catch(e:Exception){
-                        // The cloud answer's text is already complete. Never replay after audio began.
-                        if(receivedPrimaryAudio||!current()||!state.value.speaker||!localFallbackAllowed())throw e
-                        localSpeaking=true
-                        mutable.update{it.copy(transcriptWarning="ILMU speech unavailable; using installed offline voice.")}
-                        try{
-                            if(!OfflineVoicePlayback.speak(context,answer.text,language,state.value.volume){speaking->
-                                synchronized(this@LiveVoiceClient){if(current())mutable.update{it.copy(phase=if(speaking)"speaking" else "thinking",
-                                    playbackWriting=speaking)}}
-                            })throw e
-                        }finally{localSpeaking=false}
-                    }
-                }
-                synchronized(this@LiveVoiceClient){
-                    if(!current())return@launch
-                    completedTurn=true
-                    finishPlaybackIfReady(id)
+                        if(!speech.finish(answer.text)){
+                            // An incompatible terminal can never cause a paid replay. The text receipt
+                            // is still authoritative; already-spoken audio is not manufactured again.
+                            synthesis.cancelAndJoin()
+                            synchronized(this@LiveVoiceClient){if(current()){
+                                invalidatePlayback()
+                                runCatching{outputTrack?.pause();outputTrack?.flush();if(!focusSuspended)outputTrack?.play()}
+                                writtenFrames.set(runCatching{outputTrack?.playbackHeadPosition}.getOrDefault(0)?.toLong()?.and(0xFFFFFFFFL)?:0L)
+                                mutable.update{it.copy(transcriptWarning="Voice text changed before completion; the final text is kept.")}
+                            }}
+                        } else {
+                            val failed=synthesis.await()
+                            if(failed!=null){
+                                if(receivedPrimaryAudio||!current()||!state.value.speaker||!localFallbackAllowed())throw failed
+                                localSpeaking=true
+                                mutable.update{it.copy(transcriptWarning="ILMU speech unavailable; using installed offline voice.")}
+                                try{
+                                    if(!OfflineVoicePlayback.speak(context,answer.text,language,state.value.volume){speaking->
+                                        synchronized(this@LiveVoiceClient){if(current())mutable.update{it.copy(phase=if(speaking)"speaking" else "thinking",playbackWriting=speaking)}}
+                                    })throw failed
+                                }finally{localSpeaking=false}
+                            }
+                        }
+                        synchronized(this@LiveVoiceClient){
+                            if(!current())return@coroutineScope
+                            completedTurn=true
+                            finishPlaybackIfReady(id)
+                        }
+                    }finally{speech.close();synthesis.cancel()}
                 }
             }catch(e:CancellationException){throw e}
             catch(_:Exception){
@@ -408,6 +473,11 @@ class LiveVoiceClient(
             }
             synchronized(this@LiveVoiceClient){
                 if(active(id)&&playbackGeneration.get()==generation&&completedTurn&&queuedPackets.get()==0){
+                    timing?.takeIf{it.generation==generation}?.let{observed->
+                        val baseline=observed.initialUnderruns
+                        val now=runCatching{outputTrack?.underrunCount}.getOrNull()
+                        if(baseline!=null&&now!=null)observeTiming(observed){underruns(now-baseline)}
+                    }
                     completedTurn=false
                     correctionPending=false
                     mutable.update{current->if(!focusSuspended&&current.phase!="paused")
@@ -488,6 +558,8 @@ class LiveVoiceClient(
         playback.setVolume(if (state.value.speaker) state.value.volume else 0f)
         playback.play()
         playbackJob = scope.launch {
+            var routeSeenAt:Long?=null
+            var firstWriteGeneration:Int?=null
             for ((packetGeneration, bytes) in transportQueue) {
                 if (!active(id)) break
                 try {
@@ -499,9 +571,30 @@ class LiveVoiceClient(
                                     current.copy(playbackWriting=true)
                                 else current
                             }
+                            val first=firstWriteGeneration!=packetGeneration
+                            val beforeHead=if(first)runCatching{playback.playbackHeadPosition}.getOrNull() else null
+                            if(first)timing?.takeIf{it.generation==packetGeneration}?.initialUnderruns=runCatching{playback.underrunCount}.getOrNull()
                             val count = playback.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)
                             if (count <= 0) throw IOException("AudioTrack write: " + count)
                             if(packetGeneration==playbackGeneration.get()){
+                                if(first){
+                                    firstWriteGeneration=packetGeneration
+                                    val observed=timing?.takeIf{it.generation==packetGeneration}
+                                    if(observed!=null){
+                                        observeTiming(observed){nativeWrite()}
+                                        // Native play-head advance is a playback proxy, not a measurement of acoustic
+                                        // output through a Bluetooth device. A diagnostic timeout never stops playback.
+                                        if(beforeHead!=null)scope.launch{
+                                            withTimeoutOrNull(2_000L){
+                                                while(active(id)&&timing===observed&&playbackGeneration.get()==packetGeneration){
+                                                    val head=runCatching{playback.playbackHeadPosition}.getOrNull()?:break
+                                                    if(head!=beforeHead){observeTiming(observed){playback()};break}
+                                                    delay(10)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 writtenFrames.addAndGet(count.toLong()/2)
                                 lips.push(bytes, offset, count, runCatching { playback.playbackHeadPosition }.getOrDefault(0).toLong() and 0xFFFFFFFFL, playback.bufferSizeInFrames)
                             }
@@ -514,7 +607,12 @@ class LiveVoiceClient(
                                 }
                             }
                             offset += count
-                            if (offset == count) updateObservedRoute(id)
+                            if(offset==count){
+                                val now=clockMs()
+                                if(first||VoiceAudioPolicy.shouldObservePlaybackRoute(routeSeenAt,now)){
+                                    routeSeenAt=now;updateObservedRoute(id)
+                                }
+                            }
                         }
                     }
                 } catch (e: Exception) {
@@ -814,6 +912,7 @@ class LiveVoiceClient(
         val corrected=value.trim()
         if(corrected.isBlank()||corrected.length>32_000||!running.get()||!state.value.ready)return false
         socket?.clear();asrTurns.discardPending();micBytes=0
+        speechEndMs=null;gatewayAsrFinalMs=null
         submitTurn(epoch.get(),corrected)
         correctionPending=true
         mutable.update{it.copy(transcriptWarning="Pembetulan ialah giliran teks baharu, bukan pengubahan rakaman.")}
@@ -854,7 +953,7 @@ class LiveVoiceClient(
         }
         mutable.update{it.copy(talkHeld=pressed,micLevel=if(pressed)it.micLevel else 0f,capturingAudio=pressed&&it.capturingAudio)}
         if(was&&!pressed&&micBytes>0){
-            if(micBytes>=3_200)socket?.commit() else socket?.clear()
+            if(micBytes>=3_200){speechEndMs=clockMs();socket?.commit()} else socket?.clear()
             micBytes=0
         }
     }

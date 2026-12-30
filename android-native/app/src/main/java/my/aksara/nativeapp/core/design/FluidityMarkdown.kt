@@ -51,26 +51,24 @@ private val listOrQuote=Regex("""(?m)^\s*(?:[-+>]\s|\d+[.)]\s)""")
 internal fun markdownPresentationNeeded(value:String):Boolean =
     value.any{it in "*_#`|["}||chatMathCandidate(value)||normalizeSafeInlineMarkdown(value)!=value||listOrQuote.containsMatchIn(value)
 
-private data class MarkdownSegment(val text:String,val language:String?=null) {
+private class MarkdownSegment(val slice: MarkdownFenceSlice) {
+    val text = slice.text
+    val language = slice.language
     val blocks=if(language==null)MarkdownTable.split(text) else emptyList()
 }
 
-/** Only extract closed top-level fenced blocks. Incomplete, indented or
- * nested fences stay with the original Markdown parser. Preserve all content. */
-private val fencePattern=Regex("(?m)^(`{3,}|~{3,})([A-Za-z0-9_+.#-]*)[ \\t]*\\r?\\n")
-private fun markdownSegments(source:String):List<MarkdownSegment> {
-    val parts=mutableListOf<MarkdownSegment>()
-    var cursor=0
-    while(cursor<source.length) {
-        val open=fencePattern.find(source,cursor) ?: break
-        val fence=open.groupValues[1]
-        val close=Regex("(?m)^"+Regex.escape(fence)+"["+fence.first()+"]*[ \\t]*(?:\\r?\\n|$)").find(source,open.range.last+1) ?: break
-        if(open.range.first>cursor) parts.add(MarkdownSegment(source.substring(cursor,open.range.first)))
-        parts.add(MarkdownSegment(source.substring(open.range.last+1,close.range.first),open.groupValues[2].ifBlank{"Code"}))
-        cursor=close.range.last+1
+/** Reuse completed fence/prose objects including table parsing results.
+ * The unsettled part still uses the full, existing table parser. */
+private class MarkdownSegmentsCursor {
+    private val fences=MarkdownFenceCursor()
+    private var segments=emptyList<MarkdownSegment>()
+
+    fun markdownSegments(source: String): List<MarkdownSegment> {
+        val known=segments
+        return fences.split(source).mapIndexed { index,slice ->
+            known.getOrNull(index)?.takeIf { it.slice === slice } ?: MarkdownSegment(slice)
+        }.also { segments=it }
     }
-    if(cursor<source.length)parts.add(MarkdownSegment(source.substring(cursor)))
-    return parts.ifEmpty{listOf(MarkdownSegment(source))}
 }
 
 @Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,alignEnd:Boolean=false,growing:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
@@ -80,13 +78,14 @@ private fun markdownSegments(source:String):List<MarkdownSegment> {
     val latestSource=rememberUpdatedState(value)
     var previewHtml by remember { mutableStateOf<String?>(null) }
     // The first frame already has the final blocks: showing the raw source first would lay out every reply twice.
-    var parts by remember { mutableStateOf(markdownSegments(value)) }
-    LaunchedEffect(Unit) {
+    val segments=remember { MarkdownSegmentsCursor() }
+    var parts by remember { mutableStateOf(segments.markdownSegments(value)) }
+    LaunchedEffect(segments) {
         // This effect and remember above share the initial composition's value. Only new sources need segmentation.
         var segmentedSource=value
         snapshotFlow { latestSource.value }.conflate().collect { source ->
             if(source!=segmentedSource){
-                parts=withContext(Dispatchers.Default){markdownSegments(source)}
+                parts=withContext(Dispatchers.Default){segments.markdownSegments(source)}
                 segmentedSource=source
             }
         }
@@ -201,7 +200,8 @@ private data class MarkdownPiece(val text:String,val parsed:Spanned?)
 
 /**
  * A reply while it is written. Only its last piece is parsed and laid out again for new words; the pieces before it are
- * finished. Finding where the pieces end still reads the whole text, which is little beside parsing and layout.
+ * finished. One cursor reads only appended complete lines and the unfinished tail;
+ * the full parser remains the fallback for syntax that reaches across blocks.
  */
 @Composable private fun GrowingMarkdownText(value:String,growing:Boolean,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?) {
     val context=LocalContext.current
@@ -214,9 +214,10 @@ private data class MarkdownPiece(val text:String,val parsed:Spanned?)
     // When it comes back to the screen it is one text like every other reply, and is ready as one.
     DisposableEffect(renderer){onDispose{whole?.let{piece->piece.parsed?.let{renderer.keep(piece.text,it)}}}}
     LaunchedEffect(renderer){
+        val cursor=GrowingPiecesCursor()
         snapshotFlow{latest.value to writing.value}.conflate().collect{(source,more)->
             val known=pieces
-            pieces=withContext(Dispatchers.Default){growingPieces(source).mapIndexed{index,text->
+            pieces=withContext(Dispatchers.Default){cursor.split(source).mapIndexed{index,text->
                 known.getOrNull(index)?.takeIf{it.text==text&&it.parsed!=null}?:MarkdownPiece(text,renderer.parse(text))
             }}
             if(!more)whole=withContext(Dispatchers.Default){MarkdownPiece(source,renderer.parse(source))}

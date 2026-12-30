@@ -36,7 +36,7 @@ after=json.loads((root/'baseline-after/summary.json').read_text())
 final=json.loads((root/'final/summary.json').read_text())
 controls=before['streaming']+after['streaming']
 result={'method':'Same emulator A-B-A: baseline 3 trials, final 3 trials, baseline 3 trials. Fresh permission-granted installs, 1x animations, identical measurement driver. Debug software GPU; finite samples, no physical-device claim.','metrics':{}}
-for field in ('medianMs','p95Ms','gpuMedianMs','nativeHeapBytes','javaHeapUsedBytes'):
+for field in ('medianMs','p95Ms','p99Ms','gpuMedianMs','nativeHeapBytes','javaHeapUsedBytes'):
  a=[row[field] for row in controls if row[field] is not None]
  b=[row[field] for row in final['streaming'] if row[field] is not None]
  result['metrics'][field]={'baseline':a,'final':b,'baselineMedian':statistics.median(a) if a else None,'finalMedian':statistics.median(b) if b else None}

@@ -7,6 +7,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceChatTurnAdapterTest {
+    @Test fun voiceLanguageDefaultsAndPersistsThreeOfficialChoices(){
+        assertEquals(listOf("ms-MY","en","zh"),VoiceSpokenLanguages)
+        for(saved in listOf(null,"","auto","id","yue","unknown"))assertEquals("ms-MY",restoreVoiceSpokenLanguage(saved))
+        for((setting,hint) in listOf("ms-MY" to "ms","en" to "en","zh" to "zh")){
+            assertEquals(setting,restoreVoiceSpokenLanguage(setting))
+            assertEquals(hint,ilmuVoiceLanguage(setting))
+            val payload=VoiceChatTurnAdapter.payload("mixed-language input",emptyList(),emptyList(),"gelap",hint,true,true,"",emptyList())
+            assertEquals(hint,payload.getString("voiceLanguage"))
+            assertTrue(payload.getBoolean("nativeLifecycleEvents"))
+            assertEquals("high",NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan").getString("effort"))
+        }
+    }
     @Test fun spokenInputUsesSameNativeModeAndExplicitConsent(){
         val history=listOf(Message("1","user","My cat is Nomi"),Message("2","assistant","Noted"))
         val recent=listOf(VoiceContextTurn("user","My cat is Nomi"),VoiceContextTurn("assistant","Noted"))

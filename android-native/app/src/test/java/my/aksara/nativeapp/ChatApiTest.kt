@@ -348,6 +348,48 @@ class ChatApiTest {
         }
     }
 
+    @Test fun speechCommitOnlyArrivesWithCorrelatedVoiceText()=runBlocking {
+        suspend fun run(voice:Boolean,correlated:Boolean,stageFirst:Boolean,hasDelta:Boolean):List<ChatEvent>{
+            MockWebServer().use { server ->
+                server.dispatcher=object:Dispatcher(){
+                    override fun dispatch(request:RecordedRequest):MockResponse{
+                        val id=requireNotNull(request.getHeader("X-Aksara-Request-Id"))
+                        val marker="""{"type":"stage","phase":"voice_text_committed"}"""
+                        val delta="""{"type":"delta","text":"Selamat pagi."}"""
+                        val done="""{"type":"done","nativeProtocol":1,"reply":"Selamat pagi.","provider":"ilmu","model":"ilmu-glm-5.3-flash"}"""
+                        val frames=if(hasDelta) {
+                            if(stageFirst) listOf(marker,marker,delta,done) else listOf(delta,marker,done)
+                        }else listOf(marker,done)
+                        return MockResponse().setHeader("Content-Type","application/x-ndjson")
+                            .setHeader("X-Aksara-Request-Id",if(correlated)id else "wrong")
+                            .setBody(frames.joinToString("\n",postfix="\n"))
+                    }
+                }
+                server.start()
+                return ChatApi(server.url("/").toString().removeSuffix("/")).chat(JSONObject().put("voiceTurn",voice)).toList()
+            }
+        }
+        val valid=run(true,true,true,true)
+        assertEquals(listOf(ChatEvent.Stage(VOICE_TEXT_COMMITTED),ChatEvent.Delta("Selamat pagi.")),valid.take(2))
+        assertEquals(1,valid.filterIsInstance<ChatEvent.Stage>().size)
+        for(events in listOf(run(false,true,true,true),run(true,false,true,true),run(true,true,false,true),run(true,true,true,false))){
+            assertTrue(events.filterIsInstance<ChatEvent.Stage>().none{it.phase==VOICE_TEXT_COMMITTED})
+            assertEquals("Selamat pagi.",events.filterIsInstance<ChatEvent.Done>().single().reply)
+        }
+    }
+
+    @Test fun voiceTimingIsClearedWhenGatewayFallsBackBeforeAnswer(){
+        val audit=GatewayAttemptAudit("example.test","id",100,100)
+        audit.correlated=true
+        fun frame()=JSONObject().put("requestId","id").put("runtime","netlify").put("upstreamDispatchCount",1)
+        assertTrue(audit.accept(frame().put("gatewayAdmissionMs",33).put("upstreamFirstTextMs",77)))
+        assertEquals("77",audit.completed(100)["Provider first text ms"])
+        assertTrue(audit.accept(frame()))
+        assertNull(audit.completed(100)["Gateway admission ms"])
+        assertNull(audit.completed(100)["Provider first text ms"])
+        assertEquals("1",audit.completed(100)["Provider dispatch count"])
+    }
+
     @Test fun terminalProviderAttributionRemainsActualAndMetadataRequiresCorrelation()=runBlocking {
         MockWebServer().use { server ->
             server.dispatcher=object:Dispatcher(){
@@ -358,6 +400,7 @@ class ChatApiTest {
                     val valid=JSONObject().put("requestId",id).put("runtime","netlify").put("envelopeMs",20_000)
                         .put("versionId","0123456789abcdef01234567").put("deploymentRevision","7a7ca4ccaeef929023e9248d63f0eb8b0213650c").put("streamBudgetMs",19_000)
                         .put("inferenceBudgetMs",18_000).put("providerRemainingMs",-1).put("elapsedMs",1.5)
+                        .put("gatewayAdmissionMs",42).put("upstreamFirstTextMs",2300).put("upstreamCompleteMs",9050).put("upstreamDispatchCount",2)
                     val done=JSONObject().put("type","done").put("nativeProtocol",1).put("reply","complete")
                         .put("provider","groq").put("model","actual-model").put("gatewayTransport",valid)
                         .put("outputBudget",JSONObject().put("source","provider_wire").put("tokens",16_384))
@@ -381,6 +424,10 @@ class ChatApiTest {
             assertNull(done.nativeAudit["Gateway attempted provider"])
             assertNull(done.nativeAudit["Provider remaining deadline ms"])
             assertNull(done.nativeAudit["Gateway elapsed ms"])
+            assertEquals("42",done.nativeAudit["Gateway admission ms"])
+            assertEquals("2300",done.nativeAudit["Provider first text ms"])
+            assertEquals("9050",done.nativeAudit["Provider completion ms"])
+            assertEquals("2",done.nativeAudit["Provider dispatch count"])
             assertEquals(1,server.requestCount)
         }
     }

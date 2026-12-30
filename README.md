@@ -51,7 +51,7 @@ Aksara keeps facts and preferences on the phone, across conversations and provid
 
 ### Voice
 
-Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference and five catalogue voices, **Voice Notes**, **Listening Mode** and on-device translation between ten languages. ILMU AI is the default speech recognition and synthesis engine across speech input, Voice Notes, Voice Chat, Listening Mode, book narration and Live Translation; Android Speech and Sherpa remain offline/fallback options.
+Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (default), English and Mandarin language selection, and five catalogue voices, **Voice Notes**, **Listening Mode** and on-device translation between ten languages. ILMU AI is the default speech recognition and synthesis engine across speech input, Voice Notes, Voice Chat, Listening Mode, book narration and Live Translation; Android Speech and Sherpa remain offline/fallback options.
 
 ### Explore Aksara
 

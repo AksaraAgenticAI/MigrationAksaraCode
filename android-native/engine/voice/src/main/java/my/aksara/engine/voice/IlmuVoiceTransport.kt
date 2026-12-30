@@ -54,6 +54,10 @@ class IlmuAsrSession internal constructor(private val listener:(IlmuAsrEvent)->U
     override fun close(){if(closed.compareAndSet(false,true)){ready=false;socket?.cancel();socket=null}}
 }
 
+data class VoiceAsrMetrics(val setupMs:Long?,val admissionMs:Long?,val finalizationMs:Long?,val commitCount:Long?,val finalCount:Long?,val pcmFrameCount:Long?)
+data class VoiceTtsMetrics(val admissionMs:Long?,val upstreamFirstPcmMs:Long?,val upstreamHeaderMs:Long?,
+    val completionMs:Long?=null,val requestedCharacters:Long?=null)
+
 class IlmuVoiceTransport(
     origin:String,
     sharedHttp:OkHttpClient?=null,
@@ -80,7 +84,7 @@ class IlmuVoiceTransport(
     private fun request(url:HttpUrl):Request.Builder= Request.Builder().url(url)
         .header("Origin",endpoint.toString().trimEnd('/'))
         .apply{if(endpoint.isHttps&&endpoint.host.endsWith(".netlify.app"))installationToken()?.let{header("X-Aksara-Installation",it)}}
-    fun openAsr(language:String="auto",manual:Boolean=false,onEvent:(IlmuAsrEvent)->Unit):IlmuAsrSession{
+    fun openAsr(language:String="auto",manual:Boolean=false,onMetrics:(VoiceAsrMetrics)->Unit={},onEvent:(IlmuAsrEvent)->Unit):IlmuAsrSession{
         val url=endpoint.newBuilder().encodedPath("/api/aksara-voice-asr")
             .addQueryParameter("language",language.takeIf{it=="auto"||it.length==2&&it.all{c->c in 'a'..'z'}}?: "auto")
             .addQueryParameter("mode",if(manual)"manual" else "vad").build()
@@ -89,7 +93,15 @@ class IlmuVoiceTransport(
         val ws=http.newWebSocket(req,object:WebSocketListener(){
             override fun onMessage(webSocket:WebSocket,text:String) {
                 if(text.length>65_536){session.emit(IlmuAsrEvent.Failure("asr_frame_limit",false));webSocket.cancel();return}
-                try{parseAsr(text)?.let(session::emit)}catch(_:Exception){
+                try{
+                    val row=JSONObject(text)
+                    parseAsr(row)?.let{event->
+                        val metrics=VoiceAsrMetrics(row.duration("setupMs"),row.duration("admissionMs"),row.duration("finalizationMs"),
+                            row.metric("commitCount"),row.metric("finalCount"),row.metric("pcmFrameCount"))
+                        if(listOf(metrics.setupMs,metrics.admissionMs,metrics.finalizationMs,metrics.commitCount,metrics.finalCount,metrics.pcmFrameCount).any{it!=null})onMetrics(metrics)
+                        session.emit(event)
+                    }
+                }catch(_:Exception){
                     session.emit(IlmuAsrEvent.Failure("asr_protocol",false));webSocket.cancel()
                 }
             }
@@ -116,7 +128,7 @@ class IlmuVoiceTransport(
 
     /** Backpressured NDJSON consumption. A cancel closes both the HTTP call and its body. */
     suspend fun speak(text:String,voice:String="voice_1",language:String="auto",speed:Double=1.0,
-        onAudio:suspend (ByteArray)->Unit) {
+        onMetrics:(VoiceTtsMetrics)->Unit={},onAudio:suspend (ByteArray)->Unit) {
         require(text.isNotBlank()&&text.length<=10_000)
         require(voice in VOICES&&language in setOf("auto","ms","en","id","zh","yue"))
         require(speed.isFinite()&&speed in 0.8..1.2)
@@ -146,15 +158,24 @@ class IlmuVoiceTransport(
                                         if(initialized||row.optInt("sampleRate")!=OUTPUT_HZ||row.optInt("channels")!=1)
                                             throw IOException("Unsupported TTS format.")
                                         initialized=true
+                                        val admission=row.duration("admissionMs")
+                                        val characters=row.metric("requestedCharacters")
+                                        if(admission!=null||characters!=null)onMetrics(VoiceTtsMetrics(admission,null,null,requestedCharacters=characters))
                                     }
                                     "audio"->{
                                         if(!initialized||terminal)throw IOException("Invalid TTS audio ordering.")
                                         val pcm=Base64.getDecoder().decode(row.getString("audio"))
                                         if(pcm.isEmpty()||pcm.size%2!=0)throw IOException("Malformed TTS audio.")
+                                        if(!receivedAudio){
+                                            val timing=VoiceTtsMetrics(null,row.duration("upstreamFirstPcmMs"),row.duration("upstreamHeaderMs"))
+                                            if(timing.upstreamFirstPcmMs!=null||timing.upstreamHeaderMs!=null)onMetrics(timing)
+                                        }
                                         receivedAudio=true
                                         if(!trySendBlocking(pcm).isSuccess)return
                                     }
-                                    "done"-> {if(!initialized||!receivedAudio)throw IOException("TTS was incomplete.");terminal=true;break}
+                                    "done"-> {if(!initialized||!receivedAudio)throw IOException("TTS was incomplete.")
+                                        row.duration("completionMs")?.let{onMetrics(VoiceTtsMetrics(null,null,null,completionMs=it))}
+                                        terminal=true;break}
                                     "error"->throw IOException("TTS was interrupted.")
                                     else->throw IOException("Unsupported TTS frame.")
                                 }
@@ -171,8 +192,10 @@ class IlmuVoiceTransport(
     companion object{
         const val OUTPUT_HZ=48_000
         val VOICES=listOf("voice_1","voice_2","voice_3","voice_4","voice_5")
-        internal fun parseAsr(text:String):IlmuAsrEvent? {
-            val row=JSONObject(text)
+        internal fun parseAsr(text:String):IlmuAsrEvent? = parseAsr(JSONObject(text))
+        private fun JSONObject.metric(key:String):Long?=(opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=10_000_000&&it%1==0.0}?.toLong()
+        private fun JSONObject.duration(key:String):Long?=metric(key)?.takeIf{it<=1_840_000}
+        private fun parseAsr(row:JSONObject):IlmuAsrEvent? {
             val itemId=row.optString("item_id")
             return when(row.optString("type")){
                 "ready"->{
