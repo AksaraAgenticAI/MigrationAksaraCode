@@ -298,8 +298,9 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             size=10f,color=AksaraColors.muted)
                         val latency=state.latency
                         val asr=state.asrMetrics
-                        fun ms(value:Long?)=value?.let{"${it}ms"}?:uiLabel("Unavailable","Tiada ukuran")
-                        fun count(value:Long?)=value?.toString()?:uiLabel("Unavailable","Tiada ukuran")
+                        val unavailable=uiLabel("Unavailable","Tiada ukuran")
+                        fun ms(value:Long?)=value?.let{"${it}ms"}?:unavailable
+                        fun count(value:Long?)=value?.toString()?:unavailable
                         AksaraText(uiLabel("Voice latency · current turn","Latensi suara · giliran semasa"),size=12f,weight=600)
                         AksaraText(uiLabel("ASR setup / gateway admission","Persediaan ASR / kemasukan gateway")+": "+ms(asr.setupMs)+" / "+ms(asr.admissionMs),size=10f,color=AksaraColors.muted)
                         AksaraText(uiLabel("Speech stop → transcript / upstream final","Pertuturan berhenti → transkrip / akhir upstream")+": "+ms(latency.asrFinalMs)+" / "+ms(latency.gatewayAsrFinalMs),size=10f,color=AksaraColors.muted)
