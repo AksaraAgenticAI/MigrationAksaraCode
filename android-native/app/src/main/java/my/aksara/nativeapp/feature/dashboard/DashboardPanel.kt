@@ -329,16 +329,12 @@ private const val LAUNCH_MS=130
         AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(9.dp)) {
             AksaraDialogHeader(title,onBack=onClose)
             modules.filter{it.category==title}.forEach { module->
-                val secondary=module.secondary
                 Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("explore-option-${module.id}")
                     .aksaraBouncyClick{onClose();onSelect(module)}.padding(8.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(DashboardLayout.CARD_ICON.dp),contentScale=ContentScale.Fit)
                     else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
-                    Column(Modifier.weight(1f)) {
-                        if(module.primary!=title)AksaraText(module.primary,size=15f,line=20f,weight=600,color=AksaraUnifiedGlass.primary)
-                        AksaraText(secondary,size=12f,line=16f,weight=550,color=AksaraUnifiedGlass.secondary)
-                    }
+                    AksaraText(module.secondary,Modifier.weight(1f),size=15f,line=20f,weight=600,color=AksaraUnifiedGlass.primary)
                 }
             }
         }
