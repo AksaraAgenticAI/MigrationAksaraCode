@@ -25,6 +25,37 @@ class GrowingReplyTest {
         val edited = at("Ini jawapan").let { it.copy(messages = listOf(asked.copy(text = "Lain"), it.messages[1])) }
         assertFalse("an older message", SameButForWords.equivalent(at("Ini"), edited))
     }
+    @Test fun streamingSnapshotsShareOnlyImmutableHistoryAndMatchOrdinaryLists() {
+        val history=(1..2000).map { Message("u$it","user","Soalan $it",it.toLong()) }
+        var snapshot:List<Message> = history+Message("active","assistant","",2001L,incomplete=true)
+        val original=snapshot
+        var old:List<Message>?=null
+        var previousText=""
+        for(i in 1..500){
+            val next=appendStreamingText(snapshot,snapshot.lastIndex," sambung $i")
+            if(old!=null){
+                assertTrue((snapshot as StreamingMessageList).sharesHistory(next as StreamingMessageList))
+                assertEquals(previousText,snapshot.last().text)
+                assertTrue(SameButForWords.equivalent(ChatState(messages=snapshot),ChatState(messages=next)))
+            }
+            previousText=next.last().text
+            old=snapshot
+            snapshot=next
+        }
+        assertEquals("",original.last().text)
+        assertEquals(history,snapshot.dropLast(1))
+        val ordinary=snapshot.toList()
+        assertEquals(ordinary,snapshot);assertEquals(snapshot,ordinary)
+        assertEquals(ordinary.hashCode(),snapshot.hashCode())
+        // A non-tail edit deliberately takes the normal replacement path.
+        val edit=appendStreamingText(snapshot,0," modified")
+        assertFalse(SameButForWords.equivalent(ChatState(messages=snapshot),ChatState(messages=edit)))
+        assertEquals(history[0].text+" modified",edit.first().text)
+        assertEquals(history[0].text,snapshot.first().text)
+        assertFalse(SameButForWords.equivalent(ChatState(messages=snapshot),ChatState(messages=snapshot.dropLast(1)+snapshot.last().copy(incomplete=false))))
+        println("history=${history.size} snapshots=500 baselinePrefixCopies=${history.size*500} sharedPrefixCopies=${history.size}")
+    }
+
     @Test fun theScreenRestsWhileTheReplyGrowsAndEndsWithAllOfIt() {
         val live = mutableStateOf(at(""))
         val screen by derivedStateOf(SameButForWords) { live.value }

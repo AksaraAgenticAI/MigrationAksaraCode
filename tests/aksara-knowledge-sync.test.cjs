@@ -116,7 +116,7 @@ test("every client route uses the shared Brain and leaves the user's words uncha
  assert.match(voice,/AksaraBrain\.load\(context\)/);
  assert.match(voice,/brain\.select\(question\)/);
  assert.match(voice,/\.put\("voiceTurn",true\)/);
- assert.match(voice,/api\.chat\(payload\)/);
+ assert.match(voice,/api\.chat\(payload,transportAudit=true\)/,"same native text route with privacy-safe timing receipts");
  const policy=read("android-native/app/src/main/assets/voice-adaptive-policy.txt");
  const voiceSystem=systemFor("Terangkan E5-Small",{voiceTurn:true,voiceLanguage:"ms"});
  assert.ok(voiceSystem.includes(policy.trim()),"gateway voice uses generated policy");

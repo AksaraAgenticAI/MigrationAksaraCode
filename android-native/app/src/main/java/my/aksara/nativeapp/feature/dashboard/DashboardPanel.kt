@@ -54,10 +54,12 @@ private val panelRadius=28.dp
     onExportSession:(String?)->Unit,onDeleteSession:suspend(String)->Boolean,
     onSearchMeaning:suspend(String)->List<String> = {emptyList()},onFound:(ChatSearchHit,String)->Unit={hit,_->onRestoreSession(hit.session.startId)}
 ) {
-    val sessions=remember(state.archive,state.sessionStarts,state.messages){conversationList(state)}
-    val apps=LocalContext.current.applicationContext
-    // After the panel has slid in: a process that starts must not cost it a frame.
-    LaunchedEffect(Unit){kotlinx.coroutines.delay(500);my.aksara.nativeapp.core.apps.AppWarmUp.start(apps)}
+    // Stream updates change the active reply, not the saved conversation
+    // boundaries. Group history once per archive revision; retain exact order.
+    val archive=remember(state.archive,state.sessionStarts){ConversationArchiveProjection(state.archive,state.sessionStarts)}
+    val currentId=state.messages.firstOrNull()?.id
+    val alreadySaved=remember(archive,currentId){archive.contains(currentId)}
+    val sessions=remember(archive,state.messages,alreadySaved){archive.withVisible(state.messages,alreadySaved)}
     var actionsFor by rememberSaveable{mutableStateOf<String?>(null)}
     val actionSession=sessions.firstOrNull{it.startId==actionsFor}
     var search by rememberSaveable{mutableStateOf<String?>(null)}

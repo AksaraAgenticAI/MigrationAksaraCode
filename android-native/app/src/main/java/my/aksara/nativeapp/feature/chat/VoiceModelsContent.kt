@@ -44,7 +44,6 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         SpeechEngineSelector("ILMU AI (Cloud)",true,speechEngine==SpeechEngine.ILMU&&cloud,!chatBusy){
             BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU;cloud=true
         }
-        AksaraText(uiLabel("ILMU sends active microphone audio and reading text to the voice service.", "ILMU menghantar audio mikrofon aktif dan teks bacaan ke perkhidmatan suara."),size=11f,color=AksaraSemanticColour.secondary)
         SpeechEngineSelector("Sherpa ONNX Engine",sherpaReady,speechEngine==SpeechEngine.SHERPA,!chatBusy){
             BundledSpeech.select(app,SpeechEngine.SHERPA);speechEngine=SpeechEngine.SHERPA;cloud=false
         }

@@ -71,6 +71,37 @@ class IlmuVoiceTransportTest {
         }
     }
 
+    @Test fun threeOfficialLanguagesReachBothSpeechTransports()=runBlocking {
+        for(language in listOf("ms","en","zh"))MockWebServer().use{server->
+            server.enqueue(MockResponse().withWebSocketUpgrade(object:WebSocketListener(){
+                override fun onOpen(webSocket:WebSocket,response:Response){
+                    webSocket.send("""{"type":"ready","sampleRate":16000,"setupMs":25,"admissionMs":4}""")
+                }
+            }))
+            val metrics=LinkedBlockingQueue<VoiceAsrMetrics>()
+            val events=LinkedBlockingQueue<IlmuAsrEvent>()
+            val transport=IlmuVoiceTransport(server.url("/").toString())
+            val session=transport.openAsr(language,onMetrics={metrics.add(it)}){events.add(it)}
+            try{
+                assertEquals("/api/aksara-voice-asr?language=$language&mode=vad",server.takeRequest(5,TimeUnit.SECONDS)!!.path)
+                assertEquals(IlmuAsrEvent.Ready,events.poll(5,TimeUnit.SECONDS))
+                assertEquals(25L,metrics.poll(5,TimeUnit.SECONDS)!!.setupMs)
+            }finally{session.close()}
+            server.enqueue(MockResponse().setBody("""{"type":"start","channels":1,"sampleRate":48000,"admissionMs":8}
+{"type":"audio","audio":"AAABAA==","upstreamFirstPcmMs":90,"upstreamHeaderMs":20}
+{"type":"done","characters":3}
+"""))
+            val ttsMetrics=mutableListOf<VoiceTtsMetrics>()
+            val pcm=mutableListOf<ByteArray>()
+            transport.speak("Hai","voice_5",language,onMetrics={synchronized(ttsMetrics){ttsMetrics.add(it)}}){pcm.add(it)}
+            assertEquals(language,JSONObject(server.takeRequest(5,TimeUnit.SECONDS)!!.body.readUtf8()).getString("language"))
+            assertEquals(8L,ttsMetrics[0].admissionMs)
+            assertEquals(90L,ttsMetrics[1].upstreamFirstPcmMs)
+            assertArrayEquals(byteArrayOf(0,0,1,0),pcm.single())
+            assertEquals(2,server.requestCount)
+        }
+    }
+
     @Test fun syntaxAndEndpointAdmissionFailClosed(){
         assertEquals(IlmuAsrEvent.SpeechStarted("item"),IlmuVoiceTransport.parseAsr("""{"type":"input_audio_buffer.speech_started","item_id":"item"}"""))
         assertEquals(IlmuAsrEvent.SpeechStopped("item"),IlmuVoiceTransport.parseAsr("""{"type":"input_audio_buffer.speech_stopped","item_id":"item"}"""))

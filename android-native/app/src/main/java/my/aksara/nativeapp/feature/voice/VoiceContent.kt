@@ -20,16 +20,14 @@ import my.aksara.engine.voice.IlmuVoiceTransport
 import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.core.storage.Message
 
-internal val VoiceSpokenLanguages=listOf("auto","ms-MY","en","id","zh","yue")
+internal val VoiceSpokenLanguages=listOf("ms-MY","en","zh")
 internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "ms-MY"
 internal fun restoreVoicePersonality(saved:String?,legacy:String?):String = "Aksara"
 internal fun ilmuVoiceLanguage(value:String):String=when(restoreVoiceSpokenLanguage(value)){
     "ms-MY"->"ms"
     "en"->"en"
-    "id"->"id"
     "zh"->"zh"
-    "yue"->"yue"
-    else->"auto"
+    else->"ms"
 }
 internal fun selectedIlmuVoice(context:android.content.Context):String=
     context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)
@@ -56,7 +54,6 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     val latestMemoryEnabled by rememberUpdatedState(memoryEnabled)
     val latestFactStamps by rememberUpdatedState(factStamps)
     val latestMode by rememberUpdatedState(mode)
-    val latestLanguage by rememberUpdatedState(spokenLanguage)
     val currentCompletedTurns by rememberUpdatedState(onCompletedTurns)
     val client=remember(context){
         val adapter=VoiceChatTurnAdapter(context.applicationContext)
@@ -66,9 +63,9 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
             {sent->my.aksara.nativeapp.core.network.InstallationToken.invalidate(sent);my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()}) { currentCompletedTurns(it) }.also{live->
             live.setCaptureConsent{IlmuVoiceConsent.allowed(context)}
             live.setLocalFallbackAllowed{SpeechFallbackConsent.allowed(context)}
-            live.setTurnHandler{question,voiceHistory,onText->
-                adapter.answer(question,latestHistory,voiceHistory,latestMode,ilmuVoiceLanguage(latestLanguage),
-                    latestMemoryEnabled,latestNotes,latestFactStamps,onText)
+            live.setTurnHandler{question,voiceHistory,turnLanguage,onText,onCommittedText->
+                adapter.answer(question,latestHistory,voiceHistory,latestMode,turnLanguage,
+                    latestMemoryEnabled,latestNotes,latestFactStamps,onText,onCommittedText)
             }
             live.setSpokenLanguage(ilmuVoiceLanguage(spokenLanguage))
             live.setVoice(selectedVoice)

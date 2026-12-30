@@ -33,10 +33,22 @@ internal class GatewayAttemptAudit(
         if(commit.length==40&&commit.all{it in '0'..'9'||it in 'a'..'f'})
             remote["Gateway deployment revision"]=commit
         val remoteLimitMs=if(expectedRuntime=="netlify-server"||expectedRuntime=="netlify-server-preview")1_800_000.0 else 60_000.0
+        // Voice telemetry describes the current observed ILMU attempt. An omitted timing
+        // after a provider fallback must clear an earlier attempt's timing, not misattribute it.
+        if(frame.has("upstreamDispatchCount")){
+            remote.remove("Gateway admission ms")
+            remote.remove("Provider first text ms")
+            remote.remove("Provider completion ms")
+            remote.remove("Provider dispatch count")
+        }
         for((key,label) in fields){
             val value=(frame.opt(key) as? Number)?.toDouble()?:continue
             if(value.isFinite()&&value%1==0.0&&value in 0.0..remoteLimitMs)remote[label]=value.toLong().toString()
         }
+        // Count is a dimensionless integer, not an elapsed-time field.
+        (frame.opt("upstreamDispatchCount") as? Number)?.toDouble()?.takeIf{
+            it.isFinite()&&it%1==0.0&&it in 0.0..1024.0
+        }?.let{remote["Provider dispatch count"]=it.toLong().toString()}
         if(frame.optString("attemptProvider")=="ilmu"&&frame.optString("attemptModel") in ilmuModels){
             attempted["Gateway attempted provider"]="ilmu"
             attempted["Gateway attempted model"]=frame.optString("attemptModel")
@@ -68,7 +80,10 @@ internal class GatewayAttemptAudit(
     companion object{
         private val fields=mapOf("envelopeMs" to "Gateway envelope ms","streamBudgetMs" to "Gateway stream budget ms",
             "inferenceBudgetMs" to "Gateway inference deadline ms","providerRemainingMs" to "Provider remaining deadline ms",
-            "elapsedMs" to "Gateway elapsed ms")
+            "elapsedMs" to "Gateway elapsed ms",
+            "gatewayAdmissionMs" to "Gateway admission ms",
+            "upstreamFirstTextMs" to "Provider first text ms",
+            "upstreamCompleteMs" to "Provider completion ms")
         private val ilmuModels=setOf("ilmu-glm-5.3-flash","ilmu-mini-v3.3","ilmu-nemo-nano")
     }
 }

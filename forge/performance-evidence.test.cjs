@@ -35,12 +35,13 @@ test("performance scripts are syntactically valid",()=>{
     assert.equal(run.status,0,run.stderr);
   }
 });
-test("measurement parser preserves missing launch values and exact valid nearest-rank p95",()=>{
+test("measurement parser preserves missing launch values and exact valid nearest-rank p95 and p99",()=>{
   const result=fixture();
   assert.equal(result.status,0,result.stderr);
   assert.equal(result.report.hot.totalTimeMs[0],null);
   assert.equal(result.report.streaming[0].frames,20);
   assert.equal(result.report.streaming[0].p95Ms,19);
+  assert.equal(result.report.streaming[0].p99Ms,20);
   assert.equal(result.report.streaming[0].gpuMedianMs,null);
 });
 test("measurement parser fails closed on missing or changed warm PID",()=>{

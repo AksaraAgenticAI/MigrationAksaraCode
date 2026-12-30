@@ -193,6 +193,9 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
         }
         shader to ShaderBrush(shader)
     }
+    // The size and seed are invariant across a program's draws in one frame.
+    // Rebind every program on the next paint (including a redraw of the same time).
+    private val frameBound = BooleanArray(programs.size)
     val swift: Boolean get() = scene.swift
     /** The least time between two frames. */
     val pace: Long get() = if (scene.swift) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS
@@ -218,10 +221,15 @@ internal class LivePainter(id: String, private val images: List<Bitmap>) {
         scene.hear(LiveVoice.listening, LiveVoice.speaking, LiveVoice.level)
         scene.watch(if (singing == null) null else singer)
         scene.advance(seconds, if (at == null) null else finger)
+        frameBound.fill(false)
+        val seed = (seconds % 1.0 * 91).toFloat()
         scene.paint(size.width, size.height, leanX, leanY) { program, left, top, right, bottom, uniforms ->
             val (shader, brush) = programs[program]
-            shader.setFloatUniform("size", size.width, size.height)
-            shader.setFloatUniform("seed", (seconds % 1.0 * 91).toFloat())
+            if (!frameBound[program]) {
+                shader.setFloatUniform("size", size.width, size.height)
+                shader.setFloatUniform("seed", seed)
+                frameBound[program] = true
+            }
             uniforms(shader)
             drawRect(brush, Offset(left, top), Size(right - left, bottom - top))
         }

@@ -59,9 +59,25 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  const platformRequestId=boundedId(context?.requestId);
  const deploymentRevision=/^[a-f0-9]{40}$/i.test(process.env.COMMIT_REF||"")?process.env.COMMIT_REF:null;
  let inferenceBudgetMs=null,providerRemainingMs=null,transportObserver=null;
+ // Voice-only diagnostics: actual observed ILMU HTTP dispatches, not audio
+ // chunk count, estimated provider billing, client network RTT or reasoning.
+ let voice=false,dispatchAt=null,gatewayAdmissionMs=null,upstreamFirstTextMs=null,upstreamCompleteMs=null,upstreamDispatchCount=0;
  const trace=(event,fields={})=>{
-  if(event==="inference_budget")inferenceBudgetMs=fields.inferenceBudgetMs;
-  if(event==="upstream_headers")providerRemainingMs=fields.remainingDeadlineMs;
+  const now=Date.now();
+  if(event==="inference_budget"){inferenceBudgetMs=fields.inferenceBudgetMs;voice=fields.voiceTurn===true;}
+  if(voice&&event==="upstream_dispatch"&&fields.provider==="ilmu"){
+   dispatchAt=now;gatewayAdmissionMs=Math.max(0,now-ingressStarted);upstreamDispatchCount++;
+   upstreamFirstTextMs=null;upstreamCompleteMs=null;
+  }
+  if(event==="upstream_headers"){
+   providerRemainingMs=fields.remainingDeadlineMs;
+   // Never associate a fallback's answer/terminal with the ILMU attempt.
+   if(voice&&fields.provider!=="ilmu"){dispatchAt=null;gatewayAdmissionMs=null;upstreamFirstTextMs=null;upstreamCompleteMs=null;}
+  }
+  if(voice&&dispatchAt!==null&&fields.provider==="ilmu"){
+   if(event==="upstream_first_text"&&upstreamFirstTextMs===null)upstreamFirstTextMs=Math.max(0,now-dispatchAt);
+   if(event==="upstream_terminal")upstreamCompleteMs=Math.max(0,now-dispatchAt);
+  }
   console.info("[aksara-stream]",{requestId,platformRequestId,runtime,versionId,deploymentRevision,event,elapsedMs:Date.now()-ingressStarted,...fields});
   if(event==="inference_budget"||event==="upstream_headers")transportObserver?.(event,fields);
  };
@@ -131,7 +147,9 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     trace("start",{streamBudget,envelopeMs,...osMemory()});
     const transport=()=>({requestId,runtime,versionId,deploymentRevision,envelopeMs,streamBudgetMs:streamBudget,
-      inferenceBudgetMs,providerRemainingMs,elapsedMs:Date.now()-ingressStarted});
+      inferenceBudgetMs,providerRemainingMs,elapsedMs:Date.now()-ingressStarted,
+      ...(voice?{upstreamDispatchCount,...(gatewayAdmissionMs===null?{}:{gatewayAdmissionMs}),
+       ...(upstreamFirstTextMs===null?{}:{upstreamFirstTextMs}),...(upstreamCompleteMs===null?{}:{upstreamCompleteMs})}:{})});
     emit({type:"transport",...transport()});
     transportObserver=(event,fields)=>emit({type:"transport",...transport(),
       ...(event==="upstream_headers"&&fields.provider==="ilmu"&&Object.hasOwn(Ilmu.MODELS,fields.model)

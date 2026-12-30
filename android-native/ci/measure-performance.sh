@@ -107,6 +107,7 @@ for i in range(1, 4):
     report['streaming'].append({'trial': i, 'frames': len(frames),
         'medianMs': statistics.median(frames)/1e6,
         'p95Ms': frames[math.ceil(len(frames)*.95)-1]/1e6,
+        'p99Ms': frames[math.ceil(len(frames)*.99)-1]/1e6,
         'gpuMedianMs': statistics.median(gpu)/1e6 if gpu else None,
         'runtimeCounterDeltas': counters,
         'nativeHeapBytes': trial['nativeHeapBytes'], 'javaHeapUsedBytes': trial['javaHeapUsedBytes']})

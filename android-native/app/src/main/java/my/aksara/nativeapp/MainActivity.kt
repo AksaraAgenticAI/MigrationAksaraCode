@@ -5,6 +5,7 @@ import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +23,14 @@ import my.aksara.nativeapp.core.apps.AppPresence
 import my.aksara.nativeapp.core.apps.AppWarmUp
 import my.aksara.nativeapp.core.design.*
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import androidx.activity.compose.ReportDrawn
+import androidx.activity.compose.ReportDrawnWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -158,9 +167,16 @@ class MainActivity : ComponentActivity() {
             val request by launchRequest.collectAsStateWithLifecycle()
             val locked by vaultLocked.collectAsStateWithLifecycle()
             val notice by vaultStatus.collectAsStateWithLifecycle()
-            if(locked) my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{setVaultLocked(false)}}
-            else {
-                AksaraApp(vm=my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application),nativeRequest=request,
+            if(locked) {
+                my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{setVaultLocked(false)}}
+                ReportDrawn()
+            } else {
+                val model=remember{my.aksara.nativeapp.feature.chat.ChatRuntimeOwner.model(application)}
+                val storageReady by remember(model){model.state.map{it.loaded}.distinctUntilChanged()}
+                    .collectAsStateWithLifecycle(initialValue=model.state.value.loaded)
+                // TTFD is actual restored chat readiness, not a fixed splash delay.
+                ReportDrawnWhen { storageReady }
+                AksaraApp(vm=model,nativeRequest=request,
                     onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null })
                 LaunchedEffect(Unit){
                     // Let Chat and its wallpaper complete composition and first draw.
@@ -169,9 +185,26 @@ class MainActivity : ComponentActivity() {
                     delay(650L)
                     chatReady=true
                     my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this@MainActivity)
-                    // Chat has settled by now, and the person has not yet reached the Dashboard.
-                    delay(1_500L)
-                    AppWarmUp.start(applicationContext)
+                }
+                // One owner for optional process preparation. Cancel its binding when
+                // a chat starts, the vault locks, or this activity loses foreground.
+                LaunchedEffect(model) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        val chatIdle=model.state.map { it.loaded && !it.busy }.distinctUntilChanged()
+                        val nativeIdle=my.aksara.nativeapp.feature.chat.NativeRuntimeBus.state.map { snapshot ->
+                            snapshot.latest.values.none { signal ->
+                                signal.startedAtElapsedMs>0L && (signal.module.startsWith("voice.") ||
+                                    signal.module=="dreaming.memory" || signal.module.startsWith("cortex.agent.") ||
+                                    signal.module.startsWith("execution.headless."))
+                            }
+                        }.distinctUntilChanged()
+                        combine(chatIdle,nativeIdle){chat,native->chat&&native}.distinctUntilChanged().collectLatest { idle ->
+                            if (idle) {
+                                delay(1_500L)
+                                AppWarmUp.start(applicationContext)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -182,6 +215,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onUserInteraction(){super.onUserInteraction();AppWarmUp.interacted()}
 
     override fun onResume(){super.onResume();leaveAppsBehind.isEnabled=!isTaskRoot;initializeStorage();if(chatReady && !vaultLocked.value) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
     override fun onStop() {

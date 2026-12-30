@@ -16,6 +16,7 @@ export const VOICES=Object.freeze(["voice_1","voice_2","voice_3","voice_4","voic
 const ASR_URL="wss://api.ilmu.ai/v1/realtime?model="+ASR_MODEL,TTS_URL="https://api.ilmu.ai/v1/audio/speech";
 const ORIGIN="https://aksara-native-gateway.netlify.app",SESSION_MS=1790000,IDLE_MS=55000,CONNECT_MS=15000;
 const MAX_UPSTREAM_QUEUE=512*1024,MAX_DOWNSTREAM_QUEUE=512*1024,MAX_EVENT_BYTES=2*1024*1024,MAX_TTS_BODY=80000;
+const elapsed=(now,started)=>Math.max(0,Math.round(now-started));
 const safeCode=value=>typeof value==="string"&&/^[a-z0-9_.-]{1,80}$/i.test(value)?value:"voice_unavailable";
 const object=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const fail=(status,code,retryAfterSeconds=0)=>Object.assign(new Error(code),{status,reason:code,retryAfterSeconds});
@@ -49,7 +50,7 @@ async function admit(request,event,deps){
 function defaultDeps(extra){
  return {env:process.env,upgrade:upgradeWebSocket,connect:key=>new WebSocket(ASR_URL,{headers:{Authorization:"Bearer "+key,"X-ILMU-No-Capture":"true"}}),
   fetchImpl:fetch,throttle:NativeRequest.throttle,guard:GlobalGuard.reserve,
-  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),now:()=>Date.now(),...extra};
+  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),now:()=>Date.now(),metricNow:extra.now||(()=>performance.now()),...extra};
 }
 function asrQuery(request){
  const query=new URL(request.url).searchParams;
@@ -71,10 +72,18 @@ function binaryBytes(data){
 }
 // Async socket events are bound to this request's admitted ledger identity. The
 // reservation covers the maximum accepted PCM seconds prior to any paid send.
-export function bridgeAsr(client,settings,hold,event,deps){
- const started=deps.now(),deadline=started+SESSION_MS;let lastAudio=started,downstreamOpen=false,ready=false,ended=false;
+export function bridgeAsr(client,settings,hold,event,deps,admissionMs=null){
+ const started=deps.now(),setupStarted=deps.metricNow(),deadline=started+SESSION_MS;let lastAudio=started,downstreamOpen=false,ready=false,ended=false;
  let upstream,connectTimer,sessionTimer,idleTimer,bytes=0,buffered=0,billed=0,uncertain=false;
- let committed=false;const completed=new Set(),pending=new Set();
+ let committed=false,pcmFrameCount=0,commitCount=0,finalCount=0;
+ const completed=new Set(),pending=new Set(),stoppedAt=new Map();
+ // Diagnostics never gate a session: retain recent observed stop/commit times
+ // only until their receipt. No audio, transcript, address or wall-clock value.
+ const rememberStop=id=>{
+  if(stoppedAt.has(id))return;
+  if(stoppedAt.size>=256)stoppedAt.delete(stoppedAt.keys().next().value);
+  stoppedAt.set(id,deps.metricNow());
+ };
  let resolveLifecycle;const lifecycle=new Promise(resolve=>resolveLifecycle=resolve);
  const key=String(deps.env.ILMU_API_KEY).trim();
  const maxAudioSeconds=Math.min(SESSION_MS/1000,hold.amount/Ilmu.speechCost(ASR_MODEL,1));
@@ -129,7 +138,7 @@ export function bridgeAsr(client,settings,hold,event,deps){
    protocolError("audio_rate_exceeded");return;
   }
   if(sendUp({type:"input_audio_buffer.append",audio:pcm.toString("base64")})){
-   bytes+=pcm.length;buffered+=pcm.length;lastAudio=deps.now();
+   bytes+=pcm.length;buffered+=pcm.length;pcmFrameCount++;lastAudio=deps.now();
   }
  }
  function upstreamMessage(event){
@@ -138,13 +147,26 @@ export function bridgeAsr(client,settings,hold,event,deps){
   let frame;try{frame=JSON.parse(event.data);}catch(_){uncertain=true;finish(1011,"upstream_protocol");return;}
   if(!object(frame)||typeof frame.type!=="string")return;
   if(frame.type==="session.updated"){
-   if(!ready){ready=true;clearTimeout(connectTimer);sendClient({type:"ready",sampleRate:ASR_RATE});}
+   if(!ready){
+    ready=true;clearTimeout(connectTimer);
+    sendClient({type:"ready",sampleRate:ASR_RATE,setupMs:elapsed(deps.metricNow(),setupStarted),...(admissionMs===null?{}:{admissionMs})});
+   }
    return;
   }
   const id=typeof frame.item_id==="string"&&/^[a-zA-Z0-9_.:-]{1,200}$/.test(frame.item_id)?frame.item_id:null;
   if(["input_audio_buffer.speech_started","input_audio_buffer.speech_stopped","input_audio_buffer.committed"].includes(frame.type)){
    if(!id)return;
-   if(frame.type==="input_audio_buffer.committed"){pending.add(id);buffered=0;committed=false;}
+   if(frame.type==="input_audio_buffer.speech_stopped"&&!completed.has(id))rememberStop(id);
+   if(frame.type==="input_audio_buffer.committed"){
+    // A delayed/repeated ACK must not reset a later commit or re-open a
+    // completed item. Only the first ACK for this item changes state.
+    if(completed.has(id)||pending.has(id))return;
+    rememberStop(id);pending.add(id);commitCount++;
+    // Manual dispatch already cleared the submitted buffer. Samples arriving
+    // while its ACK is in flight belong to the next buffer, not that turn.
+    if(settings.mode==="vad")buffered=0;
+    committed=false;
+   }
    if(pending.size>256){uncertain=true;finish(1011,"upstream_receipt_limit");return;}
    const previous=frame.previous_item_id;
    const linked=frame.type==="input_audio_buffer.committed"&&(previous===null||
@@ -157,17 +179,28 @@ export function bridgeAsr(client,settings,hold,event,deps){
    if(typeof frame.transcript!=="string"||frame.transcript.length>32000||!Number.isFinite(frame.usage?.seconds)||frame.usage.seconds<0||frame.usage.seconds>SESSION_MS/1000){
     uncertain=true;wsError(client,"invalid_transcript_receipt");finish(1011,"upstream_protocol");return;
    }
-   completed.add(id);pending.delete(id);committed=false;billed+=frame.usage.seconds;
+   completed.add(id);const acknowledged=pending.delete(id);finalCount++;billed+=frame.usage.seconds;
+   // If a provider sends the first terminal without its ACK, that receipt
+   // itself resolves the outstanding commit. A known ACK does not.
+   if(!acknowledged&&settings.mode==="manual")committed=false;
+   const stop=stoppedAt.get(id);stoppedAt.delete(id);
+   // Do not release a later outstanding manual commit when an earlier
+   // transcription completes. The provider ACK, not the final transcript,
+   // owns that transition.
    // The set remains bounded by the session audio envelope (min provider turn 100ms).
    if(completed.size>18000){uncertain=true;finish(1011,"upstream_receipt_limit");return;}
    // Don't echo arbitrary provider object fields, headers, or diagnostics.
-   sendClient({type:frame.type,item_id:id,transcript:frame.transcript,usage:{seconds:frame.usage.seconds}});
+   sendClient({type:frame.type,item_id:id,transcript:frame.transcript,usage:{seconds:frame.usage.seconds},
+    ...(stop===undefined?{}:{finalizationMs:elapsed(deps.metricNow(),stop)}),commitCount,finalCount,pcmFrameCount});
    return;
   }
   if(frame.type==="conversation.item.input_audio_transcription.failed"||frame.type==="error"){
    const code=safeCode(frame.error?.code);
-   if(id){pending.delete(id);completed.add(id);}
-   committed=false;
+   if(id){
+    if(completed.has(id))return;
+    const acknowledged=pending.delete(id);completed.add(id);stoppedAt.delete(id);
+    if(!acknowledged&&settings.mode==="manual")committed=false;
+   }else committed=false;
    sendClient({type:frame.type,...(id?{item_id:id}:{}),code});
    if(/quota_exhausted|insufficient_quota|no_allocation/.test(code)){
     Ilmu.shut(hold,"used_up");finish(1008,"paid_quota_exhausted",bytes===0);
@@ -209,7 +242,7 @@ export function bridgeAsr(client,settings,hold,event,deps){
 }
 
 export async function handleAsr(request,context,extra={}){
- const deps=defaultDeps(extra),event=identityEvent(request,context);
+ const deps=defaultDeps(extra),event=identityEvent(request,context),ingress=deps.metricNow();
  if(request.method!=="GET"||request.headers.get("upgrade")?.toLowerCase()!=="websocket")return deny(426,"websocket_required");
  let settings,hold;
  try{
@@ -217,7 +250,7 @@ export async function handleAsr(request,context,extra={}){
   hold=await Credentials.run(event,()=>deps.reserve(ASR_MODEL,SESSION_MS/1000,deps.now()+SESSION_MS+CONNECT_MS));
   if(request.signal.aborted)throw fail(499,"voice_cancelled");
   const {socket,response}=deps.upgrade(request);
-  const lifetime=bridgeAsr(socket,settings,hold,event,deps);
+  const lifetime=bridgeAsr(socket,settings,hold,event,deps,elapsed(deps.metricNow(),ingress));
   // Keep ledger settlement alive until the socket closes. No artificial keepalive.
   try{context.waitUntil?.(lifetime);}catch(_){}
   return response;
@@ -238,14 +271,26 @@ function ttsInput(body){
  return {text,voice,language,speed,characters};
 }
 const encoder=new TextEncoder();
+const BASE64="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",EMPTY_PCM=Buffer.alloc(0);
+// Exact canonical RFC 4648 check: an aligned PCM frame can be relayed
+// unchanged, but syntax alone is insufficient (unused pad bits must be 0).
+// Preserve the original strict rejection without decoding/re-encoding it.
+function canonicalAudioLength(audio){
+ if(typeof audio!=="string"||audio.length>MAX_EVENT_BYTES||!(/^[A-Za-z0-9+/]+={0,2}$/.test(audio))||audio.length%4)return 0;
+ const pad=audio.endsWith("==")?2:audio.endsWith("=")?1:0;
+ if(pad&&(BASE64.indexOf(audio[audio.length-1-pad])&((1<<(pad*2))-1)))return 0;
+ return audio.length/4*3-pad;
+}
 function emit(value){return encoder.encode(JSON.stringify(value)+"\n");}
 // Pull-based stream: every audio frame is bounded, terminal receipt explicit;
 // downstream cancellation propagates to fetch rather than synthesizing in back.
 async function* ttsEvents(input,hold,event,deps,signal){
  let reader,started=false,done=false;
+ const dispatched=deps.metricNow();
  try{
   const reply=await deps.fetchImpl(TTS_URL,{method:"POST",headers:{Authorization:"Bearer "+String(deps.env.ILMU_API_KEY).trim(),"Content-Type":"application/json","Accept":"text/event-stream","X-ILMU-No-Capture":"true"},
     body:JSON.stringify({model:TTS_MODEL,input:input.text,voice:input.voice,language:input.language,speed:input.speed,sample_rate:TTS_RATE,stream_format:"sse",response_format:"pcm"}),signal,redirect:"error"});
+  const upstreamHeaderMs=elapsed(deps.metricNow(),dispatched);
   if(!reply.ok){
    hold.charged=false;
    const why=await Ilmu.closes(TTS_MODEL,reply);
@@ -255,7 +300,7 @@ async function* ttsEvents(input,hold,event,deps,signal){
    return;
   }
   if(!reply.body||!reply.headers.get("content-type")?.toLowerCase().startsWith("text/event-stream"))throw fail(502,"invalid_tts_stream");
-  reader=reply.body.getReader();const decoder=new TextDecoder("utf-8",{fatal:true});let buffer="",carry=Buffer.alloc(0);
+  reader=reply.body.getReader();const decoder=new TextDecoder("utf-8",{fatal:true});let buffer="",carry=EMPTY_PCM;
   while(!done){
    const chunk=await reader.read();
    if(chunk.done)break;
@@ -269,18 +314,28 @@ async function* ttsEvents(input,hold,event,deps,signal){
     const frame=JSON.parse(line.slice(5));
     if(frame?.type==="speech.audio.delta"){
      const audio=frame.audio;
-     if(typeof audio!=="string"||audio.length>MAX_EVENT_BYTES||!(/^[A-Za-z0-9+/]+={0,2}$/.test(audio))||audio.length%4)throw fail(502,"invalid_tts_audio");
-     const pcm=Buffer.from(audio,"base64");
-     if(!pcm.length||pcm.toString("base64")!==audio)throw fail(502,"invalid_tts_audio");
-     const joined=carry.length?Buffer.concat([carry,pcm]):pcm;
-     const aligned=joined.length-joined.length%2;
-     carry=joined.subarray(aligned);
-     if(aligned){started=true;yield {type:"audio",audio:joined.subarray(0,aligned).toString("base64")};}
+     const length=canonicalAudioLength(audio);
+     if(!length)throw fail(502,"invalid_tts_audio");
+     // Normal aligned PCM is already the exact client wire value. Avoid both
+     // redundant Buffer decode and canonical validation re-encode. Fragmented
+     // samples retain the original carry/realignment path.
+     let output=null;
+     if(!carry.length&&length%2===0)output=audio;
+     else{
+      const pcm=Buffer.from(audio,"base64"),joined=carry.length?Buffer.concat([carry,pcm]):pcm;
+      const aligned=joined.length-joined.length%2;
+      carry=aligned===joined.length?EMPTY_PCM:joined.subarray(aligned);
+      if(aligned)output=joined.subarray(0,aligned).toString("base64");
+     }
+     if(output){
+      const timing=started?{}:{upstreamHeaderMs,upstreamFirstPcmMs:elapsed(deps.metricNow(),dispatched)};
+      started=true;yield {type:"audio",audio:output,...timing};
+     }
     }else if(frame?.type==="speech.audio.done"){
      const n=frame.usage?.input_characters;
      if(!started||carry.length||!Number.isSafeInteger(n)||n<1||n>10000)throw fail(502,"invalid_tts_receipt");
      hold.usage={input_characters:n};done=true;
-     yield {type:"done",characters:n};break;
+     yield {type:"done",characters:n,completionMs:elapsed(deps.metricNow(),dispatched)};break;
     }else if(frame?.type==="error")throw fail(502,"tts_upstream_error");
    }
   }
@@ -294,7 +349,7 @@ async function* ttsEvents(input,hold,event,deps,signal){
  }
 }
 export async function handleTts(request,context,extra={}){
- const deps=defaultDeps(extra),event=identityEvent(request,context);
+ const deps=defaultDeps(extra),event=identityEvent(request,context),ingress=deps.metricNow();
  if(request.method!=="POST")return deny(405,"post_required");
  if(new URL(request.url).search)return deny(400,"invalid_tts_request");
  let input,hold;
@@ -307,7 +362,7 @@ export async function handleTts(request,context,extra={}){
   if(hold){hold.charged=false;await Credentials.run(event,()=>deps.settle(hold));}
   return e instanceof SyntaxError?deny(400,"invalid_tts_request"):safeError(e);
  }
- const controller=new AbortController();
+ const admissionMs=elapsed(deps.metricNow(),ingress),controller=new AbortController();
  let settleLifetime;const lifetime=new Promise(resolve=>settleLifetime=resolve);
  const iterator=ttsEvents(input,hold,event,deps,controller.signal);
  let first=true,finished=false,iteratorStarted=false,closing=null,timer;
@@ -329,7 +384,7 @@ export async function handleTts(request,context,extra={}){
   async pull(output){
    try{
     if(finished||closing){await closing;output.close();return;}
-    if(first){first=false;output.enqueue(emit({type:"start",sampleRate:TTS_RATE,channels:1}));return;}
+    if(first){first=false;output.enqueue(emit({type:"start",sampleRate:TTS_RATE,channels:1,admissionMs,requestedCharacters:input.characters}));return;}
     iteratorStarted=true;const next=await iterator.next();
     if(next.done){output.close();cleanup();return;}
     output.enqueue(emit(next.value));

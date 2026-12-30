@@ -18,6 +18,10 @@ object VoiceAudioPolicy {
         else -> 1280 // 40 ms speaker, earpiece or unknown
     }
 
+    /** Native route listeners still refresh immediately; avoid repetitive audio-service Binder
+     * enumeration on every 20 ms PCM output packet. */
+    fun shouldObservePlaybackRoute(lastMs:Long?,nowMs:Long):Boolean = lastMs==null||nowMs-lastMs>=500
+
     fun captureAllowed(micEnabled:Boolean,pushToTalk:Boolean,pressed:Boolean):Boolean =
         micEnabled && (!pushToTalk || pressed)
 

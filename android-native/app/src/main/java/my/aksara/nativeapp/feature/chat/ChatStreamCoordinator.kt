@@ -20,9 +20,7 @@ internal class ChatStreamCoordinator(
         mutable.update { value ->
             val index = value.messages.indexOfLast { it.id == assistantId }
             if (index < 0) value else {
-                val updated = value.messages.toMutableList()
-                updated[index] = updated[index].copy(text = updated[index].text + slice)
-                value.copy(messages = updated)
+                value.copy(messages = appendStreamingText(value.messages, index, slice))
             }
         }
     }

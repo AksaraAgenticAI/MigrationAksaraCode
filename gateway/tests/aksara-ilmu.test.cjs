@@ -1276,3 +1276,100 @@ test("a partially depleted paid allowance still admits bounded ASR seconds witho
   });
  });
 });
+
+test("ordinary resolved voice text commitment precedes its first visible ILMU delta only",async()=>{
+ for(const [language,effort] of [["ms","medium"],["en","low"],["zh","high"]]){
+  const events=[],wire=[];
+  await using({fetch:async(url,opts)=>{
+   assert.equal(url,API);
+   const req=JSON.parse(opts.body);wire.push(req);assert.equal(req.stream,true);assert.equal(req.tools,undefined);
+   return sse([chunk(req.model,{reasoning_content:"not spoken"}),chunk(req.model,{content:"Sentence one. "}),chunk(req.model,{content:"Sentence two."}),chunk(req.model,{},"stop")]);
+  }},async()=>{
+   const out=await post(body({voiceTurn:true,voiceLanguage:language,nativeIntentRouting:true,nativeIntentResolved:true,nativeLifecycleEvents:true,webSearchEnabled:false,equalProviderPool:true,contextFallback:true},{providers:["ilmu"],effort,equalProviderPool:true,contextFallback:true}),{
+    streamDeadline:Date.now()+50000,onStage:phase=>events.push(["stage",phase]),onDelta:text=>events.push(["delta",text])});
+   assert.equal(out.status,200,out.text);
+   assert.equal(out.provider,"ilmu");assert.equal(out.reply,"Sentence one. Sentence two.");
+   assert.equal(wire.length,1);assert.equal(wire[0].reasoning_effort,effort);
+   const first=events.findIndex(x=>x[0]==="delta");
+   assert.deepEqual(events[first-1],["stage","voice_text_committed"]);
+   assert.equal(events.filter(x=>x[1]==="voice_text_committed").length,1);
+   assert.equal(events.filter(x=>x[0]==="delta").map(x=>x[1]).join(""),out.reply);
+   assert.doesNotMatch(JSON.stringify(events),/not spoken/);
+  });
+ }
+});
+test("voice unified preface and uncertain/provider fallback paths never promise committed text",async()=>{
+ for(const scenario of ["unified_text","unified_action","fallback","ordinary_chat","own_search"]){
+  const events=[];let posts=0;
+  await using({fetch:async(url,opts)=>{
+   const req=JSON.parse(opts.body);posts++;
+   if(scenario==="fallback"&&url===API)return refused(503,"service unavailable");
+   if(scenario==="unified_action"){
+    const name=Intent.unifiedDeclaration().name;
+    assert.ok(req.tools?.length);
+    return sse([chunk(req.model,{content:"I will check."}),chunk(req.model,{tool_calls:[{index:0,id:"call-1",type:"function",function:{name,arguments:'{"action":"provider.health","prompt":""}'}}]}),chunk(req.model,{},"tool_calls")]);
+   }
+   return sse([chunk(req.model,{content:"An answer."}),chunk(req.model,{},"stop")]);
+  }},async()=>{
+   const unified=scenario.startsWith("unified");
+   const out=await post(body({...(scenario==="ordinary_chat"?{}:{voiceTurn:true,voiceLanguage:"ms"}),nativeIntentRouting:true,...(unified?{}:{nativeIntentResolved:true}),nativeLifecycleEvents:true,webSearchEnabled:scenario==="own_search",equalProviderPool:true,contextFallback:true,allowedNativeHandoffActions:["provider.health"]},{providers:scenario==="fallback"?["ilmu","groq"]:["ilmu"],effort:"medium",equalProviderPool:true,contextFallback:true}),{
+    streamDeadline:Date.now()+50000,onStage:phase=>events.push(["stage",phase]),onDelta:text=>events.push(["delta",text])});
+   assert.equal(out.status,200,scenario+" "+out.text);
+   assert.ok(posts>=1);
+   assert.equal(events.filter(x=>x[1]==="voice_text_committed").length,0,scenario);
+   if(scenario==="unified_action"){assert.equal(out.nativeAction?.action,"provider.health",out.text);assert.equal(events.filter(x=>x[0]==="delta").map(x=>x[1]).join(""),"I will check.");}
+   if(scenario==="fallback")assert.equal(out.provider,"groq");
+  });
+ }
+});
+test("Netlify voice timing receipts separate ingress, first text, terminal and dispatch count",async(t)=>{
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,30,6)});
+ const {default:server}=await import("../netlify/server/index.mjs");
+ let upstream,model,dispatched;
+ const started=new Promise(resolve=>dispatched=resolve),encoder=new TextEncoder();
+ await using({fetch:async(url,options)=>{
+  assert.equal(url,API);model=JSON.parse(options.body).model;
+  return new Response(new ReadableStream({start(control){upstream=control;dispatched();}}),{headers:{"content-type":"text/event-stream"}});
+ }},async(store)=>{
+  const request=new Request("https://aksara-native-gateway.netlify.app/api/aksara-native-stream",{method:"POST",body:body({voiceTurn:true,voiceLanguage:"ms",nativeIntentResolved:true,nativeLifecycleEvents:true,webSearchEnabled:false},{providers:["ilmu"],effort:"medium"})});
+  const stream=await server(request,{ip:"203.0.113.42",deploy:{context:"production",published:true,branch:"main",id:"voice-timing"},waitUntil(){}});
+  const read=stream.text();
+  await Promise.race([started,read.then(()=>{throw Error("fixture did not dispatch");})]);
+  t.mock.timers.tick(2230);await new Promise(setImmediate);
+  upstream.enqueue(encoder.encode("data: "+JSON.stringify(chunk(model,{content:"First sentence. "}))+"\n\n"));
+  await new Promise(setImmediate);
+  t.mock.timers.tick(3000);await new Promise(setImmediate);
+  upstream.enqueue(encoder.encode("data: "+JSON.stringify(chunk(model,{content:"Second sentence."},"stop"))+"\n\ndata: [DONE]\n\n"));upstream.close();
+  const frames=(await read).trim().split("\n").map(JSON.parse),receipt=frames.at(-1).gatewayTransport;
+  assert.equal(frames.at(-1).reply,"First sentence. Second sentence.");
+  assert.equal(receipt.gatewayAdmissionMs,0);
+  assert.equal(receipt.upstreamDispatchCount,1);
+  assert.equal(receipt.upstreamFirstTextMs,2230);assert.equal(receipt.upstreamCompleteMs,5230);
+  assert.equal(receipt.elapsedMs,5230);assert.deepEqual(only(store).held,{});
+  const first=frames.findIndex(x=>x.type==="delta");
+  assert.deepEqual(frames[first-1],{type:"stage",phase:"voice_text_committed"});
+ });
+});
+test("actual voice request can commit ordinary post-intent text if existing unified opt-out is already set",async()=>{
+ const events=[],attempts=[];
+ await using({env:{AKSARA_UNIFIED_INTENT_ENABLED:"false"},fetch:async(url,opts)=>{
+  assert.equal(url,API);
+  const req=JSON.parse(opts.body);attempts.push(req);
+  assert.equal(req.tools,undefined);
+  if(req.response_format?.type==="json_object")return reply(req.model,'{"action":"chat","prompt":""}');
+  return sse([chunk(req.model,{content:"First complete sentence. "}),chunk(req.model,{content:"Second."}),chunk(req.model,{},"stop")]);
+ }},async()=>{
+  // VoiceChatTurnAdapter sends unresolved intent, not the optional
+  // nativeIntentResolved grant. If an operator already uses the existing
+  // unified opt-out and web-off policy, the ordinary writer is available
+  // after preflight says chat. This patch does not change either setting.
+  const out=await post(body({voiceTurn:true,voiceLanguage:"ms",nativeIntentRouting:true,nativeLifecycleEvents:true,webSearchEnabled:false,equalProviderPool:true,contextFallback:true,allowedNativeHandoffActions:["provider.health"]},{providers:["ilmu"],effort:"medium",equalProviderPool:true,contextFallback:true}),{
+   streamDeadline:Date.now()+50000,onStage:phase=>events.push(["stage",phase]),onDelta:text=>events.push(["delta",text])});
+  assert.equal(out.status,200,out.text);
+  assert.equal(attempts.length,2,"one existing semantic preflight, one ordinary answer");
+  assert.equal(attempts[1].reasoning_effort,"medium");assert.equal(attempts[1].tools,undefined);
+  const first=events.findIndex(x=>x[0]==="delta");assert.deepEqual(events[first-1],["stage","voice_text_committed"]);
+  assert.equal(out.reply,"First complete sentence. Second.");
+  assert.equal(out.reply,events.filter(x=>x[0]==="delta").map(x=>x[1]).join(""));
+ });
+});

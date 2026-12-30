@@ -52,23 +52,40 @@ object LiquidGlassMaterial {
             // The submitted values are immutable. A still surface retains the
             // existing uniforms/effect without allocating a List, Pair, or copy.
             if (previousGeometry == geometry && previousMotion == motion) return true
+            // Keep the last validated values as a local snapshot. During a
+            // tilt or press, geometry and the unrelated motion uniforms do
+            // not change. Updating those native uniforms again only adds JNI
+            // work; the RenderEffect is still rebuilt for every changed frame.
+            val oldGeometry = previousGeometry
+            val oldMotion = previousMotion
             // A failed native setter cannot leave the cache claiming that the
-            // old uniforms are still intact.
+            // old uniforms are still intact. The next valid update writes all.
             previousGeometry = null
             previousMotion = null
             effect = null
-            shader.setFloatUniform("extent", geometry.width, geometry.height)
-            shader.setFloatUniform("sourceExtent", geometry.sourceWidth, geometry.sourceHeight)
-            shader.setFloatUniform("origin", geometry.left, geometry.top)
-            shader.setFloatUniform("corner", geometry.radius)
-            shader.setFloatUniform("band", geometry.bevel)
-            shader.setFloatUniform("travelBudget", 8f * geometry.density)
-            shader.setFloatUniform("light", motion.lightX.coerceIn(-1f, 1f), motion.lightY.coerceIn(-1f, 1f))
-            shader.setFloatUniform("touch", motion.touchX, motion.touchY, motion.press.coerceIn(0f, 1f))
-            shader.setFloatUniform("strength", motion.strength.coerceIn(0f, 1f))
-            shader.setFloatUniform("dispersion", if (motion.dispersion) 1f else 0f)
-            shader.setFloatUniform("reflectionScale", motion.reflectionScale.coerceIn(0.75f, 1.5f))
-            shader.setFloatUniform("nested", if (motion.nested) 1f else 0f)
+            if (oldGeometry != geometry) {
+                shader.setFloatUniform("extent", geometry.width, geometry.height)
+                shader.setFloatUniform("sourceExtent", geometry.sourceWidth, geometry.sourceHeight)
+                shader.setFloatUniform("origin", geometry.left, geometry.top)
+                shader.setFloatUniform("corner", geometry.radius)
+                shader.setFloatUniform("band", geometry.bevel)
+                shader.setFloatUniform("travelBudget", 8f * geometry.density)
+            }
+            // Bit comparison preserves signed zero as well as exact float values.
+            if (oldMotion == null || oldMotion.lightX.toBits() != motion.lightX.toBits() ||
+                oldMotion.lightY.toBits() != motion.lightY.toBits())
+                shader.setFloatUniform("light", motion.lightX.coerceIn(-1f, 1f), motion.lightY.coerceIn(-1f, 1f))
+            if (oldMotion == null || oldMotion.touchX.toBits() != motion.touchX.toBits() ||
+                oldMotion.touchY.toBits() != motion.touchY.toBits() || oldMotion.press.toBits() != motion.press.toBits())
+                shader.setFloatUniform("touch", motion.touchX, motion.touchY, motion.press.coerceIn(0f, 1f))
+            if (oldMotion == null || oldMotion.strength.toBits() != motion.strength.toBits())
+                shader.setFloatUniform("strength", motion.strength.coerceIn(0f, 1f))
+            if (oldMotion == null || oldMotion.dispersion != motion.dispersion)
+                shader.setFloatUniform("dispersion", if (motion.dispersion) 1f else 0f)
+            if (oldMotion == null || oldMotion.reflectionScale.toBits() != motion.reflectionScale.toBits())
+                shader.setFloatUniform("reflectionScale", motion.reflectionScale.coerceIn(0.75f, 1.5f))
+            if (oldMotion == null || oldMotion.nested != motion.nested)
+                shader.setFloatUniform("nested", if (motion.nested) 1f else 0f)
             previousGeometry = geometry
             previousMotion = motion
             return true

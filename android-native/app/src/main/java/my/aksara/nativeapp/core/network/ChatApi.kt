@@ -64,6 +64,10 @@ internal class RoutesExhausted(status:Int,message:String,retryAfter:String?=null
 internal class AnswerInterrupted(afterFirstToken:Boolean):IOException(StreamEnd.message(afterFirstToken))
 // A terminal NDJSON frame includes the complete reply; UTF-8 and JSON escaping can exceed its character count.
 internal const val NATIVE_FRAME_MAX_BYTES=4_000_000L
+internal const val VOICE_TEXT_COMMITTED="voice_text_committed"
+/** Only the correlated gateway can commit append-only speech text, before any visible delta. */
+internal fun voiceCommitAdmitted(voiceTurn:Boolean,correlated:Boolean,firstDeltaMs:Long?,alreadyCommitted:Boolean):Boolean =
+    voiceTurn&&correlated&&firstDeltaMs==null&&!alreadyCommitted
 object Ndjson {
     fun parse(line: String): ChatEvent? = frame(line)?.let(::parse)
 
@@ -77,7 +81,7 @@ object Ndjson {
     internal fun parse(item:JSONObject):ChatEvent? {
         return when (item.optString("type")) {
             "delta" -> ChatEvent.Delta(item.getString("text"))
-            "stage" -> item.optString("phase").takeIf{it in setOf("semantic_intent","provider_connecting","researching")}?.let{ChatEvent.Stage(it)}
+            "stage" -> item.optString("phase").takeIf{it in setOf("semantic_intent","provider_connecting","researching",VOICE_TEXT_COMMITTED)}?.let{ChatEvent.Stage(it)}
             "done" -> {
                 val reply = item.optString("reply").ifBlank { throw IOException("The provider returned an empty answer.") }
                 if (reply.length > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.")
@@ -592,7 +596,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                             accepted = body.optString("code")=="STREAM_INTERRUPTED", code = body.optString("code"))
                     }
                     val source = res.body?.source() ?: throw IOException("The response stream was empty.")
-                    var done = false; var chars = 0
+                    var done = false; var chars = 0; var voiceCommitted=false
                     while (!source.exhausted()) {
                         // readUtf8LineStrict bounds a malformed or unbounded frame.
                         val line = try { source.readUtf8LineStrict(NATIVE_FRAME_MAX_BYTES) } catch(e: java.io.EOFException) {
@@ -608,6 +612,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                         if(type=="done")verifyNative(frame,streamPath,call.request())
                         if(type=="done"||type=="error")receipt.accept(frame.optJSONObject("gatewayTransport"))
                         val event = Ndjson.parse(frame)
+                        if(event is ChatEvent.Stage&&event.phase==VOICE_TEXT_COMMITTED){
+                            if(!voiceCommitAdmitted(payload.optBoolean("voiceTurn"),receipt.correlated,receipt.firstDeltaMs,voiceCommitted))continue
+                            // Hold until text actually arrives. A disconnected empty route may still fall
+                            // back; its orphan marker must never authorize the following provider's speech.
+                            voiceCommitted=true
+                            continue
+                        }
                         if (event is ChatEvent.Delta) {
                             chars += event.text.length
                             if (chars > SESSION_MESSAGE_MAX_CHARS) throw IOException("Reply exceeds the limit.")
@@ -618,6 +629,7 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
                                     emitChatTiming("firstDeltaTransportMs="+elapsedMs())
                                     trace("firstDelta")
                                     publish("first_delta")
+                                    if(voiceCommitted)send(ChatEvent.Stage(VOICE_TEXT_COMMITTED))
                                 }
                             }
                         }

@@ -99,6 +99,13 @@ object AksaraWallpaper {
         }
     }
 
+    /** A speculative module warm-up can wait for already queued artwork
+     * on this same executor. Its callback runs after the queued UI commits;
+     * normal window attachment and redraw never wait for it. */
+    fun afterPendingArtwork(onReady: () -> Unit) {
+        worker.execute { main.post(onReady) }
+    }
+
     private fun redraw(view: View) {
         view.background?.invalidateSelf()
         view.invalidate()

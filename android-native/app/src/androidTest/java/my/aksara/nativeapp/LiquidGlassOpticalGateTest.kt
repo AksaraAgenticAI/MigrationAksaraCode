@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
 class LiquidGlassOpticalGateTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
 
-    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH, FOCUSED_BASE, FOCUSED_SURFACE, FOCUSED_PANEL, FOCUSED_PANEL_CARD, OFFSCREEN_SOURCE, STANDALONE_OWNER, NESTED_OWNER }
+    private enum class Path { RAW, BASELINE, PREVIOUS_32, CANDIDATE, CANDIDATE_FRESH, CANVAS, PRODUCTION, PRODUCTION_INTRINSIC, SELECT_LEFT, SELECT_RIGHT, SEARCH, FOCUSED_BASE, FOCUSED_SURFACE, FOCUSED_PANEL, FOCUSED_PANEL_CARD, OFFSCREEN_SOURCE, STANDALONE_OWNER, NESTED_OWNER }
     private var path by mutableStateOf(Path.RAW)
     private var tick by mutableIntStateOf(0)
     private var variant by mutableIntStateOf(0)
@@ -134,12 +134,17 @@ class LiquidGlassOpticalGateTest {
                         renderEffect = requireNotNull(previous.effect(g,HistoricalGlass32.Motion(lightX=motion().lightX,lightY=-1f))).asComposeRenderEffect()
                     }
                 }.liquidGlassSource(haze))
-                Path.CANDIDATE -> Box(Modifier.matchParentSize().graphicsLayer {
-                    if (size.width > 2*pad+1 && size.height > 2*pad+1) {
-                        val geometry = LiquidGlassMaterial.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
-                        renderEffect = requireNotNull(lens.effect(geometry,motion())).asComposeRenderEffect()
-                    }
-                }.liquidGlassSource(haze))
+                Path.CANDIDATE, Path.CANDIDATE_FRESH -> {
+                    val active = if (path == Path.CANDIDATE_FRESH) remember(tick) {
+                        requireNotNull(LiquidGlassMaterial.Renderer.create())
+                    } else lens
+                    Box(Modifier.matchParentSize().graphicsLayer {
+                        if (size.width > 2*pad+1 && size.height > 2*pad+1) {
+                            val geometry = LiquidGlassMaterial.Geometry(size.width-2*pad,size.height-2*pad,corner,density,size.width,size.height,pad,pad)
+                            renderEffect = requireNotNull(active.effect(geometry,motion())).asComposeRenderEffect()
+                        }
+                    }.liquidGlassSource(haze))
+                }
                 Path.FOCUSED_BASE, Path.FOCUSED_SURFACE, Path.FOCUSED_PANEL, Path.FOCUSED_PANEL_CARD -> {
                     val focused = requireNotNull(AksaraModalFocusLayer(haze,{1f},Modifier.matchParentSize(),takesTouch=false))
                     if(path==Path.FOCUSED_SURFACE) CompositionLocalProvider(LocalBackdrop provides haze,LocalFocusedGlassBackdrop provides focused) {
@@ -198,8 +203,8 @@ class LiquidGlassOpticalGateTest {
         }
     }
 
-    private fun capture(which: Path): Bitmap {
-        compose.runOnIdle { path=which;tick=0 }
+    private fun capture(which: Path, frame:Int = 0): Bitmap {
+        compose.runOnIdle { path=which;tick=frame }
         compose.waitForIdle()
         // Source/effect layers need separate Android render frames.
         Thread.sleep(250)
@@ -235,6 +240,26 @@ class LiquidGlassOpticalGateTest {
             val resized = requireNotNull(lens.effect(g.copy(width = 160f), m))
             org.junit.Assert.assertNotSame(moving, resized)
             org.junit.Assert.assertSame(resized, lens.effect(g.copy(width = 160f), m))
+        }
+    }
+
+    @Test fun reusedLensMatchesFreshLensAfterLightChanges() {
+        if (Build.VERSION.SDK_INT < 33) return
+        compose.setContent { Fixture() }
+        // Keep one renderer moving through several different light values,
+        // then compare each exact frame with a newly initialized renderer.
+        val frames = listOf(0, 5, 14, 20, 0)
+        val reused = frames.map { capture(Path.CANDIDATE, it) }
+        frames.forEachIndexed { index, frame ->
+            val fresh = capture(Path.CANDIDATE_FRESH, frame)
+            val prior = reused[index]
+            assertTrue(prior.width == fresh.width && prior.height == fresh.height)
+            val expected = IntArray(fresh.width * fresh.height)
+            val actual = IntArray(expected.size)
+            fresh.getPixels(expected, 0, fresh.width, 0, 0, fresh.width, fresh.height)
+            prior.getPixels(actual, 0, prior.width, 0, 0, prior.width, prior.height)
+            assertTrue("Cached native uniforms changed pixels for light frame $frame",
+                actual.contentEquals(expected))
         }
     }
 

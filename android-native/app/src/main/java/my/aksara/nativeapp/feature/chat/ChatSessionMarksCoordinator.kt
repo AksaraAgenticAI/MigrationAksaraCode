@@ -46,10 +46,9 @@ internal fun followSession(id:String,before:List<ArchivedConversation>,after:Lis
 
 /** Saved conversations with the visible one included, latest first. */
 internal fun conversationList(state:ChatState):List<ArchivedConversation> {
-    val stored=groupSessions(state.archive,state.sessionStarts)
+    val archive=ConversationArchiveProjection(state.archive,state.sessionStarts)
     val current=state.messages
-    return (if(current.isNotEmpty()&&stored.none{saved->saved.messages.any{it.id==current.first().id}})
-        stored+ArchivedConversation(current.first().id,current) else stored).asReversed()
+    return archive.withVisible(current,archive.contains(current.firstOrNull()?.id))
 }
 internal fun conversationTitle(session:ArchivedConversation,marks:SessionMarks):String=
     marks.titles[session.startId]?:plainMessagePreview(session.title)
