@@ -107,7 +107,14 @@ class AndromedaAppearanceDeviceTest {
         val candidates=when(module.id){
             // Library is an ordinary wallpaper surface, unlike the album-art hero.
             "music"->{
-                app.until("Mochy Library navigation",30_000){app.find(By.desc("Library"))!=null||app.find(By.text("Library"))!=null}
+                app.until("Mochy Library navigation",30_000){
+                    val library=app.find(By.desc("Library"))?:app.find(By.text("Library"))
+                    if(library!=null)true else {
+                        val next=app.find(By.text("Tap anywhere to continue"))?:app.find(By.text("Skip"))
+                        if(next!=null){next.click();SystemClock.sleep(500)}
+                        false
+                    }
+                }
                 (app.find(By.desc("Library"))?:app.find(By.text("Library")))?.click()
                 listOf(By.textContains("Search library"),By.text("Library songs will show up here"),By.text("Your playlists will show up here"),By.text("Library"))
             }

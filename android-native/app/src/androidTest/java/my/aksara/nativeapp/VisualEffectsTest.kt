@@ -57,6 +57,10 @@ class VisualEffectsTest {
             val shot=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             return try { IntArray(40){i->shot.getPixel(8+i%5*(shot.width-16)/5,shot.height*3/4+i/5*(shot.height/4-8)/8)} } finally{shot.recycle()}
         }
+        // The launcher window can still cover the first Compose frames.
+        aksara.until("ivory artwork replaces launch window"){
+            image().count { android.graphics.Color.red(it)>160 }>=30
+        }
         val first=image();Thread.sleep(600);assertArrayEquals(first,image())
         aksara.main{appearance.wallpaper("rose_in_the_mist")}
         aksara.until("artwork changes"){!first.contentEquals(image())}

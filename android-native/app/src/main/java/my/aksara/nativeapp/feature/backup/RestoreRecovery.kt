@@ -73,7 +73,16 @@ internal object RestoreRecovery {
     fun failed(retry:suspend ()->Unit){inProcessRecovery=retry;mutable.value=State.FAILED}
 
     fun journal(context:Context):RestoreJournal {
-        val files=context.filesDir;val privateFiles=context.noBackupFilesDir
+        // Android may alias /data/user/0 to /data/data. Resolve only the
+        // framework sandbox prefix. Journal checks still examine every child.
+        val sandbox=context.dataDir.absoluteFile
+        val physical=sandbox.canonicalFile
+        fun anchored(dir:File):File {
+            val path=dir.absoluteFile.toPath().normalize()
+            require(path.startsWith(sandbox.toPath()))
+            return File(physical,sandbox.toPath().relativize(path).toString())
+        }
+        val files=anchored(context.filesDir);val privateFiles=anchored(context.noBackupFilesDir)
         val targets=linkedMapOf<String,File>(
             "sessions" to File(privateFiles,"sessions-v2"),
             "writing" to File(files,"writing"),"voice" to File(files,"voice-notes")

@@ -178,6 +178,7 @@ class PortalLayoutTest {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
         compose.onNodeWithTag("dashboard-module-literature").performClick()
+        compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-literature").isDisplayed()}
         compose.onNodeWithTag("explore-option-literature").assertIsDisplayed().performClick()
         compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -205,6 +206,7 @@ class PortalLayoutTest {
         for((id,target) in listOf("projects" to "Projects","backup" to "Backup","ssh" to "SSH","github" to "GitHub","ubuntu" to "Settings:Ubuntu","opencode" to "Settings:OpenCode","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
             grid.performScrollToNode(hasTestTag("dashboard-module-cortex-$id"))
             compose.onNodeWithTag("dashboard-module-cortex-$id").assertIsDisplayed().performClick()
+            compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-cortex-$id").isDisplayed()}
             compose.onNodeWithTag("explore-option-cortex-$id").assertIsDisplayed().performClick()
             opens(target)
         }
@@ -248,7 +250,7 @@ class PortalLayoutTest {
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
             Box(Modifier.fillMaxWidth().height(height.dp)) { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         }}
-        for(label in listOf("Words of Wisdom","Puisi Gaya Bebas")) {
+        for(label in listOf("Philosophy","Literature")) {
             compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasAnyDescendant(hasText(label)) or hasText(label))
             compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("dashboard-grid"))).performScrollTo().assertIsDisplayed()
         }
