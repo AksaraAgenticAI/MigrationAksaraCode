@@ -15,7 +15,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal const val SESSION_MESSAGE_MAX_CHARS=100_000
+// The current APK negotiates envelope v3. Older APKs still receive their original 100k envelope.
+internal const val SESSION_MESSAGE_MAX_CHARS=512_000
 
 data class Message(
     val id: String, val role: String, val text: String,

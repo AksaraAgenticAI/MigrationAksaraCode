@@ -62,7 +62,8 @@ open class ApiFailure(val status: Int, message: String, val retryAfter: String? 
 internal class RoutesExhausted(status:Int,message:String,retryAfter:String?=null):ApiFailure(status,message,retryAfter)
 /** The connection ended after the request was delivered. The provider may have worked on it, so it is not repeated. */
 internal class AnswerInterrupted(afterFirstToken:Boolean):IOException(StreamEnd.message(afterFirstToken))
-internal const val NATIVE_FRAME_MAX_BYTES=1_000_000L
+// A terminal NDJSON frame includes the complete reply; UTF-8 and JSON escaping can exceed its character count.
+internal const val NATIVE_FRAME_MAX_BYTES=4_000_000L
 object Ndjson {
     fun parse(line: String): ChatEvent? = frame(line)?.let(::parse)
 

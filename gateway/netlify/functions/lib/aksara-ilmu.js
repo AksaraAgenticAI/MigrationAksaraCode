@@ -28,9 +28,9 @@ const modelFor=kind=>modelsFor(kind)[0];
 /** The models a project may go on with. It keeps its own; once the credit is empty the plan takes over, if the app can record that. */
 const continuing=route=>[...new Set([route.model,...(route.provider===ID&&route.planTakeover===true?[PLAN]:[])])];
 const PROVIDER=Object.freeze({id:ID,key:"ILMU_API_KEY",allow:null,url:"https://api.ilmu.ai/v1/chat/completions",model:FAST});
-// More than ILMU can write before a function has to end (measured: up to some 230 tokens a second). It is not a limit
-// on answers, but an interrupted answer is booked at this size.
-const MAX_OUTPUT_TOKENS=16384;
+// ILMU's GLM Copilot example declares 128,000 output tokens. Keep its documented model ceiling here;
+// the active gateway deadline, phone session envelope and the owner's spend ledger close a turn earlier when needed.
+const MAX_OUTPUT_TOKENS=128000;
 /** The monthly allowance of Claw Free. ILMU reports only what is left; a larger plan shows itself by a larger remainder. */
 const PLAN_TOKENS=5e6;
 /** ILMU's report may be this old when it is sent. */
@@ -47,10 +47,12 @@ function reported(row,hold,now){
 }
 const MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
-const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
-const weeklyMyr=(env=process.env)=>number(env.ILMU_WEEKLY_LIMIT_MYR,7,0,10000);
-const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,5,0,10000);
-const perIpMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_PER_IP_MYR,5,0,10000);
+// Missing environment variables fall back to the owner's current production budget.
+// Explicit values remain under the owner's control in Netlify.
+const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,80,0,10000);
+const weeklyMyr=(env=process.env)=>number(env.ILMU_WEEKLY_LIMIT_MYR,50,0,10000);
+const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,20,0,10000);
+const perIpMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_PER_IP_MYR,20,0,10000);
 const maxConcurrent=(env=process.env)=>Math.floor(number(env.ILMU_MAX_CONCURRENT,6,1,50));
 
 const state=(env=process.env)=>String(env.ILMU_API_KEY||"").trim()?"ready":"server_not_configured";
@@ -83,7 +85,7 @@ const NO_SEARCH="\nWeb search is off for this step: do not use the web_search of
 function shape(body,effort,search=false){
  const model=MODELS[body.model];
  if(!model)throw Object.assign(Error("Unknown ILMU model"),{status:400});
- body.max_tokens=Math.min(body.max_tokens||MAX_OUTPUT_TOKENS,MAX_OUTPUT_TOKENS);
+ body.max_tokens=Math.min(Number.isSafeInteger(body.max_tokens)&&body.max_tokens>0?body.max_tokens:MAX_OUTPUT_TOKENS,MAX_OUTPUT_TOKENS);
  // Reasoning is counted as output, so a short answer still needs room for it.
  if(model.reasoning)Object.assign(body,{reasoning_effort:effort,max_tokens:Math.max(body.max_tokens,8192)});
  else delete body.reasoning_effort;

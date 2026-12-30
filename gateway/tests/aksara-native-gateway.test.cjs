@@ -1782,6 +1782,7 @@ test("Workers REST preserves explicit output grant and otherwise uses provider d
  const T=require("../netlify/functions/lib/aksara-transport");
  assert.equal(G.validate(req()).replyLimit,40000);
  assert.equal(G.validate(req({nativeReplyEnvelope:2})).replyLimit,100000);
+ assert.equal(G.validate(req({nativeReplyEnvelope:3})).replyLimit,512000);
  assert.equal(G.validate(req({nativeReplyEnvelope:999})).replyLimit,40000);
  const long="x".repeat(70000);
  assert.deepEqual(T.finalizeReply(long,100000),{reply:long,partial:false});
@@ -1791,7 +1792,24 @@ test("Workers REST preserves explicit output grant and otherwise uses provider d
  assert.equal(T.replyPrefix("A😀B",2),"A");
  assert.throws(()=>T.finalizeReply(long,40000,false,"json"));
  assert.throws(()=>T.finalizeReply("{}",100000,true,"json"));
+ assert.deepEqual(T.finalizeReply("x".repeat(150000),T.LONG_REPLY_CHARS),{reply:"x".repeat(150000),partial:false});
  });
+
+test("new native envelope streams past the previous 100k boundary and closes at its negotiated archive bound",async()=>{
+ await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
+  const r=G.validate(req({nativeReplyEnvelope:3}));let received="";
+  const frames=(parts,finish)=>parts.map((text,i)=>"data: "+JSON.stringify({candidates:[{content:{parts:[{text}]},...(i===parts.length-1&&finish?{finishReason:finish}:{})}]})+"\n\n").join("");
+  const run=async(parts,finish)=>G.gemini(r,"system","question",[],{deadline:Date.now()+10000,onDelta:t=>received+=t,
+   fetchFn:async()=>new Response(frames(parts,finish),{headers:{"Content-Type":"text/event-stream"}})});
+  const complete=await run(["a".repeat(90000),"b".repeat(60000)],"STOP");
+  assert.equal(complete.reply.length,150000);assert.equal(complete.partial,false);assert.equal(received,complete.reply);
+  received="";
+  const partial=await run(["a".repeat(500000),"b".repeat(20000)],null);
+  assert.equal(received.length,512000);assert.equal(partial.reply.length,512000);
+  assert.equal(partial.partial,true);assert.equal(partial.partialReason,"session_limit");
+  return {body:"{}"};
+ });
+});
 
 test("Gemini native envelope preserves a long answer and settles overflow as partial without retry",async()=>{
  await Credentials.run(adaptiveEvent({gemini:adaptiveRow("synthetic-gemini-key")}),async()=>{
