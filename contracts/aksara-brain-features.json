@@ -2,6 +2,7 @@
  "note":"What the Shared Brain must be able to explain. Each feature names the section that owns it, the source that implements it, and whether the always-on core must name it too. Retired names are described only as gone. Checked by tests/aksara-knowledge-sync.test.cjs; how to change it: docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md.",
  "features":[
   {"name":"Report a Problem","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraReportIssue.kt"]},
+  {"name":"Dive Deeper","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dive/DiveAccessibilityService.kt"]},
   {"name":"Notification","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraNotificationSettings.kt"]},
   {"name":"Display Name","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraLocalAccount.kt"]},
   {"name":"System Monitor","section":"chat-actions","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SemanticNativeActions.kt"]},

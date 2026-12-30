@@ -95,6 +95,7 @@ and revalidate actual permissions, UI target and cancellation before dispatch.
   is observing; ignores Aksara's own windows and caps traversal to 240 nodes,
   depth 12 and 80 visible actionable labels. Password and editable nodes and
   their descendants are excluded. Labels are trimmed to 100 characters.
+  System UI and Android permission-controller windows are excluded too.
 - `DiveRuntime` keeps observations only in process memory. Stop clears them,
   increments the session generation and rejects delayed observations.
 - The settings page shows recent controls after returning from another app.

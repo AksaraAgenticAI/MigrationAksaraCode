@@ -30,7 +30,7 @@ class DiveAccessibilityService : AccessibilityService() {
         val session = DiveRuntime.state.value.session
         if (session.phase != DivePhase.OBSERVING) return
         val activePackage = event?.packageName?.toString() ?: return
-        if (activePackage == packageName || activePackage.isBlank()) return
+        if (!DiveObservationPolicy.allowedPackage(activePackage, packageName)) return
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return
         val root = rootInActiveWindow ?: return
@@ -54,8 +54,8 @@ class DiveAccessibilityService : AccessibilityService() {
         var visited = 0
         while (queue.isNotEmpty() && visited++ < 240 && result.size < 80) {
             val (node, depth) = queue.removeFirst()
-            val privateField = node.isPassword || node.isEditable ||
-                node.className?.toString()?.contains("EditText", ignoreCase = true) == true
+            val privateField = DiveObservationPolicy.privateField(
+                node.isPassword, node.isEditable, node.className?.toString())
             // No text from editable fields, even when Android does not mark them as passwords.
             if (!privateField && node.isVisibleToUser) {
                 val label = (node.contentDescription ?: node.text)?.toString()
