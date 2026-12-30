@@ -64,14 +64,15 @@ test('the page keeps the feature names in English and the build number as its on
 test('updates start by hand, install in the page, and leave a needed confirmation to Android', () => {
   const folder = path.join(root, app, 'feature/update');
   const source = fs.readdirSync(folder).map((file) => fs.readFileSync(path.join(folder, file), 'utf8')).join('\n');
-  // Owner, 2026-12-26: Android asks only where the phone insists; then its own page is opened from a button here.
-  assert.match(source, /setRequireUserAction\(if\(ask\)PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED else PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED\)/);
+  // Approved hardening: every attempt uses ordinary Android confirmation.
+  assert.match(source, /setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED\)/);
+  assert.doesNotMatch(source, /USER_ACTION_NOT_REQUIRED|QUIETLY_REFUSED/);
   assert.match(source, /STATUS_PENDING_USER_ACTION/);
   assert.match(source, /state\.awaitingUser\)UpdateAction\(uiLabel\("Open Android's confirmation"/);
   assert.doesNotMatch(source, /WorkManager|AlarmManager|JobScheduler|Runtime\.getRuntime|ProcessBuilder|ACTION_DELETE|ACTION_UNINSTALL|\.uninstall\(|com\.google\.android/);
   const manifest = read('android-native/app/src/main/AndroidManifest.xml');
   assert.match(manifest, /REQUEST_INSTALL_PACKAGES/);
-  assert.match(manifest, /UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
+  assert.doesNotMatch(manifest, /UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
   assert.match(manifest, /\.feature\.update\.UpdateReceiver" android:exported="false"/);
   assert.match(manifest, /\.feature\.update\.UpdateDownloadService" android:exported="false" android:foregroundServiceType="dataSync"/);
   // Only the page and the notification's Cancel act on the updater; opening the app does nothing.

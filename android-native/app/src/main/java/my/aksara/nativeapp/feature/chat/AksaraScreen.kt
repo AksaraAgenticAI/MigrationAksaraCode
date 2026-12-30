@@ -1023,11 +1023,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
         val microphoneGranted=AksaraPermissions.granted(context,AksaraPermission.MICROPHONE)
-        val value=when {
-            microphoneGranted && requested=="voice-permission" -> "voice"
-            microphoneGranted && requested=="voice-permission-audio" -> "voice-audio"
-            else -> requested
-        }
+        val value=my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.route(requested,microphoneGranted,
+            my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.allowed(context))
         returning[0]=false
         focus.clearFocus(); keyboard?.hide()
         if(value=="today"){
@@ -1047,9 +1044,9 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             workspaceNavigation?.linux(value.removePrefix("launch-")) ?: onOpenLinux()
             return
         }
-        if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();stopListening()}
+        if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-external-confirm","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();stopListening()}
         if(value in setOf("voice","voice-audio")) {voiceIndicator=VoiceLinkState.CONNECTING}
-        val voiceRoutes=setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation")
+        val voiceRoutes=setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-external-confirm","voice-foundation-notes","voice-foundation-translation")
         if(value in voiceRoutes&&overlay !in voiceRoutes)voiceParent=overlay
         if(value=="memory-session-manager")sessionsParent=overlay?.let{if(it=="settings"||it.startsWith("settings:"))"settings:Chat & Lampiran" else it}
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
@@ -1065,7 +1062,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             editingId=null
         }
         when(request.target){
-            "voice"->open("voice-permission")
+            "voice"->my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.externalVoiceRoute(overlay)?.let(::open)
             "settings"->open("settings")
             // The Dashboard button in one of the integrated apps.
             "dashboard"->open("dashboard")
@@ -1092,7 +1089,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             "smart-clipboard","web-search-info"->"attachments"
             "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
-            "voice","voice-audio","voice-permission","voice-permission-audio","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
+            "voice","voice-audio","voice-permission","voice-permission-audio","voice-external-confirm","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
             "memory-session-manager"->sessionsParent.also{sessionsParent=null}
             else->if(overlay?.let(::overlayPage)==true)pageParent.also{pageParent=null} else null
         }

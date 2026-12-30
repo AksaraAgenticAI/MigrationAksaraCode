@@ -15,9 +15,16 @@ Owner approval 30 December 2026. Baseline main `1a3718afc88ca5b969f37421d396e730
 | Stage | Scope | State |
 |---|---|---|
 | 0 | Actual baseline provenance and paired benchmark/diagnostic capture | Implementation and local harness tests completed; actual candidate emulator pending |
-| 1 | Security/privacy, backup/restore blow-up and disk admission, Cortex process ownership/cancellation, streaming liveness and SSE parsing | In progress |
+| 1 | Security/privacy, backup/restore blow-up and disk admission, Cortex process ownership/cancellation, streaming liveness and SSE parsing | Candidate implemented; Android CI/paired benchmark pending |
 | 2 | Exact streaming and archive lifecycle/allocation, E5 owner/idle/DB/tokenizer lifetime, audio lifecycle/transport/continuation | Pending |
 | 3 | Remove Liquid Touch, decorative gyro and Reverse Gravity with owned code/settings; static in-app wallpaper, remove no-op Personality | In progress; cream artwork from owner pending |
 | 4 | Relevant technical debt, protected-component parity, final regression, paired evidence, honest handoff | Pending |
 
 Locked: unchanged optical kernel, true refraction/lens/depth/reflection/global Liquid Glass and E5 model/tokenizer/precision/retrieval; preserve Unified/Dreaming Memory, Askesis, Cortex, Sara and separate system wallpaper, ILMU and Free Fallback, native integrations and full AI context/output. Maximize existing Fluidity 3.0. No release R8 minification, Play Protect bypass, cosmetic replacement generated without owner's artwork, or production deploy. Keep authentic security boundaries and approval. CI and physical tests are distinct.
+
+## Stage 1 — correctness and security candidate
+
+- Backup streams authenticated ZIP entries, uses entry-framed SHA-256 readback of exact data and full semantic validation, enforces existing archive limits and checks disk/JVM heap before restore mutation; still needs a full canonical session generation on restore. No arbitrary truncation, no AI budget change. Host backup suite 19/19 PASS; baseline repeated restore allocation for 49.15 million characters was 387/386 MB, candidate paired device evidence pending.
+- Cortex owned lease avoids idle foreground service, Stop ends owned runtime, archive subprocess timeout includes pipe reads and reaping. Host 12/12 JVM and 41/41 source checks; deliberate blocked subprocess median 407→106 ms, not a device benchmark.
+- Explicit confirmation for external Voice entry and ILMU speech sharing; package installation always requires system user action, refusal terminal. Cortex sensitive native requests require exact active guest identity, scoped one-use approval; no arbitrary clipboard URI dereference. Remove stale storage request and restrict internal service exports. Packaged manifest gate verifies exports and release permissions; no Play Protect bypass. Manifest policy fixtures 5/5 and update/workstation source tests 38/38 PASS; Android binary and signing verification pending.
+- Netlify Server silent-stream heartbeat preserves existing deadlines and text, cancels promptly, permits valid aggregate SSE frames without changing individual safety limits; 180-second virtual silence regression, seven focused Node checks PASS. No production deployment or live quotas used.

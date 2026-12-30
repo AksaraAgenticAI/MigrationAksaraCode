@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.util.AtomicFile
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -41,6 +42,19 @@ internal class ChatBackupCoordinator(
     private val clearAttachment:()->Unit,
     private val clearAnswerDiagnostics:(ChatState)->ChatState
 ) : BackupActions {
+    private companion object {
+        private val cleaned=hashSetOf<String>()
+        @Synchronized fun cleanupPreviousProcess(cache:File,privateFiles:File){
+            if(!cleaned.add(cache.absolutePath))return
+            cache.listFiles().orEmpty().filter{it.name.startsWith("restore-")&&it.name.endsWith(".aksara")}.forEach{it.delete()}
+            // Older builds staged plaintext here. New staging contains only individually encrypted files.
+            File(privateFiles,"backup-staging").deleteRecursively()
+            privateFiles.listFiles().orEmpty().filter{it.name.startsWith("backup-sealed-")}.forEach{it.deleteRecursively()}
+        }
+        fun requireSpace(folder:File,bytes:Long) {
+            if(folder.usableSpace<bytes+16L*1024*1024)throw IOException("Not enough backup storage")
+        }
+    }
     private val voiceFolder get()=File(app.filesDir,"voice-notes")
     private fun preferences(name:String)=app.getSharedPreferences(name,Context.MODE_PRIVATE)
     private fun ready()=mutable.value.loaded&&!mutable.value.busy&&!archiveMutation()&&storageReadable()&&contextReadable()&&pendingReadable()
@@ -74,10 +88,9 @@ internal class ChatBackupCoordinator(
                     memory.takeIf{BackupPart.MEMORY in parts},if(BackupPart.WRITING in parts)WritingDrafts.read(app).documents else emptyList(),
                     if(BackupPart.SETTINGS in parts)BackupSettings.read(::preferences) else emptyMap(),files)
                 val key=BackupKey.create(passphrase)
-                BackupArchive.write(content,key.seal((app.contentResolver.openOutputStream(target,"wt")?:throw IOException("Destination unavailable")).buffered()),::home){job.ensureActive()}
-                val again=BackupArchive.read(key.open((app.contentResolver.openInputStream(target)?:throw IOException("Destination unavailable")).buffered()),alive={job.ensureActive()})
-                if(again.created!=content.created||again.parts!=parts||again.files!=content.files||again.notes!=content.notes||
-                    again.sessions.map{it.size}!=content.sessions.map{it.size}||again.drafts.map{it.id}!=content.drafts.map{it.id})throw IOException("Backup differs")
+                val fingerprint=BackupArchive.write(content,key.seal((app.contentResolver.openOutputStream(target,"wt")?:throw IOException("Destination unavailable")).buffered()),::home){job.ensureActive()}
+                val again=BackupArchive.preview(key.open((app.contentResolver.openInputStream(target)?:throw IOException("Destination unavailable")).buffered()),alive={job.ensureActive()})
+                if(again!=content.preview().copy(fingerprint=fingerprint))throw IOException("Backup differs")
             }
         }catch(e:Throwable){
             withContext(NonCancellable+Dispatchers.IO){runCatching{DocumentsContract.deleteDocument(app.contentResolver,target)}}
@@ -86,16 +99,27 @@ internal class ChatBackupCoordinator(
     }
 
     /** Nothing on the phone changes here. Throws [BackupException] with the reason when the file cannot be used. */
-    override suspend fun open(source:Uri,passphrase:String):OpenedBackup=withContext(Dispatchers.IO){
-        val job=currentCoroutineContext().job
-        val copy=File.createTempFile("restore-",".aksara",app.cacheDir)
-        try{
-            (app.contentResolver.openInputStream(source)?:throw IOException("File unavailable")).use{input->copy.outputStream().use{out->
-                val buffer=ByteArray(64*1024);while(true){job.ensureActive();val count=input.read(buffer);if(count<0)break;out.write(buffer,0,count)}
-            }}
-            val key=copy.inputStream().use{BackupKey.of(passphrase,it)}
-            OpenedBackup(BackupArchive.read(key.open(copy.inputStream().buffered()),alive={job.ensureActive()}),copy,key)
-        }catch(e:Throwable){copy.delete();throw e}
+    override suspend fun open(source:Uri,passphrase:String):OpenedBackup {
+        var copy:File?=null
+        try{return withContext(Dispatchers.IO){
+            val job=currentCoroutineContext().job
+            cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir)
+            val target=File.createTempFile("restore-",".aksara",app.cacheDir).also{copy=it}
+            // Admit the format before copying a potentially enormous encrypted file.
+            val key=(app.contentResolver.openInputStream(source)?:throw IOException("File unavailable")).buffered().use{input->
+                val found=BackupKey.of(passphrase,input)
+                target.outputStream().use{out->
+                    out.write(found.header)
+                    val buffer=ByteArray(64*1024);var total=found.header.size.toLong()
+                    while(true){job.ensureActive();val count=input.read(buffer);if(count<0)break
+                        total+=count;if(total>BackupArchive.MAX_SEALED)throw BackupException(BackupProblem.DAMAGED)
+                        requireSpace(app.cacheDir,count.toLong());out.write(buffer,0,count)
+                    }
+                }
+                found
+            }
+            OpenedBackup(BackupArchive.preview(key.open(target.inputStream().buffered()),alive={job.ensureActive()}),target,key)
+        }}catch(e:Throwable){withContext(NonCancellable+Dispatchers.IO){copy?.delete()};throw e}
     }
 
     /** A new phone has nothing to keep, so there the whole backup is the natural choice. */
@@ -108,19 +132,30 @@ internal class ChatBackupCoordinator(
      */
     override suspend fun restore(backup:OpenedBackup,replace:Boolean):Boolean=withContext(Dispatchers.Main.immediate) {
         if(!ready())throw IOException("Storage not ready")
-        val content=backup.content
-        val staging=File(app.noBackupFilesDir,"backup-staging")
+        val staging=File(app.noBackupFilesDir,"backup-sealed-"+java.util.UUID.randomUUID())
+        val stageKeys=mutableMapOf<String,BackupKey>()
         setArchiveMutation(true)
         try{
             val job=currentCoroutineContext().job
-            withContext(Dispatchers.IO){
-                check(!staging.exists()||staging.deleteRecursively());check(staging.mkdirs())
-                fun keep(name:String,input:InputStream){File(staging,name.replace('/','_')).outputStream().use{out->input.copyTo(out,64*1024);out.fd.sync()}}
-                if(content.files.isNotEmpty())BackupArchive.read(backup.key.open(backup.sealed.inputStream().buffered()),::keep){job.ensureActive()}
+            val content=withContext(Dispatchers.IO){
+                check(staging.mkdirs())
+                fun keep(name:String,input:InputStream){
+                    val key=BackupKey.ephemeral();stageKeys[name]=key
+                    val target=File(staging,name.replace('/','_'))
+                    key.seal(target.outputStream().buffered()).use{out->
+                        val buffer=ByteArray(64*1024)
+                        while(true){job.ensureActive();val count=input.read(buffer);if(count<0)break
+                            requireSpace(staging,count.toLong());out.write(buffer,0,count)
+                        }
+                    }
+                }
+                val (restored,checked)=BackupArchive.readChecked(backup.key.open(backup.sealed.inputStream().buffered()),::keep){job.ensureActive()}
+                if(checked!=backup.content)throw BackupException(BackupProblem.DAMAGED)
+                restored
             }
             derivedContext.awaitPendingClear()
             withContext(NonCancellable){
-                val added=archiveMutex.withLock{contextMutex.withLock{pendingMutex.withLock{commit(content,replace,staging)}}}
+                val added=archiveMutex.withLock{contextMutex.withLock{pendingMutex.withLock{commit(content,replace,staging,stageKeys)}}}
                 val chat=BackupPart.CHAT in content.parts
                 if(chat||BackupPart.MEMORY in content.parts)derivedContext.scheduleClear()
                 // False only when this phone's own list of names and pins cannot be read; it is then kept.
@@ -128,16 +163,25 @@ internal class ChatBackupCoordinator(
             }
         }finally{
             setArchiveMutation(false)
-            withContext(NonCancellable+Dispatchers.IO){staging.deleteRecursively()}
+            withContext(NonCancellable+Dispatchers.IO){stageKeys.clear();staging.deleteRecursively()}
         }
     }
 
     /** Returns the conversations that came from the backup. */
-    private suspend fun commit(content:BackupContent,replace:Boolean,staging:File):Set<String> {
+    private suspend fun commit(content:BackupContent,replace:Boolean,staging:File,stageKeys:Map<String,BackupKey>):Set<String> {
         val before=mutable.value;val beforeMemory=readContext()
         val chat=BackupPart.CHAT in content.parts
         val phone=conversations(before)
         val sessions=if(!chat)phone else if(replace)content.sessions else BackupMerge.sessions(phone,content.sessions)
+        if(chat){
+            // The existing canonical store encrypts one complete session at a time.
+            // Reserve for its largest serialized generation and list references before the first write.
+            val largest=sessions.maxOfOrNull{session->session.sumOf{it.text.length*12L+2048}}?:0L
+            val refs=sessions.sumOf{it.size.toLong()}*48L
+            val runtime=Runtime.getRuntime()
+            if(runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())<largest+refs+16L*1024*1024)
+                throw IOException("Not enough memory to restore this backup")
+        }
         val messages=sessions.flatten();val starts=sessions.map{it.first().id}
         val pending=if(!chat)before.pendingDrafts else if(replace)content.pending else BackupMerge.pending(before.pendingDrafts,content.pending)
         val memory=withContext(Dispatchers.Default){
@@ -150,7 +194,7 @@ internal class ChatBackupCoordinator(
             if(chat){store.save(messages,starts);pendingStore.save(pending)}
             if(memory!=beforeMemory)contextStore.save(memory)
             if(BackupPart.WRITING in content.parts)WritingDrafts.restore(app,content.drafts,replace)
-            withContext(Dispatchers.IO){files(content,replace,staging)}
+            withContext(Dispatchers.IO){files(content,replace,staging,stageKeys)}
         }catch(e:Throwable){
             // Best effort in both directions: the first error is the one that is reported.
             if(chat){runCatching{store.save(phone.flatten(),phone.map{it.first().id})};runCatching{pendingStore.save(before.pendingDrafts)}}
@@ -172,19 +216,28 @@ internal class ChatBackupCoordinator(
         return if(replace)starts.toHashSet() else starts.toHashSet()-phone.mapTo(HashSet()){it.first().id}
     }
 
-    private fun files(content:BackupContent,replace:Boolean,staging:File) {
-        fun staged(name:String)=File(staging,name.replace('/','_'))
-        fun move(from:File,to:File){if(!from.renameTo(to)){from.copyTo(to,overwrite=true);from.delete()}}
+    private fun files(content:BackupContent,replace:Boolean,staging:File,stageKeys:Map<String,BackupKey>) {
+        fun move(name:String,to:File){
+            val from=File(staging,name.replace('/','_'))
+            val atomic=AtomicFile(to)
+            requireSpace(to.parentFile?:throw IOException("Invalid destination"),from.length())
+            val output=atomic.startWrite()
+            try{
+                val key=stageKeys[name]?:throw IOException("Missing staged backup file")
+                key.open(from.inputStream().buffered()).use{it.copyTo(output,64*1024)}
+                atomic.finishWrite(output)
+            }catch(e:Throwable){atomic.failWrite(output);throw e}
+        }
         if(BackupPart.VOICE_NOTES in content.parts){
             val folder=voiceFolder
             check(folder.isDirectory||folder.mkdirs())
             // The note's own record goes last, so a recording without its record is never shown as a note.
             val names=content.files.filter{it.startsWith("voice/")}.sortedBy{it.endsWith(".json")}
-            for(name in names){val target=home(name);if(replace||!File(folder,target.nameWithoutExtension+".json").isFile)move(staged(name),target)}
+            for(name in names){val target=home(name);if(replace||!File(folder,target.nameWithoutExtension+".json").isFile)move(name,target)}
             if(replace){val kept=names.mapTo(HashSet()){it.removePrefix("voice/")};folder.listFiles().orEmpty().filter{it.name !in kept}.forEach{it.delete()}}
         }
         if(BackupPart.SETTINGS in content.parts&&replace){
-            for(name in BackupArchive.pictures.keys)if(name in content.files)move(staged(name),home(name))
+            for(name in BackupArchive.pictures.keys)if(name in content.files)move(name,home(name))
             BackupSettings.write(content.settings,::preferences)
         }
     }

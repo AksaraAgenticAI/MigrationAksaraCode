@@ -8,8 +8,10 @@ test('Cortex fixed slots use real session count',()=>{
  assert.match(s,/val next = TerminalSession\(/);
  assert.match(s,/sessions\[CortexSlot.MAIN\] = next/);
  assert.match(s,/closing\.forEach \{ it\.finishIfRunning\(\) \}/);
- assert.match(s,/updateTerminalCount\(activeCount\)/);
- assert.match(n,/val count = terminalCount/);
+ assert.match(s,/activeCount = activeSlots.size/);
+ assert.match(s,/val active = \(sessions.filterValues \{ it.isRunning \}.keys \+ nativeAgents.activeSlots\(\)\).size/);
+ assert.match(s,/AksaraRuntimeService.update\(getApplication<Application>\(\), active, operations\)/);
+ assert.match(n,/val count = lease.sessions/);
  assert.match(n,/Cortex Engine · \$count active /);
  assert.match(n,/backgroundUiLabel\(this,/);
 });

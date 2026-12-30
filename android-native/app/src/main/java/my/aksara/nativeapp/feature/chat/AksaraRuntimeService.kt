@@ -5,9 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import my.aksara.nativeapp.MainActivity
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.backgroundUiLabel
@@ -18,43 +16,43 @@ class AksaraRuntimeService : Service() {
         private const val CHANNEL = "aksara_runtime_continuity"
         private const val ID = 6112
         private const val STOP = "my.aksara.nativeapp.RUNTIME_STOP"
-        @Volatile private var instance: AksaraRuntimeService? = null
-        @Volatile private var terminalCount = 0
-        /** A release requested before the service reached onStartCommand; honoured there. */
-        @Volatile private var releaseRequested = false
+        private var instance: AksaraRuntimeService? = null
+        private val lease = CortexRuntimeLease()
+        private var pendingStart = false
         internal var stopTerminal: (() -> Unit)? = null
-        internal fun start(context: Context) {
-            releaseRequested = false
-            if (instance != null) return
+
+        /** Main-thread snapshots from the real Cortex owner, including its cleanup. */
+        internal fun update(context: Context, sessions: Int, operations: Int) {
+            if (!lease.update(sessions, operations)) {
+                instance?.retire()
+                return
+            }
+            instance?.let { it.refresh(); return }
+            if (pendingStart) return
+            pendingStart = true
             runCatching { context.startForegroundService(Intent(context, AksaraRuntimeService::class.java)) }
-                .onFailure { android.util.Log.w("AksaraRuntime", "Foreground start unavailable", it) }
+                .onFailure {
+                    pendingStart = false
+                    android.util.Log.w("AksaraRuntime", "Foreground start unavailable", it)
+                }
         }
-        /**
-         * End the lease when no session holds it, for example after a failed or cancelled Cortex installation.
-         * Call on the main thread. Unlike the Stop action it never stops a session.
-         */
-        internal fun releaseIfIdle() {
-            if (terminalCount > 0) return
-            val service = instance ?: run { releaseRequested = true; return }
-            releaseRequested = false
-            instance = null
-            service.stopForeground(STOP_FOREGROUND_REMOVE)
-            service.stopSelf()
-        }
-        internal fun updateTerminalCount(count: Int) {
-            terminalCount = count.coerceAtLeast(0)
-            instance?.let { service -> Handler(Looper.getMainLooper()).post { service.refresh() } }
-        }
+    }
+    private var latestStartId = 0
+    private fun retire() {
+        if (instance === this) instance = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(latestStartId)
     }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         if (intent?.action == STOP) {
+            lease.stop()
             stopTerminal?.invoke()
-            terminalCount = 0
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            retire()
             return START_NOT_STICKY
         }
+        pendingStart = false
         try {
             UnifiedNotificationEngine.ensureChannel(this,CHANNEL,backgroundUiLabel(this,"Aksara · Runtime","Aksara · Runtime"),NotificationManager.IMPORTANCE_LOW,backgroundUiLabel(this,"Visible background session for Cortex","Sesi latar yang kelihatan untuk Cortex"))
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -62,10 +60,10 @@ class AksaraRuntimeService : Service() {
             instance = this
             // A start promoted to foreground after its holder already finished (for example an installation that
             // failed at once) must not leave a lease nobody holds.
-            if (releaseRequested && terminalCount == 0) releaseIfIdle()
+            if (!lease.wanted) retire()
         } catch (e: Exception) {
             android.util.Log.w("AksaraRuntime", "Cannot keep foreground lease", e)
-            stopSelf()
+            retire()
         }
         return START_NOT_STICKY
     }
@@ -73,9 +71,9 @@ class AksaraRuntimeService : Service() {
         val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
             .addFlags(my.aksara.look.AksaraHome.KEEP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, AksaraRuntimeService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val count = terminalCount
+        val count = lease.sessions
         val state = if (count > 0) backgroundUiLabel(this, "Cortex Engine · $count active "+if(count==1)"session" else "sessions", "Cortex Engine · $count sesi aktif")
-            else backgroundUiLabel(this,"Cortex standby","Cortex sedia")
+            else backgroundUiLabel(this,"Cortex Engine · working","Cortex Engine · sedang bekerja")
         return UnifiedNotificationEngine.build(this,CHANNEL,R.drawable.aksara_runtime_status,
             "Aksara · Runtime",state,
             identity=UnifiedNotificationEngine.Identity.AKSARA,kind=UnifiedNotificationEngine.Kind.STATUS,
@@ -87,7 +85,6 @@ class AksaraRuntimeService : Service() {
     }
     override fun onDestroy() {
         if (instance === this) instance = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 }

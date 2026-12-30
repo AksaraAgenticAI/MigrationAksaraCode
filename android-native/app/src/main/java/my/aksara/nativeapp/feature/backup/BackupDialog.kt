@@ -145,7 +145,7 @@ import my.aksara.nativeapp.feature.chat.*
                 BackupPart.entries.filter{it in content.parts}.forEach{part->
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         AksaraText(partLabel(part),Modifier.weight(1f),size=14f,line=20f)
-                        AksaraText(when(part){BackupPart.CHAT->"${content.sessions.size}";BackupPart.MEMORY->"${content.notes}";BackupPart.WRITING->"${content.drafts.size}"
+                        AksaraText(when(part){BackupPart.CHAT->"${content.sessionSizes.size}";BackupPart.MEMORY->"${content.notes}";BackupPart.WRITING->"${content.draftIds.size}"
                             BackupPart.SETTINGS->uiLabel("Yes","Ada");BackupPart.VOICE_NOTES->"${content.voiceNotes}"},size=14f,line=20f,weight=600)
                     }
                 }

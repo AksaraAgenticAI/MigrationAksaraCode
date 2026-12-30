@@ -133,14 +133,15 @@ private class AndroidUpdateDevice(private val app:Context):UpdateDevice {
     // Android fills in the result, so the intent has to be mutable; it names this app's own receiver.
     @SuppressLint("RequestInstallPackagesPolicy")
     override fun install(apk:File,release:UpdateRelease,ask:Boolean,check:()->Unit,handing:(Int)->Unit){
+        require(ask) { "Updates require Android's visible installation confirmation" }
         abandon()
         val parameters=PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply{
             setAppPackageName(release.applicationId)
             setSize(release.bytes)
             setInstallReason(PackageManager.INSTALL_REASON_USER)
-            // The press on Download & Install is the consent. Android lets an app replace itself without asking again,
-            // but the decision stays Android's: when it does ask, STATUS_PENDING_USER_ACTION shows its question.
-            setRequireUserAction(if(ask)PackageInstaller.SessionParams.USER_ACTION_REQUIRED else PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            // Android verifies the package and presents its own ordinary installation confirmation.
+            // A verifier or policy refusal is terminal; this app never requests quiet replacement.
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
         }
         val id=try{installer.createSession(parameters)}catch(e:IOException){throw UpdateException(UpdateProblem.STORAGE,cause=e)}
         try{

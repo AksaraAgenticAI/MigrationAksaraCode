@@ -85,6 +85,21 @@ class CortexBackupTest {
         assertEquals(CortexArchive.Gaps(1,2),gaps)
         assertFalse("--warning=no-file-changed" in CortexArchive.tar(home.path,"-cf","-"))
     }
+    @Test fun measurementDeadlineIncludesWaitingForStderrAndReapsChild(){
+        lateinit var child:Process
+        val began=System.nanoTime()
+        assertThrows(IOException::class.java){
+            CortexArchive.measure(home.path,{ProcessBuilder("sleep","4").start().also{child=it}},timeoutMs=100)
+        }
+        val elapsed=(System.nanoTime()-began)/1_000_000
+        assertFalse("Timed out child remains alive",child.isAlive)
+        assertTrue("Deadline was deferred: ${elapsed}ms",elapsed<2_000)
+    }
+    @Test fun measurementRejectsFatalTarEvenWithTotals(){
+        assertThrows(IOException::class.java){
+            CortexArchive.measure(home.path,{ProcessBuilder("sh","-c","echo 'Total bytes written: 1024' >&2; exit 2").start()})
+        }
+    }
     @Test fun aRestoreNeverUsesAFolderThatIsThere(){
         val day=LocalDate.of(2026,12,25)
         assertEquals(listOf("restored-2026-12-25","restored-2026-12-25-2"),listOf(CortexArchive.newFolder(home,day).name,CortexArchive.newFolder(home,day).name))

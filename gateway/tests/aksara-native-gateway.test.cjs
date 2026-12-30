@@ -2755,6 +2755,26 @@ test("SSE framing follows the contract shared with the Android readers, whatever
   assert.deepEqual(events,row.events,row.name+" / "+size);
  }
 });
+test("SSE aggregate chunk above one megabyte accepts small events and bounds individual or unfinished frames",async()=>{
+ const {readSSE}=require("../netlify/functions/lib/aksara-transport");
+ const encoder=new TextEncoder();
+ const make=bytes=>new ReadableStream({start(c){c.enqueue(bytes);c.close();}});
+ const count=22000,event={choices:[{delta:{content:"x".repeat(20)}}]};
+ const line="data: "+JSON.stringify(event)+"\n\n",data=encoder.encode(line.repeat(count)+"data: [DONE]\n\n");
+ assert.ok(data.length>1_000_000);
+ let seen=0;
+ assert.equal(await readSSE(make(data),value=>{seen++;assert.deepEqual(value,event);}),true);
+ assert.equal(seen,count);
+ // A single oversized valid JSON record, and a huge unterminated record,
+ // remain invalid even when a small valid event precedes the oversized frame.
+ for(const suffix of ["\n\n",""]){
+  const oversized=encoder.encode(line+"data: "+JSON.stringify({content:"x".repeat(1_000_001)})+suffix);
+  let frames=0;
+  await assert.rejects(readSSE(make(oversized),()=>{frames++;}),/too long|melebihi had/i);
+  assert.equal(frames,1);
+ }
+});
+
 test("a page the owner names is read with its query and across public sites, never a private address",async()=>{
  const W=require("../netlify/functions/aksara-native-web-reader"),{EventEmitter}=require("node:events");
  const text="Useful public page content that is long enough to be evidence.",asked=[];

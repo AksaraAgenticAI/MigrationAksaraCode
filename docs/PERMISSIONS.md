@@ -15,20 +15,20 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 | `BLUETOOTH_CONNECT` | Voice audio routing | A Bluetooth output is chosen or used in Voice | The phone speaker or earpiece is used | 12+ | First launch |
 | `POST_NOTIFICATIONS` | Deep Research, autonomous tasks, model and update downloads, Cortex agent | Offered once when such work starts | Work still runs; its notification is hidden | 13+ | First launch |
 
-ILMU is the primary/default speech engine. Microphone permission is not an API key: active cloud voice sessions transmit PCM and selected reading text via the authenticated Aksara Netlify gateway, whose ILMU credential remains server-side. The Voice Data controls and explicit local-only engine choice are respected. Older saved recordings are not uploaded in the background; transcription of an existing recording is user-triggered. Stop, permission withdrawal and leaving a microphone session close its capture. Offline speech and local recording are still available.
+ILMU is the primary/default speech engine. Microphone permission is not an API key: active cloud voice sessions transmit PCM and selected reading text via the authenticated Aksara Netlify gateway, whose ILMU credential remains server-side. ILMU Voice Data requires its own explicit first-use grant, independent of Android system speech fallback. External Voice shortcuts open an inert, owner-confirmed Start screen; no microphone is activated by an external launch alone. Explicit local-only engine choice and revocation are respected. Older saved recordings are not uploaded in the background; transcription of an existing recording is user-triggered. Stop, permission withdrawal and leaving a microphone session close its capture. Offline speech and local recording are still available.
 
-Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media and accessibility permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
+Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, SMS, notification-listener and accessibility permissions are not declared. Mochy declares scoped audio-media access. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
 
 ## Special access
 
 | Access | Owner | Asked when | If refused |
 |---|---|---|---|
 | `MANAGE_EXTERNAL_STORAGE` | Cortex Storage, and a Cortex command that asks for it | The user presses Allow Access in Cortex Storage; Android Settings owns the switch | Cortex keeps its private workspace; Android's file picker still works everywhere else |
-| `REQUEST_INSTALL_PACKAGES` ("install unknown apps") | Update, in Settings and Cortex Settings | A verified Aksara release is about to be installed and the user presses Allow Installation; Android Settings owns the switch, and Android may ask again before an installation | Nothing is installed; the verified download stays for a later attempt |
+| `REQUEST_INSTALL_PACKAGES` ("install unknown apps") | Update, in Settings and Cortex Settings | A verified Aksara release is about to be installed and the user presses Allow Installation; Android Settings owns the switch, and Android's ordinary installation confirmation is required; an explicit verifier or device-policy refusal ends the attempt without automatic retry | Nothing is installed; the verified download stays for a later attempt |
 
 ## Dashboard applications
 
-Each asks for its own permissions, from its own screen, when its feature is used. They share Aksara's identity in Android, so a permission given to one shows under Aksara in Android Settings.
+Each asks for its own permissions, from its own screen, when its feature is used. They share Aksara's identity and ordinary app UID in Android, so permissions are package-wide, not separate per-process security grants. An isolated service is a distinct OS sandbox; process names alone are not. Cortex guest clipboard, browser, sharing and settings requests need a visible one-shot owner approval; status/battery/storage metadata stays direct.
 
 | Permission | Application | Use |
 |---|---|---|
@@ -45,7 +45,7 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Mochy | Offered for playback that Android keeps stopping |
 | `POST_PROMOTED_NOTIFICATIONS` | Mochy | Lyrics as a live update on Android 16. Granted at installation |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Stream, Mochy | Playback off screen. Granted at installation |
-| `WRITE_EXTERNAL_STORAGE` (Android 9 and older), `READ_EXTERNAL_STORAGE` (Android 12 and older) | Stream, Mochy | Downloads and music on older Android versions |
+| `READ_EXTERNAL_STORAGE` (through API 32) | Mochy | Local music on Android 12/12L; unused legacy write permission removed (minimum API 31) |
 | `POST_NOTIFICATIONS` | All | Playback, downloads, exports, protection status |
 
 ## Granted at installation
@@ -62,10 +62,10 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |
 | `RECEIVE_BOOT_COMPLETED` | WorkManager and Mochy |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reading aloud |
-| `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Update: lets Android install the next Aksara without its own question. Android may still ask |
 
 ## Evidence
 
 - `AksaraPermissionsTest`: queueing, refusal, permanent refusal, interruption, revocation, offers made once.
 - `tests/aksara-storage-access.test.cjs`: launch contains no permission request; storage access stays in Cortex.
+- Packaged release manifest permission/export policy is verified in CI, not inferred from the main source manifest alone.
 - Dialog behaviour differs between manufacturers and still needs a check on a physical phone.

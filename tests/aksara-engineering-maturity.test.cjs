@@ -325,7 +325,8 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   const s=read(main+"feature/chat/AksaraScreen.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),u=read(main+"feature/chat/AksaraSettings.kt"),r=read(main+"feature/chat/ReactiveControls.kt");
   assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[\s\S]*?onHoldFinished=[\s\S]*?\)\{open\("voice-menu"\)\}/);
-  assert.match(s,/"voice"->open\("voice-permission"\)/);
+  assert.match(s,/"voice"->open\("voice-permission"\)/); // local owner menu remains direct
+  assert.match(s,/VoiceEntryPolicy\.externalVoiceRoute\(overlay\)/);
   const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
   assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{\s*if\(composerThinkingOpen\|\|composerThinkingPending\)\{composerThinkingPending=false;dismissComposerThinking\(\)\}\s*else \{focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true\}/);
   assert.match(s,/LaunchedEffect\(imeOpen,composerThinkingPending,screenActive,overlay\)\{\s*if\(!screenActive\|\|overlay!=null\)composerThinkingPending=false\s*else if\(composerThinkingPending&&!imeOpen\)\{\s*androidx\.compose\.runtime\.withFrameNanos \{ \}\s*composerThinkingOpen=true;composerThinkingPending=false/);
@@ -400,7 +401,10 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(repo,/api\.waktusolat\.app\/v2\/solat/);
  assert.match(repo,/solat.my\/api\/monthly/);
  assert.doesNotMatch(repo,/indexed.singleOrNull/);
- assert.match(chat,/microphoneGranted && requested=="voice-permission" -> "voice"/);
+ const entry=read(main+"feature/voice/VoiceEntryPolicy.kt");
+ assert.match(chat,/VoiceEntryPolicy\.route\(requested,microphoneGranted,/);
+ assert.match(entry,/microphoneGranted && cloudGranted && requested == "voice-permission" -> "voice"/);
+ assert.match(entry,/requested == EXTERNAL_CONFIRM -> EXTERNAL_CONFIRM/);
  assert.match(voice,/onClose=endSession/);
  assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
  assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking","paused"\),endSession\)/);

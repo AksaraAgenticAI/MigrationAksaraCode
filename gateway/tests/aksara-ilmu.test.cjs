@@ -1239,6 +1239,70 @@ for(const production of [false,true])test(`Server ${production?"production":"pre
   });
 });
 
+test("Server preserves a 180s silent GLM turn with idle-only pings, a single dispatch and terminal",async(t)=>{
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,29,3)});
+ const {default:server}=await import("../netlify/server/index.mjs");
+ const {SERVER_IDLE_HEARTBEAT_MS}=await import("../netlify/functions/aksara-native-stream.mjs");
+ assert.equal(SERVER_IDLE_HEARTBEAT_MS,45000);
+ let upstream,model,posts=0,dispatched;
+ const started=new Promise(resolve=>dispatched=resolve),encoder=new TextEncoder();
+ await using({fetch:async(url,options)=>{
+  assert.equal(url,API);posts++;model=JSON.parse(options.body).model;
+  return new Response(new ReadableStream({start(controller){upstream=controller;dispatched();}}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const request=new Request("https://aksara-native-gateway.netlify.app/api/aksara-native-stream",{method:"POST",body:body({nativeIntentResolved:true},{providers:["ilmu"],effort:"high"})});
+  const writes=[];
+  const response=await server(request,{ip:"203.0.113.42",deploy:{context:"production",published:true,branch:"main",id:"silent-fixture"},waitUntil(work){writes.push(work);}});
+  const read=response.text();
+  await Promise.race([started,read.then(()=>{throw Error("fixture did not dispatch");})]);
+  await new Promise(setImmediate);
+  for(let n=0;n<4;n++){t.mock.timers.tick(SERVER_IDLE_HEARTBEAT_MS);await new Promise(setImmediate);}
+  upstream.enqueue(encoder.encode("data: "+JSON.stringify(chunk(model,{content:"Answer after 180 seconds"}, "stop"))+"\n\ndata: [DONE]\n\n"));
+  upstream.close();
+  const frames=(await read).trim().split("\n").map(JSON.parse);
+  await Promise.all(writes);
+  assert.equal(posts,1);
+  assert.equal(frames.filter(x=>x.type==="ping").length,4);
+  assert.equal(frames.filter(x=>x.type==="done").length,1);
+  assert.equal(frames.filter(x=>x.type==="delta").map(x=>x.text).join(""),"Answer after 180 seconds");
+  assert.equal(frames.at(-1).gatewayTransport.elapsedMs,180000);
+  assert.equal(frames.at(-1).provider,"ilmu");
+  assert.equal(frames.at(-1).reply,"Answer after 180 seconds");
+  assert.deepEqual(only(store).held,{});
+  t.mock.timers.tick(180000); // no timer keeps a completed stream alive.
+ });
+});
+
+test("Stop during a silent Server turn cancels upstream, releases the ledger and emits no answer or replay",async(t)=>{
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,29,3)});
+ const {default:server}=await import("../netlify/server/index.mjs");
+ let aborted=false,posts=0,dispatched;
+ const started=new Promise(resolve=>dispatched=resolve);
+ const controller=new AbortController();
+ await using({fetch:async(url,options)=>{
+  assert.equal(url,API);posts++;
+  options.signal.addEventListener("abort",()=>{aborted=true;},{once:true});
+  return new Response(new ReadableStream({start(){dispatched();}}),{headers:{"content-type":"text/event-stream"}});
+ }},async store=>{
+  const request=new Request("https://aksara-native-gateway.netlify.app/api/aksara-native-stream",{method:"POST",signal:controller.signal,body:body({nativeIntentResolved:true},{providers:["ilmu"],effort:"high"})});
+  const writes=[];
+  const response=await server(request,{ip:"203.0.113.42",deploy:{context:"production",published:true,branch:"main",id:"stop-fixture"},waitUntil(work){writes.push(work);}});
+  const read=response.text();
+  await Promise.race([started,read.then(()=>{throw Error("fixture did not dispatch");})]);
+  await new Promise(setImmediate);
+  for(let n=0;n<2;n++){t.mock.timers.tick(45000);await new Promise(setImmediate);}
+  controller.abort();
+  const frames=(await read).trim().split("\n").map(JSON.parse);
+  await Promise.all(writes);
+  assert.equal(posts,1);
+  assert.equal(aborted,true);
+  assert.equal(frames.filter(x=>x.type==="ping").length,2);
+  assert.ok(!frames.some(x=>x.type==="delta"||x.type==="done"));
+  assert.deepEqual(only(store).held,{});
+  t.mock.timers.tick(180000);
+ });
+});
+
 test("ASR seconds and TTS characters share text ILMU CAS spend/concurrency and release cancelled holds",async()=>{
  const when=Date.UTC(2026,11,30,5);
  await using({env:{ILMU_MAX_CONCURRENT:"2",ILMU_DAILY_LIMIT_PER_IP_MYR:"0.5",ILMU_DAILY_LIMIT_MYR:"0.5",ILMU_WEEKLY_LIMIT_MYR:"1",ILMU_MONTHLY_LIMIT_MYR:"1"},fetch:async()=>{throw Error("no external call");}},async store=>{

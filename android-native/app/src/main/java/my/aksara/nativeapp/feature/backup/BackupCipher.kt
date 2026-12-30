@@ -30,9 +30,11 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
     /** [source] must stand at the start of the file; its header has to be the one this key was made from. */
     fun open(source:InputStream):InputStream {
         val found=ByteArray(HEADER)
-        try{DataInputStream(source).readFully(found)}catch(_:EOFException){throw BackupException(BackupProblem.NOT_A_BACKUP)}
-        if(!found.contentEquals(header))throw BackupException(BackupProblem.DAMAGED)
-        return Opened(PushbackInputStream(source,1))
+        try{
+            try{DataInputStream(source).readFully(found)}catch(_:EOFException){throw BackupException(BackupProblem.NOT_A_BACKUP)}
+            if(!found.contentEquals(header))throw BackupException(BackupProblem.DAMAGED)
+            return Opened(PushbackInputStream(source,1))
+        }catch(e:Throwable){runCatching{source.close()};throw e}
     }
     private fun cipher(mode:Int,index:Int,last:Boolean)=Cipher.getInstance("AES/GCM/NoPadding").apply{
         init(mode,secret,GCMParameterSpec(128,ByteBuffer.allocate(12).putInt(7,index).put(11,if(last)1 else 0).array()))
@@ -94,6 +96,14 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
         const val MIN_PASSPHRASE=10
 
         /** Blocking and slow on purpose: it is what makes guessing expensive. */
+        /** A staging key has no passphrase or persistent copy and is never reused for another file. */
+        fun ephemeral():BackupKey {
+            val random=SecureRandom()
+            val salt=ByteArray(SALT).also(random::nextBytes)
+            val bytes=ByteArray(32).also(random::nextBytes)
+            return try{BackupKey(SecretKeySpec(bytes,"AES"),ByteBuffer.allocate(HEADER).put(MAGIC).put(VERSION).putInt(ROUNDS).put(salt).array())}
+            finally{bytes.fill(0)}
+        }
         fun create(passphrase:String,rounds:Int=ROUNDS):BackupKey {
             require(passphrase.length>=MIN_PASSPHRASE)
             val salt=ByteArray(SALT).also(SecureRandom()::nextBytes)

@@ -250,24 +250,22 @@ class UpdateEngineTest {
         }
         assertEquals(0,web.requestCount)
     }
-    @Test fun aQuietInstallationThatThePhoneRefusesIsAskedForInstead()=run{
+    @Test fun aPlatformRefusalIsTerminalAndEveryOwnerAttemptRequestsAndroidConfirmation()=run{
         for(refusal in listOf(InstallOutcome.ABORTED,InstallOutcome.BLOCKED,InstallOutcome.FAILED)){
-            device.committed=0;device.asks.clear();val downloaded=downloads.size
+            device.committed=0;device.asks.clear()
             val engine=engine();engine.offered();engine.downloadAndInstall()
             withTimeout(10_000){while(device.committed==0)delay(5)}
-            assertTrue(engine.installResult(files.session!!,refusal,"INSTALL_FAILED_ABORTED"))
-            assertFalse("Nobody was asked, so nothing was cancelled",engine.state.value is UpdateState.Available)
-            withTimeout(10_000){while(device.committed<2)delay(5)}
-            assertEquals(listOf(false,true),device.asks.toList());assertTrue("The APK is not downloaded again",downloads.size<=downloaded+1)
-            // Android now asks, and this time a cancellation is the person's own.
+            assertTrue(engine.installResult(files.session!!,refusal,"Verification or device policy refused"))
+            val failed=engine.state.value as UpdateState.Failed
+            assertEquals(if(refusal==InstallOutcome.FAILED)UpdateProblem.INSTALL_FAILED else UpdateProblem.INSTALL_BLOCKED,failed.problem)
+            assertEquals("Verification or device policy refused",failed.reason)
+            assertNotNull(failed.release)
+            delay(50);assertEquals(1,device.committed);assertEquals(listOf(true),device.asks.toList())
+            // Only a new local user action can try the same verified download again.
+            engine.downloadAndInstall();withTimeout(10_000){while(device.committed<2)delay(5)}
+            assertEquals(listOf(true,true),device.asks.toList())
             engine.installResult(files.session!!,InstallOutcome.CONFIRM);engine.installResult(files.session!!,InstallOutcome.ABORTED)
             assertTrue((engine.state.value as UpdateState.Available).cancelled)
-            // It is remembered, and a refusal without a question is told with its reason instead of being repeated.
-            engine.downloadAndInstall();withTimeout(10_000){while(device.committed<3)delay(5)}
-            assertTrue(device.asks.last());engine.installResult(files.session!!,InstallOutcome.ABORTED,"Not allowed here")
-            val failed=engine.state.value as UpdateState.Failed
-            assertEquals(UpdateProblem.INSTALL_BLOCKED,failed.problem);assertEquals("Not allowed here",failed.reason);assertNotNull(failed.release)
-            delay(50);assertEquals(3,device.committed)
         }
     }
 
@@ -306,7 +304,7 @@ class UpdateEngineTest {
             val failed=engine.state.value as UpdateState.Failed
             assertEquals("Not allowed here",failed.reason);assertNotNull(failed.release);delay(50);assertEquals("Nothing starts by itself",1,device.committed)
             engine.downloadAndInstall();withTimeout(10_000){while(device.committed<2)delay(5)}
-            assertEquals("The next press goes through Android's question",listOf(false,true),device.asks.toList())
+            assertEquals("The next press goes through Android's question",listOf(true,true),device.asks.toList())
             engine.installResult(files.session!!,InstallOutcome.CONFIRM);engine.installResult(files.session!!,InstallOutcome.ABORTED)
             assertTrue((engine.state.value as UpdateState.Available).cancelled)
         }
@@ -314,8 +312,8 @@ class UpdateEngineTest {
         device.committed=0;device.asks.clear()
         val (opened,session)=recreatedUnasked()
         opened.open();withTimeout(10_000){opened.state.first{it is UpdateState.Installing}}
-        assertTrue(opened.installResult(session,InstallOutcome.ABORTED));assertFalse(opened.state.value is UpdateState.Available)
-        withTimeout(10_000){while(device.committed<2)delay(5)};assertEquals(listOf(false,true),device.asks.toList())
+        assertTrue(opened.installResult(session,InstallOutcome.ABORTED));assertTrue(opened.state.value is UpdateState.Failed)
+        delay(50);assertEquals(1,device.committed);assertEquals(listOf(true),device.asks.toList())
         // Android's question can also reach the new process first.
         device.committed=0;device.held.clear() // Android has ended the earlier session.
         val (late,asked)=recreatedUnasked()

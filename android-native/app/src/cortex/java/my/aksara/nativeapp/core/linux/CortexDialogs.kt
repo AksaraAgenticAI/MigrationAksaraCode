@@ -138,12 +138,16 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
         if(!vm.composer.runAtPrompt(line))vm.mainDraft=line
         dialog="";dialogOrigin=""
     }
+    val browserLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     browserRequest?.let { url ->
         CortexModal("Open Cortex Browser",onClose={browserRequest=null}) {
-            Text(url,color=uiTextColor(AksaraUnifiedGlass.primary),maxLines=6,fontSize=12.sp)
+            Text(url,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
             CortexModalAction("Open Cortex Browser","external") {
-                browserRequest=null
-                runCatching { my.aksara.nativeapp.feature.dashboard.openInBrowser(context,url) }
+                if(browserRequest==url && vm.activeCount>0 &&
+                    browserLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                    browserRequest=null
+                    runCatching { my.aksara.nativeapp.feature.dashboard.openInBrowser(context,url) }
+                }
             }
         }
     }

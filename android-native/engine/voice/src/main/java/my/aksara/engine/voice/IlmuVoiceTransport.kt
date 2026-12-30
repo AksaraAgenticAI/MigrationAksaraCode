@@ -79,7 +79,10 @@ class IlmuVoiceTransport(
         .callTimeout(0,TimeUnit.SECONDS).pingInterval(20,TimeUnit.SECONDS)
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
     // Same pool and dispatcher, with the production Server's explicit transport envelope.
-    private val speechHttp=http.newBuilder().readTimeout(165,TimeUnit.SECONDS)
+    // TTS has an audio-only NDJSON protocol and a 1790s Server session envelope.
+    // Unlike chat's idle ping, an idle PCM response has no heartbeat frame.
+    // Keep its inactivity bound within the existing absolute call deadline; Stop cancels the owned call.
+    private val speechHttp=http.newBuilder().readTimeout(1820,TimeUnit.SECONDS)
         .callTimeout(1820,TimeUnit.SECONDS).build()
     private fun request(url:HttpUrl):Request.Builder= Request.Builder().url(url)
         .header("Origin",endpoint.toString().trimEnd('/'))

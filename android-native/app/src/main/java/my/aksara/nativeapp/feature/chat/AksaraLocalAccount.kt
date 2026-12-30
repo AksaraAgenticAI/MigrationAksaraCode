@@ -44,7 +44,12 @@ internal class AksaraLocalAccount(context:Context) {
     suspend fun restorePicture() {
         val revision=pictureRevision
         val restored=withContext(Dispatchers.IO) { runCatching {
-            photo.openRead().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+            val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+            photo.openRead().use { BitmapFactory.decodeStream(it,null,bounds) }
+            require(bounds.outWidth>0 && bounds.outHeight>0)
+            var sample=1
+            while(maxOf(bounds.outWidth,bounds.outHeight)/sample>512)sample*=2
+            photo.openRead().use { BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply{inSampleSize=sample})?.asImageBitmap() }
         }.getOrNull() }
         if(revision==pictureRevision) avatar=restored
     }

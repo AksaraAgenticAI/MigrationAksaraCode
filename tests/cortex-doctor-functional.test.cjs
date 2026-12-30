@@ -195,7 +195,7 @@ test('Installer 2.0 verifies with Doctor quick once after install, never at star
   assert.match(screen,/CortexModalAction\(uiLabel\("Uninstall Ubuntu","Nyahpasang Ubuntu"\),"trash"\)\{dialog="Uninstall Ubuntu"\}/);
   assert.doesNotMatch(screen,/AlertDialog\(/);
   // Lifecycle: foreground lease for background installs; cancel leaves an incomplete, never-healthy install for Retry.
-  assert.match(install,/AksaraRuntimeService\.start\(app\)/);
+  assert.match(install,/busy = true[\s\S]*updateRuntimeLease\(\)/);
   assert.match(screen,/fun cancelInstall\(\) \{ if \(status == "Installing"\) runtimeJob\?\.cancel\(\) \}/);
   assert.match(install,/catch \(e: CancellationException\) \{\s+tracker\.fail\(\)[\s\S]*?status = "Error"[\s\S]*?throw e/);
 });
@@ -224,10 +224,11 @@ test('Installer cancellation at any stage never reports readiness and never repe
   // Doctor is interruptible; completion happens only after a Doctor check that ran to its end, together with the session.
   assert.match(install,/runInterruptible\(Dispatchers\.IO\) \{\s+try \{ CortexPreviewRuntime\.quickDoctor\(app\) \}/);
   assert.ok(install.indexOf('check(doctor.completed)')<install.indexOf('completeInstall(app)'));
-  assert.match(install,/withContext\(NonCancellable\) \{\s+withContext\(Dispatchers\.IO\) \{ CortexPreviewRuntime\.completeInstall\(app\) \}\s+startSession\(developerReady\)/);
+  assert.match(install,/withContext\(NonCancellable\) \{\s+withContext\(Dispatchers\.IO\) \{ CortexPreviewRuntime\.completeInstall\(app\) \}\s+if\(status == "Installing"\) startSession\(developerReady\)/);
   // The lease is released when the installation ends without a session; Stop leaves the busy flag to the
   // worker it cancels (a check, an installation or a removal), so nothing can start over one that still runs.
-  assert.match(install,/finally \{[\s\S]*AksaraRuntimeService\.releaseIfIdle\(\)/);
+  assert.match(install,/finally \{[\s\S]*busy = false/);
+  assert.match(screen,/runtimeBusy=value\s+updateRuntimeLease\(\)/);
   const stop=screen.slice(screen.indexOf('private fun stopSession()'),screen.indexOf('internal fun selectSlot('));
   assert.match(stop,/runtimeJob\?\.cancel\(\)/);
   assert.doesNotMatch(stop,/busy = /);
@@ -238,8 +239,11 @@ test('Installer cancellation at any stage never reports readiness and never repe
   }
   // Stopping closes the session and the command bar with it, so the page itself offers the way back.
   assert.match(screen,/vm\.status=="Stopped"&&!vm\.busy\) CortexModalAction\([^\n]*vm\.checkRuntime\(\)/);
-  assert.match(service,/internal fun releaseIfIdle\(\) \{\s+if \(terminalCount > 0\) return/);
-  assert.match(service,/if \(releaseRequested && terminalCount == 0\) releaseIfIdle\(\)/);
+  assert.match(service,/if \(!lease.update\(sessions, operations\)\) \{\s+instance\?\.retire\(\)/);
+  assert.match(service,/if \(!lease.wanted\) retire\(\)/);
+  assert.match(service,/lease.stop\(\)\s+stopTerminal\?\.invoke\(\)/);
+  const main=fs.readFileSync(path.join(__dirname,'../android-native/app/src/main/java/my/aksara/nativeapp/MainActivity.kt'),'utf8');
+  assert.doesNotMatch(main,/AksaraRuntimeService\.(start|update)/);
   // An interrupted installation found at startup is explained, not shown as ready or silently reset.
   const check=screen.slice(screen.indexOf('fun checkRuntime()'),screen.indexOf('fun submit(text: String)'));
   assert.match(check,/interruptedInstallNotice\(phase, cancelled = false\)/);

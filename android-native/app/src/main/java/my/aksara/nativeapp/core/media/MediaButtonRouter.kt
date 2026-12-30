@@ -20,7 +20,8 @@ class MediaButtonRouter : BroadcastReceiver() {
         @Suppress("DEPRECATION") val key = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return
         val service = target(runCatching { File(context.filesDir, LAST_PLAYED).readText() }.getOrNull(), key.keyCode) ?: return
         // Android may refuse a start from the background; the button then does nothing, as without this receiver.
-        runCatching { ContextCompat.startForegroundService(context, Intent(intent).setClassName(context, service)) }
+        runCatching { ContextCompat.startForegroundService(context, Intent(Intent.ACTION_MEDIA_BUTTON).setClassName(context, service)
+            .putExtra(Intent.EXTRA_KEY_EVENT,key)) }
     }
 
     internal companion object {

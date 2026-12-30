@@ -67,6 +67,8 @@ import my.aksara.nativeapp.feature.library.NovelContent
         }
         return
     }
+    val voiceConfirmation=kind in my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.confirmationRoutes
+    val compactVoiceConfirmation=kind=="voice-permission"||kind==my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.EXTERNAL_CONFIRM
     val margins=aksaraDeviceMargins()
     val haze=LocalBackdrop.current
     // Modal lens samples the original scene.
@@ -89,26 +91,33 @@ import my.aksara.nativeapp.feature.library.NovelContent
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h=maxHeight
         Box(Modifier.fillMaxSize().clickable(onClick=requestClose))
-        val wrapModal=kind in setOf("voice-permission","voice-permission-audio")
-        val height=when(kind){"response-details"->minOf(600.dp,h-36.dp);"voice-permission","voice-permission-audio"->280.594.dp;"studio","studio-video"->minOf(800.dp,h-24.dp);"novel"->minOf(750.dp,h-32.dp);else->minOf(650.dp,h-60.dp)}
-        val side=when(kind){"voice-permission"->15.dp;else->17.dp}+4.dp
+        val wrapModal=voiceConfirmation
+        val height=when(kind){"response-details"->minOf(600.dp,h-36.dp);"voice-permission","voice-permission-audio","voice-external-confirm"->280.594.dp;"studio","studio-video"->minOf(800.dp,h-24.dp);"novel"->minOf(750.dp,h-32.dp);else->minOf(650.dp,h-60.dp)}
+        val side=(if(compactVoiceConfirmation)15.dp else 17.dp)+4.dp
         CompositionLocalProvider(LocalBackdrop provides haze) {
         AksaraGlassSurface(Modifier.align(Alignment.Center).padding(horizontal=side).widthIn(max=680.dp).fillMaxWidth().heightIn(max=h-maxOf(28.dp,margins.top+margins.bottom+16.dp)).then(if(wrapModal) Modifier.wrapContentHeight() else Modifier.height(height)).aksaraModalEntrance().then(if(passiveDialog)Modifier.aksaraMotionDismiss(closing) else Modifier).fluidityBackTransform().testTag("aksara-glass-modal").clickable(enabled=false){},
-            radius=if(kind=="voice-permission")24.dp else AksaraModalStyle.radius,blur=AksaraModalStyle.blur,
+            radius=if(compactVoiceConfirmation)24.dp else AksaraModalStyle.radius,blur=AksaraModalStyle.blur,
             role=LiquidGlassRole.Modal,
             border=AksaraModalStyle.border) {
-            AksaraModalPages((if(wrapModal) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).then(Modifier.padding(if(kind=="voice-permission")18.dp else 16.dp)),enabled=kind in setOf("voice-permission","voice-permission-audio")) {
-                if(kind in setOf("voice-permission","voice-permission-audio")) {
+            AksaraModalPages((if(wrapModal) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).then(Modifier.padding(if(compactVoiceConfirmation)18.dp else 16.dp)),enabled=voiceConfirmation) {
+                if(voiceConfirmation) {
+                    val context=androidx.compose.ui.platform.LocalContext.current
+                    val cloudAllowed=my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.allowed(context)
+                    val external=kind==my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.EXTERNAL_CONFIRM
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
                         AksaraGlassSurface(Modifier.size(44.dp),radius=999.dp) { AksaraIcon("mic",Modifier.align(Alignment.Center).size(22.dp)) }
-                        AksaraText(uiLabel("Enable microphone","Aktifkan mikrofon"),size=17f,line=22.1f,weight=600,family=AksaraTypography.heading)
+                        AksaraText(if(external||!cloudAllowed)uiLabel("Start Voice Chat","Mulakan Voice Chat") else uiLabel("Enable microphone","Aktifkan mikrofon"),size=17f,line=22.1f,weight=600,family=AksaraTypography.heading)
                     }
                     Spacer(Modifier.height(17.dp))
-                    AksaraText(uiLabel("Aksara needs microphone permission to listen. Audio is sent to ILMU through the Aksara gateway only during an active cloud voice session.","Aksara perlukan izin mikrofon untuk mendengar kau. Audio dihantar kepada ILMU melalui gateway Aksara hanya semasa sesi suara cloud aktif."),size=13f,line=21.45f,weight=500)
+                    AksaraText(uiLabel("Microphone audio and selected reading text go to ILMU AI through the Aksara gateway only when you use cloud voice. You can revoke ILMU Voice Data in Privacy. Nothing is sent just by opening this screen.","Audio mikrofon dan teks bacaan terpilih dihantar kepada ILMU AI melalui gateway Aksara hanya semasa kau menggunakan suara cloud. Izin Data Suara ILMU boleh ditarik balik di Privasi. Tiada data dihantar dengan membuka skrin ini sahaja."),size=13f,line=21.45f,weight=500)
                     Spacer(Modifier.height(22.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraButton(uiLabel("Cancel","Batal"),onClose,Modifier.weight(.37f))
-                        AksaraButton(uiLabel("Enable Microphone","Aktifkan Mikrofon"),{onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")},Modifier.weight(.63f))
+                        AksaraButton(if(!cloudAllowed) uiLabel("Allow ILMU & Start","Benarkan ILMU & Mula") else uiLabel("Start","Mula"),{
+                            // The explicit in-app button is the only admission for an external voice launch or a new recipient.
+                            if(!cloudAllowed)my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.set(context,true)
+                            onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")
+                        },Modifier.weight(.63f))
                     }
                 } else {
                     val title=when(kind){"response-details"->"Intelligence Inspector";"studio"->"Generate Image";"studio-video"->"Generate Video";"novel"->"Baca Novel";else->kind}

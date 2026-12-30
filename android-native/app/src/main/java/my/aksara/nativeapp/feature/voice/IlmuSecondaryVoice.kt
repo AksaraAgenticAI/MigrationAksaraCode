@@ -19,7 +19,7 @@ internal object IlmuVoiceConsent {
     private const val KEY = "ilmu_cloud_voice_allowed_v1"
     fun allowed(context: Context):Boolean {
         val prefs=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE)
-        return SpeechEngineSelection.cloudAllowed(if(prefs.contains(KEY))prefs.getBoolean(KEY,false)else null,SpeechFallbackConsent.allowed(context))
+        return SpeechEngineSelection.cloudAllowed(if(prefs.contains(KEY))prefs.getBoolean(KEY,false)else null)
     }
     fun set(context: Context, value: Boolean) {
         context.getSharedPreferences("aksara_voice", Context.MODE_PRIVATE).edit().putBoolean(KEY, value).apply()

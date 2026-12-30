@@ -68,16 +68,48 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     with(dialogs) {
     LaunchedEffect(selectedSlot){vm.resetExtraModifiers()}
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(vm.activeCount, lifecycle) {
+    // The shared guest IPC file cannot prove which program originated it. Bind each one-shot
+    // request to the current visible workspace, not a claimed guest PID or model authorization.
+    val approvalOwner=remember(selectedSlot,vm.session,project,vm.activeCount){Any()}
+    val latestApprovalOwner by rememberUpdatedState(approvalOwner)
+    var nativeRequest by remember { mutableStateOf<CortexNativeCommandBridge.Pending?>(null) }
+    fun rejectNative(reason:String){
+        val pending=nativeRequest ?: return
+        nativeRequest=null
+        runCatching { CortexNativeCommandBridge.deny(pending,reason) }
+    }
+    DisposableEffect(approvalOwner,lifecycle){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==Lifecycle.Event.ON_PAUSE||event==Lifecycle.Event.ON_STOP){
+                rejectNative("Workspace left the foreground; retry from the terminal.")
+                browserRequest=null
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose{
+            lifecycle.removeObserver(observer)
+            rejectNative("Terminal workspace changed; retry.")
+            browserRequest=null
+        }
+    }
+    LaunchedEffect(browserRequest,approvalOwner){
+        val requested=browserRequest ?: return@LaunchedEffect
+        delay(45_000)
+        if(browserRequest==requested)browserRequest=null
+    }
+    LaunchedEffect(vm.activeCount,lifecycle,approvalOwner) {
         while (vm.activeCount > 0) {
-            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                if (browserRequest==null) {
-                    browserRequest=withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.takeBrowserRequest(context) }.getOrNull() }
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                val pending=nativeRequest
+                if(pending!=null && !runCatching { CortexNativeCommandBridge.current(context,pending,approvalOwner,true) }.getOrDefault(false))
+                    rejectNative("Guest request expired or workspace changed; retry.")
+                if (nativeRequest==null && !open) {
+                    val requestedBrowser=withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.takeBrowserRequest(context) }.getOrNull() }
+                    if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && latestApprovalOwner===approvalOwner){
+                        browserRequest=requestedBrowser
+                        if(requestedBrowser==null)nativeRequest=runCatching { CortexNativeCommandBridge.poll(context,approvalOwner) }.getOrNull()
+                    }
                 }
-                // The native command bridge consumes only bounded, allowlisted guest requests.
-                // Run on the resumed UI context because share sheets and ACTION_VIEW are UI intents.
-                runCatching { CortexNativeCommandBridge.process(context) }
-                    .onFailure { android.util.Log.w("AksaraNativeBridge", "Native request rejected", it) }
             }
             delay(500)
         }
@@ -86,15 +118,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
     val flatTheme=aksaraFlatTheme()
-    val modalFocus by aksaraModalFocusProgress(open)
+    val modalFocus by aksaraModalFocusProgress(open||nativeRequest!=null)
     val dashboardScroll=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    val focusVisible=open || modalFocus>.001f
+    val focusVisible=open || nativeRequest!=null || modalFocus>.001f
     LaunchedEffect(focusVisible){onDialogVisibilityChange(focusVisible)}
-    LaunchedEffect(dialog,browserRequest) {
-        if (open) { vm.dismissTerminalKeyboard(); focus.clearFocus(force=true); keyboard?.hide() }
+    LaunchedEffect(dialog,browserRequest,nativeRequest) {
+        if (open || nativeRequest!=null) { vm.dismissTerminalKeyboard(); focus.clearFocus(force=true); keyboard?.hide() }
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
-    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(nativeRequest!=null) rejectNative("The owner cancelled this Android request.") else if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
     val rootScene=LocalWorkspaceSceneBackdrop.current
@@ -204,7 +236,20 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     SideEffect { workspaceFocus?.value=focused }
     DisposableEffect(workspaceFocus) { onDispose { workspaceFocus?.value=null } }
     CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress,LocalFocusedGlassBackdrop provides focused) {
-    CortexDialogs(vm,dashboardScroll,::setInput,onEraseLocal,privacyEnabled)
+    val pendingNative=nativeRequest
+    if(pendingNative!=null) {
+        CortexNativeApprovalDialog(pendingNative,
+            onDeny={rejectNative("The owner declined this Android request.")},
+            onApprove={
+                // A stale callback cannot admit another request or approve after switching terminal.
+                if(nativeRequest===pendingNative){
+                    nativeRequest=null
+                    val foreground=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&vm.activeCount>0
+                    runCatching { CortexNativeCommandBridge.approve(context,pendingNative,latestApprovalOwner,foreground) }
+                        .onFailure { runCatching { CortexNativeCommandBridge.deny(pendingNative,"Android request failed.") } }
+                }
+            })
+    } else CortexDialogs(vm,dashboardScroll,::setInput,onEraseLocal,privacyEnabled)
     }
     }
     }

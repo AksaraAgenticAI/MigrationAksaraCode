@@ -72,6 +72,42 @@ class BackupTest {
         content.files.forEach{assertArrayEquals(it,file(it).readBytes(),restored[it])}
         assertEquals(1,again.voiceNotes);assertEquals(1,again.notes)
     }
+    @Test fun metadataPreviewAuthenticatesEveryPieceWithoutRetainingMessages() {
+        val (content,file)=full()
+        val long=content.copy(sessions=listOf(listOf(message("x",1,"escaped \" braces { } and \n Unicode 🐈".repeat(2000)))))
+        val bytes=zip(long,file);val key=BackupKey.create(phrase,1000);val encrypted=seal(bytes,key)
+        val fingerprint=BackupArchive.write(long,java.io.OutputStream.nullOutputStream(),file)
+        assertEquals(long.preview().copy(fingerprint=fingerprint),BackupArchive.preview(key.open(ByteArrayInputStream(encrypted))))
+        assertEquals(long,BackupArchive.read(key.open(ByteArrayInputStream(encrypted))))
+        val changed=long.copy(sessions=listOf(listOf(message("x",1,"different payload"))))
+        val altered=BackupArchive.preview(ByteArrayInputStream(zip(changed,file)))
+        assertEquals(long.preview(),altered.copy(fingerprint=""))
+        assertNotEquals(fingerprint,altered.fingerprint)
+        assertNotNull(problem{BackupArchive.preview(key.open(ByteArrayInputStream(encrypted.copyOf(encrypted.size-1))))})
+    }
+    @Test fun stagingKeysAreIndependentAndAuthenticateTheirFile() {
+        val bytes=Random(10).nextBytes(200_000)
+        val first=BackupKey.ephemeral();val second=BackupKey.ephemeral()
+        val sealed=seal(bytes,first)
+        assertArrayEquals(bytes,first.open(ByteArrayInputStream(sealed)).use{it.readBytes()})
+        assertNotNull(problem{second.open(ByteArrayInputStream(sealed))})
+        assertNotNull(problem{first.open(ByteArrayInputStream(sealed.copyOf(sealed.size-1))).use{it.readBytes()}})
+    }
+    @Test fun streamingRowsRejectTruncationAndTrailingComma() {
+        fun archive(rows:String):ByteArray=ByteArrayOutputStream().also{out->
+            java.util.zip.ZipOutputStream(out).use{zip->
+                for((name,value) in listOf("backup.json" to """{"schema":1,"created":1,"parts":["CHAT"]}""","chat/000000.json" to rows,"end.json" to "{}")){
+                    zip.putNextEntry(java.util.zip.ZipEntry(name));zip.write(value.toByteArray());zip.closeEntry()
+                }
+            }
+        }.toByteArray()
+        val row=MessageCodec.encode(message("a",1)).toString()
+        for(bad in listOf("[$row,]","[$row","[$row]x","[{}]")){
+            assertEquals(BackupProblem.DAMAGED,problem{BackupArchive.preview(ByteArrayInputStream(archive(bad)))})
+        }
+        assertEquals(listOf(1),BackupArchive.preview(ByteArrayInputStream(archive("[$row]"))).sessionSizes)
+    }
+
     @Test fun aBackupThatStoppedHalfWayIsRefusedEvenWithTheRightPassphrase() {
         val out=ByteArrayOutputStream()
         java.util.zip.ZipOutputStream(out).use{it.putNextEntry(java.util.zip.ZipEntry("backup.json"));it.write("""{"schema":1,"created":1,"parts":["CHAT"]}""".toByteArray());it.closeEntry()}

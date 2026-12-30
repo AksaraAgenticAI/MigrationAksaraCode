@@ -13,123 +13,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.EOFException
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.nio.file.FileVisitResult
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.backup.*
 
-/**
- * The Ubuntu home folder in one locked file: a gzip tar made by Ubuntu's own tar, inside the encryption of Aksara's Backup.
- * Links and permissions are kept as they are. A backup is unpacked into a new folder and never over existing work.
- */
-internal object CortexArchive {
-    private const val KIND="aksara-cortex-home"
-    private const val VERSION=1
-    /** Whoever has these can act as the user somewhere else. They stay on this phone; the person signs in again. */
-    internal val secrets=listOf(".ssh",".gnupg",".git-credentials",".netrc",".npmrc",".yarnrc.yml",".pypirc",".aws",".azure",".kube",".docker",".terraform.d",".vault-token",
-        ".config/gh",".config/hub",".config/gcloud",".config/git/credentials",".config/op",".config/rclone",".config/containers",".cargo/credentials",".cargo/credentials.toml",
-        ".gem/credentials",".bash_history",".python_history",".node_repl_history",
-        ".claude",".claude.json",".codex",".gemini",".config/opencode",".local/share/opencode",".local/share/keyrings",".local/state/aksara-agents",".local/state/aksara-workspaces",".aksara*")
-    /** Made again by the tools themselves. */
-    internal val caches=listOf(".cache",".npm",".bun/install/cache",".cargo/registry",".gradle/caches",".local/share/Trash",".local/share/pnpm/store","aksara-imports/.import-*")
-
-    /** Anchored: ".ssh" is the one in the home folder, not a folder of a project with the same name. */
-    internal fun tar(home:String,vararg first:String)=listOf("tar",*first,"--ignore-failed-read","--warning=no-file-ignored","--exclude-caches","--anchored")+
-        (secrets+caches).map{"--exclude=./$it"}+listOf("-C",home,".")
-
-    /** Bytes that would be stored. GNU tar does not read the files when it writes to /dev/null. */
-    fun measure(home:String,start:(List<String>)->Process):Long {
-        val process=start(tar(home,"--totals","-cf","/dev/null"))
-        process.outputStream.close();process.inputStream.close()
-        val said=process.errorStream.bufferedReader().readText()
-        if(!process.waitFor(5,TimeUnit.SECONDS)){process.destroyForcibly();throw IOException("tar")}
-        return Regex("Total bytes written: (\\d+)").findAll(said).lastOrNull()?.groupValues?.get(1)?.toLong()?:throw IOException("tar")
-    }
-    /** [unread] files are not in the backup; [changed] ones were being written meanwhile and may be stored half done. */
-    data class Gaps(val unread:Int,val changed:Int)
-    fun write(home:String,bytes:Long,key:BackupKey,target:OutputStream,start:(List<String>)->Process,progress:(Long)->Unit={}):Gaps {
-        val process=start(tar(home,"-czf","-"))
-        try {
-            process.outputStream.close()
-            val said=Said(process)
-            key.seal(target).use{sealed->
-                DataOutputStream(sealed).apply{writeUTF(KIND);writeInt(VERSION);writeLong(bytes);flush()}
-                copy(process.inputStream,sealed,progress)
-                // A tar that stopped early must not leave a file that looks whole.
-                if(process.waitFor()>1){target.close();throw IOException("tar ${process.exitValue()}")}
-            }
-            val lines=said.lines()
-            return Gaps(lines.count{"Cannot " in it&&": Warning: " in it},lines.count{it.endsWith(": file changed as we read it")||it.endsWith(": File removed before we read it")})
-        } finally {process.destroy()}
-    }
-    /** Opens a backup far enough to know that it is one of these, and how large its content is. */
-    fun open(key:BackupKey,source:InputStream):Pair<Long,InputStream> {
-        val opened=key.open(source);val head=DataInputStream(opened)
-        val kind=try{head.readUTF()}catch(e:BackupException){throw e}catch(_:IOException){""}
-        if(kind!=KIND)throw BackupException(BackupProblem.NOT_A_BACKUP)
-        val version=try{head.readInt()}catch(_:EOFException){throw BackupException(BackupProblem.DAMAGED)}
-        if(version!=VERSION)throw BackupException(BackupProblem.NEWER_VERSION)
-        return head.readLong() to opened
-    }
-    /** Unpacks [content] into [folder], which must be new. */
-    fun unpack(content:InputStream,folder:String,start:(List<String>)->Process,progress:(Long)->Unit={}) {
-        val process=start(listOf("tar","-xzpf","-","--no-same-owner","--keep-old-files","-C",folder))
-        try {
-            val said=Said(process)
-            process.inputStream.close()
-            var broken:IOException?=null
-            try{process.outputStream.use{copy(content,it,progress)}}catch(e:BackupException){process.destroy();throw e}catch(e:IOException){broken=e}
-            val exit=process.waitFor()
-            if(exit!=0||broken!=null)throw IOException("tar $exit "+said.lines().lastOrNull().orEmpty(),broken)
-        } finally {process.destroy()}
-    }
-    private fun copy(from:InputStream,to:OutputStream,progress:(Long)->Unit) {
-        val bytes=ByteArray(64*1024);var total=0L
-        while(true){
-            if(Thread.interrupted())throw InterruptedException()
-            val count=from.read(bytes);if(count<0)return
-            to.write(bytes,0,count);total+=count;progress(total)
-        }
-    }
-    /** What tar says is read beside its work: a full pipe would stop it. */
-    private class Said(process:Process) {
-        private val kept=ArrayList<String>()
-        private val reader=Thread{runCatching{process.errorStream.bufferedReader().forEachLine{synchronized(kept){if(kept.size<20_000)kept+=it}}}}.apply{isDaemon=true;start()}
-        fun lines():List<String>{reader.join(5_000);return synchronized(kept){kept.toList()}}
-    }
-
-    fun newFolder(home:File,day:LocalDate):File {
-        repeat(1_000){index->
-            val folder=File(home,"restored-$day"+if(index==0)"" else "-${index+1}")
-            if(!Files.exists(folder.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)&&folder.mkdir())return folder
-        }
-        throw IOException("folder")
-    }
-    /** Removes only what a failed restore had begun; links are removed, never followed. */
-    fun remove(folder:File)=runCatching{
-        Files.walkFileTree(folder.toPath(),object:SimpleFileVisitor<Path>(){
-            override fun preVisitDirectory(dir:Path,attrs:BasicFileAttributes):FileVisitResult{dir.toFile().setWritable(true,true);dir.toFile().setExecutable(true,true);return FileVisitResult.CONTINUE}
-            override fun visitFile(file:Path,attrs:BasicFileAttributes):FileVisitResult{Files.delete(file);return FileVisitResult.CONTINUE}
-            override fun postVisitDirectory(dir:Path,failed:IOException?):FileVisitResult{Files.delete(dir);return FileVisitResult.CONTINUE}
-        })
-    }.isSuccess
-}
-
 /** One backup or restore at a time. It belongs to the workspace, so closing the page does not end it. */
-internal class CortexBackup(private val app:Application,private val scope:CoroutineScope) {
+internal class CortexBackup(private val app:Application,private val scope:CoroutineScope,private val changed:()->Unit={}) {
     enum class Work { NONE,SAVING,RESTORING }
     sealed interface Outcome {
         data class Saved(val bytes:Long,val gaps:CortexArchive.Gaps):Outcome
@@ -145,9 +38,20 @@ internal class CortexBackup(private val app:Application,private val scope:Corout
     private var job:Job?=null
     private val home get()=CortexPreviewRuntime.home(app)
     private fun guest(file:File)=CortexPreviewRuntime.agentPath(app,file.absolutePath)
-    private fun start(command:List<String>)=CortexAgentRuntime.builder(app,home,command).apply{environment()["LC_ALL"]="C"}.start().also{running=it}
+    private fun start(command:List<String>):Process {
+        if(Thread.currentThread().isInterrupted)throw InterruptedException()
+        val process=CortexAgentRuntime.builder(app,home,command).apply{environment()["LC_ALL"]="C"}.start()
+        running=process
+        if(Thread.currentThread().isInterrupted||stopRequested){
+            process.destroyForcibly()
+            runCatching{process.waitFor(2,TimeUnit.SECONDS)}
+            throw InterruptedException()
+        }
+        return process
+    }
     /** A read from tar does not notice that it was cancelled; the end of tar ends it. */
     @Volatile private var running:Process?=null
+    @Volatile private var stopRequested=false
     private fun report(bytes:Long){moved=bytes}
 
     fun save(target:Uri,passphrase:String)=begin(Work.SAVING) {
@@ -180,16 +84,23 @@ internal class CortexBackup(private val app:Application,private val scope:Corout
             Outcome.Restored(folder.name)
         }
     }
-    fun stop(){job?.cancel();running?.destroy()}
+    fun stop(){
+        stopRequested=true
+        job?.cancel()
+        val process=running ?: return
+        // Process termination may close a blocking pipe; never do it on Main.
+        scope.launch(Dispatchers.IO){if(process.isAlive)process.destroyForcibly()}
+    }
     private fun begin(kind:Work,block:()->Outcome) {
         if(work!=Work.NONE)return
-        work=kind;moved=0;outcome=null
-        job=scope.launch {
+        stopRequested=false
+        work=kind;moved=0;outcome=null;changed()
+        job=scope.launch(start=CoroutineStart.UNDISPATCHED) {
             outcome=try {withContext(Dispatchers.IO){runInterruptible{block()}}}
                 catch(e:CancellationException){Outcome.Stopped}
                 catch(e:BackupException){if(isActive)Outcome.Refused(e.problem) else Outcome.Stopped}
                 catch(_:Exception){if(isActive)Outcome.Failed(kind==Work.SAVING) else Outcome.Stopped}
-                finally{work=Work.NONE;running=null}
+                finally{work=Work.NONE;running=null;changed()}
         }
     }
     private companion object { const val RESERVE=256L*1024*1024 }

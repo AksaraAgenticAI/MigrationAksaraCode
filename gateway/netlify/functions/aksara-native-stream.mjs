@@ -20,6 +20,10 @@ export const functionEnvelopeMs=(env=process.env)=>{
  return 1000*(Number.isSafeInteger(seconds)&&seconds>=20&&seconds<=60?seconds:30);
 };
 const maxQueuedBytes=4*1024*1024;
+// Netlify Server can legitimately be silent during an accepted reasoning turn.
+// Keep the existing Android 165s inactivity watchdog useful; a tiny transport
+// frame only during downstream silence is not inference output or a retry.
+export const SERVER_IDLE_HEARTBEAT_MS=45000;
 export async function readNativeBody(request,limit=MAX_BODY,timeoutMs=30000){
  if(!request.body)return "";
  const reader=request.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
@@ -95,17 +99,18 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  catch(e){trace("body_rejected",{status:e.status||400});return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
  trace("body_received");
  const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false,terminal=false,firstDelta=false;
- let resolveStop;
+ let resolveStop,heartbeatTimer=null;
  const stopped=new Promise(resolve=>{resolveStop=resolve;});
  const stop=reason=>{
   if(!terminal&&!abort.signal.aborted)trace(typeof reason==="string"?reason:"client_disconnect");
+  clearTimeout(heartbeatTimer);heartbeatTimer=null;
   abort.abort();resolveStop(null);
  };
  request.signal.addEventListener("abort",stop,{once:true});
  if(request.signal.aborted)stop();
  const frames=new ReadableStream({
   async start(controller){
-   let settled=null,queued="",flushTimer=null,visibleSent=false;
+   let settled=null,queued="",flushTimer=null,visibleSent=false,lastEnqueuedAt=Date.now();
    let deltaCount=0,visibleChars=0,firstDeltaMs=null,lastDeltaMs=null,maxDeltaGapMs=0;
    const osMemory=()=>{const {rss,heapUsed}=process.memoryUsage();return {rssBytes:rss,heapUsedBytes:heapUsed};};
    // Bound unread output; never silently drop frames or replay an admitted request.
@@ -116,7 +121,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
      cancelled=true;stop("downstream_backpressure");
      controller.error(new Error("Downstream reader exceeded queue budget"));return;
     }
-    controller.enqueue(bytes);
+    controller.enqueue(bytes);if(serverRuntime)lastEnqueuedAt=Date.now();
    };
    const flush=()=>{
     clearTimeout(flushTimer);flushTimer=null;
@@ -138,11 +143,25 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     if(queued)flush();
     enqueue(line);
    };
+   // One timer per Server request, not one timer per model delta. The next
+   // check is relative to the last actual downstream byte enqueue (including
+   // stage/transport frames). No heartbeat for active streams or Functions.
+   const heartbeat=()=>{
+    heartbeatTimer=null;
+    if(!serverRuntime||terminal||cancelled||abort.signal.aborted)return;
+    const idle=Date.now()-lastEnqueuedAt;
+    if(idle>=SERVER_IDLE_HEARTBEAT_MS){
+     try{emit({type:"ping"});}catch(_){stop("gateway_write_failure");return;}
+    }
+    if(!terminal&&!cancelled&&!abort.signal.aborted)
+     heartbeatTimer=setTimeout(heartbeat,Math.max(1,SERVER_IDLE_HEARTBEAT_MS-(Date.now()-lastEnqueuedAt)));
+   };
    try{
     if(abort.signal.aborted)return;
     emit({type:"start",version:1});
-    // The verified operator envelope is authoritative; no artificial 50s cap
-    // or heartbeat. Reserve serialization and ledger time.
+    if(serverRuntime)heartbeatTimer=setTimeout(heartbeat,SERVER_IDLE_HEARTBEAT_MS);
+    // The verified operator envelope is authoritative. Transport-only idle
+    // pings never reset the deadline or count as model output.
     const streamBudget=Math.max(1,platformDeadline-Date.now()-1500);
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
     trace("start",{streamBudget,envelopeMs,...osMemory()});
@@ -191,6 +210,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     else emit({type:"done",...data,gatewayTransport:transport()});
    }catch(_){if(!terminal&&!abort.signal.aborted){terminal=true;trace("gateway_error");}try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
+    clearTimeout(heartbeatTimer);heartbeatTimer=null;
     try{flush();}catch(_){stop("gateway_write_failure");}
     // The answer is out. The function may be ended with the stream, so the ledger is written before it closes, within bounds.
     const settlementWindow=Math.min(3000,platformDeadline-Date.now()-250);

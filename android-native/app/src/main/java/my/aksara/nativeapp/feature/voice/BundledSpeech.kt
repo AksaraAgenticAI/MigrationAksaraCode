@@ -21,7 +21,7 @@ internal object SpeechEngineSelection {
         "android"->SpeechEngine.ANDROID
         else->SpeechEngine.ILMU
     }
-    fun cloudAllowed(explicit:Boolean?,previousVoiceDataOn:Boolean)=explicit?:previousVoiceDataOn
+    fun cloudAllowed(explicit:Boolean?)=explicit==true
 }
 
 internal object BundledSpeech {

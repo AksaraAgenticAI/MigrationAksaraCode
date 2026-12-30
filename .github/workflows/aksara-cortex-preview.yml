@@ -388,6 +388,7 @@ jobs:
           assert os.path.getsize(sys.argv[1]) < 1000000000, 'APK exceeds distribution budget (1 GB; workstation must remain online)'
           PY
           python3 android-native/ci/sign_release_apk.py check "$apk" --version-code "$AKSARA_VERSION_CODE"
+          python3 android-native/ci/check_release_manifest.py "$apk"
           mkdir -p delivery
           python3 android-native/ci/verify_local_generative_apk.py "$apk" > delivery/local-generative-apk.json
           python3 android-native/ci/prepare_bundled_speech.py verify "$apk" > delivery/speech-apk.txt
@@ -515,6 +516,7 @@ jobs:
           set -euo pipefail
           (cd delivery && sha256sum -c SHA256SUMS)
           python3 android-native/ci/sign_release_apk.py sign delivery/Aksara-unsigned.apk delivery/Aksara-Basic-arm64.apk --version-code "$AKSARA_VERSION_CODE"
+          python3 android-native/ci/check_release_manifest.py delivery/Aksara-Basic-arm64.apk
           rm delivery/Aksara-unsigned.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs delivery/Aksara-Basic-arm64.apk > delivery/APK-SIGNATURE.txt
           rm delivery/SHA256SUMS

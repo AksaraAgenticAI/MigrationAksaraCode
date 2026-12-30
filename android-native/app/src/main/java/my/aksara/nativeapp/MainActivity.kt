@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.view.animation.DecelerateInterpolator
@@ -44,7 +43,6 @@ class MainActivity : ComponentActivity() {
         launchRequest.value=runCatching{NativeEntry.parse(intent)}.getOrNull()
     }
     // Aksara asks for nothing at launch. Features request their own permission through this host.
-    private var chatReady=false
     @Suppress("unused") private val permissionHost=AksaraPermissionHost(this){!vaultLocked.value}
     private fun initializeStorage() {
         if (!android.os.Environment.isExternalStorageManager()) return
@@ -93,7 +91,6 @@ class MainActivity : ComponentActivity() {
         }
     }
     internal fun lockVault(){if(vaultEnabled.value){
-        chatReady=false
         setVaultLocked(true);vaultStatus.value=""
     }}
     private fun authenticateVault(success:()->Unit){
@@ -178,14 +175,6 @@ class MainActivity : ComponentActivity() {
                 ReportDrawnWhen { storageReady }
                 AksaraApp(vm=model,nativeRequest=request,
                     onNativeConsumed={ id -> if(launchRequest.value?.id==id)launchRequest.value=null })
-                LaunchedEffect(Unit){
-                    // Let Chat and its wallpaper complete composition and first draw.
-                    withFrameNanos{}
-                    withFrameNanos{}
-                    delay(650L)
-                    chatReady=true
-                    my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this@MainActivity)
-                }
                 // One owner for optional process preparation. Cancel its binding when
                 // a chat starts, the vault locks, or this activity loses foreground.
                 LaunchedEffect(model) {
@@ -218,7 +207,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserInteraction(){super.onUserInteraction();AppWarmUp.interacted()}
 
-    override fun onResume(){super.onResume();leaveAppsBehind.isEnabled=!isTaskRoot;initializeStorage();if(chatReady && !vaultLocked.value) my.aksara.nativeapp.feature.chat.AksaraRuntimeService.start(this)}
+    override fun onResume(){super.onResume();leaveAppsBehind.isEnabled=!isTaskRoot;initializeStorage()}
     override fun onStop() {
         backgroundAt=android.os.SystemClock.elapsedRealtime()
         refreshCapturePolicy()

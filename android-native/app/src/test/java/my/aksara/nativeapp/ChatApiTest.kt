@@ -285,6 +285,24 @@ class ChatApiTest {
             assertEquals(1,server.requestCount)
         }
     }
+    @Test fun idlePingsPreserveAResponseLongerThanItsReadInactivityBudget()=runBlocking {
+        MockWebServer().use { server ->
+            val pings="{\"type\":\"ping\"}\n".repeat(9)
+            val terminal="{\"type\":\"done\",\"nativeProtocol\":1,\"reply\":\"late answer\",\"provider\":\"fixture\"}\n"
+            // Scale 45s pings and a 165s read budget down for the real socket
+            // fixture; the gateway's virtual-clock test exercises 180s silence.
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson")
+                .setBody(pings+terminal).throttleBody(16,40,java.util.concurrent.TimeUnit.MILLISECONDS))
+            server.start()
+            val client=OkHttpClient.Builder().readTimeout(165,java.util.concurrent.TimeUnit.MILLISECONDS)
+                .callTimeout(5,java.util.concurrent.TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+            val started=System.nanoTime()
+            val events=ChatApi(server.url("/").toString().removeSuffix("/"),client).chat(JSONObject().put("question","q")).toList()
+            assertTrue(java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started)>165)
+            assertEquals("late answer",(events.single() as ChatEvent.Done).reply)
+            assertEquals(1,server.requestCount)
+        }
+    }
     @Test fun streamClosedBeforeFirstTokenIsReportedInEnglishAndNeverReplayed()=runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody("{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n"))
