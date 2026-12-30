@@ -325,16 +325,18 @@ private const val LAUNCH_MS=130
 @Composable internal fun ExploreMenu(
     title:String,modules:List<DashboardModule>,onClose:()->Unit,onSelect:(DashboardModule)->Unit
 ) {
+    val options=remember(modules,title){modules.filter{it.category==title}}
+    val heading=options.firstOrNull()?.secondary?:title
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,refinedWallpaperOptics=true) {
         AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-            AksaraDialogHeader(title,onBack=onClose)
-            modules.filter{it.category==title}.forEach { module->
+            AksaraDialogHeader(heading,onBack=onClose)
+            options.forEach { module->
                 Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("explore-option-${module.id}")
                     .aksaraBouncyClick{onClose();onSelect(module)}.padding(8.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(DashboardLayout.CARD_ICON.dp),contentScale=ContentScale.Fit)
                     else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
-                    AksaraText(module.secondary,Modifier.weight(1f),size=15f,line=20f,weight=600,color=AksaraUnifiedGlass.primary)
+                    AksaraText(module.primary,Modifier.weight(1f),size=15f,line=20f,weight=600,color=AksaraUnifiedGlass.primary)
                 }
             }
         }

@@ -47,9 +47,10 @@ test("panel content follows the approved order with Search Chats fixed above and
  assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
  assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
  const menu=panel.slice(panel.indexOf("fun ExploreMenu("),panel.indexOf("fun DashboardSection("));
- assert.match(menu,/AksaraDialogHeader\(title,onBack=onClose\)/);
- assert.match(menu,/AksaraText\(module\.secondary,Modifier\.weight\(1f\),size=15f,line=20f,weight=600,color=AksaraUnifiedGlass\.primary\)/);
- assert.doesNotMatch(menu,/AksaraText\(module\.primary/);
+ assert.match(menu,/val heading=options\.firstOrNull\(\)\?\.secondary\?:title/);
+ assert.match(menu,/AksaraDialogHeader\(heading,onBack=onClose\)/);
+ assert.match(menu,/AksaraText\(module\.primary,Modifier\.weight\(1f\),size=15f,line=20f,weight=600,color=AksaraUnifiedGlass\.primary\)/);
+ assert.doesNotMatch(menu,/AksaraText\(module\.secondary/);
  assert.ok(panel.indexOf('testTag("dashboard-new-chat")')<panel.indexOf("fun ColumnScope.DashboardContent("),"New Chat is outside the scrolling grid");
  assert.match(panel,/\.draggable\(/);
  assert.match(panel,/fluidityBackProgress\(/);
