@@ -23,6 +23,13 @@ class SessionTransferCodecTest {
         assertFalse(json.contains("fileUploads"))
     }
 
+    @Test fun newEnvelopeReplyCanBeImportedWithoutLosingText() {
+        val long="bab ".repeat(30_000)
+        val source=listOf(Message("u","user","Tulis cerita"),Message("a","assistant",long))
+        val imported=SessionTransferCodec.decode(SessionTransferCodec.encode(source,listOf("u")))
+        assertEquals(long,imported.messages[1].text)
+    }
+
 
     @Test fun rejectsUnknownFormatAndInvalidRolesWithoutImportSideEffects() {
         assertThrows(IllegalArgumentException::class.java) { SessionTransferCodec.decode("{\"format\":\"unknown\",\"conversations\":[]}") }

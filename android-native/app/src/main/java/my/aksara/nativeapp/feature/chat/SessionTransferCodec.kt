@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.chat
 
 import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.storage.Message
+import my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS
 import my.aksara.nativeapp.core.storage.SessionSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,7 +64,7 @@ internal object SessionTransferCodec {
                 val role=row.getString("role")
                 require(role=="user" || role=="assistant") { "Message role is invalid." }
                 val content=row.getString("text")
-                require(content.length <= 100_000) { appText("A message is over the import limit.","Mesej melebihi had import.") }
+                require(content.length <= SESSION_MESSAGE_MAX_CHARS) { appText("A message is over the import limit.","Mesej melebihi had import.") }
                 val id=UUID.randomUUID().toString()
                 if(firstId.isBlank())firstId=id
                 val time=row.optLong("at",System.currentTimeMillis()).coerceIn(0L,System.currentTimeMillis()+86_400_000L)
