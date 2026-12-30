@@ -74,13 +74,13 @@ test('existing Adaptive selector is shared with memory and voice',()=>{
  assert.doesNotMatch(settings,/AksaraGlobalSelector\(VoiceLanguageStyles/);
  const voice=read(chat+"../voice/VoiceScreen.kt");
  assert.doesNotMatch(voice,/AksaraGlobalSelector\(VoicePersonalities/);
- assert.match(voice,/AksaraButton\("Aksara"/);
+ assert.doesNotMatch(voice,/AksaraButton\("Aksara"|Personality|voiceDialog="style"/);
  assert.match(voice,/AksaraGlobalSelector\(VoiceSpokenLanguages\.map\{spokenLanguageLabels\.getValue\(it\)\},spokenLanguageLabels\.getValue\(restoreVoiceSpokenLanguage\(spokenLanguage\)\),vertical=true\)/);
  const voiceOwner=read(chat+"../voice/VoiceContent.kt");
  assert.match(voiceOwner,/VoiceSpokenLanguages=listOf\("ms-MY","en","zh"\)/);
  assert.match(voiceOwner,/ilmuVoiceLanguage\(spokenLanguage\)/);
  assert.match(voiceOwner,/putString\("spoken_language",next\)/);
- assert.match(voice,/voiceDialog="style"[\s\S]*voiceDialog="mode"[\s\S]*uiLabel\("Language","Bahasa"\)[\s\S]*voiceDialog="language"[\s\S]*voiceDialog="voice"/);
+ assert.match(voice,/voiceDialog="mode"[\s\S]*uiLabel\("Language","Bahasa"\)[\s\S]*voiceDialog="language"[\s\S]*voiceDialog="voice"/);
  assert.match(voice,/else if\(languagePicker\)[\s\S]*AksaraGlobalSelector\(VoiceSpokenLanguages/);
  assert.doesNotMatch(read(chat+"VoiceModelsContent.kt"),/ILMU sends active microphone audio and reading text to the voice service/);
  assert.doesNotMatch(settings,/import .*VoiceLanguageStyles/);

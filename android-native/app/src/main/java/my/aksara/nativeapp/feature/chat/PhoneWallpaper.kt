@@ -46,7 +46,7 @@ abstract class PhoneWallpaper(private val id: String, private val figure: Boolea
         private var last = 0L
         private var running = false
         private var sara: SaraStage? = null
-        private val world = SaraWorld.of(this@PhoneWallpaper, id, false) { System.nanoTime() }
+        private val world = SaraWorld.of(this@PhoneWallpaper, id, false, living = true)
         private var chosen: Pair<SaraChoice, Boolean>? = null
         @Volatile private var fingerX = Float.NaN
         @Volatile private var fingerY = Float.NaN

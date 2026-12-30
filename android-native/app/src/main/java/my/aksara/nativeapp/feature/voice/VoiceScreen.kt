@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.*
 import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
-import my.aksara.nativeapp.feature.chat.LiveVoice
 import my.aksara.engine.voice.VoiceState
 import androidx.compose.ui.platform.LocalContext
 import my.aksara.nativeapp.feature.sara.*
@@ -30,8 +29,8 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
 }
 
 @Composable fun VoiceScreen(state:VoiceState,onClose:()->Unit,onMic:()->Unit={},onSpeaker:()->Unit={},
-    onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},style:String="Aksara",
-    onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
+    onVolume:(Float)->Unit={},mode:String="cahaya",onMode:(String)->Unit={},
+    onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
     spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={},selectedVoice:String="voice_1",onVoice:(String)->Unit={},mouth:((FloatArray)->Float)?=null){
@@ -46,12 +45,11 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     var voiceDialog by remember{mutableStateOf<String?>(if(initialRoutePicker)"route" else null)}
     val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
     val modePicker=voiceDialog=="mode"
-    val stylePicker=voiceDialog=="style"
     val languagePicker=voiceDialog=="language"
     val voicePicker=voiceDialog=="voice"
     val tuning=voiceDialog=="tune"
-    // Personality and Thinking Mode are opened from the voice settings and return there.
-    fun closeDialog(){voiceDialog=if(voiceDialog=="mode"||voiceDialog=="style"||voiceDialog=="language"||voiceDialog=="voice")"tune" else null}
+    // Thinking Mode and language are opened from the voice settings and return there.
+    fun closeDialog(){voiceDialog=if(voiceDialog=="mode"||voiceDialog=="language"||voiceDialog=="voice")"tune" else null}
     val spokenLanguageLabels=VoiceSpokenLanguages.associateWith { code -> when(code) {
         "ms-MY" -> uiLabel("Malay","Bahasa Melayu")
         "en" -> uiLabel("English","Bahasa Inggeris")
@@ -79,9 +77,6 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         else->0f
     }
     val measuredLevel by animateFloatAsState(if(audioMotion)level else 0f,animationSpec=if(audioMotion)tween(95) else snap(),label="voice-measured-level")
-    // The live wallpaper hears the same measured sound as the ink.
-    SideEffect{LiveVoice.listening=phase=="listening";LiveVoice.speaking=phase=="speaking";LiveVoice.level=measuredLevel}
-    DisposableEffect(Unit){onDispose{LiveVoice.listening=false;LiveVoice.speaking=false;LiveVoice.level=0f}}
     // The voice has a body: Sara, or the person's own character. Without her the ink speaks.
     val context=LocalContext.current
     val character=SaraCharacter.load(context).choice
@@ -112,7 +107,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     instead={LaunchedEffect(Unit){bodiless=true}}){her->
                     val now=said
                     her.speaking=now.phase=="speaking"&&now.speaker&&now.volume>0f
-                    her.listening=LiveVoice.listening
+                    her.listening=voiceWorkspacePhase(now)=="listening"
                     her.thinking=now.phase=="thinking"
                     her.mood=feeling
                     val open=if(her.speaking)lips?.invoke(her.mouth)?:0f else 0f
@@ -215,9 +210,9 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides pickerBack){
         Box(Modifier.fillMaxSize().clickable{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || stylePicker || languagePicker || voicePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || languagePicker || voicePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
-                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(languagePicker)uiLabel("Language","Bahasa") else if(tuning||voicePicker)uiLabel("Voice","Suara") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
+                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(languagePicker)uiLabel("Language","Bahasa") else if(tuning||voicePicker)uiLabel("Voice","Suara") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Voice","Suara"),
                         onBack={closeDialog()},size=17f
                     )
                     
@@ -239,7 +234,6 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     } else if(tuning){
                         Spacer(Modifier.height(9.dp))
                         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Aksara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                             Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                         }
                         Spacer(Modifier.height(8.dp))
@@ -320,10 +314,6 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(VoiceSpokenLanguages.map{spokenLanguageLabels.getValue(it)},spokenLanguageLabels.getValue(restoreVoiceSpokenLanguage(spokenLanguage)),vertical=true){choice->
                             VoiceSpokenLanguages.firstOrNull{spokenLanguageLabels[it]==choice}?.let(onSpokenLanguage)
                             voiceDialog="tune"
-                        }
-                    } else if(stylePicker){
-                        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(listOf("Aksara"),"Aksara",vertical=true){choice->
-                            onStyle(choice);voiceDialog="tune"
                         }
                     }
                 }

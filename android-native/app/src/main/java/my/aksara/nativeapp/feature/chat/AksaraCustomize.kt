@@ -63,8 +63,6 @@ import dev.chrisbanes.haze.hazeSource
     }
 }
 /** The groups of wallpapers. Living ones are drawn as they are seen and answer to a finger, the time of day and music. */
-private const val LIVING="Living"
-private const val STILL="Still"
 private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
@@ -75,7 +73,6 @@ private val builtInWallpaperOptions=listOf(
 )
 private val liveWallpaperOptions=listOf(
     "live:a_parliament_of_kittens" to "A Parliament of Kittens",
-    "live:when_the_rain_remembers" to "When the Rain Remembers",
     "live:rose_in_the_mist" to "Rose in the Mist"
 )
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
@@ -95,18 +92,6 @@ private val liveWallpaperOptions=listOf(
     var resetConfirm by rememberSaveable {mutableStateOf(false)}
     val failed=uiLabel("Unable to import this photo.","Gambar ini tidak dapat diimport.")
     val context=LocalContext.current
-    val videoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri->
-        if(uri!=null&&!importing) {
-            importing=true
-            scope.launch {
-                try {notice=controller.importVideo(uri).orEmpty()}
-                finally {importing=false}
-            }
-        }
-    }
-    // Real-time wallpapers need RuntimeShader; below Android 13 only videos and still pictures are offered.
-    val liveSupported=android.os.Build.VERSION.SDK_INT>=33
-    var wallpaperKind by rememberSaveable{mutableStateOf(when(appearance.wallpaper){in liveWallpaperIds->LIVING;"video"->"Video";else->STILL})}
     val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri->
         if(uri!=null&&!importing) {
             importing=true
@@ -138,20 +123,11 @@ private val liveWallpaperOptions=listOf(
             ColorEditor(appearance.accentHex){controller.colors(controller.state.iconHex,it)}
         }
         "wallpaper"->{
-            val kinds=if(liveSupported)listOf(LIVING,"Video",STILL) else listOf("Video",STILL)
-            val names=kinds.associateWith{when(it){LIVING->uiLabel("Living","Hidup");STILL->uiLabel("Still","Pegun");else->"Video"}}
-            AksaraGlobalSelector(kinds.map(names::getValue),names[wallpaperKind]?:names.getValue(STILL)){choice->
-                val next=kinds.first{names[it]==choice}
-                if(next!=wallpaperKind)AksaraFeedback.play(context,AksaraSound.TOGGLE)
-                wallpaperKind=next;notice=""
-            }
-            val options=when(wallpaperKind){
-                LIVING->liveWallpaperOptions
-                "Video"->listOfNotNull(("video" to uiLabel("Imported Video","Video Diimport")).takeIf{controller.video.isFile})
-                else->builtInWallpaperOptions+listOfNotNull(("custom" to uiLabel("Imported Photo","Gambar Diimport")).takeIf{controller.photo.isFile})
-            }
+            val options=builtInWallpaperOptions+listOfNotNull(
+                ("custom" to uiLabel("Imported Photo","Gambar Diimport")).takeIf{controller.photo.isFile},
+                ("video" to uiLabel("Saved Video Still","Imej Pegun Video")).takeIf{controller.videoPoster.isFile})
             if(options.isNotEmpty())AksaraSettingsCluster {
-                if(options.size>1 && aksaraMotionAllowed()) key(wallpaperKind) {
+                if(options.size>1 && aksaraMotionAllowed()) key("static-wallpaper") {
                     WallpaperStack(options,appearance.wallpaper,controller){id->
                         notice=""
                         controller.wallpaper(id)
@@ -165,13 +141,17 @@ private val liveWallpaperOptions=listOf(
                     }
                 }
             }
-            when(wallpaperKind){
-                LIVING->if(android.os.Build.VERSION.SDK_INT>=33 && appearance.wallpaper in liveWallpaperIds && PhoneWallpaper.canOffer(appearance.wallpaper)){
-                    val none=uiLabel("This phone cannot show living wallpapers.","Telefon ini tidak menyokong wallpaper hidup.")
-                    AksaraButton(uiLabel("Use on Your Phone","Guna di Telefon"),{notice=if(PhoneWallpaper.offer(context,appearance.wallpaper))"" else none},Modifier.fillMaxWidth(),icon="phone",height=50.dp,size=14f)
+            AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{notice="";photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing,height=50.dp,size=14f)
+            // Android system wallpaper has its own explicit chooser and never changes the in-app still.
+            if(android.os.Build.VERSION.SDK_INT>=33) {
+                AksaraGroupLabel(uiLabel("Phone Wallpaper","Wallpaper Telefon"))
+                AksaraSettingsCluster {
+                    liveWallpaperOptions.filter{PhoneWallpaper.canOffer(it.first)}.forEach{(id,title)->
+                        AksaraSettingsRow(title,"phone",{
+                            if(!PhoneWallpaper.offer(context,id))notice=uiLabel("This phone cannot show living wallpapers.","Telefon ini tidak menyokong wallpaper hidup.")
+                        })
+                    }
                 }
-                "Video"->AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Video","Import Video"),{notice="";videoPicker.launch("video/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing,height=50.dp,size=14f)
-                else->AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{notice="";photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing,height=50.dp,size=14f)
             }
             if(notice.isNotBlank()) AksaraText(notice,size=11f,color=AksaraUnifiedGlass.secondary)
         }
@@ -183,17 +163,6 @@ private val liveWallpaperOptions=listOf(
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")})
                 AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")})
-            }
-            AksaraGroupLabel(uiLabel("Visual Effects","Kesan Visual"))
-            AksaraSettingsCluster {
-                AksaraCompactSelector("Liquid Touch",listOf("On","Off"),if(appearance.liquidTouch)"On" else "Off",icon="ink-drop"){choice->
-                    controller.liquidTouch(choice=="On")
-                    AksaraFeedback.play(context,AksaraSound.TOGGLE)
-                }
-                AksaraCompactSelector("Gravity Chat",listOf("On","Off"),if(appearance.gravityChat)"On" else "Off",icon="layers"){choice->
-                    controller.gravityChat(choice=="On")
-                    AksaraFeedback.play(context,AksaraSound.TOGGLE)
-                }
             }
             AksaraSettingsCluster { AksaraSettingsRow(uiLabel("Reset to Default","Pulihkan Tetapan Asal"),"undo",{resetConfirm=true}) }
             if(resetConfirm)AksaraConfirmDialog("Reset to Default","Pulihkan Tetapan Asal",uiLabel("Restore default appearance?","Pulihkan penampilan asal?"),

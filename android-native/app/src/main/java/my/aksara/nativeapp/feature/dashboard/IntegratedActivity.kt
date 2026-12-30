@@ -23,7 +23,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.chat.IslandMedia
 import my.aksara.nativeapp.feature.chat.IslandMediaControls
-import my.aksara.nativeapp.feature.chat.LiveMusic
 import my.aksara.nativeapp.feature.chat.LyricLine
 import my.aksara.nativeapp.feature.chat.MediaRemote
 import my.aksara.nativeapp.feature.chat.SongOnStage
@@ -367,8 +366,6 @@ private val announcements=BackgroundAnnouncements()
         }
     }
     RegisterControls(entries)
-    val music=entries.any{it.activity.module=="music"&&it.activity.media?.playing==true}
-    DisposableEffect(music){LiveMusic.playing=music;onDispose{LiveMusic.playing=false}}
     val mochy=entries.firstOrNull{it.activity.module=="music"&&it.activity.media!=null}
     DisposableEffect(mochy){SongOnStage.song=mochy?.activity?.media;SongOnStage.controls=mochy?.controls;onDispose{SongOnStage.song=null;SongOnStage.controls=null}}
     val update by UpdateCenter.state.collectAsState()

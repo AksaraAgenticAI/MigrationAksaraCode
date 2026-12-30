@@ -127,8 +127,6 @@ class MainActivity : ComponentActivity() {
         my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()
         my.aksara.nativeapp.feature.chat.AmbientAppEntry.install(application)
         my.aksara.nativeapp.feature.chat.AutonomousMediaService.openFromIntent(intent)
-        // The wallpaper is read while Android's splash is up and before anything is composed.
-        val wallpaper=lifecycleScope.launch{my.aksara.nativeapp.feature.chat.warmLiveWallpaper(applicationContext)}
         // Android's splash stays until the first frame of Aksara is ready. It then waits only for what is nearly done, the
         // quill and the wallpaper, and dissolves over the same logo. The frame below it is not held.
         splashScreen.setOnExitAnimationListener{splash->
@@ -136,7 +134,6 @@ class MainActivity : ComponentActivity() {
                 val began=splash.iconAnimationStart?.toEpochMilli();val length=splash.iconAnimationDuration?.toMillis()?:0L
                 if(aksaraAnimationsEnabled())kotlinx.coroutines.withTimeoutOrNull(SPLASH_WAIT_MS){
                     if(began!=null)delay((began+length-System.currentTimeMillis()).coerceIn(0L,length))
-                    wallpaper.join()
                 }
                 my.aksara.nativeapp.feature.splash.LaunchWelcome.splashLeaves()
                 // The icon may lie on a surface of its own, which does not fade with its parent.

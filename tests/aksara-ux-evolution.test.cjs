@@ -21,7 +21,7 @@ test('Fluidity 3 observers leave input and accessibility activation to the origi
 
 test('Fluidity 3 depth, text, usage and media stay bounded',()=>{
   const live=read(main+'feature/chat/LiveWallpaper.kt');
-  assert.match(live,/depth=moving && aksaraMotionAllowed\(\)/);
+  assert.doesNotMatch(read(main+"feature/chat/ChatWallpaper.kt"),/Canvas|withFrameNanos|AksaraTilt/);
   assert.match(live,/scene.paint[\s\S]*between\(\)[\s\S]*translate\(leanX[\s\S]*details\(images\)/);
   assert.match(read(main+'feature/chat/AksaraScreen.kt'),/!animateMessage -> Modifier\s+message.model=="local-philosophy-quote" && !message.incomplete -> Modifier.reflectionReveal/);
   const usage=read(main+'feature/chat/IlmuUsageContent.kt');
@@ -44,42 +44,34 @@ test('touch-responsive glass observes on the Initial pass and never consumes ges
   assert.match(d, /waitForUpOrCancellation\(PointerEventPass\.Initial\)/);
   const block = d.slice(d.indexOf('val touchInput'), d.indexOf('} else Modifier', d.indexOf('val touchInput')));
   assert.doesNotMatch(block, /consume\(/);
-  // Tilt and press are read in the layer block only, not in composition.
-  assert.match(d, /liquidGlassBackdrop\(haze,lens,radiusPx,focusedScene=haze !== rawBackdrop,bevelLimitDp=bevelLimitDp\) \{[\s\S]*?lightX=if\(interactive\) AksaraTilt\.x\*\.9f[\s\S]*?press=touchPress\?\.value\?:0f,[\s\S]*?dispersion=interactive/);
+  // Light uses the original neutral pose; gesture pressure still feeds the kernel.
+  assert.match(d, /liquidGlassBackdrop\(haze,lens,radiusPx,focusedScene=haze !== rawBackdrop,bevelLimitDp=bevelLimitDp\) \{[\s\S]*?lightX=0f[\s\S]*?press=touchPress\?\.value\?:0f,[\s\S]*?dispersion=interactive/);
   const adapter = read(main + 'core/design/LiquidGlassBackdrop.kt');
   assert.match(adapter, /graphicsLayer \{[\s\S]*?val input = motion\(\)[\s\S]*?renderEffect = lens.effect/);
 });
 
-test('tilt uses sensor fusion with lifecycle-bounded registration and a still fallback', () => {
-  const t = read(main + 'core/design/AksaraTilt.kt');
-  assert.match(t, /TYPE_GAME_ROTATION_VECTOR\) \?: sensors\.getDefaultSensor\(Sensor\.TYPE_ACCELEROMETER\) \?: return/);
-  assert.match(t, /isAtLeast\(Lifecycle\.State\.RESUMED\) && aksaraAnimationsWanted\(context\)/);
-  assert.match(t, /unregisterListener\(listener\)/);
-  const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(w, /val parallax=AksaraThemeState\.isDefault&&aksaraMotionAllowed\(\)/);
+test('decorative tilt is removed and neutral optical light remains',()=>{
+  assert.equal(fs.existsSync(main+'core/design/AksaraTilt.kt'),false);
+  const w=read(main+'feature/chat/ChatWallpaper.kt'), d=read(main+'core/design/AksaraDesign.kt');
+  assert.doesNotMatch(w,/AksaraTilt|parallax|graphicsLayer|translationX/);
+  assert.match(d,/lightX=0f,\s*lightY=1f/);
 });
 
-test('live wallpapers render in Compose (sampled by the Haze source) and pause with the lifecycle', () => {
-  const l = read(main + 'feature/chat/LiveWallpaper.kt');
-  assert.match(l, /repeatOnLifecycle\(Lifecycle\.State\.RESUMED\)/);
-  assert.match(l, /drawRect\(brush, /);
-  assert.doesNotMatch(l, /purple|gold|neon/i);
-  const w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(w, /ChatWallpaperContent\(Modifier\.fillMaxSize\(\)\.then\(depth\),moving\)/);
+test('in-app wallpaper is a static source; live shader draw is system-only',()=>{
+  const w=read(main+'feature/chat/ChatWallpaper.kt'), l=read(main+'feature/chat/LiveWallpaper.kt');
+  assert.match(w,/StillWallpaper\(/);assert.match(w,/Image\(photo/);
+  assert.doesNotMatch(w,/LiveShaderWallpaper|VideoWallpaper|Canvas|withFrameNanos/);
+  assert.match(l,/drawRect\(brush,/);
+  assert.match(read(main+'feature/chat/PhoneWallpaper.kt'),/LivePainter.load/);
 });
 
-test('video wallpaper: one shared silent player, poster underneath, video-only import with size limit', () => {
-  const l = read(main + 'feature/chat/LiveWallpaper.kt');
-  assert.equal((l.match(/MediaPlayer\(\)/g) || []).length, 1);
-  assert.match(l, /internal object VideoWallpaperPlayer/);
-  assert.match(l, /setVolume\(0f, 0f\)/);
-  assert.match(l, /isLooping = true/);
-  assert.match(l, /posterImage\?\.let \{ Image/);
-  const i = read(main + 'core/design/VideoWallpaperImport.kt');
-  assert.match(i, /startsWith\("video\/"\)/);
-  assert.doesNotMatch(i, /startsWith\("audio\/"\)/);
-  assert.match(i, /MAX_LONG_SIDE = 1920/);
-  assert.match(i, /MAX_SHORT_SIDE = 1080/);
+test('retired video renderer cannot allocate a decoder; existing poster remains selectable',()=>{
+  const l=read(main+'feature/chat/LiveWallpaper.kt');
+  assert.doesNotMatch(l,/MediaPlayer|TextureView|VideoWallpaperPlayer/);
+  assert.equal(fs.existsSync(main+'core/design/VideoWallpaperImport.kt'),false);
+  const a=read(main+'core/design/AksaraAppearance.kt');
+  assert.match(a,/if\(wallpaper=="video"\)controller.videoPoster else controller.photo/);
+  assert.match(a,/id=="video"&&poster.isFile/);
 });
 
 test('interaction sounds: original assets, sonification usage, no audio focus, suppressed during capture', () => {
@@ -131,62 +123,44 @@ test('the Dynamic Island shares the glass but stays still: no tilt, touch or dis
 });
 
 test('protected domains are untouched by the sensory work', () => {
-  const sensory = ['core/design/AksaraFeedback.kt', 'core/design/AksaraTilt.kt', 'feature/chat/LiveWallpaper.kt', 'core/design/VideoWallpaperImport.kt']
+  const sensory = ['core/design/AksaraFeedback.kt', 'feature/chat/LiveWallpaper.kt']
     .map((p) => read(main + p)).join('\n');
   assert.doesNotMatch(sensory, /DynamicIsland|Dreaming|EpisodicMemory|UnifiedMemory|WordsOfWisdom|E5Small/);
 });
 
 test('protected glass (physics=false) never reads tilt, so tilting does not rebuild the Dynamic Island lens', () => {
   const d = read(main + 'core/design/AksaraDesign.kt');
-  assert.match(d, /lightX=if\(interactive\) AksaraTilt\.x\*\.9f else 0f,\s*lightY=if\(interactive\) 1f-AksaraTilt\.y\*\.5f else 1f/);
+  assert.match(d, /lightX=0f,\s*lightY=1f/);
 });
 
-test('video wallpaper: asynchronous preparation, replacement shows at once, idle decoder released, failures not retried', () => {
-  const l = read(main + 'feature/chat/LiveWallpaper.kt');
-  const player = l.slice(l.indexOf('internal object VideoWallpaperPlayer'), l.indexOf('@Composable internal fun VideoWallpaper('));
-  assert.match(player, /prepareAsync\(\)/);
-  assert.doesNotMatch(player, /\bprepare\(\)/, 'synchronous prepare blocks the main thread');
-  assert.match(player, /setOnPreparedListener \{ ready ->\n\s*if \(player !== ready\) return@setOnPreparedListener/);
-  assert.match(player, /if \(failedRevision == revision\) return/);
-  assert.match(player, /HIDDEN_GRACE_MS = 10_000L/);
-  assert.match(player, /resumeAt = runCatching \{ it\.currentPosition \}/);
-  // A surface is detached from the decoder before it is released.
-  assert.match(player, /if \(current === host\.surface\) \{ runCatching \{ player\?\.setSurface\(null\) \}; current = null \}\n\s*host\.surface\.release\(\)/);
-  // A new import (revision, file or size) builds a new TextureView with its own host key.
-  assert.match(l, /key\(file\.path, revision, videoSize\) \{\n\s*val host = remember \{ Any\(\) \}/);
+test('static imported artwork uses a shared async decode, not an Activity-owned video player',()=>{
+  const a=read(main+'core/design/AksaraAppearance.kt');
+  assert.match(a,/produceState\(AksaraWallpaperPhoto\(\),controller,revision,wallpaper\)/);
+  assert.match(a,/withContext\(Dispatchers.IO\)[\s\S]*BitmapFactory.decodeFile\(file.absolutePath,options\)/);
+  assert.match(read(main+'feature/backup/BackupContent.kt'),/wallpaper-video.mp4[\s\S]*wallpaper-video.jpg/);
 });
 
-test('live wallpapers: list thumbnails are still frames, frames capped at 30 fps and at 60 for swift movements, artwork decoded once and shared', () => {
-  const l = read(main + 'feature/chat/LiveWallpaper.kt');
-  // A live wallpaper is offered as a still picture of its own, decoded at the size of its card.
-  assert.match(read(main + 'feature/chat/AksaraCustomize.kt'), /LIVING->liveWallpaperOptions[\s\S]*WallpaperCard\(id,title[\s\S]*WallpaperPicture\(id,controller\)/);
-  assert.match(l, /!animate\) \{ StillWallpaper\(id, modifier\); return \}/);
-  assert.match(l, /LIVE_FRAME_NANOS = 30_000_000L/);
-  assert.match(l, /LIVE_SWIFT_NANOS = 15_000_000L/);
-  assert.match(l, /get\(\) = if \(scene\.swift\) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS/);
-  assert.match(l, /android\.util\.LruCache<Int, Bitmap>\(40 shl 20\)/);
+test('Android system wallpaper still has bounded frame pacing and decoded cache',()=>{
+  const l=read(main+'feature/chat/LiveWallpaper.kt');
+  assert.match(l,/LIVE_FRAME_NANOS = 30_000_000L/);
+  assert.match(l,/LIVE_SWIFT_NANOS = 15_000_000L/);
+  assert.match(l,/get\(\) = if \(scene.swift\) LIVE_SWIFT_NANOS else LIVE_FRAME_NANOS/);
+  assert.match(l,/android.util.LruCache<Int, Bitmap>\(40 shl 20\)/);
+  const c=read(main+'feature/chat/AksaraCustomize.kt');
+  assert.match(c,/PhoneWallpaper.canOffer[\s\S]*PhoneWallpaper.offer/);
 });
 
-test('all three packaged wallpapers have still and living versions', () => {
-  const read2 = f => read(main + f);
-  const scenes = read2('feature/chat/LiveScenes.kt'), a = read2('core/design/AksaraAppearance.kt'), c = read2('feature/chat/AksaraCustomize.kt');
-  const res = 'android-native/app/src/main/res/drawable-nodpi/';
-  for (const [id, title, maps] of [
-    ['when_the_rain_remembers', 'When the Rain Remembers', ['live_rain_city', 'live_rain_fog']],
-    ['a_parliament_of_kittens', 'A Parliament of Kittens', ['live_kittens_asleep', 'live_kittens_depth', 'live_kittens_rig']],
-    ['rose_in_the_mist', 'Rose in the Mist', ['live_mist_leaves', 'live_mist_depth']]]) {
-    assert.ok(c.includes(`"${id}" to "${title}"`) && c.includes(`"live:${id}" to "${title}"`), id);
-    assert.ok(scenes.includes(`"live:${id}" -> listOf(COMMON + `), id);
-    for (const file of [id, 'live_grain', ...maps]) assert.ok(fs.existsSync(res + file + '.webp'), file);
+test('three static artworks remain; only actual system services keep live shader assets',()=>{
+  const scenes=read(main+'feature/chat/LiveScenes.kt'),a=read(main+'core/design/AksaraAppearance.kt'),c=read(main+'feature/chat/AksaraCustomize.kt');
+  const res='android-native/app/src/main/res/drawable-nodpi/';
+  for(const id of ['when_the_rain_remembers','a_parliament_of_kittens','rose_in_the_mist']){
+    assert.ok(c.includes('"'+id+'"'));assert.ok(fs.existsSync(res+id+'.webp'));
   }
-  for (const gone of ['aksara_ocean', 'the_art_of_returning', 'veil_of_clouds', 'behind_the_rose_wall', 'moonlight_farewell', 'nostalgic_horizon', 'the_apothecarys_rose', 'the_creation_of_cat']) {
-    assert.ok(!fs.existsSync(res + gone + '.jpg'), gone);
-    assert.ok(!(c + read2('feature/chat/ChatWallpaper.kt')).includes(gone), gone);
-  }
-  // Saved preferences are migrated, not silently reset.
-  assert.match(a, /wallpaper=migratedWallpaperId\(prefs\.getString\("wallpaper"/);
-  // Time never enters the shader: cycles are wrapped in double precision before it, so motion does not jump or coarsen.
-  assert.doesNotMatch(scenes, /uniform float time/);
+  for(const id of ['a_parliament_of_kittens','rose_in_the_mist']) assert.ok(scenes.includes('"live:'+id+'" -> listOf(COMMON + '));
+  for(const id of ['live_kittens_asleep','live_kittens_depth','live_kittens_rig','live_mist_leaves','live_mist_depth','live_grain'])assert.ok(fs.existsSync(res+id+'.webp'));
+  for(const id of ['live_rain_city','live_rain_fog'])assert.equal(fs.existsSync(res+id+'.webp'),false);
+  assert.doesNotMatch(scenes,/RainScene|uniform float time/);
+  assert.match(a,/wallpaper=migratedWallpaperId\(prefs.getString\("wallpaper"/);
 });
 
 test('interaction sounds are silent in every non-normal audio mode (ringing, calls, VoIP, screening)', () => {
@@ -203,11 +177,10 @@ test('liquid selection: two edge springs stretch the one selection glass between
   assert.doesNotMatch(s, /animateDpAsState/);
 });
 
-test('only Main Chat tilts, and the living wallpaper rests behind whole pages', () => {
-  const s = read(main + 'feature/chat/AksaraScreen.kt'), w = read(main + 'feature/chat/ChatWallpaper.kt');
-  assert.match(s, /ChatWallpaper\([^\n]+tilts=!sceneCovered,moving=!sceneCovered\)/);
-  assert.match(w, /tilts:Boolean=false,moving:Boolean=true/);
-  assert.match(read(main + 'feature/chat/LiveWallpaper.kt'), /if \(!moving\) return@LaunchedEffect/);
+test('Main Chat uses one static wallpaper source while Liquid Glass still sees the same Haze source',()=>{
+  const s=read(main+'feature/chat/AksaraScreen.kt');
+  assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(workspaceBackdrop\)\)/);
+  assert.doesNotMatch(s,/tilts=|moving=|LiquidTouchLayer|gravitySurface/);
 });
 
 test('Rose uses diffuse mist and both kitten passes share the baked rig', () => {
@@ -220,18 +193,10 @@ test('Rose uses diffuse mist and both kitten passes share the baked rig', () => 
   assert.match(read(main + 'feature/chat/LiveWallpaper.kt'), /LiveMap\("rig", R.drawable.live_kittens_rig, data = true\)/);
 });
 
-test('Fluidity 3 live scenes use one frame source and rain stays aligned to the finger',()=>{
-  const wall=read(main+'feature/chat/ChatWallpaper.kt');
-  const live=read(main+'feature/chat/LiveWallpaper.kt');
-  const rain=read(main+'feature/chat/RainScene.kt');
-  assert.match(wall,/parallax && requested !in liveWallpaperIds/);
-  assert.match(live,/Snapshot\.withoutReadObservation \{ Offset\(AksaraTilt\.x,AksaraTilt\.y\) \}/);
-  assert.match(rain,/current.renderedAt != seconds[\s\S]*field\.advance\(seconds, contact, leanX\.coerceIn[\s\S]*current.renderedAt = seconds/);
-  assert.match(rain,/float2 q = .*\*1\.035\)\+art\*\.5\s*- cityLean\*art\*\.009/);
-  assert.match(rain,/float2 pixel = p\/size\*fieldSize/);
-  assert.doesNotMatch(rain,/float2 pixel =[^;]*cityLean/);
+test('Fluidity 3 navigation and static wallpaper source remain independent',()=>{
+  const origin=read(main+'feature/chat/WorkspacePointerOrigin.kt');
+  assert.match(origin,/PointerEventPass.Initial/);assert.doesNotMatch(origin,/consume\(/);
   const picker=read(main+'feature/chat/AksaraCustomize.kt');
-  assert.match(picker,/val layoutDirection=LocalLayoutDirection\.current[\s\S]*graphicsLayer \{[\s\S]*layoutDirection==LayoutDirection\.Rtl/);
-  const forge=read('forge/visual-ci.sh');
-  assert.match(forge,/suites=\([\s\S]*InteractiveMotionTest feature\.chat\.ChatEdgeUiTest/);
+  assert.match(picker,/val layoutDirection=LocalLayoutDirection.current[\s\S]*graphicsLayer \{[\s\S]*layoutDirection==LayoutDirection.Rtl/);
+  assert.match(read('forge/visual-ci.sh'),/suites=\([\s\S]*InteractiveMotionTest feature\.chat\.ChatEdgeUiTest/);
 });

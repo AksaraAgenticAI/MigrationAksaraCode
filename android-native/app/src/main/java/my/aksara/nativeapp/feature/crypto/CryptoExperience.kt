@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
-import my.aksara.nativeapp.feature.chat.LiveTouch
+import my.aksara.nativeapp.feature.chat.WorkspacePointerOrigin
 import my.aksara.nativeapp.feature.chat.PageRefresh
 import my.aksara.nativeapp.feature.chat.RefreshPage
 import my.aksara.nativeapp.feature.dashboard.openInBrowser
@@ -140,7 +140,7 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
     val pages=remember{FluidPages(scope)}
     val motion=aksaraMotionAllowed()
     val place=remember{arrayOf(Offset.Zero)}
-    remember(shown){pages.present(shown,shown,flows=true,returning=false,origin=LiveTouch.recent()?.minus(place[0]))}
+    remember(shown){pages.present(shown,shown,flows=true,returning=false,origin=WorkspacePointerOrigin.recent()?.minus(place[0]))}
     // One that was open before a rotation is simply there.
     val moves=remember{booleanArrayOf(shown==null)}
     LaunchedEffect(shown,motion){pages.move(motion&&moves[0]);moves[0]=true}

@@ -22,7 +22,6 @@ import my.aksara.nativeapp.core.storage.Message
 
 internal val VoiceSpokenLanguages=listOf("ms-MY","en","zh")
 internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "ms-MY"
-internal fun restoreVoicePersonality(saved:String?,legacy:String?):String = "Aksara"
 internal fun ilmuVoiceLanguage(value:String):String=when(restoreVoiceSpokenLanguage(value)){
     "ms-MY"->"ms"
     "en"->"en"
@@ -40,8 +39,6 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     factStamps:List<my.aksara.nativeapp.core.storage.FactStamp> = emptyList()) {
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    val style=restoreVoicePersonality(preferences.getString("personality",null),preferences.getString("language_style",null))
-    LaunchedEffect(preferences){preferences.edit().putString("personality",style).remove("language_style").apply()}
     // Persist only an explicit selection; absent preference follows the product default.
     var spokenLanguage by rememberSaveable {mutableStateOf(restoreVoiceSpokenLanguage(preferences.getString("spoken_language",null)))}
     var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
@@ -98,7 +95,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     }
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
     val islandPhase=voiceWorkspacePhase(state)
-    LaunchedEffect(islandPhase,style) {
+    LaunchedEffect(islandPhase) {
         my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase)
     }
     var ended by remember(client){mutableStateOf(false)}
@@ -152,7 +149,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
         captionsEnabled=captionsVisible,onCaptions={ enabled->
             captionsVisible=enabled
             preferences.edit().putBoolean("captions_visible",enabled).apply()
-        },mode=mode,onMode=onMode,style=style,
+        },mode=mode,onMode=onMode,
         selectedVoice=selectedVoice,onVoice={next->if(next in IlmuVoiceTransport.VOICES){selectedVoice=next;preferences.edit().putString("ilmu_voice",next).apply()}},
         spokenLanguage=spokenLanguage,onSpokenLanguage={next->if(next in VoiceSpokenLanguages){spokenLanguage=next;preferences.edit().putString("spoken_language",next).apply()}})
 }

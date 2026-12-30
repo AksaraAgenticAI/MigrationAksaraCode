@@ -175,7 +175,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/AksaraCustomizeTitle\("wallpaper"\)/);
   assert.match(u,/controller.importPhoto\(uri\)/);
   assert.doesNotMatch(u,/"Typography"|Glass Appearance|Motion Profiles|Haptic Profiles|Search Settings/);
-  assert.match(w,/state\?\.wallpaper=="custom"/);
+  assert.match(w,/requested=="custom"\s*\|\|\s*requested=="video"/);
   assert.match(w,/R.drawable.a_parliament_of_kittens/);
   assert.match(u,/"A Parliament of Kittens"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);

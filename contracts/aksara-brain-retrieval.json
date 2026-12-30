@@ -92,8 +92,8 @@
    "ranked": [
     "voice-audio",
     "conversation-history",
-    "sara-character",
-    "mcp-connectors"
+    "mcp-connectors",
+    "sara-character"
    ]
   },
   {
@@ -129,8 +129,8 @@
    "ranked": [
     "customization",
     "execution-local-media",
-    "sara-character",
-    "integrated-apps"
+    "retired-features",
+    "sara-character"
    ]
   },
   {
@@ -430,8 +430,7 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch",
-    "experience-design"
+    "liquid-touch"
    ]
   },
   {
@@ -441,7 +440,8 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch"
+    "liquid-touch",
+    "retired-features"
    ]
   },
   {
@@ -451,7 +451,8 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch"
+    "liquid-touch",
+    "retired-features"
    ]
   },
   {
@@ -508,8 +509,8 @@
    },
    "ranked": [
     "reverse-gravity",
-    "linux-agent",
     "chat-actions",
+    "linux-agent",
     "backup-restore"
    ]
   },
@@ -582,9 +583,9 @@
     ]
    },
    "ranked": [
+    "liquid-touch",
     "reverse-gravity",
     "creator-philosophy",
-    "liquid-touch",
     "linux-agent"
    ]
   },
@@ -613,9 +614,9 @@
    },
    "ranked": [
     "customization",
-    "creator-philosophy",
+    "settings-map",
     "sara-character",
-    "settings-map"
+    "retired-features"
    ]
   },
   {
@@ -628,7 +629,7 @@
     "customization",
     "retired-features",
     "integrated-apps",
-    "reverse-gravity"
+    "execution-paid-media"
    ]
   },
   {
@@ -778,7 +779,8 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch"
+    "liquid-touch",
+    "cortex-agents"
    ]
   },
   {
@@ -1107,8 +1109,8 @@
    },
    "ranked": [
     "execution-local-media",
-    "cortex-workstation",
     "document-intelligence",
+    "cortex-workstation",
     "studio-antara"
    ]
   },
@@ -1203,10 +1205,10 @@
     ]
    },
    "ranked": [
-    "reverse-gravity",
     "liquid-touch",
-    "settings-map",
-    "experience-design"
+    "reverse-gravity",
+    "experience-design",
+    "customization"
    ]
   },
   {
@@ -1249,8 +1251,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "retired-features",
-    "memory-control"
+    "memory-control",
+    "retired-features"
    ]
   },
   {
@@ -1507,8 +1509,8 @@
    "ranked": [
     "sara-character",
     "retired-features",
-    "conversation-history",
-    "customization"
+    "customization",
+    "conversation-history"
    ]
   },
   {
@@ -1519,8 +1521,8 @@
    },
    "ranked": [
     "sara-character",
-    "settings-map",
-    "customization"
+    "customization",
+    "settings-map"
    ]
   },
   {
@@ -1854,8 +1856,8 @@
    },
    "ranked": [
     "experience-design",
-    "customization",
-    "document-intelligence"
+    "document-intelligence",
+    "customization"
    ]
   },
   {

@@ -49,13 +49,14 @@ test("every section can be found by a natural question and reaches the prompt",(
 
 test("a question about several features carries each of them",()=>{
  const prompt=systemFor("Terangkan identiti Aksara, siapa pembangun kau, apa itu Cortex, Liquid Touch dan Reverse Gravity.");
- for(const fact of ["Shaiful Ridhwan membangunkan Aksara","Ubuntu","LIQUID TOUCH ialah simulasi bendalir interaktif","Reverse Gravity: selepas kira-kira dua saat"])assert.ok(prompt.includes(fact),fact);
+ for(const fact of ["Shaiful Ridhwan membangunkan Aksara","Ubuntu","LIQUID TOUCH sudah dibuang","GRAVITY DAN REVERSE GRAVITY sudah dibuang"])assert.ok(prompt.includes(fact),fact);
 });
 
 test("a route that sends only the core can still tell the experience features apart",()=>{
  const core=systemFor("Apa itu Liquid Touch dan Reverse Gravity?",{knowledgeIds:[]});
  assert.ok(!core.includes("PENGETAHUAN PRODUK RELEVAN"));
- assert.match(core,/Liquid Glass ialah bahan kaca antara muka; Liquid Touch ialah air pada wallpaper Main Chat apabila disentuh; Gravity menjatuhkan bubble apabila telefon digoncang, Reverse Gravity menariknya balik/);
+ assert.match(core,/Dynamic Island, Fluidity, Liquid Glass, tema, warna, wallpaper pegun dalam aplikasi/);
+ assert.doesNotMatch(core,/Liquid Touch|Reverse Gravity/);
  // Not knowing a feature is not evidence that it does not exist.
  assert.match(core,/kata belum pasti; jangan nafikan kewujudannya atau gantikan dengan fungsi lain/);
 });
@@ -183,7 +184,7 @@ test("knowledge matches the implemented product",()=>{
  assert.ok(modes.length>=3);for(const mode of modes)assert.ok(section("thinking-context").text.includes(mode),mode);
  const wallpapers=read(app+"feature/chat/AksaraCustomize.kt");
  for(const m of wallpapers.match(/val builtInWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/to "([^"]+)"/g))assert.ok(section("customization").text.includes(m[1]),m[1]);
- assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,3,"customization says that all three wallpapers have a live version");
+ assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,2,"two separate Android system wallpapers retain actual services");
  const attachments=[...read(app+"feature/chat/AttachmentsPopover.kt").matchAll(/AttachmentMenuItem\("([^"]+)","[^"]+","[^"]+"\)/g)].map(m=>m[1]);
  assert.ok(attachments.length>=10);
  for(const name of attachments)assert.ok(all.includes(name),name);

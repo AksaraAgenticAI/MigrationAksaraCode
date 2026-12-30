@@ -334,8 +334,8 @@ private val LocalOpticalBackdrop = staticCompositionLocalOf<HazeState?> { null }
             if(lens != null) {
                 Box(Modifier.matchParentSize().liquidGlassBackdrop(haze,lens,radiusPx,focusedScene=haze !== rawBackdrop,bevelLimitDp=bevelLimitDp) {
                     LiquidGlassMaterial.Motion(
-                        lightX=if(interactive) AksaraTilt.x*.9f else 0f,
-                        lightY=if(interactive) 1f-AksaraTilt.y*.5f else 1f,
+                        lightX=0f,
+                        lightY=1f,
                         touchX=touchPoint[0],touchY=touchPoint[1],press=touchPress?.value?:0f,
                         strength=refractionScale,dispersion=interactive,reflectionScale=reflectionScale,nested=nestedScene)
                 })

@@ -42,7 +42,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(customize, /listOf\("default" to "Liquid Glass","light" to "Light Mode","dark" to "Dark Mode"\)\.forEach/);
   assert.match(customize, /ThemeCard\(id,title,[^\n]*\{controller\.theme\(id\)\}/);
   assert.doesNotMatch(customize, /"Default Liquid Glass"/);
-  assert.match(wallpaper, /selectedTheme=="light"\|\|selectedTheme=="dark"/);
+  assert.match(wallpaper, /theme=="light"\s*\|\|\s*theme=="dark"/);
   assert.match(appearance, /val isDefault:Boolean get\(\)=theme=="default"/);
   assert.match(design, /chatBubble get\(\)=when \{AksaraThemeState\.isDefault->Color\(0x1AFFFFFF\)/);
   assert.match(design, /Color\(255,247,224,9\)/);
@@ -90,7 +90,7 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
   assert.doesNotMatch(voice, /voiceGlassStyle/);
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
-  assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
+  assert.match(wallpaper,/if\(theme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
 });
 
 test("Default optical glass removes hard white rim while preserving optional edges", () => {

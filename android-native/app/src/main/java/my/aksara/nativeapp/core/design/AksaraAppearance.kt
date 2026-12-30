@@ -45,9 +45,6 @@ internal data class AksaraAppearance(
     /** Interaction sounds and in-app haptics; both default ON and are independent. */
     val soundEffects:Boolean=true,
     val hapticFeedback:Boolean=true,
-    /** Visual Effects in Customize; both default ON and are independent. */
-    val liquidTouch:Boolean=true,
-    val gravityChat:Boolean=true,
 )
 /** Upgrade the previous authored-artwork default once. Preserve an explicitly selected swatch,
  * and keep a theme-default ink saved by an earlier build until the user picks a swatch or resets. */
@@ -67,27 +64,28 @@ internal val LocalAksaraWallpaperPhoto=compositionLocalOf { AksaraWallpaperPhoto
     LaunchedEffect(controller,wallpaper,revision) {
         AksaraThemeState.wallpaperLuminance=withContext(Dispatchers.IO){controller.sampleWallpaperLuminance(wallpaper)}
     }
-    val custom=wallpaper=="custom"
-    val cached by produceState(AksaraWallpaperPhoto(),controller,revision,custom) {
-        if(!custom){value=AksaraWallpaperPhoto(revision=revision);return@produceState}
+    val imported=wallpaper=="custom"||wallpaper=="video"
+    val file=if(wallpaper=="video")controller.videoPoster else controller.photo
+    val cached by produceState(AksaraWallpaperPhoto(),controller,revision,wallpaper) {
+        if(!imported){value=AksaraWallpaperPhoto(revision=revision);return@produceState}
         val decoded=withContext(Dispatchers.IO) {
             runCatching {
-                if(!controller.photo.isFile)null
+                if(!file.isFile)null
                 else {
                     val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                    BitmapFactory.decodeFile(controller.photo.absolutePath,bounds)
+                    BitmapFactory.decodeFile(file.absolutePath,bounds)
                     require(bounds.outWidth>0 && bounds.outHeight>0)
                     var sample=1
                     while(maxOf(bounds.outWidth,bounds.outHeight)/sample>2400)sample*=2
                     val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888}
-                    BitmapFactory.decodeFile(controller.photo.absolutePath,options)?.asImageBitmap()
+                    BitmapFactory.decodeFile(file.absolutePath,options)?.asImageBitmap()
                 }
             }.getOrNull()
         }
         value=AksaraWallpaperPhoto(decoded,decoded==null,revision)
     }
     // A first import must not use the stale "missing" result from the previous revision.
-    return if(!custom || cached.revision!=revision && cached.bitmap==null) AksaraWallpaperPhoto() else cached
+    return if(!imported || cached.revision!=revision && cached.bitmap==null) AksaraWallpaperPhoto() else cached
 }
 internal fun appearanceColor(hex:String):Color? {
     val clean=hex.trim().removePrefix("#").uppercase(java.util.Locale.ROOT)
@@ -100,41 +98,35 @@ internal fun migratedAppearanceHex(raw:String?):String {
     val hex=raw?.trim()?.removePrefix("#")?.uppercase(java.util.Locale.ROOT)
     return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
-/** Each packaged wallpaper has a living version. */
+/** Packaged static wallpapers; supported Android system wallpapers are listed separately. */
 internal const val rainWallpaperId="when_the_rain_remembers"
 internal val builtInWallpaperIds=setOf(rainWallpaperId,"a_parliament_of_kittens","rose_in_the_mist")
-/** Live wallpapers rendered in real time over their packaged artwork. */
-internal val liveWallpaperIds=listOf("live:$rainWallpaperId","live:a_parliament_of_kittens","live:rose_in_the_mist")
+/** Android system live wallpaper ids (not selectable in-app). */
+internal val liveWallpaperIds=listOf("live:a_parliament_of_kittens","live:rose_in_the_mist")
 /** What is shown when nothing else can be. */
 internal const val fallbackWallpaperId="a_parliament_of_kittens"
-/** The first wallpaper of a new installation and of Reset: live where the phone can draw it. A saved choice is kept. */
-internal val defaultWallpaperId:String get()=if(android.os.Build.VERSION.SDK_INT>=33)"live:$fallbackWallpaperId" else fallbackWallpaperId
+/** The static default while the owner-supplied artwork is pending. */
+internal const val defaultWallpaperId:String = fallbackWallpaperId
 /** Wallpapers that are gone, static or live. */
 private val retiredWallpapers=setOf(
     "ocean","the_art_of_returning","the_quiet_between_tides","veil_of_clouds","behind_the_rose_wall","moonlight_farewell","nostalgic_horizon",
     "the_apothecarys_rose","the_creation_of_cat","midnight_rain","deep_into_space","after_the_sunset","the_last_train_home"
 )
-/** A saved wallpaper id after retirement: earlier retirements keep the historical kitten fallback, still or live as it was. Anything else is kept. */
-internal fun migratedWallpaperId(id:String?):String? = when {
-    id==null||liveWallpaperBase(id) !in retiredWallpapers->id
-    id.startsWith("live:")->"live:$fallbackWallpaperId"
-    else->fallbackWallpaperId
-}
+/** Normalize saved live ids to their static artwork; retired ids use the fallback. */
+internal fun migratedWallpaperId(id:String?):String? = id?.let { liveWallpaperBase(it).let { base -> if(base in retiredWallpapers) fallbackWallpaperId else base } }
 /** The packaged static artwork behind a live wallpaper; static ids map to themselves. */
 internal fun liveWallpaperBase(id:String):String = id.removePrefix("live:")
-/** Real-time shader wallpapers need RuntimeShader (Android 13+); they are not offered below that. */
-internal fun wallpaperSupported(id:String,photo:File,video:File):Boolean = id in builtInWallpaperIds ||
-    (id=="custom"&&photo.isFile) || (id=="video"&&video.isFile) ||
-    (id in liveWallpaperIds&&android.os.Build.VERSION.SDK_INT>=33)
+/** Only static artwork or a locally available imported still/poster can be used in-app. */
+internal fun wallpaperSupported(id:String,photo:File,poster:File):Boolean = id in builtInWallpaperIds ||
+    (id=="custom"&&photo.isFile) || (id=="video"&&poster.isFile)
+
 
 internal class AksaraAppearanceController(context:Context) {
     private val app=context.applicationContext
     private val prefs=app.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE)
     val photo=File(app.filesDir,"aksara_wallpaper.jpg")
-    /** Imported video wallpaper: a silent, video-only copy owned by the app, plus its first frame as a poster. */
-    val video=File(app.filesDir,"aksara_wallpaper_video.mp4")
+    /** Existing imported video is retained as content; its poster is the static wallpaper. */
     val videoPoster=File(app.filesDir,"aksara_wallpaper_video.jpg")
-    val videoSize:Pair<Int,Int> get()=prefs.getInt("video_width",1080) to prefs.getInt("video_height",1920)
     /** Sample a small grid once per wallpaper revision, never during a frame draw. */
     fun sampleWallpaperLuminance(id:String):Float=runCatching {
         val resource=my.aksara.nativeapp.feature.chat.wallpaperResource(id)
@@ -170,12 +162,10 @@ internal class AksaraAppearanceController(context:Context) {
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=persistedColor("accent"),
-        wallpaper=migratedWallpaperId(prefs.getString("wallpaper",defaultWallpaperId))?.takeIf{wallpaperSupported(it,photo,video)}?:defaultWallpaperId,
+        wallpaper=migratedWallpaperId(prefs.getString("wallpaper",defaultWallpaperId))?.takeIf{wallpaperSupported(it,photo,videoPoster)}?:defaultWallpaperId,
         customIconInk=iconPreference.second,
         soundEffects=prefs.getBoolean("sound_effects",true),
         hapticFeedback=prefs.getBoolean("haptic_feedback",true),
-        liquidTouch=prefs.getBoolean("liquid_touch",true),
-        gravityChat=prefs.getBoolean("gravity_chat",true),
     ))
         private set
     init {
@@ -192,15 +182,13 @@ internal class AksaraAppearanceController(context:Context) {
         prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
             .putBoolean("custom_icon_ink",value.customIconInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper)
             .putBoolean("sound_effects",value.soundEffects).putBoolean("haptic_feedback",value.hapticFeedback)
-            .putBoolean("liquid_touch",value.liquidTouch).putBoolean("gravity_chat",value.gravityChat).apply()
+            .apply()
         AksaraThemeState.set(value.theme)
         AksaraFeedback.setSound(value.soundEffects);AksaraFeedback.hapticEnabled=value.hapticFeedback
         state=value
     }
     fun soundEffects(enabled:Boolean){if(enabled!=state.soundEffects)apply(state.copy(soundEffects=enabled))}
     fun hapticFeedback(enabled:Boolean){if(enabled!=state.hapticFeedback)apply(state.copy(hapticFeedback=enabled))}
-    fun liquidTouch(enabled:Boolean){if(enabled!=state.liquidTouch)apply(state.copy(liquidTouch=enabled))}
-    fun gravityChat(enabled:Boolean){if(enabled!=state.gravityChat)apply(state.copy(gravityChat=enabled))}
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
     /** User-selected local presentation mode, independent of provider and session. */
     fun language(value:String){if(value in setOf("en","ms")){apply(state.copy(language=value));my.aksara.nativeapp.AksaraHomeWidget.refreshAll(app)}}
@@ -210,17 +198,9 @@ internal class AksaraAppearanceController(context:Context) {
         return true
     }
     fun wallpaper(value:String) {
-        if(wallpaperSupported(value,photo,video))apply(state.copy(wallpaper=value))
+        if(wallpaperSupported(value,photo,videoPoster))apply(state.copy(wallpaper=value))
     }
     fun reset(){apply(AksaraAppearance(revision=state.revision+1))}
-    /** Returns null on success or an English reason. The original is never modified; audio is not copied. */
-    suspend fun importVideo(uri:Uri):String? {
-        val result=withContext(Dispatchers.IO){ VideoWallpaperImport.import(app,uri,video,videoPoster) }
-        val size=result.getOrElse{ return it.message ?: VideoWallpaperImport.UNSUPPORTED }
-        prefs.edit().putInt("video_width",size.first).putInt("video_height",size.second).apply()
-        apply(state.copy(wallpaper="video",revision=state.revision+1))
-        return null
-    }
     suspend fun importPhoto(uri:Uri):Boolean {
         val saved=withContext(Dispatchers.IO) {
             runCatching {

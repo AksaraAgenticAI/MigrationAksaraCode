@@ -58,9 +58,9 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - **Liquid Glass** panels that refract the wallpaper behind them, plus Light and Dark themes.
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
-- **Liquid Touch** moves water over the Main Chat wallpaper under your finger. **Gravity** drops the chat bubbles when you shake the phone, and **Reverse Gravity** pulls them back.
+- Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
 - A Parliament of Kittens is the default in Aksara. Choose When the Rain Remembers and swipe the glass in Living, or choose Still for any scene without motion.
-- Built-in, photo, video and living wallpapers, with separate icon and font colours.
+- Static built-in and imported photo wallpapers, with saved video posters when available and separate icon and font colours. Android system live wallpapers remain a separate choice.
 - English or Malay, and layouts for portrait, landscape, tablets, foldables and split screen.
 
 ### Privacy
