@@ -72,6 +72,26 @@ test("a request asks ILMU first with the documented private request, and the key
  });
 });
 
+test("provider-managed GLM output uses the documented model ceiling while explicit smaller grants stay small",async()=>{
+ const sent=[];
+ await using({fetch:async(url,options)=>{
+  const wire=JSON.parse(options.body);sent.push(wire);return reply(wire.model);
+ }},async store=>{
+  await Credentials.run({body:body(),headers:{}},async()=>{
+   const answer=await Router.complete({system:"s",history:[],question:"Write a long answer",maxTokens:null,
+    only:["ilmu"],reasoningLevel:"medium",attachIdentity:false,deadline:Date.now()+10000,timeoutMs:10000,replyLimit:100000});
+   assert.equal(answer.provider,"ilmu");assert.equal(answer.outputBudget.tokens,128000);
+   return {body:"{}"};
+  });
+  assert.equal(sent[0].max_tokens,128000);
+  assert.deepEqual(only(store).held,{},"the large reservation is settled against reported usage");
+ });
+ const explicit={model:Ilmu.REASONING,messages:[{role:"user",content:"q"}],max_tokens:1200};
+ Ilmu.shape(explicit,"low");assert.equal(explicit.max_tokens,8192,"reasoning needs its documented working room");
+ const bounded={model:Ilmu.FAST,messages:[{role:"user",content:"q"}],max_tokens:1200};
+ Ilmu.shape(bounded,"low");assert.equal(bounded.max_tokens,1200);
+});
+
 test("an ordinary request needs nothing from the device, and no caller can bring an ILMU key of its own",async()=>{
  const plain=JSON.parse(body());delete plain.adaptiveCredentials;let seen;
  await using({fetch:async(url,options)=>{assert.equal(url,API);return reply(JSON.parse(options.body).model);}},async store=>{
