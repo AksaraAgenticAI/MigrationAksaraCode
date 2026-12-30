@@ -97,7 +97,7 @@ internal object BackupArchive {
     private const val MAX_TEXT=64*1024*1024
     private const val MAX_TOTAL=4L*1024*1024*1024
     internal const val MAX_SEALED=MAX_TOTAL+64L*1024*1024
-    /** Names in the archive of the pictures that belong to Settings, and where they live in the app. */
+    /** Settings media archive paths. Legacy wallpaper-video entries preserve user files and old backups only; they cannot activate an in-app video renderer. */
     val pictures=mapOf("files/avatar.jpg" to "aksara_local_avatar.jpg","files/wallpaper.jpg" to "aksara_wallpaper.jpg",
         "files/wallpaper-video.mp4" to "aksara_wallpaper_video.mp4","files/wallpaper-video.jpg" to "aksara_wallpaper_video.jpg")
     private val voice=Regex("voice/([0-9a-f-]{36})\\.(json|m4a)")

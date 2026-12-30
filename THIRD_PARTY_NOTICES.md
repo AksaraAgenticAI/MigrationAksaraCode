@@ -79,13 +79,13 @@ The local semantic-retrieval feature ships `intfloat/multilingual-e5-small` and 
 
 The Android tokenizer bridge is built from the pinned Rust crate graph in `android-native/app/src/main/rust/Cargo.toml` and `Cargo.lock`. Hugging Face `tokenizers` 0.22.1 is Apache-2.0; `jni` 0.21.1 is dual MIT/Apache-2.0. The Android JNI shared library is compiled from Aksara-owned bridge code with the Android NDK and a 16 KB maximum-page-size linker flag. The jni crate's MIT copyright notice is shipped at `android-native/app/src/main/assets/licenses/jni-MIT.txt`; Apache-2.0 text is shipped separately. Transitive Rust crate licenses remain those declared by their upstream packages; the complete locked dependency graph is retained for license inventory. Canonical texts: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt), [MIT License](https://opensource.org/license/mit).
 
-### Liquid Touch fluid shaders and Gravity
+### Historical Liquid Touch fluid shaders and Gravity
 
-`LiquidShaders.kt` adapts the curl, vorticity, divergence, pressure and advection steps of [WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) (revision `a2d2929`, MIT License, Copyright (c) 2017 Pavel Dobryakov). The license text ships in the app at `assets/licenses/WebGL-Fluid-Simulation-MIT.txt`. No package is added.
+The removed `LiquidShaders.kt` adapted the curl, vorticity, divergence, pressure and advection steps of [WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) (revision `a2d2929`, MIT License, Copyright (c) 2017 Pavel Dobryakov). The runtime and shader code are absent from the current app; the original attribution and license text remain in the repository at `LICENSES/WebGL-Fluid-Simulation-MIT.txt` for historical source. No package or corresponding APK asset is included.
 
 `assets/sara/sara.vrm` is "Victoria Rubin", a VRoid sample model by pixiv Inc. Source: `madjin/vrm-samples`, `vroid/beta/Victoria_Rubin.vrm`. Her file states the licence CC0 (`meta.licenseName`) and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. On 2026-12-27 fine fibres from a new iris picture were worked into her own, and two maps were added, one for what her eyes mirror and one for the metal and satin of her dress; the new pictures were made for Aksara by Codex from her own file and released under CC0 1.0. The renderer is Aksara's own and follows the public VRM 0.x, VRM 1.0 and MToon specifications. The official VRoid page was not reachable from the build environment; the statement was read from the file.
 
-[Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either is included; `GravityWorld.kt` is an original implementation.
+[Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either was included; the original `GravityWorld.kt` implementation has also been removed.
 
 ### Built-in wallpapers
 

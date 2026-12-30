@@ -76,3 +76,9 @@ Final combined source/harness sweep: 609 tests: 600 PASS, 7 SKIP (existing envir
 - Integrated source+Forge sweep after palette/asset work: 660 tests, 651 PASS, 7 existing environment-gated skips, 2 baseline-reproduced dpkg host failures; 139/139 targeted after final missing-image fallback. Gateway exact revision39 436/436 PASS. Optical kernel and E5 assets/manifest remain byte-identical to baseline.
 
 - Exact CI 52738078598 source check reached the separate Python performance contract and rejected the retired variable spelling `if(!custom)`. Updated the contract to positively require the static-photo flag, early return before decode, maximum 2400-pixel sampling loop, bounded decode and absence of video poster. All 18 performance invariants PASS locally, 125/125 targeted source/Forge checks PASS, 12/12 evidence parser and 5/5 manifest fixtures PASS. Android build and emulator still require exact-head CI acceptance.
+
+## Independent final acceptance follow-up (19:27 MYT)
+
+Owner physical screenshot confirms a remaining integrated-module foreground regression: Mochy ordinary text/icons remain white on Ivory while host Colors is black. This is a physical UI observation, not proof of which revision was installed; audit and fix source at exact PR HEAD. The owner directs immediate pushes of tested fixes without waiting for superseded CI runs. Do not merge, release or deploy.
+
+- Retired-effects independent audit: no active decorative sensor registration, Liquid Touch/Gravity renderer or in-app living/video path. Surviving system wallpaper inventory and Sara/Fluidity pointer/voice behavior retained. Clean stale EN/MS tutorial wording and passive comments; remove obsolete WebGL fluid notice from APK assets while preserving original MIT attribution/license byte-for-byte in repository history. 60/60 targeted source, documentation and foundation tests PASS. Actual APK inventory and visual acceptance pending.
