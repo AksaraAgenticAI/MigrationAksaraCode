@@ -57,7 +57,7 @@ internal object DiveExecutionPolicy {
         }
         if (action.kind in sensitive &&
             (approval?.actionId != action.actionId ||
-                approval.observationRevision != currentObservationRevision)
+                approval?.observationRevision != currentObservationRevision)
         ) return DiveDecision.NEED_CONFIRMATION
         return DiveDecision.ALLOW
     }
