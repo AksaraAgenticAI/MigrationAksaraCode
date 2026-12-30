@@ -181,3 +181,35 @@ with tempfile.TemporaryDirectory() as tmp:
   const result=spawnSync("python3",["-c",script,path.join(ci,"summarize-resource-snapshots.py")],{encoding:"utf8"});
   assert.equal(result.status,0,result.stderr);
 });
+
+test("offline Android benchmark admission waits for actual telephony, connectivity and Wi-Fi services",()=>{
+ const script=fs.readFileSync(path.join(ci,"../../forge/performance-ci.sh"),"utf8");
+ const admission=script.slice(script.indexOf("service_ready()"),script.indexOf("adb shell input keyevent 82"));
+ assert.ok(admission.includes('service_ready phone && service_ready connectivity && service_ready wifi'));
+ // No real emulator/ADB: exercise the actual admission shell with a service that appears late.
+ const stub=`
+set -euo pipefail
+pid=$$
+adb() {
+  if [[ "$*" == 'shell service check phone' && ( ! -f "$CHECK" || "$NEVER" == 1 ) ]]; then
+    echo 'Service phone: not found'
+  else
+    echo "Service $4: found"
+  fi
+}
+sleep(){ echo ready > "$CHECK"; }
+`;
+ const r=spawnSync("bash",["-c",stub+"\n"+admission+"\n[[ -f \"$CHECK\" ]]"],{
+   encoding:"utf8",env:{...process.env,CHECK:path.join(os.tmpdir(),"aksara-service-test-"+process.pid),NEVER:"0"}});
+ try {
+   assert.equal(r.status,0,r.stderr);
+   const failed=spawnSync("bash",["-c",stub+"\n"+admission],{encoding:"utf8",
+     env:{...process.env,CHECK:path.join(os.tmpdir(),"aksara-service-test-"+process.pid),NEVER:"1"}});
+   assert.equal(failed.status,1);
+   assert.match(failed.stderr,/service not ready: phone/);
+ }
+ finally { fs.rmSync(path.join(os.tmpdir(),"aksara-service-test-"+process.pid),{force:true}); }
+ assert.ok(script.indexOf("service_ready phone")<script.indexOf("adb shell svc data disable"));
+ assert.match(script,/settings get global airplane_mode_on/);
+ assert.match(script,/grep -Fxq 'Wifi is disabled'/);
+});

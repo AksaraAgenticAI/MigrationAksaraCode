@@ -266,3 +266,16 @@ test('ordinary dashboard action icons use the icon role independently of the glo
  assert.match(stream,/setIconTintList\(AksaraNativeInk\.dashboardIconTint\(toolbarLayoutBinding\.toolbar\.getContext\(\)\)\)/);
  assert.match(ink,/fun dashboardIconTint\(context: Context\): ColorStateList = ColorStateList\.valueOf\(iconInk\(context\)\)/);
 });
+
+test('NewPipe Ivory themes use resource-backed foreground ink for Material NavigationView',()=>{
+ const xml=read('android-native/integrations/newpipe/overlay/app/src/main/res/values/aksara.xml');
+ assert.match(xml,/<color name="aksara_ivory_ink">#000000<\/color>/);
+ for(const name of ['GlassThemeIvory','GlassSettingsThemeIvory','GlassDialogThemeIvory','GlassDialogMinWidthThemeIvory','AksaraAlert.GlassIvory']){
+   const start=xml.indexOf('<style name="'+name+'"');
+   assert.ok(start>=0,name);
+   const style=xml.slice(start,xml.indexOf('</style>',start));
+   for(const attr of ['android:textColorPrimary','android:textColorSecondary','colorAccent'])
+     assert.ok(style.includes('<item name="'+attr+'">@color/aksara_ivory_ink</item>'),name+' '+attr);
+   assert.doesNotMatch(style,/<item name="android:textColorSecondary">#/);
+ }
+});

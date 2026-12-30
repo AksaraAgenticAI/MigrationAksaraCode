@@ -18,6 +18,8 @@
     <color name="aksara_flat_secondary">#B9C2C8</color>
     <color name="aksara_light_primary">#211E1B</color>
     <color name="aksara_light_secondary">#514A43</color>
+    <!-- Resource-backed black: Material NavigationView resolves textColorSecondary.resourceId. -->
+    <color name="aksara_ivory_ink">#000000</color>
 
     <!-- The host gives this style its own font; without one, the system's is used. -->
     <style name="AksaraType" parent="Theme.AppCompat.DayNight.NoActionBar" />
@@ -114,12 +116,12 @@
     <style name="GlassThemeIvory" parent="GlassTheme">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="actionColor">#000000</item>
-        <item name="toolbarSearchColor">#000000</item>
-        <item name="colorControlNormal">#000000</item>
-        <item name="android:textColorPrimary">#000000</item>
-        <item name="android:textColorSecondary">#000000</item>
-        <item name="colorAccent">#000000</item>
+        <item name="actionColor">@color/aksara_ivory_ink</item>
+        <item name="toolbarSearchColor">@color/aksara_ivory_ink</item>
+        <item name="colorControlNormal">@color/aksara_ivory_ink</item>
+        <item name="android:textColorPrimary">@color/aksara_ivory_ink</item>
+        <item name="android:textColorSecondary">@color/aksara_ivory_ink</item>
+        <item name="colorAccent">@color/aksara_ivory_ink</item>
         <item name="android:shadowColor">#00000000</item>
         <item name="alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
         <item name="android:alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
@@ -127,32 +129,32 @@
     <style name="GlassSettingsThemeIvory" parent="GlassSettingsTheme">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="actionColor">#000000</item>
-        <item name="toolbarSearchColor">#000000</item>
-        <item name="colorControlNormal">#000000</item>
-        <item name="android:textColorPrimary">#000000</item>
-        <item name="android:textColorSecondary">#000000</item>
-        <item name="colorAccent">#000000</item>
+        <item name="actionColor">@color/aksara_ivory_ink</item>
+        <item name="toolbarSearchColor">@color/aksara_ivory_ink</item>
+        <item name="colorControlNormal">@color/aksara_ivory_ink</item>
+        <item name="android:textColorPrimary">@color/aksara_ivory_ink</item>
+        <item name="android:textColorSecondary">@color/aksara_ivory_ink</item>
+        <item name="colorAccent">@color/aksara_ivory_ink</item>
         <item name="android:shadowColor">#00000000</item>
         <item name="alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
         <item name="android:alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
     </style>
     <style name="GlassDialogThemeIvory" parent="GlassDialogTheme">
-        <item name="android:textColorPrimary">#000000</item>
-        <item name="android:textColorSecondary">#000000</item>
-        <item name="colorAccent">#000000</item>
+        <item name="android:textColorPrimary">@color/aksara_ivory_ink</item>
+        <item name="android:textColorSecondary">@color/aksara_ivory_ink</item>
+        <item name="colorAccent">@color/aksara_ivory_ink</item>
         <item name="android:shadowColor">#00000000</item>
     </style>
     <style name="GlassDialogMinWidthThemeIvory" parent="GlassDialogMinWidthTheme">
-        <item name="android:textColorPrimary">#000000</item>
-        <item name="android:textColorSecondary">#000000</item>
-        <item name="colorAccent">#000000</item>
+        <item name="android:textColorPrimary">@color/aksara_ivory_ink</item>
+        <item name="android:textColorSecondary">@color/aksara_ivory_ink</item>
+        <item name="colorAccent">@color/aksara_ivory_ink</item>
         <item name="android:shadowColor">#00000000</item>
     </style>
     <style name="AksaraAlert.GlassIvory" parent="AksaraAlert.Glass">
-        <item name="android:textColorPrimary">#000000</item>
-        <item name="android:textColorSecondary">#000000</item>
-        <item name="colorAccent">#000000</item>
+        <item name="android:textColorPrimary">@color/aksara_ivory_ink</item>
+        <item name="android:textColorSecondary">@color/aksara_ivory_ink</item>
+        <item name="colorAccent">@color/aksara_ivory_ink</item>
         <item name="android:shadowColor">#00000000</item>
     </style>
 

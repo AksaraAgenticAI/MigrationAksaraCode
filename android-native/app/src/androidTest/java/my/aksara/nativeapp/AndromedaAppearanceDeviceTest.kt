@@ -215,7 +215,8 @@ class AndromedaAppearanceDeviceTest {
             val dashboard=app.see(By.desc("Dashboard"),30_000)
             capture(app,module.id,"swatch-restart-icon",dashboard,true)
         }
-        app.shell("input keyevent KEYCODE_HOME")
+        // The next CLEAR_TASK launch replaces this window. An asynchronous HOME
+        // transition can overtake it and put Launcher above the actual module.
     }
 
     private fun capture(app:AppOnScreen,module:String,phase:String,marker:UiObject2,darkInk:Boolean,expectedBlueInk:Boolean=false){

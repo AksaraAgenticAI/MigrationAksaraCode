@@ -27,10 +27,31 @@ for ((i=0;i<180;i++)); do
   sleep 2
 done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || exit 1
+# BOOT_COMPLETED can precede the telephony service on a cold API35 image.
+# Do not admit a measurement until the services used by the offline setup exist.
+service_ready() {
+  [[ "$(adb shell service check "$1" 2>/dev/null | tr -d '\r')" == "Service $1: found" ]]
+}
+for ((i=0;i<60;i++)); do
+  if service_ready phone && service_ready connectivity && service_ready wifi; then break; fi
+  kill -0 "$pid"
+  sleep 2
+done
+for name in phone connectivity wifi; do
+  service_ready "$name" || { echo "Emulator service not ready: $name" >&2; exit 1; }
+done
 adb shell input keyevent 82
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb shell svc data disable
+# Keep both the existing isolated host network and real Android service restrictions.
+[[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]] || exit 1
+for ((i=0;i<30;i++)); do
+  if grep -Fxq 'Wifi is disabled' <<< "$(adb shell cmd wifi status | tr -d '\r')"; then break; fi
+  adb shell svc wifi disable
+  sleep 2
+done
+grep -Fxq 'Wifi is disabled' <<< "$(adb shell cmd wifi status | tr -d '\r')" || exit 1
 adb shell wm size 390x844
 adb shell wm density 160
 adb shell settings put system accelerometer_rotation 0
