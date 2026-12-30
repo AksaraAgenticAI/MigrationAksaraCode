@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -322,13 +324,16 @@ private const val LAUNCH_MS=130
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable internal fun ExploreMenu(
     title:String,modules:List<DashboardModule>,onClose:()->Unit,onSelect:(DashboardModule)->Unit
 ) {
     val options=remember(modules,title){modules.filter{it.category==title}}
     val heading=options.firstOrNull()?.secondary?:title
     AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,refinedWallpaperOptics=true) {
-        AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        // Distinct semantic row IDs let UIAutomator select an actual foreground
+        // destination, never its same-named card behind the modal.
+        AksaraModalPages(Modifier.fillMaxWidth().semantics{testTagsAsResourceId=true}.padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(9.dp)) {
             AksaraDialogHeader(heading,onBack=onClose)
             options.forEach { module->
                 Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("explore-option-${module.id}")

@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 
-private data class CortexPackageGroup(val name:String,val icon:String,val packages:List<String>)
-private val cortexPackageGroups=listOf(
+internal data class CortexPackageGroup(val name:String,val icon:String,val packages:List<String>)
+internal val cortexPackageGroups=listOf(
     CortexPackageGroup("Git & Essential","repo-branch",listOf("git","gh","openssh-client","curl","wget","nano")),
     CortexPackageGroup("Language Runtime","code",listOf("python3","python3-venv","python3-pip","nodejs","npm")),
     CortexPackageGroup("Native Toolchain","toolchain",listOf("gcc","g++","dpkg-dev","cmake","make","rustc","cargo")),

@@ -35,8 +35,11 @@ internal enum class CortexSlot(val label:String,val icon:String,val purpose:Stri
 
 internal object CortexSessionOwner {
     private val store = ViewModelStore()
+    // Read-only Explorer can observe the existing workspace without creating a VM, PTY or installer.
+    private var existing:CortexPreviewViewModel?=null
     fun model(app: Application): CortexPreviewViewModel =
-        ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[CortexPreviewViewModel::class.java]
+        ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[CortexPreviewViewModel::class.java].also{existing=it}
+    internal fun peek():CortexPreviewViewModel?=existing
 }
 
 class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), TerminalSessionClient, TerminalViewClient {

@@ -80,7 +80,7 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAd
 }
 function recipientScope(scope,provider){
  // Anonymous text endpoints never receive the registration catalogue.
- return provider==="apisfreellm"?scope.filter(a=>a!=="connector.use"):scope;
+ return provider==="apisfreellm"?scope.filter(a=>a!=="connector.use"&&a!=="explore.read"):scope;
 }
 const nativeHandoff=Intent.NATIVE_HANDOFF_ACTIONS;
 function handoff(decision,calls=null,routing=null){return {...(routing?.compared?{routing}:{}),reply:say("An app action was chosen; it is not confirmed yet.","Laluan modul native dikenal pasti; pelaksanaan belum disahkan."),provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision,...(calls?.length?{nativeCalls:calls}:{})};}
@@ -204,10 +204,10 @@ async function handler(event){
  r.connectors=ownerScope&&clientHandoffScope.includes("connector.use")?
   Intent.safeConnectors(p.actionConnectors).filter(c=>!PROTECTED.test(c.name)&&!PROTECTED.test(c.id)):[];
  clientHandoffScope=clientHandoffScope.filter(a=>
-  (a!=="connector.use"||r.connectors.length>0)&&(a!=="memory.manage"||ownerScope));
+  (a!=="connector.use"||r.connectors.length>0)&&(a!=="memory.manage"||ownerScope)&&(a!=="explore.read"||ownerScope&&!r.voiceTurn));
  // Voice playback may only perform the read-only observation actions the device offers.
  if(r.voiceTurn)clientHandoffScope=clientHandoffScope.filter(a=>replayable.has(a));
- if(r.observations)clientHandoffScope=r.observations.length>=MAX_NATIVE_RESULTS?[]:
+ if(r.observations)clientHandoffScope=r.observations.length>=MAX_NATIVE_RESULTS||r.observations.some(row=>row.action==="explore.read")?[]:
   clientHandoffScope.filter(a=>replayable.has(a));
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // The app opts in to typed handoffs.

@@ -180,9 +180,7 @@
     "first": "thinking-context"
    },
    "ranked": [
-    "thinking-context",
-    "settings-map",
-    "adaptive-providers"
+    "thinking-context"
    ]
   },
   {
@@ -289,7 +287,7 @@
     "integrated-apps",
     "product-history",
     "camera-media",
-    "sara-character"
+    "aksara-dashboard"
    ]
   },
   {
@@ -846,6 +844,7 @@
    },
    "ranked": [
     "writing-studio",
+    "explore-content",
     "settings-map"
    ]
   },
@@ -1059,8 +1058,7 @@
     "first": "execution-editor-debugger"
    },
    "ranked": [
-    "execution-editor-debugger",
-    "cortex-workstation"
+    "execution-editor-debugger"
    ]
   },
   {
@@ -1304,8 +1302,8 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "app-update",
-    "voice-audio"
+    "voice-audio",
+    "app-update"
    ]
   },
   {
@@ -2041,6 +2039,19 @@
     "voice-audio",
     "execution-lifecycle",
     "listening"
+   ]
+  },
+  {
+   "id": "explore-content-named",
+   "question": "baca tajuk puisi aku dalam Literature dan lihat kandungan Explore",
+   "expect": {
+    "first": "explore-content"
+   },
+   "ranked": [
+    "explore-content",
+    "aksara-dashboard",
+    "today-library",
+    "writing-studio"
    ]
   }
  ]

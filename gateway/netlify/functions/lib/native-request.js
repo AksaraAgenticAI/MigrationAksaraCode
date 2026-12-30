@@ -28,7 +28,7 @@ function fail(status,message){return Object.assign(Error(message),{status});}
 // Live facts are public timetable/forecast data the owner asked this provider about. Connector output,
 // memory, workspace files, Studio history, task and media results stay on their own consent paths: for
 // those the provider only learns that the call completed (or did not), never the content.
-const replayable=new Set(["today.crypto","today.github","system.monitor","provider.health","system.registry","linux.inventory","linux.probe","live.weather","live.prayer"]);
+const replayable=new Set(["today.crypto","today.github","system.monitor","provider.health","system.registry","linux.inventory","linux.probe","live.weather","live.prayer","explore.read"]);
 // Bounded by the NATIVE_RESULTS envelope (150000 characters at 8000 per row), not by action type: the same
 // read with different arguments (two places, two packages) is a legitimate comparison.
 const MAX_NATIVE_RESULTS=16;
@@ -167,6 +167,7 @@ function validate(p){
      p.publicEvidence||p.calculatorOnly||p.inlineMemoryNonce)
    throw fail(400,"Native result requires authorized Adaptive chat.");
   observations=nativeResults(p,providers);
+  if(observations.some(row=>row.action==="explore.read")&&(doc||media.length||files.length||p.voiceTurn===true||p.nativeRecipient==="apisfreellm"))throw fail(400,"Invalid Explore result scope.");
   providers=[p.nativeRecipient];
  }
  const priorResearchStatus=contextFallback&&semanticWeb&&typeof p.priorResearchStatus==="string"&&new Set(["not-configured-or-ineligible","not-eligible","research_unavailable","research_no_verified_evidence","no_configured_search_capability","provider_research_required","public_query_not_admitted","native_unavailable","grounded-search","provider-search","search-snippets","page-read","web_search","research_partial","upstream-timeout"]).has(p.priorResearchStatus)?p.priorResearchStatus:"";

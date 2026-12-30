@@ -13,6 +13,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 import my.aksara.nativeapp.core.storage.ArchiveCipher
 
+/**
+ * Resolve only the Android framework's sandbox prefix (which can be /data/user/0
+ * or an alias). Never canonicalize a child: the journal must still reject child
+ * symlinks, including a link that points inside the sandbox.
+ */
+internal fun restoreSandboxPath(sandbox:File,directory:File):File {
+    val base=sandbox.absoluteFile.toPath().normalize()
+    val path=directory.absoluteFile.toPath().normalize()
+    require(path.startsWith(base)){"Restore path is outside the application sandbox"}
+    return File(sandbox.canonicalFile,base.relativize(path).toString())
+}
+
 /** A device-private undo generation, armed durably BEFORE any canonical write.
  * Recovery always restores the complete old generation, even if recovery itself
  * is interrupted. Immutable encrypted payloads survive until the active journal

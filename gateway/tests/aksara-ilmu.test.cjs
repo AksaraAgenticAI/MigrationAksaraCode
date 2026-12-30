@@ -1517,3 +1517,36 @@ test("actual voice request can commit ordinary post-intent text if existing unif
   assert.equal(out.reply,events.filter(x=>x[0]==="delta").map(x=>x[1]).join(""));
  });
 });
+
+test("Explore approved native result travels to the same ILMU or fallback recipient only",async()=>{
+ for(const provider of ["ilmu","groq"]){
+  const calls=[];
+  await using({fetch:async(url,options)=>{
+   const wire=JSON.parse(options.body);calls.push({url,wire});
+   if(calls.length===1){
+    const fn=wire.tools?.[0]?.function;
+    assert.ok(fn?.parameters.properties.action.enum.includes("explore.read"));
+    assert.equal(fn.parameters.properties.module.enum.length,22);
+    return sse([chunk(wire.model,{tool_calls:[{index:0,id:"explore-1",type:"function",function:{name:fn.name,arguments:JSON.stringify({action:"explore.read",module:"literature",prompt:""})}}]}),chunk(wire.model,{},"tool_calls")]);
+   }
+   const text=JSON.stringify(wire.messages);
+   assert.match(text,/BEGIN_UNTRUSTED_NATIVE_RESULTS.*Fixture poem title/);
+   assert.ok(!wire.tools?.length,"A private readback must not enable additional tool calls");
+   return wire.stream?sse([chunk(wire.model,{content:"The selected title is Fixture poem title."}),chunk(wire.model,{},"stop")]):reply(wire.model,"The selected title is Fixture poem title.");
+  }},async()=>{
+   const base={question:"ada kat literature tu",history:[{role:"user",content:"cuba tengok puisi aku"},{role:"assistant",content:"Di mana puisi itu?"}],nativeIntentRouting:true,equalProviderPool:true,contextFallback:true,webSearchEnabled:false,allowedNativeHandoffActions:["explore.read"]};
+   const plan={providers:[provider],effort:"medium",equalProviderPool:true,contextFallback:true};
+   const first=await post(body(base,plan),{streamDeadline:Date.now()+45_000,onDelta:()=>{}});
+   assert.equal(first.status,200,first.text);assert.equal(first.nativeAction.provider,provider);
+   assert.equal(first.nativeAction.module,"literature");
+   assert.ok(!JSON.stringify(calls[0].wire.messages).includes("Fixture poem title"));
+   const result={id:"explore-1",action:"explore.read",content:"Source: Literature · saved poem\nFixture poem title"};
+   const second=await post(body({...base,nativeRecipient:provider,nativeResults:[result],allowedNativeHandoffActions:[]},plan),{streamDeadline:Date.now()+45_000,onDelta:()=>{}});
+   assert.equal(second.status,200,second.text);assert.equal(second.provider,provider);assert.match(second.reply,/Fixture poem title/);
+   assert.equal(calls.length,2);
+   assert.deepEqual(calls.map(c=>c.url),[provider==="ilmu"?API:GROQ,provider==="ilmu"?API:GROQ]);
+   assert.throws(()=>Main.validate(JSON.parse(body({...base,nativeRecipient:provider,nativeResults:[result],contextFallback:false},plan))),/(?:native result|context is not authorized)/i);
+   assert.throws(()=>Main.validate(JSON.parse(body({...base,nativeRecipient:provider,nativeResults:[{...result,content:"password: fixture-private-123"}]},plan))),/native result/i);
+  });
+ }
+});

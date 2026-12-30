@@ -9,6 +9,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 
+/** Last local authentication status actually observed by the GitHub page. No token or remote account is retained here. */
+internal object CortexGitHubObservation {
+    data class Auth(val status:String,val recordedAt:Long)
+    @Volatile var auth:Auth?=null
+        private set
+    fun record(status:String?){auth=status?.takeIf{it in setOf("Configured","Not Configured")}?.let{Auth(it,System.currentTimeMillis())}}
+}
+
 @Composable
 internal fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSetup:()->Unit) {
     val context=LocalContext.current
@@ -22,7 +30,8 @@ internal fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSe
         account=null
         if(runtime=="Ready") try {
             local=CortexPanelProbe.github(context,false).lines.mapNotNull{line->line.split('\t',limit=2).takeIf{it.size==2}?.let{it[0] to it[1]}}.toMap()
-        } catch(e:CancellationException){throw e} catch(_:Exception){local=mapOf("auth" to "Unknown")}
+            CortexGitHubObservation.record(local["auth"])
+        } catch(e:CancellationException){throw e} catch(_:Exception){local=mapOf("auth" to "Unknown");CortexGitHubObservation.record(null)}
     }
     LaunchedEffect(verify,runtime) {
         if(verify>0&&runtime=="Ready") {

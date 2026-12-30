@@ -37,11 +37,11 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.dashboard.openInBrowser
 import my.aksara.nativeapp.feature.library.*
 
-private data class GutenbergBook(val id:Int,val title:String,val author:String){
+internal data class GutenbergBook(val id:Int,val title:String,val author:String){
     val source get()="https://www.gutenberg.org/ebooks/$id"
 }
 
-private val gutenbergFeatured=listOf(
+internal val gutenbergFeatured=listOf(
     GutenbergBook(1342,"Pride and Prejudice","Jane Austen"),
     GutenbergBook(84,"Frankenstein","Mary Shelley"),
     GutenbergBook(2680,"Meditations","Marcus Aurelius"),
@@ -55,12 +55,13 @@ private val gutenbergFeatured=listOf(
 
 private const val GUTENBERG_MAX_BYTES=16L*1024*1024
 private fun gutenbergFolder(context:Context)=File(context.filesDir,"gutenberg")
-private fun gutenbergFile(context:Context,id:Int)=File(gutenbergFolder(context),"$id.txt")
+internal fun gutenbergFile(context:Context,id:Int)=File(gutenbergFolder(context),"$id.txt")
 
-private fun localGutenbergBooks(context:Context):List<GutenbergBook> =
+internal fun localGutenbergBooks(context:Context):List<GutenbergBook> =
     gutenbergFolder(context).listFiles().orEmpty().mapNotNull{file->
         val id=file.nameWithoutExtension.toIntOrNull()?.takeIf{it>0} ?: return@mapNotNull null
-        if(!file.isFile||file.extension!="txt"||file.length() !in 1L..GUTENBERG_MAX_BYTES)return@mapNotNull null
+        if(!file.isFile||file.extension!="txt"||file.length() !in 1L..GUTENBERG_MAX_BYTES||
+            runCatching{file.canonicalFile!=File(context.filesDir.canonicalFile,"gutenberg/"+file.name)}.getOrDefault(true))return@mapNotNull null
         gutenbergFeatured.firstOrNull{it.id==id} ?: run {
             val metadata=runCatching{file.bufferedReader(Charsets.UTF_8).use{reader->
                 val buf=CharArray(4096);val count=reader.read(buf);if(count>0)String(buf,0,count)else ""

@@ -179,6 +179,7 @@ class PortalLayoutTest {
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
         compose.onNodeWithTag("dashboard-module-literature").performClick()
         compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-literature").isDisplayed()}
+        compose.onNodeWithText("Puisi Gaya Bebas").assertIsDisplayed()
         compose.onNodeWithTag("explore-option-literature").assertIsDisplayed().performClick()
         compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -250,9 +251,16 @@ class PortalLayoutTest {
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
             Box(Modifier.fillMaxWidth().height(height.dp)) { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         }}
-        for(label in listOf("Philosophy","Literature")) {
-            compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasAnyDescendant(hasText(label)) or hasText(label))
-            compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("dashboard-grid"))).performScrollTo().assertIsDisplayed()
+        for(id in listOf("philosophy","literature")) {
+            val card=compose.onNodeWithTag("dashboard-module-$id")
+            compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-$id"))
+            card.assertIsDisplayed().performClick()
+            val option=compose.onNodeWithTag("explore-option-$id")
+            compose.waitUntil(8_000L){option.isDisplayed()}
+            option.assertIsDisplayed()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.waitUntil(8_000L){compose.onAllNodesWithTag("explore-option-$id").fetchSemanticsNodes().isEmpty()}
+            card.assertIsDisplayed()
         }
         compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
     }

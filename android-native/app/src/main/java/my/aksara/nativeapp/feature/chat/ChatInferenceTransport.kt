@@ -204,8 +204,9 @@ internal class ChatInferenceTransport(
             // would replay identical results (a proposal loop), so the executed receipts conclude the turn.
             val repeatedOnly=ActionTurnRun.onlyRepeats(step)
             if(repeatedOnly)turnRun.audit+=("Repeated calls" to "Identical calls reused their results; no further provider round trip")
+            val exploreSharing=turnRun.results.none{it.toolsUsed.contains("explore.read")}||adaptiveSharingAllowed()
             val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
-                repeatedOnly->null
+                repeatedOnly||!exploreSharing||step.any{it.call.directive?.action=="explore.read"&&!AdaptiveReadback.approvedExplore(it)}->null
                 // A public endpoint receives what the shared pool would: public readings, or only that an action completed.
                 current.direct->PublicProviderCatalog.standaloneOnly(current.provider).let{standalone->
                     turn.resume?.takeIf{adaptiveSharingAllowed()&&ActionTurnRun.tellsPublicly(step,standalone)}?.let{resume->{_->resume(step.map{AdaptiveReadback.observation(it,standalone)})}}}
@@ -221,7 +222,7 @@ internal class ChatInferenceTransport(
                 val continuation=StringBuilder()
                 val outcome=runCatching{
                     withTimeout(if(gateway)ChatTransportBudget.gatewayCollectionTimeoutMs(api.origin) else Long.MAX_VALUE){
-                        resume(step.map{it.observation}).collect{event->
+                        resume(step.map{if(it.call.directive?.action=="explore.read"&&!AdaptiveReadback.approvedExplore(it))ActionDisclosure.withheld(it.observation) else it.observation}).collect{event->
                             if(!isCurrentRequest())return@collect
                             when(event){
                                 is ChatEvent.Done->resumed=event
@@ -258,7 +259,7 @@ internal class ChatInferenceTransport(
                     else->r
                 }}
                 val proposes=done!=null&&(done.actionTurn!=null||done.nativeAction!=null)
-                if(done!=null&&(proposes||done.reply.isNotBlank()&&(!gateway||done.provider==recipient))){
+                if(done!=null&&(!proposes||turnRun.results.none{it.toolsUsed.contains("explore.read")})&&(proposes||done.reply.isNotBlank()&&(!gateway||done.provider==recipient))){
                     next=when{
                         // Further calls: a gateway handoff carries no text of its own; visible text is in the stream.
                         proposes&&gateway->done
@@ -323,8 +324,8 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
      * re-invoked for executed reads.
      */
     fun needsProvider(step:List<Executed>,gateway:Boolean)=if(gateway)
-        step.any{it.result!=null&&it.call.directive?.action in AdaptiveReadback.reads}
-        else step.any{it.call.directive?.action !in GENERATIVE}
+        step.any{it.result!=null&&it.call.directive?.action in AdaptiveReadback.reads||AdaptiveReadback.approvedExplore(it)}
+        else step.any{it.call.directive?.action !in GENERATIVE&&(it.call.directive?.action!="explore.read"||AdaptiveReadback.approvedExplore(it))}
 
     /**
      * Gateway readback request: read results travel as data; private or side-effect results travel only as a
@@ -340,7 +341,7 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
         return JSONObject(payload.toString()).apply{
             for(key in listOf("actionConnectors","actionAssets","inlineMemoryNonce","coarseLocation","priorResearchStatus"))remove(key)
             put("nativeResults",JSONArray(rows.toString()))
-            put("allowedNativeHandoffActions",JSONArray(offered.intersect(AdaptiveReadback.reads).toList()))
+            put("allowedNativeHandoffActions",JSONArray(if(results.any{it.toolsUsed.contains("explore.read")})emptyList<String>() else offered.intersect(AdaptiveReadback.reads).toList()))
         }
     }
     /** The provider's composed answer keeps everything the executed actions produced. */
@@ -419,7 +420,10 @@ internal object AdaptiveReadback {
      * limited to [standalone] questions is told published facts only: a reading of this device, its workspace or
      * its connections would be the private context it was never approved for.
      */
-    fun informs(e:ActionTurnRun.Executed,standalone:Boolean=false)=e.result!=null&&e.call.directive?.action.let{it in reads||it in web}&&
+    fun approvedExplore(e:ActionTurnRun.Executed)=e.call.directive?.action=="explore.read"&&e.result?.let{
+        it.provider=="aksara_local"&&!it.partial&&it.researchStatus=="native_observation"&&"explore.read" in it.toolsUsed
+    }==true
+    fun informs(e:ActionTurnRun.Executed,standalone:Boolean=false)=e.result!=null&&e.call.directive?.action.let{it in reads||it in web||approvedExplore(e)}&&
         (!standalone||ActionDisclosure.published(e.call.directive))
     fun observation(e:ActionTurnRun.Executed,standalone:Boolean=false):NativeActionTurn.Observation{
         val shared=informs(e,standalone)&&e.result?.let{!it.partial&&(ActionDisclosure.published(e.call.directive)||!NativeSensitiveInput.protectedMaterial(it.reply))}==true
@@ -434,13 +438,14 @@ internal object AdaptiveReadback {
         val result=e.result?:return row.put("error",true)
         d!!
         row.put("action",d.action)
-        if(d.action !in reads){
+        if(d.action=="explore.read"&&!approvedExplore(e))return row.put("withheld",true).put("error",true)
+        if(d.action !in reads&&d.action!="explore.read"){
             if(d.action in promptEcho&&d.prompt.isNotBlank())row.put("prompt",d.prompt.take(850))
             row.put("withheld",true)
             if(result.researchStatus=="native_unavailable"||result.partial)row.put("error",true)
             return row
         }
-        if(d.prompt.isNotBlank())row.put("prompt",d.prompt)
+        if(d.prompt.isNotBlank()&&d.action!="explore.read")row.put("prompt",d.prompt)
         // An honest "source unavailable" receipt is still data the provider explains in context.
         val failed=result.researchStatus=="native_unavailable"
         if(result.partial||result.provider!="aksara_local"||result.reply.isBlank()||result.reply.length>8000||

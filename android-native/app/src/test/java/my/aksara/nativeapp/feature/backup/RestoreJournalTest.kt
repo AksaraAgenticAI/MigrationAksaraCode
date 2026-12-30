@@ -157,6 +157,38 @@ class RestoreJournalTest {
         assertEquals("old memory",File(home,"context").readText())
         assertEquals("an unrelated new choice",File(home,"wallpaper").readText())
     }
+    @Test fun frameworkSandboxAliasDoesNotWeakenNestedLinkRejection()=fixture{home->
+        val physical=File(home,"physical").apply{mkdirs()}
+        val alias=File(home,"framework-alias")
+        Files.createSymbolicLink(alias.toPath(),physical.toPath())
+        val privateDir=File(physical,"private").apply{mkdirs()}
+        val target=File(privateDir,"canonical").apply{mkdirs();File(this,"original").writeText("original")}
+        val saved=File(home,"outside").apply{writeText("outside")}
+        val anchored=restoreSandboxPath(alias,File(alias,"private/canonical"))
+        assertEquals(target.absoluteFile,anchored)
+        assertThrows(IllegalArgumentException::class.java){
+            restoreSandboxPath(alias,saved)
+        }
+        fun journal()=RestoreJournal(File(home,"alias-journal"),mapOf("data" to anchored),RestoreCrashFixture.cipher,
+            {dir->FileChannel.open(dir.toPath(),StandardOpenOption.READ).use{it.force(true)}})
+        val link=File(target,"nested-link")
+        Files.createSymbolicLink(link.toPath(),saved.toPath())
+        val rejected=journal()
+        assertThrows(IllegalArgumentException::class.java){rejected.prepare(setOf("data"),"{}".toByteArray())}
+        assertFalse(rejected.pending);assertEquals("outside",saved.readText())
+        Files.delete(link.toPath())
+        val transaction=journal()
+        transaction.prepare(setOf("data"),"{}".toByteArray())
+        File(target,"original").writeText("changed")
+        // Even an in-sandbox link is rejected during recovery, before any canonical write.
+        Files.createSymbolicLink(link.toPath(),File(target,"original").toPath())
+        assertThrows(IllegalArgumentException::class.java){transaction.rollback{fail("linked target must not mutate")}}
+        assertTrue(transaction.pending);assertEquals("changed",File(target,"original").readText())
+        Files.delete(link.toPath())
+        transaction.rollback{}
+        assertFalse(transaction.pending);assertEquals("original",File(target,"original").readText())
+        assertEquals("outside",saved.readText())
+    }
     @Test fun snapshotDurabilityFailureCannotArmOrMutateCanonicalData()=fixture{home->
         val old=RestoreCrashFixture.snapshot(home)
         val journal=RestoreJournal(File(home,"journal"),RestoreCrashFixture.targets(home),RestoreCrashFixture.cipher,

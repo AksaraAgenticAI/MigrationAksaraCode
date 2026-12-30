@@ -76,13 +76,8 @@ internal object RestoreRecovery {
         // Android may alias /data/user/0 to /data/data. Resolve only the
         // framework sandbox prefix. Journal checks still examine every child.
         val sandbox=context.dataDir.absoluteFile
-        val physical=sandbox.canonicalFile
-        fun anchored(dir:File):File {
-            val path=dir.absoluteFile.toPath().normalize()
-            require(path.startsWith(sandbox.toPath()))
-            return File(physical,sandbox.toPath().relativize(path).toString())
-        }
-        val files=anchored(context.filesDir);val privateFiles=anchored(context.noBackupFilesDir)
+        val files=restoreSandboxPath(sandbox,context.filesDir)
+        val privateFiles=restoreSandboxPath(sandbox,context.noBackupFilesDir)
         val targets=linkedMapOf<String,File>(
             "sessions" to File(privateFiles,"sessions-v2"),
             "writing" to File(files,"writing"),"voice" to File(files,"voice-notes")
@@ -105,7 +100,7 @@ internal object RestoreRecovery {
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
             }.generateKey()
         }
-        return RestoreJournal(root(context),targets,AesGcmArchiveCipher{key},::syncDirectory)
+        return RestoreJournal(File(privateFiles,"restore-journal-v1"),targets,AesGcmArchiveCipher{key},::syncDirectory)
     }
     fun targetIds(parts:Set<BackupPart>,replace:Boolean):Set<String> = buildSet {
         fun atomic(id:String){add(id);add("$id-bak");add("$id-new")}

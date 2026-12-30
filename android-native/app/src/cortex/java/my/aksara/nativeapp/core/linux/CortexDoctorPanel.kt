@@ -17,8 +17,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
 /** The last health report of this process: reopening Doctor shows it instead of starting another run. */
-private object CortexDoctorMemory {
-    @Volatile var report:CortexDoctorHealth.Report?=null
+internal object CortexDoctorMemory {
+    data class Snapshot(val report:CortexDoctorHealth.Report,val recordedAt:Long)
+    @Volatile var latest:Snapshot?=null
+        private set
+    val report get()=latest?.report
+    fun record(report:CortexDoctorHealth.Report){latest=Snapshot(report,System.currentTimeMillis())}
 }
 
 @Composable
@@ -47,7 +51,7 @@ internal fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()-
         if(request<=0) return@LaunchedEffect
         var seen=emptyList<String>()
         // Every outcome replaces the previous report: an earlier pass can never stand in for this run.
-        fun record(parsed:CortexDoctorHealth.Report){report=parsed;CortexDoctorMemory.report=parsed}
+        fun record(parsed:CortexDoctorHealth.Report){report=parsed;CortexDoctorMemory.record(parsed)}
         running=true;live=null
         try {
             val result=CortexPanelProbe.health(context){lines->seen=lines;live=CortexDoctorHealth.parse(lines,0,running=true)}

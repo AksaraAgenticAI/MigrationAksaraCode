@@ -91,6 +91,49 @@ class AndromedaAppearanceDeviceTest {
         modules.forEach{openModule(app,it,"swatch-restart")}
     }
 
+    /** The pinned Mochy wizard is a multi-page local setup, not merely a
+     * welcome screen. Exercise the real screens on the offline disposable
+     * emulator with a synthetic profile, never a live account, import or pack.
+     * Only these known local setup controls may be selected. */
+    private fun openMochyLibrary(app:AppOnScreen):List<BySelector> {
+        assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
+        assertEquals("Offline emulator only","1",app.shell("settings get global airplane_mode_on").trim())
+        fun text(label:String)=app.find(By.text(label))
+        fun click(label:String):Boolean=text(label)?.takeIf{it.isEnabled}?.let{it.click();true}?:false
+        val nav=By.desc("Library")
+        val pageMarkers=listOf(By.text("Search your library"),By.text("Search your local music"),
+            By.text("Search offline music"),By.text("Library songs will show up here"),By.text("Your playlists will show up here"))
+        app.until("actual Mochy Library navigation after local setup",120_000){
+            if(pageMarkers.any{app.find(it)!=null})return@until true
+            when {
+                click("Tap anywhere to continue")->Unit
+                text("Terms of Use")!=null->{
+                    // The packaged terms screen is local. This agreement is
+                    // exercised only for a disposable synthetic installation.
+                    if(!click("Continue")&&!click("I've read all of this and I agree")){
+                        val w=app.device.displayWidth;val h=app.device.displayHeight
+                        app.device.swipe(w/2,h*3/4,w/2,h*2/5,18)
+                    }
+                }
+                click("I'm new to Mochy")->Unit
+                text("Importing music")!=null->click("Skip")
+                text("Let's create your profile!")!=null->{
+                    val field=app.find(By.clazz("android.widget.EditText"))
+                    if(field!=null&&field.text!="Forge"){field.text="Forge";SystemClock.sleep(250)}
+                    click("Next")
+                }
+                text("Disable Blur")!=null->if(!click("no, continue"))click("continue") // leave the existing optical choice untouched
+                click("nah, skip. I'll stay offline")->Unit
+                click("Skip tutorial")->Unit
+                click("Skip")->Unit
+                else->(app.find(nav)?:text("Library"))?.click()
+            }
+            SystemClock.sleep(750)
+            false
+        }
+        return pageMarkers
+    }
+
     private fun openModule(app:AppOnScreen,module:DashboardModule,phase:String){
         val component=checkNotNull(module.activity)
         val intent=moduleIntent(app.app,component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -106,18 +149,7 @@ class AndromedaAppearanceDeviceTest {
         }
         val candidates=when(module.id){
             // Library is an ordinary wallpaper surface, unlike the album-art hero.
-            "music"->{
-                app.until("Mochy Library navigation",30_000){
-                    val library=app.find(By.desc("Library"))?:app.find(By.text("Library"))
-                    if(library!=null)true else {
-                        val next=app.find(By.text("Tap anywhere to continue"))?:app.find(By.text("Skip"))
-                        if(next!=null){next.click();SystemClock.sleep(500)}
-                        false
-                    }
-                }
-                (app.find(By.desc("Library"))?:app.find(By.text("Library")))?.click()
-                listOf(By.textContains("Search library"),By.text("Library songs will show up here"),By.text("Your playlists will show up here"),By.text("Library"))
-            }
+            "music"->openMochyLibrary(app)
             "editor"->listOf(By.text("Powered By Concat"),By.text("Editor"),By.text("New project"),By.text("Projects"))
             "firewall"->listOf(By.text("Warden"),By.text("Protection is off"),By.text("Blocked"),By.text("Connects"))
             "browser"->listOf(By.text("Search or enter address"),By.text("Bookmarks"),By.text("Recent"),By.desc("Search or enter address"))
