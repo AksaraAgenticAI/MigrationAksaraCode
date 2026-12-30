@@ -254,7 +254,8 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     runtime.latest[my.aksara.nativeapp.feature.dive.DiveIslandPresentation.MODULE]?.let { dive ->
         val presentation=my.aksara.nativeapp.feature.dive.DiveIslandPresentation
         val voice=runtime.latest[presentation.VOICE_MODULE]?.status
-        presentation.status(dive.status,voice,english)?.let{status->
+        val agentMode=runtime.latest[presentation.AGENT_MODE_MODULE]?.status=="active"
+        presentation.status(dive.status,voice,english,agentMode)?.let{status->
             add(WorkspaceActivity(presentation.LABEL,status,page=presentation.PAGE,
                 startedAtElapsedMs=dive.startedAtElapsedMs.takeIf{it>0},
                 thought=when {

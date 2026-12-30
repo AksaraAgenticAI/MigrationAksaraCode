@@ -23,6 +23,8 @@ internal object DivePlanJson {
         "swipe" to setOf("kind", "index", "direction"),
         "type_text" to setOf("kind", "index", "text"),
         "finish" to setOf("kind", "completed", "message"),
+        "request_visual" to setOf("kind", "reason"),
+        "wait" to setOf("kind", "reason"),
     )
 
     fun parse(raw: String): DivePlan? = runCatching {
@@ -40,6 +42,8 @@ internal object DivePlanJson {
             else -> error("Invalid direction")
         }
         when (kind) {
+            "request_visual" -> DivePlan.RequestVisual(text("reason"))
+            "wait" -> DivePlan.Wait(text("reason"))
             "finish" -> DivePlan.Finish(row["completed"] as? Boolean ?: error("Invalid result"), text("message"))
             "open_app" -> DivePlan.Action(DiveActionKind.OPEN_APP, app = text("app"))
             "back" -> DivePlan.Action(DiveActionKind.BACK)

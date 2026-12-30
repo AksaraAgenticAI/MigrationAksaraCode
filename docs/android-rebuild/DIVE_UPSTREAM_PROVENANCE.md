@@ -61,6 +61,77 @@ provider stack, dependencies, evaluation scores or license exceptions.
   Physical checks should use disposable state and independent visible
   outcomes, not just provider text or Android `performAction(true)`.
 
+## Visual fallback: deeper source audit and adapted runtime geometry
+
+The user explicitly requested a device agent rather than an accessibility-only
+label reader. Accessibility is Android's public permissioned input mechanism;
+the planner should use semantic context and semantic actions where available,
+then a separately consented active-window image or local OCR when the semantic
+tree cannot identify a target. A cross-app image must not silently enter
+ordinary voice/chat context, and screenshot availability does not itself
+authorize device input.
+
+The following Freedive sources were read from the same MIT Git commit
+`231a5fb9155ac2b49ae3afd0502310d77be811e8`:
+
+| Source and blob | Verified upstream implementation | Aksara integration direction |
+|---|---|---|
+| [AgentGeometry.kt](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/AgentGeometry.kt) `1a40d2594242b838b187e5099f828aa42d822667` | `WindowBounds` uses Long spans, clip checks and rounding of normalized 0–1000 coordinates after translating the window origin. | Actual adaptation in `DiveVisualGeometry`: inverse point/box mapping, safe half-open edges, center, overflow checks. Pixel coordinates remain local; model coordinates do not name a display or Android window. |
+| [AgentGesture.kt](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/AgentGesture.kt) `92038299769ae3dfd8cce6f93d935f2543185800` | `surface` builds a focused application Region; excludes overlapping higher windows and the overlay; refuses magnification/keyboard or protected surfaces; `agentPress` checks freshness/masks and guarded callback; `route` scopes gestures rather than falling back to the whole screen. | Actual adaptation in `DiveVisualGeometry.isUnobscured` and `corridor`: require the entire contact/gesture corridor within the current focused app and free of all blocker rectangles, failing closed on invalid geometry. The Android adapter is responsible for current windows and permissions, capture proof and cancellation. |
+| [AgentVision.kt](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/AgentVision.kt) `c8ae3a64fdd060b412d70bf1bce810e036a231ed` | `agentImage` uses Android 14+ `takeScreenshotOfWindow`; checks active window, timestamp, bitmap dimensions and authorization, closes hardware buffer; masks sensitive rectangles at native resolution before resizing; protected-window refusal is terminal for that window. | Actual mask-coordinate clipping and monotonic freshness adaptations in `DiveVisualGeometry.safeMaskRelative` / `isFresh`. Do not fall back to whole-display capture on secure-window error. Unknown/private content requires a deliberate preview/consent or refusal; labels alone cannot guarantee privacy. |
+| [PipRun.kt](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/PipRun.kt) `46d690dbcd691517b7cc32ac4f0fd1e56f3b45d7` and [PipObserver.kt](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/PipObserver.kt) `8345fc855f92bdef82a6d070a2af5c5abc80cebf` | `run` re-observes and reconciles progress after one proposal; `propose` races inference with changing screen and cancels obsolete requests. | The existing Dive controller should own the same observe→plan→bind→approve (as required)→dispatch→verify cycle. Do not import a second planner/controller or provider. |
+
+The user's actual [Skydive iOS repository](https://github.com/JuanQuenga/skydive-ios/tree/10456012c84261a648005dc594c07bde4c5a5370)
+was checked out at `10456012c84261a648005dc594c07bde4c5a5370`.
+Its original cell-use project is Apache-2.0, Copyright 2026 Raynan Wuyep and
+contributors (LICENSE blob `d645695673349e3947e8e5ae42332d0ac3164cd7`,
+NOTICE blob `24a505231de62e7bb44a3036682746de5eae80e9`).
+The exact sequence evidence gate has been adapted to Kotlin; other iOS code is architecture reference only. No iOS assets or transport are bundled:
+
+- [PhoneActionRunner.swift](https://github.com/JuanQuenga/skydive-ios/blob/10456012c84261a648005dc594c07bde4c5a5370/Sources/CellUse/PhoneActionRunner.swift)
+  (`b99877aa07569a3722458a0c9e461931ee0beea2`) is an actual deterministic
+  coordinator: immutable observation UUID, frame dimensions and command UUID;
+  frame→decision→delivery→re-observe. Wait for matching delivery acknowledgement.
+- [SelectedSequenceGate.swift](https://github.com/JuanQuenga/skydive-ios/blob/10456012c84261a648005dc594c07bde4c5a5370/Runtime/Sources/PhoneProbeCore/SelectedSequenceGate.swift)
+  (`6cb6637ece7af726191a35877ab93d49d352f5bd`) refuses mismatched
+  generation, non-increasing frame timestamps, duplicate or uncertain delivery.
+  Actual adaptation in `DiveVisualCommandGate.kt`: one approved action ID,
+  original observation timestamp, strictly newer preflight frame, one-shot
+  dispatch claim, matching callback consumed once, cancellation terminal,
+  and strictly newer post-completion frame at or after the matching
+  acknowledgment. The existing DiveRuntime still owns all action
+  authorization; this is evidence binding, not a second task controller.
+- [PhoneInputDelivery.swift](https://github.com/JuanQuenga/skydive-ios/blob/10456012c84261a648005dc594c07bde4c5a5370/Sources/CellUse/PhoneInputDelivery.swift)
+  (`7e3f0ef912f74c9c6bacfe24003d258c0b3b5c39`) validates the complete
+  action before issuing input; checks live context/cancellation during
+  multi-event gesture and typing; releases input on error, never automatically
+  replays partial input. Transport acceptance is not proof of task completion.
+- [ProbeTargetGeometry.swift](https://github.com/JuanQuenga/skydive-ios/blob/10456012c84261a648005dc594c07bde4c5a5370/Runtime/Sources/PhoneProbeCore/ProbeTargetGeometry.swift)
+  (`29e07bd00369c82e7b59c49bb5564d45b64a0e72`) validates target containment
+  and visible area/hit test before normalizing the center.
+
+Skydive's iOS-specific local VPN, Developer Mode, Xcode, Rust bridge, account
+transport and full-screen/microphone streaming (including notifications) are
+not appropriate for Aksara's Android/ILMU scope. Do not import them or require
+root/ADB/Shizuku. Aksara's proof must use its own native Android permissions,
+shared session generation and exact current-window re-observation.
+
+Social feed navigation can use a scoped vertical swipe when semantic scroll is
+unavailable. Like, Follow, Send, Comment and other external mutations must
+have the exact target/account/content and current action bound to user approval;
+re-observe actual changed state, not merely the gesture callback. A stale frame,
+approval or ambiguous target requests re-planning, not blind fallback. Native
+`dispatchGesture` can cancel existing touch events and need not reverse an
+already accepted gesture on Stop, so Stop blocks any new dispatch and marks
+uncertain delivery rather than claiming rollback.
+
+`DiveVisualGeometryTest` covers inverse normalized coordinates, native-window
+offset and clipping, overflow, center, blockers, swipe path, native masks and
+monotonic freshness. `DiveVisualCommandGateTest` additionally covers stale/duplicate
+command/frame, exact callback, canceled/invalid-clock terminal state and post-ack
+proof. JVM verification is not evidence of a working screenshot,
+gesture or social-app task on a physical device.
+
 ## Exact bundled licenses
 
 The existing root MIT applies to original Aksara code; the combined APK
@@ -75,6 +146,8 @@ record; no upstream app, dependency graph or blanket relicensing is implied.
 | Dynamic Island Android MIT | `8eb0a9ce0d4e43a761fb65e8c070c8d971cac1b7` | `Dynamic-Island-Android-MIT.txt` |
 | AndroidWorld root LICENSE | `654aa773711a7915627d351266ff5ad3f2a9bb04` | `AndroidWorld-LICENSE.txt` |
 | DroidRun MIT | `8e52a0a6627293856cbac465e78ae25cb649ad82` | `DroidRun-MIT.txt` |
+| Skydive iOS/cell-use Apache-2.0 | `d645695673349e3947e8e5ae42332d0ac3164cd7` | `Skydive-iOS-Apache-2.0.txt` |
+| Skydive iOS/cell-use NOTICE | `24a505231de62e7bb44a3036682746de5eae80e9` | `Skydive-iOS-NOTICE.txt` |
 
 AndroidWorld's root LICENSE includes a separate MIT exception for MiniWoB HTML
 assets. The complete unmodified root file is bundled to preserve the license;

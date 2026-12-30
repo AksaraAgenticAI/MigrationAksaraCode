@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import my.aksara.engine.voice.LiveVoiceClient
 import my.aksara.engine.voice.VoiceOneShotPhase
 import my.aksara.engine.voice.VoiceTurnAnswer
@@ -58,10 +59,15 @@ class DiveVoiceService : Service() {
         private const val TICKET = "voice_ticket"
         private const val GENERATION = "dive_generation"
         private const val BUS = "dive.voice"
+        private const val AGENT_BUS = "dive.voice.mode"
         private val admission = DiveVoiceAdmission()
         private val statusMutable = MutableStateFlow("idle")
         private val runningMutable = MutableStateFlow(false)
         private val taskInputMutable = MutableStateFlow("idle")
+        private val agentModeMutable = MutableStateFlow(false)
+        private val agentProcessingMutable = MutableStateFlow(false)
+        internal val handsFreeAgentMode = agentModeMutable.asStateFlow()
+        internal val handsFreeAgentProcessing = agentProcessingMutable.asStateFlow()
         internal val status = statusMutable.asStateFlow()
         internal val running = runningMutable.asStateFlow()
         internal val taskInput = taskInputMutable.asStateFlow()
@@ -155,17 +161,32 @@ class DiveVoiceService : Service() {
 
         internal fun resumeVoiceConversation(context: Context): Boolean =
             if (Looper.myLooper() == Looper.getMainLooper()) instance?.resumeConversation() == true else false
+
+        /** Explicit local opt-in from visible Dive settings/Island, never from a model or background launch. */
+        internal fun enableHandsFreeAgentMode(context: Context): Boolean =
+            if (Looper.myLooper() == Looper.getMainLooper()) instance?.enableAgentMode() == true else false
+
+        internal fun disableHandsFreeAgentMode(context: Context) {
+            if (Looper.myLooper() == Looper.getMainLooper()) instance?.disableAgentMode()
+        }
+
+        internal fun interruptAgentWithVoice(context: Context): Boolean =
+            if (Looper.myLooper() == Looper.getMainLooper()) instance?.interruptAgentForCorrection() == true else false
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var owner: DiveVoiceAdmission.Ticket? = null
     @Volatile private var taskTag: String? = null
+    private var taskFollowUp: Boolean = false // main-thread guarded, explicit interruption only
+    @Volatile private var agentTag: String? = null
     private var client: LiveVoiceClient? = null
     @Volatile private var captureAllowed = true
     private var terminating = false
     private var finalStatus = "idle"
     private var lastBus = "idle"
     private var notifiedPaused = false
+    private var notifiedAgent = false
+    private var modeTransition = false // main-thread; ignore intermediate engine snapshots during an explicit switch
     private var preferences: SharedPreferences? = null
     private var screenReceiverRegistered = false
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -241,12 +262,20 @@ class DiveVoiceService : Service() {
             }
             live.setOneShotTurnHandler { tag, question, language ->
                 currentCoroutineContext().ensureActive()
-                if (taskTag != tag || !turnAllowed(request)) throw CancellationException("Dive voice task expired")
-                // The engine tag is produced only by an explicit manual hold/release on a fresh socket.
-                // No ordinary chat fallback/second model request if the armed task is refused or interrupted.
-                val result = DiveRuntime.runArmedVoiceTask(question, planner, request.generation)
+                // Admission and the controller's arm→claim are serialized on the same local main
+                // owner as mode-off/Stop. A stale tagged callback cannot arm a newer task after Stop.
+                val result = withContext(Dispatchers.Main.immediate) {
+                    currentCoroutineContext().ensureActive()
+                    if ((taskTag != tag && agentTag != tag) || !turnAllowed(request))
+                        throw CancellationException("Dive voice task expired")
+                    // Manual mode was armed on deliberate hold. Persistent mode was explicitly enabled
+                    // once; only a final from its fresh VAD socket may arm the next device task.
+                    if (agentTag == tag && !DiveRuntime.armVoiceTask(request.generation)) return@withContext null
+                    DiveRuntime.runArmedVoiceTask(question, planner, request.generation,
+                        followUp = agentTag == tag || taskFollowUp)
+                }
                 currentCoroutineContext().ensureActive()
-                if (taskTag != tag || !turnAllowed(request)) throw CancellationException("Dive Voice ended")
+                if ((taskTag != tag && agentTag != tag) || !turnAllowed(request)) throw CancellationException("Dive Voice ended")
                 val receipt = DiveVoiceReceipt.describe(result != null, result?.successful == true,
                     result?.cancelled == true, result?.acceptedSteps ?: 0, result?.verifiedSteps ?: 0, language)
                 VoiceTurnAnswer(receipt, "aksara_local", "dive-action-receipt",
@@ -273,11 +302,15 @@ class DiveVoiceService : Service() {
                         terminate(request, "Dive Voice unavailable")
                         return@collect
                     }
-                    updateTaskInput(voiceState.oneShotPhase, voiceState.oneShotPaused)
-                    if (notifiedPaused != voiceState.oneShotPaused) {
+                    if (!modeTransition) {
+                        updateTaskInput(voiceState.oneShotPhase, voiceState.oneShotPaused)
+                        updateAgentMode(voiceState.handsFreeAgentEnabled, voiceState.handsFreeAgentProcessing)
+                    }
+                    if (notifiedPaused != voiceState.oneShotPaused || notifiedAgent != voiceState.handsFreeAgentEnabled) {
                         notifiedPaused = voiceState.oneShotPaused
+                        notifiedAgent = voiceState.handsFreeAgentEnabled
                         runCatching { getSystemService(NotificationManager::class.java)
-                            ?.notify(NOTIFICATION, notification(request, notifiedPaused)) }
+                            ?.notify(NOTIFICATION, notification(request, notifiedPaused, notifiedAgent)) }
                     }
                     statusMutable.value = voiceState.phase
                     val phase = voiceWorkspacePhase(voiceState)
@@ -299,7 +332,7 @@ class DiveVoiceService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun notification(request: DiveVoiceAdmission.Ticket, parked: Boolean = false): Notification {
+    private fun notification(request: DiveVoiceAdmission.Ticket, parked: Boolean = false, agent: Boolean = false): Notification {
         val manager = requireNotNull(getSystemService(NotificationManager::class.java)) { "Notification service unavailable" }
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Aksara Dive Voice", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, NOTIFICATION,
@@ -312,7 +345,11 @@ class DiveVoiceService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.aksara_runtime_status)
             .setContentTitle("Aksara Dive Deeper")
-            .setContentText(if (parked) "ILMU Voice paused. Resume in Aksara." else "ILMU Voice is active")
+            .setContentText(when {
+                parked -> "ILMU Voice paused. Resume in Aksara."
+                agent -> "Hands-free ILMU device agent is active"
+                else -> "ILMU Voice is active"
+            })
             .setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(R.drawable.aksara_vector_stop, "Stop Dive", stop).build())
             .build()
@@ -322,6 +359,7 @@ class DiveVoiceService : Service() {
         if (phase == null) {
             if (taskTag != null) {
                 taskTag = null
+                taskFollowUp = false
                 owner?.let { request ->
                     if (parked) DiveRuntime.cancelVoiceTask(request.generation)
                     else DiveRuntime.disarmVoiceTask(request.generation)
@@ -337,13 +375,83 @@ class DiveVoiceService : Service() {
         }
     }
 
+    private fun updateAgentMode(enabled: Boolean, processing: Boolean = false) {
+        if (!enabled && agentTag != null) {
+            agentTag = null
+            owner?.let { DiveRuntime.cancelVoiceTask(it.generation) }
+        }
+        val active = enabled && agentTag != null
+        agentProcessingMutable.value = active && processing
+        if (agentModeMutable.value != active) {
+            agentModeMutable.value = active
+            NativeRuntimeBus.publish(AGENT_BUS, if (active) "active" else "idle")
+        }
+    }
+
+    private fun enableAgentMode(): Boolean {
+        val request = owner ?: return false
+        val live = client ?: return false
+        if (!turnAllowed(request) || terminating || taskTag != null || agentTag != null ||
+            DiveRuntime.state.value.session.taskRunning) return false
+        val tag = UUID.randomUUID().toString()
+        modeTransition = true
+        val enabled = try {
+            agentTag = tag
+            live.enableHandsFreeAgentInput(tag)
+        } finally { modeTransition = false }
+        if (!enabled) agentTag = null
+        updateAgentMode(live.state.value.handsFreeAgentEnabled, live.state.value.handsFreeAgentProcessing)
+        return enabled
+    }
+
+    private fun disableAgentMode() {
+        val tag = agentTag ?: return
+        // Revoke before cancellation or returning to ordinary voice. A pending engine callback
+        // cannot claim another task after this local mode change.
+        agentTag = null
+        client?.disableHandsFreeAgentInput(tag)
+        owner?.let { DiveRuntime.cancelVoiceTask(it.generation) }
+        updateAgentMode(false)
+    }
+
+    private fun interruptAgentForCorrection(): Boolean {
+        val request = owner ?: return false
+        val live = client ?: return false
+        val previous = agentTag ?: return false
+        if (!turnAllowed(request) || terminating) return false
+        val next = UUID.randomUUID().toString()
+        // Invalidate the previous callback before cancelling its task, and prepare manual
+        // capture without exposing interim ambient speech to the ordinary chat adapter.
+        modeTransition = true
+        val prepared = try {
+            agentTag = null
+            taskTag = next
+            taskFollowUp = true
+            // Install the new engine tag before cancelling controller work, so the old
+            // answer's cancellation handler cannot accidentally park the new manual socket.
+            val accepted = live.interruptHandsFreeAgentForOneShot(previous, next)
+            DiveRuntime.cancelVoiceTask(request.generation)
+            if (!accepted) {
+                taskTag = null
+                taskFollowUp = false
+                live.disableHandsFreeAgentInput(previous)
+            }
+            accepted
+        } finally { modeTransition = false }
+        updateAgentMode(false)
+        updateTaskInput(live.state.value.oneShotPhase, live.state.value.oneShotPaused)
+        return prepared
+    }
+
     private fun prepareDeviceInput(): Boolean {
         val current = owner ?: return false
         val live = client ?: return false
-        if (!turnAllowed(current) || terminating || taskTag != null || DiveRuntime.state.value.session.taskRunning) return false
+        if (!turnAllowed(current) || terminating || taskTag != null || agentTag != null ||
+            DiveRuntime.state.value.session.taskRunning) return false
         val tag = UUID.randomUUID().toString()
         if (!live.prepareOneShotInput(tag)) return false
         taskTag = tag
+        taskFollowUp = false
         updateTaskInput(live.state.value.oneShotPhase, live.state.value.oneShotPaused)
         return true
     }
@@ -374,6 +482,7 @@ class DiveVoiceService : Service() {
     private fun cancelDeviceInput() {
         val tag = taskTag
         taskTag = null
+        taskFollowUp = false
         tag?.let { client?.cancelOneShotInput(it) }
         owner?.let { DiveRuntime.cancelVoiceTask(it.generation) }
         taskInputMutable.value = if (client?.state?.value?.oneShotPaused == true) "paused" else "idle"
@@ -398,6 +507,9 @@ class DiveVoiceService : Service() {
         // Close the underlying native mic, ASR socket, admitted GLM call, TTS request and queued audio.
         // Do not restore/reconnect ordinary ASR while stopping.
         taskTag = null
+        taskFollowUp = false
+        agentTag = null
+        updateAgentMode(false)
         DiveRuntime.cancelVoiceTask(request.generation)
         taskInputMutable.value = "idle"
         releaseAudio()
@@ -433,6 +545,10 @@ class DiveVoiceService : Service() {
         scope.cancel()
         owner?.let { request ->
             admission.revoke(request)
+            taskTag = null
+            taskFollowUp = false
+            agentTag = null
+            updateAgentMode(false)
             DiveRuntime.cancelVoiceTask(request.generation)
             releaseAudio()
             if (admission.finish(request)) {

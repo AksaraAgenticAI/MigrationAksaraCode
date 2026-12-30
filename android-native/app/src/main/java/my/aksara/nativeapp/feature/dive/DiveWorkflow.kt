@@ -25,6 +25,8 @@ internal sealed interface DivePlan {
         val text: String? = null,
         val direction: DiveDirection? = null,
     ) : DivePlan
+    data class RequestVisual(val reason: String) : DivePlan
+    data class Wait(val reason: String) : DivePlan
     data class Finish(val completed: Boolean, val message: String) : DivePlan
 }
 
@@ -32,6 +34,7 @@ internal data class DivePlannerInput(
     val goal: String,
     val screen: DiveScreen,
     val receipts: List<DiveActionReceipt>,
+    val prior: DivePriorContext? = null,
 )
 
 internal fun interface DivePlanner {
@@ -50,6 +53,7 @@ internal data class DiveBoundAction(
     val element: DiveElement?,
     val launch: DiveLaunchTarget?,
     val description: String,
+    val draft: DiveDraft? = null,
 ) {
     val proposed: DiveProposedAction get() =
         DiveProposedAction(command.kind, description, revision, actionId)
@@ -71,6 +75,10 @@ internal data class DiveActionReceipt(
     val kind: DiveActionKind,
     val accepted: Boolean,
     val screenChanged: Boolean,
+    val inputChangeObserved: Boolean = false,
+    val inputAcceptedForReview: Boolean = false,
+    val targetLabel: String = "",
+    val semanticRole: String = "",
 )
 
 internal data class DiveTaskResult(
@@ -80,6 +88,8 @@ internal data class DiveTaskResult(
     val spokenReceipt: String = message,
     val acceptedSteps: Int = 0,
     val verifiedSteps: Int = 0,
+    val inputChanges: Int = 0,
+    val locallyCompleted: Boolean = successful,
 )
 
 /** Android adapter. Methods run on the owner scope (main in production). Never keep a live node across suspension. */
@@ -87,7 +97,30 @@ internal interface DiveDevicePort {
     fun currentScreen(): DiveScreen
     fun resolveLaunch(name: String): DiveLaunchTarget?
     fun dispatch(bound: DiveBoundAction, approval: DiveApproval?): DiveDispatch
+    fun inputChangeObserved(bound: DiveBoundAction): Boolean = false
+    fun sealInput(bound: DiveBoundAction): DiveInputProof? = null
+    fun isInputCurrent(proof: DiveInputProof): Boolean = false
+    suspend fun visualStep(request: DiveVisualTaskRequest): DiveVisualStepResult =
+        DiveVisualStepResult(false, false, "Visual fallback is not available.")
 }
+
+/** One child step of the same Dive task; separate visual consent/preview approval never starts another task. */
+internal data class DiveVisualTaskRequest(
+    val generation: Long,
+    val revision: Long,
+    val actionId: String,
+    val goal: String,
+    val screen: DiveScreen,
+    val taskId: String = "",
+    val reactionAlreadyAccepted: Boolean = false,
+)
+internal data class DiveVisualStepResult(
+    val accepted: Boolean,
+    val screenChanged: Boolean,
+    val detail: String,
+    val kind: DiveActionKind = DiveActionKind.TAP,
+    val reaction: Boolean = false,
+)
 
 /** Reversible app launch is autonomous only for an explicitly named ordinary launcher target.
  * This is a local authorization boundary, not an intent/router classifier or a model-controlled grant.
@@ -134,9 +167,14 @@ internal object DiveActionBinder {
         device: DiveDevicePort,
         actionId: String,
         goal: String = "",
+        draft: DiveDraft? = null,
     ): DiveBoundAction? {
         if (screen.protectedSurface) return null
         val kind = command.kind
+        // A prepared draft may only be followed by an explicitly reviewed control tap.
+        // Do not navigate, edit again, or visually guess a submit action while a draft is outstanding.
+        if (draft != null && (kind != DiveActionKind.TAP || draft.proof.screen != screen ||
+            !device.isInputCurrent(draft.proof))) return null
         val item = command.index?.let(screen::item)
         val launch = if (kind == DiveActionKind.OPEN_APP) command.app?.let(device::resolveLaunch) ?: return null else null
         val description = when (kind) {
@@ -154,10 +192,16 @@ internal object DiveActionBinder {
             DiveActionKind.SCROLL, DiveActionKind.SWIPE, DiveActionKind.TYPE_TEXT -> {
                 if (screen.packageName.isBlank() || item == null || command.app != null || kind !in item.kinds) return null
                 if (kind in setOf(DiveActionKind.TAP, DiveActionKind.LONG_PRESS) &&
-                    DiveObservationPolicy.ownerOnlyCommit(item.label)) return null
-                // Exact node identity is necessary for dispatch, but the approval must also identify a unique
-                // human-readable control. Two identical buttons cannot be safely approved by their label alone.
-                if (screen.elements.count { it.label == item.label && kind in it.kinds } != 1) return null
+                    (DiveObservationPolicy.ownerOnlyCommit(item.label) ||
+                        (draft == null && DiveObservationPolicy.externalTextCommit(item.label,
+                            screen.elements.any { it.editable })))) return null
+                // Feed controls often repeat "Like". Permit a duplicate only with distinct local visual
+                // positions (not sent to the model), so the owner sees exactly which bound control to approve.
+                val matching = screen.elements.filter { it.label == item.label && kind in it.kinds }
+                val position = if (matching.size > 1 && kind in setOf(DiveActionKind.TAP, DiveActionKind.LONG_PRESS)) {
+                    item.locationHint.takeIf { it.isNotBlank() && matching.count { other -> other.locationHint == it } == 1 }
+                        ?: return null
+                } else item.locationHint
                 if (kind == DiveActionKind.TYPE_TEXT) {
                     val text = command.text?.takeIf { it.isNotBlank() && !it.any(DiveText::unsafeControl) && !NativeSensitiveInput.detected(it) } ?: return null
                     if (command.direction != null || !item.editable || !item.uniqueEditable) return null
@@ -173,13 +217,22 @@ internal object DiveActionBinder {
                         DiveActionKind.LONG_PRESS -> "Long press"
                         else -> "Scroll ${command.direction!!.name.lowercase()}"
                     }
-                    "$verb “${item.label}” in ${screen.packageName}"
+                    val target = "$verb “${item.label}” in ${screen.packageName}" +
+                        position.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                    if (draft != null) {
+                        "$target. This may submit the draft. Intended text: “${draft.intendedText}”. " +
+                            (if (draft.proof.changeObserved) "Android reported a text change; contents were not read."
+                             else "Android accepted input; no text-change event was observed.") +
+                            " Verify the exact visible draft and destination in the app before approving once."
+                    } else if (!isScroll && screen.elements.any { it.editable }) {
+                        "$target. Dive has not read the editor. If this would send existing text, reject and operate the app directly."
+                    } else target
                 }
             }
             // No model-declared sensitive operation can bypass the local binding/approval policy.
             // Explicit external transactions or privilege changes are user-performed, not synthetic controls.
             else -> return null
         }
-        return DiveBoundAction(generation, revision, actionId, screen, command, item, launch, description)
+        return DiveBoundAction(generation, revision, actionId, screen, command, item, launch, description, draft)
     }
 }

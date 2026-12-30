@@ -24,6 +24,15 @@ class DiveIslandPresentationTest {
         assertEquals("Dive ready", DiveIslandPresentation.status("observing", "error", true))
     }
 
+    @Test fun activeHandsFreeModeRemainsVisibleThroughTerminalTaskAndApproval() {
+        assertEquals("Agent listening", DiveIslandPresentation.status("observing", "listening", true, agentMode = true))
+        assertEquals("Agent listening", DiveIslandPresentation.status("completed", "listening", true, agentMode = true))
+        assertEquals("Agent · Approval required", DiveIslandPresentation.status("awaiting_confirmation", "speaking", true, agentMode = true))
+        assertEquals("Agent · Task paused", DiveIslandPresentation.status("paused", "thinking", true, agentMode = true))
+        assertNull(DiveIslandPresentation.status("cancelled", "listening", true, agentMode = true))
+        assertEquals("ILMU listening", DiveIslandPresentation.status("observing", "listening", true))
+    }
+
     @Test fun exactDiveStopRemainsAvailableAlongsideRecoveryWithoutReplacingIt() {
         val secondary = DiveIslandPresentation
         for (primary in listOf("Recovery", "Chat", "Cortex", "Voice")) {

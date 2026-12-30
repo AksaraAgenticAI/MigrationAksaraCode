@@ -70,7 +70,7 @@ internal fun DiveDeeperSettings() {
     val enabled = manager?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
         ?.any { it.resolveInfo.serviceInfo.name == DiveAccessibilityService::class.java.name } == true
     val running = snapshot.session.isActive
-    val goalLabel = uiLabel("Device task", "Tugasan peranti")
+    val goalLabel = if (snapshot.goal.isNotBlank() && snapshot.session.phase in setOf(my.aksara.nativeapp.feature.dive.DivePhase.PAUSED, my.aksara.nativeapp.feature.dive.DivePhase.COMPLETED, my.aksara.nativeapp.feature.dive.DivePhase.FAILED)) uiLabel("Follow-up task", "Arahan susulan") else uiLabel("Device task", "Tugasan peranti")
     val busyNotice = uiLabel("Task could not start. Check the active session.", "Tugasan tidak dapat dimulakan. Semak sesi aktif.")
     val consentNotice = uiLabel("Enable ILMU Voice Data in Privacy first", "Aktifkan ILMU Voice Data dalam Privasi dahulu")
     val microphoneNotice = uiLabel("Microphone permission required", "Kebenaran mikrofon diperlukan")
@@ -91,10 +91,16 @@ internal fun DiveDeeperSettings() {
             if (running) {
                 DiveTaskDetails(snapshot)
                 val voiceTaskInput by DiveVoiceService.taskInput.collectAsState()
-                val canSubmit = snapshot.session.phase.acceptsTask() && voiceTaskInput in setOf("idle", "paused")
+                val handsFreeAgent by DiveVoiceService.handsFreeAgentMode.collectAsState()
+                val isFollowUp = snapshot.goal.isNotBlank() && snapshot.session.phase in setOf(
+                    my.aksara.nativeapp.feature.dive.DivePhase.PAUSED,
+                    my.aksara.nativeapp.feature.dive.DivePhase.COMPLETED,
+                    my.aksara.nativeapp.feature.dive.DivePhase.FAILED,
+                )
+                val canSubmit = (snapshot.session.phase.acceptsTask() || isFollowUp) && !handsFreeAgent && voiceTaskInput in setOf("idle", "paused")
                 AksaraText(uiLabel(
-                    "Name the app and goal. The goal and selected visible labels are sent to ILMU AI / eligible Adaptive Fallback only for this task; screen pixels and editable values are excluded.",
-                    "Nyatakan aplikasi dan matlamat. Matlamat dan label terpilih dihantar kepada ILMU AI / Adaptive Fallback yang layak hanya untuk tugasan ini; piksel skrin dan nilai input dikecualikan."
+                    "Device task shares the goal and visible labels with ILMU / eligible Adaptive. Saved preferences require Memory and Context Sharing. Images need separate consent.",
+                    "Tugasan kongsi matlamat dan label terpilih dengan ILMU / Adaptive yang layak. Keutamaan tersimpan memerlukan Memory dan Context Sharing. Imej perlukan kelulusan lain."
                 ), size = 12f, line = 18f)
                 BasicTextField(
                     value = goal,
@@ -111,9 +117,11 @@ internal fun DiveDeeperSettings() {
                         }
                     },
                 )
-                AksaraButton(uiLabel("Start device task", "Mulakan tugasan peranti"), {
+                AksaraButton(if (isFollowUp) uiLabel("Submit follow-up", "Hantar arahan susulan") else uiLabel("Start device task", "Mulakan tugasan peranti"), {
                     focus.clearFocus()
-                    if (DiveRuntime.startTask(goal.trim(), DiveAdaptivePlanner(context.applicationContext))) {
+                    val planner = DiveAdaptivePlanner(context.applicationContext)
+                    val admitted = if (isFollowUp) DiveRuntime.startFollowUp(goal.trim(), planner) else DiveRuntime.startTask(goal.trim(), planner)
+                    if (admitted) {
                         goal = ""
                         taskNotice = ""
                     } else taskNotice = busyNotice

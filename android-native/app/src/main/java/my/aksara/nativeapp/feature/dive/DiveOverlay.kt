@@ -143,21 +143,25 @@ internal class DiveOverlay(private val service: DiveAccessibilityService) : Life
                 val english = uiLabel("en", "ms") == "en"
                 val islandSignals = remember {
                     NativeRuntimeBus.state.map { runtime ->
-                        runtime.latest[DiveIslandPresentation.MODULE]?.status to
-                            runtime.latest[DiveIslandPresentation.VOICE_MODULE]?.status
+                        Triple(runtime.latest[DiveIslandPresentation.MODULE]?.status,
+                            runtime.latest[DiveIslandPresentation.VOICE_MODULE]?.status,
+                            runtime.latest[DiveIslandPresentation.AGENT_MODE_MODULE]?.status == "active")
                     }.distinctUntilChanged()
                 }
                 val signals by islandSignals.collectAsState(
                     initial = NativeRuntimeBus.state.value.let {
-                        it.latest[DiveIslandPresentation.MODULE]?.status to
-                            it.latest[DiveIslandPresentation.VOICE_MODULE]?.status
+                        Triple(it.latest[DiveIslandPresentation.MODULE]?.status,
+                            it.latest[DiveIslandPresentation.VOICE_MODULE]?.status,
+                            it.latest[DiveIslandPresentation.AGENT_MODE_MODULE]?.status == "active")
                     }
                 )
                 val status = DiveIslandPresentation.status(
                     signals.first ?: snapshot.session.phase.name.lowercase(Locale.ROOT),
-                    signals.second, english,
+                    signals.second, english, signals.third,
                 ).orEmpty()
                 val pending = snapshot.pendingApproval
+                val visualTask by service.visualTask.state.collectAsState()
+                LaunchedEffect(visualTask.request?.actionId) { if (visualTask.request != null) expanded = true }
                 // New approvals are visible without the user searching for them.
                 LaunchedEffect(pending?.actionId) {
                     if (pending != null) expanded = true
@@ -214,6 +218,7 @@ internal class DiveOverlay(private val service: DiveAccessibilityService) : Life
                                     }
                                 }
                                 if (receipt.isNotBlank()) AksaraText(receipt, size = 12f)
+                                DiveVisualTaskControls(service.visualTask, visualTask) { expanded = false }
                                 DiveVisualControls(service.visual, snapshot)
                                 // Reuse the actual workspace status mapper. Only
                                 // fixed runtime metadata is read; no screen data,

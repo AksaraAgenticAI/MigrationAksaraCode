@@ -182,9 +182,7 @@
     "first": "thinking-context"
    },
    "ranked": [
-    "thinking-context",
-    "settings-map",
-    "adaptive-providers"
+    "thinking-context"
    ]
   },
   {
@@ -1462,7 +1460,7 @@
     "app-update",
     "product-history",
     "document-intelligence",
-    "dive-deeper"
+    "retired-features"
    ]
   },
   {

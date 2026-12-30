@@ -52,6 +52,8 @@ data class VoiceState(
     val playbackLevel: Float = 0f,
     val oneShotPhase: VoiceOneShotPhase? = null,
     val oneShotPaused: Boolean = false,
+    val handsFreeAgentEnabled: Boolean = false,
+    val handsFreeAgentProcessing: Boolean = false,
     val latency:VoiceLatency=VoiceLatency(),
     val asrMetrics:VoiceAsrMetrics=VoiceAsrMetrics(null,null,null,null,null,null)
 )
@@ -96,6 +98,7 @@ class LiveVoiceClient(
     @Volatile private var chosenVoice="voice_1"
     @Volatile private var turnHandler:(suspend (String,List<VoiceContextTurn>,String,(String)->Unit,(String)->Unit)->VoiceTurnAnswer)?=null
     private var oneShot:VoiceOneShotInput?=null
+    private var handsFreeAgent:VoiceHandsFreeAgentInput?=null
     @Volatile private var oneShotHandler:(suspend (String,String,String)->VoiceTurnAnswer)?=null
     private var turnJob:Job?=null
     private var drainJob:Job?=null
@@ -130,11 +133,50 @@ class LiveVoiceClient(
 
     /** Configure the app's real chat adapter before the first capture. */
     fun setTurnHandler(handler:suspend (String,List<VoiceContextTurn>,String,(String)->Unit,(String)->Unit)->VoiceTurnAnswer){turnHandler=handler}
-    /** The tagged callback receives only a final from an isolated manual hold/commit, never ambient ASR. */
+    /** A tagged device callback is reachable only after isolated manual capture or explicit agent-mode VAD. */
     fun setOneShotTurnHandler(handler:suspend (tag:String,question:String,language:String)->VoiceTurnAnswer){oneShotHandler=handler}
 
+    /**
+     * The app must obtain explicit user opt-in. A fresh VAD socket is required, and mode
+     * switching during ordinary answer playback is refused to avoid treating our audio as a goal.
+     */
+    @Synchronized fun enableHandsFreeAgentInput(tag:String):Boolean {
+        if(tag.isBlank()||oneShot!=null||handsFreeAgent!=null||oneShotHandler==null||
+            !running.get()||!state.value.mic||!captureConsent()||focusSuspended||answering()||
+            state.value.phase in setOf("thinking","speaking"))return false
+        interruptTurn()
+        handsFreeAgent=VoiceHandsFreeAgentInput(tag,state.value.pushToTalk)
+        mutable.update{it.copy(pushToTalk=false,talkHeld=false,handsFreeAgentEnabled=true,
+            handsFreeAgentProcessing=false,micLevel=0f,capturingAudio=false)}
+        reconfigure("Preparing hands-free device agent…")
+        return true
+    }
+
+    @Synchronized fun disableHandsFreeAgentInput(tag:String) {
+        val input=handsFreeAgent?.takeIf{it.tag==tag}?:return
+        // Interrupted speech/task must not become an ordinary chat turn. An idle mode
+        // change is an explicit request to return to conversation, on a new socket.
+        clearHandsFreeAgent(reconnect=true,cancelAnswer=true,interrupted=input.inProgress)
+    }
+
+    /** Deliberate interruption of an agent turn: invalidate old playback/task tag, then prepare
+     * a new PTT socket. Do not briefly restore ordinary VAD while the user speaks a correction. */
+    @Synchronized fun interruptHandsFreeAgentForOneShot(agentTag:String,manualTag:String):Boolean {
+        val previous=handsFreeAgent?.takeIf{it.tag==agentTag}?:return false
+        if(manualTag.isBlank()||oneShot!=null||!running.get()||!state.value.mic||!captureConsent()||focusSuspended)return false
+        handsFreeAgent=null
+        interruptTurn()
+        val input=VoiceOneShotInput(manualTag,previous.previousPushToTalk)
+        oneShot=input
+        mutable.update{it.copy(pushToTalk=true,talkHeld=false,oneShotPhase=input.phase,
+            handsFreeAgentEnabled=false,handsFreeAgentProcessing=false,micLevel=0f,capturingAudio=false,
+            lastHeard="",lastSpoken="")}
+        reconfigure("Preparing voice correction…")
+        return true
+    }
+
     @Synchronized fun prepareOneShotInput(tag:String):Boolean {
-        if(tag.isBlank()||oneShot!=null||oneShotHandler==null||!running.get()||!state.value.mic||!captureConsent()||focusSuspended)return false
+        if(tag.isBlank()||oneShot!=null||handsFreeAgent!=null||oneShotHandler==null||!running.get()||!state.value.mic||!captureConsent()||focusSuspended)return false
         interruptTurn()
         val input=VoiceOneShotInput(tag,state.value.pushToTalk)
         oneShot=input
@@ -175,15 +217,32 @@ class LiveVoiceClient(
     @Synchronized private fun clearOneShot(reconnect:Boolean,cancelAnswer:Boolean,interrupted:Boolean=cancelAnswer){
         val input=oneShot?:return
         oneShot=null
+        restoreVoiceInput(input.previousPushToTalk,reconnect,cancelAnswer,interrupted)
+    }
+
+    @Synchronized private fun clearHandsFreeAgent(reconnect:Boolean,cancelAnswer:Boolean,interrupted:Boolean=cancelAnswer) {
+        val input=handsFreeAgent?:return
+        handsFreeAgent=null
+        restoreVoiceInput(input.previousPushToTalk,reconnect,cancelAnswer,interrupted)
+    }
+
+    @Synchronized private fun interruptDeviceInput(reconnect:Boolean,cancelAnswer:Boolean,interrupted:Boolean=cancelAnswer) {
+        if(oneShot!=null)clearOneShot(reconnect,cancelAnswer,interrupted)
+        else if(handsFreeAgent!=null)clearHandsFreeAgent(reconnect,cancelAnswer,interrupted)
+    }
+
+    private fun deviceTagIsCurrent(tag:String)=oneShot?.tag==tag||handsFreeAgent?.tag==tag
+
+    private fun restoreVoiceInput(previousPushToTalk:Boolean,reconnect:Boolean,cancelAnswer:Boolean,interrupted:Boolean) {
         if(cancelAnswer)interruptTurn()
         val park=interrupted&&running.get()
         if(park){
             retryJob?.cancel();retryJob=null
             closeAsr()
         }
-        mutable.update{it.copy(pushToTalk=input.previousPushToTalk,talkHeld=false,oneShotPhase=null,
-            mic=!park,oneShotPaused=park,micLevel=0f,capturingAudio=false,lastHeard="",lastSpoken="",
-            phase=if(park)"paused" else it.phase,message=if(park)"Manual input ended. Resume voice explicitly." else it.message)}
+        mutable.update{it.copy(pushToTalk=previousPushToTalk,talkHeld=false,oneShotPhase=null,
+            mic=!park,oneShotPaused=park,handsFreeAgentEnabled=false,handsFreeAgentProcessing=false,micLevel=0f,capturingAudio=false,lastHeard="",lastSpoken="",
+            phase=if(park)"paused" else it.phase,message=if(park)"Device voice input ended. Resume voice explicitly." else it.message)}
         if(reconnect&&!park&&running.get())reconfigure("Returning to voice conversation…")
     }
 
@@ -198,7 +257,7 @@ class LiveVoiceClient(
         val next=language.takeIf{it in setOf("ms","en","zh")}?: "ms"
         if(next==spokenLanguage)return
         spokenLanguage=next
-        if(oneShot!=null)clearOneShot(reconnect=false,cancelAnswer=true)
+        interruptDeviceInput(reconnect=false,cancelAnswer=true)
         if(running.get()&&!state.value.oneShotPaused) reconfigure("Updating speech language…")
     }
     fun setVoice(voice:String){if(voice in IlmuVoiceTransport.VOICES)chosenVoice=voice}
@@ -261,6 +320,8 @@ class LiveVoiceClient(
     /** Reconfiguration only replaces speech recognition. An admitted GLM/TTS turn stays on its route. */
     @Synchronized private fun reconfigure(reason:String){
         val id=epoch.get()
+        // A pending retry from the previous VAD/manual mode must not open an extra socket later.
+        retryJob?.cancel();retryJob=null
         closeAsr()
         attempts=0
         mutable.update{it.copy(ready=false,message=reason)}
@@ -319,6 +380,7 @@ class LiveVoiceClient(
                 catch(e:Exception){recover(id,"Audio could not be started: "+(e.message?:"unavailable"),false)}
             }
             is IlmuAsrEvent.SpeechStarted -> if(oneShot==null&&state.value.ready&&state.value.mic&&!focusSuspended&&!correctionPending){
+                if(handsFreeAgent?.speechStarted(event.itemId)==false)return
                 asrTurns.expect(event.itemId)
                 speechEndMs=null;gatewayAsrFinalMs=null
                 interruptTurn()
@@ -327,6 +389,9 @@ class LiveVoiceClient(
             is IlmuAsrEvent.SpeechStopped, is IlmuAsrEvent.Committed -> {
                 val isolated=oneShot
                 if(isolated!=null&&(event !is IlmuAsrEvent.Committed||!isolated.acknowledge(event.itemId)))return
+                val agent=handsFreeAgent
+                val eventItem=when(event){is IlmuAsrEvent.SpeechStopped->event.itemId;is IlmuAsrEvent.Committed->event.itemId;else->return}
+                if(agent!=null&&!agent.allowsFinal(eventItem))return
                 if(event is IlmuAsrEvent.SpeechStopped){asrTurns.expect(event.itemId);speechEndMs=clockMs()}
                 if(event is IlmuAsrEvent.Committed){asrTurns.expect(event.itemId,event.previousItemId);if(speechEndMs==null)speechEndMs=clockMs()}
                 micBytes=0
@@ -335,22 +400,25 @@ class LiveVoiceClient(
             }
             is IlmuAsrEvent.Transcript -> if(state.value.ready&&state.value.mic&&!focusSuspended&&!correctionPending){
                 val isolated=oneShot
-                if(isolated==null){
+                val agent=handsFreeAgent
+                if(isolated==null&&agent==null){
                     asrTurns.complete(event.itemId,event.text)?.let{transcript->
                         if(transcript.isNotBlank())submitTurn(id,transcript)
                         else if(!answering())mutable.update{it.copy(phase="listening",message="No speech was recognized.")}
                     }
-                }else if(isolated.allowsFinal(event.itemId)){
+                }else if(isolated!=null&&isolated.allowsFinal(event.itemId)){
                     asrTurns.complete(event.itemId,event.text)?.let{transcript->submitRecognizedTurn(id,transcript)}
+                }else if(agent?.allowsFinal(event.itemId)==true){
+                    asrTurns.complete(event.itemId,event.text)?.let{transcript->submitHandsFreeDeviceTurn(id,transcript)}
                 }
             }
             is IlmuAsrEvent.Failure -> if(event.code=="asr_transcription_failed"){
-                if(oneShot!=null)clearOneShot(reconnect=true,cancelAnswer=true)
+                if(oneShot!=null||handsFreeAgent!=null)interruptDeviceInput(reconnect=false,cancelAnswer=true)
                 else event.itemId?.let{asrTurns.complete(it,"")}?.takeIf{it.isNotBlank()}?.let{submitTurn(id,it)}
-                if(!answering())mutable.update{it.copy(phase="listening",message="Speech could not be recognized. Please speak again.")}
+                if(!answering()&&!state.value.oneShotPaused)mutable.update{it.copy(phase="listening",message="Speech could not be recognized. Please speak again.")}
             }else if(event.code=="asr_http_401"&&!authRetryUsed){
                 authRetryUsed=true
-                clearOneShot(reconnect=false,cancelAnswer=true)
+                interruptDeviceInput(reconnect=false,cancelAnswer=true)
                 if(state.value.oneShotPaused)return
                 closeAsr()
                 retryJob?.cancel()
@@ -384,7 +452,7 @@ class LiveVoiceClient(
      * A PTT/muted idle connection parks, without paying for a replacement or stopping GLM/TTS. */
     @Synchronized private fun renewAsr(id:Int,reason:String,retryable:Boolean){
         if(!active(id))return
-        clearOneShot(reconnect=false,cancelAnswer=true)
+        interruptDeviceInput(reconnect=false,cancelAnswer=true)
         closeAsr()
         retryJob?.cancel()
         if(state.value.oneShotPaused)return
@@ -427,15 +495,30 @@ class LiveVoiceClient(
         submitTurn(id,question,input.tag)
     }
 
+    @Synchronized private fun submitHandsFreeDeviceTurn(id:Int,question:String) {
+        val input=handsFreeAgent?:return
+        if(question.isBlank()){
+            input.nextUtterance()
+            mutable.update{it.copy(phase="listening",message="No speech was recognized.")}
+            return
+        }
+        if(!input.claim())return
+        mutable.update{it.copy(handsFreeAgentProcessing=true)}
+        // Park ASR and microphone transport during planning, local confirmation, device actions
+        // and the entire spoken receipt. A new VAD socket opens only after native playback drains.
+        closeAsr()
+        submitTurn(id,question,input.tag)
+    }
+
     @Synchronized private fun submitTurn(id:Int,question:String,oneShotTag:String?=null){
         if(!captureConsent()){
-            if(oneShotTag!=null)clearOneShot(reconnect=false,cancelAnswer=true)
+            if(oneShotTag!=null&&deviceTagIsCurrent(oneShotTag))interruptDeviceInput(reconnect=false,cancelAnswer=true)
             return
         }
         val handler=turnHandler
         val isolated=oneShotHandler
         if((oneShotTag==null&&handler==null)||(oneShotTag!=null&&isolated==null)){
-            if(oneShotTag!=null)clearOneShot(reconnect=true,cancelAnswer=true)
+            if(oneShotTag!=null&&deviceTagIsCurrent(oneShotTag))interruptDeviceInput(reconnect=false,cancelAnswer=true)
             else mutable.update{it.copy(phase="listening",lastHeard=question,message="The voice chat adapter is unavailable.")}
             return
         }
@@ -552,8 +635,8 @@ class LiveVoiceClient(
                 }
             }catch(e:CancellationException){
                 synchronized(this@LiveVoiceClient){
-                    if(oneShotTag!=null&&oneShot?.tag==oneShotTag)
-                        clearOneShot(reconnect=false,cancelAnswer=false,interrupted=true)
+                    if(oneShotTag!=null&&deviceTagIsCurrent(oneShotTag))
+                        interruptDeviceInput(reconnect=false,cancelAnswer=false,interrupted=true)
                 }
                 throw e
             }
@@ -561,7 +644,7 @@ class LiveVoiceClient(
                 synchronized(this@LiveVoiceClient){
                     if(current()){
                         if(oneShotTag!=null){
-                            clearOneShot(reconnect=false,cancelAnswer=false,interrupted=true)
+                            interruptDeviceInput(reconnect=false,cancelAnswer=false,interrupted=true)
                             invalidatePlayback()
                             runCatching{outputTrack?.pause();outputTrack?.flush();if(!focusSuspended)outputTrack?.play()}
                         }else{
@@ -600,6 +683,11 @@ class LiveVoiceClient(
                     completedTurn=false
                     correctionPending=false
                     if(oneShot?.phase==VoiceOneShotPhase.ANSWERING)clearOneShot(reconnect=true,cancelAnswer=false)
+                    else if(handsFreeAgent?.claimed==true){
+                        handsFreeAgent?.nextUtterance()
+                        mutable.update{it.copy(handsFreeAgentProcessing=false,lastHeard="",lastSpoken="")}
+                        reconfigure("Listening for the next device task…")
+                    }
                     else mutable.update{current->if(!focusSuspended&&current.phase!="paused")
                         current.copy(phase=if(current.ready)"listening" else "paused",
                             message=if(current.ready)"Listening." else "Speech paused. Enable the microphone or hold to speak.") else current}
@@ -628,7 +716,7 @@ class LiveVoiceClient(
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if(active(id)) {
                         focusSuspended = true
                         synchronized(this@LiveVoiceClient){
-                            if(oneShot!=null)clearOneShot(reconnect=true,cancelAnswer=true)
+                            interruptDeviceInput(reconnect=false,cancelAnswer=true)
                             interruptTurn();socket?.clear();asrTurns.discardPending();micBytes=0
                         }
                         runCatching { outputTrack?.pause(); outputTrack?.flush() }
@@ -858,7 +946,7 @@ class LiveVoiceClient(
         if (next > 3) { endWithError("Voice could not be restored after three attempts. " + why); return }
         attempts = next
         val invalidated = epoch.incrementAndGet()
-        clearOneShot(reconnect=false,cancelAnswer=true)
+        interruptDeviceInput(reconnect=false,cancelAnswer=true)
         tearDownTransport()
         if(state.value.oneShotPaused){
             mutable.update{it.copy(phase="paused",message="Manual input ended. Resume voice explicitly.",ready=false)}
@@ -1050,7 +1138,7 @@ class LiveVoiceClient(
     /** Explicit correction is a new text turn, never a replay of recorded audio. */
     @Synchronized fun sendCaptionCorrection(value:String):Boolean {
         val corrected=value.trim()
-        if(oneShot!=null||corrected.isBlank()||corrected.length>32_000||!running.get()||!state.value.ready)return false
+        if(oneShot!=null||handsFreeAgent!=null||corrected.isBlank()||corrected.length>32_000||!running.get()||!state.value.ready)return false
         socket?.clear();asrTurns.discardPending();micBytes=0
         speechEndMs=null;gatewayAsrFinalMs=null
         submitTurn(epoch.get(),corrected)
@@ -1069,14 +1157,14 @@ class LiveVoiceClient(
     }
 
     @Synchronized fun setPushToTalk(enabled:Boolean) {
-        if(oneShot!=null||state.value.oneShotPaused)return
+        if(oneShot!=null||handsFreeAgent!=null||state.value.oneShotPaused)return
         if(state.value.pushToTalk==enabled)return
         mutable.update{it.copy(pushToTalk=enabled,talkHeld=false,micLevel=0f,capturingAudio=false)}
         if(running.get())reconfigure("Updating microphone mode…")
     }
 
     @Synchronized fun setTalkHeld(pressed:Boolean){
-        if(oneShot==null)setTalkHeldInternal(pressed)
+        if(oneShot==null&&handsFreeAgent==null)setTalkHeldInternal(pressed)
     }
 
     private fun setTalkHeldInternal(pressed:Boolean):Boolean {
@@ -1107,7 +1195,7 @@ class LiveVoiceClient(
 
     @Synchronized fun setMic(enabled:Boolean){
         if(enabled&&state.value.oneShotPaused)return
-        if(!enabled)clearOneShot(reconnect=false,cancelAnswer=true)
+        if(!enabled)interruptDeviceInput(reconnect=false,cancelAnswer=true)
         mutable.update{it.copy(mic=enabled,micLevel=if(enabled)it.micLevel else 0f,capturingAudio=enabled&&it.capturingAudio)}
         if(!enabled){
             socket?.clear();asrTurns.discardPending();micBytes=0
@@ -1141,7 +1229,7 @@ class LiveVoiceClient(
         val parked=state.value.oneShotPaused
         epoch.incrementAndGet()
         running.set(false)
-        clearOneShot(reconnect=false,cancelAnswer=true)
+        interruptDeviceInput(reconnect=false,cancelAnswer=true)
         retryJob?.cancel(); retryJob = null
         tearDownTransport()
         supervisor.cancel()
@@ -1155,6 +1243,7 @@ class LiveVoiceClient(
             microphoneDevice="Not verified",outputDevice="Not verified",routeWarning="",
             routes=emptyList(),selectedRouteId=null,talkHeld=false,micLevel=0f,
             mic=if(parked)true else mutable.value.mic,oneShotPhase=null,oneShotPaused=false,
+            handsFreeAgentEnabled=false,handsFreeAgentProcessing=false,
             echoCancellation=false,noiseSuppression=false,automaticGainControl=false)
     }
 }

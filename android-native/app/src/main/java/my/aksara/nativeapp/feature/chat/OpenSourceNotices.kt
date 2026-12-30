@@ -76,6 +76,7 @@ private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAks
             "Dive Deeper · Dynamic Island Android" to "Dynamic-Island-Android-MIT.txt",
             "Dive Deeper · AndroidWorld" to "AndroidWorld-LICENSE.txt",
             "Dive Deeper · DroidRun" to "DroidRun-MIT.txt",
+            "Dive Deeper · Skydive iOS" to "Skydive-iOS-Apache-2.0.txt",
         )){
             AksaraButton(label,{reading=if(reading==file)null else file},Modifier.fillMaxWidth(),height=36.dp)
             // One text node per paragraph group keeps a long licence scrollable without a single huge layout.

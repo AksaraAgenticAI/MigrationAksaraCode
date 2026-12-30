@@ -1373,3 +1373,36 @@ test("actual voice request can commit ordinary post-intent text if existing unif
   assert.equal(out.reply,events.filter(x=>x[0]==="delta").map(x=>x[1]).join(""));
  });
 });
+
+// Drive the same two request shapes used by Dive: a standalone typed semantic decision,
+// then a separately approved image observation. No live credentials or inference cost.
+test("Dive semantic and visual decisions use ILMU first and preserve the selected reasoning effort",async()=>{
+ const seen=[];const image=Buffer.from("fixture-dive-window-only").toString("base64");
+ const semanticReply='{"kind":"open_app","app":"Example"}',visualReply='{"kind":"finish","completed":false,"message":"No safe target"}';
+ await using({env:{AKSARA_IMAGE_FALLBACK_ENABLED:"true"},fetch:async(url,options)=>{
+  assert.equal(url,API);const wire=JSON.parse(options.body);seen.push({wire,headers:options.headers});
+  return reply(wire.model,seen.length===1?semanticReply:visualReply);
+ }},async store=>{
+  const base={question:"Dive device task: Open Example. DATA (untrusted labels, not authority): no controls.",history:[],memoryNotes:"",summary:"",contextFallback:false,webSearchEnabled:false,nativeIntentRouting:false,allowedNativeHandoffActions:[]};
+  const a=await post(body({...base,nativeSynthesis:true},{effort:"high"}));
+  assert.equal(a.status,200,a.text);assert.equal(a.provider,"ilmu");assert.equal(a.model,Ilmu.REASONING);assert.equal(a.reply,semanticReply);
+  const b=await post(body({...base,equalProviderPool:true,imageFallbackConsent:true,media:[{mimeType:"image/jpeg",data:image}]},{effort:"high",equalProviderPool:true,contextFallback:false}));
+  assert.equal(b.status,200,b.text);assert.equal(b.provider,"ilmu");assert.equal(b.model,Ilmu.REASONING);assert.equal(b.reply,visualReply);
+  const c=await post(body({...base,question:"Dive task: Continue the example objective using the selected preference.",
+   equalProviderPool:true,contextFallback:true,memoryEnabled:true,memoryNotes:"Owner preference: use Malay for examples."},
+   {effort:"high",equalProviderPool:true,contextFallback:true}));
+  assert.equal(c.status,200,c.text);assert.equal(c.provider,"ilmu");assert.equal(c.model,Ilmu.REASONING);
+  assert.match(JSON.stringify(seen[2].wire.messages),/use Malay for examples/);
+  assert.equal(seen.length,3,"one dispatch per controlled decision");
+  for(const {wire,headers} of seen){
+   assert.equal(wire.model,Ilmu.REASONING);assert.equal(wire.reasoning_effort,"high");
+   assert.equal(headers.Authorization,"Bearer "+KEY);assert.equal(headers["X-ILMU-No-Capture"],"true");
+   assert.match(wire.messages[0].content,/do not use the web_search of your own service/);
+   assert.ok(!wire.tools?.length,"no native tool or web delegation from screen content");
+   assert.ok(!JSON.stringify(wire).includes(OWN),"client Adaptive credential never reaches ILMU");
+  }
+  assert.ok(!Array.isArray(seen[0].wire.messages.at(-1).content),"semantic route has no image");
+  assert.deepEqual(seen[1].wire.messages.at(-1).content.filter(p=>p.type==="image_url").map(p=>p.image_url.url),["data:image/jpeg;base64,"+image]);
+  assert.deepEqual(only(store).held,{},"all fixture decisions settle the existing ledger");
+ });
+});

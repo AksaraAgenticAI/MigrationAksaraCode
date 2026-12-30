@@ -10,25 +10,46 @@ import kotlinx.coroutines.flow.asStateFlow
 internal object DiveIslandPresentation {
     const val MODULE = "dive.session"
     const val VOICE_MODULE = "dive.voice"
+    const val AGENT_MODE_MODULE = "dive.voice.mode"
     const val LABEL = "Dive Deeper"
     const val PAGE = "settings:Dive Deeper"
 
     fun sessionVisible(phase: String?) = phase in setOf(
         "observing", "planning", "awaiting_confirmation", "executing",
-        "verifying", "completed", "failed",
+        "verifying", "paused", "completed", "failed",
     )
 
     /** An unrelated primary activity (including recovery) retains its controls. */
     fun secondaryStopVisible(primaryLabel: String, expanded: Boolean, active: Boolean, cancellable: Boolean) =
         primaryLabel != LABEL && !expanded && active && cancellable
 
-    fun status(phase: String?, voice: String?, english: Boolean): String? {
+    fun status(phase: String?, voice: String?, english: Boolean, agentMode: Boolean = false): String? {
         fun text(en: String, ms: String) = if (english) en else ms
+        if (agentMode && sessionVisible(phase)) {
+            // Active local approval/execution has priority, but a terminal task must
+            // not conceal the still-enabled next-utterance microphone mode.
+            return when (phase) {
+                "planning" -> text("Agent · Planning", "Ejen · Merancang")
+                "awaiting_confirmation" -> text("Agent · Approval required", "Ejen · Kelulusan diperlukan")
+                "executing" -> text("Agent · Executing", "Ejen · Melaksanakan")
+                "verifying" -> text("Agent · Verifying", "Ejen · Mengesahkan")
+                "paused" -> text("Agent · Task paused", "Ejen · Tugasan dijeda")
+                else -> when (voice) {
+                    "listening" -> text("Agent listening", "Ejen mendengar")
+                    "thinking" -> text("Agent thinking", "Ejen berfikir")
+                    "speaking" -> text("Agent speaking", "Ejen bercakap")
+                    "connecting", "reconnecting" -> text("Connecting agent", "Menyambung ejen")
+                    "paused" -> text("Agent paused", "Ejen dijeda")
+                    else -> text("Hands-free agent active", "Ejen bebas tangan aktif")
+                }
+            }
+        }
         return when (phase) {
             "planning" -> text("Planning device task", "Merancang tugasan peranti")
             "awaiting_confirmation" -> text("Approval required", "Kelulusan diperlukan")
             "executing" -> text("Executing device action", "Melaksanakan tindakan peranti")
             "verifying" -> text("Verifying action", "Mengesahkan tindakan")
+            "paused" -> text("Device task paused", "Tugasan peranti dijeda")
             "completed" -> text("Task complete", "Tugasan selesai")
             "failed" -> text("Task needs attention", "Tugasan memerlukan perhatian")
             "observing" -> when (voice) {

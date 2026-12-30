@@ -151,7 +151,12 @@ The complete upstream MIT text ships at
 [`AgentScreen.kt` at 231a5fb9155ac2b49ae3afd0502310d77be811e8](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/AgentScreen.kt)
 (MIT, Copyright (c) 2026 Larry Wang). The adaptation uses Aksara's zero-based
 observation indices and its own permission, generation and revision checks.
-See `android-native/app/src/main/assets/licenses/Freedive-MIT.txt`.
+Dive visual grounding additionally adapts
+[`AgentGeometry.kt`](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/AgentGeometry.kt)
+and [`AgentGesture.kt`](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/AgentGesture.kt):
+`DiveVisualGeometry.kt` maps normalized coordinates back to the exact
+captured window and proves containment/occlusion conservatively. See
+`android-native/app/src/main/assets/licenses/Freedive-MIT.txt`.
 
 **Dynamic Island Android geometry** — adapted from
 [`IslandOverlay.kt` at f9173d680cf9fda1f604b81a3f12d72ff9cf0075](https://github.com/ajitpal/dynamic-island-android/blob/f9173d680cf9fda1f604b81a3f12d72ff9cf0075/app/src/main/java/com/ajit/dynamicisland/ui/IslandOverlay.kt)
@@ -176,6 +181,17 @@ closed action-to-argument schema and exact argument validation in Kotlin;
 it rejects extra/duplicate keys and invalid types. No macro replay, Python,
 Pydantic, host controller or cloud device dependency is imported.
 See `android-native/app/src/main/assets/licenses/DroidRun-MIT.txt`.
+
+**Skydive iOS/cell-use visual command evidence** — adapted from
+[`SelectedSequenceGate.swift` at 10456012c84261a648005dc594c07bde4c5a5370](https://github.com/JuanQuenga/skydive-ios/blob/10456012c84261a648005dc594c07bde4c5a5370/Runtime/Sources/PhoneProbeCore/SelectedSequenceGate.swift)
+(Apache-2.0, Copyright 2026 Raynan Wuyep and cell-use contributors).
+`DiveVisualCommandGate` adapts the exact matching acknowledgement,
+strictly increasing frames and post-acceptance evidence guard to one
+controller-owned Android action ID and native uptime clock. No iOS
+transport, local tunnel, Rust bridge or second task controller is shipped.
+The complete upstream LICENSE and NOTICE are bundled at
+`android-native/app/src/main/assets/licenses/Skydive-iOS-Apache-2.0.txt`
+and `android-native/app/src/main/assets/licenses/Skydive-iOS-NOTICE.txt`.
 
 The source-level adoption and non-adoption decisions, pinned source blob IDs,
 and official Android API constraints are recorded in

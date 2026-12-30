@@ -31,6 +31,30 @@ internal object DiveObservationPolicy {
             .joinToString("").trim().take(100).takeIf { it.isNotBlank() }
     }
 
+    /** Explicit metadata fallback, not a guessed image/icon action. Never expose a raw package resource path. */
+    fun resourceLabel(resourceId: String?): String? {
+        val suffix = resourceId?.substringAfterLast('/')?.takeIf { it.length in 2..100 } ?: return null
+        val readable = suffix.replace('_', ' ').replace('-', ' ').trim()
+        if (readable.none(Char::isLetter) || readable.lowercase() in setOf("button", "icon", "view", "control", "container", "item")) return null
+        return shareableLabel(readable)
+    }
+
+    private fun controlName(label: String): String =
+        label.trim().lowercase().split(' ').filterNot { it in setOf("button", "icon", "action", "control") }.joinToString(" ")
+
+    fun reactionControl(label: String): Boolean = controlName(label) in
+        setOf("like", "liked", "unlike", "remove like", "suka", "batal suka", "赞", "点赞", "取消点赞")
+
+    /** Known send/post controls require an owned draft and exact local content/destination approval.
+     * Arbitrary app labels are not an exhaustive transaction classifier; unknown mutations still need approval.
+     */
+    fun externalTextCommit(label: String, editorVisible: Boolean): Boolean {
+        val name = controlName(label)
+        return name in setOf("post", "send", "send message", "publish", "submit", "post comment", "send comment",
+            "submit comment", "hantar", "hantar mesej", "hantar komen", "siar", "terbit", "发送", "发表", "发布", "提交") ||
+            (editorVisible && name in setOf("comment", "reply", "komen", "balas", "评论", "回复"))
+    }
+
     // Labels are not authority and arbitrary UI effects cannot be inferred from them. Obvious final
     // payment/trade/wager controls must be operated directly in their app, even with a generic tap.
     private val ownerOnlyCommitLabels = setOf(
@@ -40,7 +64,7 @@ internal object DiveObservationPolicy {
         "pay for prescription", "beli", "bayar", "bayar sekarang", "sahkan pembelian",
         "sahkan bayaran", "buat pertaruhan", "购买", "支付", "立即支付", "确认支付", "下注", "确认交易"
     )
-    fun ownerOnlyCommit(label: String): Boolean = label.trim().lowercase() in ownerOnlyCommitLabels
+    fun ownerOnlyCommit(label: String): Boolean = controlName(label) in ownerOnlyCommitLabels
 
     fun allowedPackage(name: String, ownPackage: String): Boolean =
         name.isNotBlank() && name != ownPackage && name != "com.android.systemui" &&

@@ -24,7 +24,9 @@ OpenRing Contributors). The complete MIT license is at `licenses/OpenRing-MIT.tx
 
 Dive Deeper adapts Freedive `AgentScreen.kt` (commit
 231a5fb9155ac2b49ae3afd0502310d77be811e8, MIT, Copyright (c) 2026 Larry Wang)
-for exact observation-ID binding. License: `licenses/Freedive-MIT.txt`.
+for exact observation-ID binding, and `AgentGeometry.kt` / `AgentGesture.kt`
+at the same commit for native visual window geometry and conservative
+occlusion checking. License: `licenses/Freedive-MIT.txt`.
 
 Dive Deeper adapts Dynamic Island Android `IslandOverlay.kt` (commit
 f9173d680cf9fda1f604b81a3f12d72ff9cf0075, MIT, Copyright (c) 2026 Ajit Kumar
@@ -40,6 +42,13 @@ Dive Deeper adapts DroidRun/Mobilerun `replay_actions.py` (commit
 098842a8b31afbfaab0cde586ae617670f777101, MIT, Copyright (c) 2025 Niels Schmidt)
 for the closed typed action argument schema in Kotlin. License:
 `licenses/DroidRun-MIT.txt`. No upstream replay or host controller is included.
+
+Dive Deeper adapts Skydive iOS/cell-use `SelectedSequenceGate.swift`
+(commit 10456012c84261a648005dc594c07bde4c5a5370, Apache-2.0,
+Copyright 2026 Raynan Wuyep and cell-use contributors) for exact one-shot
+gesture acknowledgment and strictly newer post-ack frame evidence. Complete
+upstream license and notice: `licenses/Skydive-iOS-Apache-2.0.txt` and
+`licenses/Skydive-iOS-NOTICE.txt`. No iOS transport/tunnel is included.
 
 ## Free Fallback provider marks
 

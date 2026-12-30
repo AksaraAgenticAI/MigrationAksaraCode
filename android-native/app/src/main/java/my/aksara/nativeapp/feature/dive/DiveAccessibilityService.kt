@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +27,9 @@ import kotlinx.coroutines.launch
 internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal val visual = DiveVisualObservation(this, scope)
+    internal val visualTask = DiveVisualTaskObservation(this, scope)
+    override suspend fun visualStep(request: DiveVisualTaskRequest): DiveVisualStepResult = visualTask.run(request)
+    private val inputTracker = DiveInputTracker()
     private var overlay: DiveOverlay? = null
     private var observerJob: Job? = null
     private var observedGeneration = -1L
@@ -34,6 +38,8 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 visual.cancel()
+                visualTask.cancel()
+                inputTracker.clear()
                 DiveRuntime.stopFromDevice(this@DiveAccessibilityService)
                 overlay?.hide()
             }
@@ -43,6 +49,8 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
     override fun onServiceConnected() {
         super.onServiceConnected()
         visual.cancel()
+        visualTask.cancel()
+        inputTracker.clear()
         if (observerJob != null) DiveRuntime.stopFromDevice(this)
         observerJob?.cancel()
         overlay?.close()
@@ -60,10 +68,14 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
             }.collectLatest { (snapshot, visible) ->
                 if (!DiveRuntime.ownsDevice(this@DiveAccessibilityService)) {
                     visual.cancel()
+                    visualTask.cancel()
                     overlay?.hide()
                     return@collectLatest
                 }
+                if (inputTracker.generation != snapshot.session.generation ||
+                    !snapshot.session.taskRunning) inputTracker.clear()
                 visual.sync(snapshot)
+                visualTask.sync(snapshot)
                 DiveIslandRuntime.sync(this@DiveAccessibilityService, snapshot)
                 if (snapshot.session.isActive && snapshot.session.generation != observedGeneration) {
                     observedGeneration = snapshot.session.generation
@@ -77,11 +89,18 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val session = DiveRuntime.state.value.session
         if (!session.isActive || !DiveRuntime.ownsDevice(this)) return
-        if (locked()) { visual.cancel(); DiveRuntime.stopFromDevice(this); overlay?.hide(); return }
+        if (locked()) { visual.cancel(); visualTask.cancel(); inputTracker.clear(); DiveRuntime.stopFromDevice(this); overlay?.hide(); return }
         // Re-read the actual active window even when event source is an excluded app or our overlay.
         // Returning early on an excluded event leaves a stale external target visible.
-        DiveRuntime.observeFromDevice(this, session.generation, currentScreen())
+        val scan = fresh()
+        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            val signal = inputSignal(event, scan, session.generation)
+            if (signal != null && inputTracker.onTextChanged(signal) == DiveInputEventResult.INVALIDATED)
+                DiveRuntime.invalidateInputObservation(this, session.generation)
+        }
+        DiveRuntime.observeFromDevice(this, session.generation, scan.screen)
         visual.sync(DiveRuntime.state.value)
+        visualTask.sync(DiveRuntime.state.value)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -90,11 +109,14 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
         val session = DiveRuntime.state.value.session
         if (session.isActive) DiveRuntime.observeFromDevice(this, session.generation, currentScreen())
         visual.sync(DiveRuntime.state.value)
+        visualTask.sync(DiveRuntime.state.value)
     }
 
-    override fun onInterrupt() { visual.cancel(); DiveRuntime.stopFromDevice(this) }
+    override fun onInterrupt() { visual.cancel(); visualTask.cancel(); inputTracker.clear(); DiveRuntime.stopFromDevice(this) }
     override fun onDestroy() {
         visual.cancel()
+        visualTask.cancel()
+        inputTracker.clear()
         DiveRuntime.detachDevice(this)
         if (screenReceiverRegistered) { unregisterReceiver(screenReceiver); screenReceiverRegistered = false }
         observerJob?.cancel()
@@ -131,6 +153,27 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
 
     override fun currentScreen(): DiveScreen = fresh().screen
 
+    // TYPE_VIEW_TEXT_CHANGED is metadata only. Never call event.text/beforeText or source.text.
+    private fun inputSignal(event: AccessibilityEvent, scan: Scan, generation: Long): DiveTextChangedSignal? {
+        val key = inputTracker.fieldKey ?: return null
+        return try {
+            val expected = scan.targets.singleOrNull { it.element.editable && it.element.uniqueEditable &&
+                it.element.stableKey == key }
+            val source = event.source
+            val same = expected != null && source != null && source == expected.node &&
+                source.isEditable && !protectedNode(source) && !scan.screen.protectedSurface
+            DiveTextChangedSignal(generation, event.packageName?.toString().orEmpty(), event.windowId,
+                if (same) key else null, event.eventTime, same)
+        } catch (_: RuntimeException) {
+            DiveTextChangedSignal(generation, event.packageName?.toString().orEmpty(), event.windowId,
+                null, event.eventTime, false)
+        }
+    }
+
+    override fun inputChangeObserved(bound: DiveBoundAction): Boolean = inputTracker.observed(bound)
+    override fun sealInput(bound: DiveBoundAction): DiveInputProof? = inputTracker.seal(bound, fresh().screen)
+    override fun isInputCurrent(proof: DiveInputProof): Boolean = inputTracker.current(proof, fresh().screen)
+
     /** Only the overlay's explicit user button calls this, on the service main thread. */
     internal fun manualTap(tap: DiveManualTap): Boolean {
         val old = DiveRuntime.state.value
@@ -141,7 +184,8 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
             return false
         }
         val expected = old.screen.item(tap.index) ?: return false
-        if (DiveActionKind.TAP !in expected.kinds) return false
+        if (DiveActionKind.TAP !in expected.kinds ||
+            DiveObservationPolicy.externalTextCommit(expected.label, old.elements.any { it.editable })) return false
         return DiveRuntime.manualTapOnce(this, tap) {
             val confirmed = fresh()
             if (confirmed.screen != old.screen) return@manualTapOnce false
@@ -179,6 +223,7 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
         val command = bound.command
         if (command.kind != DiveActionKind.OPEN_APP &&
             !DiveObservationPolicy.agentAllowedPackage(scan.screen.packageName, packageName)) return DiveDispatch.BLOCKED
+        if (bound.draft != null && !inputTracker.current(bound.draft.proof, scan.screen)) return DiveDispatch.STALE
         if (bound.launch != null && resolveLaunch(command.app.orEmpty()) != bound.launch) return DiveDispatch.STALE
         return DiveRuntime.dispatchOnce(this, bound, approval) {
             // Stop/approval claim and the final synchronous OS invocation share the controller lock.
@@ -192,7 +237,11 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
             }
             if (target != null && !exactLiveTarget(target, confirmed.screen)) return@dispatchOnce DiveDispatch.STALE
             if (target != null && command.kind in setOf(DiveActionKind.TAP, DiveActionKind.LONG_PRESS) &&
-                DiveObservationPolicy.ownerOnlyCommit(target.element.label)) return@dispatchOnce DiveDispatch.BLOCKED
+                (DiveObservationPolicy.ownerOnlyCommit(target.element.label) ||
+                    (bound.draft == null && DiveObservationPolicy.externalTextCommit(target.element.label,
+                        confirmed.screen.elements.any { it.editable })))) return@dispatchOnce DiveDispatch.BLOCKED
+            if (bound.draft != null && !inputTracker.current(bound.draft.proof, confirmed.screen))
+                return@dispatchOnce DiveDispatch.STALE
             val accepted = try {
                 when (command.kind) {
                     DiveActionKind.OPEN_APP -> {
@@ -217,6 +266,7 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                             DiveActionKind.TYPE_TEXT -> {
                                 if (!live.isEditable || !live.supports(AccessibilityNodeInfo.ACTION_SET_TEXT) ||
                                     bound.element?.uniqueEditable != true) return@dispatchOnce DiveDispatch.STALE
+                                if (!inputTracker.arm(bound, SystemClock.uptimeMillis())) return@dispatchOnce DiveDispatch.BLOCKED
                                 live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command.text)
                                 })
@@ -226,9 +276,16 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                     }
                 }
             } catch (_: RuntimeException) { false }
+            if (command.kind == DiveActionKind.TYPE_TEXT) inputTracker.markAccepted(bound, accepted)
+            // Once the reviewed action has been dispatched, this draft can never be replayed.
+            if (bound.draft != null) inputTracker.clear()
             if (accepted) DiveDispatch.ACCEPTED else DiveDispatch.REJECTED
         }
     }
+
+    private fun stableNodeKey(node: AccessibilityNodeInfo, path: String): String =
+        listOf(path, node.viewIdResourceName.orEmpty(), node.className?.toString().orEmpty(),
+            if (Build.VERSION.SDK_INT >= 33) node.uniqueId.orEmpty() else "", node.hashCode()).joinToString("|")
 
     private fun nodeIdentity(node: AccessibilityNodeInfo, path: String): String {
         val bounds = Rect().also(node::getBoundsInScreen)
@@ -244,18 +301,33 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
         if (!node.refresh() || !node.isVisibleToUser || !node.isEnabled || protectedNode(node) ||
             node.windowId != screen.windowId || node.packageName?.toString() != screen.packageName) return false
         val path = target.element.identity.substringBefore('|')
-        if (nodeIdentity(node, path) != target.element.identity) return false
+        if (nodeIdentity(node, path) != target.element.identity ||
+            stableNodeKey(node, path) != target.element.stableKey) return false
         val label = if (target.element.editable) {
             if (!node.isEditable) return false
             "Editable field"
         } else {
             if (DiveObservationPolicy.privateField(false, node.isEditable, node.className?.toString())) return false
-            DiveObservationPolicy.shareableLabel((node.contentDescription ?: node.text)?.toString())
-                ?: if (node.isScrollable && node.contentDescription == null && node.text == null) "Scrollable region" else return false
+            actionableLabel(node) ?: return false
         }
         val active = rootInActiveWindow ?: return false
         return label == target.element.label && active.windowId == screen.windowId &&
             active.packageName?.toString() == screen.packageName && !locked()
+    }
+
+    private fun actionableLabel(node: AccessibilityNodeInfo): String? {
+        val content = (node.contentDescription ?: node.text)?.toString()
+        if (!content.isNullOrBlank()) return DiveObservationPolicy.shareableLabel(content)
+        return DiveObservationPolicy.resourceLabel(node.viewIdResourceName)
+            ?: if (node.isScrollable) "Scrollable region" else null
+    }
+
+    private fun localPosition(node: AccessibilityNodeInfo, rootBounds: Rect): String {
+        val bounds = Rect().also(node::getBoundsInScreen)
+        if (rootBounds.width() <= 0 || rootBounds.height() <= 0 || bounds.isEmpty) return ""
+        val x = ((bounds.centerX() - rootBounds.left).toLong() * 100 / rootBounds.width()).coerceIn(0, 100)
+        val y = ((bounds.centerY() - rootBounds.top).toLong() * 100 / rootBounds.height()).coerceIn(0, 100)
+        return "$x% across, $y% down the active app"
     }
 
     private fun AccessibilityNodeInfo.supports(id: Int): Boolean = actionList.any { it.id == id }
@@ -282,6 +354,7 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
 
     private fun compact(root: AccessibilityNodeInfo, activePackage: String): Scan {
         val result = ArrayList<Target>(80)
+        val rootBounds = Rect().also(root::getBoundsInScreen)
         val queue = ArrayDeque<Queued>()
         queue.add(Queued(root, 0, "0"))
         // Adapted from AndroidWorld AccessibilityTreeCreator.kt processNodesInWindow
@@ -322,8 +395,7 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                         actions.add(DiveActionKind.SCROLL)
                         actions.add(DiveActionKind.SWIPE)
                     }
-                    label = DiveObservationPolicy.shareableLabel((node.contentDescription ?: node.text)?.toString())
-                        ?: if (directions.isNotEmpty() && node.contentDescription == null && node.text == null) "Scrollable region" else null
+                    label = actionableLabel(node)
                 }
                 if (label != null && actions.isNotEmpty() && result.size < 80) {
                     // Path, resource id, window, bounds, role and state bind the exact target locally.
@@ -335,7 +407,8 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
                         else -> "type_text"
                     }
                     result.add(Target(DiveElement(result.size, label, presentation, identity,
-                        actions.toSet(), directions.toSet(), privateField), node))
+                        actions.toSet(), directions.toSet(), privateField,
+                        stableKey = stableNodeKey(node, path), locationHint = localPosition(node, rootBounds)), node))
                 }
             }
             // No traversal inside editable fields, even if Android failed to flag them as passwords.
@@ -354,8 +427,12 @@ internal class DiveAccessibilityService : AccessibilityService(), DiveDevicePort
         }
         if (protectedSurface) return Scan(DiveScreen(activePackage, root.windowId, protectedSurface = true))
         val uniqueEditable = editableCount == 1 && queue.isEmpty() && !traversalTruncated
+        // A dense feed may exceed the bounded tree. Android's exact input-focused editor is still
+        // unambiguous within this active window; no existing field value is inspected.
+        val inputFocus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         val targets = result.map { target ->
-            if (target.element.editable) target.copy(element = target.element.copy(uniqueEditable = uniqueEditable)) else target
+            if (target.element.editable) target.copy(element = target.element.copy(uniqueEditable =
+                uniqueEditable || (target.node.isFocused && inputFocus == target.node))) else target
         }
         return Scan(DiveScreen(activePackage, root.windowId, targets.map { it.element }), targets)
     }

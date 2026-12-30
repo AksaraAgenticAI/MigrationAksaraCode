@@ -9,12 +9,12 @@ package my.aksara.nativeapp.feature.dive
  */
 internal enum class DivePhase {
     IDLE, OBSERVING, PLANNING, AWAITING_CONFIRMATION, EXECUTING, VERIFYING,
-    COMPLETED, FAILED, CANCELLED
+    COMPLETED, FAILED, CANCELLED, PAUSED
 }
 
 internal enum class DiveActionKind {
     OBSERVE, OPEN_APP, BACK, TAP, LONG_PRESS, SWIPE, SCROLL, TYPE_TEXT,
-    SEND_MESSAGE, SUBMIT_FORM, DELETE_CONTENT, PURCHASE, CHANGE_SYSTEM_SETTING
+    SEND_MESSAGE, SUBMIT_FORM, DELETE_CONTENT, PURCHASE, CHANGE_SYSTEM_SETTING, DRAG
 }
 
 internal data class DiveProposedAction(
@@ -39,7 +39,7 @@ internal object DiveExecutionPolicy {
     private val sensitive = setOf(
         // Screen labels and model categories are untrusted: an ordinary TAP can send,
         // buy or delete. Unknown mutations always require local approval; explicit ordinary app launches are bound locally.
-        DiveActionKind.TAP, DiveActionKind.LONG_PRESS, DiveActionKind.TYPE_TEXT,
+        DiveActionKind.TAP, DiveActionKind.LONG_PRESS, DiveActionKind.TYPE_TEXT, DiveActionKind.DRAG,
         DiveActionKind.SEND_MESSAGE,
         DiveActionKind.SUBMIT_FORM,
         DiveActionKind.DELETE_CONTENT,
@@ -76,7 +76,7 @@ internal data class DiveSession(
 ) {
     val isActive: Boolean get() = phase != DivePhase.IDLE && phase != DivePhase.CANCELLED
     val taskRunning: Boolean get() = phase in setOf(DivePhase.PLANNING,
-        DivePhase.AWAITING_CONFIRMATION, DivePhase.EXECUTING, DivePhase.VERIFYING)
+        DivePhase.AWAITING_CONFIRMATION, DivePhase.EXECUTING, DivePhase.VERIFYING, DivePhase.PAUSED)
     fun begin() = copy(generation = generation + 1, phase = DivePhase.OBSERVING)
     fun cancel() = copy(generation = generation + 1, phase = DivePhase.CANCELLED)
     fun accept(expectedGeneration: Long, next: DivePhase): DiveSession {

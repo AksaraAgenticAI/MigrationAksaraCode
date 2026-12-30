@@ -42,6 +42,15 @@ internal fun DiveTaskDetails(snapshot: DiveRuntime.Snapshot) {
     if (snapshot.statusText.isNotBlank()) {
         AksaraText(snapshot.statusText, size = 12f, line = 18f)
     }
+    if (snapshot.session.phase == DivePhase.PAUSED) {
+        AksaraButton(uiLabel("Resume task", "Sambung tugasan"), {
+            DiveRuntime.resume(snapshot.session.generation)
+        })
+    } else if (snapshot.session.taskRunning) {
+        AksaraButton(uiLabel("Pause task", "Jeda tugasan"), {
+            DiveRuntime.pause(snapshot.session.generation)
+        })
+    }
     snapshot.pendingApproval?.let { approval ->
         AksaraText(uiLabel("Confirm this action", "Sahkan tindakan ini"), size = 14f, weight = 650)
         AksaraText(approval.description, size = 13f, line = 19f)
@@ -67,16 +76,43 @@ internal fun DiveTaskDetails(snapshot: DiveRuntime.Snapshot) {
 internal fun DiveVoiceTaskControl(snapshot: DiveRuntime.Snapshot, onTypeInstead: () -> Unit) {
     val context = LocalContext.current
     val taskInput by DiveVoiceService.taskInput.collectAsState()
+    val agentMode by DiveVoiceService.handsFreeAgentMode.collectAsState()
+    val agentProcessing by DiveVoiceService.handsFreeAgentProcessing.collectAsState()
+    val voiceStatus by DiveVoiceService.status.collectAsState()
     val typeInstead by rememberUpdatedState(onTypeInstead)
+    if (agentMode) {
+        AksaraText(when {
+            agentProcessing -> uiLabel("Hands-free Agent working. Microphone waits for the receipt.", "Ejen bebas tangan sedang berfungsi. Mikrofon menunggu resit.")
+            voiceStatus in setOf("connecting", "reconnecting") -> uiLabel("Preparing hands-free agent", "Menyediakan ejen bebas tangan")
+            voiceStatus == "thinking" -> uiLabel("Transcribing device task", "Mentafsir arahan peranti")
+            else -> uiLabel("Hands-free Agent active. Speak a device task.", "Ejen bebas tangan aktif. Sebut tugasan peranti.")
+        }, size = 13f, weight = 550, line = 19f)
+        if (agentProcessing) {
+            AksaraButton(uiLabel("Interrupt with voice", "Celah dengan suara"), {
+                DiveVoiceService.interruptAgentWithVoice(context)
+            })
+        }
+        AksaraButton(uiLabel("Exit hands-free agent", "Keluar ejen bebas tangan"), {
+            DiveVoiceService.disableHandsFreeAgentMode(context)
+        })
+        return
+    }
     val holdLabel = uiLabel("Hold to speak device task", "Tekan dan tahan arahan peranti")
     val releaseLabel = uiLabel("Release to submit", "Lepas untuk hantar")
     val typeLabel = uiLabel("Type device task instead", "Taip tugasan peranti")
     when (taskInput) {
         "idle" -> {
             AksaraText(uiLabel(
-                "Voice task sends your goal and selected visible labels to ILMU AI / eligible Adaptive Fallback; screen pixels and editable values are excluded.",
-                "Tugasan suara menghantar matlamat dan label terpilih kepada ILMU AI / Adaptive Fallback yang layak; piksel skrin dan nilai input dikecualikan."
+                "Voice task sends your goal and selected visible labels to ILMU AI / eligible Adaptive Fallback. Relevant saved preferences may be shared only if Memory and Context Sharing are enabled; visual context has separate consent.",
+                "Tugasan suara menghantar matlamat dan label terpilih kepada ILMU AI / Adaptive Fallback yang layak. Pilihan tersimpan yang berkaitan digunakan hanya jika Memory dan Context Sharing aktif; konteks visual memerlukan izin berasingan."
             ), size = 12f, line = 18f)
+            AksaraText(uiLabel(
+                "Hands-free Agent treats speech heard while enabled as device tasks. Prior verified outcomes in this Dive session may provide context. Sensitive actions still need approval.",
+                "Ejen bebas tangan menganggap pertuturan yang didengar semasa aktif sebagai tugasan peranti. Hasil disahkan dalam sesi Dive ini boleh digunakan sebagai konteks. Tindakan sensitif masih memerlukan kelulusan."
+            ), size = 12f, line = 18f)
+            AksaraButton(uiLabel("Enable hands-free agent", "Aktifkan ejen bebas tangan"), {
+                DiveVoiceService.enableHandsFreeAgentMode(context)
+            }, enabled = snapshot.session.phase.acceptsTask() && voiceStatus !in setOf("thinking", "speaking", "stopping"))
             AksaraButton(uiLabel("Prepare voice task", "Sediakan tugasan suara"), {
                 DiveVoiceService.prepareDeviceTaskInput(context)
             }, enabled = snapshot.session.phase.acceptsTask())
