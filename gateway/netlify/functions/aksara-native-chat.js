@@ -472,13 +472,13 @@ async function handler(event){
    const started=unifiedAnswer?unifiedStarted:Date.now();
    if(control.signal.aborted||!unifiedAnswer&&inferenceDeadline-Date.now()<800)break;
    if(!unifiedAnswer)routes.asked(provider);
-  if(!unifiedAnswer)reportStage("provider_connecting");
    // Set commitment immediately before actual first visible text, never at
    // provider dispatch/headers: an unanswered route may still fall back.
    const voiceEmit=voiceAppendOnly&&provider===Ilmu.ID?text=>{
     if(text&&!emitted)reportStage("voice_text_committed");
     emit(text);
    }:emit;
+   if(!unifiedAnswer)reportStage("provider_connecting");
    try{
     if(unifiedAnswer){answer=unifiedAnswer;dispatchMetrics=contextMetrics(system,question,r.history);}
     else if(provider==="gemini"){
