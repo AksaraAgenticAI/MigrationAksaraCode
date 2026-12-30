@@ -337,6 +337,11 @@ test('Cortex ordinary section headings, storage actions and progress use global 
 test('Artifact terminal uses same native palette and typography as Cortex, including mounted updates',()=>{
  const base="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
  const artifact=fs.readFileSync(base+"CortexArtifacts.kt","utf8");
+ // The artifact terminal lives in core.linux, not core.design: all three
+ // design tokens referenced by its native palette must be imported.
+ for(const name of ["LocalAksaraSurfaceColor","AksaraThemeState","AksaraSemanticColour"]){
+  assert.ok(artifact.includes("import my.aksara.nativeapp.core.design."+name+"\n"),name);
+ }
  const terminal=artifact.slice(artifact.indexOf("private fun CortexArtifactTerminal"));
  assert.match(terminal,/CortexTerminalStyle.apply\(this,theme\)/);
  assert.match(terminal,/vm.attachArtifactTerminal\(this,active,appearance\)/);
