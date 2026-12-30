@@ -39,6 +39,7 @@ internal object NativePromptAssembler {
             })
         }
         if(nativeActions.isNotEmpty())append("\nApplication functions are available this turn. Call them only when the user's current request genuinely needs them, in any language or as a follow-up; independent calls (for example the same read for two places, to compare) may be made in parallel. Otherwise answer normally. A call is a proposal Aksara validates and may ask the owner to approve; never claim it ran before its result arrives.")
+        if("explore.read" in nativeActions)append("\n").append(NativeActionSchema.exploreHelp)
         if(hostedSearch)append("\nYour own web search is enabled for this turn: use it for current or public facts and cite what you found. Prefer original, Malaysian and international sources; use Indonesian pages when the question concerns Indonesia. In Malay, tell the findings in Malaysian words.")
         frame?.let{append("\n").append(it.instruction())}
         // From here on the text depends on this question.

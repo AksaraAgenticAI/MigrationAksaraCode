@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 
-private data class CortexPackageGroup(val name:String,val icon:String,val packages:List<String>)
-private val cortexPackageGroups=listOf(
+internal data class CortexPackageGroup(val name:String,val icon:String,val packages:List<String>)
+internal val cortexPackageGroups=listOf(
     CortexPackageGroup("Git & Essential","repo-branch",listOf("git","gh","openssh-client","curl","wget","nano")),
     CortexPackageGroup("Language Runtime","code",listOf("python3","python3-venv","python3-pip","nodejs","npm")),
     CortexPackageGroup("Native Toolchain","toolchain",listOf("gcc","g++","dpkg-dev","cmake","make","rustc","cargo")),
@@ -43,9 +43,9 @@ internal fun CortexPackagesPanel(runtime:String,command:(String)->Unit,onRuntime
     }
     if(runtime!="Ready"){CortexRuntimeRequired(runtime,onRuntimeSetup);return}
     val inventory=versions
-    Text(uiLabel("Developer Environment","Persekitaran Pembangun"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
-    if(issue) Text(uiLabel("Inventory unavailable. Reopen the dialog to retry.","Inventory tidak tersedia. Buka semula dialog untuk cuba lagi."),color=uiAccent(),fontSize=11.sp)
-    if(inventory==null&&!issue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+    AksaraText(uiLabel("Developer Environment","Persekitaran Pembangun"),size=13f,weight=600,family=FluidityTypography.heading,color=AksaraUnifiedGlass.primary)
+    if(issue) AksaraText(uiLabel("Inventory unavailable. Reopen the dialog to retry.","Inventory tidak tersedia. Buka semula dialog untuk cuba lagi."),size=11f,color=AksaraUnifiedGlass.primary)
+    if(inventory==null&&!issue) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
     if(selected==null) {
         for(group in cortexPackageGroups) {
             val count=inventory?.let{m->group.packages.count{it in m}}
@@ -53,17 +53,17 @@ internal fun CortexPackagesPanel(runtime:String,command:(String)->Unit,onRuntime
                 Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     AksaraIcon(group.icon,Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                     Column(Modifier.weight(1f)) {
-                        Text(group.name,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp,fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(500)))
+                        AksaraText(group.name,size=13f,weight=500,color=AksaraUnifiedGlass.primary)
                     }
-                    Text(packageCountLabel(count,group.packages.size),color=if(count==group.packages.size) AksaraUnifiedGlass.ready else AksaraUnifiedGlass.primary,fontSize=11.sp)
+                    AksaraText(packageCountLabel(count,group.packages.size),size=11f,weight=500,color=if(count==group.packages.size) AksaraUnifiedGlass.ready else AksaraUnifiedGlass.primary)
                 }
             }
         }
         if(inventory!=null && cortexPackageGroups.any{g->g.packages.any{it !in inventory}}) CortexModalAction("Install All Developer Tools","package"){command(CortexPreviewRuntime.packageCommand)}
     } else {
         val group=selected!!
-        TextButton(onClick={selected=null}){Text(uiLabel("Back to Packages","Kembali ke Pakej"),color=uiAccent())}
-        Text(group.name,color=uiAccent(),fontSize=14.sp,fontFamily=FluidityTypography.heading)
+        TextButton(onClick={selected=null}){AksaraText(uiLabel("Back to Packages","Kembali ke Pakej"),size=14f,weight=500,color=AksaraUnifiedGlass.primary)}
+        AksaraText(group.name,size=14f,weight=600,family=FluidityTypography.heading,color=AksaraUnifiedGlass.primary)
         CortexSearchField(query,{query=it})
         group.packages.filter{it.contains(query,true)}.forEach{pkg->
             CortexStatusLine(pkg,inventory?.get(pkg) ?: if(inventory==null) "Checking" else "Missing")

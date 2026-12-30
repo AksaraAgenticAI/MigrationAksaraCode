@@ -53,6 +53,7 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
  const abort=()=>wakeAbort?.(null);
  const checkAbort=()=>{if(signal?.aborted)throw new DOMException("Dihentikan","AbortError");};
  signal?.addEventListener("abort",abort,{once:true});
+ const oversized=()=>new Error(say("The AI stream is too long.","Aliran AI melebihi had."));
  const block=text=>{
   // Ordinary provider tokens are one SSE data line. Do not allocate four
   // intermediate arrays for every one; retain the complete multiline path.
@@ -92,13 +93,17 @@ async function readSSE(body,consume,{signal=null,afterTerminal=null,graceMs=200}
    // Revisit only its last three characters (a CRLF/CRLF separator is at most four).
    separator.lastIndex=Math.max(0,buffer.length-3);
    buffer+=done?decoder.decode():decoder.decode(value,{stream:true});
-   if(buffer.length>1000000)throw new Error(say("The AI stream is too long.","Aliran AI melebihi had."));
+   // Fetch may coalesce many small, well-formed events into a large chunk.
+   // Keep the existing per-event/incomplete-frame safety bound; do not treat
+   // a transport chunk containing complete independent events as one event.
    let match,start=0;
    while((match=separator.exec(buffer))!==null){
-    checkAbort();if(block(buffer.slice(start,match.index))===false)return marked;
+    checkAbort();if(match.index-start>1000000)throw oversized();
+    if(block(buffer.slice(start,match.index))===false)return marked;
     start=separator.lastIndex;
    }
    if(start)buffer=buffer.slice(start);
+   if(buffer.length>1000000)throw oversized();
    if(done){if(buffer.trim())block(buffer);break;}
   }
   return marked;

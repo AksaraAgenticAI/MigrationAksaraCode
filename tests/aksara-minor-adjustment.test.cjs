@@ -34,15 +34,19 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   const customize = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(appearance, /theme:String="default"/);
-  assert.match(appearance, /prefs\.getString\("theme","default"\)/);
+  assert.match(appearance, /defaultAppearanceTheme="dark"/);
+  assert.match(appearance, /theme:String=defaultAppearanceTheme/);
+  assert.match(appearance, /theme=resolvedAppearanceTheme\(prefs\.getString\("theme",null\)\)/);
+  const snapshot = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AppearanceSnapshotProvider.kt");
+  assert.match(snapshot, /theme=resolvedAppearanceTheme\(values\["theme"\] as\? String\)/);
+  assert.match(customize, /automaticSwatch=if\(AksaraThemeState\.foreground==Color\.White\)"F4F7FB" else "000000"/);
   assert.match(appearance, /setOf\("default","light","dark"\)/);
   assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);
   assert.match(customize, /listOf\("default" to "Liquid Glass","light" to "Light Mode","dark" to "Dark Mode"\)\.forEach/);
   assert.match(customize, /ThemeCard\(id,title,[^\n]*\{controller\.theme\(id\)\}/);
   assert.doesNotMatch(customize, /"Default Liquid Glass"/);
-  assert.match(wallpaper, /selectedTheme=="light"\|\|selectedTheme=="dark"/);
+  assert.match(wallpaper, /theme=="light"\s*\|\|\s*theme=="dark"/);
   assert.match(appearance, /val isDefault:Boolean get\(\)=theme=="default"/);
   assert.match(design, /chatBubble get\(\)=when \{AksaraThemeState\.isDefault->Color\(0x1AFFFFFF\)/);
   assert.match(design, /Color\(255,247,224,9\)/);
@@ -61,7 +65,10 @@ test("Main chat uses a contextual menu and retains provider provenance", () => {
   assert.match(chat, /if\(ai\)CompositionLocalProvider\(LocalOpenText provides true\)\{Box\(modifier\)\{content\(\)\}\}\s*else AksaraGlassSurface\(modifier,radius=22\.dp,role=LiquidGlassRole\.Bubble/);
   assert.match(bubble, /val messageLongPress:\(\(\)->Unit\)\?=if\(onMenu!=null&&actions\.isNotEmpty\(\)\)\(\{onMenu\(actions\)\}\) else null/);
   assert.match(bubble, /onLongClick=messageLongPress/);
-  assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),growing=message\.incomplete,onMessageLongPress=messageLongPress\)/);
+  assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),growing=message\.incomplete,onMessageLongPress=messageLongPress,preferPieces=watchedPieces\)/);
+  // Both the optimized and canonical paths retain the same message long-press menu.
+  assert.match(bubble, /if\(streamingPieces!=null\)\{\s*StreamingMarkdownPieces\(streamingPieces,Modifier\.fillMaxWidth\(\),onMessageLongPress=messageLongPress\)/);
+  assert.match(chat, /val message=if\(streamingPieces!=null\)checkNotNull\(chunks\)\.metadata else if\(settled\.incomplete\)growingReply\(settled\.id\)\?:settled else settled/);
   assert.match(bubble, /MessageContextAction\("Select text","file-text",onSelectText\)/);
   assert.match(chat, /overlay=="message-select-text"/);
   const markdown=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/FluidityMarkdown.kt");
@@ -90,7 +97,7 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
   assert.doesNotMatch(voice, /voiceGlassStyle/);
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
-  assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
+  assert.match(wallpaper,/if\(theme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
 });
 
 test("Default optical glass removes hard white rim while preserving optional edges", () => {

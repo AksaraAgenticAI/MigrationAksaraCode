@@ -21,7 +21,14 @@ internal interface ArchiveCipher {
 internal class AesGcmArchiveCipher(private val key: () -> SecretKey) : ArchiveCipher {
     override fun seal(plain: ByteArray, aad: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()); updateAAD(aad) }
-        return byteArrayOf(FORMAT) + cipher.iv + cipher.doFinal(plain)
+        val iv=cipher.iv
+        require(iv.size==12)
+        val result=ByteArray(1+iv.size+cipher.getOutputSize(plain.size))
+        result[0]=FORMAT
+        iv.copyInto(result,1)
+        val written=cipher.doFinal(plain,0,plain.size,result,1+iv.size)
+        check(written==result.size-1-iv.size)
+        return result
     }
     override fun open(blob: ByteArray, aad: ByteArray): ByteArray {
         require(blob.size > 29 && blob[0] == FORMAT) { "Session format is not recognised." }

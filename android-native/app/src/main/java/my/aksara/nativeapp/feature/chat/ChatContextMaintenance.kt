@@ -83,7 +83,7 @@ internal class ChatContextMaintenance(
         // Old assistant IDs may still be queued. Their actual responses already
         // live in the encrypted archive; only owner sources can enrich this summary.
         val eligible=before.learning.pendingMemorySources.mapNotNull{id->
-            val row=byId[id]?.takeIf{it.role=="user"&&!it.incomplete&&it.researchStatus!="mcp_private_request"&&
+            val row=byId[id]?.takeIf{it.role=="user"&&!it.incomplete&&!McpChatTools.privateHistoryRow(it)&&
                 !it.text.contains("[Lampiran:")}?:return@mapNotNull null
             val q=LocalChatRoute.question(row.text)
             if(AksaraMemoryProfile.synthesisPrompt(q)==null)null else row.copy(text=q)

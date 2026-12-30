@@ -255,6 +255,30 @@ internal class TaskInferenceBinding(initial:TaskInferenceRoute?,private val pers
         result
     }
 }
+/** Keep the original explicitly admitted text context and Thinking Mode for a
+ * closed partial plain-text answer, but never grant the continuation another
+ * recipient, credential, attachment, tool or public lookup. The caller also
+ * rechecks current Context Sharing before each committed suffix dispatch. */
+internal fun textSuffixPayload(route:TaskInferenceRoute,question:String,original:JSONObject):JSONObject {
+    require(!route.direct&&!original.optBoolean("nativeSynthesis")&&!original.optBoolean("publicEvidence")&&
+        original.optString("episodicContext").isBlank()&&original.optString("documentText").isBlank()&&
+        listOf("media","fileUploads").all{(original.optJSONArray(it)?.length()?:0)==0})
+    val request=JSONObject().put("question",question).put("adaptiveTaskInference",true)
+        .put("adaptiveTaskRoute",route.encode()).put("nativeSynthesis",true)
+        .put("equalProviderPool",true).put("webSearchEnabled",false).put("textSuffix",true)
+        .put("thoughtMode",original.optString("thoughtMode"))
+    // Preserve exactly the existing text context grant; never expand it.
+    // Copy JSON through an owned snapshot, not mutable references to the turn.
+    if(original.optBoolean("contextFallback")){
+        val copy=JSONObject(original.toString())
+        request.put("contextFallback",true)
+        for(key in listOf("history","summary","memoryNotes","thoughtLedger"))
+            if(copy.has(key))request.put(key,copy.get(key))
+    }
+    // Product guidance is not personal context and has the original selection.
+    original.optJSONArray("knowledgeIds")?.let{request.put("knowledgeIds",JSONArray(it.toString()))}
+    return request
+}
 class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatClient) {
     private var personalSession:PersonalInferenceSession?=null
     private var adaptiveVault:PersonalProviderVault?=null
@@ -521,11 +545,9 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         if(event is ChatEvent.Done)runCatching{ProviderTelemetry.observe(event.provider,event.usage,event.quota)}
     }
     /** Continue a closed text response only on its original gateway route. No device failover. */
-    internal fun textSuffix(route:TaskInferenceRoute,question:String):Flow<ChatEvent> = flow {
+    internal fun textSuffix(route:TaskInferenceRoute,question:String,original:JSONObject):Flow<ChatEvent> = flow {
         require(!route.direct&&personalSession==null&&adaptiveDraft==null)
-        val request=JSONObject().put("question",question).put("adaptiveTaskInference",true)
-            .put("adaptiveTaskRoute",route.encode()).put("nativeSynthesis",true)
-            .put("equalProviderPool",true).put("webSearchEnabled",false).put("textSuffix",true)
+        val request=textSuffixPayload(route,question,original)
         NativeInferenceScheduler.runNetwork { emitAll(chatUnscheduled(request)) }
     }.onEach{if(it is ChatEvent.Done)ProviderTelemetry.observe(it.provider,it.usage,it.quota)}
     private fun chatUnscheduled(payload: JSONObject, transportAudit:Boolean=false): Flow<ChatEvent> = callbackFlow {

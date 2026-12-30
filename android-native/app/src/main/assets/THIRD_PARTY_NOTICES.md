@@ -12,8 +12,6 @@ Local semantic retrieval uses the MIT-licensed intfloat/multilingual-e5-small mo
 
 The local Android tokenizer bridge is built from Hugging Face tokenizers Rust crate 0.22.1 (Apache License 2.0) and jni crate 0.21.1 (MIT/Apache-2.0). The project-built JNI library uses a 16 KB page-alignment linker flag. The full locked Rust dependency graph and individual upstream license metadata are tracked in the repository THIRD_PARTY_NOTICES.md. Apache-2.0 is included at assets/licenses/Apache-2.0.txt and the jni crate's MIT notice, including its upstream copyright line, is included at assets/licenses/jni-MIT.txt.
 
-The Liquid Touch wallpaper fluid adapts the curl, vorticity, divergence, pressure and advection shaders of WebGL-Fluid-Simulation, Copyright (c) 2017 Pavel Dobryakov, under the MIT License. The full text is included at assets/licenses/WebGL-Fluid-Simulation-MIT.txt.
-
 The character Sara is "Victoria Rubin", a VRoid sample model by pixiv Inc. Her file states the licence CC0 and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. The renderer is Aksara's own and follows the public VRM 0.x, VRM 1.0 and MToon specifications.
 
 These notices do not replace the license terms, copyright notices or attribution requirements of other components. See the repository-level THIRD_PARTY_NOTICES.md for the dependency inventory and current review status.

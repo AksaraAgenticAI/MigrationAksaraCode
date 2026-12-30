@@ -154,7 +154,11 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         viewModelScope.launch{ReplyListener.watch(app,state)}
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { runCatching { RetiredChatGptAccount.erase(app) } }
+                withContext(Dispatchers.IO) {
+                    my.aksara.nativeapp.feature.backup.RestoreRecovery.awaitReady(app)
+                    runCatching { RetiredChatGptAccount.erase(app) }
+                    runCatching { ChatBackupCoordinator.cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir) }
+                }
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
                 var canonicalMigrationPending=false
@@ -721,7 +725,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 attachment=turn.attachment!=null,mediaReference=referenceKind!=null,web=turn.webSearch,
                 connectors=offer.connectors.isNotEmpty(),memory=route.offersMemory,
                 player=my.aksara.nativeapp.feature.dashboard.openPlayers(app).isNotEmpty(),
-                songs=my.aksara.nativeapp.feature.dashboard.playsSongs(app)))
+                songs=my.aksara.nativeapp.feature.dashboard.playsSongs(app),
+                explore=turn.nativeEligible&&!isolated&&AdaptiveContextSharing.allowed(app)))
         payload.put("webSearchEnabled",turn.webSearch).put("nativeLifecycleEvents",true)
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}}.orEmpty()
         if("media.generate" in offered)payload.put("actionAssets",GeneratedAssetRefs.describe(offer.assets,referenceKind))
@@ -745,7 +750,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             actionHandler={typedActions.run(turn,offer,it)})
         memory.proposal=outcome.inlineProposal
         val finished=outcome.finished?:return
-        if(!finished.partial&&!isolated&&turnHost.memoryAvailable&&turn.isCurrent)
+        if(!finished.partial&&!isolated&&turnHost.memoryAvailable&&turn.isCurrent&&finished.toolsUsed.none{it=="explore.read"||it=="explore.read.local"})
             deferredTurnMaintenance=maintenanceAfter(turn,route,finished,completed,window,context,payload)
     }
 
@@ -1240,8 +1245,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     fun exportSessions(startId: String? = null): String = sessionMutations.exportSessions(startId)
     suspend fun deleteSession(startId: String): Boolean = keepingMarks { sessionMutations.deleteSession(startId) }
-    suspend fun pinSession(startId:String,on:Boolean):Boolean = sessionMarks.change { it.withPinned(startId,on) }
-    suspend fun renameSession(startId:String,title:String):Boolean = sessionMarks.change { it.withTitle(startId,title) }
+    suspend fun pinSession(startId:String,on:Boolean):Boolean = !archiveMutation&&sessionMarks.change { it.withPinned(startId,on) }
+    suspend fun renameSession(startId:String,title:String):Boolean = !archiveMutation&&sessionMarks.change { it.withTitle(startId,title) }
     private suspend fun keepingMarks(remove:suspend()->Boolean):Boolean {
         val marks=state.value.sessionMarks
         if(marks.pinned.isEmpty()&&marks.titles.isEmpty())return remove()
@@ -1291,7 +1296,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     private fun finishedAnswer(messages:List<Message>,id:String)=messages.any{it.id==id&&!it.incomplete&&it.text.isNotBlank()}
     /** The embedding model holds hundreds of megabytes outside the Java heap until it is closed. */
-    override fun onCleared() { derivedContext.resetEngine() }
+    override fun onCleared() { derivedContext.close() }
     fun stop() {
         observedAutonomousId?.takeIf{it==AutonomousMediaService.activeId()}?.let{AutonomousMediaService.stop(getApplication<Application>(),it)}
         requestJob?.cancel()

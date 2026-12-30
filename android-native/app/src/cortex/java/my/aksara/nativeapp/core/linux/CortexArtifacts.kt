@@ -1,6 +1,9 @@
 package my.aksara.nativeapp.core.linux
 
+import my.aksara.nativeapp.core.design.AksaraSemanticColour
+import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.AksaraUnifiedGlass
+import my.aksara.nativeapp.core.design.LocalAksaraSurfaceColor
 import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.core.design.uiTextColor
 import android.content.Context
@@ -21,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -225,7 +229,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     var renderHtml by remember(relative){mutableStateOf(false)}
     var run by remember(relative){mutableStateOf(false)}
     var sharing by remember(relative){mutableStateOf(false)}
-    val accent=AksaraUnifiedGlass.primary
+    val accent=uiTextColor(AksaraUnifiedGlass.primary)
     val workspace=relative.split('/').takeIf{it.size>=3&&it.first()=="aksara-agent-workspace"}?.get(1)
     val suffix=CortexArtifacts.sourceSuffix(name)
     val editorSlot=buffer?.slot?:listOf(vm.selectedSlot,CortexSlot.OPENCODE).distinct().firstOrNull{it!=CortexSlot.MAIN&&workspace!=null&&vm.nativeAgents.state(it).workspace==workspace}
@@ -291,7 +295,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
     }
     my.aksara.nativeapp.core.design.AksaraGlassAlertDialog(onDismissRequest={closeEditor()},title={Text(if(project==null)name else project.target.label+" · "+project.path,maxLines=4,color=accent)},
         text={Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+            if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
             if(error.isNotBlank())Text(error,color=Color(0xFFE07A88),fontSize=12.sp)
             val f=file
             if(f!=null||buffer!=null&&editing){
@@ -380,7 +384,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         }
                     }
                     liveSession?.let{owned->
-                        if(!owned.ready&&!owned.finished)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+                        if(!owned.ready&&!owned.finished)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
                         if(sessionKind=="debug"&&!owned.finished){
                             listOf(listOf("next" to uiLabel("Step Over","Langkah Atas"),"step" to uiLabel("Step Into","Langkah Masuk"),"finish" to uiLabel("Step Out","Langkah Keluar")),
                                 listOf("continue" to uiLabel("Continue","Teruskan"),"locals" to uiLabel("Locals","Pemboleh Ubah"),"backtrace" to uiLabel("Stack","Tindan"))).forEach{group->
@@ -406,7 +410,7 @@ internal fun CortexArtifactPreview(relative:String,vm:CortexPreviewViewModel,onC
                         if(owned.rows.isNotEmpty())SelectionContainer{Text(owned.rows.joinToString("\n"),fontSize=11.sp,color=uiTextColor(AksaraUnifiedGlass.primary),modifier=Modifier.heightIn(max=120.dp).verticalScroll(rememberScrollState()))}
                         TextButton(onClick={if(owned.finished)endSession() else if(owned.ready)owned.send("close") else owned.close()}){Text(uiLabel("Close Session","Tutup Sesi"),color=accent)}
                     }
-                    if(checking||saving)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+                    if(checking||saving)LinearProgressIndicator(Modifier.fillMaxWidth(),color=accent,trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
                     if(results.isNotEmpty())SelectionContainer{Text(results.joinToString("\n"),fontSize=11.sp,color=uiTextColor(AksaraUnifiedGlass.primary),modifier=Modifier.heightIn(max=100.dp).verticalScroll(rememberScrollState()))}
                     if(!checking&&!saving&&inspectedDraft==draft&&inspectedCursor==editorValue.selection.end&&(liveSession?.ready!=false)){
                         val definition=(liveSession?.rows?:results).firstOrNull{it.startsWith("Editor buffer: Definition: ")}
@@ -529,7 +533,7 @@ private fun CortexArtifactTerminal(relative:String,vm:CortexPreviewViewModel,onE
     var view by remember(relative){mutableStateOf<TerminalView?>(null)}
     var exit by remember(relative){mutableStateOf<Int?>(null)}
     var input by remember(relative){mutableStateOf("")}
-    val accent=AksaraUnifiedGlass.primary
+    val accent=uiTextColor(AksaraUnifiedGlass.primary)
     LaunchedEffect(relative){
         try{
             val f=withContext(Dispatchers.IO){CortexPreviewRuntime.exportSource(context,relative)}
@@ -539,7 +543,7 @@ private fun CortexArtifactTerminal(relative:String,vm:CortexPreviewViewModel,onE
                 override fun onTextChanged(changedSession:TerminalSession){view?.onScreenUpdated()}
                 override fun onTitleChanged(changedSession:TerminalSession){view?.invalidate()}
                 override fun onSessionFinished(finishedSession:TerminalSession){exit=runCatching{finishedSession.exitStatus}.getOrDefault(-1);view?.onScreenUpdated()}
-                override fun onColorsChanged(session:TerminalSession){view?.invalidate()}
+                override fun onColorsChanged(session:TerminalSession){view?.let{vm.refreshArtifactTerminal(it,session)}}
                 override fun onPasteTextFromClipboard(session:TerminalSession?){}
                 override fun onTerminalCursorStateChange(state:Boolean){}
             }
@@ -548,25 +552,30 @@ private fun CortexArtifactTerminal(relative:String,vm:CortexPreviewViewModel,onE
     }
     val active=session
     if(active!=null){
-        DisposableEffect(active){onDispose{active.finishIfRunning();view=null}}
-        AndroidView(factory={ctx->TerminalView(ctx,null).apply{
-            setBackgroundColor(android.graphics.Color.BLACK)
-            setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,11f,ctx.resources.displayMetrics).toInt().coerceAtLeast(1))
-            setTypeface(android.graphics.Typeface.MONOSPACE)
-            val terminalView=this
-            setTerminalViewClient(object:TerminalViewClient by vm{
-                override fun onEmulatorSet(){terminalView.onScreenUpdated()}
-                override fun onSingleTapUp(e:android.view.MotionEvent){terminalView.requestFocus();(ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(terminalView,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)}
-                override fun readControlKey()=false
-            })
-            isFocusable=true;isFocusableInTouchMode=true
-            attachSession(active);view=this
-        }},modifier=Modifier.fillMaxWidth().height(235.dp))
+        DisposableEffect(active){onDispose{vm.detachArtifactTerminal(active);active.finishIfRunning();view=null}}
+        CompositionLocalProvider(LocalAksaraSurfaceColor provides null) {
+            val theme=AksaraThemeState.theme
+            // The Termux scheme is process-wide; resolve the same workspace
+            // default as the main terminal, not temporary modal chrome.
+            val terminalInk=uiTextColor(AksaraThemeState.foreground).toArgb()
+            val appearance=CortexTerminalPalette.appearance(theme,terminalInk,AksaraThemeState.wallpaperLuminance)
+            AndroidView(factory={ctx->TerminalView(ctx,null).apply{
+                CortexTerminalStyle.apply(this,theme)
+                val terminalView=this
+                setTerminalViewClient(object:TerminalViewClient by vm{
+                    override fun onEmulatorSet(){vm.refreshArtifactTerminal(terminalView,active);terminalView.onScreenUpdated()}
+                    override fun onSingleTapUp(e:android.view.MotionEvent){terminalView.requestFocus();(ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(terminalView,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)}
+                    override fun readControlKey()=false
+                })
+                isFocusable=true;isFocusableInTouchMode=true
+                vm.attachArtifactTerminal(this,active,appearance);view=this
+            }},update={CortexTerminalStyle.applyShadow(it,theme);vm.attachArtifactTerminal(it,active,appearance)},modifier=Modifier.fillMaxWidth().height(235.dp))
+        }
         if(exit==null){
             OutlinedTextField(value=input,onValueChange={input=it.take(8192)},singleLine=true,label={Text(uiLabel("Terminal input","Input Terminal"))},modifier=Modifier.fillMaxWidth())
             Row{TextButton(onClick={if(active.isRunning){active.write(input.filter{!Character.isISOControl(it)}+"\r");input=""}}){Text(uiLabel("Enter","Masuk"),color=accent)}
                 TextButton(onClick={if(active.isRunning)active.write("\u0003")}){Text("Ctrl+C",color=accent)}
-                TextButton(onClick={active.finishIfRunning()}){Text(uiLabel("Stop","Henti"),color=accent)}}
+                TextButton(onClick={active.finishIfRunning()}){Text(uiLabel("Stop","Henti"),color=AksaraSemanticColour.error)}}
         }else Text("Process exit: "+exit,fontSize=11.sp,color=uiTextColor(AksaraUnifiedGlass.secondary))
     }else Text(uiLabel("Starting terminal…","Memulakan terminal…"),fontSize=11.sp,color=uiTextColor(AksaraUnifiedGlass.secondary))
 }

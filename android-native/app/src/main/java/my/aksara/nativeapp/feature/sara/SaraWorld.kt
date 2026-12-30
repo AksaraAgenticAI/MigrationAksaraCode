@@ -8,14 +8,13 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 import my.aksara.nativeapp.R
-import my.aksara.nativeapp.feature.chat.LiveClock
 import my.aksara.nativeapp.feature.chat.liveSeconds
 
 /**
  * The picture she stands before, as she feels it: its light on her and its wind in her hair. It only reads the clock and
  * the noise of the living wallpaper and works out for her place what the picture shows there. The picture knows nothing of her.
  */
-internal class SaraWorld(private val scene: Scene, private val clock: () -> Long = { LiveClock.now }, private val grain: () -> ByteArray? = { null }) {
+internal class SaraWorld(private val scene: Scene, private val clock: () -> Long = System::nanoTime, private val living: Boolean = false, private val grain: () -> ByteArray? = { null }) {
     enum class Scene { PLAIN, KITTENS, MIST }
     /** The colour of the light: warm by the kittens, rose in the mist, plain on a flat theme. */
     val light: FloatArray = when (scene) { Scene.PLAIN -> floatArrayOf(1f, 1f, 1f); Scene.KITTENS -> floatArrayOf(.97f, .92f, .86f); Scene.MIST -> floatArrayOf(.90f, .80f, .82f) }
@@ -42,16 +41,16 @@ internal class SaraWorld(private val scene: Scene, private val clock: () -> Long
                 // The window of the kittens is on their side, and its light wanders up and down over them.
                 val scale = max(width / 1064, height / 2370)
                 val at = 1185 + (y - height / 2) / scale
-                aim(.52f, ((at - KittenLight.height(t)) / 1900).toFloat().coerceIn(-.15f, .55f) + .22f)
+                aim(.52f, ((at - KittenLight.height(if(living)t else 0.0)) / 1900).toFloat().coerceIn(-.15f, .55f) + .22f)
             }
             Scene.MIST -> {
                 val scale = max(width / 1152, height / 2496) * 1.045f
                 val a = (x - width / 2) / scale + 576; val b = (y - height / 2) / scale + 1248
                 // The low sun stands above the trees on the left and behind the mist.
                 aim(((380 - a) / 1600).coerceIn(-.62f, .3f) - .20f, .52f)
-                val bright = (.7 + .3 * sin(t * .35)).toFloat() * .8f
+                val bright = (.7 + .3 * sin((if(living)t else 0.0) * .35)).toFloat() * .8f
                 rim[0] = bright; rim[1] = bright * .80f; rim[2] = bright * .74f
-                if (moving) noise?.let { gust = MistWind.gust(it, a, b, t) }
+                if (moving && living) noise?.let { gust = MistWind.gust(it, a, b, t) }
             }
         }
     }
@@ -59,11 +58,11 @@ internal class SaraWorld(private val scene: Scene, private val clock: () -> Long
 
     companion object {
         /** [clock] is the time of the wallpaper behind her: the one inside Aksara, or the phone's own. */
-        fun of(context: Context, wallpaper: String, flat: Boolean, clock: () -> Long = { LiveClock.now }): SaraWorld {
+        fun of(context: Context, wallpaper: String, flat: Boolean, clock: () -> Long = System::nanoTime, living: Boolean = false): SaraWorld {
             val app = context.applicationContext
             val scene = when { flat -> Scene.PLAIN; "rose" in wallpaper -> Scene.MIST; else -> Scene.KITTENS }
             // Below Android 13 the wallpaper is a still picture.
-            return SaraWorld(scene, clock) { if (Build.VERSION.SDK_INT < 33) null else MistWind.read(app) }
+            return SaraWorld(scene, clock, living = living) { if (!living || Build.VERSION.SDK_INT < 33) null else MistWind.read(app) }
         }
     }
 }

@@ -11,12 +11,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.core.design.*
-import my.aksara.nativeapp.feature.chat.ChatGravityController
-import my.aksara.nativeapp.feature.chat.LiquidTouchController
-import my.aksara.nativeapp.feature.chat.gravityBubble
-import my.aksara.nativeapp.feature.chat.gravitySurface
-import my.aksara.nativeapp.feature.chat.liquidTouchSource
-import androidx.compose.ui.platform.LocalDensity
+import my.aksara.nativeapp.feature.chat.WorkspacePointerOrigin
+import my.aksara.nativeapp.feature.chat.workspacePointerOrigin
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -51,31 +47,20 @@ class InteractiveMotionTest {
         }
     }
 
-    @Test fun passiveMotionRespectsGravityOwnershipAndLiquidTouchObserver() {
-        val gravity=ChatGravityController()
-        val water=LiquidTouchController()
+    @Test fun workspacePointerOriginDoesNotConsumeFluidityGesture() {
         var opens=0
-        var density=1f
         compose.setContent {
-            density=LocalDensity.current.density
-            val scope=rememberCoroutineScope()
-            val touch=remember { TouchMotion(scope) }
-            Box(Modifier.size(220.dp,280.dp).liquidTouchSource(water).gravitySurface(gravity)) {
-                Box(Modifier.padding(16.dp).size(140.dp,90.dp).gravityBubble(gravity)
-                    .testTag("owned-card").then(touch.observer).clickable { opens++ })
+            Box(Modifier.size(220.dp,280.dp).workspacePointerOrigin()) {
+                Box(Modifier.padding(16.dp).size(140.dp,90.dp)
+                    .testTag("owned-card").clickable { opens++ })
             }
         }
-        val card=compose.onNodeWithTag("owned-card")
-        card.performTouchInput { click(center) }
-        compose.runOnIdle { assertEquals(1,opens);assertTrue(gravity.release(density,1f,0f)) }
-        card.performTouchInput { click(center) }
+        compose.onNodeWithTag("owned-card").performTouchInput { click(center) }
         compose.runOnIdle {
-            assertEquals("Gravity owns the tap, not the card",1,opens)
-            assertFalse(gravity.falling)
-            gravity.snapHome()
+            assertEquals(1,opens)
+            assertNotNull(WorkspacePointerOrigin.recent())
+            assertNull(WorkspacePointerOrigin.at)
         }
-        card.performTouchInput { click(center) }
-        compose.runOnIdle { assertEquals(2,opens) }
     }
 
     @Test fun motionLockRemovesObserverAndReveal() {

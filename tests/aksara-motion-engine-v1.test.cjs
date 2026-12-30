@@ -196,8 +196,13 @@ test("performance work preserves canonical fingerprint and avoids idle ambient p
  const coordinator=source("ChatDerivedContextCoordinator.kt");
  const ready=coordinator.slice(coordinator.indexOf("suspend fun retrieveReady("),coordinator.indexOf("suspend fun indexCompletedTurn("));
  assert.match(ready,/!derivedIndexMutex\.tryLock\(\)/);
- assert.match(coordinator,/withTimeoutOrNull\(budgetMs\)\{work\.await\(\)\}/);
+ assert.match(source("NativeEmbeddingWork.kt"),/withTimeoutOrNull\(budgetMs\)\{work\.await\(\)\}/);
+ assert.match(source("NativeEmbeddingWork.kt"),/lease.withLock \{ close\(\) \}/);
+ assert.match(coordinator,/private val retirement=NativeEmbeddingRetirement\(derivedIndexMutex,cleanupScope\)/);
  assert.match(ready,/awaitOptionalLocalWork\(scope,budgetMs\)[\s\S]*?withContext\(Dispatchers.Default\)[\s\S]*?ChatContextFingerprint\.compute\(semanticCorpus\)\s*\{\s*ensureActive\(\)\s*\}[\s\S]*?indexedContextFingerprint!=fingerprint[\s\S]*?engine\.retrieve\(/);
+ const document=coordinator.slice(coordinator.indexOf("suspend fun retrieveDocument("),coordinator.indexOf("private suspend fun <T> optionalEngineWork("));
+ assert.match(document,/awaitOwnedLocalWork\(scope\)[\s\S]*?retirement.awaitIdle\(\)[\s\S]*?derivedIndexMutex.withLock[\s\S]*?engine\?\.retrieveDocument/);
+ assert.doesNotMatch(document,/withTimeout|optionalEngineWork\(|tryLock\(|budgetMs/);
  const recall=source("ChatContextRecall.kt");
  assert.match(vm,/foregroundRecallMs/);
  // Local retrieval and the optional cloud ranking share one time budget.

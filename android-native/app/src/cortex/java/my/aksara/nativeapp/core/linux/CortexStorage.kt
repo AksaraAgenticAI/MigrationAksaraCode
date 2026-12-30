@@ -60,20 +60,20 @@ internal fun CortexStorageBrowser(
     }
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick={onFolder("")}) { Text(uiLabel("Home","Utama"),color=uiAccent()) }
+            TextButton(onClick={onFolder("")}) { AksaraText(uiLabel("Home","Utama"),size=14f,weight=500,color=AksaraUnifiedGlass.primary) }
             Text(if(folder.isEmpty()) "/home" else "/$folder",color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FluidityTypography.mono,fontSize=11.sp,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { Text(uiLabel("Up","Ke Atas"),color=uiAccent()) }
+            if(folder.isNotEmpty()) TextButton(onClick={onFolder(folder.substringBeforeLast('/', ""))}) { AksaraText(uiLabel("Up","Ke Atas"),size=14f,weight=500,color=AksaraUnifiedGlass.primary) }
         }
         CortexSearchField(query,{query=it})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            TextButton(onClick=onImport) { Text("Import",color=uiAccent()) }
-            TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected!=null) { Text(uiLabel("Export","Eksport"),color=if(selected!=null)uiAccent() else AksaraUnifiedGlass.secondary) }
-            TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { Text(uiLabel("Download","Muat Turun"),color=uiAccent()) }
+            TextButton(onClick=onImport) { AksaraText("Import",size=14f,weight=500,color=AksaraUnifiedGlass.primary) }
+            TextButton(onClick={selected?.let(onExport)},enabled=!loading&&selected!=null) { AksaraText(uiLabel("Export","Eksport"),size=14f,weight=500,color=cortexActionInk(!loading&&selected!=null)) }
+            TextButton(onClick={runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }}) { AksaraText(uiLabel("Download","Muat Turun"),size=14f,weight=500,color=AksaraUnifiedGlass.primary) }
         }
         if(vm.storageNotice.isNotBlank())Text(vm.storageNotice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
         val shown=listing?.entries.orEmpty().filter { it.name.contains(query,ignoreCase=true) }
         when {
-            loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+            loading -> LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
             error!=null -> Text(when(error){CortexPreviewRuntime.NOT_INSTALLED->uiLabel("Ubuntu is not installed.","Ubuntu belum dipasang.");"Storage unavailable."->uiLabel("Storage unavailable.","Storage tidak tersedia.");else->error.orEmpty()},color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
             listing?.entries.isNullOrEmpty() -> Text(uiLabel("Empty folder.","Folder kosong."),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
             shown.isEmpty() -> Text(uiLabel("No matching files.","Tiada fail sepadan."),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
@@ -84,22 +84,22 @@ internal fun CortexStorageBrowser(
                         AksaraGlassSurface(Modifier.fillMaxWidth().aksaraGlobalSelectionRow(active) { if(entry.directory) onFolder(entry.relative) else selected=entry },radius=13.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
                         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(entry.name,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp,maxLines=2)
-                                Text(if(entry.directory) "Folder" else (entry.name.substringAfterLast('.', "File").uppercase(java.util.Locale.ROOT) + " · " + android.text.format.Formatter.formatFileSize(context,entry.bytes)),color=uiAccent(),fontSize=11.sp)
+                                AksaraText(entry.name,size=13f,weight=500,color=AksaraUnifiedGlass.primary,maxLines=2)
+                                AksaraText(if(entry.directory) "Folder" else (entry.name.substringAfterLast('.', "File").uppercase(java.util.Locale.ROOT) + " · " + android.text.format.Formatter.formatFileSize(context,entry.bytes)),size=11f,weight=500,color=AksaraUnifiedGlass.secondary)
                                 if(entry.modified>0) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.modified)),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
                             }
                         }
                         }
                     }
                 }
-                if(listing?.truncated==true) Text(uiLabel("First 500 entries. Open subfolders to see other files.","500 entri pertama. Buka subfolder untuk melihat fail lain."),color=uiAccent(),fontSize=11.sp)
+                if(listing?.truncated==true) Text(uiLabel("First 500 entries. Open subfolders to see other files.","500 entri pertama. Buka subfolder untuk melihat fail lain."),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
             }
         }
         val file = selected
         if(file!=null && !loading) {
             Text(uiLabel("Selected: ","Dipilih: ") + file.name,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp,maxLines=2)
-            TextButton(onClick={previewPosition=null;preview=file}){Text(uiLabel("Open / Preview","Buka / Pratonton"),color=uiAccent())}
-            if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){Text(uiLabel("Attach to Chat","Lampirkan ke Chat"),color=uiAccent())}
+            TextButton(onClick={previewPosition=null;preview=file}){AksaraText(uiLabel("Open / Preview","Buka / Pratonton"),size=14f,weight=500,color=AksaraUnifiedGlass.primary)}
+            if(onAttach!=null)TextButton(enabled=file.bytes<=256L*1024*1024,onClick={onAttach(file)}){AksaraText(uiLabel("Attach to Chat","Lampirkan ke Chat"),size=14f,weight=500,color=cortexActionInk(file.bytes<=256L*1024*1024))}
         }
     }
 }
@@ -154,10 +154,10 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
         Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AksaraDialogHeader("Shared Workspace",onClose)
             if(error.isNotBlank())Text(error,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
-            if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+            if(staging)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick={artifactView=false}) { Text(uiLabel("Linux Files","Fail Linux"),color=if(!artifactView)uiAccent() else AksaraUnifiedGlass.secondary) }
-                TextButton(onClick={artifactView=true}) { Text(uiLabel("Chat Artifacts","Artifak Chat"),color=if(artifactView)uiAccent() else AksaraUnifiedGlass.secondary) }
+                TextButton(onClick={artifactView=false}) { Text(uiLabel("Linux Files","Fail Linux"),color=uiTextColor(AksaraUnifiedGlass.primary).copy(alpha=if(!artifactView)1f else .75f)) }
+                TextButton(onClick={artifactView=true}) { Text(uiLabel("Chat Artifacts","Artifak Chat"),color=uiTextColor(AksaraUnifiedGlass.primary).copy(alpha=if(artifactView)1f else .75f)) }
             }
             if(artifactView) {
                 if(artifacts.isEmpty())Text(uiLabel("No artifacts","Tiada artifak"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=12.sp)
@@ -178,7 +178,7 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
                                             }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to attach"}
                                             finally{staging=false}
                                         }
-                                    }){Text(uiLabel("Attach to Chat","Lampirkan ke Chat"),color=uiAccent())}
+                                    }){Text(uiLabel("Attach to Chat","Lampirkan ke Chat"),color=uiTextColor(AksaraUnifiedGlass.primary))}
                                     TextButton(enabled=!staging&&artifact.file.length()<=256L*1024*1024,onClick={
                                         scope.launch {
                                             staging=true
@@ -190,7 +190,7 @@ internal fun CortexSharedWorkspace(onClose:()->Unit,onAttach:(Uri)->Unit) {
                                             }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to import"}
                                             finally{staging=false}
                                         }
-                                    }){Text(uiLabel("Import to Linux","Import ke Linux"),color=uiAccent())}
+                                    }){AksaraText(uiLabel("Import to Linux","Import ke Linux"),size=14f,weight=500,color=AksaraUnifiedGlass.primary)}
                                 }
                             }
                         }

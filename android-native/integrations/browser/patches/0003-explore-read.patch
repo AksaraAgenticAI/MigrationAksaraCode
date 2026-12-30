@@ -1,0 +1,10 @@
+diff --git a/app/src/main/java/acr/browser/lightning/di/AppComponent.kt b/app/src/main/java/acr/browser/lightning/di/AppComponent.kt
+--- a/app/src/main/java/acr/browser/lightning/di/AppComponent.kt
++++ b/app/src/main/java/acr/browser/lightning/di/AppComponent.kt
+@@ -30,3 +30,5 @@ interface AppComponent {
+     fun inject(app: BrowserApp)
+-
++    fun exploreBookmarks(): acr.browser.lightning.database.bookmark.BookmarkRepository
++    fun exploreHistory(): acr.browser.lightning.database.history.HistoryRepository
++
+     fun browserComponentBuilder(): BrowserComponent.Builder

@@ -39,7 +39,14 @@ provider = read("app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHeal
 composer = read("app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveComposerLayout.kt")
 listen = read("app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt")
 check("one root wallpaper outside destination state", chat.index('ChatWallpaper(Modifier.fillMaxSize().hazeSource(workspaceBackdrop)') < chat.index('workspaceState.SaveableStateProvider(page)'))
-check("bounded custom bitmap only when selected", "if(!custom)" in appearance and "inSampleSize=sample" in appearance)
+# The static-only owner uses the `imported` selection flag; positively check
+# that unselected artwork exits before decoding the full imported photo.
+preview = appearance.split("val cached by produceState(AksaraWallpaperPhoto()", 1)[-1].split("// A first import", 1)[0]
+check("bounded custom bitmap only when selected", 'val imported=wallpaper=="custom"' in appearance
+    and 'if(!imported){value=AksaraWallpaperPhoto(revision=revision);return@produceState}' in preview
+    and preview.index('return@produceState') < preview.index('BitmapFactory.decodeFile')
+    and 'maxOf(bounds.outWidth,bounds.outHeight)/sample>2400' in preview
+    and 'inSampleSize=sample' in preview and 'videoPoster' not in preview)
 # V3 moves the shader layer into a source-only adapter. Prove that only the
 # admitted runtime renderer owns that layer, and the old blur remains the actual fallback.
 adapter = read("app/src/main/java/my/aksara/nativeapp/core/design/LiquidGlassBackdrop.kt")

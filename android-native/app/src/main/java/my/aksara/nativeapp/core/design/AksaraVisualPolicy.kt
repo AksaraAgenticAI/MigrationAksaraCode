@@ -16,15 +16,7 @@ internal object AksaraVisualPolicy {
     /** Owner-approved 2026-12-24: over clear glass the white ink is one 50-unit step heavier; flat themes are not. */
     fun opticalWeight(requested:Int):Int = opticalWeight(requested,AksaraThemeState.isDefault)
     fun opticalWeight(requested:Int,glass:Boolean):Int =
-        baseOpticalWeight(requested).let{if(glass&&requested in 400..650)minOf(it+50,700) else it}
-    private fun baseOpticalWeight(requested:Int):Int = when(requested){
-        400->500
-        450->550
-        500->600
-        550->650
-        600,650->700
-        else->requested.coerceIn(1,1000)
-    }
+        my.aksara.look.aksaraDrawnWeight(requested,glass)
     /** One 50-unit optical weight step for secondary UI ink; no size or line-height change. */
     fun secondaryOpticalWeight(requested:Int,secondary:Boolean):Int = secondaryOpticalWeight(requested,secondary,AksaraThemeState.isDefault)
     fun secondaryOpticalWeight(requested:Int,secondary:Boolean,glass:Boolean):Int =

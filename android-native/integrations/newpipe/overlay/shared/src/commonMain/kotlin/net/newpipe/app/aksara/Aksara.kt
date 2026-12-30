@@ -14,15 +14,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** Aksara's glass behind a composable. Light and Dark have the flat surface of their theme. */
 @Composable
@@ -39,32 +34,21 @@ expect fun isAksaraGlass(): Boolean
 /** The theme that is chosen in Aksara: true for its Light. */
 @Composable
 expect fun isAksaraLight(): Boolean
+expect fun isAksaraGlassDarkInk(): Boolean
 
 /** Aksara's font at Aksara's weights. */
 @Composable
 expect fun aksaraFont(): FontFamily
 
-/** The text of the shared screens. White on clear glass is held by a shadow of the letters, never by tint. */
+/** Android's single canonical type and foreground source. */
 @Composable
-fun aksaraTypography(): Typography {
-    val font = aksaraFont()
-    val shadow = if (isAksaraGlass()) Shadow(Color(0x8F000000), Offset(0f, 2f), 6f) else null
-    fun TextStyle.own() = copy(fontFamily = font, shadow = shadow, letterSpacing = 0.sp)
-    return with(MaterialTheme.typography) {
-        copy(
-            headlineSmall = headlineSmall.own(),
-            titleLarge = titleLarge.own().copy(fontWeight = FontWeight.Bold, fontSize = 20.sp),
-            titleMedium = titleMedium.own().copy(fontWeight = FontWeight.SemiBold),
-            titleSmall = titleSmall.own(),
-            bodyLarge = bodyLarge.own(),
-            bodyMedium = bodyMedium.own(),
-            bodySmall = bodySmall.own(),
-            labelLarge = labelLarge.own().copy(fontWeight = FontWeight.SemiBold),
-            labelMedium = labelMedium.own(),
-            labelSmall = labelSmall.own()
-        )
-    }
-}
+expect fun aksaraTypography(): Typography
+
+@Composable
+expect fun aksaraTextInk(surface: Color): Color
+
+@Composable
+expect fun aksaraIconInk(surface: Color): Color
 
 /** One entry of a list, on glass of its own. */
 @Composable
@@ -93,9 +77,9 @@ private fun dark(secondary: Color, background: Color, surface: Color, raised: Co
     surfaceContainerHighest = raised
 )
 
-internal val aksaraGlassScheme =
-    dark(ink, Color.Transparent, Color.Transparent, Color(0xFF1C1C1F))
-        .copy(primary = ink, onPrimary = Color(0xFF1C1C1F), secondary = ink)
+internal val aksaraGlassScheme get() =
+    if (isAksaraGlassDarkInk()) aksaraLightScheme.copy(primary=Color.Black,secondary=Color.Black,onBackground=Color.Black,onSurface=Color.Black,onSurfaceVariant=Color.Black,background=Color.Transparent,surface=Color.Transparent,surfaceContainerLowest=Color.Transparent,surfaceContainerLow=Color.Transparent,surfaceContainer=Color.Transparent)
+    else dark(ink, Color.Transparent, Color.Transparent, Color(0xFF1C1C1F)).copy(primary = ink, onPrimary = Color(0xFF1C1C1F), secondary = ink)
 internal val aksaraDarkScheme = dark(Color(0xFFB9C2C8), Color.Black, Color.Black, Color(0xFF161616))
 internal val aksaraLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF155D55),

@@ -85,11 +85,7 @@ internal object SongOnStage {
     val shine by produceState<FloatArray?>(null,cover){value=if(cover==null)null else withContext(Dispatchers.Default){runCatching{
         val small=android.graphics.Bitmap.createScaledBitmap(cover.copy(android.graphics.Bitmap.Config.ARGB_8888,false),24,24,true)
         coverLight(IntArray(24*24).also{small.getPixels(it,0,24,0,0,24,24)})}.getOrNull()}}
-    // The kittens of the wallpaper look at her face while she sings.
-    val face=remember{arrayOfNulls<Offset>(1)}
-    DisposableEffect(media.playing){LiveSinger.at=if(media.playing)face[0] else null;onDispose{LiveSinger.at=null}}
-    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){SaraWorld.of(context,wallpaper,flat)},if(character.imported)character.name else "Sara",modifier.size(tall*.73f,tall).onGloballyPositioned{
-        val b=it.boundsInWindow();face[0]=Offset(b.center.x,b.top+b.height*.3f);if(now.playing)LiveSinger.at=face[0]}){her->
+    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){SaraWorld.of(context,wallpaper,flat)},if(character.imported)character.name else "Sara",modifier.size(tall*.73f,tall)){her->
         her.cover=shine
         val at=now.position(AksaraMonotonicClock.nowMillis())
         val sings=now.playing&&!now.loading&&words.sings(at)

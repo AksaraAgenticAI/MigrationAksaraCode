@@ -190,7 +190,7 @@ test("Global visual policy reaches real workspace backing, native text and metri
   const markdown=read(main+"core/design/FluidityMarkdown.kt");
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
   for(const color of ["FFF5F1EB","FFFFFCF8","FFE9E2D9","FFD1C6B8","FF211E1B","FF514A43","FF554E47"])assert.ok(policy.includes("0x"+color),color);
-  assert.match(wallpaper,/if\(selectedTheme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
+  assert.match(wallpaper,/if\(theme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
   assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);
   assert.match(design,/optical=!locked&&selectedFamily!=FluidityTypography\.mono/);
@@ -238,10 +238,10 @@ test("Full tracked Android UI passes every existing pattern gate, including unch
   const report=auditTracked();assert.ok(report.checked>0);
   assert.deepEqual(report.failures,[]);
 });
-test("Neutral ink accessors retain the previous values and do not restore gold aliases",()=>{
+test("Neutral ink accessors use theme-aware foreground and do not restore gold aliases",()=>{
  const design=read(main+"core/design/AksaraDesign.kt");
  assert.match(design,/val foregroundInk get\(\)=AksaraThemeState\.foreground/);
- assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+ assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.foreground/);
  assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
  assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });
@@ -308,7 +308,7 @@ test("visual hotfix keeps shared wallpaper optics and the privacy order",()=>{
   const menu=settings.slice(settings.indexOf('AksaraAccountCard {'),settings.indexOf("when(expanded) {"));
   assert.ok(menu.includes('uiLabel("Privacy"'));
   const body=privacy.slice(privacy.indexOf('    Column(Modifier.fillMaxWidth()'),privacy.indexOf('@Composable private fun PrivacyNote'));
-  const order=["Access Lock","Context Sharing","Voice Data","Data Sharing","Read full policy","Delete Local Chat Data"].map(x=>body.indexOf('uiLabel("'+x+'"'));
+  const order=["Access Lock","Context Sharing","ILMU Voice Data","Voice Data","Data Sharing","Read full policy","Delete Local Chat Data"].map(x=>body.indexOf('uiLabel("'+x+'"'));
   assert.ok(order.every((x,i)=>x>=0&&(i===0||x>order[i-1])));
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));

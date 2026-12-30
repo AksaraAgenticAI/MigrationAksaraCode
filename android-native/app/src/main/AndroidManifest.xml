@@ -21,10 +21,10 @@
     <!-- Cortex workspace: shared-storage access is asked for only from Cortex Storage. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Aksara may bring in its own next version without Android's question. Android decides, and may still ask. -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Update page only: Android asks for "install unknown apps" when a verified download is about to be installed. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- App minimum is API 31; inherited legacy WRITE_EXTERNAL_STORAGE is never usable here. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
@@ -32,12 +32,20 @@
     <application android:name=".AksaraApplication" android:extractNativeLibs="true" android:label="Aksara" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true">
         <!-- One declaration for the application: Stream and Mochy each bring their own. -->
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" tools:replace="android:resource" />
+        <provider android:name=".core.design.AppearanceSnapshotProvider" android:authorities="${applicationId}.appearance" android:exported="false" />
+        <!-- Typed, same-UID read-only views of existing module owners; no new permission or URI grants. -->
+        <provider android:name=".feature.chat.EditorExploreProvider" android:authorities="${applicationId}.explore.editor" android:process=":concat" android:exported="false" />
+        <provider android:name=".feature.chat.BrowserExploreProvider" android:authorities="${applicationId}.explore.browser" android:process=":browser" android:exported="false" />
+        <provider android:name=".feature.chat.WardenExploreProvider" android:authorities="${applicationId}.explore.firewall" android:process=":warden" android:exported="false" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.autonomous.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/autonomous_file_paths" /></provider>
         <service android:name=".feature.chat.ModelDownloadForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.update.UpdateDownloadService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <!-- Media3 allows one MEDIA_BUTTON receiver in a package. Stream's is only reached by name. -->
         <receiver android:name=".core.media.MediaButtonRouter" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>
         <receiver android:name="androidx.media.session.MediaButtonReceiver" android:process=":stream" android:exported="false" tools:node="replace" />
+        <!-- Stream's internal services have no external intent filters; make the non-exported boundary explicit. -->
+        <service android:name="org.schabi.newpipe.local.feed.service.FeedLoadService" android:exported="false" />
+        <service android:name="us.shandian.giga.service.DownloadManagerService" android:exported="false" />
         <receiver android:name=".feature.update.UpdateReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".feature.chat.ChatForegroundService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <service android:name=".feature.chat.AutonomousMediaService" android:exported="false" android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="false" />

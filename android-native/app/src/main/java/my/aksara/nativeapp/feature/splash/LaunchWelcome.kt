@@ -41,7 +41,6 @@ import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.LocalAksaraAppearance
 import my.aksara.nativeapp.core.design.aksaraAnimationsEnabled
-import my.aksara.nativeapp.core.design.fallbackWallpaperId
 import my.aksara.nativeapp.core.design.liveWallpaperBase
 import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.chat.LocalAksaraAccount
@@ -102,7 +101,7 @@ internal object LaunchWelcome {
         val greeting=uiLabel(launchGreeting(LocalTime.now().hour,name,true),launchGreeting(LocalTime.now().hour,name,false))
         val look=LocalAksaraAppearance.current?.state
         // The kittens hold the right side of the screen, so the logo moves over to the empty wall.
-        val aside=look!=null&&look.theme=="default"&&liveWallpaperBase(look.wallpaper)==fallbackWallpaperId
+        val aside=look!=null&&look.theme=="default"&&liveWallpaperBase(look.wallpaper)=="a_parliament_of_kittens"
         // Parchment on black is lost on a bright picture: there the ink of the light logo takes its place.
         val ink=launchInk(AksaraThemeState.isLight,AksaraThemeState.isDefault,AksaraThemeState.wallpaperLuminance)
         BoxWithConstraints(modifier.fillMaxSize().graphicsLayer{alpha=mark.value;compositingStrategy=CompositingStrategy.ModulateAlpha}) {

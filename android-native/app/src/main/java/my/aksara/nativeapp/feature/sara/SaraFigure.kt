@@ -22,7 +22,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import my.aksara.nativeapp.core.design.LocalAksaraMotionLocked
 import my.aksara.nativeapp.core.design.aksaraAnimationsWanted
-import my.aksara.nativeapp.feature.chat.LiveTouch
+import my.aksara.nativeapp.feature.chat.WorkspacePointerOrigin
 
 /** The light a cover throws: the colour its vivid parts share, soft enough for skin to stay skin. Null for a grey cover. */
 internal fun coverLight(pixels: IntArray): FloatArray? {
@@ -52,7 +52,7 @@ internal fun coverLight(pixels: IntArray): FloatArray? {
         lateinit var made: SaraStage
         made = SaraStage(context, source, SaraLook(shot, fade, world), moving, { actor ->
             // She looks at a finger, wherever on the screen it is.
-            val at = LiveTouch.at
+            val at = WorkspacePointerOrigin.at
             actor.fingerX = if (at == null) Float.NaN else ((at.x - place.left) / place.wide * 2 - 1).coerceIn(-1f, 1f)
             actor.fingerY = if (at == null) Float.NaN else (shot.head - (at.y - place.top) / place.high).times(2).coerceIn(-1f, 1f)
             tell(actor)

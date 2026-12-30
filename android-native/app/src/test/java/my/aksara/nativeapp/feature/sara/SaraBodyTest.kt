@@ -99,7 +99,7 @@ class SaraBodyTest {
 
     @Test fun `she feels the picture behind her and nothing where there is none`() {
         val noise = ByteArray(256 * 256) { (it * 37 % 251).toByte() }; var now = System.nanoTime()
-        fun world(scene: SaraWorld.Scene) = SaraWorld(scene, { now }) { noise }.apply { x = 540f; y = 1100f; width = 1080f; height = 2340f }
+        fun world(scene: SaraWorld.Scene) = SaraWorld(scene, { now }, living = true) { noise }.apply { x = 540f; y = 1100f; width = 1080f; height = 2340f }
         val plain = world(SaraWorld.Scene.PLAIN).apply { advance(true) }
         assertEquals(0f, plain.gust, 0f); assertArrayEquals(floatArrayOf(-.40f, .52f, .755f), plain.toLight, 0f); assertArrayEquals(FloatArray(3), plain.rim, 0f)
         val mist = world(SaraWorld.Scene.MIST); val kittens = world(SaraWorld.Scene.KITTENS); val gusts = ArrayList<Float>(); val heights = ArrayList<Float>()
@@ -110,8 +110,13 @@ class SaraBodyTest {
         assertTrue(gusts.all { it in .1f..1.6f }); assertTrue(gusts.max() - gusts.min() > .3f); assertTrue("smooth", gusts.zipWithNext().all { (a, b) -> abs(a - b) < .3f })
         assertTrue("the sun is on the left", mist.toLight[0] < 0); assertTrue("the window is on the right", kittens.toLight[0] > 0)
         assertEquals(0f, kittens.gust, 0f); assertTrue("the light wanders", heights.max() - heights.min() > .2f)
+        val still=SaraWorld(SaraWorld.Scene.MIST,{now}).apply{x=540f;y=1100f;width=1080f;height=2340f;advance(true)}
+        val rim=still.rim.clone();val light=still.toLight.clone();val seconds=still.seconds
+        now+=1_000_000_000L;still.advance(true)
+        assertTrue(still.seconds>seconds);assertEquals(0f,still.gust,0f)
+        assertArrayEquals(rim,still.rim,0f);assertArrayEquals(light,still.toLight,0f)
         mist.advance(false); assertEquals("a still picture has no wind", 0f, mist.gust, 0f)
-        SaraWorld(SaraWorld.Scene.MIST, { now }) { noise }.apply { advance(true); assertEquals("not placed yet", 0f, gust, 0f) }
+        SaraWorld(SaraWorld.Scene.MIST, { now }, living = true) { noise }.apply { advance(true); assertEquals("not placed yet", 0f, gust, 0f) }
     }
 
     @Test fun `her eyes go to a finger first and her head follows calmly`() {

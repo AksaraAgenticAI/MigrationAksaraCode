@@ -477,7 +477,6 @@ private fun FloatArray.put(at: Int, a: Double, b: Double, c: Double, d: Double) 
 }
 
 internal fun liveScene(id: String): LiveScene = when (id) {
-    "live:when_the_rain_remembers" -> RainScene()
     "live:rose_in_the_mist" -> MistScene()
     "live:a_parliament_of_kittens" -> KittenScene()
     else -> error("No scene for $id")
@@ -698,7 +697,6 @@ internal object LiveWallpaperShaders {
 
     /** The programs of a live wallpaper, in the order in which its scene numbers them. */
     fun source(id: String): List<String> = when (id) {
-        "live:when_the_rain_remembers" -> listOf(COMMON + RainScene.RAIN)
         "live:a_parliament_of_kittens" -> listOf(COMMON + LIGHT + WALL, COMMON + LIGHT + BODY + HEAD, COMMON + LIGHT + BODY + EYES)
         "live:rose_in_the_mist" -> listOf(COMMON + MIST)
         else -> emptyList()

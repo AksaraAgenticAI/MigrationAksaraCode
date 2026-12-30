@@ -159,15 +159,15 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
 
 });
 
-test("A Parliament of Kittens is the default wallpaper",()=>{
+test("The Stillness of Ivory is the static default wallpaper",()=>{
  const appearance=read("core/design/AksaraAppearance.kt");
  assert.match(appearance,/wallpaper:String=defaultWallpaperId/);
  assert.match(appearance,/prefs\.getString\("wallpaper",defaultWallpaperId\)/);
- assert.match(appearance,/fallbackWallpaperId="a_parliament_of_kittens"/);
+ assert.match(appearance,/fallbackWallpaperId="the_stillness_of_ivory"/);
  assert.match(appearance,/rainWallpaperId="when_the_rain_remembers"/);
- assert.match(appearance,/SDK_INT>=33\)"live:\$fallbackWallpaperId" else fallbackWallpaperId/);
+ assert.match(appearance,/const val defaultWallpaperId:String = fallbackWallpaperId/);
  assert.match(appearance,/prefs.getString\("wallpaper",null\)!=state.wallpaper/);
- assert.match(read("feature/chat/ChatWallpaper.kt"),/else -> R.drawable.a_parliament_of_kittens/);
+ assert.match(read("feature/chat/ChatWallpaper.kt"),/else -> R.drawable.the_stillness_of_ivory/);
 });
 
 

@@ -24,6 +24,10 @@ internal object CortexPanelProbe {
     }.toMap())
     suspend fun packages(context:Context):Result = run(context,packageQuery(),20_000)
     suspend fun github(context:Context,verify:Boolean):Result = run(context,listOf("bash","-c",if(verify) GITHUB_REMOTE else GITHUB_LOCAL),35_000)
+    /** Chat observes only the same fixed local probes. Do not ask the CLI to return a token or remote account. */
+    suspend fun githubToolStatus(context:Context):Result = run(context,listOf("bash","-c",GITHUB_TOOLS),20_000)
+    /** Same local workspace profile reader as the SSH page, without opening a connection. */
+    suspend fun workspaceProfiles(context:Context):Result = run(context,listOf("/usr/local/bin/aksara-workspace","profiles"),25_000)
     /** Doctor's health overview: four categories of functional evidence, each check bounded in the guest. */
     suspend fun health(context:Context,onLines:(List<String>)->Unit={}):Result =
         run(context,CortexDoctorHealth.COMMAND,CortexDoctorHealth.TIME_LIMIT_MS,onLines)
@@ -63,12 +67,14 @@ internal object CortexPanelProbe {
         printf '\n'
         look diff --no-ext-diff --no-textconv "${'$'}base" -- | head -c 90000
     """
-    private val GITHUB_LOCAL = """
+    private val GITHUB_TOOLS = """
         for c in git gh ssh; do
           if command -v "${'$'}c" >/dev/null 2>&1; then printf '%s\tDetected\n' "${'$'}c"; else printf '%s\tMissing\n' "${'$'}c"; fi
         done
-        if command -v gh >/dev/null && gh auth token >/dev/null 2>&1; then printf 'auth\tConfigured\n'; else printf 'auth\tNot Configured\n'; fi
         if git config --get-all credential.https://github.com.helper 2>/dev/null | grep -q 'gh auth git-credential'; then printf 'helper\tConfigured\n'; else printf 'helper\tNot Configured\n'; fi
+    """
+    private val GITHUB_LOCAL = GITHUB_TOOLS + """
+        if command -v gh >/dev/null && gh auth token >/dev/null 2>&1; then printf 'auth\tConfigured\n'; else printf 'auth\tNot Configured\n'; fi
     """
     private val GITHUB_REMOTE = """
         if user=${'$'}(timeout 20 gh api user --jq .login 2>/dev/null) && [ -n "${'$'}user" ]; then printf 'account\t%s\n' "${'$'}user"; else printf 'account\tVerification Failed\n'; exit 1; fi

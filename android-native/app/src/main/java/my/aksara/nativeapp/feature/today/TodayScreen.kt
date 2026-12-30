@@ -111,7 +111,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
 /** One prayer on the line of the day. The next one is larger and says how long is left. */
 @Composable private fun PrayerRow(name:String,time:String,remaining:String?,before:Boolean,after:Boolean) {
     val next=remaining!=null
-    val ink=AksaraUnifiedGlass.primary
+    val ink=uiIconAccent()
     val line=ink.copy(alpha=.30f)
     val height=(if(next)44.dp else 32.dp)*LocalDensity.current.fontScale.coerceAtLeast(1f)
     Row(Modifier.fillMaxWidth().height(height),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {

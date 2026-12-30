@@ -35,7 +35,7 @@ test("a live wallpaper on the phone itself runs apart from Aksara, only while it
  for(const name of ["KittensPhoneWallpaper","RosePhoneWallpaper","SaraPhoneWallpaper"])assert.match(manifest,new RegExp(name+'"[^>]*android:process=":wallpaper" android:permission="android.permission.BIND_WALLPAPER"'));
  assert.match(phone,/onVisibilityChanged\(visible: Boolean\) \{ if \(visible\) wake\(\) else rest\(\) \}/);
  // Owner decision: Battery Saver never makes a still picture of it, here or inside Aksara.
- for(const file of [phone,read("feature/chat/LiveWallpaper.kt")]){assert.doesNotMatch(file,/PowerManager|isPowerSaveMode|aksaraAnimationsEnabled/);assert.match(file,/aksaraAnimationsWanted\(/);}
+ for(const file of [phone]){assert.doesNotMatch(file,/PowerManager|isPowerSaveMode|aksaraAnimationsEnabled/);assert.match(file,/aksaraAnimationsWanted\(/);}
 });
 
 test("Sara is a body for the voice: drawn on the phone, without a network, a web view or a memory of her own",()=>{

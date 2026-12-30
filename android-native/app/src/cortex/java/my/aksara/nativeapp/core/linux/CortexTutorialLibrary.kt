@@ -40,7 +40,7 @@ internal fun CortexTutorialLibrary(initial:String="",onOpen:(CortexTutorialPlace
 internal fun CortexTutorialRow(tutorial:CortexTutorial,english:Boolean,onClick:()->Unit) {
     AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick).testTag("tutorial-"+tutorial.id),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            AksaraText(tutorial.category.text(english),size=10.5f,line=14f,weight=600,color=uiAccent())
+            AksaraText(tutorial.category.text(english),size=10.5f,line=14f,weight=600,color=uiTextColor(AksaraUnifiedGlass.primary))
             AksaraText(tutorial.title.text(english),size=13.5f,line=18f,weight=600,color=AksaraUnifiedGlass.primary)
             AksaraText(tutorial.introduction.text(english),size=11.5f,line=16f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
@@ -70,7 +70,7 @@ private fun CortexTutorialPage(tutorial:CortexTutorial,english:Boolean,onOpen:(C
             }
             item("trouble") {
                 Column(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    AksaraText(uiLabel("If it fails","Kalau gagal"),size=12f,line=16f,weight=600,color=uiAccent())
+                    AksaraText(uiLabel("If it fails","Kalau gagal"),size=12f,line=16f,weight=600,color=uiTextColor(AksaraUnifiedGlass.primary))
                     AksaraText(tutorial.trouble.text(english),size=12f,line=17f,color=AksaraUnifiedGlass.primary)
                 }
             }

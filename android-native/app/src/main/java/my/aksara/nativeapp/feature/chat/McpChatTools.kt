@@ -403,7 +403,7 @@ internal object McpChatTools {
         !publicPlanEligible(registrations, ids)
 
     internal fun privateHistoryRow(row: Message): Boolean =
-        row.connectorWriteReceipts.isNotEmpty() || row.researchStatus in setOf("mcp_private_result", "mcp_private_partial", "mcp_private_request") ||
+        row.connectorWriteReceipts.isNotEmpty() || row.researchStatus in setOf("mcp_private_result", "mcp_private_partial", "mcp_private_request","explore_private_request") || row.toolsUsed.any{it=="explore.read"||it=="explore.read.local"} ||
             row.toolsUsed.any { it.startsWith("mcp.") && !it.startsWith("mcp.public-") }
 
     internal fun completed(result: ChatEvent.Done): Boolean =

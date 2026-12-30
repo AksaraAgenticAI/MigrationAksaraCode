@@ -8,8 +8,10 @@ test('Cortex fixed slots use real session count',()=>{
  assert.match(s,/val next = TerminalSession\(/);
  assert.match(s,/sessions\[CortexSlot.MAIN\] = next/);
  assert.match(s,/closing\.forEach \{ it\.finishIfRunning\(\) \}/);
- assert.match(s,/updateTerminalCount\(activeCount\)/);
- assert.match(n,/val count = terminalCount/);
+ assert.match(s,/activeCount = activeSlots.size/);
+ assert.match(s,/val active = \(sessions.filterValues \{ it.isRunning \}.keys \+ nativeAgents.activeSlots\(\)\).size/);
+ assert.match(s,/AksaraRuntimeService.update\(getApplication<Application>\(\), active, operations\)/);
+ assert.match(n,/val count = lease.sessions/);
  assert.match(n,/Cortex Engine · \$count active /);
  assert.match(n,/backgroundUiLabel\(this,/);
 });
@@ -145,14 +147,15 @@ test('Cortex header holds the Dashboard, the selector and Settings',()=>{
 test('The Cortex Dashboard holds the Hub cards in the owner order, then the tutorials',()=>{
  const dashboard=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
  const cards=[...dashboard.matchAll(/DashboardModule\("[a-z-]+","([^"]+)","([^"]+)","[^"]+",route="([^"]+)",artwork=R\.drawable\.(\w+)\)/g)].map(m=>m.slice(1));
- assert.deepEqual(cards.map(c=>c[0]),["SSH","GitHub","Ubuntu","OpenCode","Projects","Backup","Packages","Doctor","Keyboard","Storage"]);
+ assert.deepEqual(cards.map(c=>c[0]),["Ubuntu","OpenCode","GitHub","Projects","SSH","Keyboard","Doctor","Backup","Packages","Storage"]);
  for(const [label,,route,artwork] of cards){
   assert.match(s,new RegExp('"'+route.replace("Settings:","")+'"(,"[^"]+")* -> '),label+" opens a page");
   assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
  }
  const order=['"cortex-dashboard-search"','TutorialResults(','DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
+ assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose,dialogOpen=category!=null,dialog=/);
+ assert.match(dashboard,/ExploreMenu\(title,cortexDestinations/);
  assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
  for(const title of ["Ubuntu","OpenCode"])assert.match(s,new RegExp('AksaraSettingsRow\\("'+title+'"'),title+" stays in Settings");
  // Extra keys are one setting with two ways in.
@@ -182,7 +185,10 @@ test('Main Chat message and code copies enter the shared clipboard history befor
  const root='android-native/app/src/main/java/my/aksara/nativeapp/';
  const chat=fs.readFileSync(root+'feature/chat/AksaraScreen.kt','utf8');
  const markdown=fs.readFileSync(root+'core/design/FluidityMarkdown.kt','utf8');
- assert.match(chat,/CortexClipboardHistory\.copy\(\s*context,"Aksara",if\(message\.role=="assistant"\)UnifiedContextEngine\.visibleAssistantText\(message\.text,streaming=message\.incomplete\) else message\.text,persist=false/);
+ // The chunk path must materialize the exact live/captured Message, not copy its
+ // metadata-only display record or a list of Markdown rendering blocks.
+ assert.match(chat,/val full=if\(message\.incomplete\)growingReply\(message\.id\)\?:chunks\?\.lastOrNull\(\)\?:message else message/);
+ assert.match(chat,/CortexClipboardHistory\.copy\(\s*context,"Aksara",if\(full\.role=="assistant"\)UnifiedContextEngine\.visibleAssistantText\(full\.text,streaming=full\.incomplete\) else full\.text,persist=false/);
  assert.match(markdown,/CortexClipboardHistory\.copy\(context,"Aksara code",part\.text,persist=false\)/);
  assert.doesNotMatch(chat,/setPrimaryClip\(/);
  assert.doesNotMatch(markdown,/clipboard\.setText\(/);
@@ -285,7 +291,7 @@ test('Hub rows use local Humanistic artwork, neutral material and Customize text
  assert.doesNotMatch(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(s,/SessionChip|Role\.Tab/);
 });
-test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), white ink, wallpaper-only shadow, ANSI backgrounds preserved',()=>{
+test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), global font ink, wallpaper-only shadow, ANSI backgrounds preserved',()=>{
  const dir="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
  const style=fs.readFileSync(dir+"CortexTerminalStyle.kt","utf8");
  const font=fs.readFileSync("android-native/app/src/main/res/font/jetbrains_mono_semibold.ttf");
@@ -300,10 +306,50 @@ test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), wh
  assert.match(style,/setBackgroundColor\(android\.graphics\.Color\.TRANSPARENT\)/);
  assert.match(style,/if \(theme == "light" \|\| theme == "dark"\) paint\.clearShadowLayer\(\)/);
  assert.ok(style.indexOf("view.setTypeface(")<style.indexOf("applyShadow(view, theme)"),"shadow after the renderer is rebuilt");
- assert.match(s,/update=\{ CortexTerminalStyle\.applyShadow\(it,terminalTheme\); vm\.attach\(it\) \}/);
- // Default foreground is solid white outside Light; the default background stays a distinct value, so the renderer
- // still skips default cells (transparent) and draws only explicit ANSI backgrounds.
- assert.match(s,/colors\[256\]=if\(light\)0xFF211E1B\.toInt\(\) else 0xFFFFFFFF\.toInt\(\)/);
- assert.match(s,/colors\[257\]=if\(light\)0xFFF5F1EB\.toInt\(\) else 0xFF101010\.toInt\(\)/);
+ assert.match(s,/uiTextColor\(AksaraThemeState.foreground\).toArgb\(\)/);
+ assert.match(s,/update=\{ CortexTerminalStyle\.applyShadow\(it,terminalTheme\); vm\.attach\(it,terminalAppearance\) \}/);
+ const palette=fs.readFileSync(dir+"CortexTerminalPalette.kt","utf8");
+ assert.match(s,/TerminalColors.COLOR_SCHEME.mDefaultColors/);
+ assert.match(s,/terminalPalette.apply\(defaults,live,appearance\)/);
+ assert.match(palette,/if\(!ownership.explicit\[index\] && colors\[index\]==previous\)\{[\s\S]*?colors\[index\]=new/);
+ assert.match(palette,/update\(TextStyle.COLOR_INDEX_FOREGROUND,appearance.foreground\)/);
+ assert.match(palette,/update\(TextStyle.COLOR_INDEX_CURSOR,appearance.foreground\)/);
+ assert.match(palette,/update\(TextStyle.COLOR_INDEX_BACKGROUND,defaultBackground\(appearance.foreground\)\)/);
+ assert.match(palette,/if\(sessions.getValue\(current\).explicit\[index\]\)current\[index\] else 0/);
  assert.doesNotMatch(s,/jetbrains_mono_regular\)\)\s+isFocusable/);
+});
+
+
+test('Cortex ordinary section headings, storage actions and progress use global typography and resolved Font Color',()=>{
+ const base="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+ const read=name=>fs.readFileSync(base+name,"utf8");
+ const github=read("CortexGitHubPanel.kt"), packages=read("CortexPackagesPanel.kt"), storage=read("CortexStorage.kt"), controls=read("CortexControls.kt");
+ assert.match(github,/AksaraText\(uiLabel\("Connection Status"/);
+ assert.match(github,/AksaraText\(if\(busy\)"Verifying…" else "Verify Connection",[\s\S]*?color=cortexActionInk\(!busy\)/);
+ assert.match(packages,/AksaraText\(uiLabel\("Developer Environment"/);
+ assert.match(packages,/LinearProgressIndicator[^\n]*color=uiTextColor\(AksaraUnifiedGlass.primary\)/);
+ for(const name of ["GitHubPanel","PackagesPanel","Storage"]){assert.doesNotMatch(read("Cortex"+name+".kt"),/uiAccent\(/);}
+ for(const label of ['"Home"','"Import"','"Export"','"Download"','"Folder"'])assert.match(storage,new RegExp("AksaraText[^\\n]*"+label));
+ assert.match(storage,/cortexActionInk\(!loading&&selected!=null\)/);
+ assert.match(controls,/fun cortexActionInk\(enabled:Boolean=true\):Color =[\s\S]*?uiTextColor[\s\S]*?if\(enabled\)it else it.copy\(alpha=.45f\)/);
+ const ssh=read("CortexSshManager.kt");assert.doesNotMatch(ssh,/LinearProgressIndicator[^\n]*Color.White/);
+});
+
+test('Artifact terminal uses same native palette and typography as Cortex, including mounted updates',()=>{
+ const base="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+ const artifact=fs.readFileSync(base+"CortexArtifacts.kt","utf8");
+ // The artifact terminal lives in core.linux, not core.design: all three
+ // design tokens referenced by its native palette must be imported.
+ for(const name of ["LocalAksaraSurfaceColor","AksaraThemeState","AksaraSemanticColour"]){
+  assert.ok(artifact.includes("import my.aksara.nativeapp.core.design."+name+"\n"),name);
+ }
+ const terminal=artifact.slice(artifact.indexOf("private fun CortexArtifactTerminal"));
+ assert.match(terminal,/CortexTerminalStyle.apply\(this,theme\)/);
+ assert.match(terminal,/vm.attachArtifactTerminal\(this,active,appearance\)/);
+ assert.match(terminal,/update=\{CortexTerminalStyle.applyShadow\(it,theme\);vm.attachArtifactTerminal\(it,active,appearance\)/);
+ assert.match(terminal,/onDispose\{vm.detachArtifactTerminal\(active\);active.finishIfRunning\(\)/);
+ assert.doesNotMatch(terminal,/setBackgroundColor\(android.graphics.Color.BLACK\)|Typeface.MONOSPACE/);
+ const vm=fs.readFileSync(base+"CortexPreviewViewModel.kt","utf8");
+ assert.match(vm,/val live=\(sessions.values\+artifactTerminals\)/);
+ assert.match(vm,/terminalPalette.viewBackground\(defaults,current\)/);
 });

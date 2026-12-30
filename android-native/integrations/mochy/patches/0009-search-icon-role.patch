@@ -1,0 +1,48 @@
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+@@ -355,7 +355,7 @@
+                     if (trailing != null) {
+                         my.aksara.look.DashboardButton(
+                             Modifier.align(Alignment.CenterEnd).padding(end = AvatarSize),
+-                            tint = SearchColors.Primary,
++                            tint = LookTheme.ordinaryIcon(SearchColors.Primary),
+                         )
+                     }
+                 }
+@@ -455,7 +455,7 @@
+             Icon(
+                 painter = painterResource(R.drawable.person),
+                 contentDescription = null,
+-                tint = SearchColors.Secondary,
++                tint = LookTheme.ordinaryIcon(SearchColors.Secondary),
+                 modifier = Modifier.size(size * 0.5f),
+             )
+         }
+@@ -956,7 +956,7 @@
+             Icon(
+                 painter = painterResource(leadingIcon),
+                 contentDescription = null,
+-                tint = SearchColors.Secondary,
++                tint = LookTheme.ordinaryIcon(SearchColors.Secondary),
+                 modifier = Modifier.size(20.dp),
+             )
+             Spacer(modifier = Modifier.width(14.dp))
+@@ -988,7 +988,7 @@
+         Icon(
+             painter = painterResource(R.drawable.more_horiz),
+             contentDescription = null,
+-            tint = SearchColors.Secondary,
++            tint = LookTheme.ordinaryIcon(SearchColors.Secondary),
+             modifier = Modifier.size(20.dp),
+         )
+     }
+@@ -1045,7 +1045,7 @@
+             Icon(
+                 painter = painterResource(R.drawable.music_note),
+                 contentDescription = null,
+-                tint = SearchColors.Secondary,
++                tint = LookTheme.ordinaryIcon(SearchColors.Secondary),
+                 modifier = Modifier.size(size * 0.4f),
+             )
+         }

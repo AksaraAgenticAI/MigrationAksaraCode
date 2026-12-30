@@ -7,7 +7,7 @@ import java.io.File
 internal data class BackupInventory(val chats:Int,val notes:Int,val drafts:Int,val unreadableDrafts:Int,val voiceNotes:Int,val voiceBytes:Long)
 
 /** A backup that has been read to its end. [sealed] is an encrypted copy in the cache, for the recordings and pictures. */
-internal class OpenedBackup(val content:BackupContent,internal val sealed:File,internal val key:BackupKey) { fun close(){sealed.delete()} }
+internal class OpenedBackup(val content:BackupPreview,internal val sealed:File,internal val key:BackupKey) { fun close(){sealed.delete()} }
 
 /** What the screen asks of the owner of the data. */
 internal interface BackupActions {

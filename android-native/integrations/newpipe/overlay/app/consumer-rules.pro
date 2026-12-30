@@ -65,3 +65,6 @@
 
 # Drawables that Aksara's look names in XML.
 -keep class org.schabi.newpipe.aksara.*Drawable { *; }
+
+# AppCompat creates the native appearance inflater by its XML class name.
+-keep class org.schabi.newpipe.aksara.AksaraViewInflater { public <init>(); }

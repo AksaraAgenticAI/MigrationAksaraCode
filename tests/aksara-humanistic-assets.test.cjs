@@ -205,7 +205,7 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
 });
 
 
-test("authored resources remain intact and white is the default swatch after migration",()=>{
+test("authored resources remain intact and black is the automatic default swatch after migration",()=>{
   const slice=registry.slice(registry.indexOf("private val inkArtworkIds"),registry.indexOf("fun inkArtworkResources"));
   const actual=[...slice.matchAll(/"([^"]+)"/g)].map(x=>x[1]).sort();
   const expected=Object.entries(manifest.assets).filter(([,v])=>v.category==="ink").map(([id])=>id).sort();
@@ -215,14 +215,14 @@ test("authored resources remain intact and white is the default swatch after mig
   const appearance=read(p+"core/design/AksaraAppearance.kt");
   const customize=read(p+"feature/chat/AksaraCustomize.kt");
   assert.ok(appearance.includes('putBoolean("custom_icon_ink",value.customIconInk)'));
-  assert.ok(appearance.includes("val customIconInk:Boolean=true"));
-  assert.ok(appearance.includes('if(!whiteDefaultMigrated && !customInk) "F4F7FB" to true'));
-  assert.ok(appearance.includes('putBoolean("icon_default_white_v1",true)'));
+  assert.ok(appearance.includes("val customIconInk:Boolean=false"));
+  assert.ok(appearance.includes('else if(customInk==false || hex=="F4F7FB") "000000" to false'));
+  assert.ok(appearance.includes('putBoolean("ivory_ink_defaults_v1",true)'));
   assert.ok(customize.includes("customIconInk=true"));
   assert.doesNotMatch(appearance+customize,/defaultIconArtwork/);
   // Each editor writes its own preference and leaves the other untouched.
   assert.ok(customize.includes("controller.colors(it,controller.state.accentHex,customIconInk=true)"));
-  assert.ok(customize.includes("controller.colors(controller.state.iconHex,it)"));
+  assert.ok(customize.includes("controller.colors(controller.state.iconHex,it,customFontInk=true)"));
 });
 
 

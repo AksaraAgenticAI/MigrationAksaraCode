@@ -53,7 +53,7 @@ class BackupRestoreTest {
             assertEquals(listOf(b),store.load().map{it.id})
 
             val opened=vm.backup.open(Uri.fromFile(file),phrase)
-            assertEquals(1,opened.content.sessions.size)
+            assertEquals(1,opened.content.sessionSizes.size)
             assertTrue(vm.backup.restore(opened,replace=false))
             assertEquals(listOf(a,a+"r",b),store.load().map{it.id})
             assertEquals(listOf(a,b),vm.state.value.sessionStarts)
@@ -78,7 +78,7 @@ class BackupRestoreTest {
         override suspend fun write(target:Uri,parts:Set<BackupPart>,passphrase:String)=Unit
         override suspend fun open(source:Uri,passphrase:String):OpenedBackup {
             if(passphrase!="betul betul betul")throw BackupException(BackupProblem.WRONG_PASSPHRASE)
-            return OpenedBackup(BackupContent(0,setOf(BackupPart.CHAT),listOf(listOf(Message("a","user","x")))),File("/none"),BackupKey.create(passphrase,1))
+            return OpenedBackup(BackupContent(0,setOf(BackupPart.CHAT),listOf(listOf(Message("a","user","x")))).preview(),File("/none"),BackupKey.create(passphrase,1))
         }
         override suspend fun restore(backup:OpenedBackup,replace:Boolean):Boolean {restored=replace;return true}
     }

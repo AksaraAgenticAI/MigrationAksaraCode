@@ -26,13 +26,18 @@ internal class BackupException(val problem:BackupProblem):IOException(problem.na
  * is the last one, so a piece that is changed, moved, missing or added is refused. The header is bound to every piece.
  */
 internal class BackupKey private constructor(private val secret:SecretKey,internal val header:ByteArray) {
+    /** Only for the device-private restore journal. This material must itself be
+     * sealed with the device Keystore key; it is never a portable backup entry. */
+    internal fun journalMaterial():ByteArray=header+secret.encoded
     fun seal(target:OutputStream):OutputStream {target.write(header);return Sealed(target)}
     /** [source] must stand at the start of the file; its header has to be the one this key was made from. */
     fun open(source:InputStream):InputStream {
         val found=ByteArray(HEADER)
-        try{DataInputStream(source).readFully(found)}catch(_:EOFException){throw BackupException(BackupProblem.NOT_A_BACKUP)}
-        if(!found.contentEquals(header))throw BackupException(BackupProblem.DAMAGED)
-        return Opened(PushbackInputStream(source,1))
+        try{
+            try{DataInputStream(source).readFully(found)}catch(_:EOFException){throw BackupException(BackupProblem.NOT_A_BACKUP)}
+            if(!found.contentEquals(header))throw BackupException(BackupProblem.DAMAGED)
+            return Opened(PushbackInputStream(source,1))
+        }catch(e:Throwable){runCatching{source.close()};throw e}
     }
     private fun cipher(mode:Int,index:Int,last:Boolean)=Cipher.getInstance("AES/GCM/NoPadding").apply{
         init(mode,secret,GCMParameterSpec(128,ByteBuffer.allocate(12).putInt(7,index).put(11,if(last)1 else 0).array()))
@@ -52,7 +57,10 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
                 System.arraycopy(bytes,at,piece,size,part);size+=part;at+=part;left-=part
             }
         }
-        override fun close(){if(closed)return;closed=true;flushPiece(true);piece.fill(0);out.flush();out.close()}
+        override fun close(){
+            if(closed)return;closed=true
+            try{flushPiece(true);out.flush()}finally{piece.fill(0);out.close()}
+        }
     }
     private inner class Opened(private val source:PushbackInputStream):InputStream() {
         private var piece=ByteArray(0);private var at=0;private var index=0;private var ended=false
@@ -84,6 +92,12 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
     }
 
     companion object {
+        internal fun fromJournalMaterial(value:ByteArray):BackupKey {
+            require(value.size==HEADER+32)
+            val header=value.copyOfRange(0,HEADER)
+            require(header.copyOf(MAGIC.size).contentEquals(MAGIC)&&header[8]==VERSION)
+            return BackupKey(SecretKeySpec(value.copyOfRange(HEADER,value.size),"AES"),header)
+        }
         private val MAGIC="AKSARABK".toByteArray(Charsets.US_ASCII)
         private const val VERSION:Byte=1
         private const val SALT=16
@@ -94,6 +108,14 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
         const val MIN_PASSPHRASE=10
 
         /** Blocking and slow on purpose: it is what makes guessing expensive. */
+        /** A staging key has no passphrase or persistent copy and is never reused for another file. */
+        fun ephemeral():BackupKey {
+            val random=SecureRandom()
+            val salt=ByteArray(SALT).also(random::nextBytes)
+            val bytes=ByteArray(32).also(random::nextBytes)
+            return try{BackupKey(SecretKeySpec(bytes,"AES"),ByteBuffer.allocate(HEADER).put(MAGIC).put(VERSION).putInt(ROUNDS).put(salt).array())}
+            finally{bytes.fill(0)}
+        }
         fun create(passphrase:String,rounds:Int=ROUNDS):BackupKey {
             require(passphrase.length>=MIN_PASSPHRASE)
             val salt=ByteArray(SALT).also(SecureRandom()::nextBytes)

@@ -3,7 +3,6 @@ package my.aksara.nativeapp.core.apps
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
-import my.aksara.nativeapp.feature.chat.forgetLiveArtwork
 import my.aksara.nativeapp.feature.library.GutenbergCovers
 import my.aksara.nativeapp.feature.voice.BergamotRuntime
 import my.aksara.nativeapp.feature.voice.BundledSpeech
@@ -22,7 +21,7 @@ internal object HiddenMemory {
         @Deprecated("Deprecated in Java") override fun onLowMemory() = Unit
     })
     private fun release() {
-        forgetLiveArtwork(); GutenbergCovers.forget()
+        GutenbergCovers.forget()
         BundledSpeech.releaseWarm(); BergamotRuntime.releaseWarm()
     }
 }

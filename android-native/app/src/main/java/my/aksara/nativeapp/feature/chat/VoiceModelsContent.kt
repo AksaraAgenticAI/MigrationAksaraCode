@@ -41,6 +41,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     if(tab=="Speech"){
         AksaraSettingsCluster {
         var cloud by remember{mutableStateOf(IlmuVoiceConsent.allowed(app))}
+        AksaraText(uiLabel("Selecting ILMU lets active microphone audio and selected reading text reach ILMU AI.","Memilih ILMU membenarkan audio mikrofon aktif dan teks bacaan terpilih dihantar kepada ILMU AI."),size=11f,line=16f)
         SpeechEngineSelector("ILMU AI (Cloud)",true,speechEngine==SpeechEngine.ILMU&&cloud,!chatBusy){
             BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU;cloud=true
         }

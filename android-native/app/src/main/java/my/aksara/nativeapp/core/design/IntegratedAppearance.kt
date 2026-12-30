@@ -8,29 +8,33 @@ import my.aksara.look.AksaraLook
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.feature.chat.wallpaperResource
 
-/**
- * The saved theme and wallpaper, for the integrated apps, which run in processes of their own. A live wallpaper is shown
- * as its artwork and a video as its first frame. Nothing is written here: the appearance has one owner, Aksara's main
- * process.
- */
+/** Only static artwork is used. Read a presentation-only snapshot from the main process owner; no cross-process preference cache is authoritative. */
 internal fun integratedLook(context:Context):AksaraLook {
-    // Another process changes this file. Without this mode Android keeps the values it read first.
-    @Suppress("DEPRECATION")
-    val prefs=context.getSharedPreferences("aksara_appearance_v1",Context.MODE_MULTI_PROCESS)
-    val wallpaper=migratedWallpaperId(prefs.getString("wallpaper",null))?:defaultWallpaperId
-    val file=when(wallpaper){
-        "custom"->File(context.filesDir,"aksara_wallpaper.jpg")
-        "video"->File(context.filesDir,"aksara_wallpaper_video.jpg")
-        else->null
-    }?.takeIf{it.isFile}
+    val photo=File(context.filesDir,"aksara_wallpaper.jpg")
+    val snapshot=runCatching {
+        context.contentResolver.call(android.net.Uri.parse("content://${context.packageName}.appearance"),"snapshot",null,null)
+    }.getOrNull() ?: run {
+        // Compatibility fallback only if the main process provider cannot be reached.
+        @Suppress("DEPRECATION")
+        appearanceSnapshot(context.getSharedPreferences("aksara_appearance_v1",Context.MODE_MULTI_PROCESS),photo)
+    }
+    val wallpaper=snapshot.getString("wallpaper")?.takeIf{wallpaperSupported(it,photo)}?:defaultWallpaperId
+    val file=photo.takeIf{wallpaper=="custom"&&it.isFile}
     return AksaraLook(
-        theme=when(prefs.getString("theme","default")){
+        theme=when(snapshot.getString("theme")) {
             "light"->AksaraLook.Theme.LIGHT
-            "dark"->AksaraLook.Theme.DARK
-            else->AksaraLook.Theme.GLASS
+            "default"->AksaraLook.Theme.GLASS
+            else->AksaraLook.Theme.DARK
         },
-        wallpaperKey=if(file==null)wallpaper else "$wallpaper-${file.lastModified()}",
+        darkGlassInk=snapshot.getBoolean("darkGlassInk"),
+        wallpaperLuminanceKnown=snapshot.getBoolean("luminanceKnown"),
+        textArgb=snapshot.getInt("textArgb"),
+        iconArgb=snapshot.getInt("iconArgb"),
+        customTextInk=snapshot.getBoolean("customFontInk"),
+        customIconInk=snapshot.getBoolean("customIconInk"),
+        wallpaperKey=wallpaperInkKey(wallpaper,photo),
         font=R.font.inter_variable,
+        headingFont=R.font.inter_variable,
         loadWallpaper={decodeWallpaper(context,wallpaper,file)},
     )
 }

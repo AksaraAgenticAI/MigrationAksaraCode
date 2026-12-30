@@ -1,0 +1,9 @@
+diff --git a/app/src/main/java/org/schabi/newpipe/MainActivity.java b/app/src/main/java/org/schabi/newpipe/MainActivity.java
+--- a/app/src/main/java/org/schabi/newpipe/MainActivity.java
++++ b/app/src/main/java/org/schabi/newpipe/MainActivity.java
+@@ -715,4 +715,5 @@
+         menu.add(Menu.NONE, my.aksara.look.R.id.aksara_dashboard, 1000,
+                         my.aksara.look.R.string.aksara_dashboard)
+                 .setIcon(my.aksara.look.R.drawable.aksara_dashboard)
++                .setIconTintList(AksaraNativeInk.dashboardIconTint(toolbarLayoutBinding.toolbar.getContext()))
+                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);

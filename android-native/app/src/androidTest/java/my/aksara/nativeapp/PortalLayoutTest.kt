@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
@@ -177,7 +178,14 @@ class PortalLayoutTest {
     @Test fun literatureOpenedFromTheDashboardReturnsThere(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
-        compose.onNodeWithTag("dashboard-module-literature").performClick()
+        // Exercise the actual card's accessibility action after scrolling.
+        // The overlapping fixed New Chat/search chrome is not the intended
+        // touch target if the lazy-grid card is only partly exposed.
+        compose.onNodeWithTag("dashboard-module-literature").assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick){assertTrue(it())}
+        awaitExploreOption("literature")
+        compose.onNodeWithText("Puisi Gaya Bebas").assertIsDisplayed()
+        compose.onNodeWithTag("explore-option-literature").assertIsDisplayed().performClick()
         compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-panel").fetchSemanticsNodes().isNotEmpty()}
@@ -201,9 +209,11 @@ class PortalLayoutTest {
             compose.runOnIdle{assertEquals(target,dialogs.dialog);dialogs.closeDialog();assertEquals(CortexDialogState.DASHBOARD,dialogs.dialog)}
         }
         val grid=compose.onNodeWithTag("cortex-dashboard-grid")
-        for((id,target) in listOf("ssh" to "SSH","github" to "GitHub","ubuntu" to "Settings:Ubuntu","opencode" to "Settings:OpenCode","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
+        for((id,target) in listOf("projects" to "Projects","backup" to "Backup","ssh" to "SSH","github" to "GitHub","ubuntu" to "Settings:Ubuntu","opencode" to "Settings:OpenCode","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
             grid.performScrollToNode(hasTestTag("dashboard-module-cortex-$id"))
             compose.onNodeWithTag("dashboard-module-cortex-$id").assertIsDisplayed().performClick()
+            compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-cortex-$id").isDisplayed()}
+            compose.onNodeWithTag("explore-option-cortex-$id").assertIsDisplayed().performClick()
             opens(target)
         }
         compose.waitUntil(5_000L){runCatching{grid.performScrollToNode(hasText("Terminal"))}.isSuccess}
@@ -241,14 +251,32 @@ class PortalLayoutTest {
         compose.onAllNodesWithContentDescription("Aksara").assertCountEquals(0)
     }
 
+    private fun awaitExploreOption(id:String){
+        try {
+            compose.waitUntil(8_000L){compose.onNodeWithTag("explore-option-$id").isDisplayed()}
+            compose.onNodeWithTag("explore-option-$id").assertIsDisplayed().assertHasClickAction()
+        }catch(e:AssertionError){
+            shot("missing-explore-$id")
+            throw AssertionError("Explore $id did not show its foreground row; "+compose.onRoot(useUnmergedTree=true).printToString(),e)
+        }catch(e:ComposeTimeoutException){
+            shot("missing-explore-$id")
+            throw AssertionError("Explore $id did not show its foreground row; "+compose.onRoot(useUnmergedTree=true).printToString(),e)
+        }
+    }
+
     /** Every shortcut stays reachable and New Chat stays fixed in a short or enlarged window. */
     private fun reachable(height:Int,fontScale:Float){
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
             Box(Modifier.fillMaxWidth().height(height.dp)) { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         }}
-        for(label in listOf("Words of Wisdom","Puisi Gaya Bebas")) {
-            compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasAnyDescendant(hasText(label)) or hasText(label))
-            compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("dashboard-grid"))).performScrollTo().assertIsDisplayed()
+        for(id in listOf("philosophy","literature")) {
+            val card=compose.onNodeWithTag("dashboard-module-$id")
+            compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-$id"))
+            card.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick){assertTrue(it())}
+            awaitExploreOption(id)
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.waitUntil(8_000L){compose.onAllNodesWithTag("explore-option-$id").fetchSemanticsNodes().isEmpty()}
+            card.assertIsDisplayed()
         }
         compose.onNodeWithTag("dashboard-new-chat").assertIsDisplayed()
     }

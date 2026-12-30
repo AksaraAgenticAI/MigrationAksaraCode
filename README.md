@@ -19,9 +19,9 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 | <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat with the Chat and Code switch above and the message bar below, over the living kitten wallpaper"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
 | Ask, attach a file or talk | Twelve applications and your chats | Ubuntu in the terminal | Tools and tutorials for the workspace |
 
-New installations start with **A Parliament of Kittens**. Choose When the Rain Remembers and swipe to clear the rain over Kuala Lumpur on Android 13 and later. The Still version is also available in Settings → Customize → Wallpaper. Valid saved selections stay in place.
+New installations start with **The Stillness of Ivory**, the owner-supplied cream artwork, with ordinary black icon and font ink. Static wallpapers and imported photos are available in Settings → Customize → Wallpaper. Android system live wallpaper remains a separate option. Valid saved static selections stay in place.
 
-The screens show the default Liquid Glass theme and A Parliament of Kittens, a living wallpaper that looks around and follows your finger. Light and Dark themes are in Settings, Customize.
+The screens show the default Liquid Glass theme and The Stillness of Ivory, the owner-supplied cream static artwork. Light and Dark themes are in Settings, Customize.
 
 ## Get started
 
@@ -80,7 +80,7 @@ Android still sets the limits: there is no systemd or full container support, an
 
 ### Interface
 
-Liquid Glass panels that bend the wallpaper behind them, **Dynamic Island** for running work and media, living wallpapers, **Liquid Touch** and **Gravity** in Main Chat, and home-screen widgets. The app is in English or Malay and adapts to landscape, tablets and split screen. Living wallpapers and the full glass effect need Android 13 or later.
+Liquid Glass panels that bend the wallpaper behind them, **Dynamic Island** for running work and media, static in-app wallpapers, and home-screen widgets. The app is in English or Malay and adapts to landscape, tablets and split screen. Separate Android system live wallpapers and the full glass effect need Android 13 or later.
 
 Every feature, its limits and the way a request is handled are in [Features and how they work](docs/FEATURES.md).
 

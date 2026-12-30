@@ -7,19 +7,6 @@ import kotlinx.coroutines.sync.withLock
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.FactStamp
 
-/**
- * Optional native ONNX calls may finish after cancellation because they are blocking.
- * Run them under the existing owner scope, not the foreground turn's structured
- * child scope. The caller stops awaiting at its budget; a busy index retains its
- * lock until the actual native operation unwinds, so nothing is concurrently mutated.
- */
-internal suspend fun <T> awaitOptionalLocalWork(owner:CoroutineScope,budgetMs:Long,block:suspend ()->T):T? {
-    if(budgetMs<=0)return null
-    val work=owner.async(Dispatchers.IO){block()}
-    return try{withTimeoutOrNull(budgetMs){work.await()}}
-    finally{work.cancel()}
-}
-
 /** Owns optional local embedding runtime and derived indexes.
  * Encrypted canonical memory remains in SessionContextStore/SessionStore.
  * Erasure uses the existing ViewModel coroutine scope. */
@@ -31,12 +18,17 @@ internal class ChatDerivedContextCoordinator(
 ) {
     private val semanticVectorIndex = my.aksara.nativeapp.core.storage.VectorIndexStore(app)
     private val knowledgeGraphStore = my.aksara.engine.knowledgegraph.SqliteKnowledgeGraphStore(app)
-    private val embeddingInstallMutex = Mutex()
-    private var unifiedContextEngine: UnifiedContextEngine? = null
+    // The one native lease owns model construction, embedded queries, derived
+    // index mutations and native disposal. No direct caller receives an unleased engine.
+    @Volatile private var unifiedContextEngine: UnifiedContextEngine? = null
     private var installJob: Deferred<Unit>? = null
-    private var indexedContextFingerprint: String? = null
-    private var indexClearJob: Job? = null
+    @Volatile private var indexedContextFingerprint: String? = null
+    @Volatile private var indexClearJob: Job? = null
     private val derivedIndexMutex = Mutex()
+    @Volatile private var disposed = false
+    private val cleanupScope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
+    private val retirement=NativeEmbeddingRetirement(derivedIndexMutex,cleanupScope)
+    private fun unavailable()=disposed||retirement.pending||indexClearJob?.isActive==true
 
     /** Canonical sessions are authoritative; derived recall can always be rebuilt. */
     suspend fun clearDerivedContext() {
@@ -61,36 +53,42 @@ internal class ChatDerivedContextCoordinator(
         job.await()
     }
 
-    /** With [install] false only what is already on the phone is used. */
-    suspend fun ensureUnifiedContextEngine(notifyPreparation:Boolean=true,install:Boolean=true): UnifiedContextEngine? =
-        embeddingInstallMutex.withLock {
-            unifiedContextEngine?.let {
-                // A runtime that found its file damaged has removed it; that runtime can never work again.
-                if (my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app)) return@withLock it
-                unifiedContextEngine = null
-                withContext(Dispatchers.IO) { it.close() }
+    /** Only called while derivedIndexMutex is held. With install=false use
+     * the existing local files, never prepare assets or install in search. */
+    private suspend fun ensureUnifiedContextEngine(notifyPreparation:Boolean=true,install:Boolean=true): UnifiedContextEngine? {
+        if(disposed||retirement.pending)return null
+        unifiedContextEngine?.let {
+            if (withContext(Dispatchers.IO) { my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app) }) {
+                return it.takeUnless { disposed||retirement.pending }
             }
-            if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return@withLock null
-            if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
-            var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
-                .createIfInstalled(app)
-            if (runtime == null) {
-                if (!install) return@withLock null
-                // Assets are already packaged in the APK; this only copies them locally.
-                if(notifyPreparation)onEmbeddingPrepare()
-                install()
-                if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@withLock null
-                runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory
-                    .createIfInstalled(app)
-            }
-            val ready = runtime ?: return@withLock null
-            UnifiedContextEngine(
-                semanticVectorIndex,
-                ready,
-                my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION,
-                knowledgeGraphStore
-            ).also { unifiedContextEngine = it }
+            unifiedContextEngine = null
+            indexedContextFingerprint = null
+            withContext(Dispatchers.IO+NonCancellable) { it.close() }
         }
+        if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return null
+        if (!NativeResourceGovernor.allowEmbeddingWork(app)) return null
+        var runtime = withContext(Dispatchers.IO) {
+            my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.createIfInstalled(app)
+        }
+        if (runtime == null) {
+            if (!install) return null
+            currentCoroutineContext().ensureActive()
+            if(notifyPreparation)onEmbeddingPrepare()
+            install()
+            if (disposed||retirement.pending||!NativeResourceGovernor.allowEmbeddingWork(app)) return null
+            runtime = withContext(Dispatchers.IO) {
+                my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.createIfInstalled(app)
+            }
+        }
+        val ready = runtime ?: return null
+        if(disposed||retirement.pending){
+            withContext(Dispatchers.IO+NonCancellable){ready.close()}
+            return null
+        }
+        return UnifiedContextEngine(
+            semanticVectorIndex, ready, my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION, knowledgeGraphStore
+        ).also { unifiedContextEngine = it }
+    }
 
     /** New facts do not require rebuilding all archive vectors. Replacement
      * and deletion still erase derived data before subsequent recall. */
@@ -120,26 +118,64 @@ internal class ChatDerivedContextCoordinator(
         NativeEpisodicMemory.ranked(archive, starts, exclude, request, { ensureActive() }, factStamps) { topic, limit ->
             if (!NativeResourceGovernor.allowEmbeddingWork(app)) return@ranked null
             awaitPendingClear()
-            withTimeoutOrNull(1500L) {
-                val engine = ensureUnifiedContextEngine() ?: return@withTimeoutOrNull null
-                derivedIndexMutex.withLock {
-                    onValidation(true)
-                    try{engine.searchArchive(topic, limit)}finally{onValidation(false)}
-                }
-            }
+            onValidation(true)
+            try { optionalEngineWork(1500L,notifyPreparation=true) { it.searchArchive(topic,limit) } }
+            finally { onValidation(false) }
         }
     }
 
-    /** Read-only: hashes of the archived questions nearest to [topic], best first. Never installs a model or changes the index. */
+    /** Read-only hashes; never installs a model or changes the index. */
     suspend fun searchMeaning(topic:String):List<String> = withContext(Dispatchers.Default) {
         if(NativeSemanticRetrieval.isPrivate(topic)||!NativeResourceGovernor.allowEmbeddingWork(app))return@withContext emptyList()
         awaitPendingClear()
-        withTimeoutOrNull(2500L) {
-            val engine=ensureUnifiedContextEngine(install=false)?:return@withTimeoutOrNull emptyList()
-            derivedIndexMutex.withLock{engine.searchArchive(topic,NativeEpisodicMemory.SEMANTIC_CANDIDATES)}
+        optionalEngineWork(2500L,install=false){engine->
+            engine.searchArchive(topic,NativeEpisodicMemory.SEMANTIC_CANDIDATES)
                 .filter{it.similarity.isFinite()&&it.similarity>=NativeEpisodicMemory.MIN_SEMANTIC_SIMILARITY}
                 .sortedByDescending{it.similarity}.map{it.sourceIdHash}
         }.orEmpty()
+    }
+
+    /** Attached-document semantic ranking is required work once admitted:
+     * preserve the entire original rank, with no additional latency or content
+     * cutoff. Wait for the shared native owner off Main instead of silently
+     * downgrading because Dreaming, another query or retirement holds the lease. */
+    suspend fun retrieveDocument(question:String,text:String,name:String,maxChars:Int):UnifiedContextEngine.DocumentRecall? =
+        awaitOwnedLocalWork(scope) {
+            while(!disposed) {
+                awaitPendingClear()
+                retirement.awaitIdle()
+                var retry=false
+                val result=derivedIndexMutex.withLock {
+                    if(disposed)return@withLock null
+                    if(unavailable()){
+                        retry=true
+                        return@withLock null
+                    }
+                    val engine=ensureUnifiedContextEngine(notifyPreparation=false)
+                    if(unavailable()){
+                        retry=true
+                        return@withLock null
+                    }
+                    engine?.retrieveDocument(question,text,name,maxChars)
+                }
+                if(!retry)return@awaitOwnedLocalWork result
+            }
+            null
+        }
+
+    private suspend fun <T> optionalEngineWork(budgetMs:Long,install:Boolean=true,notifyPreparation:Boolean=false,block:suspend(UnifiedContextEngine)->T):T? {
+        if(disposed)return null
+        return awaitOptionalLocalWork(scope,budgetMs) {
+            // Explicit recall and Search Meaning previously waited for the native
+            // lease within their existing budgets. Preserve that opportunity.
+            retirement.awaitIdle()
+            derivedIndexMutex.withLock {
+                if(unavailable())return@withLock null
+                val engine=ensureUnifiedContextEngine(notifyPreparation=notifyPreparation,install=install)?:return@withLock null
+                if(unavailable())return@withLock null
+                block(engine)
+            }
+        }
     }
 
     /** Idle E5 preparation reuses the same archive fingerprint, mutex and
@@ -150,10 +186,10 @@ internal class ChatDerivedContextCoordinator(
         awaitPendingClear()
         if(!isCurrent())return null
         return withTimeoutOrNull(12_000L){
-            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
             val fingerprint=withContext(Dispatchers.Default){ChatContextFingerprint.compute(archive){ensureActive()}}
             derivedIndexMutex.withLock {
-                if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return@withLock null
+                if(unavailable()||!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return@withLock null
+                val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withLock null
                 if(indexedContextFingerprint!=fingerprint){
                     onWork()
                     indexedContextFingerprint=null
@@ -172,29 +208,29 @@ internal class ChatDerivedContextCoordinator(
     suspend fun extractDreamingKnowledge(source:DreamingKnowledge.Turn,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {
         if(!isCurrent()||!NativeResourceGovernor.allowEmbeddingWork(app))return null
         return withTimeoutOrNull(8_000L){
-            val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
-            if(!isCurrent()||!derivedIndexMutex.tryLock())return@withTimeoutOrNull null
-            // The governor has admitted this slice. Only check the cheap activity
-            // signal between individual embeddings, never poll Android per token.
-            try{engine.extractDreamingKnowledge(source){DreamingAvailability.idle}.takeIf{isCurrent()}}
-            finally{derivedIndexMutex.unlock()}
+            if(unavailable()||!isCurrent()||!derivedIndexMutex.tryLock())return@withTimeoutOrNull null
+            try{
+                if(unavailable())return@withTimeoutOrNull null
+                val engine=ensureUnifiedContextEngine(notifyPreparation=false)?:return@withTimeoutOrNull null
+                engine.extractDreamingKnowledge(source){DreamingAvailability.idle}.takeIf{isCurrent()}
+            }finally{derivedIndexMutex.unlock()}
         }
     }
 
     // Foreground retrieval must never wait behind a cold rebuild or an erase.
     // Canonical history/notes remain available when the optional index is not ready.
-    fun readyEngine():UnifiedContextEngine? = unifiedContextEngine.takeIf{indexClearJob?.isActive!=true}
+    fun readyEngine():UnifiedContextEngine? = unifiedContextEngine.takeIf{!unavailable()}
 
     suspend fun retrieveReady(
         engine:UnifiedContextEngine,completed:List<Message>,semanticCorpus:List<Message>,question:String,
         maxHistoryChars:Int,maxHistoryTurns:Int,factStamps:List<FactStamp>,memoryNotes:String,
         semanticSessionStarts:List<String>,budgetMs:Long=1500L
     ):UnifiedContextEngine.RetrievedContext? {
-        if(budgetMs<=0||indexClearJob?.isActive==true)return null
+        if(budgetMs<=0||unavailable())return null
         return awaitOptionalLocalWork(scope,budgetMs){
-            if(indexClearJob?.isActive==true||!derivedIndexMutex.tryLock())return@awaitOptionalLocalWork null
+            if(unavailable()||!derivedIndexMutex.tryLock())return@awaitOptionalLocalWork null
             try{
-                if(indexedContextFingerprint==null||engine!==unifiedContextEngine)return@awaitOptionalLocalWork null
+                if(unavailable()||indexedContextFingerprint==null||engine!==unifiedContextEngine)return@awaitOptionalLocalWork null
                 val fingerprint=withContext(Dispatchers.Default){ChatContextFingerprint.compute(semanticCorpus){ensureActive()}}
                 if(indexedContextFingerprint!=fingerprint||engine!==unifiedContextEngine)return@awaitOptionalLocalWork null
                 engine.retrieve(completed,question,memoryNotes,memoryEnabled=true,
@@ -209,7 +245,7 @@ internal class ChatDerivedContextCoordinator(
         return awaitOptionalLocalWork(scope,budgetMs){
             if(!derivedIndexMutex.tryLock())return@awaitOptionalLocalWork emptyList()
             try{
-                if(engine!==unifiedContextEngine||indexClearJob?.isActive==true)return@awaitOptionalLocalWork emptyList()
+                if(engine!==unifiedContextEngine||unavailable())return@awaitOptionalLocalWork emptyList()
                 engine.selectBrainSections(app,question,budgetMs)
             }finally{derivedIndexMutex.unlock()}
         }.orEmpty()
@@ -222,6 +258,7 @@ internal class ChatDerivedContextCoordinator(
         assistant: Message
     ) {
         derivedIndexMutex.withLock {
+            if(unavailable()||engine!==unifiedContextEngine)return@withLock
             val priorFingerprint = indexedContextFingerprint
             val baseMatches = engine != null && priorFingerprint != null &&
                 withContext(Dispatchers.Default) { ChatContextFingerprint.compute(indexedCorpus) { ensureActive() } } == priorFingerprint &&
@@ -239,9 +276,21 @@ internal class ChatDerivedContextCoordinator(
 
     fun invalidateFingerprint() { indexedContextFingerprint = null }
 
+    /** Immediately withdraw admission, then close on IO only after the last
+     * native worker actually returns. Scope is independent only for teardown;
+     * a cancelled ViewModel cannot prevent cleanup or schedule new inference. */
     fun resetEngine() {
-        runCatching { unifiedContextEngine?.close() }
-        unifiedContextEngine = null
         indexedContextFingerprint = null
+        retirement.request {
+            val retired=unifiedContextEngine
+            unifiedContextEngine=null
+            indexedContextFingerprint=null
+            retired?.close()
+        }
+    }
+
+    fun close() {
+        disposed=true
+        resetEngine()
     }
 }

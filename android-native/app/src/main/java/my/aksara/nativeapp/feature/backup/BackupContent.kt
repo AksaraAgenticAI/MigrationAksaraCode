@@ -42,10 +42,10 @@ internal data class BackupContent(
 internal object BackupSettings {
     private const val B='b';private const val I='i';private const val S='s'
     val stores:Map<String,Map<String,Char>> = mapOf(
-        "aksara_appearance_v1" to mapOf("theme" to S,"language" to S,"icon" to S,"custom_icon_ink" to B,"accent" to S,"wallpaper" to S,"color_tokens_v2" to B,
-            "icon_default_white_v1" to B,"sound_effects" to B,"haptic_feedback" to B,"liquid_touch" to B,"gravity_chat" to B,"video_width" to I,"video_height" to I),
+        "aksara_appearance_v1" to mapOf("theme" to S,"language" to S,"icon" to S,"custom_icon_ink" to B,"custom_font_ink" to B,"ivory_ink_defaults_v1" to B,"accent" to S,"wallpaper" to S,"color_tokens_v2" to B,
+            "icon_default_white_v1" to B,"sound_effects" to B,"haptic_feedback" to B),
         "aksara_local_account_v1" to mapOf("display_name" to S),
-        "aksara_voice" to mapOf("captions_visible" to B,"push_to_talk" to B,"personality" to S,"spoken_language" to S),
+        "aksara_voice" to mapOf("captions_visible" to B,"push_to_talk" to B,"spoken_language" to S),
         "aksara_writing" to mapOf("sound" to B,"haptics" to B,"no-backspace" to B),
         "aksara_native_thinking" to mapOf("mode" to S),
         "aksara_today_prayer_zone" to mapOf("manual_zone" to S)
@@ -61,6 +61,39 @@ internal object BackupSettings {
             if(!editor.commit())throw IOException("Settings unavailable")
         }
     }
+    /** Exact undo values for allowlisted keys only. Preserve absent keys and
+     * legacy preference types without copying credentials or consent settings. */
+    fun undoSnapshot(store:(String)->SharedPreferences):ByteArray = JSONObject().apply {
+        stores.forEach{(name,keys)->
+            val all=store(name).all
+            put(name,JSONObject().apply{keys.keys.forEach{key->
+                if(all.containsKey(key))all[key]?.let{value->
+                    val type=when(value){is String->"s";is Boolean->"b";is Int->"i";is Long->"l";is Float->"f";is Set<*>->"set";else->error("Unsupported preference")}
+                    put(key,JSONObject().put("type",type).put("value",if(value is Set<*>)JSONArray(value.toList()) else value))
+                }
+            }})
+        }
+    }.toString().toByteArray(Charsets.UTF_8)
+    fun undo(values:ByteArray,store:(String)->SharedPreferences) {
+        val json=JSONObject(String(values,Charsets.UTF_8))
+        for((name,keys) in stores) {
+            val saved=json.optJSONObject(name)?:continue
+            val editor=store(name).edit()
+            keys.keys.forEach{key->
+                editor.remove(key)
+                saved.optJSONObject(key)?.let{row->when(row.getString("type")){
+                    "s"->editor.putString(key,row.getString("value"))
+                    "b"->editor.putBoolean(key,row.getBoolean("value"))
+                    "i"->editor.putInt(key,row.getInt("value"))
+                    "l"->editor.putLong(key,row.getLong("value"))
+                    "f"->editor.putFloat(key,row.getDouble("value").toFloat())
+                    "set"->editor.putStringSet(key,row.getJSONArray("value").let{a->(0 until a.length()).map{a.getString(it)}.toSet()})
+                    else->throw IOException("Unsupported restore preference")
+                }}
+            }
+            if(!editor.commit())throw IOException("Settings recovery unavailable")
+        }
+    }
     fun decode(json:JSONObject):Map<String,Map<String,Any>> = stores.mapNotNull{(name,keys)->
         val saved=json.optJSONObject(name)?:return@mapNotNull null
         name to keys.mapNotNull{(key,type)->saved.opt(key)?.takeIf{matches(it,type)}?.let{key to it}}.toMap()
@@ -68,24 +101,62 @@ internal object BackupSettings {
     private fun matches(value:Any,type:Char)=when(type){B->value is Boolean;I->value is Int;else->value is String&&value.length<=200}
 }
 
+internal data class BackupPreview(
+    val created:Long,val parts:Set<BackupPart>,val sessionSizes:List<Int>,
+    val notes:Int,val draftIds:List<String>,val files:Set<String>,val fingerprint:String=""
+) {
+    val voiceNotes get()=files.count{it.startsWith("voice/")&&it.endsWith(".json")}
+}
+internal fun BackupContent.preview()=BackupPreview(created,parts,sessions.map{it.size},notes,drafts.map{it.id},files)
+
+/** A streaming readback fingerprint covers every uncompressed entry (including media).
+ * Hash boundaries are explicit: entry name, then SHA-256 of the exact bytes, in archive order.
+ * The parser separately validates every known structured record before accepting the fingerprint. */
+private class BackupFingerprint {
+    private val all=java.security.MessageDigest.getInstance("SHA-256")
+    private val entry=java.security.MessageDigest.getInstance("SHA-256")
+    fun start(name:String){
+        val bytes=name.toByteArray(Charsets.UTF_8)
+        all.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.size).array());all.update(bytes);entry.reset()
+    }
+    fun update(bytes:ByteArray,offset:Int,count:Int){entry.update(bytes,offset,count)}
+    fun finish(){all.update(entry.digest())}
+    fun value()=all.digest().joinToString(""){"%02x".format(it)}
+}
+
 internal object BackupArchive {
     private const val SCHEMA=1
     private const val END="end.json"
     private const val MAX_TEXT=64*1024*1024
     private const val MAX_TOTAL=4L*1024*1024*1024
-    /** Names in the archive of the pictures that belong to Settings, and where they live in the app. */
+    internal const val MAX_SEALED=MAX_TOTAL+64L*1024*1024
+    /** Settings media archive paths. Legacy wallpaper-video entries preserve user files and old backups only; they cannot activate an in-app video renderer. */
     val pictures=mapOf("files/avatar.jpg" to "aksara_local_avatar.jpg","files/wallpaper.jpg" to "aksara_wallpaper.jpg",
         "files/wallpaper-video.mp4" to "aksara_wallpaper_video.mp4","files/wallpaper-video.jpg" to "aksara_wallpaper_video.jpg")
     private val voice=Regex("voice/([0-9a-f-]{36})\\.(json|m4a)")
     fun isFile(name:String)=name in pictures||voice.matchEntire(name)?.let{runCatching{UUID.fromString(it.groupValues[1]).toString()==it.groupValues[1]}.getOrDefault(false)}==true
 
     /** Closes [target]. [file] gives the bytes of each of the content's files. */
-    fun write(content:BackupContent,target:OutputStream,file:(String)->File,alive:()->Unit={}) {
+    fun write(content:BackupContent,target:OutputStream,file:(String)->File,alive:()->Unit={}):String {
+        val fingerprint=BackupFingerprint()
         ZipOutputStream(target).use{zip->
-            fun text(name:String,value:String){alive();zip.putNextEntry(ZipEntry(name));zip.write(value.toByteArray(Charsets.UTF_8));zip.closeEntry()}
+            var entryBytes=0L;var total=0L;var limited=false
+            fun start(name:String){alive();zip.putNextEntry(ZipEntry(name));fingerprint.start(name);entryBytes=0;limited=!isFile(name)}
+            fun bytes(value:ByteArray,count:Int=value.size){
+                total+=count;entryBytes+=count
+                if(total>MAX_TOTAL||(limited&&entryBytes>MAX_TEXT))throw BackupException(BackupProblem.DAMAGED)
+                fingerprint.update(value,0,count);zip.write(value,0,count)
+            }
+            fun end(){zip.closeEntry();fingerprint.finish()}
+            fun text(name:String,value:String){start(name);bytes(value.toByteArray(Charsets.UTF_8));end()}
             text("backup.json",JSONObject().put("schema",SCHEMA).put("created",content.created).put("parts",JSONArray(content.parts.map{it.name})).toString())
             if(BackupPart.CHAT in content.parts){
-                content.sessions.forEachIndexed{index,session->text("chat/%06d.json".format(java.util.Locale.ROOT,index),JSONArray().apply{session.forEach{put(MessageCodec.encode(it))}}.toString())}
+                content.sessions.forEachIndexed{index,session->
+                    start("chat/%06d.json".format(java.util.Locale.ROOT,index))
+                    bytes(byteArrayOf('['.code.toByte()))
+                    session.forEachIndexed{i,message->alive();if(i>0)bytes(byteArrayOf(','.code.toByte()));bytes(MessageCodec.encode(message).toString().toByteArray(Charsets.UTF_8))}
+                    bytes(byteArrayOf(']'.code.toByte()));end()
+                }
                 text("chat-marks.json",content.marks.encode())
                 text("chat-drafts.json",JSONArray().apply{content.pending.forEach{put(JSONObject().put("id",it.id).put("text",it.text).put("savedAt",it.savedAt))}}.toString())
             }
@@ -94,60 +165,136 @@ internal object BackupArchive {
             if(BackupPart.SETTINGS in content.parts)text("settings.json",JSONObject().apply{content.settings.forEach{(name,values)->put(name,JSONObject(values))}}.toString())
             for(name in content.files.sorted()){
                 require(isFile(name))
-                zip.putNextEntry(ZipEntry(name))
-                file(name).inputStream().use{input->val buffer=ByteArray(64*1024);while(true){alive();val count=input.read(buffer);if(count<0)break;zip.write(buffer,0,count)}}
-                zip.closeEntry()
+                start(name)
+                file(name).inputStream().use{input->val buffer=ByteArray(64*1024);while(true){alive();val count=input.read(buffer);if(count<0)break;bytes(buffer,count)}}
+                end()
             }
             // Written last: a file that stopped half-way is closed properly by the stream, so its absence is what shows it.
             text(END,"{}")
         }
+        return fingerprint.value()
     }
 
-    /** Reads to the very end of [source], so everything in it has been proved genuine when this returns. Closes [source]. */
-    fun read(source:InputStream,file:((String,InputStream)->Unit)?=null,alive:()->Unit={}):BackupContent = source.use{ try{readAll(it,file,alive)}
-        catch(e:BackupException){throw e}catch(e:java.util.zip.ZipException){throw BackupException(BackupProblem.DAMAGED)}
-        catch(e:org.json.JSONException){throw BackupException(BackupProblem.DAMAGED)}catch(e:IllegalArgumentException){throw BackupException(BackupProblem.DAMAGED)} }
+    /** Reads and authenticates to EOF, with only one message row materialized at a time. */
+    fun read(source:InputStream,file:((String,InputStream)->Unit)?=null,alive:()->Unit={}):BackupContent =
+        readChecked(source,file,alive).first
+    fun readChecked(source:InputStream,file:((String,InputStream)->Unit)?=null,alive:()->Unit={}):Pair<BackupContent,BackupPreview> =
+        parse(source,true,file,alive)
+    fun preview(source:InputStream,alive:()->Unit={}):BackupPreview =
+        parse(source,false,null,alive).second
 
-    private fun readAll(source:InputStream,file:((String,InputStream)->Unit)?,alive:()->Unit):BackupContent {
-        // Closing the archive must not close the stream: its end still has to be read.
+    private fun parse(source:InputStream,materialize:Boolean,file:((String,InputStream)->Unit)?,alive:()->Unit):Pair<BackupContent,BackupPreview> =
+        source.use{try{readAll(it,materialize,file,alive)}
+            catch(e:BackupException){throw e}catch(e:java.util.zip.ZipException){throw BackupException(BackupProblem.DAMAGED)}
+            catch(e:org.json.JSONException){throw BackupException(BackupProblem.DAMAGED)}catch(e:IllegalArgumentException){throw BackupException(BackupProblem.DAMAGED)}}
+
+    private fun readAll(source:InputStream,materialize:Boolean,file:((String,InputStream)->Unit)?,alive:()->Unit):Pair<BackupContent,BackupPreview> {
+        // Closing the archive must not close the stream before authentication reaches EOF.
         val zip=ZipInputStream(object:FilterInputStream(source){override fun close(){}})
-        var about:JSONObject?=null;var marks=SessionMarks();var memory:SavedConversationContext?=null
-        val sessions=java.util.TreeMap<String,List<Message>>();val pending=mutableListOf<PendingDraft>();val drafts=mutableListOf<WritingDocument>()
-        var settings=emptyMap<String,Map<String,Any>>();val files=linkedSetOf<String>();var total=0L;var complete=false
-        val counted=object:FilterInputStream(zip){
-            override fun read():Int {val one=ByteArray(1);return if(read(one,0,1)<0)-1 else one[0].toInt() and 255}
-            override fun read(bytes:ByteArray,from:Int,count:Int):Int {alive();return super.read(bytes,from,count).also{if(it>0){total+=it;if(total>MAX_TOTAL)throw BackupException(BackupProblem.DAMAGED)}}}
-            override fun close(){}
-        }
-        fun text():String {
-            val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(64*1024)
-            while(true){val count=counted.read(buffer,0,buffer.size);if(count<0)break;if(out.size()+count>MAX_TEXT)throw BackupException(BackupProblem.DAMAGED);out.write(buffer,0,count)}
-            return out.toString("UTF-8")
-        }
-        while(true){
-            val name=(zip.nextEntry?:break).name
-            if(about==null){
-                if(name!="backup.json")throw BackupException(BackupProblem.DAMAGED)
-                about=JSONObject(text()).also{if(it.getInt("schema")>SCHEMA)throw BackupException(BackupProblem.NEWER_VERSION)}
-                continue
+        val fingerprint=BackupFingerprint()
+        return zip.use {
+            var about:JSONObject?=null;var marks=SessionMarks();var memory:SavedConversationContext?=null
+            val sessions=java.util.TreeMap<String,List<Message>>();val sizes=java.util.TreeMap<String,Int>()
+            val pending=mutableListOf<PendingDraft>();val drafts=mutableListOf<WritingDocument>();val draftIds=mutableListOf<String>()
+            var notes=0;var settings=emptyMap<String,Map<String,Any>>()
+            // The current canonical SessionStore/ChatState commit still materializes the restored archive.
+            // Admission uses actual available Java heap, not a fixed conversation/token cap. Large archives
+            // fail before mutation instead of being silently shortened. Native/graphics residency is separate.
+            val runtime=Runtime.getRuntime()
+            fun admit(extra:Long){
+                if(runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())<extra+16L*1024*1024)
+                    throw IOException("Not enough memory to restore this backup")
             }
-            when{
-                name.startsWith("chat/")->{val rows=JSONArray(text());if(rows.length()>0)sessions[name]=(0 until rows.length()).map{MessageCodec.decode(rows.getJSONObject(it))}}
-                name=="chat-marks.json"->marks=SessionMarks.decode(text())
-                name=="chat-drafts.json"->{val rows=JSONArray(text());for(i in 0 until minOf(rows.length(),OfflineDraftPolicy.MAX_COUNT))rows.getJSONObject(i).let{pending+=PendingDraft(it.getString("id").take(100),it.getString("text").take(OfflineDraftPolicy.MAX_TEXT),it.optLong("savedAt"))}}
-                name=="memory.json"->memory=SavedConversationContext.decode(JSONObject(text()))
-                name.startsWith("writing/")->{val id=name.removePrefix("writing/").removeSuffix(".json");require(UUID.fromString(id).toString()==id);drafts+=WritingCodec.decode(text(),id)}
-                name=="settings.json"->settings=BackupSettings.decode(JSONObject(text()))
-                name==END->{text();complete=true}
-                isFile(name)->{files+=name;if(file!=null)file(name,counted);val rest=ByteArray(64*1024);while(counted.read(rest,0,rest.size)>=0)Unit}
-                // An entry of a later version that this one does not know is left out, never written anywhere.
-                else->{val rest=ByteArray(64*1024);while(counted.read(rest,0,rest.size)>=0)Unit}
+            val files=linkedSetOf<String>();val seen=hashSetOf<String>();var total=0L;var entryBytes=0L;var limited=false;var complete=false
+            val counted=object:FilterInputStream(zip){
+                override fun read():Int {val one=ByteArray(1);return if(read(one,0,1)<0)-1 else one[0].toInt() and 255}
+                override fun read(bytes:ByteArray,from:Int,count:Int):Int {alive();return super.read(bytes,from,count).also{if(it>0){
+                    total+=it;entryBytes+=it;fingerprint.update(bytes,from,it)
+                    if(total>MAX_TOTAL||(limited&&entryBytes>MAX_TEXT))throw BackupException(BackupProblem.DAMAGED)
+                }}}
+                override fun close(){}
             }
+            val buffer=ByteArray(64*1024)
+            fun drain(){while(counted.read(buffer)>=0)Unit}
+            fun text():String {
+                val out=java.io.ByteArrayOutputStream()
+                while(true){val count=counted.read(buffer);if(count<0)break;admit((out.size().toLong()+count)*4L);out.write(buffer,0,count)}
+                return out.toString("UTF-8")
+            }
+            while(true){
+                alive()
+                val name=(zip.nextEntry?:break).name
+                if(complete||!seen.add(name))throw BackupException(BackupProblem.DAMAGED)
+                entryBytes=0;limited=!isFile(name);fingerprint.start(name)
+                if(about==null){
+                    if(name!="backup.json")throw BackupException(BackupProblem.DAMAGED)
+                    about=JSONObject(text()).also{if(it.getInt("schema")>SCHEMA)throw BackupException(BackupProblem.NEWER_VERSION)}
+                    fingerprint.finish();continue
+                }
+                when{
+                    name.startsWith("chat/")->{
+                        val rows=if(materialize)mutableListOf<Message>() else null
+                        var count=0
+                        messageRows(counted,::admit){row->alive();val message=MessageCodec.decode(row);admit(message.text.length*4L+1024);rows?.add(message);count++}
+                        if(count>0){sizes[name]=count;if(rows!=null)sessions[name]=rows}
+                    }
+                    name=="chat-marks.json"->{val decoded=SessionMarks.decode(text());if(materialize)marks=decoded}
+                    name=="chat-drafts.json"->{val rows=JSONArray(text());for(i in 0 until minOf(rows.length(),OfflineDraftPolicy.MAX_COUNT))rows.getJSONObject(i).let{
+                        val draft=PendingDraft(it.getString("id").take(100),it.getString("text").take(OfflineDraftPolicy.MAX_TEXT),it.optLong("savedAt"))
+                        if(materialize)pending+=draft
+                    }}
+                    name=="memory.json"->{val decoded=SavedConversationContext.decode(JSONObject(text()));notes=decoded.memoryNotes.lineSequence().count{it.isNotBlank()};if(materialize)memory=decoded}
+                    name.startsWith("writing/")->{val id=name.removePrefix("writing/").removeSuffix(".json");require(UUID.fromString(id).toString()==id);val draft=WritingCodec.decode(text(),id);draftIds+=draft.id;if(materialize)drafts+=draft}
+                    name=="settings.json"->{val decoded=BackupSettings.decode(JSONObject(text()));if(materialize)settings=decoded}
+                    name==END->{text();complete=true}
+                    isFile(name)->{files+=name;if(file!=null)file(name,counted);drain()}
+                    else->{limited=false;drain()}
+                }
+                fingerprint.finish()
+            }
+            while(source.read(buffer)>=0)alive()
+            if(!complete)throw BackupException(BackupProblem.DAMAGED)
+            val head=about?:throw BackupException(BackupProblem.DAMAGED)
+            val named=head.getJSONArray("parts").let{rows->(0 until rows.length()).map{rows.getString(it)}}.toSet()
+            val parts=BackupPart.entries.filter{it.name in named}.toSet()
+            val created=head.getLong("created")
+            BackupContent(created,parts,sessions.values.toList(),marks,pending,memory,drafts,settings,files) to BackupPreview(created,parts,sizes.values.toList(),notes,draftIds,files,fingerprint.value())
         }
-        val rest=ByteArray(64*1024);while(source.read(rest)>=0)alive()
-        if(!complete)throw BackupException(BackupProblem.DAMAGED)
-        val head=about?:throw BackupException(BackupProblem.DAMAGED)
-        val named=head.getJSONArray("parts").let{rows->(0 until rows.length()).map{rows.getString(it)}}.toSet()
-        return BackupContent(head.getLong("created"),BackupPart.entries.filter{it.name in named}.toSet(),sessions.values.toList(),marks,pending,memory,drafts,settings,files)
+    }
+
+    /** The archive schema remains a JSON array. Read individual objects instead of a whole session's array. */
+    private fun messageRows(source:InputStream,admit:(Long)->Unit,row:(JSONObject)->Unit) {
+        val reader=source.reader(Charsets.UTF_8)
+        val chars=CharArray(8192);var offset=0;var available=0
+        fun nextChar():Int {
+            if(available<0)return -1
+            if(offset>=available){available=reader.read(chars);offset=0;if(available<0)return -1}
+            return chars[offset++].code
+        }
+        fun nonspace():Int {var c=nextChar();while(c==32||c==9||c==10||c==13)c=nextChar();return c}
+        fun requireChar(ok:Boolean){if(!ok)throw BackupException(BackupProblem.DAMAGED)}
+        requireChar(nonspace()=='['.code)
+        var c=nonspace()
+        if(c!=']'.code)while(true){
+            requireChar(c=='{'.code)
+            val value=StringBuilder().append('{');var depth=1;var quoted=false;var escaped=false
+            while(depth>0){
+                val next=nextChar();requireChar(next>=0);val ch=next.toChar()
+                if((value.length and 0xffff)==0)admit((value.length.toLong()+65536)*6L)
+                value.append(ch)
+                if(quoted){
+                    if(escaped)escaped=false else if(ch==92.toChar())escaped=true else if(ch=='"')quoted=false
+                }else when(ch){
+                    '"'->quoted=true
+                    '{'->depth++
+                    '}'->depth--
+                }
+            }
+            row(JSONObject(value.toString()))
+            c=nonspace()
+            if(c==']'.code)break
+            requireChar(c==','.code);c=nonspace()
+        }
+        requireChar(nonspace()==-1)
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
@@ -68,16 +69,48 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     with(dialogs) {
     LaunchedEffect(selectedSlot){vm.resetExtraModifiers()}
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(vm.activeCount, lifecycle) {
+    // The shared guest IPC file cannot prove which program originated it. Bind each one-shot
+    // request to the current visible workspace, not a claimed guest PID or model authorization.
+    val approvalOwner=remember(selectedSlot,vm.session,project,vm.activeCount){Any()}
+    val latestApprovalOwner by rememberUpdatedState(approvalOwner)
+    var nativeRequest by remember { mutableStateOf<CortexNativeCommandBridge.Pending?>(null) }
+    fun rejectNative(reason:String){
+        val pending=nativeRequest ?: return
+        nativeRequest=null
+        runCatching { CortexNativeCommandBridge.deny(pending,reason) }
+    }
+    DisposableEffect(approvalOwner,lifecycle){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==Lifecycle.Event.ON_PAUSE||event==Lifecycle.Event.ON_STOP){
+                rejectNative("Workspace left the foreground; retry from the terminal.")
+                browserRequest=null
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose{
+            lifecycle.removeObserver(observer)
+            rejectNative("Terminal workspace changed; retry.")
+            browserRequest=null
+        }
+    }
+    LaunchedEffect(browserRequest,approvalOwner){
+        val requested=browserRequest ?: return@LaunchedEffect
+        delay(45_000)
+        if(browserRequest==requested)browserRequest=null
+    }
+    LaunchedEffect(vm.activeCount,lifecycle,approvalOwner) {
         while (vm.activeCount > 0) {
-            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                if (browserRequest==null) {
-                    browserRequest=withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.takeBrowserRequest(context) }.getOrNull() }
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                val pending=nativeRequest
+                if(pending!=null && !runCatching { CortexNativeCommandBridge.current(context,pending,approvalOwner,true) }.getOrDefault(false))
+                    rejectNative("Guest request expired or workspace changed; retry.")
+                if (nativeRequest==null && !open) {
+                    val requestedBrowser=withContext(Dispatchers.IO) { runCatching { CortexPreviewRuntime.takeBrowserRequest(context) }.getOrNull() }
+                    if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && latestApprovalOwner===approvalOwner){
+                        browserRequest=requestedBrowser
+                        if(requestedBrowser==null)nativeRequest=runCatching { CortexNativeCommandBridge.poll(context,approvalOwner) }.getOrNull()
+                    }
                 }
-                // The native command bridge consumes only bounded, allowlisted guest requests.
-                // Run on the resumed UI context because share sheets and ACTION_VIEW are UI intents.
-                runCatching { CortexNativeCommandBridge.process(context) }
-                    .onFailure { android.util.Log.w("AksaraNativeBridge", "Native request rejected", it) }
             }
             delay(500)
         }
@@ -86,15 +119,15 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
     val flatTheme=aksaraFlatTheme()
-    val modalFocus by aksaraModalFocusProgress(open)
+    val modalFocus by aksaraModalFocusProgress(open||nativeRequest!=null)
     val dashboardScroll=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    val focusVisible=open || modalFocus>.001f
+    val focusVisible=open || nativeRequest!=null || modalFocus>.001f
     LaunchedEffect(focusVisible){onDialogVisibilityChange(focusVisible)}
-    LaunchedEffect(dialog,browserRequest) {
-        if (open) { vm.dismissTerminalKeyboard(); focus.clearFocus(force=true); keyboard?.hide() }
+    LaunchedEffect(dialog,browserRequest,nativeRequest) {
+        if (open || nativeRequest!=null) { vm.dismissTerminalKeyboard(); focus.clearFocus(force=true); keyboard?.hide() }
     }
     DisposableEffect(Unit) { onDispose { onDialogVisibilityChange(false) } }
-    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
+    val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed()) { if(nativeRequest!=null) rejectNative("The owner cancelled this Android request.") else if(browserRequest!=null) browserRequest=null else if (dialog.isNotEmpty()) closeDialog() else onBack() }
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
     val rootScene=LocalWorkspaceSceneBackdrop.current
@@ -125,9 +158,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             if((project==null && !mainSelected && vm.raw(selectedSlot)) || hasProjectTerminal) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     if(project==null && !mainSelected && vm.raw(selectedSlot)) {
-                        Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
-                        if(vm.rawActive(selectedSlot)) Text(uiLabel("Stop","Henti"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
-                        else Text(uiLabel("Relaunch","Lancarkan Semula"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
+                        Text(uiLabel("Native UI","UI Native"),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
+                        if(vm.rawActive(selectedSlot)) Text(uiLabel("Stop","Henti"),color=AksaraSemanticColour.error,fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
+                        else Text(uiLabel("Relaunch","Lancarkan Semula"),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
                     }
                     if(hasProjectTerminal)AgentButton(
                         if(projectTerminalVisible)uiLabel("Tasks","Tugasan") else uiLabel("Terminal","Terminal"),
@@ -151,9 +184,14 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
                 vm.projectTerminal(selectedSlot)?.let{label->
-                    Text(label,color=uiAccent(),fontSize=11.sp,maxLines=2)
+                    Text(label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp,maxLines=2)
                 }
                 val terminalTheme=AksaraThemeState.theme
+                // Same global ordinary text resolver as Compose; capture both
+                // the swatch and wallpaper signature as observable UI inputs.
+                val terminalAppearance=CortexTerminalPalette.appearance(
+                    terminalTheme,uiTextColor(AksaraThemeState.foreground).toArgb(),AksaraThemeState.wallpaperLuminance
+                )
                 if(taskSlot!=null&&!taskInFront&&vm.taskViewAvailable())CortexTaskReturn(vm.nativeAgents.isBusy(taskSlot),vm::showTaskView)
                 // One workspace: the task (approval, run, review) has the whole surface while it is in front. The shell
                 // session, its jobs and output live in the session, not in this view, and return unchanged.
@@ -161,18 +199,18 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 else AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     CortexTerminalStyle.apply(this,terminalTheme)
                     isFocusable=true; isFocusableInTouchMode=true
-                    vm.attach(this)
-                } }, update={ CortexTerminalStyle.applyShadow(it,terminalTheme); vm.attach(it) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
+                    vm.attach(this,terminalAppearance)
+                } }, update={ CortexTerminalStyle.applyShadow(it,terminalTheme); vm.attach(it,terminalAppearance) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(vm.status in setOf("Setup","Installing")||vm.install?.failed==true) {
                         CortexInitialization(vm.status,vm.install,vm.installIssue,Modifier.weight(1f),onAgree={vm.submit("agree")},onRetry={vm.retryInstall()},onCancel={vm.cancelInstall()})
                     } else {
-                        Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
+                        Text("Cortex Engine · " + vm.status,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FluidityTypography.heading,fontSize=14.sp)
                         Text(vm.detail,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
                         // Stopping ends the session and its command bar, so the way back is here.
                         if(vm.status=="Stopped"&&!vm.busy) CortexModalAction(uiLabel("Start Cortex","Mulakan Cortex"),"terminal"){vm.checkRuntime()}
-                        if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text(uiLabel("Try Again","Cuba Lagi"),color=uiAccent()) }
+                        if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text(uiLabel("Try Again","Cuba Lagi"),color=uiTextColor(AksaraUnifiedGlass.primary)) }
                     }
                 }
             }
@@ -181,7 +219,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         // Outside the terminal's box: extra keys, notice and composer are the dock below it.
         if((project==null||projectTerminalVisible) && extraKeys && !nativeSelected && !taskInFront && vm.session?.isRunning==true) CortexExtraKeys(vm)
         if(!sshAuthentication&&!projectTerminalVisible)CortexComposerNotice(vm,input){setInput("")}
-        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Explore Cortex.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Explore Cortex."),color=uiAccent(),fontSize=11.sp)
+        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Explore Cortex.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Explore Cortex."),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         else if(!projectTerminalVisible&&(project!=null||vm.session!=null||vm.status=="Ready")) CortexCommandBar(
             value=input,
             enabled=if(project!=null)vm.ssh.canReview(selectedSlot,input,vm.automaticEngineering,vm::sshReady) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
@@ -204,7 +242,20 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
     SideEffect { workspaceFocus?.value=focused }
     DisposableEffect(workspaceFocus) { onDispose { workspaceFocus?.value=null } }
     CompositionLocalProvider(LocalBackdrop provides scene,LocalFluidityBackProgress provides backProgress,LocalFocusedGlassBackdrop provides focused) {
-    CortexDialogs(vm,dashboardScroll,::setInput,onEraseLocal,privacyEnabled)
+    val pendingNative=nativeRequest
+    if(pendingNative!=null) {
+        CortexNativeApprovalDialog(pendingNative,
+            onDeny={rejectNative("The owner declined this Android request.")},
+            onApprove={
+                // A stale callback cannot admit another request or approve after switching terminal.
+                if(nativeRequest===pendingNative){
+                    nativeRequest=null
+                    val foreground=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&vm.activeCount>0
+                    runCatching { CortexNativeCommandBridge.approve(context,pendingNative,latestApprovalOwner,foreground) }
+                        .onFailure { runCatching { CortexNativeCommandBridge.deny(pendingNative,"Android request failed.") } }
+                }
+            })
+    } else CortexDialogs(vm,dashboardScroll,::setInput,onEraseLocal,privacyEnabled)
     }
     }
     }
@@ -217,7 +268,7 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
     Box(modifier,contentAlignment=Alignment.Center) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraIcon(slot.icon,Modifier.size(42.dp),AksaraUnifiedGlass.primary,navigationInk=true)
-            Text(slot.label,color=uiAccent(),fontSize=18.sp,fontFamily=FluidityTypography.heading)
+            Text(slot.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=18.sp,fontFamily=FluidityTypography.heading)
             Text(status,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=12.sp)
             Text(message,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             CortexModalAction("Launch "+slot.label,slot.icon,onLaunch)

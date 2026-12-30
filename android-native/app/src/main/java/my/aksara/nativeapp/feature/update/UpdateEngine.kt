@@ -51,7 +51,7 @@ internal interface UpdateDevice {
     fun inspect(apk:File):PackageFacts?
     fun mayInstall():Boolean
     /** Streams the APK into an install session through [copyVerified] and commits only if that succeeded. [handing] is told its number just before.
-     *  With [ask] Android always shows its own question; without it Android may replace Aksara at once. */
+     * [ask] must be true: request Android's ordinary visible installation confirmation. */
     fun install(apk:File,release:UpdateRelease,ask:Boolean,check:()->Unit,handing:(Int)->Unit)
     /** Whether Android still holds this session, given to it by an earlier process. */
     fun waiting(session:Int):Boolean
@@ -74,9 +74,6 @@ internal class UpdateEngine(
     private var turn=0
     private var job:Job?=null
     private var opened=false
-    /** This phone refused an installation without its own question, so it is asked for one from now on. */
-    @Volatile private var ask=false
-
     /** Reads what an earlier process left behind. Contacts nobody. */
     @Synchronized fun open(){
         if(opened)return
@@ -109,9 +106,7 @@ internal class UpdateEngine(
             val release=files.pending()?:return false
             opened=true;turn++;job?.cancel()
             mutable.value=UpdateState.Installing(release)
-            // A quiet refusal is told here instead of being tried again: this process may have no screen to ask on. The
-            // next press goes through Android's question.
-            if(!files.asked)ask=true
+            // A platform refusal is terminal for this attempt, including after process recreation.
         }
         installResult(outcome,reason)
         return true
@@ -164,7 +159,7 @@ internal class UpdateEngine(
                 if(!device.mayInstall())return@start UpdateState.NeedsPermission(release)
                 publish(turnOf(),UpdateState.Installing(release))
                 files.session=null
-                device.install(files.apk,release,ask,{alive.ensureActive()}){files.session=it}
+                device.install(files.apk,release,true,{alive.ensureActive()}){files.session=it}
             }catch(e:UpdateException){
                 // Whatever failed verification is never offered to the installer again.
                 if(e.problem in REJECTED)files.clear()
@@ -191,9 +186,7 @@ internal class UpdateEngine(
         val release=current.release
         val asked=files.asked
         if(outcome==InstallOutcome.CONFIRM)files.questioned() else files.session=null
-        // Nobody was asked, so nobody cancelled: Android, Play Protect or the maker of the phone does not accept a quiet
-        // replacement. Android's usual question is the way that is left, and it is tried once.
-        if(!asked&&!ask&&outcome in QUIETLY_REFUSED){ask=true;install(release,UpdateState.Verifying(release));return}
+        // A refusal or verifier block ends this attempt. No automatic reinstallation or retry.
         mutable.value=when(outcome){
             InstallOutcome.CONFIRM->UpdateState.Installing(release,awaitingUser=true)
             // Android closes the app it replaces, so its answer usually reaches the new version, which has nothing left to do.
@@ -253,7 +246,6 @@ internal class UpdateEngine(
         fun requiredBytes(release:UpdateRelease,downloaded:Long)=release.bytes-downloaded+release.bytes+MARGIN
         /** A new download of the same release cannot change these. */
         private val FINAL=setOf(UpdateProblem.WRONG_PACKAGE,UpdateProblem.WRONG_CERTIFICATE,UpdateProblem.VERSION_MISMATCH,UpdateProblem.NOT_NEWER,UpdateProblem.INCOMPATIBLE)
-        private val QUIETLY_REFUSED=setOf(InstallOutcome.ABORTED,InstallOutcome.BLOCKED,InstallOutcome.FAILED)
         private val REJECTED=FINAL+UpdateProblem.DAMAGED
     }
 }

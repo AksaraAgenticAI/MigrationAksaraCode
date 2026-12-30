@@ -285,6 +285,57 @@ class ChatApiTest {
             assertEquals(1,server.requestCount)
         }
     }
+    @Test fun idlePingsPreserveAResponseLongerThanItsReadInactivityBudget()=runBlocking {
+        // MockWebServer.throttleBody also paces the incoming POST. With the real
+        // native inference envelope, it could time out before sending any headers.
+        // Drain the request normally and pace only complete outgoing NDJSON frames.
+        val server=com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1",0),0)
+        val requests=java.util.concurrent.atomic.AtomicInteger()
+        val readBudgetMs=3000L
+        server.createContext("/"){exchange->
+            requests.incrementAndGet()
+            try {
+                exchange.requestBody.use{it.transferTo(java.io.OutputStream.nullOutputStream())}
+                exchange.responseHeaders.set("Content-Type","application/x-ndjson")
+                exchange.sendResponseHeaders(200,0)
+                exchange.responseBody.use{body->
+                    val ping="{\"type\":\"ping\"}\n".toByteArray(Charsets.UTF_8)
+                    repeat(14){
+                        body.write(ping);body.flush()
+                        Thread.sleep(250)
+                    }
+                    body.write("{\"type\":\"done\",\"nativeProtocol\":1,\"reply\":\"late answer\",\"provider\":\"fixture\"}\n".toByteArray(Charsets.UTF_8))
+                    body.flush()
+                }
+            } finally {exchange.close()}
+        }
+        server.start()
+        try {
+            val client=OkHttpClient.Builder().readTimeout(readBudgetMs,java.util.concurrent.TimeUnit.MILLISECONDS)
+                .callTimeout(20,java.util.concurrent.TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+            val started=System.nanoTime()
+            val events=ChatApi("http://127.0.0.1:${server.address.port}",client).chat(JSONObject().put("question","q")).toList()
+            assertTrue(java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started)>readBudgetMs)
+            assertEquals("late answer",(events.single() as ChatEvent.Done).reply)
+            assertEquals(1,requests.get())
+        } finally {server.stop(0)}
+    }
+    @Test fun aTrulyIdleSocketStillTimesOutWithoutRequestReplay()=runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson")
+                .setBody("{\"type\":\"done\",\"nativeProtocol\":1,\"reply\":\"late answer\",\"provider\":\"fixture\"}\n")
+                .setBodyDelay(5,java.util.concurrent.TimeUnit.SECONDS))
+            server.start()
+            val client=OkHttpClient.Builder().readTimeout(2,java.util.concurrent.TimeUnit.SECONDS)
+                .callTimeout(15,java.util.concurrent.TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+            var failure:Throwable?=null
+            try {
+                ChatApi(server.url("/").toString().removeSuffix("/"),client).chat(JSONObject().put("question","q")).toList()
+            } catch(e:java.io.IOException){failure=e}
+            assertTrue(generateSequence(failure){it.cause}.any{it is java.net.SocketTimeoutException})
+            assertEquals(1,server.requestCount)
+        }
+    }
     @Test fun streamClosedBeforeFirstTokenIsReportedInEnglishAndNeverReplayed()=runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type","application/x-ndjson").setBody("{\"type\":\"start\",\"version\":1}\n{\"type\":\"ping\"}\n"))

@@ -567,7 +567,7 @@ index 0fac498..99e3623 100644
 +    // Decided before anything is drawn: glass is what the surfaces under this theme are made of.
 +    AksaraLook.fixed = mode != ThemeMode.System
 +    val colors = when {
-+        AksaraLook.isGlass -> GlassColors
++        AksaraLook.isGlass -> if (AksaraLook.usesDarkGlassInk) GlassColors.copy(surface = androidx.compose.ui.graphics.Color(0xFFF5F1EB), text = androidx.compose.ui.graphics.Color.Black, muted = androidx.compose.ui.graphics.Color.Black, accentInk = androidx.compose.ui.graphics.Color.Black, onPrimary = androidx.compose.ui.graphics.Color.Black, blocked = LightColors.blocked, warning = LightColors.warning) else GlassColors
 +        isWardenLight(mode) -> LightColors
 +        else -> DarkColors
      }

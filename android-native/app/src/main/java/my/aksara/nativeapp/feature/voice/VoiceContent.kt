@@ -22,7 +22,6 @@ import my.aksara.nativeapp.core.storage.Message
 
 internal val VoiceSpokenLanguages=listOf("ms-MY","en","zh")
 internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "ms-MY"
-internal fun restoreVoicePersonality(saved:String?,legacy:String?):String = "Aksara"
 internal fun ilmuVoiceLanguage(value:String):String=when(restoreVoiceSpokenLanguage(value)){
     "ms-MY"->"ms"
     "en"->"en"
@@ -40,8 +39,6 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     factStamps:List<my.aksara.nativeapp.core.storage.FactStamp> = emptyList()) {
     val context=LocalContext.current
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
-    val style=restoreVoicePersonality(preferences.getString("personality",null),preferences.getString("language_style",null))
-    LaunchedEffect(preferences){preferences.edit().putString("personality",style).remove("language_style").apply()}
     // Persist only an explicit selection; absent preference follows the product default.
     var spokenLanguage by rememberSaveable {mutableStateOf(restoreVoiceSpokenLanguage(preferences.getString("spoken_language",null)))}
     var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
@@ -76,7 +73,8 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     LaunchedEffect(client,selectedVoice){client.setVoice(selectedVoice)}
     val state by client.state.collectAsStateWithLifecycle()
     var permissionError by remember {mutableStateOf<String?>(null)}
-    fun closeLive(){try{client.close()}finally{VoiceCaptureOwner.lease.release(client)}}
+    val admission=remember(client){VoiceSessionLease(VoiceCaptureOwner.lease)}
+    fun closeLive(){client.close()}
     fun cloudVoiceAllowed():Boolean {
         if(IlmuVoiceConsent.allowed(context))return true
         permissionError=backgroundUiLabel(context,"ILMU Voice Data is off. Enable it in Settings > Privacy to start Voice Chat.","Data Suara ILMU dimatikan. Aktifkan di Tetapan > Privasi untuk Voice Chat.")
@@ -84,15 +82,20 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     }
     fun startVoice():Boolean{
         if(!cloudVoiceAllowed())return false
-        if(!VoiceCaptureOwner.lease.acquire(client)){permissionError="Microphone is in use";return false}
+        val ticket=admission.admit()
+        if(ticket==null){
+            if(admission.active)return true
+            permissionError="Microphone is in use";return false
+        }
         return try{
             if(client.state.value.phase=="idle")client.selectAudioDevice(VoiceAudioPreferences.resolve(context))
-            client.start();true
-        }catch(e:Exception){closeLive();permissionError="Could not start voice session";false}
+            client.start{admission.release(ticket)}
+            client.state.value.phase!="error"
+        }catch(e:Exception){try{closeLive()}finally{admission.release(ticket)};permissionError="Could not start voice session";false}
     }
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
     val islandPhase=voiceWorkspacePhase(state)
-    LaunchedEffect(islandPhase,style) {
+    LaunchedEffect(islandPhase) {
         my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase)
     }
     var ended by remember(client){mutableStateOf(false)}
@@ -146,7 +149,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
         captionsEnabled=captionsVisible,onCaptions={ enabled->
             captionsVisible=enabled
             preferences.edit().putBoolean("captions_visible",enabled).apply()
-        },mode=mode,onMode=onMode,style=style,
+        },mode=mode,onMode=onMode,
         selectedVoice=selectedVoice,onVoice={next->if(next in IlmuVoiceTransport.VOICES){selectedVoice=next;preferences.edit().putString("ilmu_voice",next).apply()}},
         spokenLanguage=spokenLanguage,onSpokenLanguage={next->if(next in VoiceSpokenLanguages){spokenLanguage=next;preferences.edit().putString("spoken_language",next).apply()}})
 }

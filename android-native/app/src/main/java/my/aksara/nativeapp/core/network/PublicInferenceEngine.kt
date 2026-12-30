@@ -355,7 +355,7 @@ internal class PublicInferenceEngine(
         val actions=if(route.compact)emptyList() else needs.actions
         val connectors=if(provider.conversationContext)needs.connectors else emptyList()
         val assets=if(provider.conversationContext)needs.assets else emptyList()
-        val offered=actions.filter{it!="connector.use"||connectors.isNotEmpty()}
+        val offered=actions.filter{(it!="connector.use"||connectors.isNotEmpty())&&(it!="explore.read"||provider.conversationContext&&sharing())}
         val native=if(functions)offered else emptyList()
         val frame=if(offered.isNotEmpty()&&native.isEmpty())NativeActionFrame(offered,assets=assets,connectors=connectors) else null
         val system=identity(needs.prepared,"Answered through a public model endpoint contacted directly by this device.",frame,native,!route.compact)

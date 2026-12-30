@@ -1,0 +1,46 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const {spawnSync}=require("node:child_process");
+test("actual module capture gate requires every probe, screenshot and hierarchy, and rejects failed contrast receipts",()=>{
+  // Parser-only fixture: these synthetic PNG headers never become product/device evidence.
+  const code=`
+import json, pathlib, runpy, struct, sys, tempfile
+module=runpy.run_path(sys.argv[1]); manifest=module['manifest']
+with tempfile.TemporaryDirectory() as tmp:
+ root=pathlib.Path(tmp)
+ def capture(name):
+  (root/(name+'.png')).write_bytes(b'\\x89PNG\\r\\n\\x1a\\n'+struct.pack('>I',13)+b'IHDR'+struct.pack('>II',390,844))
+  (root/(name+'.xml')).write_text('<hierarchy><node text="fixture"/></hierarchy>')
+ for m,p in [(m,p) for m in module['MODULES'] for p in module['PHASES']]+[('sara','ivory')]:
+  name=f'andromeda-{m}-{p}'; capture(name)
+  (root/(name+'.appearance.json')).write_text(json.dumps(dict(module=m,phase=p,label='fixture',width=390,height=844,left=5,top=10,right=25,bottom=30,requiredPixels=5,darkGlyphPixels=35,lightGlyphPixels=20,warmBackgroundPixels=100,blueGlyphPixels=30,expectedDarkInk=p not in ('dark','swatch-restart'),expectedBlueInk=p=='swatch-restart',passed=True)))
+ for n in ['open-'+m for m in module['MODULES']]+['page-'+m for m in module['HOST_ROUTES']]: capture(n)
+ caption=root/'andromeda-editor-dark-caption.contrast.json'
+ caption_meta=dict(label='Powered By Concat',left=5,top=35,right=25,bottom=55,backgroundArgb=-15724528,backgroundLuminance=.004,minimumContrast=4.5,readablePixels=35,requiredPixels=5,passed=True)
+ caption.write_text(json.dumps(caption_meta))
+ r=manifest(root)
+ assert r['editorDarkCaption']['probe']==caption_meta
+ caption.write_text(json.dumps(dict(caption_meta,readablePixels=1)))
+ try: manifest(root)
+ except ValueError as e: assert 'Editor dark caption contrast failed' in str(e)
+ else: raise AssertionError('invalid caption accepted')
+ caption.write_text(json.dumps(caption_meta))
+ assert len(r['ordinaryForegroundProbes'])==26 and len(r['dashboardCaptures'])==12
+ target=root/'andromeda-music-ivory.appearance.json'; valid=json.loads(target.read_text())
+ broken=dict(valid,darkGlyphPixels=1)
+ target.write_text(json.dumps(broken))
+ try: manifest(root)
+ except ValueError as e: assert 'defined rule' in str(e)
+ else: raise AssertionError('invalid pixel receipt accepted')
+ target.write_text(json.dumps(valid))
+ (root/'page-crypto.png').unlink()
+ try: manifest(root)
+ except FileNotFoundError: pass
+ else: raise AssertionError('missing module capture accepted')
+`;
+  const r=spawnSync("python3",["-c",code,path.join(__dirname,"module-appearance-evidence.py")],{encoding:"utf8"});
+  assert.equal(r.status,0,r.stderr);
+});

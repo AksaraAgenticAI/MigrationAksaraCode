@@ -4,7 +4,6 @@ import my.aksara.nativeapp.core.concurrency.runCatchingCancellable
 import android.app.Application
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.*
-import my.aksara.nativeapp.feature.chat.AksaraRuntimeService
 import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 
 /** [directory] is the Terminal's resolved working directory (host path); empty runs in the named workspace. */
@@ -119,6 +118,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
     }
     fun isBusy(slot:CortexSlot)=jobs[slot]?.isCompleted==false
     fun activeSlots()=jobs.filterValues{!it.isCompleted}.keys.toSet()
+    fun hasQueueWork()=queueJobs.values.any{!it.isCompleted}
     private fun update(slot:CortexSlot,f:(CortexNativeState)->CortexNativeState){
         val old=state(slot)
         val next=f(old)
@@ -314,7 +314,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
         }
         jobs[slot]=job
         NativeRuntimeBus.cancellations.register(activityLabel,cancellationOwner){cancel(slot)}
-        AksaraRuntimeService.start(app);my.aksara.nativeapp.AksaraPermissions.offerNotifications(app);changed();job.start()
+        my.aksara.nativeapp.AksaraPermissions.offerNotifications(app);changed();job.start()
         return true
     }
     private suspend fun persistHistory(slot:CortexSlot){
@@ -430,7 +430,7 @@ internal class CortexNativeAgentController(private val app:Application,private v
             NativeRuntimeBus.cancellations.register(activityLabel,cancellationOwner){cancel(slot)}
             publishProjectStatus(slot,ubuntu,"Running")
         }
-        AksaraRuntimeService.start(app);changed();job.start()
+        changed();job.start()
         return true
     }
     fun closeInspection(slot:CortexSlot){if(!isBusy(slot))update(slot){it.copy(inspection="",results=emptyList())}}

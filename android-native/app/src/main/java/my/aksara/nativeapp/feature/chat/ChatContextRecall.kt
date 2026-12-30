@@ -95,9 +95,10 @@ internal class ChatContextRecall(private val host: ChatTurnHost) {
         suspend fun byWords() = withContext(Dispatchers.Default) { DocumentTextChunker.lexical(turn.question, whole, name, maxChars).text }
         if (!NativeResourceGovernor.allowEmbeddingWork(host.app)) return byWords()
         return try {
-            val engine = host.derivedContext.ensureUnifiedContextEngine() ?: return byWords()
-            val recall = engine.retrieveDocument(turn.question, whole, name, maxChars)
-            state.update { it.copy(lastDocumentRetrievalMs = recall.elapsedMs, lastDocumentChunks = recall.totalChunks, lastDocumentSelectedChunks = recall.selectedChunks) }
+            if(turn.isCurrent) state.update { it.copy(responsePhase="recall") }
+            val started=SystemClock.elapsedRealtime()
+            val recall = host.derivedContext.retrieveDocument(turn.question, whole, name, maxChars) ?: return byWords()
+            state.update { it.copy(lastDocumentRetrievalMs = SystemClock.elapsedRealtime()-started, lastDocumentChunks = recall.totalChunks, lastDocumentSelectedChunks = recall.selectedChunks) }
             recall.text.ifBlank { byWords() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { byWords() }

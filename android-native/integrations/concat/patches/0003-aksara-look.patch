@@ -591,11 +591,13 @@ index bba971a..39fa155 100644
          verticalArrangement = Arrangement.spacedBy(Spacing.md),
 @@ -276,6 +278,7 @@ fun ProjectsScreen(
                  Row(verticalAlignment = Alignment.CenterVertically) {
-                     Text(app.concat.editor.PRODUCT_NAME, style = ConcatType.display, color = ConcatColors.fg, modifier = Modifier.weight(1f))
+-                    Text(app.concat.editor.PRODUCT_NAME, style = ConcatType.display, color = ConcatColors.fg, modifier = Modifier.weight(1f))
++                    Text(app.concat.editor.PRODUCT_NAME, style = ConcatType.display, color = if (my.aksara.look.AksaraLook.usesDarkGlassInk) androidx.compose.ui.graphics.Color.Black else ConcatColors.fg, modifier = Modifier.weight(1f))
                      IconAction(ConcatIcons.Settings, stringResource(R.string.common_settings), onSettings)
-+                    DashboardButton(tint = ConcatColors.fg)
++                    DashboardButton(tint = if (my.aksara.look.AksaraLook.usesDarkGlassInk) androidx.compose.ui.graphics.Color.Black else ConcatColors.fg)
                  }
-                 Text("Powered By Concat", style = ConcatType.caption, color = ConcatColors.fgDim)
+-                Text("Powered By Concat", style = ConcatType.caption, color = ConcatColors.fgDim)
++                Text("Powered By Concat", style = ConcatType.caption, color = if (my.aksara.look.AksaraLook.usesDarkGlassInk) androidx.compose.ui.graphics.Color.Black else ConcatColors.fgDim)
              }
 @@ -342,7 +345,7 @@ fun ProjectsScreen(
          }

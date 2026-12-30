@@ -35,8 +35,11 @@ internal enum class CortexSlot(val label:String,val icon:String,val purpose:Stri
 
 internal object CortexSessionOwner {
     private val store = ViewModelStore()
+    // Read-only Explorer can observe the existing workspace without creating a VM, PTY or installer.
+    private var existing:CortexPreviewViewModel?=null
     fun model(app: Application): CortexPreviewViewModel =
-        ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[CortexPreviewViewModel::class.java]
+        ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[CortexPreviewViewModel::class.java].also{existing=it}
+    internal fun peek():CortexPreviewViewModel?=existing
 }
 
 class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), TerminalSessionClient, TerminalViewClient {
@@ -160,6 +163,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         get()=runtimeBusy
         private set(value){
             runtimeBusy=value
+            updateRuntimeLease()
             my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("cortex.agent.ubuntu",if(value)"checking" else "idle")
         }
     private var terminal: TerminalView? = null
@@ -197,19 +201,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     private val interruptedSlots = sessionJournal.getStringSet("active_slots",emptySet()).orEmpty().toSet()
     private var mainInterrupted = CortexSlot.MAIN.name in interruptedSlots
     private var journalSlots: Set<String> = interruptedSlots
-    init {
-        for (slot in CortexSlot.entries) {
-            if (slot != CortexSlot.MAIN && slot.name in interruptedSlots) {
-                agentErrors[slot] = "The previous Android process stopped. Launch it again yourself; no task is repeated automatically."
-            }
-        }
-        if (interruptedSlots.isNotEmpty()) {
-            sessionJournal.edit().remove("active_slots").apply()
-            journalSlots = emptySet()
-        }
-        AksaraRuntimeService.stopTerminal = { stopSession() }
-        checkRuntime()
-    }
 
     private fun publishSessions() {
         val activeSlots = (sessions.filterValues { it.isRunning }.keys + nativeAgents.activeSlots()).map { it.name }.toSet()
@@ -218,13 +209,23 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
             journalSlots = activeSlots
             sessionJournal.edit().putStringSet("active_slots",activeSlots).apply()
         }
-        AksaraRuntimeService.updateTerminalCount(activeCount)
+        updateRuntimeLease()
+    }
+
+    private var launchingTerminal = false
+    private var runtimeEpoch = 0L
+    private fun updateRuntimeLease() {
+        val active = (sessions.filterValues { it.isRunning }.keys + nativeAgents.activeSlots()).size
+        val operations = listOf(busy, launchingTerminal, backup.work != CortexBackup.Work.NONE, nativeAgents.hasQueueWork()).count { it }
+        AksaraRuntimeService.update(getApplication<Application>(), active, operations)
     }
 
     private fun stopSession() {
         // A running check, installation or removal is cancelled; it stays busy until its worker has actually stopped,
         // so nothing can start over it in the meantime. Its own cleanup clears the flag.
+        runtimeEpoch++
         runtimeJob?.cancel()
+        backup.stop()
         releaseSessions()
         status = "Stopped"
         readySince = 0L
@@ -295,7 +296,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     /** The Main Session shell the composer types into; null while anything else is in front. */
     internal fun composerTerminal():TerminalSession? = session?.takeIf{selectedSlot==CortexSlot.MAIN&&ssh.selected==null&&it.isRunning}
     internal val composer=CortexComposer(this,app,viewModelScope)
-    internal val backup=CortexBackup(app,viewModelScope)
+    internal val backup=CortexBackup(app,viewModelScope,::updateRuntimeLease)
     private fun automaticRoute(prompt:String):CortexSlot?{
         val slot=CortexSlot.OPENCODE
         if(status!="Ready"||busy||agentLaunchJob?.isActive==true||raw(slot)||rawActive(slot)||nativeAgents.activeSlots().isNotEmpty()||
@@ -346,7 +347,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
     internal fun launchAgent(slot:CortexSlot,operation:String="run",project:CortexProject?=null) {
         if(project!=null&&(operation !in setOf("shell","agent","sftp","connect")||nativeAgents.queueRunning(slot)||status!="Ready"))return
-        if((project==null&&operation !in setOf("run","provider")) || slot==CortexSlot.MAIN || busy || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
+        if((project==null&&operation !in setOf("run","provider")) || slot==CortexSlot.MAIN || busy || launchingTerminal || nativeAgents.isBusy(slot) || agentLaunchJob?.isActive==true || sessions[slot]?.isRunning==true) return
         val environment=ssh.selected
         val app=getApplication<Application>()
         val info = android.app.ActivityManager.MemoryInfo()
@@ -354,7 +355,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val thermal = app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus
         val resourceWarning = if(info.lowMemory || thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE)
             "Android reports low memory or high temperature; performance may drop." else null
-        AksaraRuntimeService.start(app)
+        launchingTerminal = true
+        updateRuntimeLease()
         agentLaunchJob=viewModelScope.launch {
             try {
                 val prepared=withContext(Dispatchers.IO) {
@@ -384,12 +386,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 publishSessions()
             } catch(e:CancellationException){throw e}
             catch(e:Exception){agentErrors[slot]="Agent launch failed: "+e.message.orEmpty().take(200);agentExit[slot]=-1}
+            finally { launchingTerminal=false; updateRuntimeLease() }
         }
     }
     internal fun agentMessage(slot:CortexSlot):String=agentErrors[slot] ?: agentExit[slot]?.let{"Session ended (exit $it). Launch again if needed."} ?: "Provider configuration is done in the agent CLI. Installed status is not proof of inference."
 
     fun checkRuntime() {
-        if (busy || sessions[CortexSlot.MAIN]?.isRunning==true) return
+        if (busy || launchingTerminal || sessions[CortexSlot.MAIN]?.isRunning==true) return
         sessions.remove(CortexSlot.MAIN)?.finishIfRunning()
         busy = true
         status = "Checking"
@@ -420,7 +423,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         if (busy) return
         if(selectedSlot!=CortexSlot.MAIN && session?.isRunning!=true) return
         if (session?.isRunning == true) {
-            AksaraRuntimeService.start(getApplication<Application>())
+            updateRuntimeLease()
             val current=session ?: return
             if((selectedSlot!=CortexSlot.MAIN && text.isNotEmpty()) || text.contains('\n') || text.contains('\t')) {
                 // Keep the paste event and Enter distinct for interactive agent TUIs. Several lines for the shell go
@@ -438,13 +441,13 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     /** Install Ubuntu once; reports measured stages to the installer screen and the Dynamic Island. */
     private fun startInstall() {
-        if (busy) return
+        if (busy || launchingTerminal) return
         val app = getApplication<Application>()
         busy = true
         status = "Installing"
         installIssue = ""
         // Foreground lease: the installation continues while the app is in the background.
-        AksaraRuntimeService.start(app)
+        updateRuntimeLease()
         val bus = my.aksara.nativeapp.feature.chat.NativeRuntimeBus
         bus.publish("cortex.ubuntu.progress","idle")
         bus.publish("cortex.agent.ubuntu","installing")
@@ -484,8 +487,9 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 // installation behind an error message.
                 withContext(NonCancellable) {
                     withContext(Dispatchers.IO) { CortexPreviewRuntime.completeInstall(app) }
-                    startSession(developerReady)
+                    if(status == "Installing") startSession(developerReady)
                 }
+                if(status == "Stopped") return@launch
                 tracker.finish()
                 // A new installation that fails functional verification is usable for repair but never reported healthy.
                 if (!doctor.healthy) {
@@ -509,8 +513,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
                 install = tracker.view()
                 busy = false
                 bus.publish("cortex.ubuntu.progress","idle")
-                // The foreground lease was taken for the installation; without a session it is released, not left behind.
-                if (sessions.values.none { it.isRunning } && nativeAgents.activeSlots().isEmpty()) AksaraRuntimeService.releaseIfIdle()
                 val summary = tracker.summary()
                 withContext(NonCancellable + Dispatchers.IO) { CortexDiagnosticJournal(File(app.filesDir,"cortex-diagnostics"),"installer").append(summary) }
             }
@@ -545,7 +547,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     /** Explicitly confirmed by the user: stops every session and agent, then removes Ubuntu and its home. */
     fun uninstallUbuntu() {
-        if (busy) return
+        if (busy || launchingTerminal) return
         busy = true
         status = "Checking"
         runtimeJob = viewModelScope.launch {
@@ -573,10 +575,11 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
 
     private suspend fun startSession(developerReady: Boolean) {
         val app = getApplication<Application>()
-        AksaraRuntimeService.start(app)
         if (sessions[CortexSlot.MAIN]?.isRunning==true) return
         sessions.remove(CortexSlot.MAIN)?.finishIfRunning()
+        val epoch=runtimeEpoch
         val profile=withContext(Dispatchers.IO){CortexProfileVault.selected(app,CortexSlot.MAIN)}
+        if(epoch!=runtimeEpoch)return
         val shellEnv=CortexPreviewRuntime.agentEnv(app).associate{it.substringBefore("=") to it.substringAfter("=","")}.toMutableMap()
         profile?.credential()?.applyTo(shellEnv)
         shellEnv.remove("AKSARA_NATIVE_PROVIDER_ENV")
@@ -603,40 +606,55 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
     }
 
-    private var paletteEmulator:com.termux.terminal.TerminalEmulator?=null
-    private var paletteTheme:String?=null
-    private var paletteSignature=0
-    private fun applyTerminalPalette(){
-        val emulator=session?.emulator?:return
-        val theme=AksaraThemeState.theme
-        val light=theme=="light"
-        val signature=CortexTerminalStyle.signatureColor(theme,AksaraThemeState.wallpaperLuminance)
-        if(paletteEmulator===emulator&&paletteTheme==theme&&paletteSignature==signature)return
-        val colors=emulator.mColors.mCurrentColors
-        val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
-            // Wallpaper/Dark: every ANSI colour is light enough to read over a bright wallpaper with only a glyph shadow
-            // (post-build #754 audit raised the low-contrast grey, black-as-grey and green entries); hues are unchanged.
-            else intArrayOf(0xFFC2C9D2.toInt(),0xFFF7B7B3.toInt(),0xFFA3EBC4.toInt(),0xFFFFD2B8.toInt(),0xFFB9D3F6.toInt(),0xFFE0C2E4.toInt(),0xFF9BE3D6.toInt(),0xFFE6ECF2.toInt(),0xFFCAD2DC.toInt(),0xFFFFC4C0.toInt(),0xFFB8F2D2.toInt(),0xFFFFDDC8.toInt(),0xFFC9DEFA.toInt(),0xFFEAD2EE.toInt(),0xFFB2EEE4.toInt(),0xFFFFFFFF.toInt())
-        palette.copyInto(colors)
-        colors[256]=if(light)0xFF211E1B.toInt() else 0xFFFFFFFF.toInt() // default foreground: solid white over the wallpaper
-        colors[257]=if(light)0xFFF5F1EB.toInt() else 0xFF101010.toInt() // inverse-video/default background
-        // Only Aksara's own header and prompt print with these two; the output of commands keeps its colours.
-        colors[CortexTerminalStyle.SIGNATURE_INDEX]=signature
-        colors[CortexTerminalStyle.STATUS_INDEX]=if(theme=="light"||theme=="dark")palette[2] else signature
-        colors[258]=colors[256] // cursor follows the readable terminal foreground
-        // Keep the existing transparent terminal host and PTY unchanged.
-        paletteEmulator=emulator;paletteTheme=theme;paletteSignature=signature
+    private val terminalPalette=CortexTerminalPalette.Owner()
+    private val artifactTerminals=mutableSetOf<TerminalSession>()
+    private var paletteAppearance:CortexTerminalPalette.Appearance?=null
+    private fun applyTerminalPalette(appearance:CortexTerminalPalette.Appearance){
+        if(paletteAppearance==appearance)return
+        val defaults=com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors
+        val live=(sessions.values+artifactTerminals).mapNotNull{it.emulator?.mColors?.mCurrentColors}
+        terminalPalette.apply(defaults,live,appearance)
+        paletteAppearance=appearance
+        refreshTerminalBackground()
         terminal?.invalidate()
     }
 
-    fun attach(view: TerminalView) {
-        if(terminal === view && view.currentSession === session){applyTerminalPalette();return}
+    /** Artifact preview PTYs use the same palette owner; registration happens
+     * before their first native view attach, and disposal drops the session. */
+    internal fun attachArtifactTerminal(view:TerminalView,session:TerminalSession,appearance:CortexTerminalPalette.Appearance){
+        artifactTerminals.add(session)
+        applyTerminalPalette(appearance)
+        if(view.currentSession!==session)view.attachSession(session)
+        refreshArtifactTerminal(view,session)
+    }
+
+    internal fun detachArtifactTerminal(session:TerminalSession){artifactTerminals.remove(session)}
+
+    internal fun refreshArtifactTerminal(view:TerminalView,session:TerminalSession){
+        val defaults=com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors
+        val current=session.emulator?.mColors?.mCurrentColors
+        view.setBackgroundColor(terminalPalette.viewBackground(defaults,current))
+        view.invalidate()
+    }
+
+    private fun refreshTerminalBackground(){
+        val view=terminal?:return
+        val current=view.currentSession?.emulator?.mColors?.mCurrentColors
+        val defaults=com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors
+        view.setBackgroundColor(terminalPalette.viewBackground(defaults,current))
+    }
+
+    internal fun attach(view: TerminalView,appearance:CortexTerminalPalette.Appearance) {
+        // Apply host defaults before attaching: even a lazily created emulator
+        // starts with the correct scheme and OSC resets return to it.
+        applyTerminalPalette(appearance)
+        if(terminal === view && view.currentSession === session)return
         // A different view or session: a latch engaged for the previous one never applies here.
         modifiers.release()
         terminal = view
         view.setTerminalViewClient(this)
         session?.let { if (view.currentSession !== it) view.attachSession(it) }
-        applyTerminalPalette()
+        refreshTerminalBackground()
         publishSessions()
     }
     fun detach(view: TerminalView) { if (terminal === view) terminal = null; if(pendingTerminalFrame === view) pendingTerminalFrame=null }
@@ -678,7 +696,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun onTextChanged(changedSession: TerminalSession) {
         if(session !== changedSession) return
         val view=terminal ?: return
-        applyTerminalPalette()
         if(pendingTerminalFrame === view) return
         pendingTerminalFrame=view
         view.postOnAnimation {
@@ -730,7 +747,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
     }
     override fun onBell(session: TerminalSession) {}
-    override fun onColorsChanged(session: TerminalSession) { if (this.session === session) { terminal?.setBackgroundColor(android.graphics.Color.TRANSPARENT); terminal?.invalidate() } }
+    override fun onColorsChanged(session: TerminalSession) {
+        session.emulator?.mColors?.mCurrentColors?.let { colors ->
+            terminalPalette.observe(com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors,colors)
+        }
+        if(this.session===session && terminal?.currentSession===session){refreshTerminalBackground();terminal?.invalidate()}
+    }
     override fun onTerminalCursorStateChange(state: Boolean) {}
     override fun getTerminalCursorStyle(): Int? = null
     override fun onScale(scale: Float) = 1f
@@ -758,7 +780,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun readFnKey() = false
     // TerminalView has already applied the latched modifiers to this character.
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean { modifiers.onCodePoint(); return false }
-    override fun onEmulatorSet() { applyTerminalPalette(); terminal?.onScreenUpdated(); publishSessions() }
+    override fun onEmulatorSet() { refreshTerminalBackground(); terminal?.onScreenUpdated(); publishSessions() }
     override fun logError(tag: String, message: String) { android.util.Log.e(tag,message) }
     override fun logWarn(tag: String, message: String) { android.util.Log.w(tag,message) }
     override fun logInfo(tag: String, message: String) { android.util.Log.i(tag,message) }
@@ -766,4 +788,18 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun logVerbose(tag: String, message: String) { android.util.Log.v(tag,message) }
     override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) { android.util.Log.e(tag,message,e) }
     override fun logStackTrace(tag: String, e: Exception) { android.util.Log.e(tag,"Terminal",e) }
+    init {
+        for (slot in CortexSlot.entries) {
+            if (slot != CortexSlot.MAIN && slot.name in interruptedSlots) {
+                agentErrors[slot] = "The previous Android process stopped. Launch it again yourself; no task is repeated automatically."
+            }
+        }
+        if (interruptedSlots.isNotEmpty()) {
+            sessionJournal.edit().remove("active_slots").apply()
+            journalSlots = emptySet()
+        }
+        AksaraRuntimeService.stopTerminal = { stopSession() }
+        checkRuntime()
+    }
+
 }

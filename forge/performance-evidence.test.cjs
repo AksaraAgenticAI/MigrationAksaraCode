@@ -109,3 +109,107 @@ test("startup parser rejects permission controller masquerading as successful la
   assert.match(result.stderr,/unexpected or missing target activity/);
   assert.equal(result.report,null);
 });
+
+test("disposable Android memory snapshots select exact target PIDs and preserve unavailable data",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"aksara-memory-snapshot-"));
+  try {
+    const adb=path.join(root,"adb");
+    fs.writeFileSync(adb,`#!/bin/sh
+case "$*" in
+  'shell getprop ro.kernel.qemu') echo 1;;
+  'shell getprop ro.product.cpu.abilist') echo x86_64;;
+  'shell ps -A -o PID,NAME') printf 'PID NAME\\n10 io.renaissance.dev\\n11 io.renaissance.dev:music\\n12 io.renaissance.dev.test\\n13 com.other\\n';;
+  'shell dumpsys meminfo -a 10'|'shell dumpsys meminfo -a 11') echo 'TOTAL PSS: 1234';;
+  'shell cat /proc/10/status'|'shell cat /proc/11/status') echo 'VmRSS: 1234 kB';;
+  'shell cat /proc/10/smaps_rollup'|'shell cat /proc/11/smaps_rollup') echo 'Permission denied' >&2; exit 1;;
+  *) exit 8;;
+esac
+`,{mode:0o755});
+    const script=path.join(ci,"capture-resource-snapshot.sh");
+    const out=path.join(root,"snapshot");
+    const env={...process.env,PATH:root+path.delimiter+process.env.PATH,AKSARA_DISPOSABLE_EMULATOR:"1"};
+    const run=spawnSync("bash",[script,out],{encoding:"utf8",env});
+    assert.equal(run.status,0,run.stderr);
+    assert.deepEqual(fs.readdirSync(out).filter(v=>v.startsWith("pid-")).sort(),["pid-10","pid-11"]);
+    assert.match(fs.readFileSync(path.join(out,"pid-10","identity.txt"),"utf8"),/same PID/);
+    assert.match(fs.readFileSync(path.join(out,"pid-10","smaps_rollup-status.txt"),"utf8"),/unavailable/);
+    assert.equal(fs.readFileSync(path.join(out,"pid-10","smaps_rollup.txt"),"utf8"),"");
+    const denied=spawnSync("bash",[script,path.join(root,"denied")],{encoding:"utf8",env:{...env,AKSARA_DISPOSABLE_EMULATOR:"0"}});
+    assert.equal(denied.status,2);
+    assert.equal(fs.existsSync(path.join(root,"denied")),false);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("paired backup benchmark uses existing real restore entry point and rejects a failing result",()=>{
+  assert.match(source,/AKSARA_DISPOSABLE_EMULATOR[\s\S]*BackupRestoreTest#conversationsAndMemoryComeBackMergedOrReplaced/);
+  const missing=fixture();
+  assert.equal(missing.report.backupRestore,null);
+  const valid=fixture(put=>put("backup-restore.txt","Time: 3.42\n\nOK (1 test)\n"));
+  assert.equal(valid.status,0,valid.stderr);
+  assert.equal(valid.report.backupRestore.testElapsedSeconds,3.42);
+  const failed=fixture(put=>put("backup-restore.txt","FAILURES!!!\nTests run: 1, Failures: 1\n"));
+  assert.notEqual(failed.status,0);
+  assert.match(failed.stderr,/backup restore instrumentation did not pass/);
+});
+
+test("resource summary distinguishes per-PID RSS PSS USS, categories and missing identities",()=>{
+  const script=`
+import pathlib, tempfile, runpy
+summarize=runpy.run_path(__import__('sys').argv[1])['summarize']
+with tempfile.TemporaryDirectory() as tmp:
+ root=pathlib.Path(tmp)
+ first=root/'backup-restore-1'/'pid-10'; first.mkdir(parents=True)
+ (first/'identity.txt').write_text('same PID and process name observed after capture')
+ (first/'process-name.txt').write_text('io.renaissance.dev')
+ (first/'status.txt').write_text('VmRSS: 900 kB\\nRssAnon: 400 kB\\nRssFile: 300 kB\\nRssShmem: 200 kB\\n')
+ (first/'smaps_rollup.txt').write_text('Rss: 890 kB\\nPss: 700 kB\\nPrivate_Clean: 40 kB\\nPrivate_Dirty: 500 kB\\n')
+ (first/'meminfo.txt').write_text('App Summary\\n Java Heap: 150 220\\n Graphics: 70 100\\n TOTAL PSS: 710 TOTAL RSS: 895 TOTAL SWAP PSS: 0\\n')
+ second=root/'backup-restore-1'/'pid-11'; second.mkdir()
+ (second/'identity.txt').write_text('same PID and process name observed after capture')
+ (second/'meminfo.txt').write_text(' Pss Private Private SwapPss Rss\\n Total Dirty Clean Dirty Total\\n TOTAL 800 400 60 0 1000\\nApp Summary\\n Native Heap: 410 490\\n TOTAL PSS: 800 TOTAL RSS: 1000\\n')
+ changed=root/'backup-restore-1'/'pid-12'; changed.mkdir()
+ (changed/'identity.txt').write_text('target changed or identity unconfirmed')
+ (changed/'status.txt').write_text('VmRSS: 8888 kB\\n')
+ rows=summarize(root)['snapshots'][0]['processes']
+ assert (rows[0]['rssKiB'],rows[0]['pssKiB'],rows[0]['ussKiB'])==(890,700,540)
+ assert rows[0]['androidMeminfo']['categories']['Graphics']['pssKiB']==70
+ assert rows[0]['procStatusKiB']['RssShmem']==200
+ assert (rows[1]['rssKiB'],rows[1]['pssKiB'],rows[1]['ussKiB'])==(1000,800,460)
+ assert rows[1]['ussSource']=='dumpsys_meminfo_private_clean_dirty'
+ assert rows[2]['rssKiB'] is None and not rows[2]['identityConfirmed']
+`;
+  const result=spawnSync("python3",["-c",script,path.join(ci,"summarize-resource-snapshots.py")],{encoding:"utf8"});
+  assert.equal(result.status,0,result.stderr);
+});
+
+test("offline Android benchmark admission waits for actual telephony, connectivity and Wi-Fi services",()=>{
+ const script=fs.readFileSync(path.join(ci,"../../forge/performance-ci.sh"),"utf8");
+ const admission=script.slice(script.indexOf("service_ready()"),script.indexOf("adb shell input keyevent 82"));
+ assert.ok(admission.includes('service_ready phone && service_ready connectivity && service_ready wifi'));
+ // No real emulator/ADB: exercise the actual admission shell with a service that appears late.
+ const stub=`
+set -euo pipefail
+pid=$$
+adb() {
+  if [[ "$*" == 'shell service check phone' && ( ! -f "$CHECK" || "$NEVER" == 1 ) ]]; then
+    echo 'Service phone: not found'
+  else
+    echo "Service $4: found"
+  fi
+}
+sleep(){ echo ready > "$CHECK"; }
+`;
+ const r=spawnSync("bash",["-c",stub+"\n"+admission+"\n[[ -f \"$CHECK\" ]]"],{
+   encoding:"utf8",env:{...process.env,CHECK:path.join(os.tmpdir(),"aksara-service-test-"+process.pid),NEVER:"0"}});
+ try {
+   assert.equal(r.status,0,r.stderr);
+   const failed=spawnSync("bash",["-c",stub+"\n"+admission],{encoding:"utf8",
+     env:{...process.env,CHECK:path.join(os.tmpdir(),"aksara-service-test-"+process.pid),NEVER:"1"}});
+   assert.equal(failed.status,1);
+   assert.match(failed.stderr,/service not ready: phone/);
+ }
+ finally { fs.rmSync(path.join(os.tmpdir(),"aksara-service-test-"+process.pid),{force:true}); }
+ assert.ok(script.indexOf("service_ready phone")<script.indexOf("adb shell svc data disable"));
+ assert.match(script,/settings get global airplane_mode_on/);
+ assert.match(script,/grep -Fxq 'Wifi is disabled'/);
+});

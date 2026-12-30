@@ -52,11 +52,11 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 | P1 | Buka Code dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
 | P2 | Tekan composer, taip `ls`, hantar, kemudian tutup keyboard | Composer duduk di atas keyboard, output terakhir masih nampak, dan composer kembali ke tempat asal | Composer terlindung, melompat, atau ada ruang kosong |
 | P3 | Dalam Cortex, ikon menu → Explore Cortex → Keyboard, hidupkan Terminal Extra Keys | Extra keys di antara terminal dan composer | Bertindih |
-| P4 | Settings → Customize | Kumpulan **Visual Effects**: Liquid Touch dan Gravity Chat, kedua-duanya On | Tiada, atau Off pada pemasangan baharu |
-| P5 | Matikan Liquid Touch sahaja; usap wallpaper dan goncang telefon | Air tiada, bubble masih jatuh | Kedua-duanya mati |
-| P6 | Matikan Gravity Chat sahaja; ulang | Bubble diam, air masih bergerak | Kedua-duanya mati |
-| P7 | Tukar pilihan, tutup paksa aplikasi, buka semula | Pilihan kekal dan terus berkesan | Kembali ke On |
-| P8 | Hidupkan Battery Saver, dan cuba juga bila bateri bawah 20% | Kedua-dua kesan masih berfungsi jika On | Berhenti sendiri |
+| P4 | Settings → Customize | Tiada Visual Effects, Liquid Touch, Gravity Chat | Tetapan lama muncul |
+| P5 | Usap wallpaper dan goncang telefon ketika chat ada mesej | Artwork pegun, bubble kekal pada kedudukan asal; scroll dan tap berfungsi | Simulasi air, jatuh atau parallax |
+| P6 | Pilih wallpaper telefon melalui Phone Wallpaper | Android membuka chooser wallpaper hidup sistem; pilihan dalam app tidak berubah | Pelancar membuka renderer hidup dalam app |
+| P7 | Pilih gambar pegun, tutup paksa aplikasi, buka semula | Pilihan kekal | Wallpaper berubah tanpa arahan |
+| P8 | Hidupkan Battery Saver, dan cuba juga bila bateri bawah 20% | Wallpaper app kekal pegun, semua controls normal | Kesan dekoratif aktif |
 
 ## C. Perlu akaun luar disediakan dahulu
 
@@ -84,7 +84,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper hidup di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper beku |
+| D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper pegun di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper hilang |
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
 | D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
 | D3a | Browser: buka laman berita, buka tab kedua, simpan bookmark, muat turun satu fail, kemudian Incognito | Iklan disekat, muat turun siap, sejarah Incognito kosong selepas ditutup | Laman putih, iklan masih penuh, browser tertutup |
@@ -153,5 +153,5 @@ Belum satu pun baris ini diuji pada telefon.
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
 | G1 | Buka chat panjang yang ada senarai, jadual, kod dan formula; skrol laju ke atas dan ke bawah beberapa kali | Lancar; setiap bubble terus kemas dan memaparkan teksnya sendiri | Tersentak, tanda `**` kelihatan sekejap, bubble melompat, atau teks bubble lain |
-| G2 | Pilih wallpaper hidup, biarkan seminit dalam Main Chat, kemudian buka Weather | Gerakan sekata seperti biasa | Tersekat-sekat, terlalu laju atau terlalu perlahan |
+| G2 | Pilih wallpaper pegun, biarkan seminit dalam Main Chat, kemudian buka Weather | Artwork tidak berubah, Glass membias latar sebenar, tiada jank | Wallpaper bergerak, kaca hilang, freeze |
 | G3 | Ketika jawapan panjang hampir siap, tekan Home atau tutup skrin dan buka semula; ulang lima kali | Jawapan kekal dan Aksara terus berjalan | Aksara tertutup sendiri |

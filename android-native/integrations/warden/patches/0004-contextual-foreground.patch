@@ -1,0 +1,100 @@
+diff --git a/app/src/main/java/dev/warden/Shell.kt b/app/src/main/java/dev/warden/Shell.kt
+index d1dc994..d685aa9 100644
+--- a/app/src/main/java/dev/warden/Shell.kt
++++ b/app/src/main/java/dev/warden/Shell.kt
+@@ -45,7 +45,7 @@ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import dev.warden.design.Icon
++import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+@@ -277,7 +277,7 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: ()
+         if (Warden.reduceMotion) spring(stiffness = 10_000f) else spring(dampingRatio = 0.45f, stiffness = 420f),
+         label = "pop",
+     )
+-    val tint by animateColorAsState(if (selected) c.onPrimary else c.muted, Motion.emphasized(Motion.MEDIUM), label = "tint")
++    val tint by animateColorAsState(if (selected) c.onPrimary else Warden.iconInk, Motion.emphasized(Motion.MEDIUM), label = "tint")
+     val label by animateColorAsState(if (selected) c.onPrimary else c.muted, Motion.emphasized(Motion.MEDIUM), label = "label")
+     Column(
+         modifier
+diff --git a/core-design/src/main/java/dev/warden/design/Buttons.kt b/core-design/src/main/java/dev/warden/design/Buttons.kt
+index 116de1f..c16921e 100644
+--- a/core-design/src/main/java/dev/warden/design/Buttons.kt
++++ b/core-design/src/main/java/dev/warden/design/Buttons.kt
+@@ -2,6 +2,7 @@ package dev.warden.design
+
+ import androidx.annotation.DrawableRes
+ import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.material3.Icon as MaterialIcon
+ import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+@@ -87,7 +88,7 @@ fun WardenButton(
+         horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.CenterHorizontally),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+-        if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = content)
++        if (icon != null) MaterialIcon(painterResource(icon), null, Modifier.size(20.dp), tint = content)
+         Text(text, style = Warden.type.body.copy(fontWeight = FontWeight.Medium), color = content)
+     }
+ }
+diff --git a/core-design/src/main/java/dev/warden/design/PowerButton.kt b/core-design/src/main/java/dev/warden/design/PowerButton.kt
+index 8372e3d..703e0ab 100644
+--- a/core-design/src/main/java/dev/warden/design/PowerButton.kt
++++ b/core-design/src/main/java/dev/warden/design/PowerButton.kt
+@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
+ import androidx.compose.animation.core.keyframes
+ import androidx.compose.animation.core.rememberInfiniteTransition
+ import androidx.compose.animation.core.tween
++import androidx.compose.material3.Icon as MaterialIcon
+ import androidx.compose.foundation.Canvas
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.interaction.MutableInteractionSource
+@@ -116,7 +117,7 @@ fun PowerButton(state: PowerState, onClick: () -> Unit, modifier: Modifier = Mod
+                 }
+             }
+             if (state == PowerState.Connecting) ConnectingArc(c.accentInk, Warden.reduceMotion)
+-            Icon(painterResource(R.drawable.ph_power), null, Modifier.size(size * ICON_RATIO), tint = ink)
++            MaterialIcon(painterResource(R.drawable.ph_power), null, Modifier.size(size * ICON_RATIO), tint = if (state == PowerState.On) ink else Warden.iconInk)
+         }
+     }
+ }
+diff --git a/core-design/src/main/java/dev/warden/design/Theme.kt b/core-design/src/main/java/dev/warden/design/Theme.kt
+index 8c10dbd..dd5f6a5 100644
+--- a/core-design/src/main/java/dev/warden/design/Theme.kt
++++ b/core-design/src/main/java/dev/warden/design/Theme.kt
+@@ -34,6 +34,10 @@ object Warden {
+         @Composable @ReadOnlyComposable
+         get() = LocalWardenColors.current
+
++    val iconInk: androidx.compose.ui.graphics.Color
++        @Composable @ReadOnlyComposable
++        get() = LocalWardenIconInk.current
++
+     val type: WardenType
+         @Composable @ReadOnlyComposable
+         get() = LocalWardenType.current
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt
+index cb47590..193991e 100644
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import dev.warden.design.Icon
++import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+@@ -72,6 +72,6 @@ internal fun CalendarButton(active: Boolean, onClick: () -> Unit) {
+             .semantics { contentDescription = description },
+         contentAlignment = Alignment.Center,
+     ) {
+-        Icon(painterResource(DesignR.drawable.ph_calendar_blank), null, Modifier.size(20.dp), tint = if (active) c.onPrimary else c.text)
++        Icon(painterResource(DesignR.drawable.ph_calendar_blank), null, Modifier.size(20.dp), tint = if (active) c.onPrimary else Warden.iconInk)
+     }
+ }

@@ -138,12 +138,16 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
         if(!vm.composer.runAtPrompt(line))vm.mainDraft=line
         dialog="";dialogOrigin=""
     }
+    val browserLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     browserRequest?.let { url ->
         CortexModal("Open Cortex Browser",onClose={browserRequest=null}) {
-            Text(url,color=uiTextColor(AksaraUnifiedGlass.primary),maxLines=6,fontSize=12.sp)
+            Text(url,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
             CortexModalAction("Open Cortex Browser","external") {
-                browserRequest=null
-                runCatching { my.aksara.nativeapp.feature.dashboard.openInBrowser(context,url) }
+                if(browserRequest==url && vm.activeCount>0 &&
+                    browserLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                    browserRequest=null
+                    runCatching { my.aksara.nativeapp.feature.dashboard.openInBrowser(context,url) }
+                }
             }
         }
     }
@@ -206,7 +210,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                     },onStarted={dialog="";dialogOrigin=""})
                 "Backup" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexBackupPanel(vm.backup)
                 "Project Files" -> project?.let { target->
-                    Text(target.label,color=uiAccent(),fontSize=12.sp)
+                    Text(target.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
                     CortexProjectFiles(inspector,vm,target)
                 }
@@ -281,7 +285,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                         catch(_:Exception){transcriptNotice="Read failed"}
                         finally{transcriptBusy=false}
                     }
-                    Text(outputSlot.label,color=uiAccent(),fontSize=12.sp)
+                    Text(outputSlot.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
                     val output=savedOutput
                     if(transcriptBusy)Text(uiLabel("Loading…","Memuatkan…"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
                     else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)

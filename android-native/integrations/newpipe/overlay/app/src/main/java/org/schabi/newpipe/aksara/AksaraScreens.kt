@@ -22,9 +22,11 @@ internal object AksaraScreens : AksaraWindows() {
 
     /** What decides the theme: glass or not, and Aksara's theme while it is followed. */
     private fun look(activity: Activity) =
-        ThemeHelper.isGlass(activity) to AksaraLook.current.theme.takeUnless { AksaraLook.fixed }
+        listOf(ThemeHelper.isGlass(activity), AksaraLook.current.theme.takeUnless { AksaraLook.fixed },
+            AksaraLook.usesDarkGlassInk, AksaraLook.textInkArgb(), AksaraLook.iconInkArgb(), AksaraLook.current.font)
 
     override fun onActivityResumed(activity: Activity) {
+        super.onActivityResumed(activity)
         val look = look(activity)
         if (shown.put(activity, look) == look) return
         // A changed day or night mode recreates the activity as well; Glass and Dark are both night.

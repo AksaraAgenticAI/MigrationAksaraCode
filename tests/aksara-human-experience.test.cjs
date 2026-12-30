@@ -134,7 +134,9 @@ test("Dreaming queues successful assistant IDs locally after archive save and ke
 test("every build variant uses the one Android speech implementation",()=>{
  const input=read("feature/voice/AksaraSpeechInput.kt");
  assert.doesNotMatch(input,/BuildConfig\.|\.packageName|\.applicationId/);
- assert.match(input,/VoiceCaptureOwner.lease.release\(this\)/);
+ assert.match(input,/capture\.whenStopped\{VoiceCaptureOwner\.lease\.release\(capture\)\}/);
+ assert.match(input,/VoiceCaptureOwner\.lease\.transfer\(shared,capture\)/);
+ assert.doesNotMatch(input,/VoiceCaptureOwner\.lease\.release\(this\)/);
  assert.match(input,/object SpeechRestartPolicy/);
  const src=path.join(__dirname,"../android-native/app/src");
  for(const variant of ["cortex","debug","release"]){

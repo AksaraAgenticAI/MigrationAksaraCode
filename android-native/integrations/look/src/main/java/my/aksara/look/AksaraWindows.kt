@@ -30,6 +30,7 @@ open class AksaraWindows : Application.ActivityLifecycleCallbacks {
     override fun onActivityResumed(activity: Activity) {
         // Returning to an existing activity restores its scene owner even if
         // Android did not recreate the window or run onStart again.
+        AksaraLook.refresh()
         AksaraWallpaper.attach(activity)
     }
 

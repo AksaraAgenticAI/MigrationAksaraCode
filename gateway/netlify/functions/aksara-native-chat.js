@@ -80,7 +80,7 @@ async function resolveIntent(r,ai,signal,deadline,{avoid="",recovery=false,preAd
 }
 function recipientScope(scope,provider){
  // Anonymous text endpoints never receive the registration catalogue.
- return provider==="apisfreellm"?scope.filter(a=>a!=="connector.use"):scope;
+ return provider==="apisfreellm"?scope.filter(a=>a!=="connector.use"&&a!=="explore.read"):scope;
 }
 const nativeHandoff=Intent.NATIVE_HANDOFF_ACTIONS;
 function handoff(decision,calls=null,routing=null){return {...(routing?.compared?{routing}:{}),reply:say("An app action was chosen; it is not confirmed yet.","Laluan modul native dikenal pasti; pelaksanaan belum disahkan."),provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision,...(calls?.length?{nativeCalls:calls}:{})};}
@@ -204,10 +204,10 @@ async function handler(event){
  r.connectors=ownerScope&&clientHandoffScope.includes("connector.use")?
   Intent.safeConnectors(p.actionConnectors).filter(c=>!PROTECTED.test(c.name)&&!PROTECTED.test(c.id)):[];
  clientHandoffScope=clientHandoffScope.filter(a=>
-  (a!=="connector.use"||r.connectors.length>0)&&(a!=="memory.manage"||ownerScope));
+  (a!=="connector.use"||r.connectors.length>0)&&(a!=="memory.manage"||ownerScope)&&(a!=="explore.read"||ownerScope&&!r.voiceTurn));
  // Voice playback may only perform the read-only observation actions the device offers.
  if(r.voiceTurn)clientHandoffScope=clientHandoffScope.filter(a=>replayable.has(a));
- if(r.observations)clientHandoffScope=r.observations.length>=MAX_NATIVE_RESULTS?[]:
+ if(r.observations)clientHandoffScope=r.observations.length>=MAX_NATIVE_RESULTS||r.observations.some(row=>row.action==="explore.read")?[]:
   clientHandoffScope.filter(a=>replayable.has(a));
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // The app opts in to typed handoffs.
@@ -424,7 +424,7 @@ async function handler(event){
  const evidenceReady=(research,ctx)=>(!r.search||ctx.refs.length>0)&&(!r.url||research.status==="page-read");
  const writer=!r.taskInference&&!recoveryEligible&&typeof event.onDelta==="function"&&r.format!=="json"&&!Potential.wantsCode(r)&&!Potential.functionRequest(r)&&!r.imageFallback&&!r.nativeMediaGrant&&r.purpose==="chat"?text=>{if(firstVisibleAt===null)firstVisibleAt=Date.now();emitted=true;event.onDelta(text);}:null;
  try{
-  const calculation=Potential.calculation(r,flags);
+  const calculation=r.textSuffix?null:Potential.calculation(r,flags);
   if(calculation&&r.format==="default"){const output={reply:String(calculation.value),provider:"aksara_local",model:"native-calculator",sources:[],toolsUsed:["native_calculator"],calculation,reviewApplied:false};return response(200,{...output,evidenceProfile:Evidence.summarize(output)});}
   let research={sources:[],status:"not_requested"};
   if(flags.researchEnabled&&flags.toolExecutionEnabled&&(r.search||r.url)){
@@ -450,7 +450,7 @@ async function handler(event){
   const functionTask=p.nativeSynthesis!==true&&flags.toolExecutionEnabled?Potential.functionRequest(r):null;
   if(withMedia)mediaAdmission??=await Router.evaluateMediaPool(r.providers,r.media,r.files,{cloudflareAI:ai,geminiConfigured:Pool.configured().length>0,signal:control.signal,format:r.format});
   const configured=r.providers.filter(id=>mediaAdmission?mediaAdmission.some(row=>row.provider===id&&row.eligible):id==="gemini"?Pool.configured().length>0:allowed.includes(id)).filter(id=>!functionTask||id!=="gemini"||Credentials.env().AKSARA_GEMINI_FUNCTIONS_ENABLED!=="false");
-  const codeTask=Potential.wantsCode(r);
+  const codeTask=!r.textSuffix&&Potential.wantsCode(r);
   const codeScopeAuthorized=!r.privateContext||r.equalPool&&r.contextFallback;
   const codeToolIntent={question:r.q,calculate:codeTask&&codeScopeAuthorized&&!PublicQuery.hasPrivateMaterial(r.q),privateContext:false};
   const order=(unifiedAnswer?unifiedOrder:routes.order(configured,r.effort,Date.now(),"",r.task)).filter(id=>!preAdmissionFailures.has(id)&&(!functionTask||id==="gemini"||allowed.includes(id))&&(!codeTask||(id==="gemini"?tools.some(t=>t.code_execution):Cap.offered(id,codeToolIntent).some(t=>t.type==="code_interpreter"))));
@@ -490,7 +490,7 @@ async function handler(event){
      const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q:r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:question;
      const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,attemptCap(provider,!!emit)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:voiceEmit,reasoningLevel:r.effort,ownSearch:ownSearch&&!(r.search&&research.sources.length),firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,textSuffix:r.textSuffix,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,attemptCap(provider,!!emit)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:voiceEmit,reasoningLevel:r.effort,ownSearch:ownSearch&&!(r.search&&research.sources.length),firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:r.textSuffix?null:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");

@@ -56,6 +56,30 @@ class GrowingReplyTest {
         println("history=${history.size} snapshots=500 baselinePrefixCopies=${history.size*500} sharedPrefixCopies=${history.size}")
     }
 
+    @Test fun appendOnlySnapshotsRecoverUnreadFramesAndKeepOldCopiesExact() {
+        val initial=listOf(asked,Message("active","assistant","",2L,incomplete=true))
+        var current:List<Message> = initial
+        val saved=mutableListOf<Pair<List<Message>,String>>()
+        val expected=StringBuilder()
+        repeat(2000){index->
+            val delta=when(index%5){0->" 🐈 ";1->"e\u0301";2->"\r\n";3->"مرحبا";else->" aksara $index"}
+            val before=current
+            current=appendStreamingText(current,streamingReplyIndex(current,"active"),delta)
+            expected.append(delta)
+            assertEquals(expected.length,growingReplyLength(ChatState(messages=current),"active"))
+            if(index>0)assertTrue(SameButForWords.equivalent(ChatState(messages=before),ChatState(messages=current)))
+            if(index%200==0)saved+=current to expected.toString()
+        }
+        // Represents final/Stop, export and durable checkpoint materialization.
+        assertEquals(expected.toString(),current.last().text)
+        assertEquals(current.toList(),current)
+        saved.forEach{(snapshot,original)->assertEquals(original,snapshot.last().text)}
+        val restored=appendStreamingText(current,current.lastIndex," tail")
+        assertEquals(expected.toString()+" tail",restored.last().text)
+        assertEquals(expected.toString(),current.last().text)
+        assertNull(growingReplyLength(ChatState(messages=restored),"another"))
+    }
+
     @Test fun theScreenRestsWhileTheReplyGrowsAndEndsWithAllOfIt() {
         val live = mutableStateOf(at(""))
         val screen by derivedStateOf(SameButForWords) { live.value }

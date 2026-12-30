@@ -1,0 +1,12 @@
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
+@@ -135,7 +135,7 @@
+             // Same header slot as every other tab.
+             Row(Modifier.padding(top = Spacing.s, bottom = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                 ScreenTitle(stringResource(R.string.dashboard_title), Modifier.weight(1f))
+-                DashboardButton(tint = c.text)
++                DashboardButton(tint = Warden.iconInk)
+             }
+             Spacer(Modifier.height(Spacing.s))
+             ProtectionPill(state, onPowerClick)

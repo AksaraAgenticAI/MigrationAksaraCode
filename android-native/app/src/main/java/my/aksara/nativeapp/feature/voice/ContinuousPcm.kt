@@ -98,12 +98,25 @@ internal object SpeechReplay{
  * next is opened and the ring continues, and only when every source is silenced is the
  * failure reported, with a message that names the real cause instead of "no speech".
  */
-internal class PcmCapture(bufferSeconds:Int=30){
+internal interface PcmRecorder {
+    fun read(buffer:ByteArray,length:Int):Int
+    fun stop()
+    fun release()
+}
+
+internal class PcmCapture(bufferSeconds:Int=30,
+                          private val recorderFactory:((Int)->PcmRecorder?)?=null){
     val ring=PcmRing(SpeechReplay.SAMPLE_RATE*2*bufferSeconds.coerceIn(1,60))
     @Volatile private var running=false
     @Volatile var source="none";private set
     @Volatile var silenced=false;private set
-    private var thread:Thread?=null
+    private val nativeLock=Any()
+    private val completionLock=Any()
+    private var currentRecord:PcmRecorder?=null
+    private var started=false
+    private var closing=false
+    private var stopped=false
+    private val stoppedCallbacks=mutableListOf<()->Unit>()
     private val sinks=mutableListOf<Sink>()
     @Volatile private var levelListener:(Float)->Unit={}
     @Volatile private var failureListener:(String)->Unit={}
@@ -116,7 +129,8 @@ internal class PcmCapture(bufferSeconds:Int=30){
     fun rebind(onLevel:(Float)->Unit,onFailure:(String)->Unit){levelListener=onLevel;failureListener=onFailure}
 
     @SuppressLint("MissingPermission") // Callers check RECORD_AUDIO first.
-    private fun open(audioSource:Int):AudioRecord?{
+    private fun open(audioSource:Int):PcmRecorder?{
+        recorderFactory?.let{return runCatching{it(audioSource)}.getOrNull()}
         val minimum=AudioRecord.getMinBufferSize(SpeechReplay.SAMPLE_RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
         if(minimum<=0)return null
         val rec=runCatching{
@@ -127,32 +141,44 @@ internal class PcmCapture(bufferSeconds:Int=30){
         if(runCatching{rec.startRecording()}.isFailure||rec.recordingState!=AudioRecord.RECORDSTATE_RECORDING){
             runCatching{rec.release()};return null
         }
-        return rec
+        return object:PcmRecorder{
+            override fun read(buffer:ByteArray,length:Int)=rec.read(buffer,0,length)
+            override fun stop(){rec.stop()}
+            override fun release(){rec.release()}
+        }
     }
 
     fun start(onLevel:(Float)->Unit,onFailure:(String)->Unit):Boolean{
+        synchronized(completionLock){
+            if(closing||started)return false
+            started=true;running=true
+        }
         val order=listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION to "voice_recognition",MediaRecorder.AudioSource.MIC to "mic")
         var index=0
-        var rec:AudioRecord?=null
+        var rec:PcmRecorder?=null
         // A microphone that was closed a moment ago can take a few frames to come free.
         for(attempt in 0 until OPEN_ATTEMPTS){
             if(attempt>0)Thread.sleep(OPEN_RETRY_MS)
+            if(!running)break
             index=0
-            while(index<order.size&&rec==null){rec=open(order[index].first);if(rec==null)index++}
+            while(running&&index<order.size&&rec==null){rec=open(order[index].first);if(rec==null)index++}
             if(rec!=null)break
         }
-        if(rec==null)return false
+        if(rec==null){finishCapture();return false}
+        synchronized(nativeLock){currentRecord=rec}
+        if(!running){releaseRecord(rec);finishCapture();return false}
         levelListener=onLevel;failureListener=onFailure
-        source=order[index].second;running=true
-        var current:AudioRecord=rec
-        thread=Thread({
+        source=order[index].second
+        var current:PcmRecorder=rec
+        Thread({
             val buffer=ByteArray(SpeechReplay.BYTES_PER_MS*40)
             var zeroMs=0
             var reportedSilence=false
             try{
                 while(running){
-                    val n=current.read(buffer,0,buffer.size)
+                    val n=current.read(buffer,buffer.size)
                     if(n<0){if(running)failureListener("Microphone stopped");break}
+                    if(!running)break
                     if(n==0)continue
                     ring.append(buffer,n)
                     val level=SpeechReplay.rms(buffer,n)
@@ -161,22 +187,33 @@ internal class PcmCapture(bufferSeconds:Int=30){
                     if(zeroMs>=SILENCE_SWITCH_MS){
                         zeroMs=0
                         // A silenced capture delivers exact zeros. Try the next source with the same ring.
-                        var next=index+1;var opened:AudioRecord?=null
-                        while(next<order.size&&opened==null){opened=open(order[next].first);if(opened==null)next++}
+                        var next=index+1
+                        if(next>=order.size){
+                            if(!reportedSilence){
+                                reportedSilence=true;silenced=true
+                                failureListener("Microphone input is silenced by Android (privacy toggle or another app is using it)")
+                            }
+                            break
+                        }
+                        // Do not open a second native recorder while the old source owns the mic.
+                        releaseRecord(current)
+                        var opened:PcmRecorder?=null
+                        while(running&&next<order.size&&opened==null){opened=open(order[next].first);if(opened==null)next++}
                         if(opened!=null){
-                            runCatching{current.stop()};runCatching{current.release()}
+                            synchronized(nativeLock){currentRecord=opened}
                             current=opened;index=next;source=order[index].second
                             my.aksara.nativeapp.core.network.RuntimeTelemetry.speechCapture(source)
                             my.aksara.nativeapp.core.network.RuntimeTelemetry.speechNote("capture was silenced by Android; switched to "+source)
                         }else if(!reportedSilence){
                             reportedSilence=true;silenced=true
                             failureListener("Microphone input is silenced by Android (privacy toggle or another app is using it)")
+                            break
                         }
                     }
                 }
             }finally{
-                runCatching{current.stop()};runCatching{current.release()}
-                ring.close()
+                releaseRecord(current)
+                finishCapture()
             }
         },"aksara-speech-capture").also{it.isDaemon=true;it.start()}
         return true
@@ -217,17 +254,53 @@ internal class PcmCapture(bufferSeconds:Int=30){
         }
     }
 
-    /** Closes the microphone. What it recorded stays readable, by a sink that is flushing or by another engine. */
-    fun closeMicrophone(){
+    /** A caller may return immediately, but the lease must remain held until native release. */
+    fun whenStopped(callback:()->Unit){
+        val done=synchronized(completionLock){
+            if(stopped)true else {stoppedCallbacks+=callback;false}
+        }
+        if(done)callback()
+    }
+
+    suspend fun awaitStopped()=kotlinx.coroutines.suspendCancellableCoroutine<Unit>{continuation->
+        whenStopped{if(continuation.isActive)continuation.resumeWith(Result.success(Unit))}
+    }
+
+    private fun releaseRecord(record:PcmRecorder)=synchronized(nativeLock){
+        if(currentRecord===record){
+            runCatching{record.stop()};runCatching{record.release()}
+            currentRecord=null
+        }
+    }
+    private fun finishCapture(){
         running=false
-        // The capture thread owns the AudioRecord; each read returns within one 40 ms frame.
-        runCatching{thread?.join(1_000)}
         ring.close()
-        thread=null
+        synchronized(completionLock){
+            closing=true
+            // Publish completion only after registered lease releases have run.
+            while(stoppedCallbacks.isNotEmpty()){
+                val callbacks=stoppedCallbacks.toList();stoppedCallbacks.clear()
+                callbacks.forEach{runCatching{it()}}
+            }
+            stopped=true
+        }
+    }
+
+    /** Interrupt a potentially blocked native read off the UI thread. The reader owns
+     * release, ring closure and completion, so no timeout can pretend the mic is free. */
+    fun closeMicrophone(){
+        val noStart=synchronized(completionLock){
+            if(closing)return
+            closing=true;running=false
+            !started
+        }
+        if(noStart){finishCapture();return}
+        Thread({
+            synchronized(nativeLock){runCatching{currentRecord?.stop()}}
+        },"aksara-speech-unblock").also{it.isDaemon=true;it.start()}
     }
 
     fun stop(){
-        running=false
         synchronized(sinks){sinks.toList()}.forEach{it.abort()}
         closeMicrophone()
     }

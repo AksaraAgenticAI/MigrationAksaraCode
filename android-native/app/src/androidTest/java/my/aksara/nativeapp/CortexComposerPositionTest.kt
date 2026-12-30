@@ -6,6 +6,8 @@ import android.os.SystemClock
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.test.uiautomator.By
 import com.termux.terminal.TerminalSession
+import com.termux.terminal.TextStyle
+import my.aksara.nativeapp.core.design.AksaraAppearanceController
 import com.termux.view.TerminalView
 import java.util.regex.Pattern
 import kotlin.math.abs
@@ -113,6 +115,47 @@ class CortexComposerPositionTest {
             aksara.device.pressBack()
             aksara.until("the keyboard closes"){aksara.keyboardHeight()==0}
             assertEquals(closed,settled("back in place"){terminal,dock->terminal==closed.first&&dock==closed.second})
+        }
+    }
+
+    @Test fun terminalFollowsGlobalInkAcrossActivityRecreation(){
+        assertEquals("Disposable emulator only","1",aksara.shell("getprop ro.kernel.qemu").trim())
+        val prefs=aksara.app.getSharedPreferences("aksara_appearance_v1",0)
+        val before=prefs.all.toMap()
+        var process:Int?=null
+        try{
+            for(phase in listOf("ivory","dark","ivory-return")){
+                val theme=if(phase=="dark")"dark" else "default"
+                aksara.main{AksaraAppearanceController(aksara.app).apply{reset();this.theme(theme)}}
+                assertTrue(prefs.edit().putString("forge_appearance_receipt",phase).commit())
+                aksara.show();code()
+                val expected=if(theme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                aksara.until("Cortex $phase host palette applied"){
+                    aksara.main{shell.emulator?.mColors?.mCurrentColors?.let{colors->
+                        colors[TextStyle.COLOR_INDEX_FOREGROUND]==expected && colors[TextStyle.COLOR_INDEX_CURSOR]==expected
+                    }==true}
+                }
+                val pid=aksara.main{shell.pid}
+                assertTrue(pid>0)
+                process?.let{assertEquals("PTY must be retained after appearance recreation",it,pid)}
+                process=pid
+                if(theme=="default")aksara.main{
+                    assertEquals("Ivory semantic red must survive",0xFFB3001B.toInt(),shell.emulator!!.mColors.mCurrentColors[88])
+                }
+                aksara.shot("andromeda-cortex-$phase")
+            }
+        }finally{
+            val edit=prefs.edit().clear()
+            before.forEach{(key,value)->when(value){
+                is String->edit.putString(key,value)
+                is Boolean->edit.putBoolean(key,value)
+                is Int->edit.putInt(key,value)
+                is Long->edit.putLong(key,value)
+                is Float->edit.putFloat(key,value)
+                is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet())
+                else->Unit
+            }}
+            assertTrue(edit.commit())
         }
     }
 

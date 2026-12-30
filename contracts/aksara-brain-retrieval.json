@@ -92,8 +92,8 @@
    "ranked": [
     "voice-audio",
     "conversation-history",
-    "sara-character",
-    "mcp-connectors"
+    "mcp-connectors",
+    "sara-character"
    ]
   },
   {
@@ -129,8 +129,8 @@
    "ranked": [
     "customization",
     "execution-local-media",
-    "sara-character",
-    "integrated-apps"
+    "retired-features",
+    "sara-character"
    ]
   },
   {
@@ -180,9 +180,7 @@
     "first": "thinking-context"
    },
    "ranked": [
-    "thinking-context",
-    "settings-map",
-    "adaptive-providers"
+    "thinking-context"
    ]
   },
   {
@@ -289,7 +287,7 @@
     "integrated-apps",
     "product-history",
     "camera-media",
-    "sara-character"
+    "aksara-dashboard"
    ]
   },
   {
@@ -431,7 +429,7 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design"
+    "customization"
    ]
   },
   {
@@ -441,7 +439,8 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch"
+    "liquid-touch",
+    "retired-features"
    ]
   },
   {
@@ -451,7 +450,8 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch"
+    "liquid-touch",
+    "retired-features"
    ]
   },
   {
@@ -487,7 +487,8 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design"
+    "experience-design",
+    "customization"
    ]
   },
   {
@@ -508,8 +509,8 @@
    },
    "ranked": [
     "reverse-gravity",
-    "linux-agent",
     "chat-actions",
+    "linux-agent",
     "backup-restore"
    ]
   },
@@ -533,7 +534,6 @@
    "ranked": [
     "reverse-gravity",
     "customization",
-    "sara-character",
     "liquid-touch"
    ]
   },
@@ -582,9 +582,9 @@
     ]
    },
    "ranked": [
+    "liquid-touch",
     "reverse-gravity",
     "creator-philosophy",
-    "liquid-touch",
     "linux-agent"
    ]
   },
@@ -614,8 +614,8 @@
    "ranked": [
     "customization",
     "creator-philosophy",
-    "sara-character",
-    "settings-map"
+    "experience-design",
+    "sara-character"
    ]
   },
   {
@@ -628,7 +628,7 @@
     "customization",
     "retired-features",
     "integrated-apps",
-    "reverse-gravity"
+    "execution-paid-media"
    ]
   },
   {
@@ -778,7 +778,8 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch"
+    "liquid-touch",
+    "cortex-agents"
    ]
   },
   {
@@ -843,6 +844,7 @@
    },
    "ranked": [
     "writing-studio",
+    "explore-content",
     "settings-map"
    ]
   },
@@ -1056,8 +1058,7 @@
     "first": "execution-editor-debugger"
    },
    "ranked": [
-    "execution-editor-debugger",
-    "cortex-workstation"
+    "execution-editor-debugger"
    ]
   },
   {
@@ -1107,8 +1108,8 @@
    },
    "ranked": [
     "execution-local-media",
-    "cortex-workstation",
     "document-intelligence",
+    "cortex-workstation",
     "studio-antara"
    ]
   },
@@ -1182,7 +1183,7 @@
     "conversation-history",
     "sara-character",
     "settings-map",
-    "backup-restore"
+    "memory-retrieval"
    ]
   },
   {
@@ -1203,10 +1204,10 @@
     ]
    },
    "ranked": [
-    "reverse-gravity",
     "liquid-touch",
-    "settings-map",
-    "experience-design"
+    "reverse-gravity",
+    "experience-design",
+    "customization"
    ]
   },
   {
@@ -1249,8 +1250,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "retired-features",
-    "memory-control"
+    "memory-control",
+    "retired-features"
    ]
   },
   {
@@ -1301,8 +1302,8 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "app-update",
-    "voice-audio"
+    "voice-audio",
+    "app-update"
    ]
   },
   {
@@ -1507,8 +1508,8 @@
    "ranked": [
     "sara-character",
     "retired-features",
-    "conversation-history",
-    "customization"
+    "customization",
+    "conversation-history"
    ]
   },
   {
@@ -2038,6 +2039,19 @@
     "voice-audio",
     "execution-lifecycle",
     "listening"
+   ]
+  },
+  {
+   "id": "explore-content-named",
+   "question": "baca tajuk puisi aku dalam Literature dan lihat kandungan Explore",
+   "expect": {
+    "first": "explore-content"
+   },
+   "ranked": [
+    "explore-content",
+    "aksara-dashboard",
+    "today-library",
+    "writing-studio"
    ]
   }
  ]

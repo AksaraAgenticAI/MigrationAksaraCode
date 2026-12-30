@@ -19,7 +19,18 @@ function ownershipErrors(sources) {
     if(sites.length!==1||sites[0]!==owner)errors.push(constructor+" must have one owner: "+owner);
   }
   for(const [name,source] of Object.entries(sources)) {
-    if(/\b(?:CoroutineScope|MainScope|SupervisorJob|Job)\s*\(|\bGlobalScope\s*\./.test(source))
+    let checked=source;
+    if(name==="ChatDerivedContextCoordinator"){
+      // Native teardown is the single exception: ViewModel cancellation must not
+      // block JNI close on Main or interrupt it before the existing lease unwinds.
+      // The scope is private, IO-only, and handed exclusively to retirement.
+      const teardown="private val cleanupScope = CoroutineScope(SupervisorJob()+Dispatchers.IO)";
+      const retirement="private val retirement=NativeEmbeddingRetirement(derivedIndexMutex,cleanupScope)";
+      if(source.includes(teardown)&&source.includes(retirement)&&(source.match(/\bcleanupScope\b/g)||[]).length===2)
+        checked=source.replace(teardown,"");
+      else errors.push("Native teardown scope must belong exclusively to the shared retirement lease");
+    }
+    if(/\b(?:CoroutineScope|MainScope|SupervisorJob|Job)\s*\(|\bGlobalScope\s*\./.test(checked))
       errors.push(name+" must use the existing lifecycle scope");
   }
   const vm=sources.ChatViewModel;
@@ -50,6 +61,12 @@ test("Chat architecture guard rejects duplicate engine, detached scope and lock 
   const detached=sources();
   detached.ChatInferenceTransport+="\nprivate val scope=CoroutineScope(";
   assert.ok(ownershipErrors(detached).some(e=>e.includes("existing lifecycle scope")));
+  const rogue=sources();
+  rogue.ChatDerivedContextCoordinator+="\ncleanupScope.launch { runInference() }";
+  assert.ok(ownershipErrors(rogue).some(e=>e.includes("exclusively")));
+  const movedOwner=sources();
+  movedOwner.ChatDerivedContextCoordinator=movedOwner.ChatDerivedContextCoordinator.replace("NativeEmbeddingRetirement(derivedIndexMutex,cleanupScope)","NativeEmbeddingRetirement(derivedIndexMutex,scope)");
+  assert.ok(ownershipErrors(movedOwner).some(e=>e.includes("exclusively")));
   const nested=sources();
   // Move typed-action execution inside the collection timeout (scheduler still held): must be rejected.
   const moved=nested.ChatInferenceTransport.replace('            events.collect { deferOrConsume(it) }\n        }\n','            events.collect { deferOrConsume(it) }\n');

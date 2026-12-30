@@ -39,6 +39,7 @@ def main():
     request = tmp / "aksara-native-request.json"
     response = tmp / "aksara-native-response.json"
     lock = tmp / ".aksara-native.lock"
+    request_id = str(uuid.uuid4())
     try:
         if lock.exists() and time.time() - lock.stat().st_mtime > 90:
             lock.unlink(missing_ok=True)
@@ -46,18 +47,21 @@ def main():
     except FileExistsError:
         print("Aksara Native Bridge is busy. Wait for the current request.", file=sys.stderr)
         return 3
-    os.close(lock_fd)
+    try:
+        os.write(lock_fd, request_id.encode("ascii"))
+    finally:
+        os.close(lock_fd)
     if request.is_symlink() or response.is_symlink():
         lock.unlink(missing_ok=True)
         print("Aksara Native Bridge IPC path is unsafe.", file=sys.stderr)
         return 2
-    request_id = str(uuid.uuid4())
     payload = {"id": request_id, "action": args.action, "value": getattr(args, "value", "")}
     pending = tmp / (".aksara-native-request-" + request_id)
     try:
         pending.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         os.replace(pending, request)
-        deadline = time.monotonic() + 20
+        # Android may show a local approval dialog for side-effecting requests.
+        deadline = time.monotonic() + (60 if args.action not in ("status", "battery", "storage") else 20)
         while time.monotonic() < deadline:
             if response.is_file() and not response.is_symlink():
                 try:

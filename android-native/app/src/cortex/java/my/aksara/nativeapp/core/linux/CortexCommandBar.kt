@@ -67,7 +67,7 @@ internal fun CortexComposerNotice(vm:CortexPreviewViewModel,value:String,onAccep
             CortexComposer.ComposerHold.DIRECTORY_UNAVAILABLE->vm.composer.directoryIssue?.let{CortexWorkingDirectory.explain(it,uiLabel("en","ms")=="en")}.orEmpty()
             CortexComposer.ComposerHold.SHELL_OR_TASK->if(vm.composer.interpreting)uiLabel("This could be a command or a task. Asking your AI provider; you can choose now.","Ini mungkin command atau tugasan. Sedang bertanya AI provider anda; anda boleh pilih sekarang.") else uiLabel("This could be a command or a task. Nothing has run yet.","Ini mungkin command atau tugasan. Tiada apa-apa dijalankan lagi.")
             CortexComposer.ComposerHold.TOO_LONG->uiLabel("This instruction is longer than an agent accepts. Shorten it or put the details in a file.","Arahan ini lebih panjang daripada had agent. Pendekkan atau letakkan butiran dalam fail.")
-        },color=uiAccent(),fontSize=11.sp)
+        },color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         if(hold==CortexComposer.ComposerHold.SHELL_OR_TASK)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             AksaraButton(uiLabel("Run in Terminal","Jalankan di Terminal"),{vm.composer.confirmCommand(value)},Modifier.weight(1f),height=36.dp)
             AksaraButton(uiLabel("Send to Agent","Hantar kepada Agent"),{if(vm.composer.routeComposer(value,asTask=true))onAccepted()},Modifier.weight(1f),height=36.dp)
@@ -140,7 +140,7 @@ internal fun CortexCommandBar(
                     androidx.compose.ui.text.input.TransformedText(annotated.toAnnotatedString(),androidx.compose.ui.text.input.OffsetMapping.Identity)
                 } else androidx.compose.ui.text.input.VisualTransformation.None,
                 textStyle=style,
-                cursorBrush=SolidColor(uiAccent()),
+                cursorBrush=SolidColor(uiTextColor(AksaraUnifiedGlass.primary)),
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
                 keyboardActions=KeyboardActions(onSend={if(enabled) onEnter()}),
                 decorationBox={inner ->

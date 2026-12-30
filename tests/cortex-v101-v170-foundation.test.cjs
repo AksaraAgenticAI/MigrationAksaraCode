@@ -144,7 +144,7 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
 test('provider online requires successful inference; storage order and CPU are live',()=>{
  assert.match(controller,/inferenceOnline\[slot\]=result\.exit==0/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
- assert.match(screen,/"cortex-github"[\s\S]*"cortex-packages"[\s\S]*"cortex-doctor"[\s\S]*"cortex-storage"/);
+ assert.match(screen,/"cortex-github"[\s\S]*"cortex-doctor"[\s\S]*"cortex-packages"[\s\S]*"cortex-storage"/);
  const storage=section(screen,'internal fun CortexStorageBrowser','internal data class CortexStorageSnapshot');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume,vm\.storageRevision\)/);
@@ -663,7 +663,7 @@ test('Locked provider-language surfaces use paired locale labels for sensitive c
 test('Aksara header and prompt use their own two colours, so command output keeps the standard ones',()=>{
  const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'../android-native/app/src/cortex');
  const script=fs.readFileSync(path.join(root,'assets/cortex-foundation/aksara-signature-terminal'),'utf8');
- const style=fs.readFileSync(path.join(root,'java/my/aksara/nativeapp/core/linux/CortexTerminalStyle.kt'),'utf8');
+ const style=fs.readFileSync(path.join(root,'java/my/aksara/nativeapp/core/linux/CortexTerminalPalette.kt'),'utf8');
  assert.doesNotMatch(script,/\[3[0-7]m/);
  const used=new Set([...script.matchAll(/38;5;(\d+)m/g)].map(m=>m[1]));
  assert.deepEqual([...used].sort(),[style.match(/STATUS_INDEX = (\d+)/)[1],style.match(/SIGNATURE_INDEX = (\d+)/)[1]].sort());

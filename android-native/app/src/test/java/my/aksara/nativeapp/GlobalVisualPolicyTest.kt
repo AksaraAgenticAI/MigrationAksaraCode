@@ -9,7 +9,15 @@ class GlobalVisualPolicyTest {
         assertEquals(listOf(500,550,600,650,700,700,700),listOf(400,450,500,550,600,650,700).map{p.opticalWeight(it,false)})
         assertEquals("one step over glass, never past bold",listOf(550,600,650,700,700,700,700),listOf(400,450,500,550,600,650,700).map{p.opticalWeight(it,true)})
         assertEquals(300,p.opticalWeight(300))
-        assertTrue(p.nativeBodyAxes.contains("'wght' 550"))
+        val previous=AksaraThemeState.theme
+        try {
+            AksaraThemeState.set("default")
+            assertTrue(p.nativeBodyAxes.contains("'wght' 550"))
+            AksaraThemeState.set("dark")
+            assertTrue(p.nativeBodyAxes.contains("'wght' 500"))
+            AksaraThemeState.set("light")
+            assertTrue(p.nativeBodyAxes.contains("'wght' 500"))
+        } finally { AksaraThemeState.set(previous) }
         assertEquals(0f,p.trackingSp(11f),.001f)
     }
     @Test fun secondaryInkAddsOnlyOneOpticalWeightStep(){

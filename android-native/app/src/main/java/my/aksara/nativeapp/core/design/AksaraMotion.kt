@@ -41,7 +41,7 @@ internal object AksaraMotionTokens {
 /** Literary screens keep their previous interaction behavior. */
 internal val LocalAksaraMotionLocked=staticCompositionLocalOf { false }
 internal val LocalAksaraMotionBudget=staticCompositionLocalOf { true }
-/** Liquid Touch and Gravity Chat: memory and temperature only. The person's own setting is never overridden by battery. */
+/** Voice effects budget: memory and temperature only. */
 internal val LocalAksaraEffectBudget=staticCompositionLocalOf { true }
 
 /** Android animator scale is authoritative. */
@@ -58,7 +58,7 @@ internal fun aksaraMotionAllowed():Boolean {
 internal fun aksaraAnimationsWanted(context:android.content.Context):Boolean =
     Settings.Global.getFloat(context.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)!=0f
 
-/** The gate of effects that the person chose: the two of Customize and the ink of Voice Chat. */
+/** Gate the ink of Voice Chat without changing the person’s system animation preference. */
 @Composable
 internal fun aksaraEffectsAllowed():Boolean {
     return !LocalAksaraMotionLocked.current && LocalAksaraEffectBudget.current &&

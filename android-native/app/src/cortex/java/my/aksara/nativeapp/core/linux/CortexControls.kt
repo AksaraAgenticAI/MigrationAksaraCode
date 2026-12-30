@@ -58,13 +58,19 @@ internal fun CortexModalAction(label:String,icon:String,onClick:()->Unit) {
     }
 }
 
+/** Actions use the owner's Font Color, not decorative chrome. Disabled
+ * actions remain visibly subdued without reverting to a pale source token. */
+@Composable
+internal fun cortexActionInk(enabled:Boolean=true):Color =
+    uiTextColor(AksaraUnifiedGlass.primary).let { if(enabled)it else it.copy(alpha=.45f) }
+
 @Composable
 internal fun CortexMeter(label:String,value:Float?) {
     Row(Modifier.fillMaxWidth()) {
         AksaraText(label,Modifier.weight(1f),size=12f,color=uiTextColor(AksaraUnifiedGlass.primary))
-        AksaraText(value?.let { "${(it*100).toInt()}%" } ?: "N/A",size=12f,color=uiAccent())
+        AksaraText(value?.let { "${(it*100).toInt()}%" } ?: "N/A",size=12f,color=uiTextColor(AksaraUnifiedGlass.primary))
     }
-    if(value!=null) LinearProgressIndicator(progress={value},modifier=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f),drawStopIndicator={})
+    if(value!=null) LinearProgressIndicator(progress={value},modifier=Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f),drawStopIndicator={})
 }
 
 @Composable

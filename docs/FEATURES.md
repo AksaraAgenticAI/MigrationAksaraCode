@@ -55,12 +55,12 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 
 ### Interface
 
-- **Liquid Glass** panels that refract the wallpaper behind them, plus Light and Dark themes.
+- **Dark Mode** is the initial and reset theme. Light and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
-- **Liquid Touch** moves water over the Main Chat wallpaper under your finger. **Gravity** drops the chat bubbles when you shake the phone, and **Reverse Gravity** pulls them back.
-- A Parliament of Kittens is the default in Aksara. Choose When the Rain Remembers and swipe the glass in Living, or choose Still for any scene without motion.
-- Built-in, photo, video and living wallpapers, with separate icon and font colours.
+- Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
+- The Stillness of Ivory is the cream static default in Aksara. Older still artworks remain optional; no in-app living or video wallpaper route exists.
+- Static built-in and imported photo wallpapers, with The Stillness of Ivory as the default and black default icon/font ink on cream. No in-app Living or Video wallpaper choices. Android system live wallpapers remain a separate choice.
 - English or Malay, and layouts for portrait, landscape, tablets, foldables and split screen.
 
 ### Privacy
@@ -68,12 +68,13 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - History, drafts and memory are encrypted on the device, and keys are protected by the Android Keystore.
 - **Vault** can lock the app with the device's own authentication.
 - Text sent to a cloud provider falls under that provider's policy. A JSON export is plain text.
+- **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal and offers Retry; portable backups still use the owner's passphrase and keep their existing format.
 
 ### Feature status
 
 | Status | Features |
 | --- | --- |
-| Depends on the device | Living wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
+| Depends on the device | Android system live wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
 | Depends on a provider or account | Cloud models, Voice Chat, image and video generation, quotas |
 | Experimental | OCR of scanned documents |
 | Trial | ILMU (needs its key on the gateway) |
@@ -87,6 +88,8 @@ A provider or model appearing in a list does not mean it is online.
 ![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
 
 **Explore Cortex**: accounts, packages, health checks and storage for the workspace.
+
+**Explore contents from Chat**: with Context Sharing enabled, a provider can propose a bounded read of one named module, such as a poem title in Literature or a Typewriter draft. Aksara reads the actual module source, asks which record when ambiguous, and requests exact data disclosure to the originating provider before sharing any retrieved content. The result is not replayed through another provider or harvested by Dreaming Memory. Isolated /umum, private/local and attached-file turns do not offer this read. Metadata-only sources are explicitly labelled, including media session, project, normal-browser and Warden status; unavailable content is never invented.
 
 ![The Explore Cortex menu with its ten cards and the tutorials](screenshots/explore-cortex.webp)
 

@@ -206,6 +206,9 @@ private enum class ReadingPage { GLASS,PAPER,NIGHT }
         SelectionContainer(Modifier.weight(1f).fillMaxWidth().padding(horizontal=if(tone==ReadingPage.GLASS)0.dp else 8.dp).clip(RoundedCornerShape(18.dp)).background(background)){
             LazyColumn(Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(horizontal=20.dp,vertical=18.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 itemsIndexed(blocks,key={index,_->index}){index,block->
+                    // Keep layouts only for composed LazyColumn items (including its small prefetch window).
+                    // Voice navigation already checks visible items, so off-screen layouts are never needed.
+                    DisposableEffect(bookId,layouts,index){onDispose{layouts.remove(index)}}
                     val sentence=lit?.takeIf{it.block==index}
                     val content=remember(block){readingItalics(block.text)}
                     // Watches a tap without taking it, so that selecting text stays as it is.
