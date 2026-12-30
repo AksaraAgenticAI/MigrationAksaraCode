@@ -29,6 +29,8 @@
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <!-- Dive resolves an explicitly requested launchable app locally, never QUERY_ALL_PACKAGES. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
     <application android:name=".AksaraApplication" android:extractNativeLibs="true" android:label="Aksara" android:theme="@style/Theme.Aksara" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true">
         <service android:name=".feature.dive.DiveAccessibilityService" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="Aksara Dive Deeper">

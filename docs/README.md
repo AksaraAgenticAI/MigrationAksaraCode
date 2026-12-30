@@ -140,7 +140,8 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 ### Interface, camera and media
 
-- [Aksara Dive Deeper — Android observation and floating control](AKSARA_DIVE_DEEPER.md)
+- [Aksara Dive Deeper — permissioned Android agent and Dynamic Island 2.0](AKSARA_DIVE_DEEPER.md)
+- [Dive Deeper upstream provenance and source adaptation](android-rebuild/DIVE_UPSTREAM_PROVENANCE.md)
 - [Aksara Video Editor: Open-Source Evaluation](archive/OPEN_SOURCE_EVALUATION.md)
 - [Multimedia Performance Revolution — implementation checkpoint](archive/MULTIMEDIA-PERFORMANCE-REVOLUTION.md)
 - [Liquid Glass V3 · Optical material replacement](archive/LIQUID_GLASS_V3_VALIDATION.md)

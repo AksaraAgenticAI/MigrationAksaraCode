@@ -11,12 +11,14 @@ internal data class DiveManualTap(
 
 internal object DiveManualTapGate {
     fun matches(snapshot: DiveRuntime.Snapshot, tap: DiveManualTap): Boolean =
-        snapshot.session.phase == DivePhase.OBSERVING &&
+        snapshot.session.isActive && !snapshot.session.taskRunning &&
             snapshot.session.generation == tap.generation &&
             snapshot.revision == tap.revision &&
             snapshot.packageName == tap.packageName &&
             tap.index in snapshot.elements.indices &&
             snapshot.elements[tap.index].index == tap.index &&
             snapshot.elements[tap.index].label == tap.label &&
-            snapshot.elements[tap.index].action == "tap"
+            snapshot.elements[tap.index].action == "tap" &&
+            !DiveObservationPolicy.ownerOnlyCommit(tap.label) &&
+            snapshot.elements.count { it.label == tap.label && it.action == "tap" } == 1
 }

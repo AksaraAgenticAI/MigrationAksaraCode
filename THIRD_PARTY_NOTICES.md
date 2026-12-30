@@ -147,6 +147,40 @@ excludes whole subtrees and bounds traversal; no OpenRing app runtime is bundled
 The complete upstream MIT text ships at
 `android-native/app/src/main/assets/licenses/OpenRing-MIT.txt`.
 
+**Freedive exact-observation control binding** — adapted from
+[`AgentScreen.kt` at 231a5fb9155ac2b49ae3afd0502310d77be811e8](https://github.com/LarryWg/freedive/blob/231a5fb9155ac2b49ae3afd0502310d77be811e8/src/control/kotlin/dev/freedive/AgentScreen.kt)
+(MIT, Copyright (c) 2026 Larry Wang). The adaptation uses Aksara's zero-based
+observation indices and its own permission, generation and revision checks.
+See `android-native/app/src/main/assets/licenses/Freedive-MIT.txt`.
+
+**Dynamic Island Android geometry** — adapted from
+[`IslandOverlay.kt` at f9173d680cf9fda1f604b81a3f12d72ff9cf0075](https://github.com/ajitpal/dynamic-island-android/blob/f9173d680cf9fda1f604b81a3f12d72ff9cf0075/app/src/main/java/com/ajit/dynamicisland/ui/IslandOverlay.kt)
+(MIT, Copyright (c) 2026 Ajit Kumar Pal). The camera-cutout geometry is adapted
+to Aksara's existing surface rather than importing another app or its UI theme.
+See `android-native/app/src/main/assets/licenses/Dynamic-Island-Android-MIT.txt`.
+
+**AndroidWorld accessibility traversal** — adapted from
+[`AccessibilityTreeCreator.kt` at 55ddaf5edc6f6c25673aed343907d5b9dca66f84](https://github.com/google-research/android_world/blob/55ddaf5edc6f6c25673aed343907d5b9dca66f84/android_world/google/apps/java/com/google/androidenv/accessibilityforwarder/AccessibilityTreeCreator.kt)
+(Apache-2.0, AndroidWorld authors). The first-seen breadth-first node deduplication
+is modified for Aksara's bounded, active-window-only private observation.
+The complete upstream license is at
+`android-native/app/src/main/assets/licenses/AndroidWorld-LICENSE.txt`; its
+separate MiniWoB HTML exception is reproduced as part of the original license
+file, not as evidence of bundled MiniWoB code. No benchmark harness, ADB
+controller, cloud runner or provider dependency is shipped.
+
+**DroidRun/Mobilerun typed argument validation** — adapted from
+[`replay_actions.py` at 098842a8b31afbfaab0cde586ae617670f777101](https://github.com/droidrun/mobilerun/blob/098842a8b31afbfaab0cde586ae617670f777101/mobilerun/macro/replay_actions.py)
+(MIT, Copyright (c) 2025 Niels Schmidt). Aksara's `DivePlanJson` adapts the
+closed action-to-argument schema and exact argument validation in Kotlin;
+it rejects extra/duplicate keys and invalid types. No macro replay, Python,
+Pydantic, host controller or cloud device dependency is imported.
+See `android-native/app/src/main/assets/licenses/DroidRun-MIT.txt`.
+
+The source-level adoption and non-adoption decisions, pinned source blob IDs,
+and official Android API constraints are recorded in
+[the Dive Deeper upstream provenance ledger](docs/android-rebuild/DIVE_UPSTREAM_PROVENANCE.md).
+
 The shipped `android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt` contains the complete upstream license files, with source links and Git blob IDs.
 
 | Component | Source revision | Project license |

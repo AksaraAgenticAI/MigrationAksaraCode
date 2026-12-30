@@ -119,6 +119,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     }
 }
 @Composable private fun AksaraAppContent(vm:ChatViewModel,nativeRequest:NativeLaunch?,onNativeConsumed:(String)->Unit) {
+    my.aksara.nativeapp.feature.dive.DiveWorkspaceHost()
     val live=vm.state.collectAsStateWithLifecycle()
     // Every word of a reply is a new state. The screen follows all but the words, which only the reply itself follows.
     val state by remember(live){derivedStateOf(SameButForWords){live.value}}
@@ -1067,6 +1068,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         when(request.target){
             "voice"->open("voice-permission")
             "settings"->open("settings")
+            "dive"->open(my.aksara.nativeapp.feature.dive.DiveIslandPresentation.PAGE)
             // The Dashboard button in one of the integrated apps.
             "dashboard"->open("dashboard")
             // The Weather widget.

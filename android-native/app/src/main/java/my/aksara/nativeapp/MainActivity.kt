@@ -75,7 +75,11 @@ class MainActivity : ComponentActivity() {
     }
     private fun setVaultLocked(locked:Boolean){
         // Secure the window before exposing a lock transition.
-        if(locked)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if(locked){
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            if(my.aksara.nativeapp.feature.dive.DiveRuntime.state.value.session.isActive)
+                my.aksara.nativeapp.feature.dive.DiveIslandRuntime.stop(this)
+        }
         vaultLocked.value=locked
         refreshCapturePolicy()
     }
@@ -193,7 +197,7 @@ class MainActivity : ComponentActivity() {
                         val chatIdle=model.state.map { it.loaded && !it.busy }.distinctUntilChanged()
                         val nativeIdle=my.aksara.nativeapp.feature.chat.NativeRuntimeBus.state.map { snapshot ->
                             snapshot.latest.values.none { signal ->
-                                signal.startedAtElapsedMs>0L && (signal.module.startsWith("voice.") ||
+                                signal.startedAtElapsedMs>0L && (signal.module.startsWith("voice.") || signal.module.startsWith("dive.") ||
                                     signal.module=="dreaming.memory" || signal.module.startsWith("cortex.agent.") ||
                                     signal.module.startsWith("execution.headless."))
                             }

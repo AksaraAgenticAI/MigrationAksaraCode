@@ -9,11 +9,13 @@ class DiveExecutionContractTest {
 
     @Test fun harmlessNavigationDoesNotRequireActionApproval() {
         assertEquals(DiveDecision.ALLOW, DiveExecutionPolicy.decide(action(DiveActionKind.SCROLL), 4))
+        assertEquals(DiveDecision.ALLOW, DiveExecutionPolicy.decide(action(DiveActionKind.BACK), 4))
         assertEquals(DiveDecision.ALLOW, DiveExecutionPolicy.decide(action(DiveActionKind.OPEN_APP), 4))
     }
 
     @Test fun sensitiveActionsRequireExactScopedApproval() {
         for (kind in listOf(
+            DiveActionKind.TAP, DiveActionKind.LONG_PRESS, DiveActionKind.TYPE_TEXT,
             DiveActionKind.SEND_MESSAGE, DiveActionKind.SUBMIT_FORM,
             DiveActionKind.DELETE_CONTENT, DiveActionKind.PURCHASE,
             DiveActionKind.CHANGE_SYSTEM_SETTING

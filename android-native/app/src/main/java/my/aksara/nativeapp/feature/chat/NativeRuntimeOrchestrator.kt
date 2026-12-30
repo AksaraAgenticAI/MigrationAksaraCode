@@ -40,7 +40,7 @@ internal object NativeRuntimeBus {
         mutable.update{old->
             val previous=old.latest[module]
             val signal=Signal(module,status,nowWall,elapsedMs.coerceAtLeast(0),
-                if(isActiveStatus(status)||module=="voice.live"&&status=="paused") previous?.takeIf{isActiveStatus(it.status)||module=="voice.live"&&it.status=="paused"}?.startedAtElapsedMs?.takeIf{it>0}?:nowElapsed else 0)
+                if(activeSignal(module,status)) previous?.takeIf{activeSignal(module,it.status)}?.startedAtElapsedMs?.takeIf{it>0}?:nowElapsed else 0)
             val metric=old.metrics[module]?:Metric()
             // Dynamic task/step IDs must not grow process-lifetime maps without bound.
             val latest=(old.latest-module)+(module to signal)
@@ -50,6 +50,10 @@ internal object NativeRuntimeBus {
                 metrics=metrics.filterKeys{it in bounded})
         }
     }
+    private fun activeSignal(module:String,status:String):Boolean =
+        if(module==my.aksara.nativeapp.feature.dive.DiveIslandPresentation.MODULE)
+            my.aksara.nativeapp.feature.dive.DiveIslandPresentation.sessionVisible(status)
+        else isActiveStatus(status)||(module in setOf("voice.live","dive.voice")&&status=="paused")
     private fun isActiveStatus(status:String)=status.lowercase(Locale.ROOT) in setOf(
         "running","active","queued","starting","connecting","reconnecting","listening","thinking","speaking",
         "recording","capturing","processing","installing","downloading","waiting-network","authorizing","verifying",

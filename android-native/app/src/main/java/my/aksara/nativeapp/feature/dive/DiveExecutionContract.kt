@@ -37,6 +37,9 @@ internal enum class DiveDecision { ALLOW, NEED_CONFIRMATION, STALE_OBSERVATION, 
 
 internal object DiveExecutionPolicy {
     private val sensitive = setOf(
+        // Screen labels and model categories are untrusted: an ordinary TAP can send,
+        // buy or delete. Unknown mutations always require local approval; explicit ordinary app launches are bound locally.
+        DiveActionKind.TAP, DiveActionKind.LONG_PRESS, DiveActionKind.TYPE_TEXT,
         DiveActionKind.SEND_MESSAGE,
         DiveActionKind.SUBMIT_FORM,
         DiveActionKind.DELETE_CONTENT,
@@ -71,10 +74,13 @@ internal data class DiveSession(
     val generation: Long = 0,
     val phase: DivePhase = DivePhase.IDLE,
 ) {
+    val isActive: Boolean get() = phase != DivePhase.IDLE && phase != DivePhase.CANCELLED
+    val taskRunning: Boolean get() = phase in setOf(DivePhase.PLANNING,
+        DivePhase.AWAITING_CONFIRMATION, DivePhase.EXECUTING, DivePhase.VERIFYING)
     fun begin() = copy(generation = generation + 1, phase = DivePhase.OBSERVING)
     fun cancel() = copy(generation = generation + 1, phase = DivePhase.CANCELLED)
     fun accept(expectedGeneration: Long, next: DivePhase): DiveSession {
-        if (expectedGeneration != generation || phase == DivePhase.CANCELLED) return this
+        if (expectedGeneration != generation || !isActive) return this
         if (next == DivePhase.EXECUTING && phase !in setOf(
                 DivePhase.PLANNING, DivePhase.AWAITING_CONFIRMATION
             )

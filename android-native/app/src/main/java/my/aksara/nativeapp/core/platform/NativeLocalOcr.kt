@@ -74,6 +74,16 @@ internal object NativeLocalOcr {
             appText("Read on this device (Latin)\n\n","OCR setempat (Latin)\n\n")+recognize(context,bitmap).take(12000).ifBlank{appText("No text was found.","Tiada teks dikesan.")}+appText("\n\nCompare this with the picture.","\n\nSemak hasil secara visual.")
         }
     }
+    /** Explicit in-memory image OCR (Dive window fallback). Consumes the owned software bitmap; never writes pixels to disk. */
+    internal suspend fun readBitmap(context: Context, bitmap: Bitmap): String = try {
+        withContext(Dispatchers.IO) {
+            require(bitmap.width in 1..MAX_EDGE && bitmap.height in 1..MAX_EDGE && bitmap.config != Bitmap.Config.HARDWARE)
+            recognize(context, bitmap).take(12000)
+        }
+    } finally {
+        // If cancellation happened before entering the IO dispatcher, still consume the caller's owned copy.
+        if (!bitmap.isRecycled) bitmap.recycle()
+    }
     // Tesseract keeps a native engine per instance; one recognition at a time bounds its memory.
     private val engineLock=Mutex()
     private const val LANGUAGES="eng+msa"

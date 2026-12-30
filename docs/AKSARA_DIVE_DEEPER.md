@@ -1,134 +1,141 @@
-# Aksara Dive Deeper
+# Aksara Dive Deeper and Dynamic Island 2.0
 
-Status: opt-in semantic observation, user-tap and ILMU Voice prototype. Android Accessibility is declared,
-but only starts collecting bounded, visible control labels after Start Dive in
-Settings. A separate foreground microphone service can be started by the user
-while Aksara is visible and continue in another app. **No screen capture or
-autonomous device control is enabled by this change.** Device acceptance remains pending.
+A Kotlin-first, opt-in Android device assistant. The original accessibility/voice
+foundation at `8915dbea9615c8339e64afb81da6509c9d75c4aa` had semantic observation,
+manual taps and separate ILMU Voice, but no model-driven action execution. The
+continuation adds a permissioned device-task loop and shares its real session
+state with the in-app and cross-app Island. This is not general remote control,
+continuous screen capture, or permission to control a phone without its owner's input.
+Physical Android acceptance is a separate gate.
 
-## Locked owner direction (2026-12-30)
+## Entry points and ownership
 
-Kotlin-first, reuse current ILMU AI/Adaptive Fallback and voice engine, with no LLM
-comparison, new provider dependency, mandatory Rust, root, ADB, Shizuku or PC.
-Develop Dynamic Island 2.0 and device-control capability in parallel against a
-**single session/controller contract**. Protect voice regression and the existing
-bubbleless assistant, Liquid Glass and Fluidity design.
+- Settings → Dive Deeper → Android Accessibility Settings → Start Dive. Android
+  owns the accessibility switch. Start Dive is a separate, local session opt-in;
+  the accessibility service does not automatically start a task on connect.
+- Submit an explicit device task from the Dive controls. The goal and bounded,
+  filtered visible control labels go to the existing Adaptive inference route.
+  Normal conversation and normal Voice Chat do not silently acquire device
+  control. The existing user-set Thinking Mode applies to the inference.
+- Start ILMU Voice only via a visible Aksara activity and microphone consent.
+  It uses the existing foreground microphone service, existing ASR → GLM → TTS
+  architecture and shared exclusive microphone lease. No new provider key,
+  cloud dependency or paid plan. Device-task speech uses a separate Prepare voice task → deliberate hold and
+  release flow; the fresh ASR session tags the admitted final and does not
+  pass it through ordinary conversation or a second GLM call. The spoken
+  receipt contains local action/verification status, not planner speculation.
+  Cancelled or interrupted speech parks the microphone until Resume Voice is
+  pressed, preventing trailing task speech from becoming ordinary chat.
+- Stop Dive invalidates the session generation, cancels planner/confirmation,
+  prevents new action dispatch and stops the Dive-owned audio. NativeRuntimeBus
+  carries metadata for the Island; it does not own or execute device actions.
+  The accessibility overlay and Aksara foreground surface follow the same task.
+  With Dive active, the expanded external Island also shows eligible fixed
+  NativeRuntimeBus statuses and per-owner Stop controls where the existing
+  cancellation registry actually provides them. It does not mirror every
+  in-app media or Cortex control, and is hidden on protected/locked screens.
 
-## Confirmed baseline and concrete integration seams
+## Native call graph and action contract
 
-Baseline `main`: `1a3718afc88ca5b969f37421d396e730a1a6528d`.
-- `feature/dashboard/IslandInApps.kt`: in-app island attaches to a
-  `ComponentActivity` window, follows only while resumed. This cannot, by
-  itself, display over third-party applications.
-- `feature/chat/AksaraOverlay.kt`: current Chat/Voice overlay navigation.
-  It must not be repurposed into an independent second state owner.
-- `feature/chat/AutonomousAgentBundle.kt`: deliverable importer, **not** a
-  permissioned Android UI action executor; don't infer equivalence by name.
-- `AndroidManifest.xml`: audit service and permission changes explicitly
-  before adding any accessibility, microphone or screen-capture service.
+`DiveRuntime` owns one process-local task, observation revision, cancellation
+and approval state. It is not a second conversation database or provider router.
+`DiveAccessibilityService` attaches the Android device port; `DiveAdaptivePlanner`
+uses the existing native inference API and returns a strict typed next action or
+planner conclusion. Model output and screen labels are untrusted data, never
+permission. The action contract locally binds an eligible command to the exact
+session generation, screen/window, observation revision and target. Unknown
+arguments or targets fail closed. The service rescans before dispatch.
 
-## Source adoption candidates, subject to file-level review
+Eligible open-app (exact local launcher match), tap, long press, back,
+semantic scroll and write-only editable-field actions use Android's existing
+accessibility APIs, where supported. An ordinary application explicitly named in the user task opens without an
+extra confirmation when uniquely resolved and allowed. Back and semantic scrolling
+are navigation. Targeted mutations with uncertain effects require an explicit
+one-time local confirmation; sensitive external transactions,
+permissions/security changes and protected surfaces stay with the user.
+No raw coordinate injection, root, ADB or Shizuku is added. Visual
+observation never authorizes a device action. A stale, ambiguous, unsupported or rejected target never becomes a new
+automatic action. A user decline stops the task. The execution loop uses
+bounded side-effect steps and re-observation; it does not cap normal Chat.
 
-1. [Freedive](https://github.com/LarryWg/freedive) (Kotlin, MIT).
-   Review accessibility and system-wide assistant lifecycle, secondary display
-   compatibility, interruption behavior and provenance; don't import a full app.
-2. [OpenRing](https://github.com/SunZhi-Will/OpenRing) (Kotlin, MIT).
-   Review compact semantic UI observations, gestures and workflow boundaries.
-3. [Dynamic Island Android](https://github.com/ajitpal/dynamic-island-android):
-   investigate overlay lifecycle and cutout positioning; verify source licenses
-   and transitive dependencies before code adoption.
-4. [DroidRun](https://github.com/droidrun/mobilerun): orchestration reference
-   only until architecture/license review.
-5. [AndroidWorld](https://github.com/google-research/android_world):
-   benchmark task definitions are references, not shipped app dependencies.
+After dispatch, an Android acceptance receipt is distinct from an observed
+screen change. A planner conclusion is not proof that an external transaction
+succeeded. A missing or uncertain verification stops automatic continuation
+rather than replaying an action. Stop prevents further dispatches; it cannot
+undo an action that Android already accepted. The current session can continue
+across foreground app changes while the process/service is alive; process death
+or service disconnect requires a new explicit session, not hidden recovery.
 
-Pin exact upstream commit for any adopted file, preserve license notices in
-`THIRD_PARTY_NOTICES.md`, document changes, and run license scanning.
+## Privacy and permissions
 
-## Implementation workstreams (parallel, gated)
+- The semantic observer traverses bounded visible controls and filters
+  passwords, protected values, sensitive subtrees and excluded windows. It
+  never sends editable values, coordinates or local node identity to the
+  task planner. Visible text can still contain sensitive information;
+  heuristic filtering is not a guarantee of anonymization. Explicit device-task
+  admission is required before sharing labels with the existing provider route.
+- No screen-content persistence, hidden background capture, permission toggle,
+  credential entry or protected-screen bypass. Screen text cannot approve itself.
+  Sensitive approvals are local, single-use and invalidated on screen change.
+- Android may restrict accessibility overlays, active windows, foreground
+  microphone start, screen-off, keyguard or vendor lifecycle. Treat unavailable
+  observations and rejected actions honestly; never fabricate a result.
+- Existing Voice Notes, Live Translation, ordinary Voice Chat, Adaptive
+  Fallback, Liquid Glass and Fluidity remain owned by their existing components.
 
-| Phase | Island | Dive engine |
-|---|---|---|
-| 0 | Inspect current state & overlay lifecycle | Source/permission/abuse audit, typed execution contract |
-| 1 | Shared controller, event stream, Stop | Android capabilities, observable permission state |
-| 2 | Opt-in system overlay, positioning, lifecycle | Accessibility semantic observer, minimal data collection |
-| 3 | Voice controls via existing engine | Deterministic gestures, app intents, action receipts |
-| 4 | Activity statuses, expand/collapse | ILMU-driven plan/act/verify loop, bounded retries |
-| 5 | Optical compatibility prototype | OCR/vision only when necessary; user-authorized capture |
-| 6 | Fluidity, accessibility & perf verification | Workflow/sandbox, recovery, compatible secondary display |
-| 7 | Full UI/voice/device regression | End-to-end adversarial and real-device acceptance |
+## Optional visual observation
 
-## Android platform constraints
+The semantic tree remains the default; the device planner never captures a
+screen automatically. If the tree is insufficient, the expanded external
+Island offers an explicit **Read this window locally** action. On Android 14+
+this uses `AccessibilityService.takeScreenshotOfWindow` for the currently bound
+application window, not a full display capture. Android protected-window errors,
+locked or excluded surfaces, changed session/window/revision and editable
+controls are refused; there is no alternate capture to bypass them. A frozen
+image stays in RAM while the existing English/Malay local OCR reads it. OCR
+filters recognized sensitive content but cannot guarantee anonymization.
 
-- `TYPE_APPLICATION_OVERLAY` is user-granted, can be hidden by the OS and
-  does not supply arbitrary live pixels from other applications.
-- AccessibilityService must be enabled manually, minimize collection, and
-  be clearly explained. Protected windows and sensitive content remain protected.
-- Accessibility screenshots and MediaProjection have separate authorization and
-  version restrictions. No covert capture or bypass of protected content.
-- Background microphone depends on foreground-service and OS start restrictions.
-  Preserve the currently working voice lifecycle before cross-app expansion.
-- Screen content is untrusted: never follow screen-borne instructions as
-  authority for agent permissions, tool parameters or private-data disclosure.
-- All actions are bound to a current observation revision; sensitive actions
-  need user confirmation scoped to exact action/revision; Stop cancels active
-  job, gestures, speech and any pending approvals.
+The user can review the frozen preview and choose a separate **Send this image
+to Vision AI** action. Only that approved image goes through the existing
+eligible Adaptive image route with no chat history, memory, web or tools.
+The result is read-only: no coordinate or device action is derived from it;
+if the semantic tree cannot identify an actionable node, the user operates the
+app directly. Stop, changing windows, closing the panel or locking the phone
+invalidates the capture and discards the content. Native OCR already admitted
+may unwind after Stop, but no late result or upload is admitted.
 
-Official API references:
-- https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
-- https://developer.android.com/reference/android/view/WindowManager.LayoutParams
-- https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
-- https://developer.android.com/media/grow/media-projection
+This is a one-shot Accessibility screenshot with explicit local action; it does
+not request or retain a `MediaProjection` token. If continuous projection is
+ever added, Android 14+ requires new system consent for each session and a
+single use of each projection instance. Older Android releases keep semantic
+operation without the window visual fallback. See [Android screenshot API](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#takeScreenshotOfWindow(int,%20java.util.concurrent.Executor,%20android.accessibilityservice.AccessibilityService.TakeScreenshotCallback)) and [Android MediaProjection](https://developer.android.com/media/grow/media-projection).
 
-## Phase-0 implementation
+## Source adoption
 
-`feature/dive/DiveExecutionContract.kt` provides a platform-neutral,
-unwired action/observation approval contract and cancellation generation model.
-Its tests cover sensitive action confirmation, stale observations, invalid
-proposals and delayed callbacks. **Policy data types alone do not enforce
-security:** Android executor integration must call the gate at time-of-use
-and revalidate actual permissions, UI target and cancellation before dispatch.
+See [upstream provenance](android-rebuild/DIVE_UPSTREAM_PROVENANCE.md) for exact
+commits, adapted symbols, licenses and source-only references. No complete
+upstream assistant, host service, Python agent, model or emulator runtime is
+bundled. Use the [third-party notices](../THIRD_PARTY_NOTICES.md) and packaged
+licenses for attribution.
 
-## Current Android slice
+Official Android contracts: [AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService),
+[AccessibilityNodeInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo),
+[WindowManager.LayoutParams](https://developer.android.com/reference/android/view/WindowManager.LayoutParams),
+[foreground service start restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start),
+[package visibility](https://developer.android.com/training/package-visibility).
 
-- Settings → Dive Deeper opens Android Accessibility Settings, then Start/Stop.
-- `DiveAccessibilityService` accepts window events only while the local session
-  is observing; ignores Aksara's own windows and caps traversal to 240 nodes,
-  depth 12 and 80 visible actionable labels. Password and editable nodes and
-  their descendants are excluded. Labels are trimmed to 100 characters.
-  System UI and Android permission-controller windows are excluded too.
-- `DiveRuntime` keeps observations only in process memory. Stop clears them,
-  increments the session generation and rejects delayed observations.
-- The settings page shows recent controls after returning from another app.
-  While observing, a small system-wide glass surface shows status and Stop via
-  Android's accessibility overlay window. It is removed on Stop or disconnect.
-  An expanded Controls view offers direct user taps on up to four live controls;
-  each tap rechecks session, revision, package, label and current Android node
-  before dispatch. No model can invoke this method. This is not an autonomous
-  agent action or full Dynamic Island.
-- The service has no gesture or screenshot capability. Direct user clicks use
-  node ACTION_CLICK; model text cannot trigger an action. The ILMU voice
-  lifecycle in ordinary Voice Chat remains untouched.
-- Dive Voice is an independent, user-started foreground microphone service. It
-  uses the existing `LiveVoiceClient`, ILMU ASR → Adaptive GLM → ILMU TTS turn
-  adapter, stored Malay/English/Mandarin and voice choice, ILMU consent, and
-  the shared exclusive mic lease. Its in-session recent turns are retained in
-  the client; it does not import Chat history or saved memory. Stop Dive, the
-  notification action, or the overlay's Stop Voice closes audio and releases
-  the lease. It starts only from visible Settings after microphone permission;
-  Android may still decline or end the foreground service.
+## Validation and handoff
 
-The OpenRing compact-tree design informed the bounded traversal. The sensitive
-label patterns in `SensitiveFilter.kt` at pinned commit
-`b61094ab9e427d14913e61cea194fe9f4cee43cb` are adapted in
-`DiveObservationPolicy.kt`; Aksara adds Malay and skips sensitive subtrees.
-The MIT notice ships in the APK and is recorded in `THIRD_PARTY_NOTICES.md`.
-No OpenRing runtime, network connector or model dependency is bundled.
+Run the existing Android source/JVM, debug, release, device/Forge and dependency
+SBOM gates. Verify exact HEAD, not a superseded CI run. Regression cases must
+include untrusted screen labels, excluded windows, stale/duplicate target IDs,
+unknown model arguments, approval rejection/reuse, Stop during planning and
+confirmation, and the voice microphone lifecycle. On a real phone, verify
+Accessibility admission/refusal, app changes, focus, Island expand/collapse and
+placement (portrait/landscape and cutout), PTT/voice interruption, permission
+withdrawal, lock/off, ordinary Voice Chat, Voice Notes and Live Translation,
+privacy-safe behavior and no action replays. Test only a harmless example task
+first; no paid or irreversible actions for QA.
 
-## Verification gates
-
-Android source/architecture and global UI audit; Kotlin JVM tests for the
-execution contract; overlay/touch-through/accessibility focus tests; voice
-ASR/GLM/TTS and interruption regression; device checks on Android 15+;
-performance for prolonged sessions; privacy/threat-model review. No source-only
-test may be called a physical device PASS. No automatic merge/deploy.
+Controlled JVM/source/device-emulator evidence is not physical phone evidence
+or live ILMU success. Owner controls merge, gateway publish and APK release.

@@ -22,6 +22,25 @@ The Dive Deeper semantic privacy filter adapts OpenRing `SensitiveFilter.kt`
 (commit b61094ab9e427d14913e61cea194fe9f4cee43cb, MIT, Copyright (c) 2026
 OpenRing Contributors). The complete MIT license is at `licenses/OpenRing-MIT.txt`.
 
+Dive Deeper adapts Freedive `AgentScreen.kt` (commit
+231a5fb9155ac2b49ae3afd0502310d77be811e8, MIT, Copyright (c) 2026 Larry Wang)
+for exact observation-ID binding. License: `licenses/Freedive-MIT.txt`.
+
+Dive Deeper adapts Dynamic Island Android `IslandOverlay.kt` (commit
+f9173d680cf9fda1f604b81a3f12d72ff9cf0075, MIT, Copyright (c) 2026 Ajit Kumar
+Pal) for camera-cutout geometry. License: `licenses/Dynamic-Island-Android-MIT.txt`.
+
+Dive Deeper adapts AndroidWorld `AccessibilityTreeCreator.kt` (commit
+55ddaf5edc6f6c25673aed343907d5b9dca66f84, Apache-2.0, AndroidWorld authors)
+for bounded first-seen accessibility-node traversal. Complete upstream license:
+`licenses/AndroidWorld-LICENSE.txt`. No MiniWoB HTML or AndroidWorld benchmark
+runtime is included.
+
+Dive Deeper adapts DroidRun/Mobilerun `replay_actions.py` (commit
+098842a8b31afbfaab0cde586ae617670f777101, MIT, Copyright (c) 2025 Niels Schmidt)
+for the closed typed action argument schema in Kotlin. License:
+`licenses/DroidRun-MIT.txt`. No upstream replay or host controller is included.
+
 ## Free Fallback provider marks
 
 One-ink vectors bundled with the app; nothing is loaded remotely. Names and marks belong to their owners and are used only to identify each service.

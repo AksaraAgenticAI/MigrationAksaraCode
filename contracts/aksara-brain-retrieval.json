@@ -56,7 +56,8 @@
     ]
    },
    "ranked": [
-    "memory-retrieval"
+    "memory-retrieval",
+    "dive-deeper"
    ]
   },
   {
@@ -92,8 +93,8 @@
    "ranked": [
     "voice-audio",
     "conversation-history",
-    "sara-character",
-    "mcp-connectors"
+    "mcp-connectors",
+    "sara-character"
    ]
   },
   {
@@ -142,6 +143,7 @@
    "ranked": [
     "experience-design",
     "liquid-touch",
+    "dive-deeper",
     "customization"
    ]
   },
@@ -778,7 +780,8 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch"
+    "liquid-touch",
+    "cortex-agents"
    ]
   },
   {
@@ -1083,7 +1086,7 @@
     "system-bridge",
     "provider-access",
     "android-ownership",
-    "linux-agent"
+    "dive-deeper"
    ]
   },
   {
@@ -1249,8 +1252,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "retired-features",
-    "memory-control"
+    "memory-control",
+    "retired-features"
    ]
   },
   {
@@ -1301,8 +1304,8 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "app-update",
-    "voice-audio"
+    "voice-audio",
+    "app-update"
    ]
   },
   {
@@ -1459,7 +1462,7 @@
     "app-update",
     "product-history",
     "document-intelligence",
-    "retired-features"
+    "dive-deeper"
    ]
   },
   {
@@ -1507,8 +1510,8 @@
    "ranked": [
     "sara-character",
     "retired-features",
-    "conversation-history",
-    "customization"
+    "customization",
+    "conversation-history"
    ]
   },
   {
@@ -2038,6 +2041,36 @@
     "voice-audio",
     "execution-lifecycle",
     "listening"
+   ]
+  },
+  {
+   "id": "dive-deeper-ms",
+   "question": "Macam mana Aksara Dive Deeper kawal aplikasi lain dan minta kelulusan tindakan?",
+   "expect": {
+    "includes": [
+     "dive-deeper"
+    ]
+   },
+   "ranked": [
+    "dive-deeper",
+    "integrated-apps",
+    "settings-map",
+    "adaptive-providers"
+   ]
+  },
+  {
+   "id": "dive-deeper-en",
+   "question": "How does Dive Deeper cross-app device control and the system-wide island work?",
+   "expect": {
+    "includes": [
+     "dive-deeper"
+    ]
+   },
+   "ranked": [
+    "dive-deeper",
+    "memory-retrieval",
+    "settings-map",
+    "system-bridge"
    ]
   }
  ]

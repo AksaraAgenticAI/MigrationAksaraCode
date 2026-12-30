@@ -66,7 +66,17 @@ private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAks
         }
         AksaraText(uiLabel("Weather: Open-Meteo. IP locations: DB-IP.",
             "Cuaca: Open-Meteo. Lokasi IP: DB-IP."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
-        for((label,file) in listOf("GNU AGPL 3.0" to "AGPL-3.0.txt","GNU GPL 3.0" to "GPL-3.0.txt","Mozilla Public License 2.0" to "MPL-2.0.txt",uiLabel("Other components","Komponen lain") to "THIRD-PARTY-LICENSES.txt")){
+        for((label,file) in listOf(
+            "GNU AGPL 3.0" to "AGPL-3.0.txt",
+            "GNU GPL 3.0" to "GPL-3.0.txt",
+            "Mozilla Public License 2.0" to "MPL-2.0.txt",
+            uiLabel("Other components","Komponen lain") to "THIRD-PARTY-LICENSES.txt",
+            "Dive Deeper · OpenRing" to "OpenRing-MIT.txt",
+            "Dive Deeper · Freedive" to "Freedive-MIT.txt",
+            "Dive Deeper · Dynamic Island Android" to "Dynamic-Island-Android-MIT.txt",
+            "Dive Deeper · AndroidWorld" to "AndroidWorld-LICENSE.txt",
+            "Dive Deeper · DroidRun" to "DroidRun-MIT.txt",
+        )){
             AksaraButton(label,{reading=if(reading==file)null else file},Modifier.fillMaxWidth(),height=36.dp)
             // One text node per paragraph group keeps a long licence scrollable without a single huge layout.
             if(reading==file)text.chunked(4000).forEach{AksaraText(it,size=10f,line=14f,color=AksaraUnifiedGlass.secondary)}

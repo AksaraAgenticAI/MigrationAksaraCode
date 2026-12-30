@@ -8,7 +8,7 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 
 | Permission | Owner and entry points | Asked when | If refused | Android | Before P1.5 |
 |---|---|---|---|---|---|
-| `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
+| `RECORD_AUDIO` | Voice Chat, Voice Notes, dictation and hold-to-talk in the composer, Live Translation, Dive Voice | The microphone control is used | Typing continues; no audio is recorded or sent; Camera records without sound | All | Asked in a sequence at first launch |
 | `CAMERA` | Attachment → Camera, which opens the phone's own camera app | Camera is chosen | Main Chat says the camera needs permission; choosing Camera again asks again; other attachments still work | All | First launch |
 | `ACCESS_COARSE_LOCATION` | Weather; prayer times and public holidays in Today; the weather widget, which reuses the last position for up to three days and never takes a new one; a location action in chat | Current location is chosen, or a request needs it | The saved or manually chosen place is used | All | First launch |
 | `ACCESS_FINE_LOCATION` | The prayer zone of the current place, which needs a precise position near a zone boundary | Together with approximate location | The zone follows the approximate position, or the one chosen by hand | All | First launch |
@@ -17,14 +17,17 @@ Shared behaviour: a refusal returns to the same screen and leaves every other fe
 
 ILMU is the primary/default speech engine. Microphone permission is not an API key: active cloud voice sessions transmit PCM and selected reading text via the authenticated Aksara Netlify gateway, whose ILMU credential remains server-side. The Voice Data controls and explicit local-only engine choice are respected. Older saved recordings are not uploaded in the background; transcription of an existing recording is user-triggered. Stop, permission withdrawal and leaving a microphone session close its capture. Offline speech and local recording are still available.
 
-Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar, media and accessibility permissions are not declared. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
+Location is foreground only. `ACCESS_BACKGROUND_LOCATION`, contacts, calendar and broad media permissions are not requested by Main Chat. Dive Deeper declares a separately enabled Android Accessibility service, not an ordinary runtime permission. Earlier builds also asked for `READ_CALENDAR` at launch; Malaysian events in Today come from public sources, so it was removed.
 
 ## Special access
 
 | Access | Owner | Asked when | If refused |
 |---|---|---|---|
 | `MANAGE_EXTERNAL_STORAGE` | Cortex Storage, and a Cortex command that asks for it | The user presses Allow Access in Cortex Storage; Android Settings owns the switch | Cortex keeps its private workspace; Android's file picker still works everywhere else |
+| Android Accessibility service (system-bound `BIND_ACCESSIBILITY_SERVICE`) | Dive Deeper | The user explicitly opens Accessibility Settings and enables Aksara Dive Deeper, then starts the local session | No cross-app observation, action, explicit window screenshot or accessibility overlay; every other feature remains available |
 | `REQUEST_INSTALL_PACKAGES` ("install unknown apps") | Update, in Settings and Cortex Settings | A verified Aksara release is about to be installed and the user presses Allow Installation; Android Settings owns the switch, and Android may ask again before an installation | Nothing is installed; the verified download stays for a later attempt |
+
+Dive Deeper visual reading uses the system-enabled accessibility screenshot capability on Android 14+ only after a deliberate local request for the current application window. Screenshot/Latin OCR remains local unless the owner separately approves the single displayed image for Vision AI. No MediaProjection token, continuous capture, protected-window bypass, background upload or screenshot storage.
 
 ## Dashboard applications
 
@@ -62,6 +65,7 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |
 | `RECEIVE_BOOT_COMPLETED` | WorkManager and Mochy |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reading aloud |
+| `FOREGROUND_SERVICE_MICROPHONE` | Active, user-started Dive Voice and other approved microphone sessions; no microphone access without `RECORD_AUDIO` |
 | `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Update: lets Android install the next Aksara without its own question. Android may still ask |
 
 ## Evidence

@@ -16,6 +16,11 @@ class DiveObservationPolicyTest {
         assertFalse(DiveObservationPolicy.privateField(false, false, "Button"))
     }
 
+    @Test fun oversizedControlTextIsNotProcessedAsAShareableLabel() {
+        assertTrue(DiveObservationPolicy.shareableLabel("x".repeat(513)) == null)
+        assertTrue(DiveObservationPolicy.shareableLabel("Open") == "Open")
+    }
+
     @Test fun ownAndSystemPermissionWindowsAreExcluded() {
         assertFalse(DiveObservationPolicy.allowedPackage("io.renaissance", "io.renaissance"))
         assertFalse(DiveObservationPolicy.allowedPackage("com.android.systemui", "io.renaissance"))

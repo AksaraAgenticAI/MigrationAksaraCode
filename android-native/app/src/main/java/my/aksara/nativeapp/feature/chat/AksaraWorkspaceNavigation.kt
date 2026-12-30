@@ -251,6 +251,20 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Model",status,progress=percent?.takeIf{operation=="downloading"&&it<100}?.let{UnifiedNotificationEngine.Progress(it,100)},
             compactDownloadStatus=compactDownloadStatus))
     }
+    runtime.latest[my.aksara.nativeapp.feature.dive.DiveIslandPresentation.MODULE]?.let { dive ->
+        val presentation=my.aksara.nativeapp.feature.dive.DiveIslandPresentation
+        val voice=runtime.latest[presentation.VOICE_MODULE]?.status
+        presentation.status(dive.status,voice,english)?.let{status->
+            add(WorkspaceActivity(presentation.LABEL,status,page=presentation.PAGE,
+                startedAtElapsedMs=dive.startedAtElapsedMs.takeIf{it>0},
+                thought=when {
+                    dive.status=="planning"->ThoughtState.THINKING
+                    dive.status=="observing"&&voice=="listening"->ThoughtState.LISTENING
+                    dive.status=="observing"&&voice=="thinking"->ThoughtState.THINKING
+                    else->null
+                }))
+        }
+    }
     runtime.latest["voice.live"]?.let { voice ->
         val status=when(voice.status){
             "connecting","reconnecting"->"Connecting Voice Chat"
@@ -355,6 +369,9 @@ private fun ThoughtState.shape()=when(this){
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
+    val dive=operations.firstOrNull{it.label==my.aksara.nativeapp.feature.dive.DiveIslandPresentation.LABEL}
+    // Preserve the existing recovery/Chat/module priority. Dive's independent
+    // Stop is presented alongside it rather than taking over its controls.
     val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","Cortex")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)ownExpanded=false}
     val collapse={ownExpanded=false;onCollapse()}
@@ -376,7 +393,13 @@ private fun ThoughtState.shape()=when(this){
     // operation takes its content's intrinsic width, bounded by the workspace.
     val widePresentation=open||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice"
     val compactDownload=!widePresentation&&display.compactDownloadStatus!=null
-    val second=operations.firstOrNull{it.label!=display.label}?.takeIf{!widePresentation&&display.label!="Recovery"}
+    val secondaryDive=dive?.takeIf{
+        my.aksara.nativeapp.feature.dive.DiveIslandPresentation.secondaryStopVisible(
+            display.label,open,active,cancellations.available(it.label))
+    }
+    val second=operations.firstOrNull{it.label!=display.label}?.takeIf{
+        secondaryDive==null&&!widePresentation&&display.label!="Recovery"
+    }
     val radius by androidx.compose.animation.core.animateDpAsState(if(open)28.dp else if(widePresentation||compactDownload)22.dp else 26.dp,
         if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="island corner")
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically) {
@@ -418,7 +441,7 @@ private fun ThoughtState.shape()=when(this){
                         if(retryId!=null&&retry!=null)WorkspaceHeaderIcon("refresh",uiLabel("Retry","Cuba semula"),{retry(retryId)})
                         if(dismiss!=null)WorkspaceHeaderIcon("close",uiLabel("Dismiss","Tutup"),dismiss)
                     }
-                    if(display.label!="Recovery"&&(interactive||allowVoiceStop&&display.label=="Voice")&&active&&!display.finished){
+                    if(display.label!="Recovery"&&(interactive||allowVoiceStop&&display.label=="Voice"||display.label==my.aksara.nativeapp.feature.dive.DiveIslandPresentation.LABEL)&&active&&!display.finished){
                         val media=display.media
                         val stopAction=when{
                             display.label=="Chat"&&current?.busy==true&&stop!=null->stop
@@ -426,7 +449,23 @@ private fun ThoughtState.shape()=when(this){
                             else->null
                         }
                         if(media!=null&&player!=null)WorkspaceHeaderIcon(if(media.playing)"pause" else "play",if(media.playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),player.playPause)
-                        else if(stopAction!=null)WorkspaceStopControl(stopAction)
+                        else if(stopAction!=null){
+                            if(display.label==my.aksara.nativeapp.feature.dive.DiveIslandPresentation.LABEL)
+                                WorkspaceStopControl(uiLabel("Stop Dive","Hentikan Dive"),stopAction)
+                            else WorkspaceStopControl(stopAction)
+                        }
+                    }
+                }
+                // Expanded details already provide the per-owner row. In the
+                // compact/modal/recovery forms Dive still has an explicit scoped Stop.
+                secondaryDive?.let{device->
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        WorkspaceActivityMark(device,18.dp)
+                        val deviceStatus=uiStatusLabel(device.status)
+                        AksaraText(deviceStatus,Modifier.weight(1f).then(
+                            if(allowInteraction)Modifier.aksaraBouncyClick{if(onOpen!=null)onOpen(device) else expand()} else Modifier
+                        ).semantics{contentDescription="Dive Deeper · $deviceStatus"},size=12f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary))
+                        WorkspaceStopControl(uiLabel("Stop Dive","Hentikan Dive")){cancellations.stop(device.label)}
                     }
                 }
                 if(notice!=null&&display.label!="Notice"){
@@ -487,7 +526,11 @@ internal fun activityIcon(label:String):String=when(label){
                         else AksaraIcon(activityIcon(operation.label),Modifier.size(17.dp),AksaraUnifiedGlass.primary)
                         AksaraText(if(repeated)uiLabel("Open ${module?.primary?:operation.label}","Buka ${module?.primary?:operation.label}") else workspaceActivityTitle(operation),Modifier.weight(1f),size=13f,weight=550,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         if(!repeated)AksaraText(uiStatusLabel(workspaceActivityStatus(operation.status)),Modifier.widthIn(max=150.dp),size=11.5f,maxLines=2,color=uiExternalStatusTextColor(AksaraUnifiedGlass.secondary),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                        if(!repeated&&cancellations.available(operation.label)) WorkspaceStopControl{cancellations.stop(operation.label)}
+                        if(!repeated&&cancellations.available(operation.label)){
+                            if(operation.label==my.aksara.nativeapp.feature.dive.DiveIslandPresentation.LABEL)
+                                WorkspaceStopControl(uiLabel("Stop Dive","Hentikan Dive")){cancellations.stop(operation.label)}
+                            else WorkspaceStopControl{cancellations.stop(operation.label)}
+                        }
                     }
                     if(!repeated)operation.progress?.let{IslandProgressBar(it.percent/100f,uiLabel("${it.percent}% complete","${it.percent}% selesai"))}
                 }
@@ -499,7 +542,9 @@ internal fun activityIcon(label:String):String=when(label){
 
 /** Compact glass control with red stop affordance; use only when the real operation can stop. */
 @Composable internal fun WorkspaceStopControl(onStop:()->Unit){
-    val stopLabel=uiLabel("Stop operation","Hentikan operasi")
+    WorkspaceStopControl(uiLabel("Stop operation","Hentikan operasi"),onStop)
+}
+@Composable internal fun WorkspaceStopControl(stopLabel:String,onStop:()->Unit){
     Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onStop).semantics{contentDescription=stopLabel},contentAlignment=Alignment.Center){
         AksaraGlassSurface(Modifier.size(28.dp),radius=999.dp,shape=CircleShape,role=LiquidGlassRole.Floating,border=Color.Transparent){
             Box(Modifier.align(Alignment.Center).size(10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(Color(0xFFEF4444)))

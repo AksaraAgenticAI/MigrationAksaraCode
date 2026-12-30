@@ -7,25 +7,41 @@ import android.view.accessibility.AccessibilityManager
 import my.aksara.nativeapp.AksaraPermission
 import my.aksara.nativeapp.rememberAksaraPermission
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import my.aksara.nativeapp.core.design.AksaraButton
 import my.aksara.nativeapp.core.design.AksaraText
+import my.aksara.nativeapp.core.design.AksaraTypography
+import my.aksara.nativeapp.core.design.AksaraUnifiedGlass
+import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.dive.DiveAccessibilityService
-import my.aksara.nativeapp.feature.dive.DivePhase
+import my.aksara.nativeapp.feature.dive.DiveAdaptivePlanner
+import my.aksara.nativeapp.feature.dive.DiveIslandRuntime
 import my.aksara.nativeapp.feature.dive.DiveRuntime
+import my.aksara.nativeapp.feature.dive.DiveTaskDetails
+import my.aksara.nativeapp.feature.dive.DiveVoiceTaskControl
+import my.aksara.nativeapp.feature.dive.acceptsTask
 import my.aksara.nativeapp.feature.voice.DiveVoiceService
 import my.aksara.nativeapp.feature.voice.IlmuVoiceConsent
 
@@ -36,9 +52,12 @@ internal fun DiveDeeperSettings() {
     val voiceStatus by DiveVoiceService.status.collectAsState()
     val voiceRunning by DiveVoiceService.running.collectAsState()
     val microphone = rememberAksaraPermission(AksaraPermission.MICROPHONE)
-    var voiceNotice by androidx.compose.runtime.remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    var voiceNotice by remember { mutableStateOf("") }
+    var goal by remember(snapshot.session.generation) { mutableStateOf("") }
+    var taskNotice by remember(snapshot.session.generation) { mutableStateOf("") }
     val lifecycle = LocalLifecycleOwner.current
-    var resumed by androidx.compose.runtime.remember { mutableStateOf(0) }
+    var resumed by remember { mutableStateOf(0) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) resumed++
@@ -50,34 +69,79 @@ internal fun DiveDeeperSettings() {
     val manager = context.getSystemService(AccessibilityManager::class.java)
     val enabled = manager?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
         ?.any { it.resolveInfo.serviceInfo.name == DiveAccessibilityService::class.java.name } == true
-    val running = snapshot.session.phase == DivePhase.OBSERVING
+    val running = snapshot.session.isActive
+    val goalLabel = uiLabel("Device task", "Tugasan peranti")
+    val busyNotice = uiLabel("Task could not start. Check the active session.", "Tugasan tidak dapat dimulakan. Semak sesi aktif.")
+    val consentNotice = uiLabel("Enable ILMU Voice Data in Privacy first", "Aktifkan ILMU Voice Data dalam Privasi dahulu")
+    val microphoneNotice = uiLabel("Microphone permission required", "Kebenaran mikrofon diperlukan")
     AksaraSettingsCluster(readable = true) {
-        Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AksaraText("Dive Deeper", size = 18f, line = 24f, weight = 650)
-            AksaraText("Buka akses Android, kemudian mula sesi untuk membaca kawalan yang kelihatan dalam aplikasi lain. Hentikan sesi di sini bila selesai.", size = 13f, line = 19f)
-            AksaraText(if (enabled) "Akses Android aktif" else "Akses Android belum aktif", size = 13f, line = 19f)
-            if (!enabled) AksaraButton("Buka Accessibility Settings", {
+        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AksaraText(uiLabel(
+                "Enable Android accessibility, then start an explicit device-control session. Stop ends actions and audio.",
+                "Aktifkan akses Android, kemudian mulakan sesi kawalan peranti. Stop menghentikan tindakan dan audio."
+            ), size = 13f, line = 19f)
+            AksaraText(if (enabled) uiLabel("Android access active", "Akses Android aktif") else uiLabel("Android access inactive", "Akses Android belum aktif"), size = 13f, line = 19f)
+            if (!enabled) AksaraButton(uiLabel("Open Accessibility Settings", "Buka Accessibility Settings"), {
                 context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             })
-            if (enabled) AksaraButton(if (running) "Stop Dive" else "Start Dive", {
-                if (running) { DiveRuntime.stop(); DiveVoiceService.stop(context) }
+            if (running || enabled) AksaraButton(if (running) "Stop Dive" else "Start Dive", {
+                if (running) DiveIslandRuntime.stop(context)
                 else DiveRuntime.begin()
             })
             if (running) {
+                DiveTaskDetails(snapshot)
+                val voiceTaskInput by DiveVoiceService.taskInput.collectAsState()
+                val canSubmit = snapshot.session.phase.acceptsTask() && voiceTaskInput in setOf("idle", "paused")
+                AksaraText(uiLabel(
+                    "Name the app and goal. The goal and selected visible labels are sent to ILMU AI / eligible Adaptive Fallback only for this task; screen pixels and editable values are excluded.",
+                    "Nyatakan aplikasi dan matlamat. Matlamat dan label terpilih dihantar kepada ILMU AI / Adaptive Fallback yang layak hanya untuk tugasan ini; piksel skrin dan nilai input dikecualikan."
+                ), size = 12f, line = 18f)
+                BasicTextField(
+                    value = goal,
+                    onValueChange = { goal = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                        .semantics { contentDescription = goalLabel },
+                    enabled = canSubmit,
+                    textStyle = AksaraTypography.style(13f, color = AksaraUnifiedGlass.primary),
+                    cursorBrush = SolidColor(AksaraUnifiedGlass.primary),
+                    decorationBox = { inner ->
+                        Box {
+                            if (goal.isBlank()) AksaraText(goalLabel, size = 13f, color = AksaraUnifiedGlass.muted)
+                            inner()
+                        }
+                    },
+                )
+                AksaraButton(uiLabel("Start device task", "Mulakan tugasan peranti"), {
+                    focus.clearFocus()
+                    if (DiveRuntime.startTask(goal.trim(), DiveAdaptivePlanner(context.applicationContext))) {
+                        goal = ""
+                        taskNotice = ""
+                    } else taskNotice = busyNotice
+                }, enabled = canSubmit && goal.isNotBlank())
+                if (taskNotice.isNotBlank()) AksaraText(taskNotice, size = 12f, line = 18f)
+
                 AksaraText("ILMU Voice: $voiceStatus", size = 12f, line = 18f)
                 if (!voiceRunning) {
-                    AksaraButton("Start ILMU Voice in Dive", {
-                        if (!IlmuVoiceConsent.allowed(context)) voiceNotice = "Enable ILMU Voice Data in Privacy first"
+                    AksaraButton(uiLabel("Start ILMU Voice in Dive", "Mula ILMU Voice dalam Dive"), {
+                        if (!IlmuVoiceConsent.allowed(context)) voiceNotice = consentNotice
                         else microphone.request(true) { granted ->
-                            if (granted) DiveVoiceService.start(context)
-                            else voiceNotice = "Microphone permission required"
+                            if (granted) {
+                                DiveVoiceService.start(context)
+                                voiceNotice = ""
+                            } else voiceNotice = microphoneNotice
                         }
                     })
-                } else AksaraButton("Stop ILMU Voice", { DiveVoiceService.stop(context) })
+                } else {
+                    DiveVoiceTaskControl(snapshot) {
+                        DiveVoiceService.cancelDeviceTaskUtterance(context)
+                        // The typed field is already present above; an accessible
+                        // user retains full keyboard access to an explicit submit.
+                    }
+                    AksaraButton("Stop ILMU Voice", { DiveVoiceService.stop(context) })
+                }
                 if (voiceNotice.isNotBlank()) AksaraText(voiceNotice, size = 12f, line = 18f)
-                AksaraText("Aplikasi: ${snapshot.packageName.ifBlank { "Menunggu skrin" }}", size = 13f, line = 19f)
-                snapshot.elements.take(12).forEach { element ->
-                    AksaraText("${element.action}: ${element.label}", size = 12f, line = 18f)
+                if (snapshot.packageName.isNotBlank()) {
+                    AksaraText(snapshot.packageName, size = 12f, line = 18f)
                 }
             }
         }
