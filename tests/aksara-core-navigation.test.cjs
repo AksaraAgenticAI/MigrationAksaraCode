@@ -35,6 +35,7 @@ test("starter chats are local, recreated only for an undamaged empty archive",()
  const vm=read(app+"feature/chat/ChatViewModel.kt");
  assert.match(vm,/if\(removed\)\{[\s\S]*?ensureEmptyArchiveStarters\(\)/);
  assert.match(vm,/DefaultPinnedChats.emptyArchive\(snapshot\)/);
+ assert.match(vm,/DefaultPinnedChats\.seed\(getApplication<Application>\(\),store,snapshot\)/);
  assert.match(seed,/store.writeSessionMarks\(SessionMarks\(ids,names\)\)/);
  assert.match(read(app+"feature/chat/ChatInferencePayloadBuilder.kt"),/filterNot\{it.model==DefaultPinnedChats.MODEL\}/);
 });

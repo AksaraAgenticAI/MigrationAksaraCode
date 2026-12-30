@@ -1271,7 +1271,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             archiveMutex.withLock {
                 val snapshot=store.loadSnapshot()
                 if(!DefaultPinnedChats.emptyArchive(snapshot))return@withLock
-                val seeded=DefaultPinnedChats.seed(app,store,snapshot)
+                val seeded=DefaultPinnedChats.seed(getApplication<Application>(),store,snapshot)
                 if(seeded.messages.isNotEmpty()){
                     sessionMarks.load()
                     mutable.update{it.copy(archive=seeded.messages,sessionStarts=seeded.sessionStarts)}
