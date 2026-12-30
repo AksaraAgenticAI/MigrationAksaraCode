@@ -12,12 +12,12 @@ import org.junit.Test
 
 class ChatApiTest {
     @Test fun nativeReplyUsesArchiveEnvelopeRatherThanLegacyLimit(){
-        val text="x".repeat(70_000)
+        val text="x".repeat(150_000)
         val frame=JSONObject().put("type","done").put("reply",text)
         assertEquals(text,(Ndjson.parse(frame.toString()) as ChatEvent.Done).reply)
-        frame.put("reply","x".repeat(100_001))
+        frame.put("reply","x".repeat(512_001))
         assertThrows(java.io.IOException::class.java){Ndjson.parse(frame.toString())}
-        assertEquals(2,NativeRequestPolicy.prepare(JSONObject().put("question","fixture")).getInt("nativeReplyEnvelope"))
+        assertEquals(3,NativeRequestPolicy.prepare(JSONObject().put("question","fixture")).getInt("nativeReplyEnvelope"))
     }
     @Test fun timingDiagnosticsCannotAbortTransport(){
         val captured=mutableListOf<String>()

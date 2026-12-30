@@ -6,7 +6,7 @@ const Credentials=require("./lib/adaptive-credentials");
  * No automatic paid model fallback: OpenRouter uses free-only routing.
  * Groq requires explicit confirmation of an account's free tier.
  */
-const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,finalizeReply,visibleContent,replyPrefix,timeIsUp}=require("./lib/aksara-transport");
+const {boundedHistory,boundedText,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,LONG_REPLY_CHARS,finalizeReply,visibleContent,replyPrefix,timeIsUp}=require("./lib/aksara-transport");
 const Registry=require("./aksara-native-model-registry-v5");
 // Attribution header only; deployments may override it without code changes.
 function openRouterReferer(){return String(Credentials.env().OPENROUTER_REFERER||"").trim()||String(Credentials.env().ALLOWED_ORIGIN||"").trim()||"https://aksara-native-gateway.netlify.app";}
@@ -196,7 +196,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   throw new Error("Invalid project model selection");
  const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
  const inline=hasInlineMedia?Potential.inlineMediaParts(mediaInputs):null;
- replyLimit=replyLimit===SESSION_REPLY_CHARS?SESSION_REPLY_CHARS:LEGACY_REPLY_CHARS;
+ replyLimit=[SESSION_REPLY_CHARS,LONG_REPLY_CHARS].includes(replyLimit)?replyLimit:LEGACY_REPLY_CHARS;
  if(!Array.isArray(mediaInputs)||hasInlineMedia&&(!inline||pinnedMcp||functionTask||mediaImages.length||
     !Array.isArray(only)||!only.length))
   return {error:"unsupported_media",attempts:[]};

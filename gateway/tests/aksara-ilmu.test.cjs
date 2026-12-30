@@ -92,6 +92,17 @@ test("provider-managed GLM output uses the documented model ceiling while explic
  Ilmu.shape(bounded,"low");assert.equal(bounded.max_tokens,1200);
 });
 
+test("missing ILMU budget variables use the owner's 20/20/50/80 limits",async()=>{
+ await using({fetch:async()=>assert.fail("usage needs no provider request")},async store=>{
+  const now=Date.UTC(2026,11,30,4),body={model:Ilmu.FAST,messages:[],max_tokens:10};
+  const hold=await Ilmu.reserve(body,now);hold.usage={prompt_tokens:5e6,completion_tokens:0};
+  await Ilmu.settle(hold,now);
+  const usage=await Ilmu.usage(now);
+  assert.deepEqual([usage.today.left,usage.week.left,usage.month.left],[95,98,98]);
+  assert.deepEqual(only(store).held,{});
+ });
+});
+
 test("an ordinary request needs nothing from the device, and no caller can bring an ILMU key of its own",async()=>{
  const plain=JSON.parse(body());delete plain.adaptiveCredentials;let seen;
  await using({fetch:async(url,options)=>{assert.equal(url,API);return reply(JSON.parse(options.body).model);}},async store=>{
@@ -385,7 +396,7 @@ test("three phones work at the same time; the limit on requests at once and the 
 test("a used-up day stops ILMU until midnight in Malaysia and leaves the rest of the month",async()=>{
  const text={model:Ilmu.FAST,messages:[{role:"user",content:"x"}],max_tokens:1000},million={prompt_tokens:0,completion_tokens:1e6};
  const evening=Date.UTC(2026,11,10,15,30),refusal=reason=>error=>error.status===402&&error.reason===reason&&error.preAdmissionHttp===true;
- await using({env:{ILMU_MONTHLY_LIMIT_MYR:"19",ILMU_WEEKLY_LIMIT_MYR:"19"},fetch:async()=>assert.fail()},async store=>{
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"19",ILMU_WEEKLY_LIMIT_MYR:"19",ILMU_DAILY_LIMIT_MYR:"5",ILMU_DAILY_LIMIT_PER_IP_MYR:"5"},fetch:async()=>assert.fail()},async store=>{
   const spend=async(millions,now)=>{const hold=await Ilmu.reserve(text,now);hold.model=Ilmu.FAST;hold.usage={...million,completion_tokens:millions*1e6};await Ilmu.settle(hold,now);};
   await spend(4,evening);assert.equal(only(store).today,4.8e6,"RM4.80 of RM5 by default");
   await spend(.5,evening);
@@ -407,14 +418,14 @@ test("a used-up week stops what is paid until Monday in Malaysia, also across a 
  const spend=async(rm,now)=>{const hold=await Ilmu.reserve(text,now);hold.usage={prompt_tokens:Math.round(rm*5e6),completion_tokens:0};await Ilmu.settle(hold,now);};
  // Wednesday, noon in Malaysia, and the month ends on Thursday.
  const wednesday=Date.UTC(2026,11,30,4),full=now=>assert.rejects(Ilmu.reserve(text,now),error=>error.status===402&&error.reason==="weekly_limit"&&error.preAdmissionHttp===true&&error.retryAfterSeconds<=900);
- await using({env:{ILMU_MONTHLY_LIMIT_MYR:"15"},fetch:async()=>assert.fail()},async store=>{
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"15",ILMU_WEEKLY_LIMIT_MYR:"7",ILMU_DAILY_LIMIT_MYR:"5",ILMU_DAILY_LIMIT_PER_IP_MYR:"5"},fetch:async()=>assert.fail()},async store=>{
   await spend(4,wednesday);await spend(2.999,wednesday+24*hour);await full(wednesday+24*hour);
   assert.equal((await Ilmu.usage(wednesday+24*hour)).week.left,0);
   await full(wednesday+48*hour);
   const midnight=Date.UTC(2027,0,3,16);await full(midnight-1000);
   await spend(1,midnight);assert.deepEqual([store.rows.get("month/2027-01").data.week,store.rows.get("month/2027-01").data.weekly],["2027-01-04",1e6],"Monday starts at zero");
  });
- await using({env:{ILMU_MONTHLY_LIMIT_MYR:"15"},fetch:async()=>assert.fail()},async store=>{
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"15",ILMU_WEEKLY_LIMIT_MYR:"7"},fetch:async()=>assert.fail()},async store=>{
   await store.setJSON("month/2026-12",{spent:9e6,held:{},day:"2026-12-30",today:3.5e6,ips:{}});
   assert.equal((await Ilmu.usage(wednesday)).week.left,50,"an older record gives at least today");
   await spend(1,wednesday);assert.equal(only(store).weekly,4.5e6);
@@ -485,7 +496,7 @@ test("one network that used up its day does not take ILMU from the others",async
  const dear={prompt_tokens:0,completion_tokens:4200000,total_tokens:4200000};
  const from=(ip,more={})=>post(JSON.stringify({...plain,...more}),{headers:{"x-nf-client-connection-ip":ip}});
  // The ordinary routing numbers are shared by everybody this instance serves, so this also proves that they stay untouched.
- await using({env:{ILMU_MONTHLY_LIMIT_MYR:"100",ILMU_WEEKLY_LIMIT_MYR:"100",ILMU_DAILY_LIMIT_MYR:"100"},fetch:async(url,options)=>{
+ await using({env:{ILMU_MONTHLY_LIMIT_MYR:"100",ILMU_WEEKLY_LIMIT_MYR:"100",ILMU_DAILY_LIMIT_MYR:"100",ILMU_DAILY_LIMIT_PER_IP_MYR:"5"},fetch:async(url,options)=>{
   urls.push(url);return reply(JSON.parse(options.body).model,"Jawapan",url===API?{usage:dear}:{});
  }},async()=>{
   assert.equal((await from("203.0.113.7")).provider,"ilmu","RM5.04 is spent by this network");
@@ -1082,7 +1093,7 @@ test("a slow ledger does not cost the reader an answer that is ready, and is sti
  Ilmu.ledger.library=library;
 });
 test("what is left is told in percent for this caller, never in ringgit, and the plan outlives a calendar month",async()=>{
- await using({plan:true,fetch:async()=>assert.fail("no request")},async store=>{
+ await using({plan:true,env:{ILMU_MONTHLY_LIMIT_MYR:"10",ILMU_WEEKLY_LIMIT_MYR:"7",ILMU_DAILY_LIMIT_MYR:"5",ILMU_DAILY_LIMIT_PER_IP_MYR:"5"},fetch:async()=>assert.fail("no request")},async store=>{
   const now=Date.UTC(2026,11,31,4),spend=async(rm,at)=>{const hold=await Ilmu.reserve({model:Ilmu.FAST,messages:[],max_tokens:10},at);hold.usage={prompt_tokens:rm*5e6,completion_tokens:0};await Ilmu.settle(hold,at);};
   const plan=async(left,at)=>{const hold=await Ilmu.reserve({model:Ilmu.PLAN,messages:[],max_tokens:10},at);Object.assign(hold,{left,usage});await Ilmu.settle(hold,at);};
   await spend(1,now);await plan(3700000,now);

@@ -47,10 +47,12 @@ function reported(row,hold,now){
 }
 const MAX_LEASE_MS=120000,MICRO=1e6;
 const number=(value,fallback,min,max)=>{const n=Number(value);return value===undefined||value===""||!Number.isFinite(n)?fallback:Math.max(min,Math.min(max,n));};
-const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,10,0,10000);
-const weeklyMyr=(env=process.env)=>number(env.ILMU_WEEKLY_LIMIT_MYR,7,0,10000);
-const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,5,0,10000);
-const perIpMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_PER_IP_MYR,5,0,10000);
+// Missing environment variables fall back to the owner's current production budget.
+// Explicit values remain under the owner's control in Netlify.
+const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,80,0,10000);
+const weeklyMyr=(env=process.env)=>number(env.ILMU_WEEKLY_LIMIT_MYR,50,0,10000);
+const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,20,0,10000);
+const perIpMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_PER_IP_MYR,20,0,10000);
 const maxConcurrent=(env=process.env)=>Math.floor(number(env.ILMU_MAX_CONCURRENT,6,1,50));
 
 const state=(env=process.env)=>String(env.ILMU_API_KEY||"").trim()?"ready":"server_not_configured";

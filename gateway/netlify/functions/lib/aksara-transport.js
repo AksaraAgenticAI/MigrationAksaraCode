@@ -140,10 +140,11 @@ function dispatchTextMetrics(messages,historyCount){
  const historyBytes=history.reduce((n,m)=>n+content(m),0),questionBytes=question.reduce((n,m)=>n+content(m),0);
  return {systemBytes,questionBytes,historyBytes,historyTurns:history.length,totalTextBytes:systemBytes+historyBytes+questionBytes,scope:"selected_route_text_only_excludes_wire_tools_media_and_internal_calls"};
 }
-// Version 2 is the Android encrypted session's 100,000 UTF-16 unit capacity.
-// Older APKs still reject replies above their original 40,000-unit envelope.
-const LEGACY_REPLY_CHARS=40000,SESSION_REPLY_CHARS=100000;
-const nativeReplyLimit=version=>version===2?SESSION_REPLY_CHARS:LEGACY_REPLY_CHARS;
+// Each negotiated envelope matches that APK's encrypted session capacity (UTF-16 units).
+// Unnegotiated older APKs still receive their original 40,000-unit envelope.
+const LEGACY_REPLY_CHARS=40000,SESSION_REPLY_CHARS=100000,LONG_REPLY_CHARS=512000;
+// Explicit negotiation keeps installed envelope-v2 clients within the archive size they know.
+const nativeReplyLimit=version=>version===3?LONG_REPLY_CHARS:version===2?SESSION_REPLY_CHARS:LEGACY_REPLY_CHARS;
 function replyPrefix(text,limit){
  let end=Math.min(text.length,limit);
  if(end<text.length&&end>0&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;
@@ -163,4 +164,4 @@ function finalizeReply(text,limit,partial=false,format="default"){
 /** An answer that is still being written this close to the end is closed properly, as an incomplete one that is kept. */
 const CLOSING_MS=1000;
 const timeIsUp=deadline=>deadline-Date.now()<CLOSING_MS;
-module.exports={timeIsUp,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
+module.exports={timeIsUp,LEGACY_REPLY_CHARS,SESSION_REPLY_CHARS,LONG_REPLY_CHARS,nativeReplyLimit,replyPrefix,finalizeReply,visibleContent,boundedText,boundedHistory,requestControl,readSSE,readBoundedJson,dispatchTextMetrics,providerQuestion,NATIVE_QUESTION_MAX};
