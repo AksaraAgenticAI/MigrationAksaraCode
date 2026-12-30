@@ -110,7 +110,7 @@ internal object ReplyListener:ReadAloud {
     suspend fun watch(context:Context,chat:Flow<ChatState>){
         val app=context.applicationContext as Application
         coroutineScope{
-            launch{chat.collect{state->if(messageId!=null&&state.messages.none{it.id==messageId})stop()}}
+            launch{chat.collect{state->messageId?.let{id->if(streamingReplyIndex(state.messages,id)<0)stop()}}}
             snapshotFlow{mode}.collectLatest{on->if(on)chat.map{it.messages.takeLast(2) to it.busy}.distinctUntilChanged().conflate().collect{(last,busy)->
                 val reply=last.lastOrNull()?.takeIf{it.role=="assistant"&&it.id!=heard}?:return@collect
                 val complete=!busy&&!reply.incomplete

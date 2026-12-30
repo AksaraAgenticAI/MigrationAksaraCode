@@ -154,7 +154,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         viewModelScope.launch{ReplyListener.watch(app,state)}
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { runCatching { RetiredChatGptAccount.erase(app) } }
+                withContext(Dispatchers.IO) {
+                    runCatching { RetiredChatGptAccount.erase(app) }
+                    runCatching { ChatBackupCoordinator.cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir) }
+                }
                 val snapshot = withContext(Dispatchers.IO) { store.loadSnapshot() }
                 val archive = withContext(Dispatchers.IO){recoverAutonomousMessages(app,snapshot.messages)}
                 var canonicalMigrationPending=false

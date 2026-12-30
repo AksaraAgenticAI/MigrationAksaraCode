@@ -123,6 +123,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // Every word of a reply is a new state. The screen follows all but the words, which only the reply itself follows.
     val state by remember(live){derivedStateOf(SameButForWords){live.value}}
     val growingReply=remember(live){{id:String->growingReply(live.value,id)}}
+    val growingReplyLength=remember(live){{id:String->growingReplyLength(live.value,id)}}
     val ambientEpoch by AmbientAppEntry.epoch.collectAsStateWithLifecycle()
     val pendingMcp by vm.mcpApproval.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
@@ -524,7 +525,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       if (page == linuxPage) {
         my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
       } else {
-        AksaraScreen(workspaceChatState, growingReply=growingReply, onSend = { q ->
+        AksaraScreen(workspaceChatState, growingReply=growingReply, growingReplyLength=growingReplyLength, onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
         val text = AttachedDocuments.join(textDocs.map { it.name to it.text })
         val name = textDocs.joinToString(", ") { it.name }.take(100)
@@ -751,7 +752,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     onSearchMeaning:suspend(String)->List<String> = {emptyList()},
     onPinSession:suspend(String,Boolean)->Boolean={_,_->false},onRenameSession:suspend(String,String)->Boolean={_,_->false},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
-     attachmentPreviews:List<Attachment> = emptyList(),sentAttachmentPreviews:Pair<String,List<Attachment>>?=null,onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")}) {
+     attachmentPreviews:List<Attachment> = emptyList(),sentAttachmentPreviews:Pair<String,List<Attachment>>?=null,onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")},growingReplyLength:(String)->Int?={id->growingReply(id)?.text?.length}) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
@@ -984,7 +985,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // scroll mutations and settle the actual overflow after the final inset.
     LaunchedEffect(list, chatImeInsets, chatImeTargetInsets, imeDensity) {
         snapshotFlow {
-            Triple(autoFollow&&checkpointRestored&&hasFollowContent,followInputs to lastReply?.takeIf{it.incomplete}?.let{growingReply(it.id)}?.text?.length,
+            Triple(autoFollow&&checkpointRestored&&hasFollowContent,followInputs to lastReply?.takeIf{it.incomplete}?.let{growingReplyLength(it.id)},
                 settledImeBottom(chatImeInsets.getBottom(imeDensity),chatImeTargetInsets.getBottom(imeDensity)))
         }.collectLatest { (following,_,settled) ->
             if(!following||settled==null)return@collectLatest

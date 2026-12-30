@@ -42,16 +42,16 @@ internal class ChatBackupCoordinator(
     private val clearAttachment:()->Unit,
     private val clearAnswerDiagnostics:(ChatState)->ChatState
 ) : BackupActions {
-    private companion object {
+    companion object {
         private val cleaned=hashSetOf<String>()
-        @Synchronized fun cleanupPreviousProcess(cache:File,privateFiles:File){
+        @Synchronized internal fun cleanupPreviousProcess(cache:File,privateFiles:File){
             if(!cleaned.add(cache.absolutePath))return
             cache.listFiles().orEmpty().filter{it.name.startsWith("restore-")&&it.name.endsWith(".aksara")}.forEach{it.delete()}
             // Older builds staged plaintext here. New staging contains only individually encrypted files.
             File(privateFiles,"backup-staging").deleteRecursively()
             privateFiles.listFiles().orEmpty().filter{it.name.startsWith("backup-sealed-")}.forEach{it.deleteRecursively()}
         }
-        fun requireSpace(folder:File,bytes:Long) {
+        private fun requireSpace(folder:File,bytes:Long) {
             if(folder.usableSpace<bytes+16L*1024*1024)throw IOException("Not enough backup storage")
         }
     }

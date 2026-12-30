@@ -18,7 +18,7 @@ internal class ChatStreamCoordinator(
 ) {
     private val pending = StreamDeltaBuffer { slice ->
         mutable.update { value ->
-            val index = value.messages.indexOfLast { it.id == assistantId }
+            val index = streamingReplyIndex(value.messages,assistantId)
             if (index < 0) value else {
                 value.copy(messages = appendStreamingText(value.messages, index, slice))
             }
