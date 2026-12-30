@@ -118,7 +118,7 @@ internal class IlmuMicCapture {
     @Volatile private var capture:PcmCapture?=null
     val audioSent:Boolean get()=sent.get()
     fun finish(){finishing.set(true);capture?.ring?.wake()}
-    fun close(){if(closed.compareAndSet(false,true)){capture?.stop();capture=null}}
+    fun close(){if(closed.compareAndSet(false,true)){capture?.stop()}}
     private sealed interface Signal {
         data class Event(val value:IlmuAsrEvent):Signal
         data object End:Signal
@@ -152,7 +152,8 @@ internal class IlmuMicCapture {
             if(finishing.get()||closed.get())return@coroutineScope ""
             val mic=PcmCapture(bufferSeconds=30)
             capture=mic
-            check(mic.start(onLevel,{message->signals.trySend(Signal.Error(message))})){"Microphone is in use"}
+            if(closed.get())mic.stop()
+            check(withContext(Dispatchers.IO){mic.start(onLevel,{message->signals.trySend(Signal.Error(message))})}){"Microphone is in use"}
             onReady()
             sender=launch(Dispatchers.IO){
                 var cursor=0L
@@ -231,7 +232,10 @@ internal class IlmuMicCapture {
         }finally{
             session.close()
             close()
-            sender?.cancelAndJoin()
+            withContext(NonCancellable){
+                sender?.cancelAndJoin()
+                capture?.let{it.stop();it.awaitStopped()}
+            }
             signals.cancel()
         }
     }

@@ -113,7 +113,13 @@ internal object NativeRequestPolicy {
         }
         // A selected reference guide does not revoke an explicit public search request.
         // Send only the current public question/URL to research; never forward the guide.
-        val providerManagedOutput=purpose=="chat"&&!out.optBoolean("nativeSynthesis")&&!out.optBoolean("calculatorOnly")
+        val suffixRoute=out.optJSONObject("adaptiveTaskRoute")
+        val safeTextSuffix=out.optBoolean("textSuffix")&&taskInference&&out.optBoolean("nativeSynthesis")&&
+            equalPool&&!hasDocument&&!hasMedia&&episode.isBlank()&&!out.optBoolean("webSearchEnabled",true)&&
+            !out.optBoolean("nativeIntentRouting")&&!out.optBoolean("publicEvidence")&&
+            suffixRoute!=null&&suffixRoute.optString("provider") in providers&&suffixRoute.optString("model").isNotBlank()&&
+            !suffixRoute.optBoolean("direct")&&!suffixRoute.optBoolean("planTakeover")
+        val providerManagedOutput=purpose=="chat"&&(!out.optBoolean("nativeSynthesis")||safeTextSuffix)&&!out.optBoolean("calculatorOnly")
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",3).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort)
             .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")

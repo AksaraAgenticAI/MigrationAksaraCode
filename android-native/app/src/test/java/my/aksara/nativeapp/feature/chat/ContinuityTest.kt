@@ -1,7 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import kotlinx.coroutines.*
-import my.aksara.nativeapp.core.network.ChatEvent
+import my.aksara.nativeapp.core.network.*
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -22,6 +23,46 @@ class ContinuityTest {
         assertEquals(text+"tas.",result.reply)
         assertFalse(result.partial)
         assertEquals(1,calls)
+    }
+    @Test fun suffixKeepsOriginalThinkingAndSelectedConsentWithoutToolOrRecipientExpansion() {
+        val route=TaskInferenceRoute("ilmu","ilmu-glm-5.3-flash")
+        for((mode,effort) in listOf("cahaya" to "low","adaptive" to "medium","gelap" to "high")){
+            val original=JSONObject().put("question","original task").put("thoughtMode",mode)
+                .put("contextFallback",true)
+                .put("history",JSONArray().put(JSONObject().put("role","user").put("content","earlier detail")))
+                .put("summary","selected summary").put("memoryNotes","selected memory")
+                .put("thoughtLedger",JSONArray().put(JSONObject().put("idea","selected idea")))
+                .put("nativeIntentRouting",true).put("allowedNativeHandoffActions",JSONArray().put("connector.use"))
+            val suffix=textSuffixPayload(route,"suffix anchor",original)
+            assertEquals(mode,suffix.getString("thoughtMode"))
+            assertEquals(original.getJSONArray("history").toString(),suffix.getJSONArray("history").toString())
+            assertEquals("selected memory",suffix.getString("memoryNotes"))
+            assertFalse(suffix.has("nativeIntentRouting"))
+            assertFalse(suffix.has("allowedNativeHandoffActions"))
+            assertFalse(suffix.getBoolean("webSearchEnabled"))
+            assertFalse(suffix.getJSONObject("adaptiveTaskRoute").has("planTakeover"))
+            val plan=NativeRequestPolicy.prepare(suffix).getJSONObject("nativePlan")
+            assertEquals(effort,plan.getString("effort"))
+            assertEquals("provider",plan.getString("outputBudgetMode"))
+            assertTrue(plan.isNull("outputBudget"))
+            val revoked=textSuffixPayload(route,"suffix",JSONObject(original.toString()).put("contextFallback",false))
+            assertFalse(revoked.has("history"));assertFalse(revoked.has("memoryNotes"))
+        }
+    }
+    @Test fun continuationRetainsCompleteAdmittedQuestionAndUsesRemainingEnvelopeForEarlierText() {
+        val question="q".repeat(19000)
+        val text="a".repeat(40000)+"exact boundary"
+        val anchor=text.takeLast(48)
+        val prompt=requireNotNull(AnswerContinuation.continuationPrompt(question,text,anchor))
+        assertTrue(prompt.length<=32000)
+        val data=JSONObject(prompt.substring(prompt.indexOf('{')))
+        assertEquals(question,data.getString("request"))
+        assertEquals(anchor,data.getString("anchor"))
+        assertTrue(data.getString("tail").endsWith(anchor))
+        assertTrue(data.getInt("omittedCharacters")>0)
+        assertEquals(text.length,data.getString("opening").length+data.getString("tail").length+data.getInt("omittedCharacters"))
+        assertTrue(data.getString("opening").length+data.getString("tail").length>9200)
+        assertNull(AnswerContinuation.continuationPrompt("q".repeat(32000),text,anchor))
     }
     @Test fun refusesUncertainDuplicateOrChangedRoute()=runBlocking {
         for(a in listOf(partial.copy(partialReason="session_limit"),partial.copy(partialReason="unknown"),

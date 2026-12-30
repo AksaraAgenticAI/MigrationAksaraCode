@@ -142,9 +142,17 @@ function validate(p){
  // The owner pays ILMU for the answers to questions. What Aksara does on its own (summary, reflection, memory proposals) stays free.
  if(pinnedMemoryProvider||memoryProposalPool||["summary","reflection"].includes(purpose))providers=providers.filter(id=>id!==Ilmu.ID);
  if(!providers.length)throw fail(400,equalPool?"No authorized and capable Adaptive provider is available.":protectedRoute?"No authorized provider for this protected context.":say("No provider is selected.","Tiada provider native dipilih."));
- const taskRoute=p.adaptiveTaskRoute??null;
+ const taskRoute=p.adaptiveTaskRoute??null,textSuffix=p.textSuffix===true;
  if(taskRoute&&!taskInference||taskInference&&(purpose!=="chat"||pinnedMemoryProvider||memoryProposalPool||maintenancePool||media.length||files.length))
   throw fail(400,"Invalid project inference scope.");
+ // A closed text suffix never becomes a new autonomous task, model takeover,
+ // tool request or cross-recipient context grant. Existing clients used the
+ // same typed shape with a bounded output budget; it remains accepted.
+ if(textSuffix&&(!taskRoute||!taskInference||!equalPool||p.nativeSynthesis!==true||
+    p.webSearchEnabled!==false||p.nativeIntentRouting===true||p.publicEvidence===true||
+    p.publicPage!==undefined||p.calculatorOnly===true||p.nativeResults!==undefined||
+    episode||doc||media.length||files.length||taskRoute.direct===true||taskRoute.planTakeover===true))
+  throw fail(400,"Invalid closed text continuation scope.");
  if(taskRoute){
   if(typeof taskRoute!=="object"||!providers.includes(taskRoute.provider)||typeof taskRoute.model!=="string"||!/^[A-Za-z0-9@._:/-]{1,140}$/.test(taskRoute.model)||taskRoute.provider==="gemini"&&!MODELS.has(taskRoute.model))
    throw fail(403,"Project model is not admitted.");
@@ -197,9 +205,9 @@ function validate(p){
     (Object.hasOwn(p,"voiceLanguage")&&(!voiceTurn||!["auto","ms","en","id","zh","yue"].includes(p.voiceLanguage))))
   throw fail(400,"Invalid native voice turn scope.");
  const voiceLanguage=voiceTurn?(p.voiceLanguage??"auto"):"";
- const providerManagedOutput=purpose==="chat"&&!synthesis&&p.calculatorOnly!==true&&n.outputBudgetMode==="provider";
+ const providerManagedOutput=purpose==="chat"&&(!synthesis||textSuffix)&&p.calculatorOnly!==true&&n.outputBudgetMode==="provider";
  const outputBudget=providerManagedOutput?null:Mesh.budget(effort,format,n.outputBudget);
- return {q,purpose,voiceTurn,voiceLanguage,routeMemory:require("../aksara-native-runtime-v5").readMemory(p.adaptiveRouteMemory,Mesh.CHAT_PROVIDERS),observations,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),knowledgeIds:Brain.validIds(p.knowledgeIds),benchmarkProvider,task,effort,history,media,files,notes,summary,doc,documentName,episode,ideas,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,imageFallback,documentFallback,providers,url:publicPage,crawl:false,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,format,preferred,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,taskInference,taskRoute};
+ return {q,purpose,voiceTurn,voiceLanguage,routeMemory:require("../aksara-native-runtime-v5").readMemory(p.adaptiveRouteMemory,Mesh.CHAT_PROVIDERS),observations,replyLimit:nativeReplyLimit(p.nativeReplyEnvelope),knowledgeIds:Brain.validIds(p.knowledgeIds),benchmarkProvider,task,effort,history,media,files,notes,summary,doc,documentName,episode,ideas,privateContext,equalPool,maintenancePool,scopedTextGrant,nativeMediaGrant,contextFallback,imageFallback,documentFallback,providers,url:publicPage,crawl:false,webQuery,publicQuery:synthesis?null:publicQuery,reasoning,format,preferred,outputBudget,search:!synthesis&&search,webSearchEnabled,semanticWeb,priorResearchStatus,taskInference,taskRoute,textSuffix};
 }
 function response(status,data){return {statusCode:status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Access-Control-Allow-Origin":Credentials.env().ALLOWED_ORIGIN||ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"},body:status===204?"":JSON.stringify({...data,nativeProtocol:1})};}
 function throttle(ip,purpose="chat",now=Date.now(),buckets=rate){

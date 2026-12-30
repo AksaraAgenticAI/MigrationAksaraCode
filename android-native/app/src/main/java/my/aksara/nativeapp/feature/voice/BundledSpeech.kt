@@ -279,16 +279,26 @@ internal class SherpaMicCapture {
                        shared: PcmCapture? = null, from: Long? = null): String {
         // Finished before it began: with captured audio in hand there is still something to decode.
         val recorded = shared?.takeIf { finishRequested.get() && it.ring.written > 0L }
-        if (finishRequested.get() && recorded == null) { shared?.stop(); return "" }
+        if (finishRequested.get() && recorded == null) {
+            shared?.let{it.stop();withContext(NonCancellable){it.awaitStopped()}}
+            return ""
+        }
         val failure = java.util.concurrent.atomic.AtomicReference<String?>(null)
         // A capture handed over by another engine keeps its microphone and everything it has buffered;
         // this session owns it from here and stops it when done.
         val capture = shared?.takeIf { it.isRunning || it === recorded }?.also { it.rebind(onLevel) { message -> failure.set(message) } }
             ?: PcmCapture(bufferSeconds = PREPARATION_BUFFER_SECONDS).also { fresh ->
-                shared?.stop()
-                check(fresh.start(onLevel = onLevel, onFailure = { failure.set(it) })) { "Microphone unavailable" }
+                shared?.let{it.stop();withContext(NonCancellable){it.awaitStopped()}}
+                microphone=fresh
+                if(finishRequested.get())fresh.closeMicrophone()
+                try{
+                    check(withContext(Dispatchers.IO){fresh.start(onLevel=onLevel,onFailure={failure.set(it)})}) { "Microphone unavailable" }
+                }catch(e:Throwable){
+                    fresh.stop();withContext(NonCancellable){fresh.awaitStopped()};throw e
+                }
             }
         microphone = capture
+        if(finishRequested.get())capture.closeMicrophone()
         try {
             // Capture is live from here; the model loads while audio accumulates in the ring.
             ready()
@@ -296,6 +306,7 @@ internal class SherpaMicCapture {
             return BundledSpeech.decode(app) { decoder -> transcribe(decoder, capture, failure, autoTurn, preview, start) }
         } finally {
             capture.stop()
+            withContext(NonCancellable){capture.awaitStopped()}
         }
     }
 

@@ -94,7 +94,7 @@ test("the space kept for the Dynamic Island never becomes negative while its spr
 
 test("Global Focus covers the wallpaper beside the Dashboard in Main Chat and in Cortex",()=>{
  assert.match(screen,/AksaraModalFocusLayer\(scene,\{pages\.focus\.value\}/);
- assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/val modalFocus by aksaraModalFocusProgress\(open\)/);
+ assert.match(read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"),/val modalFocus by aksaraModalFocusProgress\(open\|\|nativeRequest!=null\)/);
 });
 
 test('Applications built together share one media button receiver and one Material library',()=>{

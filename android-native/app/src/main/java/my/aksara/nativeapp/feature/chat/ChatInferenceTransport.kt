@@ -283,7 +283,7 @@ internal class ChatInferenceTransport(
                 isCurrentRequest()&&adaptiveSharingAllowed()&&withContext(Dispatchers.IO){AutonomousWorkspace.automaticRoute(api.autonomousRouteBinding())}
             }){route,prompt->
                 var answer:ChatEvent.Done?=null
-                api.textSuffix(route,prompt).collect{if(it is ChatEvent.Done)answer=it}
+                api.textSuffix(route,prompt,payload).collect{if(it is ChatEvent.Done)answer=it}
                 checkNotNull(answer)
             }
             consumeEvent(resumed.copy(nativeAudit=resumed.nativeAudit+mapOf(

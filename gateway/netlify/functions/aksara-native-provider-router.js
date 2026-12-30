@@ -190,8 +190,9 @@ async function evaluateMediaPool(ids,media,files,{cloudflareAI=null,geminiConfig
   try{return await resolveMediaRoute(provider,media,files,{signal,format});}catch(e){if(signal?.aborted)throw e;return {provider:id,eligible:false,reason:"capability_discovery_unavailable"};}
  }));
 }
-async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null,firstTextDeadline=0,ownSearch=false}){
+async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,bufferedTimeoutMs=timeoutMs,deadline=Date.now()+15000,signal,onDelta,onAccepted,skip=[],only=null,reasoningLevel="medium",task="general",prefer="",reaction=false,firstResponseDeadline=deadline,systemPrefix="",mediaImages=[],mediaInputs=[],cloudflareAI=null,webIntent=null,synthetic=false,observeRuntime=true,format="default",functionTask=null,allowAlternateEndpoint=false,attachIdentity=true,pinnedMcp=null,admittedMediaRoute=null,taskRoute=null,taskInference=false,textSuffix=false,replyLimit=LEGACY_REPLY_CHARS,unifiedIntent=null,firstTextDeadline=0,ownSearch=false}){
  if(unifiedIntent&&(!Array.isArray(only)||only.length!==1||pinnedMcp||functionTask||taskRoute||taskInference||webIntent||format!=="default"||mediaInputs.length||mediaImages.length||typeof unifiedIntent.model!=="string"||typeof unifiedIntent.question!=="string"))throw new Error("Invalid unified intent dispatch");
+ if(textSuffix&&(!taskRoute||!taskInference||taskRoute.planTakeover===true||webIntent||functionTask||ownSearch))throw new Error("Invalid closed text continuation");
  if(taskRoute&&(!taskInference||!Array.isArray(only)||only.length!==1||only[0]!==taskRoute.provider||onDelta||allowAlternateEndpoint))
   throw new Error("Invalid project model selection");
  const hasInlineMedia=Array.isArray(mediaInputs)&&mediaInputs.length>0;
@@ -238,7 +239,8 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
   const attemptBudget=!onDelta?bufferedTimeoutMs:timeoutMs;
   const attemptStarted=Date.now();
   const control=requestControl(Math.min(attemptBudget,Math.max(500,remaining)),signal);
-  let emitted=false,acceptedStream=false,responseEnded=false,acting=false,textless=false,textTimer;
+  let emitted=false,acceptedStream=false,admittedResponse=false,responseEnded=false,acting=false,textless=false,textTimer;
+  let wireDispatches=0,wireResponses=0;
   let firstUpstreamText=false;
   const trace=Credentials.event()?.onProviderTiming;
   const providerTiming=(event,fields={})=>trace?.(event,{provider:provider.id,...fields});
@@ -271,7 +273,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    const mediaModel=mediaRoute?.model||null;
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
-   const ownKind={structured:format==="json"||!!functionTask,project:taskInference,picture:!!inline||images.length>0};
+   const ownKind={structured:format==="json"||!!functionTask,project:taskInference&&!textSuffix,picture:!!inline||images.length>0};
    let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(ownKind):provider.model));
    if(provider.id===Ilmu.ID&&!Object.hasOwn(Ilmu.MODELS,model))continue;
    let taskCatalogModel=null;
@@ -346,6 +348,15 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
      body.include_reasoning=false;
    }
    Mesh.applyBody(provider.id,body,synthetic||localFunction||format==="json"?"low":reasoningLevel);
+   // Dispatch is not admission. A timeout before HTTP headers leaves provider
+   // outcome unknown; a definite rejection and an admitted body have different
+   // recovery/settlement implications. Record counters, never wire content.
+   const trackedDispatch=async(run)=>{
+    wireDispatches++;
+    const response=await run();
+    wireResponses++;
+    return response;
+   };
    const send=async()=>{
     if(provider.id===Ilmu.ID){
      headers["X-ILMU-No-Capture"]="true";
@@ -362,21 +373,21 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
        outputDecision={...outputDecision,tokens:body.max_tokens,source:"provider_wire"};
        providerTiming("upstream_dispatch",{attemptMs:Date.now()-attemptStarted,model:body.model,
         remainingDeadlineMs:Math.max(0,deadline-Date.now()),maxTokens:body.max_tokens,streaming:!!body.stream});
-       return fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal});
+       return trackedDispatch(()=>fetch(provider.url,{redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal}));
       }});
     }
-    if(provider.id==="workers_ai")return runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal);
+    if(provider.id==="workers_ai")return trackedDispatch(()=>runWorkersAI(cloudflareAI,model,{...body,reasoning_effort:simple?"low":reasoningLevel},control.signal));
     const opts={redirect:"error",method:"POST",headers,body:JSON.stringify(body),signal:control.signal,...(pinnedMcp||provider.authMode==="anonymous"||provider.id==="nararouter"?{redirect:"error"}:{})};
     const alternate=provider.id==="apisfreellm"&&allowAlternateEndpoint&&!synthetic&&!images.length&&!inline&&!functionTask&&!history?.length&&!webIntent?.search&&!webIntent?.hasLink&&format!=="json";
     let response;
-    try{response=await fetch(provider.url,opts);}catch(e){
+    try{response=await trackedDispatch(()=>fetch(provider.url,opts));}catch(e){
      if(!alternate||control.signal.aborted||!["ENOTFOUND","EAI_AGAIN","ECONNREFUSED","ENETUNREACH"].includes(e?.cause?.code))throw e;
-     return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
+     return trackedDispatch(()=>fetch("https://api.freeapillm.com/v1/chat/completions",opts));
     }
     // Only explicit gateway-unavailable errors, not 503 busy, quota, auth or timeout.
     if(alternate&&!control.signal.aborted&&response.status===502&&!response.headers.get("retry-after")){
      if(response.body?.cancel)await response.body.cancel().catch(()=>{});
-     return fetch("https://api.freeapillm.com/v1/chat/completions",opts);
+     return trackedDispatch(()=>fetch("https://api.freeapillm.com/v1/chat/completions",opts));
     }
     return response;
    };
@@ -415,6 +426,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    // HTTP 200 establishes provider admission. Give accepted streaming
    // inference the full infrastructure window; timeoutMs bounds connection,
    // not the model's reasoning or response length.
+   admittedResponse=true;
    providerTiming("upstream_headers",{streaming:!!onDelta,attemptMs:Date.now()-attemptStarted,
     model:provider.id===Ilmu.ID&&Object.hasOwn(Ilmu.MODELS,body.model)?body.model:null,remainingDeadlineMs:Math.max(0,deadline-Date.now())});
    if(onDelta){
@@ -535,8 +547,9 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     firstFunctionUsage=data.usage||null;
     body.messages=[...body.messages,{role:"assistant",content:message.content||null,tool_calls:calls,...(message.reasoning_details?{reasoning_details:message.reasoning_details}:{})},{role:"tool",tool_call_id:call.id,content:JSON.stringify(result)}];
     if(["sealion","crowllm","nararouter"].includes(provider.id)){delete body.tool_choice;delete body.tools;}else body.tool_choice="none";
-    responseEnded=false;
+    responseEnded=false;admittedResponse=false;
     const second=await send();if(!second.ok){if(holds.length)holds.at(-1).charged=false;try{await second.body?.cancel();}catch(_){}throw Object.assign(new Error("Function response failed"),{status:second.status,reason:"function_response_failed"});}
+    admittedResponse=true;
     data=await readBoundedJson(second);responseEnded=true;if(holds.length)holds.at(-1).usage=data?.usage;modelReported=modelReported&&typeof data?.model==="string"&&!!data.model.trim();finalQuotaHeaders=second.headers;functionExecuted=true;
    }
    if(data?.error)throw Object.assign(new Error("Provider gateway error"),{status:Number(data.error.code)||502,reason:"gateway_error"});
@@ -593,16 +606,18 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
     if(holds.length&&err.retryStated)holds.at(-1).rest=Math.min(300,err.retryAfterSeconds);
     else if(holds.length&&!emitted&&!textless&&!Ilmu.stopped()&&(err.name==="AbortError"||code===408?Date.now()-attemptStarted>=8000:!code||code>=500))holds.at(-1).silent=true;
    }
-   providerTiming("upstream_failure",{status:Number(err.status)||null,accepted:acceptedStream,
+   providerTiming("upstream_failure",{status:Number(err.status)||null,accepted:admittedResponse,
+    admissionState:admittedResponse?"admitted":err.preAdmissionHttp?"http_refusal":wireDispatches>wireResponses?"unknown_before_headers":wireDispatches?"response_received":"not_dispatched",
+    wireDispatches,wireResponses,
     outcome:signal?.aborted?"aborted":err.name==="AbortError"?"timeout":"error",attemptMs:Date.now()-attemptStarted});
    if(signal?.aborted)throw err;
    // Nothing was shown and the provider ended its own response: another provider may answer. A connection that
    // broke or ran out of time is different, because the request may still be running there; it is not repeated.
-   const unanswered=acceptedStream&&!emitted&&(textless||!control.signal.aborted&&(responseEnded||err.conclusive===true));
-   if(emitted||acceptedStream&&!unanswered){
+   const unanswered=admittedResponse&&!emitted&&(textless||!control.signal.aborted&&(responseEnded||err.conclusive===true));
+   if(emitted||admittedResponse&&!unanswered){
     err.code="STREAM_INTERRUPTED";err.provider=provider.id;
     err.interruption=err.name==="AbortError"?"timeout":"upstream";
-    err.providerAccepted=acceptedStream;
+    err.providerAccepted=admittedResponse;
     throw err; // An accepted request may already have run, even before the first token.
    }
    const status=Number(err.status||0);

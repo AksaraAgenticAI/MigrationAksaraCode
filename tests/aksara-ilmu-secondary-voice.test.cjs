@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 test("ILMU is the default, local opt-out remains effective, admitted microphone PCM is never replayed",()=>{
  const speech=read("feature/voice/AksaraSpeechInput.kt"),models=read("feature/voice/BundledSpeech.kt"),wire=read("feature/voice/IlmuSecondaryVoice.kt");
  assert.match(models,/else->SpeechEngine\.ILMU/);
- assert.match(models,/explicit\?:previousVoiceDataOn/);
+ assert.match(models,/cloudAllowed\(explicit:Boolean\?\)=explicit==true/);
  assert.match(speech,/IlmuVoiceConsent\.allowed\(context\)\)return startIlmu/);
  assert.match(speech,/!capture\.audioSent&&!stopping/);
  assert.match(wire,/IlmuVoiceTransport\(BackendRoutes\.configuredOrigin, SharedHttp\.base, InstallationToken::current\)/);

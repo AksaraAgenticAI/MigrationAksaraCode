@@ -105,10 +105,14 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
     /** Every readable vector of one model. A row that cannot be decrypted is skipped here; [damaged] has it rebuilt. */
     private inline fun eachRow(modelVersion: String, action: (String, FloatArray) -> Unit) {
         val db = helper.readableDatabase
-        db.rawQuery("SELECT source_id_hash FROM vectors WHERE model_version = ?", arrayOf(modelVersion)).use { cursor ->
+        db.rawQuery("SELECT source_id_hash, dimensions, vector_ciphertext FROM vectors WHERE model_version = ?", arrayOf(modelVersion)).use { cursor ->
             while (cursor.moveToNext()) {
                 val sourceHash = cursor.getString(0)
-                val vector = remembered(modelVersion, sourceHash) ?: runCatching { stored(sourceHash, modelVersion) }.getOrNull()?.also { remember(modelVersion, sourceHash, it) } ?: continue
+                // SQLite streams a bounded cursor window; an uncached row no longer opens a second
+                // SELECT and cursor window. The cache and full-precision cosine ranking are unchanged.
+                val vector = remembered(modelVersion, sourceHash) ?: runCatching {
+                    VectorMath.decodeStored(decryptRow(cursor.getBlob(2),sourceHash,modelVersion),cursor.getInt(1))
+                }.getOrNull()?.also { remember(modelVersion, sourceHash, it) } ?: continue
                 action(sourceHash, vector)
             }
         }

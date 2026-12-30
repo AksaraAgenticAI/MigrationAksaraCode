@@ -76,7 +76,8 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     LaunchedEffect(client,selectedVoice){client.setVoice(selectedVoice)}
     val state by client.state.collectAsStateWithLifecycle()
     var permissionError by remember {mutableStateOf<String?>(null)}
-    fun closeLive(){try{client.close()}finally{VoiceCaptureOwner.lease.release(client)}}
+    val admission=remember(client){VoiceSessionLease(VoiceCaptureOwner.lease)}
+    fun closeLive(){client.close()}
     fun cloudVoiceAllowed():Boolean {
         if(IlmuVoiceConsent.allowed(context))return true
         permissionError=backgroundUiLabel(context,"ILMU Voice Data is off. Enable it in Settings > Privacy to start Voice Chat.","Data Suara ILMU dimatikan. Aktifkan di Tetapan > Privasi untuk Voice Chat.")
@@ -84,11 +85,16 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     }
     fun startVoice():Boolean{
         if(!cloudVoiceAllowed())return false
-        if(!VoiceCaptureOwner.lease.acquire(client)){permissionError="Microphone is in use";return false}
+        val ticket=admission.admit()
+        if(ticket==null){
+            if(admission.active)return true
+            permissionError="Microphone is in use";return false
+        }
         return try{
             if(client.state.value.phase=="idle")client.selectAudioDevice(VoiceAudioPreferences.resolve(context))
-            client.start();true
-        }catch(e:Exception){closeLive();permissionError="Could not start voice session";false}
+            client.start{admission.release(ticket)}
+            client.state.value.phase!="error"
+        }catch(e:Exception){try{closeLive()}finally{admission.release(ticket)};permissionError="Could not start voice session";false}
     }
     LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
     val islandPhase=voiceWorkspacePhase(state)

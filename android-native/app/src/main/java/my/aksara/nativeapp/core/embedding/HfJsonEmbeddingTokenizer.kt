@@ -17,14 +17,14 @@ internal class HfJsonEmbeddingTokenizer(
         }
         require(expectedSha256.matches(Regex("[a-fA-F0-9]{64}")))
         PinnedAsset.require(tokenizerFile, expectedSha256, "Tokenizer checksum does not match its pinned manifest.")
-        nativeCreate(tokenizerFile.readBytes()).also {
+        nativeCreateFromFile(tokenizerFile.absolutePath, expectedSha256).also {
             check(it != 0L) { "Hugging Face tokenizer could not be initialized." }
         }
     }
     private val handle by handleDelegate
     @Volatile private var closed = false
 
-    private external fun nativeCreate(tokenizerJson: ByteArray): Long
+    private external fun nativeCreateFromFile(tokenizerPath: String, expectedSha256: String): Long
     private external fun nativeEncode(tokenizer: Long, text: String): IntArray?
     private external fun nativeDestroy(tokenizer: Long)
 

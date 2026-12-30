@@ -1291,7 +1291,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     private fun finishedAnswer(messages:List<Message>,id:String)=messages.any{it.id==id&&!it.incomplete&&it.text.isNotBlank()}
     /** The embedding model holds hundreds of megabytes outside the Java heap until it is closed. */
-    override fun onCleared() { derivedContext.resetEngine() }
+    override fun onCleared() { derivedContext.close() }
     fun stop() {
         observedAutonomousId?.takeIf{it==AutonomousMediaService.activeId()}?.let{AutonomousMediaService.stop(getApplication<Application>(),it)}
         requestJob?.cancel()

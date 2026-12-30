@@ -87,7 +87,7 @@ class LiveVoiceClient(
     private var completedTurn=false
     private val recentVoiceTurns=ArrayDeque<VoiceContextTurn>()
     private val asrTurns=VoiceAsrTurnOrder()
-    private var correctionPending=false
+    @Volatile private var correctionPending=false
     private var socket:IlmuAsrSession?=null
     @Volatile private var spokenLanguage="ms"
     @Volatile private var chosenVoice="voice_1"
@@ -159,15 +159,19 @@ class LiveVoiceClient(
 
     private fun active(id: Int) = running.get() && epoch.get() == id
 
-    @Synchronized fun start() {
+    private var onTerminal: (() -> Unit)? = null
+    @Synchronized fun start(onTerminated: () -> Unit = {}) {
         if (!running.compareAndSet(false, true)) return
+        onTerminal = onTerminated
         if(!captureConsent()){
             running.set(false)
+            finishLease()
             mutable.update{it.copy(phase="error",message="ILMU Voice Data is off.",ready=false)}
             return
         }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             running.set(false)
+            finishLease()
             mutable.value = mutable.value.copy(phase = "error", message = "Microphone permission is needed.", ready = false)
             return
         }
@@ -648,7 +652,6 @@ class LiveVoiceClient(
             var routeSampled = false
             var levelAt = 0L
             while (active(id) && isActive) {
-                val frameBytes = VoiceAudioPolicy.captureBytes(runCatching { manager.communicationDevice?.type }.getOrNull())
                 if(!captureConsent()){
                     if(active(id))recover(id,"ILMU Voice Data is off.",false)
                     break
@@ -663,9 +666,15 @@ class LiveVoiceClient(
                 if(!shouldCapture){
                     if(input.recordingState==AudioRecord.RECORDSTATE_RECORDING)runCatching{input.stop()}
                     mutable.update{if(active(id))it.copy(micLevel=0f,capturingAudio=false)else it}
-                    delay(20)
+                    // No periodic 20ms work while parked. State changes wake immediately;
+                    // a bounded safety recheck covers permission/consent changed outside this flow.
+                    VoiceAudioPolicy.awaitCaptureChange(mutable) {
+                        it.ready && VoiceAudioPolicy.captureAllowed(it.mic,it.pushToTalk,it.talkHeld) &&
+                            !focusSuspended && !correctionPending
+                    }
                     continue
                 }
+                val frameBytes = VoiceAudioPolicy.captureBytes(runCatching { manager.communicationDevice?.type }.getOrNull())
                 if(input.recordingState!=AudioRecord.RECORDSTATE_RECORDING){
                     try{input.startRecording()}catch(_:Exception){if(active(id))recover(id,"Microphone could not be started.",false);break}
                 }
@@ -988,11 +997,19 @@ class LiveVoiceClient(
         runCatching { outputTrack?.setVolume(if (state.value.speaker) state.value.volume else 0f) }
     }
 
+    /** The terminal callback owns the exact admitted UI lease, not a state notification. */
+    private fun finishLease() {
+        val release = onTerminal
+        onTerminal = null
+        release?.invoke()
+    }
+
     @Synchronized override fun close() {
         epoch.incrementAndGet()
         running.set(false)
         retryJob?.cancel(); retryJob = null
         tearDownTransport()
+        finishLease()
         supervisor.cancel()
         attempts = 0
         recentVoiceTurns.clear()

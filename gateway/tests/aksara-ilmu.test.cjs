@@ -1175,6 +1175,86 @@ test("a closed chat suffix stays on the selected GLM model even when credit runs
 });
 
 
+test("closed suffix preserves provider-managed output, every Thinking Mode and consented text context",async()=>{
+ for(const model of [Ilmu.REASONING,Ilmu.PLAN])for(const effort of ["low","medium","high"]){
+  let wire,posts=0;
+  await using({plan:true,fetch:async(url,options)=>{
+   assert.equal(url,API);posts++;wire=JSON.parse(options.body);return reply(wire.model,"Continued exact answer");
+  }},async store=>{
+   const result=await post(body({textSuffix:true,nativeSynthesis:true,webSearchEnabled:false,adaptiveTaskInference:true,
+    equalProviderPool:true,contextFallback:true,adaptiveTaskRoute:{provider:"ilmu",model},
+    history:[{role:"user",content:"Earlier admitted context"}],memoryNotes:"Selected garden context"},
+    {equalProviderPool:true,contextFallback:true,effort,outputBudgetMode:"provider",providers:["ilmu"]}));
+   assert.equal(result.status,200,result.text);assert.equal(result.model,model);assert.equal(posts,1);
+   assert.equal(wire.model,model);assert.equal(wire.max_tokens,128000);
+   assert.equal(wire.reasoning_effort,model===Ilmu.PLAN&&effort==="low"?"medium":effort);
+   assert.ok(wire.messages.some(m=>String(m.content).includes("Earlier admitted context")));
+   assert.ok(wire.messages.some(m=>String(m.content).includes("Selected garden context")));
+   assert.equal(wire.tools,undefined);assert.deepEqual(only(store).held,{});
+  });
+ }
+});
+
+test("closed suffix with no exact route or with takeover, web or ungranted context is rejected before dispatch",async()=>{
+ let posts=0;
+ await using({fetch:async()=>{posts++;throw Error("unexpected inference");}},async()=>{
+  const route={provider:"ilmu",model:Ilmu.REASONING};
+  const valid={textSuffix:true,nativeSynthesis:true,webSearchEnabled:false,adaptiveTaskInference:true,equalProviderPool:true,adaptiveTaskRoute:route};
+  for(const extra of [{adaptiveTaskRoute:null},{adaptiveTaskRoute:{...route,planTakeover:true}},
+   {webSearchEnabled:true},{nativeIntentRouting:true},{history:[{role:"user",content:"ungranted context"}]},{documentText:"unexpected attachment"}]){
+   const result=await post(body({...valid,...extra},{providers:["ilmu"],equalProviderPool:true,outputBudgetMode:"provider"}));
+   assert.ok([400,403].includes(result.status),result.text);
+  }
+  assert.equal(posts,0);
+ });
+});
+
+test("Server ILMU header admission distinguishes delayed accepted response from an unknown pre-header timeout",async(t)=>{
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,29,3)});
+ for(const seconds of [49,51]){
+  let release,dispatched,posts=0,model;
+  const started=new Promise(resolve=>dispatched=resolve),trace=[],deltas=[];
+  await using({fetch:async(url,options)=>{
+   assert.equal(url,API);posts++;model=JSON.parse(options.body).model;dispatched();
+   return await new Promise((resolve,reject)=>{
+    release=()=>resolve(sse([chunk(model,{content:"Accepted after delay"},"stop")]));
+    options.signal.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError")),{once:true});
+   });
+  }},async store=>{
+   const answer=post(body({nativeIntentResolved:true},{providers:["ilmu"],effort:"high"}),
+    {streamRuntime:"netlify-server",streamEnvelopeMs:1800000,streamDeadline:Date.now()+1797000,
+     onDelta:text=>deltas.push(text),onProviderTiming:(name,fields)=>trace.push({name,...fields})});
+   await Promise.race([started,answer.then(x=>{throw Error("No dispatch: "+x.text);})]);
+   t.mock.timers.tick(seconds*1000);if(seconds===49)release();
+   const result=await answer;assert.equal(posts,1);assert.deepEqual(only(store).held,{});
+   if(seconds===49){assert.equal(result.status,200,result.text);assert.equal(result.reply,"Accepted after delay");assert.deepEqual(deltas,["Accepted after delay"]);}
+   else{
+    assert.notEqual(result.status,200);assert.deepEqual(deltas,[]);
+    const failure=trace.find(x=>x.name==="upstream_failure");
+    assert.equal(failure.admissionState,"unknown_before_headers");assert.equal(failure.wireDispatches,1);assert.equal(failure.wireResponses,0);
+   }
+  });
+ }
+});
+
+test("confirmed HTTP refusal is distinct from accepted buffered transport interruption",async()=>{
+ const states=[],urls=[];
+ await using({fetch:async(url)=>{urls.push(url);return refused(401,"auth.invalid_key");}},async()=>{
+  const result=await post(body({}, {providers:["ilmu"]}),{onProviderTiming:(name,fields)=>{if(name==="upstream_failure")states.push(fields);}});
+  assert.notEqual(result.status,200);assert.deepEqual(urls,[API]);
+  assert.equal(states[0].admissionState,"http_refusal");assert.equal(states[0].wireResponses,1);
+ });
+ const old=global.fetch;
+ try{
+  const posts=[];
+  await using({fetch:async(url)=>{posts.push(url);assert.equal(url,API);return new Response(new ReadableStream({pull(c){c.error(new TypeError("terminated"));}}),{headers:{"content-type":"application/json"}});}},async()=>{
+   const result=await post(body({nativeIntentResolved:true},{providers:["ilmu","groq"],effort:"high"}));
+   assert.equal(result.code,"STREAM_INTERRUPTED",result.text);
+   assert.deepEqual(posts,[API]);
+  });
+ }finally{global.fetch=old;}
+});
+
 test("operator-confirmed Netlify 60s budget preserves delayed ILMU headers and buffered suffix",async(t)=>{
  t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,29,3)});
  for(const suffix of [false,true]){

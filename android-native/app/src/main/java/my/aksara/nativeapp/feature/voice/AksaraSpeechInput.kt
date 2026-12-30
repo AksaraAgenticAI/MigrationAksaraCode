@@ -96,9 +96,26 @@ internal class AksaraSpeechInput(private val context:Context){
         return false
     }
 
+    private fun releaseAndOfferSystemRecovery(purpose:String,language:String,onResult:(String)->Unit,
+        failure:()->String):Boolean {
+        val previous=pcm
+        release()
+        val token=generation
+        if(previous==null){
+            if(!offerSystemRecovery(purpose,language,onResult))error=failure()
+            return true
+        }
+        scope.launch{
+            previous.awaitStopped()
+            if(generation!=token||owner!=null)return@launch
+            if(!offerSystemRecovery(purpose,language,onResult))error=failure()
+        }
+        return true
+    }
+
     private fun startIlmu(purpose:String,language:String,onResult:(String)->Unit):Boolean {
         val capture=IlmuMicCapture()
-        if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return false}
+        if(!VoiceCaptureOwner.lease.acquire(capture)){error="Microphone is in use";return false}
         val token=++generation
         val autoTurn=finishOnUtterance
         owner=purpose;partial="";level=0f;stopping=false;result=onResult
@@ -108,7 +125,7 @@ internal class AksaraSpeechInput(private val context:Context){
             if(generation!=token)return
             val draft=partial
             val canUseLocal=!capture.audioSent&&!stopping
-            ilmuJob=null;release()
+            ilmuJob=null;VoiceCaptureOwner.lease.release(capture);release()
             if(canUseLocal){
                 pendingFallbackReason="ILMU unavailable before PCM admission"
                 if(startLocal(purpose,language,onResult))return
@@ -124,14 +141,15 @@ internal class AksaraSpeechInput(private val context:Context){
                     onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
                     onText={draft->if(generation==token){partial=draft;if(purpose=="dictation"&&!stopping)result?.invoke(draft)}})
                 if(generation==token){
-                    ilmuJob=null;release()
+                    ilmuJob=null;VoiceCaptureOwner.lease.release(capture);release()
                     if(text.isNotBlank())onResult(text)else error="No speech recognized"
                 }
             }catch(e:TimeoutCancellationException){failed("ILMU speech timed out")}
             catch(e:CancellationException){throw e}
             catch(e:Exception){failed(e.message?.take(160)?:"ILMU speech unavailable")}
-            finally{if(generation==token)VoiceCaptureOwner.lease.release(this@AksaraSpeechInput)}
+            finally{VoiceCaptureOwner.lease.release(capture)}
         }
+        job.invokeOnCompletion{VoiceCaptureOwner.lease.release(capture)}
         ilmuJob=job;job.start()
         return true
     }
@@ -143,7 +161,12 @@ internal class AksaraSpeechInput(private val context:Context){
     private fun startSherpa(purpose:String, onResult:(String)->Unit, shared:PcmCapture?=null, from:Long?=null, finishing:Boolean=false):Boolean {
         val capture=SherpaMicCapture()
         if(finishing)capture.finish()
-        if(!VoiceCaptureOwner.lease.acquire(capture)){shared?.stop();error="Microphone is in use";return false}
+        val admitted=if(shared==null)VoiceCaptureOwner.lease.acquire(capture)
+            else VoiceCaptureOwner.lease.transfer(shared,capture)
+        if(!admitted){
+            shared?.let{it.whenStopped{VoiceCaptureOwner.lease.release(it)};it.stop()}
+            error="Microphone is in use";return false
+        }
         val token=++generation
         RuntimeTelemetry.speechSession(requestedEngine(),"sherpa",fallbackReason=pendingFallbackReason.also{pendingFallbackReason=""})
         sherpaCapture=capture
@@ -179,7 +202,10 @@ internal class AksaraSpeechInput(private val context:Context){
         }
         sherpaJob=job
         // A queued coroutine can be cancelled before entering its body.
-        job.invokeOnCompletion { VoiceCaptureOwner.lease.release(capture) }
+        job.invokeOnCompletion {
+            if(shared==null)VoiceCaptureOwner.lease.release(capture)
+            else {shared.whenStopped{VoiceCaptureOwner.lease.release(capture)};shared.stop()}
+        }
         job.start()
         return true
     }
@@ -238,33 +264,33 @@ internal class AksaraSpeechInput(private val context:Context){
             error=if(system)"System recognition unavailable" else "On-device speech recognition is unavailable on this device"
             return false
         }
-        if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return false}
-        val token=++generation
         val capture=PcmCapture()
-        val started=capture.start(
-            onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
-            onFailure={message->handler.post{if(generation==token){RuntimeTelemetry.speechError(message);completeAndroid(message)}}})
-        if(!started){VoiceCaptureOwner.lease.release(this);error="Microphone is in use";return false}
+        if(!VoiceCaptureOwner.lease.acquire(capture)){error="Microphone is in use";return false}
+        val token=++generation
         pcm=capture
-        RuntimeTelemetry.speechSession(requestedEngine(),if(system)"android-system" else "android-on-device",capture.source)
         strikes=0;purposeCallback=onResult
         captureStartedAt=SystemClock.elapsedRealtime();lastTextAt=0L;voicedAtText=0L;audioAtText=null
         attemptLanguage=language;attemptSystem=system;failures=0;languageRetried=false;lastSpeechEnd=null;pendingText=""
-        owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true
-        // The capture already buffers audio, so the UI can be ready before the recogniser connects.
-        recognitionReady=true
-        try{
-            val engine=newRecognizer(system)
-            recognizer=engine
-            if(!system)watch(token)
-            if(Build.VERSION.SDK_INT>=33&&!system)probeThenBegin(engine,token,purpose,language,onResult) else beginRecognition(token)
-            return true
-        }catch(e:Exception){
-            release()
-            if(!system&&offerSystemRecovery(purpose,language,onResult))return true
-            error="Speech recognizer unavailable"
-            return false
+        owner=purpose;partial="";level=0f;stopping=false;result=onResult;probing=true;recognitionReady=false
+        scope.launch {
+            val started=withContext(Dispatchers.IO){capture.start(
+                onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
+                onFailure={message->handler.post{if(generation==token){RuntimeTelemetry.speechError(message);completeAndroid(message)}}})}
+            if(generation!=token)return@launch
+            if(!started){release();error="Microphone is in use";return@launch}
+            RuntimeTelemetry.speechSession(requestedEngine(),if(system)"android-system" else "android-on-device",capture.source)
+            recognitionReady=true
+            try{
+                val engine=newRecognizer(system)
+                recognizer=engine
+                if(!system)watch(token)
+                if(Build.VERSION.SDK_INT>=33&&!system)probeThenBegin(engine,token,purpose,language,onResult) else beginRecognition(token)
+            }catch(e:Exception){
+                if(!system)releaseAndOfferSystemRecovery(purpose,language,onResult){"Speech recognizer unavailable"}
+                else {release();error="Speech recognizer unavailable"}
+            }
         }
+        return true
     }
 
     private fun newRecognizer(system:Boolean):SpeechRecognizer=
@@ -323,8 +349,9 @@ internal class AksaraSpeechInput(private val context:Context){
                     // First use: Android is fetching its language model. The microphone is already capturing, so the
                     // session continues on the bundled engine with the same audio instead of ending with Retry.
                     if(handOffToBundled(if(pending)"Android speech model download pending" else if(requested)"Android speech model download requested" else "Android speech model not installed"))return
-                    release();if(offerSystemRecovery(purpose,language,onResult))return
-                    error=when{pending->"The Android speech model is still downloading. Try again when it finishes, or select Sherpa ONNX in Voice Models.";requested->"Android is downloading its speech model. Try again when it finishes, or select Sherpa ONNX in Voice Models.";else->"On-device language model unavailable"}
+                    releaseAndOfferSystemRecovery(purpose,language,onResult){
+                        when{pending->"The Android speech model is still downloading. Try again when it finishes, or select Sherpa ONNX in Voice Models.";requested->"Android is downloading its speech model. Try again when it finishes, or select Sherpa ONNX in Voice Models.";else->"On-device language model unavailable"}
+                    }
                 }else{
                     // Only enable switching when both exact/base language assets are reported installed.
                     if(Build.VERSION.SDK_INT>=34&&purpose=="dictation"&&SpeechModelReadiness.mixedLanguages(support.installedOnDeviceLanguages))mixedLanguages=true
@@ -426,9 +453,7 @@ internal class AksaraSpeechInput(private val context:Context){
             }
             val purpose=owner!!;val callback=result
             if(language&&untouched&&!attemptSystem&&callback!=null){
-                release()
-                if(offerSystemRecovery(purpose,attemptLanguage,callback,automatic=true))return
-                error="On-device language model unavailable";return
+                releaseAndOfferSystemRecovery(purpose,attemptLanguage,callback){"On-device language model unavailable"};return
             }
             completeAndroid(when(code){
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS->"Microphone permission required"
@@ -496,7 +521,7 @@ internal class AksaraSpeechInput(private val context:Context){
         val purpose=owner?:return false
         val callback=purposeCallback?:return false
         if(!BundledSpeech.isAvailable(context))return false
-        val capture=pcm?.takeIf{it.isRunning||finishing}
+        val capture=pcm
         val earlier=sessionSegments.text().trim()
         // Audio the Android recogniser already turned into text is not decoded twice.
         val from=capture?.let{if(earlier.isBlank())null else SpeechReplay.resumeCursor(it.ring.written,it.ring.oldest(),lastSpeechEnd)}
@@ -580,13 +605,12 @@ internal class AksaraSpeechInput(private val context:Context){
         ilmuCapture?.close();ilmuCapture=null
         sherpaJob?.cancel();sherpaJob=null
         // The microphone is free from here, not when the decoder gets round to noticing.
-        sherpaCapture?.let{it.close();VoiceCaptureOwner.lease.release(it)};sherpaCapture=null
+        sherpaCapture?.close();sherpaCapture=null
         sink?.abort();sink=null
-        pcm?.stop();pcm=null
+        pcm?.let{capture->capture.whenStopped{VoiceCaptureOwner.lease.release(capture)};capture.stop()};pcm=null
         val engine=recognizer;recognizer=null
         owner=null;partial="";level=0f;stopping=false;result=null
         engine?.let{runCatching{it.cancel()};runCatching{it.destroy()}}
-        VoiceCaptureOwner.lease.release(this)
     }
     private companion object{
         const val FINALIZE_STEP_MS=300L

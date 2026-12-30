@@ -2,6 +2,9 @@ package my.aksara.engine.voice
 
 import android.media.AudioDeviceInfo
 import kotlin.math.sqrt
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * P2 low-latency microphone and duplex route policy. Actual endpointing remains
@@ -9,6 +12,12 @@ import kotlin.math.sqrt
  * confidence or proof of speech language/content.
  */
 object VoiceAudioPolicy {
+    const val PARKED_CONSENT_RECHECK_MS = 1_000L
+
+    /** Wait for actual readiness, with a slow watchdog for revoked off-flow permission. */
+    internal suspend fun awaitCaptureChange(state:StateFlow<VoiceState>, permitted:(VoiceState)->Boolean){
+        withTimeoutOrNull(PARKED_CONSENT_RECHECK_MS){state.first{permitted(it)}}
+    }
 
     /** 20-60ms at 16 kHz PCM16 mono, versus the old fixed 100ms capture frame. */
     fun captureBytes(routeType:Int?):Int = when(routeType){
