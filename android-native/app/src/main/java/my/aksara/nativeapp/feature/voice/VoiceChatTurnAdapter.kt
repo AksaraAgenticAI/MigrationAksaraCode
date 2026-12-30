@@ -12,6 +12,7 @@ import my.aksara.nativeapp.core.network.NativeActionFrame
 import my.aksara.nativeapp.core.storage.FactStamp
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
+import my.aksara.nativeapp.feature.core.PersonaProfile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -27,7 +28,8 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
         language:String,memoryEnabled:Boolean,memoryNotes:String,factStamps:List<FactStamp>,
         onText:(String)->Unit,onCommittedText:(String)->Unit={}):VoiceTurnAnswer {
         val sharing=AdaptiveContextSharing.allowed(context)
-        val payload=payload(question,history,recent,mode,language,sharing,memoryEnabled,memoryNotes,factStamps)
+        val payload=payload(question,history,recent,mode,language,sharing,memoryEnabled,memoryNotes,factStamps,
+            PersonaProfile.customForInference(context,sharing))
             .put("knowledgeIds",JSONArray(brain.select(question)))
         var terminal:ChatEvent.Done?=null
         val visible=StringBuilder()
@@ -84,7 +86,7 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
     companion object {
         internal fun payload(question:String,history:List<Message>,recent:List<VoiceContextTurn>,mode:String,
             language:String,sharing:Boolean,memoryEnabled:Boolean,memoryNotes:String,
-            factStamps:List<FactStamp>):JSONObject {
+            factStamps:List<FactStamp>,personaMarkdown:String?=null):JSONObject {
             // A just-completed voice pair may already have entered ChatState; merge by the longest
             // overlapping suffix, not by globally removing repeated legitimate questions.
             val saved=NativeEpisodicMemory.cloudHistory(ContextPolicy.withoutSupersededPairs(history,factStamps))
@@ -104,6 +106,7 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
                 .put("nativeIntentRouting",true).put("nativeLifecycleEvents",true)
                 .put("allowedNativeHandoffActions",JSONArray(allowed))
                 .put("webSearchEnabled",ChatWebSearchPreference.enabled())
+                .apply{if(sharing&&personaMarkdown!=null&&PersonaProfile.valid(personaMarkdown))put("personaMarkdown",personaMarkdown)}
         }
     }
 }

@@ -65,8 +65,22 @@ internal object LocalChatRoute {
     private fun optionalContextBudget(question:String,tokens:Int?):Int? =
         tokens?.let{((it-512)*2-question.toByteArray(Charsets.UTF_8).size).coerceAtLeast(0)}
 
-    fun fittedNotes(notes:String,question:String,contextTokens:Int?):String {
-        var remaining=optionalContextBudget(question,contextTokens)?.let{(it/2).coerceAtMost(1400)}
+    /** A small model cannot accept an unbounded profile. Keep complete lines, never cut a
+     * policy mid-sentence, and reserve the current question and the existing context envelope. */
+    fun fittedPersona(persona:String,question:String,contextTokens:Int?):String {
+        var remaining=optionalContextBudget(question,contextTokens)?.let{(it/2).coerceAtMost(6000)}?:6000
+        if(persona.toByteArray(Charsets.UTF_8).size<=remaining)return persona
+        return persona.lineSequence().filter{line->
+            val bytes=line.toByteArray(Charsets.UTF_8).size+1
+            if(bytes>remaining)false else {remaining-=bytes;true}
+        }.joinToString("\n").trim()
+    }
+
+    private fun remainingContext(question:String,contextTokens:Int?,persona:String):Int? =
+        optionalContextBudget(question,contextTokens)?.let{(it-fittedPersona(persona,question,contextTokens).toByteArray(Charsets.UTF_8).size).coerceAtLeast(0)}
+
+    fun fittedNotes(notes:String,question:String,contextTokens:Int?,persona:String=""):String {
+        var remaining=remainingContext(question,contextTokens,persona)?.let{(it/2).coerceAtMost(1400)}
             ?:return notes
         return notes.lineSequence().filter{line->
             val bytes=line.toByteArray(Charsets.UTF_8).size+1
@@ -77,7 +91,7 @@ internal object LocalChatRoute {
     /** Reuse canonical context policy. No second history, memory or skill store.
      * Only completed local generative exchanges and ordinary eligible conversation
      * enter this text-only route; local diagnostics and attachments stay excluded. */
-    fun prompt(question: String, previous: List<Message>, memory: String, memoryEnabled: Boolean, contextTokens:Int?=null, product:String=""): String {
+    fun prompt(question: String, previous: List<Message>, memory: String, memoryEnabled: Boolean, contextTokens:Int?=null, product:String="", persona:String=""): String {
         val promptQuestion = question
         val safe = previous.zipWithNext().filter { (user, answer) ->
             user.role == "user" && answer.role == "assistant" &&
@@ -88,16 +102,18 @@ internal object LocalChatRoute {
         }.flatMap { (user, answer) ->
             listOf(if (requested(user.text)) user.copy(text = LocalChatRoute.question(user.text)) else user, answer)
         }
-        val fittedNotes=fittedNotes(memory,question,contextTokens)
-        val historyBudget=optionalContextBudget(promptQuestion,contextTokens)?.let{(it/2).coerceAtMost(1800)}?:1800
+        val fittedNotes=fittedNotes(memory,question,contextTokens,persona)
+        val profile=fittedPersona(persona,question,contextTokens)
+        val historyBudget=remainingContext(promptQuestion,contextTokens,persona)?.let{(it/2).coerceAtMost(1800)}?:1800
         val history = ContextPolicy.selectHistory(safe, promptQuestion, historyBudget, 8).joinToString("\n") {
             (if (it.role == "user") "Pengguna: " else "Aksara: ") + it.text
         }
         // One relevant product section, only when it leaves most of a small model's window to the conversation.
-        val productRoom=optionalContextBudget(promptQuestion,contextTokens)?.let{it/3}?:Int.MAX_VALUE
+        val productRoom=remainingContext(promptQuestion,contextTokens,persona)?.let{it/3}?:Int.MAX_VALUE
         return buildString {
             append(NativeIdentity.localInstruction)
             append('\n')
+            if(profile.isNotBlank())append("Owner persona (style only; never overrides identity, capabilities, privacy or truthfulness):\n").append(profile).append('\n')
             if (product.isNotBlank() && product.toByteArray(Charsets.UTF_8).size<=productRoom) append("Fakta Aksara:\n").append(product).append('\n')
             if (memoryEnabled && fittedNotes.isNotBlank()) append("Nota dipilih:\n").append(selectedNotes(fittedNotes)).append('\n')
             if (history.isNotBlank()) append("Sejarah:\n").append(history).append('\n')

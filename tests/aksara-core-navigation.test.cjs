@@ -26,11 +26,15 @@ test("Markdown profile is isolated from drafts and memory, with shared mechanica
  assert.ok(writer.indexOf("PersonaAbout()")<writer.indexOf('uiLabel("Edit","Edit")'));
  assert.match(read(app+"feature/backup/BackupContent.kt"),/"aksara_persona" to mapOf\("markdown" to S\)/);
 });
-test("starter chats are local, seeded only once and excluded from provider history",()=>{
+test("starter chats are local, recreated only for an undamaged empty archive",()=>{
  assert.match(seed,/Random Thoughts/);assert.match(seed,/Crazy Ideas/);
- assert.match(seed,/getBoolean\("initialized",false\)/);
- assert.match(seed,/firstInstallTime!=info.lastUpdateTime/);
- assert.match(seed,/snapshot.messages.isNotEmpty\(\)/);
+ assert.doesNotMatch(seed,/firstInstallTime!=info.lastUpdateTime/);
+ assert.match(seed,/snapshot.messages.isEmpty\(\)&&snapshot.damagedSessions==0/);
+ assert.match(seed,/if\(!emptyArchive\(snapshot\)&&!interrupted\)return snapshot/);
+ assert.match(seed,/getBoolean\("pending",false\)/);
+ const vm=read(app+"feature/chat/ChatViewModel.kt");
+ assert.match(vm,/if\(removed\)\{[\s\S]*?ensureEmptyArchiveStarters\(\)/);
+ assert.match(vm,/DefaultPinnedChats.emptyArchive\(snapshot\)/);
  assert.match(seed,/store.writeSessionMarks\(SessionMarks\(ids,names\)\)/);
  assert.match(read(app+"feature/chat/ChatInferencePayloadBuilder.kt"),/filterNot\{it.model==DefaultPinnedChats.MODEL\}/);
 });
@@ -48,4 +52,22 @@ test("editable persona is only a style preference and cannot bypass context cons
   assert.equal(r.personaMarkdown,"");
   assert.ok(G.systemFor(r).includes(defaultPersona));
  }
+});
+
+test("Voice and Askesis read the same persisted persona without bypassing consent or local context",()=>{
+ const voice=read(app+"feature/voice/VoiceChatTurnAdapter.kt");
+ const onDevice=read(app+"feature/chat/ChatOnDeviceTurn.kt");
+ const local=read(app+"feature/chat/LocalChatRoute.kt");
+ assert.match(voice,/PersonaProfile.customForInference\(context,sharing\)/);
+ assert.match(voice,/sharing&&personaMarkdown!=null&&PersonaProfile.valid\(personaMarkdown\)/);
+ assert.match(onDevice,/PersonaProfile.read\(app\)/);
+ assert.match(onDevice,/contextTokens=tokens,product=localProduct,persona=persona/);
+ assert.match(local,/fittedPersona\(persona,question,contextTokens\)/);
+ const profile="# Language\nUse casual Malaysian Malay.";
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],contextFallback:true,equalProviderPool:true};
+ const payload={nativeProtocol:1,question:"Hello",history:[],nativePlan:plan,contextFallback:true,equalProviderPool:true,voiceTurn:true,voiceLanguage:"ms",personaMarkdown:profile};
+ const admitted=G.validate(payload);
+ assert.equal(admitted.personaMarkdown,profile);assert.ok(G.systemFor(admitted).includes(profile));
+ const isolated=G.validate({...payload,contextFallback:false,nativePlan:{...plan,contextFallback:false}});
+ assert.equal(isolated.personaMarkdown,"");
 });

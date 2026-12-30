@@ -49,4 +49,16 @@ class VoiceChatTurnAdapterTest {
         assertFalse(payload.getBoolean("contextFallback"))
         assertEquals("hello",payload.getString("question"))
     }
+    @Test fun personaFollowsVoiceContextConsentWithoutChangingQuestion(){
+        val profile="# Personality\nSpeak like a relaxed friend."
+        fun request(sharing:Boolean,persona:String)=VoiceChatTurnAdapter.payload("hello",emptyList(),emptyList(),
+            "cahaya","ms",sharing,false,"",emptyList(),persona)
+        val admitted=request(true,profile)
+        assertEquals(profile,admitted.getString("personaMarkdown"))
+        assertEquals(profile,NativeRequestPolicy.prepare(admitted).getString("personaMarkdown"))
+        assertEquals("hello",admitted.getString("question"))
+        assertFalse(request(false,profile).has("personaMarkdown"))
+        assertFalse(request(true,"password: fixture-private-123").has("personaMarkdown"))
+        assertFalse(request(true,"x".repeat(6001)).has("personaMarkdown"))
+    }
 }

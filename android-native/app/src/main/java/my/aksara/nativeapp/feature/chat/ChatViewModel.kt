@@ -1252,11 +1252,34 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     suspend fun deleteSession(startId: String): Boolean = keepingMarks { sessionMutations.deleteSession(startId) }
     suspend fun pinSession(startId:String,on:Boolean):Boolean = !archiveMutation&&sessionMarks.change { it.withPinned(startId,on) }
     suspend fun renameSession(startId:String,title:String):Boolean = !archiveMutation&&sessionMarks.change { it.withTitle(startId,title) }
-    private suspend fun keepingMarks(remove:suspend()->Boolean):Boolean {
-        val marks=state.value.sessionMarks
-        if(marks.pinned.isEmpty()&&marks.titles.isEmpty())return remove()
+    private suspend fun keepingMarks(remove:suspend()->Boolean):Boolean=withContext(Dispatchers.Main.immediate) {
         val before=conversationList(state.value)
-        return remove().also { if(it)sessionMarks.reconcile(before,conversationList(state.value)) }
+        val removed=remove()
+        if(removed){
+            sessionMarks.reconcile(before,conversationList(state.value))
+            ensureEmptyArchiveStarters()
+        }
+        removed
+    }
+    /** Only after normal deletion, not while wiping all private local data. The
+     * startup path also seeds truly empty archives, including existing installs. */
+    private suspend fun ensureEmptyArchiveStarters() {
+        if(!state.value.loaded||state.value.busy||archiveMutation||!storageReadable||
+            state.value.archive.isNotEmpty()||state.value.messages.isNotEmpty())return
+        archiveMutation=true
+        try {
+            archiveMutex.withLock {
+                val snapshot=store.loadSnapshot()
+                if(!DefaultPinnedChats.emptyArchive(snapshot))return@withLock
+                val seeded=DefaultPinnedChats.seed(app,store,snapshot)
+                if(seeded.messages.isNotEmpty()){
+                    sessionMarks.load()
+                    mutable.update{it.copy(archive=seeded.messages,sessionStarts=seeded.sessionStarts)}
+                }
+            }
+        }catch(e:CancellationException){throw e}
+        catch(_:Exception){mutable.update{it.copy(error="Default chats could not be restored. They will be retried on next launch.")}}
+        finally{archiveMutation=false}
     }
     suspend fun deleteMessage(id:String):Boolean {
         val removed=keepingMarks { sessionMutations.deleteMessage(id) }
