@@ -1,0 +1,3 @@
+<resources>
+    <string name="dive_accessibility_description">Observe visible controls in another app during a Dive session. Start and stop the session in Aksara. Passwords and editable text are excluded.</string>
+</resources>

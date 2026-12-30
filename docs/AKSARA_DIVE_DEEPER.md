@@ -1,8 +1,9 @@
 # Aksara Dive Deeper
 
-Status: Phase 0 / native foundation only. **No system overlay, accessibility service,
-screen capture, autonomous device control or background microphone is enabled by
-this change.** Implementation and device acceptance remain pending.
+Status: opt-in semantic observation prototype. Android Accessibility is declared,
+but only starts collecting bounded, visible control labels after Start Dive in
+Settings. **No system overlay, screen capture, autonomous device control or
+background microphone is enabled by this change.** Device acceptance remains pending.
 
 ## Locked owner direction (2026-12-30)
 
@@ -86,6 +87,24 @@ Its tests cover sensitive action confirmation, stale observations, invalid
 proposals and delayed callbacks. **Policy data types alone do not enforce
 security:** Android executor integration must call the gate at time-of-use
 and revalidate actual permissions, UI target and cancellation before dispatch.
+
+## Current Android slice
+
+- Settings → Dive Deeper opens Android Accessibility Settings, then Start/Stop.
+- `DiveAccessibilityService` accepts window events only while the local session
+  is observing; ignores Aksara's own windows and caps traversal to 240 nodes,
+  depth 12 and 80 visible actionable labels. Password and editable nodes and
+  their descendants are excluded. Labels are trimmed to 100 characters.
+- `DiveRuntime` keeps observations only in process memory. Stop clears them,
+  increments the session generation and rejects delayed observations.
+- The settings page shows recent controls after returning from another app.
+  This is a diagnostic prototype, not an agent action or always-on island.
+- The service has no gesture or screenshot capability. Model text cannot trigger
+  an action. The ILMU voice lifecycle remains untouched.
+
+The OpenRing compact-tree design informed the bounded traversal, but no upstream
+source file or code was copied into this prototype. Adoption and provenance
+review remain open before importing any third-party implementation.
 
 ## Verification gates
 

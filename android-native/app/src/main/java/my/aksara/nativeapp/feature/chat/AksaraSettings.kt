@@ -60,6 +60,7 @@ internal fun AksaraSettings(
                             "Notification"->uiLabel("Notification","Notifikasi")
                             "Voice & Audio"->"Audio"
                             "Voice Diagnostics"->uiLabel("Diagnostics","Diagnostik")
+                            "Dive Deeper"->"Aksara Dive Deeper"
                             "account"->uiLabel("Account","Akaun")
                             else->expanded.ifBlank{uiLabel("Settings","Tetapan")}
                         }
@@ -84,6 +85,7 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Customize","Personalisasi"),"customize",{expanded="customize";customizePage=""})
                             AksaraSettingsRow("Audio","headphones",{notice="";expanded="Voice & Audio"})
+                            AksaraSettingsRow("Dive Deeper","research",{notice="";expanded="Dive Deeper"})
                             AksaraSettingsRow("Chat","chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
                         }
                         AksaraSettingsCluster {
@@ -133,6 +135,7 @@ internal fun AksaraSettings(
                                     }
                                 }
                                 "Voice Models" -> { VoiceModelsContent(state.busy) }
+                                "Dive Deeper" -> DiveDeeperSettings()
                                 "Voice Diagnostics" -> AksaraSettingsCluster(readable=true) { Column(Modifier.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) { VoiceSpeechDiagnostics(state.busy) } }
                                 "Audio Devices" -> {
                                     AksaraSettingsCluster { my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings() }
