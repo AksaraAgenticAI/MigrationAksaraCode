@@ -4,14 +4,14 @@ Owner verified Free Credit-Based plan, no payment method, 300 credits/month, RM0
 
 ## Real performance and allocation
 
-The actual Netlify Server Deploy Preview succeeded: 120.528s full response via GLM-5.3 Flash, and 331.751s live streaming with 15 chapter headings, 47,427 characters, 15,506 deltas, explicit provider_output_limit at the existing wire budget 16,384. No gateway deadline or platform interruption. Native Functions preview declared the 60s envelope but raw EOF around 32.498s; awaiting platform log. Use Server for long inference after physical acceptance and explicit production routing approval, not a timeout workaround or an Edge proxy. Keep the same shared core, Blobs ledger, authentication policy, admission, concurrency and ILMU fallback. No production route change in this draft.
+The actual Netlify Server Deploy Preview succeeded: 120.528s full response via GLM-5.3 Flash, and 331.751s live streaming with 15 chapter headings, 47,427 characters, 15,506 deltas, explicit provider_output_limit at the existing wire budget 16,384. No gateway deadline or platform interruption. Native Functions preview declared the 60s envelope but raw EOF around 32.498s; awaiting platform log. Owner changed the rollout plan at 08:24 MYT and approved production routing preparation in this PR; owner will merge and manually publish. Use Server for long inference, not a timeout workaround or Edge proxy. Physical acceptance remains pending. Keep the same shared core, Blobs ledger, authentication policy, admission, concurrency and ILMU fallback. Production routing is prepared in the branch but not deployed.
 
 ## Capability selection
 
 | Netlify technology | Measured or documented bounds | Decision and efficiency/security implications |
 |---|---|---|
 | Server | Verified deployment; 120s complete, 331s live; Free small one autoscaled instance, 30m request, 20s header, 60s upstream idle | Long inference; Node native fetch/Streams, warm connection reuse without keepalive, scale zero, bounded requests/ledger. No second orchestration engine. |
-| Native Functions | Documented 60s; actual Function preview raw EOF around 32.5s | Keep existing short API/health/installation and media routes. No production inference cutover until approved; do not assume 60s works from docs. |
+| Native Functions | Documented 60s; actual Function preview raw EOF around 32.5s | Keep existing short API/health/installation and media routes. Keep the original Function stream for older APKs; do not assume 60s works from docs. Production publication remains manual. |
 | Edge Functions | 50ms active CPU, 40s header timeout | Only justified for independent light edge admission/rewrite/caching. No direct use now, no added proxy or second security layer. |
 | Background Functions | 15min, initial HTTP 202; no client stream | Only asynchronous user-approved work, idempotency and guarded retries. Not a workaround for interactive streaming; none added. |
 | Scheduled Functions | 30s, production scheduled UTC; billed as Functions | Only genuinely needed maintenance. Never ping/keep Server awake. Existing ledger rollover occurs on real request; no scheduler needed. |

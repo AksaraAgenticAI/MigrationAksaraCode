@@ -1174,7 +1174,7 @@ test("operator-confirmed Netlify 60s budget preserves delayed ILMU headers and b
  }
 });
 
-test("Server preview shared gateway can deliver 300 virtual seconds of GLM SSE with one settlement and no heartbeat",async(t)=>{
+for(const production of [false,true])test(`Server ${production?"production":"preview"} shared gateway can deliver 300 virtual seconds of GLM SSE with one settlement and no heartbeat`,async(t)=>{
  t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,11,29,3)});
  const {default:preview}=await import("../netlify/server/index.mjs");
  const ip="203.0.113.42";
@@ -1185,8 +1185,8 @@ test("Server preview shared gateway can deliver 300 virtual seconds of GLM SSE w
    assert.equal(url,API);posts++;model=JSON.parse(options.body).model;
    return new Response(new ReadableStream({start(controller){upstream=controller;dispatched();}}),{headers:{"content-type":"text/event-stream"}});
   }},async store=>{
-   const request=new Request("https://deploy-preview-337--aksara-native-gateway.netlify.app/api/aksara-native-stream-preview",{method:"POST",body:body({nativeIntentResolved:true},{providers:["ilmu"],effort:"high"})});
-   const response=await preview(request,{ip,deploy:{context:"deploy-preview",published:false,branch:"fix/netlify-streaming-recovery",id:"virtual-deploy"},waitUntil(){}});
+   const request=new Request(production?"https://aksara-native-gateway.netlify.app/api/aksara-native-stream":"https://deploy-preview-337--aksara-native-gateway.netlify.app/api/aksara-native-stream-preview",{method:"POST",body:body({nativeIntentResolved:true},{providers:["ilmu"],effort:"high"})});
+   const response=await preview(request,{ip,deploy:{context:production?"production":"deploy-preview",published:production,branch:production?"main":"fix/netlify-streaming-recovery",id:"virtual-deploy"},waitUntil(){}});
    const read=response.text();
    await Promise.race([started,read.then(()=>{throw new Error("fixture did not dispatch");})]);
    for(let n=0;n<10;n++){
@@ -1203,6 +1203,7 @@ test("Server preview shared gateway can deliver 300 virtual seconds of GLM SSE w
    assert.ok(text.includes("Bab 1 lengkap.")&&text.includes("Bab 10 lengkap."));
    assert.equal(frames.at(-1).provider,"ilmu");assert.notEqual(frames.at(-1).partial,true);
    assert.equal(frames.at(-1).gatewayTransport.elapsedMs,300000);
+   assert.equal(frames.at(-1).gatewayTransport.runtime,production?"netlify-server":"netlify-server-preview");
    assert.ok(!frames.some(x=>x.type==="ping"));assert.deepEqual(only(store).held,{});
   });
 });

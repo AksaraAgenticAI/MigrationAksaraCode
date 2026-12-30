@@ -46,15 +46,14 @@ export async function readNativeBody(request,limit=MAX_BODY,timeoutMs=30000){
  finally{clearTimeout(timer);request.signal.removeEventListener("abort",stop);reader.releaseLock();}
 }
 export default (request,...grants)=>inLanguage(request.headers,()=>stream(request,...grants));
-// The only long-running caller is the separately admitted Server preview
-// entry point. It shares this exact stream and gateway core.
-export function netlifyServerPreviewStream(request,context){
- return inLanguage(request.headers,()=>stream(request,null,"",null,context,true));
+// Only the separately admitted Server adapter selects a long-running runtime.
+export function netlifyServerStream(request,context,preview=false){
+ return inLanguage(request.headers,()=>stream(request,null,"",null,context,preview?"netlify-server-preview":"netlify-server"));
 }
-async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null,serverPreview=false){
+async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null,serverRuntime=null){
  const ingressStarted=Date.now(),clientId=request.headers.get("X-Aksara-Request-Id");
  const requestId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(clientId||"")?clientId:randomUUID();
- const runtime=serverPreview?"netlify-server-preview":"netlify",envelopeMs=serverPreview?1800000:functionEnvelopeMs(),platformDeadline=ingressStarted+envelopeMs;
+ const runtime=serverRuntime||"netlify",envelopeMs=serverRuntime?1800000:functionEnvelopeMs(),platformDeadline=ingressStarted+envelopeMs;
  const boundedId=value=>typeof value==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(value)?value:null;
  const versionId=boundedId(context?.deploy?.id||process.env.DEPLOY_ID);
  const platformRequestId=boundedId(context?.requestId);
@@ -76,7 +75,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  if(request.headers.get("origin")&&request.headers.get("origin")!==origin)return fail(403,say("This origin is not allowed.","Origin tidak dibenarkan."));
  if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,say("The request is too large.","Permintaan terlalu besar."));
  trace("ingress",{envelopeMs});
- let body;try{body=await readNativeBody(request,MAX_BODY,Math.min(serverPreview?10000:30000,platformDeadline-Date.now()-3000));}
+ let body;try{body=await readNativeBody(request,MAX_BODY,Math.min(serverRuntime?10000:30000,platformDeadline-Date.now()-3000));}
  catch(e){trace("body_rejected",{status:e.status||400});return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
  trace("body_received");
  const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false,terminal=false,firstDelta=false;
@@ -147,7 +146,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     const requestHeaders=Object.fromEntries(request.headers);
     // Netlify supplies the client identity; never use a caller-supplied
     // x-nf-client-connection-ip on the new long-running route.
-    if(serverPreview)requestHeaders["x-nf-client-connection-ip"]=context.ip;
+    if(serverRuntime)requestHeaders["x-nf-client-connection-ip"]=context.ip;
     const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:requestHeaders,body,
       signal:abort.signal,streamDeadline,streamEnvelopeMs:envelopeMs,streamRuntime:runtime,onProviderTiming:trace,afterAnswer:work=>{bookkeeping=work;},
       onStage:phase=>{trace("stage",{phase});emit({type:"stage",phase});},

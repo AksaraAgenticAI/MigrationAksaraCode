@@ -19,8 +19,8 @@ internal class GatewayAttemptAudit(
     private val attempted=linkedMapOf<String,String>()
 
     /** An echoed header AND the exact HTTP UUID are necessary to trust gateway timing.
-     * Only the caller's explicit stream route selects the expected runtime. Production
-     * accepts Netlify Functions, never Server Preview metadata. */
+     * Only the caller's exact stream route selects the expected runtime;
+     * production cannot accept preview or Function metadata. */
     fun accept(frame:JSONObject?):Boolean{
         if(!correlated||frame==null||frame.optString("requestId")!=requestId||frame.optString("runtime")!=expectedRuntime)return false
         remote["Gateway runtime"]=expectedRuntime
@@ -32,7 +32,7 @@ internal class GatewayAttemptAudit(
         val commit=frame.optString("deploymentRevision")
         if(commit.length==40&&commit.all{it in '0'..'9'||it in 'a'..'f'})
             remote["Gateway deployment revision"]=commit
-        val remoteLimitMs=if(expectedRuntime=="netlify-server-preview")1_800_000.0 else 60_000.0
+        val remoteLimitMs=if(expectedRuntime=="netlify-server"||expectedRuntime=="netlify-server-preview")1_800_000.0 else 60_000.0
         for((key,label) in fields){
             val value=(frame.opt(key) as? Number)?.toDouble()?:continue
             if(value.isFinite()&&value%1==0.0&&value in 0.0..remoteLimitMs)remote[label]=value.toLong().toString()

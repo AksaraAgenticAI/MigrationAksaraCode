@@ -12,6 +12,7 @@ object BackendRoutes {
     const val PRODUCTION = "https://aksara-native-gateway.netlify.app"
     const val CHAT = "/.netlify/functions/aksara-native-chat"
     const val STREAM = "/.netlify/functions/aksara-native-stream"
+    internal const val NETLIFY_SERVER_STREAM = "/api/aksara-native-stream"
     internal const val NETLIFY_PREVIEW_STREAM = "/api/aksara-native-stream-preview"
     const val MCP = "/.netlify/functions/aksara-native-mcp"
     const val LIVE_TOKEN = "/.netlify/functions/bilik-antara-live-token"
@@ -33,7 +34,20 @@ object BackendRoutes {
 
     internal fun streamPath(origin:String,configured:String=configuredOrigin,
         debug:Boolean=BuildConfig.DEBUG,server:Boolean=BuildConfig.NETLIFY_PREVIEW_SERVER):String =
-        if(server&&netlifyPreviewOrigin(origin,configured,debug))NETLIFY_PREVIEW_STREAM else STREAM
+        when {
+            origin==PRODUCTION&&configured==PRODUCTION -> NETLIFY_SERVER_STREAM
+            server&&netlifyPreviewOrigin(origin,configured,debug) -> NETLIFY_PREVIEW_STREAM
+            else -> STREAM
+        }
+
+    internal fun isServerStream(path:String):Boolean =
+        path==NETLIFY_SERVER_STREAM||path==NETLIFY_PREVIEW_STREAM
+
+    internal fun streamRuntime(path:String):String = when(path){
+        NETLIFY_SERVER_STREAM -> "netlify-server"
+        NETLIFY_PREVIEW_STREAM -> "netlify-server-preview"
+        else -> "netlify"
+    }
 }
 object BackendNetworkErrors {
     fun transportFailed(error: Throwable): Boolean {

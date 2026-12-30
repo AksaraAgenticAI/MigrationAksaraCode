@@ -137,16 +137,15 @@ private fun retryAfter(response: Response, payload: JSONObject): String? =
 internal object ChatTransportBudget {
     const val CALL_TIMEOUT_SECONDS = 170L
     const val COLLECTION_TIMEOUT_MS = (CALL_TIMEOUT_SECONDS + 20L) * 1000L
-    // Netlify Server's documented maximum wall time is 30 minutes. Only
-    // its explicitly selected debug route receives the transport safety margin.
-    private const val SERVER_PREVIEW_CALL_TIMEOUT_SECONDS = 1820L
+    // Netlify Server's 30-minute wall time applies only to the exact Server routes.
+    private const val SERVER_CALL_TIMEOUT_SECONDS = 1820L
     fun gatewayCollectionTimeoutMs(origin:String):Long =
-        if(BackendRoutes.streamPath(origin)==BackendRoutes.NETLIFY_PREVIEW_STREAM)
-            (SERVER_PREVIEW_CALL_TIMEOUT_SECONDS+20L)*1000L else COLLECTION_TIMEOUT_MS
+        if(BackendRoutes.isServerStream(BackendRoutes.streamPath(origin)))
+            (SERVER_CALL_TIMEOUT_SECONDS+20L)*1000L else COLLECTION_TIMEOUT_MS
 
-    fun extendPreviewCall(call:Call,origin:String) {
-        if(BackendRoutes.streamPath(origin)==BackendRoutes.NETLIFY_PREVIEW_STREAM)
-            call.timeout().timeout(SERVER_PREVIEW_CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
+    fun extendServerCall(call:Call,origin:String) {
+        if(BackendRoutes.isServerStream(BackendRoutes.streamPath(origin)))
+            call.timeout().timeout(SERVER_CALL_TIMEOUT_SECONDS,TimeUnit.SECONDS)
     }
     // Long direct inference is distinct from connection setup and short gateway requests.
     const val DIRECT_INFERENCE_TIMEOUT_SECONDS = 35L * 60L
@@ -532,13 +531,13 @@ class ChatApi(val origin: String, private val client: OkHttpClient = sharedChatC
         val streamRequest = request(streamPath, payload).newBuilder()
             .header("X-Aksara-Request-Id", requestId).build()
         val call = client.newCall(Dispatch.track(streamRequest))
-        ChatTransportBudget.extendPreviewCall(call,origin)
+        ChatTransportBudget.extendServerCall(call,origin)
         val transportStarted=System.nanoTime()
         fun elapsedMs()=(System.nanoTime()-transportStarted)/1_000_000L
         fun trace(event: String) = emitChatTiming("requestId=$requestId $event elapsedMs="+elapsedMs())
         val receipt=GatewayAttemptAudit(streamRequest.url.host,requestId,
             TimeUnit.NANOSECONDS.toMillis(call.timeout().timeoutNanos()),client.readTimeoutMillis.toLong(),
-            if(streamPath==BackendRoutes.NETLIFY_PREVIEW_STREAM)"netlify-server-preview" else "netlify")
+            BackendRoutes.streamRuntime(streamPath))
         suspend fun publish(phase:String){
             receipt.phase=phase
             if(transportAudit)send(ChatEvent.Stage("",audit=receipt.attempt(elapsedMs())))

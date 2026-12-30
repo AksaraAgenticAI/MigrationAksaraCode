@@ -149,8 +149,9 @@ async function handler(event){
  const extendedStream=r.purpose==="chat"&&typeof event.onDelta==="function"&&Number.isSafeInteger(event.streamDeadline);
  // Only a server-owned transport policy can set this envelope; request JSON
  // is never consulted. Direct/legacy internal callers retain the old bound.
+ const isNetlifyServer=event.streamRuntime==="netlify-server"||event.streamRuntime==="netlify-server-preview";
  const explicitEnvelope=extendedStream&&Number.isSafeInteger(event.streamEnvelopeMs)&&
-  event.streamEnvelopeMs>=20000&&event.streamEnvelopeMs<=(event.streamRuntime==="netlify-server-preview"?1800000:60000)?event.streamEnvelopeMs:0;
+  event.streamEnvelopeMs>=20000&&event.streamEnvelopeMs<=(isNetlifyServer?1800000:60000)?event.streamEnvelopeMs:0;
  const inferenceBudget=extendedStream?Math.max(1,Math.min(explicitEnvelope||50000,event.streamDeadline-Date.now())):24500;
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
  event.onProviderTiming?.("inference_budget",{inferenceBudgetMs:inferenceBudget});
@@ -159,7 +160,7 @@ async function handler(event){
  // bounded 32s pre-admission window within the actual operator envelope,
  // retaining the existing reserve for eligible fallback/intent recovery.
  const attemptCap=(provider,streaming)=>provider===Ilmu.ID&&explicitEnvelope?
-  (streaming?(event.streamRuntime==="netlify-server-preview"?50000:32000):explicitEnvelope):(streaming&&extendedStream?12000:18000);
+  (streaming?(isNetlifyServer?50000:32000):explicitEnvelope):(streaming&&extendedStream?12000:18000);
  let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
  const preAdmissionFailures=new Map();
  // What this instance has measured, joined with what the app remembers from others.

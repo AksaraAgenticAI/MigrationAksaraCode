@@ -394,7 +394,6 @@ class ChatApiTest {
             "https://deploy-preview-0337--aksara-native-gateway.netlify.app",
             "https://deploy-preview-337--aksara-native-gateway.netlify.app/",
             preview+":443",preview+"?secret=x",preview+".example.com",
-            "https://aksara-native-gateway.netlify.app",
             "https://deploy-preview-337--another.netlify.app")){
             assertFalse(bad,BackendRoutes.netlifyPreviewOrigin(bad,bad,true))
             assertEquals(BackendRoutes.STREAM,BackendRoutes.streamPath(bad,bad,true,true))
@@ -405,7 +404,11 @@ class ChatApiTest {
         assertEquals(BackendRoutes.STREAM,BackendRoutes.streamPath(preview,preview,true,false))
         assertEquals("/api/aksara-native-stream-preview",BackendRoutes.streamPath(preview,preview,true,true))
         assertEquals(170L,ChatTransportBudget.CALL_TIMEOUT_SECONDS)
-        assertEquals(190_000L,ChatTransportBudget.gatewayCollectionTimeoutMs(BackendRoutes.PRODUCTION))
+        assertEquals(1_840_000L,ChatTransportBudget.gatewayCollectionTimeoutMs(BackendRoutes.PRODUCTION))
+        assertEquals(190_000L,ChatTransportBudget.gatewayCollectionTimeoutMs("http://localhost"))
+        assertEquals(BackendRoutes.NETLIFY_SERVER_STREAM,BackendRoutes.streamPath(BackendRoutes.PRODUCTION,BackendRoutes.PRODUCTION,false,false))
+        assertEquals(BackendRoutes.STREAM,BackendRoutes.streamPath(BackendRoutes.PRODUCTION,preview,true,true))
+        assertEquals("netlify-server",BackendRoutes.streamRuntime(BackendRoutes.NETLIFY_SERVER_STREAM))
     }
 
     @Test fun serverRuntimeMetadataRequiresExplicitServerExpectationAndRemainsBounded(){
@@ -415,8 +418,16 @@ class ChatApiTest {
         val server=GatewayAttemptAudit("fixture","same-id",1_820_000,165_000,"netlify-server-preview")
         function.correlated=true
         server.correlated=true
+        val production=GatewayAttemptAudit("fixture","same-id",1_820_000,165_000,"netlify-server")
+        production.correlated=true
+        assertFalse(production.accept(transport))
         assertFalse(function.accept(transport))
         assertTrue(server.accept(transport))
+        transport.put("runtime","netlify-server")
+        assertTrue(production.accept(transport))
+        assertEquals("1800000",production.attempt(40_000)["Gateway attempt envelope ms"])
+        assertFalse(server.accept(transport))
+        transport.put("runtime","netlify-server-preview")
         val audit=server.attempt(40_000)
         assertEquals("netlify-server-preview",audit["Gateway attempt runtime"])
         assertEquals("1800000",audit["Gateway attempt envelope ms"])

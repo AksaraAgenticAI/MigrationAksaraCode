@@ -2905,7 +2905,7 @@ test("Netlify Server preview admits changing mobile IPs only on exact deploy and
  const ctx={ip:"203.0.113.42",deploy:{context:"deploy-preview",published:false,branch:"fix/netlify-streaming-recovery",id:"fixture-deploy"},waitUntil(){}};
  let calls=0,seen;backend.handler=e=>{calls++;seen=e;return Promise.resolve({statusCode:200,body:'{"reply":"fixture"}'});};
  try{
-  assert.deepEqual(config,{path:"/api/aksara-native-stream-preview",size:"small",region:"cmh",scale:{min:0,max:1}});
+  assert.deepEqual(config,{path:["/api/aksara-native-stream","/api/aksara-native-stream-preview"],size:"small",region:"cmh",scale:{min:0,max:1}});
   const mobile=await preview(request(),{...ctx,ip:"203.0.113.99"});
   assert.equal(mobile.status,200);assert.equal((await mobile.text()).trim().split("\n").map(JSON.parse).at(-1).type,"done");
   assert.equal(seen.headers["x-nf-client-connection-ip"],"203.0.113.99");assert.equal(calls,1);calls=0;
@@ -2920,5 +2920,27 @@ test("Netlify Server preview admits changing mobile IPs only on exact deploy and
   assert.equal(seen.streamRuntime,"netlify-server-preview");assert.equal(seen.streamEnvelopeMs,1800000);
   assert.equal(frames.find(f=>f.type==="transport").runtime,"netlify-server-preview");
   assert.equal(frames.at(-1).type,"done");assert.ok(!frames.some(f=>f.type==="ping"));
+ }finally{backend.handler=old;}
+});
+
+
+test("published main Server uses the full shared envelope and denies untrusted deploys",async()=>{
+ const {default:server}=await import("../netlify/server/index.mjs");
+ const backend=require("../netlify/functions/aksara-native-chat"),old=backend.handler;
+ const request=(path="/api/aksara-native-stream")=>new Request("https://aksara-native-gateway.netlify.app"+path,{method:"POST",headers:{"x-nf-client-connection-ip":"198.51.100.7"},body:"{}"});
+ const ctx={ip:"203.0.113.42",deploy:{context:"production",published:true,branch:"main",id:"production-fixture"},waitUntil(){}};
+ let calls=0,seen;backend.handler=e=>{calls++;seen=e;return Promise.resolve({statusCode:200,body:'{"reply":"fixture"}'});};
+ try{
+  for(const deny of [{...ctx,ip:undefined},{...ctx,deploy:{...ctx.deploy,published:false}},{...ctx,deploy:{...ctx.deploy,context:"deploy-preview"}},{...ctx,deploy:{...ctx.deploy,branch:"other"}}]){
+   assert.equal((await server(request(),deny)).status,403);
+  }
+  assert.equal((await server(request("/api/aksara-native-stream-preview"),ctx)).status,403);
+  assert.equal(calls,0);
+  const response=await server(request(),ctx);
+  const frames=(await response.text()).trim().split("\n").map(JSON.parse);
+  assert.equal(response.status,200);assert.equal(calls,1);assert.equal(seen.streamRuntime,"netlify-server");
+  assert.equal(seen.headers["x-nf-client-connection-ip"],ctx.ip);assert.equal(seen.streamEnvelopeMs,1800000);
+  assert.equal(frames.find(f=>f.type==="transport").runtime,"netlify-server");
+  assert.equal(frames.at(-1).type,"done");
  }finally{backend.handler=old;}
 });
