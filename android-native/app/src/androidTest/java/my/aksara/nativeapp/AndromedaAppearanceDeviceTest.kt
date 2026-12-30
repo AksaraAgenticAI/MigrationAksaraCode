@@ -1,0 +1,214 @@
+package my.aksara.nativeapp
+
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.Rect
+import android.os.SystemClock
+import androidx.compose.ui.graphics.Color
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiObject2
+import java.io.File
+import my.aksara.nativeapp.core.design.AksaraAppearanceController
+import my.aksara.nativeapp.core.design.AksaraThemeState
+import my.aksara.nativeapp.feature.dashboard.DashboardModule
+import my.aksara.nativeapp.feature.dashboard.DashboardModules
+import my.aksara.nativeapp.feature.dashboard.moduleIntent
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Actual installed module windows, no mocked artwork, content or network.
+ * The tested labels are ordinary foreground roles, not media artwork/semantic badges.
+ * Run on the disposable offline Forge emulator, never a user's live phone. */
+class AndromedaAppearanceDeviceTest {
+    private val modules=DashboardModules.all.filter{it.activity!=null}
+
+    @Test fun nativeModulesInIvoryAndAfterThemeRecreation()=AppOnScreen().use{app->
+        assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
+        withAppearance(app){
+            // First open: actual app's automatic palette on the owner's artwork.
+            setAppearance(app,"default")
+            modules.forEach{openModule(app,it,"ivory")}
+            // The real integrated activities are recreated while their processes
+            // may stay alive, so this tests preference refresh, not a process kill.
+            setAppearance(app,"dark")
+            modules.forEach{openModule(app,it,"dark")}
+            setAppearance(app,"default")
+            modules.forEach{openModule(app,it,"ivory-return")}
+        }
+    }
+
+    @Test fun saraCharacterControlsInIvory()=AppOnScreen().use{app->
+        assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
+        withAppearance(app){
+            setAppearance(app,"default")
+            app.open()
+            app.tap(By.desc("Settings")){app.find(By.text("Customize"))!=null}
+            app.tap(By.text("Customize")){app.find(By.text("Character"))!=null}
+            app.tap(By.text("Character")){app.find(By.text("Where She Appears"))!=null}
+            val marker=app.see(By.text("Where She Appears"))
+            capture(app,"sara","ivory",marker,true)
+        }
+    }
+
+    // Snapshot only the test's appearance settings. No account, history,
+    // media, service or security settings are changed.
+    private fun withAppearance(app:AppOnScreen,block:()->Unit){
+        val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
+        val before=prefs.all.toMap()
+        try{block()}finally{
+            val edit=prefs.edit().clear()
+            before.forEach{(key,value)->when(value){
+                is String->edit.putString(key,value)
+                is Boolean->edit.putBoolean(key,value)
+                is Int->edit.putInt(key,value)
+                is Long->edit.putLong(key,value)
+                is Float->edit.putFloat(key,value)
+                is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet())
+                else->Unit
+            }}
+            check(edit.commit())
+        }
+    }
+
+    private fun setAppearance(app:AppOnScreen,theme:String){
+        app.main{
+            AksaraAppearanceController(app.app).apply{
+                reset()
+                this.theme(theme)
+            }
+            assertEquals(theme,AksaraThemeState.theme)
+            assertEquals(if(theme=="dark")Color.White else Color.Black,AksaraThemeState.foreground)
+        }
+        // Ordinary commit barrier lets already queued owner preference writes
+        // finish before the separately hosted module reads the new appearance.
+        val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
+        assertTrue(prefs.edit().putString("forge_appearance_receipt",theme+"-"+SystemClock.uptimeMillis()).commit())
+    }
+
+    internal fun verifyColdSwatches(app:AppOnScreen){
+        modules.forEach{openModule(app,it,"swatch-restart")}
+    }
+
+    private fun openModule(app:AppOnScreen,module:DashboardModule,phase:String){
+        val component=checkNotNull(module.activity)
+        val intent=moduleIntent(app.app,component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        app.app.startActivity(intent)
+        val namespace=component.substringBeforeLast('.')
+        app.until("active ${module.id} window",30_000,{
+            app.shell("dumpsys activity activities").lineSequence().filter{"ResumedActivity" in it}.joinToString("\n")
+        }){
+            app.device.currentPackageName==app.app.packageName&&
+                app.shell("dumpsys activity activities").lineSequence().any{
+                    ("topResumedActivity" in it||"mResumedActivity" in it)&&namespace in it
+                }
+        }
+        val candidates=when(module.id){
+            // Library is an ordinary wallpaper surface, unlike the album-art hero.
+            "music"->{
+                app.until("Mochy Library navigation",30_000){app.find(By.desc("Library"))!=null||app.find(By.text("Library"))!=null}
+                (app.find(By.desc("Library"))?:app.find(By.text("Library")))?.click()
+                listOf(By.textContains("Search library"),By.text("Library songs will show up here"),By.text("Your playlists will show up here"),By.text("Library"))
+            }
+            "editor"->listOf(By.text("Powered By Concat"),By.text("Editor"),By.text("New project"),By.text("Projects"))
+            "firewall"->listOf(By.text("Warden"),By.text("Protection is off"),By.text("Blocked"),By.text("Connects"))
+            "browser"->listOf(By.text("Search or enter address"),By.text("Bookmarks"),By.text("Recent"),By.desc("Search or enter address"))
+            // Offline service availability is not inferred. Only the visible
+            // app's ordinary chrome/tab text is evaluated.
+            "streaming"->listOf(By.text("Live"),By.text("Trending"),By.text("Subscriptions"),By.text("Bookmarks"),By.text("Settings"),By.text("Stream"))
+            else->error("Missing acceptance marker for ${module.id}")
+        }
+        var marker:UiObject2?=null
+        app.until("ordinary ${module.id} label",30_000){
+            marker=candidates.firstNotNullOfOrNull(app::find)
+            marker!=null
+        }
+        SystemClock.sleep(900)
+        // Re-read after settling to avoid using a stale composition node.
+        marker=candidates.firstNotNullOfOrNull(app::find)?:marker
+        val cold=phase=="swatch-restart"
+        capture(app,module.id,phase,checkNotNull(marker),phase!="dark"&&!cold,expectedBlueInk=cold)
+        if(cold){
+            // Shared Dashboard icon is ordinary chrome, not selection or album art.
+            val dashboard=app.see(By.desc("Dashboard"),30_000)
+            capture(app,module.id,"swatch-restart-icon",dashboard,true)
+        }
+        app.shell("input keyevent KEYCODE_HOME")
+    }
+
+    private fun capture(app:AppOnScreen,module:String,phase:String,marker:UiObject2,darkInk:Boolean,expectedBlueInk:Boolean=false){
+        val folder=File(app.app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
+        val name="andromeda-$module-$phase"
+        val png=File(folder,"$name.png")
+        val xml=File(folder,"$name.xml")
+        val bounds=Rect(marker.visibleBounds)
+        val label=marker.text?.takeIf{it.isNotBlank()}?:marker.contentDescription?.takeIf{it.isNotBlank()}?:module
+        assertTrue("No real screenshot: $name",app.device.takeScreenshot(png))
+        xml.outputStream().use{app.device.dumpWindowHierarchy(it)}
+        check(png.length()>24&&xml.length()>0)
+        val bitmap=checkNotNull(BitmapFactory.decodeFile(png.absolutePath)){"Unreadable screenshot $name"}
+        try{
+            check(bounds.intersect(0,0,bitmap.width,bitmap.height)&&bounds.width()>0&&bounds.height()>0)
+            val pixels=IntArray(bounds.width()*bounds.height())
+            bitmap.getPixels(pixels,0,bounds.width(),bounds.left,bounds.top,bounds.width(),bounds.height())
+            // Dark glyph cores are distinguishable from the subtle shadow of
+            // white text; Ivory is warm, so near-white neutral cores do not
+            // count the cream background itself. Anti-aliased edges are ignored.
+            var dark=0;var light=0;var warm=0;var blue=0
+            pixels.forEach{pixel->
+                val r=android.graphics.Color.red(pixel);val g=android.graphics.Color.green(pixel);val b=android.graphics.Color.blue(pixel)
+                if(maxOf(r,g,b)<80)dark++
+                if(minOf(r,g,b)>235)light++
+                if(r>=200&&g>=185&&b>=155&&r-b>=10)warm++
+                if(b-r>=24&&b-g>=12)blue++
+            }
+            val enough=maxOf(5,pixels.size/500)
+            val passed=if(expectedBlueInk)blue>=enough&&warm>=enough else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
+            File(folder,"$name.appearance.json").writeText(JSONObject()
+                .put("module",module).put("phase",phase).put("label",label)
+                .put("width",bitmap.width).put("height",bitmap.height)
+                .put("left",bounds.left).put("top",bounds.top).put("right",bounds.right).put("bottom",bounds.bottom)
+                .put("darkGlyphPixels",dark).put("lightGlyphPixels",light).put("warmBackgroundPixels",warm)
+                .put("blueGlyphPixels",blue).put("expectedBlueInk",expectedBlueInk)
+                .put("requiredPixels",enough).put("expectedDarkInk",darkInk).put("passed",passed).toString())
+            assertTrue("Ordinary foreground $module $phase [$label] dark=$dark light=$light warm=$warm blue=$blue min=$enough",passed)
+        }finally{bitmap.recycle()}
+    }
+}
+
+
+/** Paired with the next test by Forge, which force-stops the disposable app in between.
+ * No personal data or media. Ordinary preferences are written through the real owner. */
+class AppearanceColdRestartSetupTest {
+    @Test fun setSeparateOwnerSwatches()=AppOnScreen().use{app->
+        assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
+        app.main{
+            AksaraAppearanceController(app.app).apply{
+                reset()
+                assertTrue(colors("000000","79B9EF",customIconInk=true,customFontInk=true))
+            }
+        }
+        assertTrue(app.app.getSharedPreferences("aksara_appearance_v1",0).edit()
+            .putString("forge_appearance_receipt","cold-swatch").commit())
+    }
+}
+class AppearanceColdRestartVerificationTest {
+    @Test fun realModuleColdStartInheritsSeparateSwatches()=AppOnScreen().use{app->
+        assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
+        val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
+        assertEquals("cold-swatch",prefs.getString("forge_appearance_receipt",null))
+        try{
+            val bundle=checkNotNull(app.app.contentResolver.call(
+                android.net.Uri.parse("content://${app.app.packageName}.appearance"),"snapshot",null,null))
+            assertEquals(0xFF000000.toInt(),bundle.getInt("iconArgb"))
+            assertEquals(0xFF79B9EF.toInt(),bundle.getInt("textArgb"))
+            assertTrue(bundle.getBoolean("customFontInk"))
+            assertTrue(bundle.getBoolean("customIconInk"))
+            AndromedaAppearanceDeviceTest().verifyColdSwatches(app)
+        }finally{
+            app.main{AksaraAppearanceController(app.app).reset()}
+            prefs.edit().remove("forge_appearance_receipt").commit()
+        }
+    }
+}

@@ -1,0 +1,258 @@
+diff --git a/app/src/main/java/org/schabi/newpipe/MainActivity.java b/app/src/main/java/org/schabi/newpipe/MainActivity.java
+index 267e6f9..bb269de 100644
+--- a/app/src/main/java/org/schabi/newpipe/MainActivity.java
++++ b/app/src/main/java/org/schabi/newpipe/MainActivity.java
+@@ -65,6 +65,7 @@ import org.schabi.newpipe.databinding.DrawerHeaderBinding;
+ import org.schabi.newpipe.databinding.DrawerLayoutBinding;
+ import org.schabi.newpipe.databinding.InstanceSpinnerLayoutBinding;
+ import org.schabi.newpipe.databinding.ToolbarLayoutBinding;
++import org.schabi.newpipe.aksara.AksaraNativeInk;
+ import org.schabi.newpipe.error.ErrorUtil;
+ import org.schabi.newpipe.extractor.NewPipe;
+ import org.schabi.newpipe.extractor.StreamingService;
+@@ -180,6 +181,7 @@ public class MainActivity extends AppCompatActivity {
+         setSupportActionBar(toolbarLayoutBinding.toolbar);
+         try {
+             setupDrawer();
++            AksaraNativeInk.chrome(toolbarLayoutBinding.toolbar, drawerLayoutBinding.navigation);
+         } catch (final Exception e) {
+             ErrorUtil.showUiErrorSnackbar(this, "Setting up drawer", e);
+         }
+diff --git a/app/src/main/java/org/schabi/newpipe/views/NewPipeTextView.java b/app/src/main/java/org/schabi/newpipe/views/NewPipeTextView.java
+index dd3f20f..054f424 100644
+--- a/app/src/main/java/org/schabi/newpipe/views/NewPipeTextView.java
++++ b/app/src/main/java/org/schabi/newpipe/views/NewPipeTextView.java
+@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
+ import androidx.appcompat.widget.AppCompatTextView;
+
+ import org.schabi.newpipe.util.NewPipeTextViewHelper;
++import org.schabi.newpipe.aksara.AksaraNativeInk;
+ import org.schabi.newpipe.util.external_communication.ShareUtils;
+
+ /**
+@@ -25,16 +26,19 @@ public class NewPipeTextView extends AppCompatTextView {
+
+     public NewPipeTextView(@NonNull final Context context) {
+         super(context);
++        AksaraNativeInk.text(this, null);
+     }
+
+     public NewPipeTextView(@NonNull final Context context, @Nullable final AttributeSet attrs) {
+         super(context, attrs);
++        AksaraNativeInk.text(this, attrs);
+     }
+
+     public NewPipeTextView(@NonNull final Context context,
+                            @Nullable final AttributeSet attrs,
+                            final int defStyleAttr) {
+         super(context, attrs, defStyleAttr);
++        AksaraNativeInk.text(this, attrs);
+     }
+
+     @Override
+diff --git a/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java b/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java
+index fb21a80..dd780b9 100644
+--- a/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java
++++ b/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java
+@@ -7,6 +7,7 @@ import android.view.View;
+ import androidx.annotation.NonNull;
+
+ import com.google.android.material.tabs.TabLayout;
++import org.schabi.newpipe.aksara.AksaraNativeInk;
+
+ /**
+  * A TabLayout that is scrollable when tabs exceed its width.
+@@ -20,15 +21,18 @@ public class ScrollableTabLayout extends TabLayout {
+
+     public ScrollableTabLayout(final Context context) {
+         super(context);
++        AksaraNativeInk.tabs(this);
+     }
+
+     public ScrollableTabLayout(final Context context, final AttributeSet attrs) {
+         super(context, attrs);
++        AksaraNativeInk.tabs(this);
+     }
+
+     public ScrollableTabLayout(final Context context, final AttributeSet attrs,
+                                final int defStyleAttr) {
+         super(context, attrs, defStyleAttr);
++        AksaraNativeInk.tabs(this);
+     }
+
+     @Override
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index d0e9207..1c49558 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -100,6 +100,7 @@
+
+     <!-- Dialogs -->
+     <style name="LightDialogTheme" parent="AksaraDialogType">
++        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/light_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+         <item name="colorAccent">@color/light_youtube_accent_color</item>
+@@ -109,6 +110,7 @@
+     </style>
+
+     <style name="DarkDialogTheme" parent="AksaraDialogType">
++        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/dark_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
+         <item name="colorAccent">@color/dark_youtube_accent_color</item>
+@@ -118,6 +120,7 @@
+     </style>
+
+     <style name="LightDialogMinWidthTheme" parent="Theme.AppCompat.DayNight.Dialog.MinWidth">
++        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/light_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+         <item name="colorAccent">@color/light_youtube_accent_color</item>
+@@ -127,6 +130,7 @@
+     </style>
+
+     <style name="DarkDialogMinWidthTheme" parent="Theme.AppCompat.DayNight.Dialog.MinWidth">
++        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/dark_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
+         <item name="colorAccent">@color/dark_youtube_accent_color</item>
+diff --git a/app/src/main/res/values/styles_misc.xml b/app/src/main/res/values/styles_misc.xml
+index f8d4852..28abdc2 100644
+--- a/app/src/main/res/values/styles_misc.xml
++++ b/app/src/main/res/values/styles_misc.xml
+@@ -88,6 +88,7 @@
+     </style>
+
+     <style name="WhiteTintTheme">
++        <item name="aksaraPreserveForeground">true</item>
+         <item name="colorAccent">@color/dark_youtube_accent_color</item>
+         <item name="colorControlActivated">@color/dark_youtube_accent_color</item>
+         <item name="colorControlNormal">@color/white</item>
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/composable/NotificationActionSlot.kt b/shared/src/commonMain/kotlin/net/newpipe/app/composable/NotificationActionSlot.kt
+index 00ec739..6c48393 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/composable/NotificationActionSlot.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/composable/NotificationActionSlot.kt
+@@ -18,7 +18,7 @@ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.Checkbox
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Text
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt b/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt
+index f7f34b0..aa81dd4 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/composable/PreferenceRow.kt
+@@ -7,7 +7,7 @@ package net.newpipe.app.composable
+
+ import net.newpipe.app.aksara.aksaraCard
+ import androidx.compose.foundation.clickable
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/composable/TopAppBar.kt b/shared/src/commonMain/kotlin/net/newpipe/app/composable/TopAppBar.kt
+index 7f10299..c5ceb7e 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/composable/TopAppBar.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/composable/TopAppBar.kt
+@@ -6,7 +6,7 @@
+ package net.newpipe.app.composable
+
+ import androidx.compose.foundation.layout.RowScope
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TopAppBar
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/ChannelNotificationSettingsScreen.kt b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/ChannelNotificationSettingsScreen.kt
+index bb3aff5..ca67378 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/ChannelNotificationSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/ChannelNotificationSettingsScreen.kt
+@@ -14,7 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.selection.toggleable
+ import androidx.compose.material3.Checkbox
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/MainPageContentSettingsScreen.kt b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/MainPageContentSettingsScreen.kt
+index b3a531d..f88057c 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/MainPageContentSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/MainPageContentSettingsScreen.kt
+@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.FloatingActionButton
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/PeertubeInstanceSettingsScreen.kt b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/PeertubeInstanceSettingsScreen.kt
+index 3ff475c..00c87ee 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/PeertubeInstanceSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/PeertubeInstanceSettingsScreen.kt
+@@ -30,7 +30,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
+ import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.FloatingActionButton
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsHomeScreen.kt b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsHomeScreen.kt
+index 0262bfe..91a9176 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsHomeScreen.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsHomeScreen.kt
+@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.navigationBars
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.items
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.Scaffold
+ import androidx.compose.runtime.Composable
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsSearchScreen.kt b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsSearchScreen.kt
+index 87d763c..9bb7baa 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsSearchScreen.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/screen/settings/SettingsSearchScreen.kt
+@@ -23,7 +23,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
+ import androidx.compose.foundation.text.input.TextFieldState
+ import androidx.compose.foundation.text.input.clearText
+ import androidx.compose.foundation.text.input.rememberTextFieldState
+-import androidx.compose.material3.Icon
++import net.newpipe.app.aksara.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.LocalContentColor
+ import androidx.compose.material3.MaterialTheme
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
+index e05a0a2..0cf5e21 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
+@@ -29,6 +29,7 @@ import net.newpipe.app.aksara.aksaraDarkScheme
+ import net.newpipe.app.aksara.aksaraGlassScheme
+ import net.newpipe.app.aksara.aksaraLightScheme
+ import net.newpipe.app.aksara.aksaraTypography
++import net.newpipe.app.aksara.aksaraTextInk
+ import net.newpipe.app.aksara.aksaraWallpaper
+ import net.newpipe.app.aksara.isAksaraGlass
+ import net.newpipe.app.aksara.isAksaraLight
+@@ -186,7 +187,9 @@ fun AppTheme(
+     },
+     content: @Composable () -> Unit
+ ) {
+-    MaterialExpressiveTheme(colorScheme = colorScheme, typography = aksaraTypography()) {
++    val ink = if (isPreview) colorScheme.onSurface else aksaraTextInk(colorScheme.surface)
++    val foreground = colorScheme.copy(onSurface = ink, onSurfaceVariant = ink, onBackground = ink)
++    MaterialExpressiveTheme(colorScheme = foreground, typography = aksaraTypography()) {
+         Box(modifier = Modifier.fillMaxSize().aksaraWallpaper()) {
+             content()
+         }

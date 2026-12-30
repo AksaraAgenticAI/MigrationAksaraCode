@@ -41,22 +41,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-/** Aksara's font at Aksara's weights: each is drawn one step heavier than the style asks for. */
+/** Ordinary UI shares the host Inter family, optical size and weight policy. */
 @Composable
 fun aksaraFont(): FontFamily {
-    val font = AksaraLook.current.font
-    return remember(font) { aksaraFont(font) }
+    val font=AksaraLook.current.font
+    val glass=AksaraLook.current.theme==AksaraLook.Theme.GLASS
+    return remember(font,glass) { aksaraFont(font,glass) }
+}
+@Composable
+fun aksaraHeadingFont():FontFamily {
+    val font=AksaraLook.current.headingFont
+    val glass=AksaraLook.current.theme==AksaraLook.Theme.GLASS
+    return remember(font,glass) { aksaraFont(font,glass) }
 }
 
-/** The same for text that is not made in a composable. */
+/** The same optical weight mapping as the host; protected media/mono faces are not remapped. */
 @OptIn(ExperimentalTextApi::class)
-fun aksaraFont(font: Int): FontFamily {
-    if (font == 0) return FontFamily.Default
-    return FontFamily(
-        listOf(400 to 500, 500 to 600, 600 to 650, 700 to 700).map { (weight, drawn) ->
-            Font(font, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(drawn)))
-        }
-    )
+fun aksaraFont(font:Int,glass:Boolean=AksaraLook.current.theme==AksaraLook.Theme.GLASS):FontFamily {
+    if(font==0)return FontFamily.Default
+    return FontFamily(listOf(400,450,500,550,600,650,700).map { weight ->
+        val drawn=aksaraDrawnWeight(weight,glass)
+        Font(font,FontWeight(weight),variationSettings=FontVariation.Settings(FontVariation.weight(drawn),FontVariation.opticalSizing(14.sp)))
+    })
 }
 
 /** White on clear glass is held by a shadow of the letters, never by a tint. */

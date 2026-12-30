@@ -308,7 +308,7 @@ test("visual hotfix keeps shared wallpaper optics and the privacy order",()=>{
   const menu=settings.slice(settings.indexOf('AksaraAccountCard {'),settings.indexOf("when(expanded) {"));
   assert.ok(menu.includes('uiLabel("Privacy"'));
   const body=privacy.slice(privacy.indexOf('    Column(Modifier.fillMaxWidth()'),privacy.indexOf('@Composable private fun PrivacyNote'));
-  const order=["Access Lock","Context Sharing","Voice Data","Data Sharing","Read full policy","Delete Local Chat Data"].map(x=>body.indexOf('uiLabel("'+x+'"'));
+  const order=["Access Lock","Context Sharing","ILMU Voice Data","Voice Data","Data Sharing","Read full policy","Delete Local Chat Data"].map(x=>body.indexOf('uiLabel("'+x+'"'));
   assert.ok(order.every((x,i)=>x>=0&&(i===0||x>order[i-1])));
   assert.doesNotMatch(body,/Connector Permissions|App Permissions/);
   assert.ok(body.indexOf('uiLabel("Voice Data"')<body.indexOf("System speech recognition may use"));

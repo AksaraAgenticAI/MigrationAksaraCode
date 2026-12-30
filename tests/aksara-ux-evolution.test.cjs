@@ -96,7 +96,7 @@ test('Sound Effect and Haptic Feedback live in Voice & Audio > Speech, in the ow
   const settings = read(main + 'feature/chat/AksaraSettings.kt');
   const page = settings.slice(settings.indexOf('"Voice & Audio" -> {'), settings.indexOf('"Tentang Aksara" -> {'));
   const speech = page.slice(page.indexOf('VoiceModelsContent(state.busy){'), page.indexOf('uiLabel("Diagnostics"'));
-  const order = ['uiLabel("Microphone Mode"', 'uiLabel("Captions"', 'VoiceAudioDeviceSettings()',
+  const order = ['uiLabel("Microphone Mode"', 'VoiceAudioDeviceSettings()', 'uiLabel("Revoke system speech fallback"', 'uiLabel("Captions"',
     'uiLabel("Sound Effect"', 'uiLabel("Haptic Feedback"'].map((x) => speech.indexOf(x));
   assert.ok(order.every((x, n) => x >= 0 && (n === 0 || x > order[n - 1])), JSON.stringify(order));
   const models = read(main + 'feature/chat/VoiceModelsContent.kt');
@@ -211,8 +211,46 @@ test('integrated glass shares the current imported-photo ink decision and rebuil
   assert.match(a,/wallpaper_luminance_key[\s\S]*wallpaperInkKey/);
   assert.match(a,/withContext\(Dispatchers.IO\)\{controller.sampleWallpaperLuminance\(wallpaper\)\}/);
   assert.match(a,/putString\("wallpaper_luminance_key",key\).putFloat\("wallpaper_luminance",sampled\)/);
-  assert.match(integrated,/darkGlassInk=cachedWallpaperLuminance\(prefs,wallpaper,photo\)>=.30f/);
+  const snapshot=read(main+"core/design/AppearanceSnapshotProvider.kt");
+  assert.match(snapshot,/val values=prefs.all/);
+  assert.match(snapshot,/val luminance=cachedWallpaperLuminance\(values,wallpaper,photo\)/);
+  assert.match(integrated,/darkGlassInk=snapshot.getBoolean\("darkGlassInk"\)/);
   assert.match(integrated,/wallpaperKey=wallpaperInkKey\(wallpaper,photo\)/);
   assert.match(look,/val changed = next.theme != current.theme \|\| next.darkGlassInk != current.darkGlassInk/);
-  assert.match(look,/if \(changed \|\| next.wallpaperKey != current.wallpaperKey\) current = next\s+return changed/);
+  assert.match(look,/if\(changed \|\| next.wallpaperKey!=current.wallpaperKey \|\| next.wallpaperLuminanceKnown!=current.wallpaperLuminanceKnown\) current=next\s+return changed/);
+});
+
+test('native modules read actual host icon/text independently through a non-exported owner-only appearance snapshot',()=>{
+ const manifest=read('android-native/app/src/main/AndroidManifest.xml');
+ const snapshot=read(main+'core/design/AppearanceSnapshotProvider.kt');
+ const a=read(main+'core/design/AksaraAppearance.kt');
+ const integrated=read(main+'core/design/IntegratedAppearance.kt');
+ const look=read('android-native/integrations/look/src/main/java/my/aksara/look/AksaraLook.kt');
+ assert.match(manifest,/AppearanceSnapshotProvider[^>]*android:exported="false"/);
+ assert.match(snapshot,/Binder.getCallingUid\(\)==Process.myUid\(\)/);
+ assert.match(snapshot,/val values=prefs.all/);
+ assert.match(snapshot,/storedAppearanceInk\(values,"accent","custom_font_ink"\)/);
+ assert.match(snapshot,/storedAppearanceInk\(values,"icon","custom_icon_ink"\)/);
+ assert.match(snapshot,/putInt\("textArgb",appearanceForegroundForTheme/);
+ assert.match(snapshot,/putInt\("iconArgb",appearanceForegroundForTheme/);
+ assert.doesNotMatch(snapshot,/\.edit\(|ChatStore|authToken|ApiKey/i);
+ assert.match(integrated,/contentResolver.call[\s\S]*appearance[\s\S]*"snapshot"/);
+ assert.match(integrated,/font=R.font.inter_variable,\s*headingFont=R.font.inter_variable/);
+ assert.match(look,/next.textArgb != current.textArgb[\s\S]*next.iconArgb != current.iconArgb/);
+ assert.match(look,/next.font != current.font[\s\S]*next.headingFont != current.headingFont/);
+ assert.match(look,/staticWallpaperLuminance\(it\)/);
+ assert.match(look,/if\(look.customTextInk\)look.textArgb else automatic[\s\S]*if\(look.customIconInk\)look.iconArgb else automatic/);
+ assert.match(a,/my.aksara.look.staticWallpaperLuminance\(image\)/);
+});
+
+test('Mochy and Concat exposed ordinary labels and chrome resolve the actual shared roles; contextual art remains readable',()=>{
+ const mochy=read('android-native/integrations/mochy/patches/0008-host-appearance.patch');
+ const concat=read('android-native/integrations/concat/patches/0005-host-appearance.patch');
+ for(const value of ['SectionLabelColor get() = LookTheme.ordinaryText','tint = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(Color.White)','onSurface=sheetText','onBackground=pageText','AksaraLook.textInkFor(base.surface)','AksaraLook.iconInkFor(base.surface)','MiniSkipWidth','hostResolved()'])assert.ok(mochy.includes(value),value);
+ assert.match(mochy,/if\(my\.aksara\.look\.AksaraLook\.current\.font!=0\)return hostResolved\(\)/);
+ assert.doesNotMatch(mochy,/^\+[^\n]*!my\.aksara\.look\.AksaraLook\.fixed[^\n]*return hostResolved/m);
+ assert.match(mochy,/^\+\s*color = Color.White.copy\(alpha = 0.72f\)/m); // video scrim, not ordinary wallpaper
+ assert.match(mochy,/^\+\s*color = Color.White.copy\(alpha = 0.75f\)/m); // community artwork
+ for(const value of ['ConcatColors.pageText','ConcatColors.pageIcon','AksaraLook.textInkFor(page)','AksaraLook.iconInkFor(page)','settingsTextInk','settingsIconInk'])assert.ok(concat.includes(value),value);
+ assert.doesNotMatch(concat,/^\+[ \t]*val fg = Color/m); // dark media timeline token remains independent
 });

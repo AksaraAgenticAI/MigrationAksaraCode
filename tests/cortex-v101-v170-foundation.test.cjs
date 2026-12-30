@@ -144,7 +144,7 @@ test('locked signature terminal is installed and parsed as Bash',()=>{
 test('provider online requires successful inference; storage order and CPU are live',()=>{
  assert.match(controller,/inferenceOnline\[slot\]=result\.exit==0/);
  assert.match(screen,/nativeAgents.isOnline\(slot\) -> "Online"/);
- assert.match(screen,/"cortex-github"[\s\S]*"cortex-packages"[\s\S]*"cortex-doctor"[\s\S]*"cortex-storage"/);
+ assert.match(screen,/"cortex-github"[\s\S]*"cortex-doctor"[\s\S]*"cortex-packages"[\s\S]*"cortex-storage"/);
  const storage=section(screen,'internal fun CortexStorageBrowser','internal data class CortexStorageSnapshot');
  assert.doesNotMatch(storage,/Text\("Refresh"/);
  assert.match(storage,/LaunchedEffect\(folder,resume,vm\.storageRevision\)/);

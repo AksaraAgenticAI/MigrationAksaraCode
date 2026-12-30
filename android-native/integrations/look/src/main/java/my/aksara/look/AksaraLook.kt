@@ -13,6 +13,10 @@ import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -26,12 +30,20 @@ class AksaraLook(
     val wallpaperKey: String,
     val font: Int,
     val darkGlassInk: Boolean = false,
+    val headingFont: Int = font,
+    val wallpaperLuminanceKnown:Boolean = true,
+    val textArgb: Int? = null,
+    val iconArgb: Int? = null,
+    val customTextInk: Boolean = false,
+    val customIconInk: Boolean = false,
     val loadWallpaper: () -> Bitmap?,
 ) {
     enum class Theme { GLASS, LIGHT, DARK }
 
     companion object {
         private var read: (() -> AksaraLook)? = null
+        private var decodedKey:String?=null
+        private var decodedDarkInk:Boolean=false
 
         /** What the person chose in Aksara. */
         @JvmStatic
@@ -45,22 +57,84 @@ class AksaraLook(
         @JvmStatic
         fun start(source: () -> AksaraLook) {
             read = source
-            current = source()
+            current = resolved(source())
         }
 
         /** True when theme or foreground palette changed; artwork-only changes still refresh the backdrop. */
         @JvmStatic
         fun refresh(): Boolean {
-            val next = read?.invoke() ?: return false
-            val changed = next.theme != current.theme || next.darkGlassInk != current.darkGlassInk
-            if (changed || next.wallpaperKey != current.wallpaperKey) current = next
+            val next = read?.invoke()?.let(::resolved) ?: return false
+            val changed = next.theme != current.theme || next.darkGlassInk != current.darkGlassInk ||
+                next.textArgb != current.textArgb || next.iconArgb != current.iconArgb ||
+                next.customTextInk != current.customTextInk || next.customIconInk != current.customIconInk ||
+                next.font != current.font || next.headingFont != current.headingFont
+            if(changed || next.wallpaperKey!=current.wallpaperKey || next.wallpaperLuminanceKnown!=current.wallpaperLuminanceKnown) current=next
             return changed
+        }
+
+        /** The actual artwork is decoded once on the existing IO worker. If the main sampler has
+         * not published yet, reconcile its automatic ink immediately; explicit swatches stay exact. */
+        internal fun acceptDecodedLuminance(key:String,luminance:Float) {
+            if(current.wallpaperKey!=key)return
+            decodedKey=key;decodedDarkInk=luminance>=.30f
+            val next=resolved(current)
+            if(next!==current)current=next
+        }
+        private fun resolved(look:AksaraLook):AksaraLook {
+            if(look.wallpaperLuminanceKnown || look.theme!=Theme.GLASS || decodedKey!=look.wallpaperKey)return look
+            if(look.darkGlassInk==decodedDarkInk)return look
+            val automatic=if(decodedDarkInk)Color.Black.toArgb() else Color.White.toArgb()
+            return AksaraLook(look.theme,look.wallpaperKey,look.font,decodedDarkInk,look.headingFont,false,
+                if(look.customTextInk)look.textArgb else automatic,if(look.customIconInk)look.iconArgb else automatic,
+                look.customTextInk,look.customIconInk,look.loadWallpaper)
         }
 
         @JvmStatic
         val isGlass get() = !fixed && current.theme == Theme.GLASS
         @JvmStatic val usesDarkGlassInk get() = isGlass && current.darkGlassInk
+
+        private val automaticInk get() = when(current.theme) {
+            Theme.LIGHT -> Color(0xFF211E1B)
+            Theme.DARK -> Color.White
+            Theme.GLASS -> if(current.darkGlassInk) Color.Black else Color.White
+        }
+        val textInk: Color get() = current.textArgb?.let { Color(it) } ?: automaticInk
+        val iconInk: Color get() = current.iconArgb?.let { Color(it) } ?: automaticInk
+        val hasCustomTextInk: Boolean get() = current.customTextInk
+        val hasCustomIconInk: Boolean get() = current.customIconInk
+
+        // Android View callers receive these without depending on Compose color boxing.
+        @JvmStatic fun textInkArgb(): Int = textInk.toArgb()
+        @JvmStatic fun iconInkArgb(): Int = iconInk.toArgb()
+        fun textInkFor(surface:Color):Color = contrastingInk(textInk,surface,4.5f)
+        fun iconInkFor(surface:Color):Color = contrastingInk(iconInk,surface,3f)
+
+        private fun contrastingInk(selected:Color,surface:Color,minimum:Float):Color {
+            fun contrast(a:Color,b:Color):Float {
+                val x=a.luminance(); val y=b.luminance()
+                return (maxOf(x,y)+.05f)/(minOf(x,y)+.05f)
+            }
+            if(contrast(selected,surface)>=minimum)return selected
+            val target=if(contrast(Color.Black,surface)>=contrast(Color.White,surface))Color.Black else Color.White
+            for(step in 1..20) {
+                val candidate=lerp(selected,target,step/20f)
+                if(contrast(candidate,surface)>=minimum)return candidate
+            }
+            return target
+        }
     }
+}
+
+/** Exact same low-frequency sample for the host preference owner and a missing-cache cold artwork decode. */
+fun staticWallpaperLuminance(image:Bitmap):Float {
+    val values=FloatArray(64)
+    for(y in 0 until 8)for(x in 0 until 8) {
+        val px=((x+.5f)*image.width/8).toInt().coerceIn(0,image.width-1)
+        val py=((y+.5f)*image.height/8).toInt().coerceIn(0,image.height-1)
+        values[y*8+x]=Color(image.getPixel(px,py)).luminance()
+    }
+    values.sort()
+    return values[51]
 }
 
 /** The displayed picture and its bounded compatibility fallback. Modern optical
@@ -91,10 +165,12 @@ object AksaraWallpaper {
         worker.execute {
             val picture = look.loadWallpaper()
             val soft = picture?.let(::settle)
+            val sampled=if(!look.wallpaperLuminanceKnown)picture?.let { runCatching { staticWallpaperLuminance(it) }.getOrNull() } else null
             main.post {
                 if (key == look.wallpaperKey) {
                     clear = picture
                     settled = soft
+                    sampled?.let { AksaraLook.acceptDecodedLuminance(look.wallpaperKey,it) }
                     root.get()?.let(::redraw)
                 }
             }

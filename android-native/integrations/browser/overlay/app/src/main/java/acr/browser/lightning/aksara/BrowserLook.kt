@@ -13,7 +13,7 @@ import my.aksara.look.AksaraLook
 
 /** A private window is never light, so the two are not mistaken for each other. */
 fun AksaraLook.appTheme(incognito: Boolean): AppTheme = when (theme) {
-    AksaraLook.Theme.GLASS -> AppTheme.DARK
+    AksaraLook.Theme.GLASS -> if (incognito) AppTheme.BLACK else AppTheme.DARK
     AksaraLook.Theme.DARK -> AppTheme.BLACK
     AksaraLook.Theme.LIGHT -> if (incognito) AppTheme.BLACK else AppTheme.LIGHT
 }
@@ -89,10 +89,23 @@ private val lightColors = lightColorScheme(
     surfaceContainerLowest = Color(0xFFFFFCF8),
 )
 
-fun AppTheme.aksaraColors(): ColorScheme = when (this) {
+private fun AppTheme.baseColors(): ColorScheme = when (this) {
     AppTheme.LIGHT -> lightColors
     AppTheme.BLACK -> darkColors
     AppTheme.DARK, AppTheme.SYSTEM -> if(AksaraLook.usesDarkGlassInk) lightColors.copy(primary=Color.Black,secondary=Color.Black,tertiary=Color.Black,onBackground=Color.Black,onSurface=Color.Black,onSurfaceVariant=Color.Black) else glassColors
+}
+
+/** Text and icons are independent owner preferences. Keep control fills and on-fill inks contextual. */
+fun AppTheme.ordinaryTextInk(): Color = if (this == AppTheme.DARK && AksaraLook.isGlass)
+    AksaraLook.textInk else AksaraLook.textInkFor(baseColors().surface)
+
+fun AppTheme.ordinaryIconInk(): Color = if (this == AppTheme.DARK && AksaraLook.isGlass)
+    AksaraLook.iconInk else AksaraLook.iconInkFor(baseColors().surface)
+
+fun AppTheme.aksaraColors(): ColorScheme {
+    val base = baseColors()
+    val text = ordinaryTextInk()
+    return base.copy(onBackground = text, onSurface = text, onSurfaceVariant = text)
 }
 
 /** The look the host last read. */

@@ -53,7 +53,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -226,7 +225,7 @@ private fun AddressBar(state: BrowserComposeState, presenter: BrowserPresenter, 
             TabCount(state, presenter)
             BrowserMenu(state, presenter)
             // The page has the rest of the bar; a private window belongs to nobody's Dashboard.
-            if (!state.isIncognito && (state.isStartPage || state.openTabs)) DashboardButton(tint = MaterialTheme.colorScheme.onSurface)
+            if (!state.isIncognito && (state.isStartPage || state.openTabs)) DashboardButton(tint = browserIconInk())
         }
         Box(
             Modifier.align(Alignment.BottomCenter).widthIn(max = contentWidth).padding(horizontal = 30.dp)
@@ -243,7 +242,7 @@ internal fun BarButton(icon: ImageVector, description: String, enabled: Boolean 
             icon,
             contentDescription = description,
             modifier = Modifier.size(22.dp),
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f),
+            tint = browserIconInk().copy(alpha = if (enabled) 1f else .38f),
         )
     }
 }

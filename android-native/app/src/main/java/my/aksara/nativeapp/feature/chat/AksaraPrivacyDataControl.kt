@@ -55,13 +55,13 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
         }
         AksaraSettingsCluster(readable=true){
             val ask=uiLabel("Ask","Tanya")
-            AksaraCompactSelector(uiLabel("Voice Data","Data Suara"),listOf(on,ask),if(fallback)on else ask,enabled=enabled,icon="microphone",
-                note=uiLabel("System speech recognition may use its own network.","Pengecaman pertuturan sistem mungkin menggunakan rangkaian sendiri.")){choice->
-                SpeechFallbackConsent.set(context,choice==on);fallback=SpeechFallbackConsent.allowed(context)
-            }
             AksaraCompactSelector(uiLabel("ILMU Voice Data","Data Suara ILMU"),listOf(on,off),if(cloudVoice)on else off,enabled=enabled,icon="microphone",
                 note=uiLabel("Allow active microphone and selected reading text to reach ILMU.", "Benarkan audio mikrofon aktif dan teks bacaan terpilih dihantar ke ILMU.")){choice->
                 IlmuVoiceConsent.set(context,choice==on);cloudVoice=IlmuVoiceConsent.allowed(context)
+            }
+            AksaraCompactSelector(uiLabel("Voice Data","Data Suara"),listOf(on,ask),if(fallback)on else ask,enabled=enabled,icon="microphone",
+                note=uiLabel("System speech recognition may use its own network.","Pengecaman pertuturan sistem mungkin menggunakan rangkaian sendiri.")){choice->
+                SpeechFallbackConsent.set(context,choice==on);fallback=SpeechFallbackConsent.allowed(context)
             }
             AksaraCompactSelector(uiLabel("Data Sharing","Perkongsian Data"),labels,labels[modes.indexOf(policy.mode)],enabled=enabled,icon="connectors",note=when(policy.mode){
                 ConnectorSharingPolicy.Mode.AUTOMATIC->uiLabel("Approve a named provider once per connector request.","Luluskan penyedia tertentu sekali bagi setiap permintaan Connector.")

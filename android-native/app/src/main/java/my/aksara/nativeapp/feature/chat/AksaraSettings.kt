@@ -145,17 +145,17 @@ internal fun AksaraSettings(
                                                 pushToTalk=choice=="Push-to-Talk"
                                                 preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
                                             }
-                                            AksaraCompactSelector(uiLabel("Captions","Kapsyen"),listOf("On","Off"),if(captions)"On" else "Off",icon="captions"){choice->
-                                                captions=choice=="On"
-                                                preferences.edit().putBoolean("captions_visible",captions).apply()
-                                            }
                                             my.aksara.nativeapp.feature.voice.VoiceAudioDeviceSettings()
                                             if(fallbackAllowed)AksaraSettingsRow(uiLabel("Revoke system speech fallback","Tarik balik sandaran pengecaman sistem"),"undo",{
                                                 my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.set(context,false);fallbackAllowed=false
                                             })
                                         }
-                                        LocalAksaraAppearance.current?.let{appearance->
-                                            AksaraSettingsCluster {
+                                        AksaraSettingsCluster {
+                                            AksaraCompactSelector(uiLabel("Captions","Kapsyen"),listOf("On","Off"),if(captions)"On" else "Off",icon="captions"){choice->
+                                                captions=choice=="On"
+                                                preferences.edit().putBoolean("captions_visible",captions).apply()
+                                            }
+                                            LocalAksaraAppearance.current?.let{appearance->
                                                 AksaraCompactSelector(uiLabel("Sound Effect","Kesan Bunyi"),listOf("On","Off"),if(appearance.state.soundEffects)"On" else "Off",icon="volume"){choice->
                                                     appearance.soundEffects(choice=="On")
                                                     AksaraFeedback.play(context,AksaraSound.TOGGLE)

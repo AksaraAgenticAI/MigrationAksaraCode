@@ -128,12 +128,12 @@ if [[ "$part" != capture ]]; then
   sleep 2
   suites=(VisualHostLifecycleTest LiquidGlassOpticalGateTest NativeSessionPersistenceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest InteractiveMotionTest feature.chat.ChatEdgeUiTest
     PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
-    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
+    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest AndromedaAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
     feature.backup.BackupRestoreTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest)
   # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
   # The water is drawn on the CPU here, so it goes after a short suite: right after boot Android itself is still busy.
   second=(MusicNotificationTest VisualEffectsTest)
-  third=(DashboardAppsOpenTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest)
+  third=(DashboardAppsOpenTest AndromedaAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest)
   case "$part" in
     suites-1)
       first=()
@@ -144,6 +144,11 @@ if [[ "$part" != capture ]]; then
   esac
   for suite in "${suites[@]}"; do
     wait_transport
+    if [[ "$suite" == AppearanceColdRestartVerificationTest ]]; then
+      # Previous suite committed separate owner swatches; cold-start the actual
+      # disposable APK and its hosted module processes without clearing data.
+      a shell am force-stop io.renaissance.dev
+    fi
     # Each wait inside a suite has its own limit and says what is missing. This one only ends a suite that hangs.
     if timeout 600 adb -s emulator-5554 shell am instrument -w -r \
       -e class "my.aksara.nativeapp.$suite" io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/$suite.txt" \
@@ -177,6 +182,9 @@ fi
 # Preserve independent suite diagnostics and captures, but never package an APK
 # or emit an acceptance summary when any instrumentation suite failed.
 ((suite_failed==0 && upgrade_failed==0)) || exit 1
+if [[ " ${suites[*]} " == *" AndromedaAppearanceDeviceTest "* ]]; then
+  python3 forge/module-appearance-evidence.py "$out/screens" "$out/andromeda-module-appearance.json"
+fi
 # WorkspaceTouchRegressionTest draws these.
 if [[ " ${suites[*]} " == *" WorkspaceTouchRegressionTest "* ]]; then
   for theme in light dark; do test -s "$out/askesis/askesis-$theme.png"; done
@@ -212,6 +220,11 @@ result = {"schema": 2, "part": part, "commit": os.environ["FORGE_COMMIT"], "stat
           "goldenComparison": "not-run-no-approved-matching-baseline",
           "limitations": ["Debug x86_64 emulator, not physical ARM64 Cortex or real sensors.",
                           "Capture evidence is a candidate baseline, not approved visual equivalence."]}
+if "AndromedaAppearanceDeviceTest" in sys.argv[3:]:
+    result["moduleAppearanceEvidenceSha256"] = hashlib.sha256((root/"andromeda-module-appearance.json").read_bytes()).hexdigest()
+if "CortexComposerPositionTest" in sys.argv[3:]:
+    capture = runpy.run_path("forge/module-appearance-evidence.py")["capture"]
+    result["cortexAppearanceCaptures"] = [capture(root/"screens", "andromeda-cortex-"+phase) for phase in ("ivory","dark","ivory-return")]
 if "WorkspaceTouchRegressionTest" in sys.argv[3:]:
     result["askesisThemeCaptures"] = {
         theme: hashlib.sha256((root/"askesis"/("askesis-"+theme+".png")).read_bytes()).hexdigest()

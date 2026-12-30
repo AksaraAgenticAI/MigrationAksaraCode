@@ -1,0 +1,354 @@
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
+index cf7d2588..923a7380 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/EngineFailedScreen.kt
+@@ -32,16 +32,16 @@ fun EngineFailedScreen(failure: Throwable) {
+             .padding(Spacing.xl),
+         verticalArrangement = Arrangement.spacedBy(Spacing.md),
+     ) {
+-        Text(stringResource(R.string.phoneEngineFailed_title), style = ConcatType.display, color = ConcatColors.fg)
++        Text(stringResource(R.string.phoneEngineFailed_title), style = ConcatType.display, color = ConcatColors.pageText)
+         Text(
+             failure.message ?: failure.javaClass.simpleName,
+             style = ConcatType.body,
+-            color = ConcatColors.fgMuted,
++            color = ConcatColors.pageMuted,
+         )
+         Text(
+             stringResource(R.string.phoneEngineFailed_body),
+             style = ConcatType.body,
+-            color = ConcatColors.fgMuted,
++            color = ConcatColors.pageMuted,
+         )
+     }
+ }
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
+index d30bdbbe..bd611d92 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/editor/EditorScreen.kt
+@@ -562,9 +562,9 @@ private fun TopBar(
+         Modifier.fillMaxWidth().height(Dimens.topBar).padding(horizontal = Spacing.xs),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+-        IconAction(ConcatIcons.Close, stringResource(R.string.phoneEditor_saveAndClose), onClose)
++        IconAction(ConcatIcons.Close, stringResource(R.string.phoneEditor_saveAndClose), onClose,tint=ConcatColors.pageIcon)
+         Box(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = stringResource(R.string.phoneCommon_rename), onClick = onRename), contentAlignment = Alignment.Center) {
+-            Text(name, style = ConcatType.heading, color = ConcatColors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Spacing.sm))
++            Text(name, style = ConcatType.heading, color = ConcatColors.pageText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Spacing.sm))
+         }
+         if (resolution.isNotEmpty()) {
+             Box(
+@@ -573,8 +573,8 @@ private fun TopBar(
+                 contentAlignment = Alignment.Center,
+             ) {
+                 Row(verticalAlignment = Alignment.CenterVertically) {
+-                    Text(resolution, style = ConcatType.badge.copy(fontSize = 11.sp), color = ConcatColors.fg)
+-                    ConcatIcon(ConcatIcons.ChevronDown, tint = ConcatColors.fgMuted, size = 14.dp)
++                    Text(resolution, style = ConcatType.badge.copy(fontSize = 11.sp), color = ConcatColors.pageText)
++                    ConcatIcon(ConcatIcons.ChevronDown, tint = ConcatColors.pageIcon, size = 14.dp)
+                 }
+             }
+         }
+@@ -604,20 +604,20 @@ private fun Transport(
+     ) {
+         Text(
+             buildAnnotatedString {
+-                withStyle(SpanStyle(color = ConcatColors.fg)) { append(shortTimecode(position)) }
+-                withStyle(SpanStyle(color = ConcatColors.fgDim)) { append(" / " + shortTimecode(duration)) }
++                withStyle(SpanStyle(color = ConcatColors.pageText)) { append(shortTimecode(position)) }
++                withStyle(SpanStyle(color = ConcatColors.pageDim)) { append(" / " + shortTimecode(duration)) }
+             },
+             style = ConcatType.timecode,
+             modifier = Modifier.weight(1f),
+         )
+-        IconAction(if (playing) ConcatIcons.Pause else ConcatIcons.Play, stringResource(if (playing) R.string.previewPane_pause else R.string.previewPane_play), onPlay, enabled = duration > 0, size = 24.dp, box = 44.dp)
++        IconAction(if (playing) ConcatIcons.Pause else ConcatIcons.Play, stringResource(if (playing) R.string.previewPane_pause else R.string.previewPane_play), onPlay, enabled = duration > 0,tint=ConcatColors.pageIcon, size = 24.dp, box = 44.dp)
+         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+             if (keyframe != null) {
+                 IconAction(
+                     if (keyframe) ConcatIcons.KeyframeFilled else ConcatIcons.Keyframe,
+                     stringResource(R.string.phoneEditor_keyframe),
+                     onKeyframe,
+-                    tint = if (keyframe) ConcatColors.accent else ConcatColors.fg,
++                    tint = if (keyframe) ConcatColors.accent else ConcatColors.pageIcon,
+                     size = 18.dp,
+                     box = 36.dp,
+                 )
+@@ -625,7 +625,7 @@ private fun Transport(
+             IconAction(ConcatIcons.Undo, stringResource(R.string.studio_undo), onUndo, enabled = canUndo, size = 20.dp, box = 36.dp)
+             IconAction(ConcatIcons.Redo, stringResource(R.string.studio_redo), onRedo, enabled = canRedo, size = 20.dp, box = 36.dp)
+             IconAction(ConcatIcons.Maximize, stringResource(if (fullscreen) R.string.phoneEditor_leaveFullScreen else R.string.phoneEditor_fullScreen), onFullscreen, size = 18.dp, box = 36.dp,
+-                tint = if (fullscreen) ConcatColors.accent else ConcatColors.fg)
++                tint = if (fullscreen) ConcatColors.accent else ConcatColors.pageText)
+         }
+     }
+ }
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
+index c0697b28..5234d972 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/projects/ProjectsScreen.kt
+@@ -276,11 +276,11 @@ fun ProjectsScreen(
+         item(span = { GridItemSpan(maxLineSpan) }) {
+             Column {
+                 Row(verticalAlignment = Alignment.CenterVertically) {
+-                    Text(app.concat.editor.PRODUCT_NAME, style = ConcatType.display, color = if (my.aksara.look.AksaraLook.usesDarkGlassInk) androidx.compose.ui.graphics.Color.Black else ConcatColors.fg, modifier = Modifier.weight(1f))
+-                    IconAction(ConcatIcons.Settings, stringResource(R.string.common_settings), onSettings)
+-                    DashboardButton(tint = if (my.aksara.look.AksaraLook.usesDarkGlassInk) androidx.compose.ui.graphics.Color.Black else ConcatColors.fg)
++                    Text(app.concat.editor.PRODUCT_NAME, style = ConcatType.display, color = ConcatColors.pageText, modifier = Modifier.weight(1f))
++                    IconAction(ConcatIcons.Settings, stringResource(R.string.common_settings), onSettings,tint=ConcatColors.pageIcon)
++                    DashboardButton(tint = ConcatColors.pageIcon)
+                 }
+-                Text("Powered By Concat", style = ConcatType.caption, color = if (my.aksara.look.AksaraLook.usesDarkGlassInk) androidx.compose.ui.graphics.Color.Black else ConcatColors.fgDim)
++                Text("Powered By Concat", style = ConcatType.caption, color = ConcatColors.pageDim)
+             }
+         }
+         item(span = { GridItemSpan(maxLineSpan) }) { NewProjectCard { creating = "" } }
+@@ -293,15 +293,15 @@ fun ProjectsScreen(
+         }
+         item(span = { GridItemSpan(maxLineSpan) }) {
+             Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+-                Text(stringResource(R.string.phoneProjects_projects), style = ConcatType.title, color = ConcatColors.fg)
++                Text(stringResource(R.string.phoneProjects_projects), style = ConcatType.title, color = ConcatColors.pageText)
+                 if (ui.projects.isNotEmpty()) {
+-                    Text("  ${ui.projects.size}", style = ConcatType.label, color = ConcatColors.fgDim)
++                    Text("  ${ui.projects.size}", style = ConcatType.label, color = ConcatColors.pageDim)
+                 }
+                 Spacer(Modifier.weight(1f))
+                 IconAction(if (searching) ConcatIcons.Close else ConcatIcons.Search, stringResource(if (searching) R.string.phoneProjects_stopSearching else R.string.phoneCommon_search), {
+                     searching = !searching
+                     if (!searching) query = ""
+-                }, size = 20.dp)
++                }, tint=ConcatColors.pageIcon,size = 20.dp)
+             }
+         }
+         if (searching) {
+@@ -312,7 +312,7 @@ fun ProjectsScreen(
+                 Text(
+                     if (ui.projects.isEmpty()) stringResource(R.string.phoneProjects_none) else stringResource(R.string.phoneProjects_noMatch, query),
+                     style = ConcatType.body,
+-                    color = ConcatColors.fgMuted,
++                    color = ConcatColors.pageMuted,
+                     modifier = Modifier.padding(vertical = Spacing.xl),
+                 )
+             }
+@@ -349,7 +349,7 @@ fun ProjectsScreen(
+             onDismissRequest = { deleting = null },
+             containerColor = ConcatColors.launchRaised,
+             title = { Text(stringResource(R.string.phoneProjects_deleteTitle, project.name), style = ConcatType.title) },
+-            text = { Text(stringResource(R.string.phoneProjects_deleteBody), style = ConcatType.body, color = ConcatColors.fgMuted) },
++            text = { Text(stringResource(R.string.phoneProjects_deleteBody), style = ConcatType.body, color = ConcatColors.pageMuted) },
+             confirmButton = {
+                 TextButton(onClick = {
+                     model.delete(project)
+@@ -390,9 +390,9 @@ private fun NewProjectCard(onClick: () -> Unit) {
+             }
+             Spacer(Modifier.width(Spacing.lg))
+             Column {
+-                Text(stringResource(R.string.start_newProject), style = ConcatType.title.copy(fontSize = ConcatType.title.fontSize * 1.15f), color = ConcatColors.fg)
++                Text(stringResource(R.string.start_newProject), style = ConcatType.title.copy(fontSize = ConcatType.title.fontSize * 1.15f), color = ConcatColors.pageText)
+                 Spacer(Modifier.height(2.dp))
+-                Text(stringResource(R.string.phoneProjects_newTagline), style = ConcatType.label, color = ConcatColors.fgMuted)
++                Text(stringResource(R.string.phoneProjects_newTagline), style = ConcatType.label, color = ConcatColors.pageMuted)
+             }
+         }
+     }
+@@ -407,15 +407,15 @@ private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier, no
+     ) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+             Box(Modifier.size(32.dp).clip(CircleShape).background(ConcatColors.raised), contentAlignment = Alignment.Center) {
+-                ConcatIcon(icon, tint = if (enabled) ConcatColors.fg else ConcatColors.fgDim, size = 18.dp)
++                ConcatIcon(icon, tint = if (enabled) ConcatColors.pageIcon else ConcatColors.pageIcon.copy(alpha=.55f), size = 18.dp)
+             }
+             Spacer(Modifier.weight(1f))
+             if (note != null) {
+-                Text(note, style = ConcatType.badge, color = ConcatColors.fgDim,
++                Text(note, style = ConcatType.badge, color = ConcatColors.pageDim,
+                     modifier = Modifier.clip(RoundedCornerShape(Radii.xs)).background(ConcatColors.raised).padding(horizontal = 5.dp, vertical = 2.dp))
+             }
+         }
+-        Text(label, style = ConcatType.label, color = if (enabled) ConcatColors.fg else ConcatColors.fgDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
++        Text(label, style = ConcatType.label, color = if (enabled) ConcatColors.pageText else ConcatColors.pageDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+     }
+ }
+
+@@ -425,17 +425,17 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
+         value = query,
+         onValueChange = onChange,
+         singleLine = true,
+-        textStyle = ConcatType.body.copy(color = ConcatColors.fg),
+-        cursorBrush = SolidColor(ConcatColors.accent),
++        textStyle = ConcatType.body.copy(color = ConcatColors.pageText),
++        cursorBrush = SolidColor(ConcatColors.pageText),
+         decorationBox = { field ->
+             Row(
+                 Modifier.fillMaxWidth().height(40.dp).aksaraGlass(20.dp, ConcatColors.launchRaised).padding(horizontal = Spacing.md),
+                 verticalAlignment = Alignment.CenterVertically,
+             ) {
+-                ConcatIcon(ConcatIcons.Search, tint = ConcatColors.fgDim, size = 18.dp)
++                ConcatIcon(ConcatIcons.Search, tint = ConcatColors.pageIcon, size = 18.dp)
+                 Spacer(Modifier.width(Spacing.sm))
+                 Box(Modifier.weight(1f)) {
+-                    if (query.isEmpty()) Text(stringResource(R.string.start_searchProjects), style = ConcatType.body, color = ConcatColors.fgDim)
++                    if (query.isEmpty()) Text(stringResource(R.string.start_searchProjects), style = ConcatType.body, color = ConcatColors.pageDim)
+                     field()
+                 }
+             }
+@@ -507,9 +507,9 @@ private fun ProjectTile(card: ProjectCard, onOpen: () -> Unit, onRename: () -> U
+             }
+         }
+         Spacer(Modifier.height(6.dp))
+-        Text(project.name, style = ConcatType.label.copy(fontSize = ConcatType.body.fontSize), color = ConcatColors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
++        Text(project.name, style = ConcatType.label.copy(fontSize = ConcatType.body.fontSize), color = ConcatColors.pageText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+             modifier = Modifier.padding(horizontal = 2.dp))
+-        Text(openedLabel(project.openedAt), style = ConcatType.caption, color = ConcatColors.fgDim, modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp))
++        Text(openedLabel(project.openedAt), style = ConcatType.caption, color = ConcatColors.pageDim, modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp))
+     }
+ }
+
+@@ -539,7 +539,7 @@ private fun NewProjectDialog(onDismiss: () -> Unit, onCreate: (String, Aspect) -
+                         ChoiceChip(option.label, selected = aspect == option, onClick = { aspect = option })
+                     }
+                 }
+-                Text("30 fps", style = ConcatType.caption, color = ConcatColors.fgDim)
++                Text("30 fps", style = ConcatType.caption, color = ConcatColors.pageDim)
+             }
+         },
+         confirmButton = { TextButton(onClick = { onCreate(name.ifBlank { untitled }, aspect) }) { Text(stringResource(R.string.start_create)) } },
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt b/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
+index f6772bde..0bcc6b1d 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/settings/SettingsScreen.kt
+@@ -58,6 +58,7 @@ import app.concat.editor.api.VersionInfo
+ import app.concat.editor.concat
+ import app.concat.editor.models.sizeLabel
+ import app.concat.editor.ui.Palette
++import my.aksara.look.AksaraLook
+ import app.concat.editor.ui.editor.ModelFacts
+ import app.concat.editor.ui.icons.ConcatIcons
+ import java.io.File
+@@ -68,6 +69,9 @@ import my.aksara.look.AksaraAlertDialog
+ import my.aksara.look.aksaraGlass
+ import my.aksara.look.aksaraWallpaper
+
++private val settingsTextInk get()=if(AksaraLook.isGlass) AksaraLook.textInk else AksaraLook.textInkFor(Palette.background)
++private val settingsIconInk get()=if(AksaraLook.isGlass) AksaraLook.iconInk else AksaraLook.iconInkFor(Palette.background)
++
+ class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+     private val app = application.concat
+     val models = app.models
+@@ -102,9 +106,9 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+     Column(Modifier.fillMaxSize().aksaraWallpaper(Palette.background).safeDrawingPadding()) {
+         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+             IconButton(onClick = onBack) {
+-                Icon(ConcatIcons.ChevronLeft, contentDescription = stringResource(R.string.phoneCommon_back), tint = Palette.text)
++                Icon(ConcatIcons.ChevronLeft, contentDescription = stringResource(R.string.phoneCommon_back), tint = settingsIconInk)
+             }
+-            Text(stringResource(R.string.common_settings), color = Palette.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
++            Text(stringResource(R.string.common_settings), color = settingsTextInk, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+         }
+         LazyColumn(
+             Modifier.fillMaxSize().padding(horizontal = 16.dp),
+@@ -120,7 +124,7 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+             items(models.info.speech, key = { "s-${it.id}" }) { info ->
+                 ModelRow(info, models.downloads[info.id]?.fraction, onDownload = { model.models.download(info) }, onDelete = { deleting = info })
+             }
+-            if (!models.loaded) item { Text(stringResource(R.string.phoneCommon_loading), color = Palette.muted, fontSize = 12.sp) }
++            if (!models.loaded) item { Text(stringResource(R.string.phoneCommon_loading), color = settingsTextInk, fontSize = 12.sp) }
+             item { Heading(stringResource(R.string.settings_about)) }
+             item {
+                 Column(
+@@ -152,7 +156,7 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
+                 OutlinedButton(onClick = { noLog = !shareLatestLog(context) }, modifier = Modifier.fillMaxWidth()) {
+                     Text(stringResource(R.string.phoneSettings_shareLog))
+                 }
+-                if (noLog) Text(stringResource(R.string.phoneSettings_noLog), color = Palette.muted, fontSize = 12.sp)
++                if (noLog) Text(stringResource(R.string.phoneSettings_noLog), color = settingsTextInk, fontSize = 12.sp)
+             }
+             item { Spacer(Modifier.height(24.dp)) }
+         }
+@@ -196,8 +200,8 @@ private fun LanguageRow() {
+             .clickable { choosing = true }.padding(12.dp),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+-        Text(shown, color = Palette.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+-        Icon(ConcatIcons.ChevronRight, contentDescription = null, tint = Palette.muted)
++        Text(shown, color = settingsTextInk, fontSize = 14.sp, modifier = Modifier.weight(1f))
++        Icon(ConcatIcons.ChevronRight, contentDescription = null, tint = settingsIconInk)
+     }
+     if (choosing) {
+         AksaraAlertDialog(
+@@ -223,7 +227,7 @@ private fun LanguageRow() {
+ private fun LanguageChoice(name: String, chosen: Boolean, onClick: () -> Unit) =
+     Text(
+         name,
+-        color = if (chosen) Palette.accent else Palette.text,
++        color = if (chosen) Palette.accent else settingsTextInk,
+         fontSize = 15.sp,
+         fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+@@ -231,13 +235,13 @@ private fun LanguageChoice(name: String, chosen: Boolean, onClick: () -> Unit) =
+
+ @Composable
+ private fun Heading(text: String) =
+-    Text(text, color = Palette.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
++    Text(text, color = settingsTextInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+
+ @Composable
+ private fun About(label: String, value: String) {
+     Row {
+-        Text(label, color = Palette.muted, fontSize = 13.sp, modifier = Modifier.width(88.dp))
+-        Text(value, color = Palette.text, fontSize = 13.sp)
++        Text(label, color = settingsTextInk, fontSize = 13.sp, modifier = Modifier.width(88.dp))
++        Text(value, color = settingsTextInk, fontSize = 13.sp)
+     }
+ }
+
+@@ -246,13 +250,13 @@ private fun ModelRow(info: ModelInfo, progress: Float?, onDownload: () -> Unit,
+     Column(Modifier.fillMaxWidth().aksaraGlass(18.dp, Palette.surface).padding(12.dp)) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+             Column(Modifier.weight(1f)) {
+-                Text(info.label, color = Palette.text, fontWeight = FontWeight.Medium)
++                Text(info.label, color = settingsTextInk, fontWeight = FontWeight.Medium)
+                 ModelFacts(info)
+             }
+             when {
+                 progress != null -> Text("${(progress * 100).toInt()}%", color = Palette.accent, fontSize = 12.sp)
+                 info.downloaded && info.sizeBytes > 0 -> OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.common_delete)) }
+-                info.downloaded -> Text(stringResource(R.string.phoneSettings_ready), color = Palette.muted, fontSize = 12.sp)
++                info.downloaded -> Text(stringResource(R.string.phoneSettings_ready), color = settingsTextInk, fontSize = 12.sp)
+                 else -> OutlinedButton(onClick = onDownload) { Text(stringResource(R.string.settings_download)) }
+             }
+         }
+diff --git a/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt b/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
+index 736de39d..a65077d4 100644
+--- a/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
++++ b/android-native/app/src/main/java/app/concat/editor/ui/theme/Theme.kt
+@@ -44,6 +44,12 @@ object ConcatColors {
+     val line = Color(0x1AFFFFFF)
+     val lineStrong = Color(0x33FFFFFF)
+
++    /** Ordinary controls exposed over the host wallpaper; fixed media/timeline surfaces keep fg. */
++    val pageText get() = if(AksaraLook.isGlass) AksaraLook.textInk else AksaraLook.textInkFor(page)
++    val pageIcon get() = if(AksaraLook.isGlass) AksaraLook.iconInk else AksaraLook.iconInkFor(page)
++    val pageMuted get() = pageText
++    val pageDim get() = pageText.copy(alpha=.7f)
++
+     val fg = Color(0xFFF5F5F7)
+     val fgMuted get() = if (AksaraLook.isGlass) Color(0xFFE3E9EE) else Color(0xFFA1A1A6)
+     val fgDim get() = if (AksaraLook.isGlass) Color(0xCCF4F7FB) else Color(0xFF8E8E93)
+@@ -91,7 +97,14 @@ object KindColors {
+ }
+
+ /** Aksara's own Inter. */
+-val Inter: FontFamily by lazy { aksaraFont(AksaraLook.current.font) }
++private var interKey: Pair<Int,Boolean>? = null
++private var interFamily: FontFamily = FontFamily.Default
++val Inter: FontFamily
++    @Synchronized get() {
++        val key=AksaraLook.current.font to (AksaraLook.current.theme==AksaraLook.Theme.GLASS)
++        if(interKey!=key){ interFamily=aksaraFont(key.first,key.second);interKey=key }
++        return interFamily
++    }
+
+ /** Over glass a shadow holds the letters. */
+ private fun TextStyle.held() = if (AksaraLook.isGlass) copy(shadow = aksaraShadow) else this

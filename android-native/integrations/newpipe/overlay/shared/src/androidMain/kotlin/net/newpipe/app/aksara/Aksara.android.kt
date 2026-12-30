@@ -4,6 +4,7 @@
 package net.newpipe.app.aksara
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +22,17 @@ actual fun isAksaraLight() = AksaraLook.current.theme == AksaraLook.Theme.LIGHT
 
 @Composable
 actual fun aksaraFont() = my.aksara.look.aksaraFont()
+
+@Composable
+actual fun aksaraTypography() = my.aksara.look.aksaraTypography(Typography())
+
+@Composable
+actual fun aksaraTextInk(surface: Color) = if (AksaraLook.isGlass && surface == Color.Transparent)
+    AksaraLook.textInk else AksaraLook.textInkFor(surface)
+
+@Composable
+actual fun aksaraIconInk(surface: Color) = if (AksaraLook.isGlass && surface == Color.Transparent)
+    AksaraLook.iconInk else AksaraLook.iconInkFor(surface)
 
 @Composable
 actual fun Modifier.aksaraGlass(radius: Dp): Modifier =

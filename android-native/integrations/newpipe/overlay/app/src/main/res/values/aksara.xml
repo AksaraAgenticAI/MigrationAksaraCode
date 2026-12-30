@@ -8,6 +8,7 @@
 
     <!-- The flat surface of a card, bar or dialog. Liquid Glass draws the wallpaper through a lens instead. -->
     <attr name="aksaraSurface" format="color" />
+    <attr name="aksaraPreserveForeground" format="boolean" />
 
     <color name="aksara_tab_color">#40FFFFFF</color>
     <color name="aksara_glass_primary">#F4F7FB</color>
@@ -23,6 +24,7 @@
     <style name="AksaraDialogType" parent="Theme.AppCompat.DayNight.Dialog" />
 
     <style name="AksaraBase" parent="AksaraType">
+        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="alertDialogTheme">@style/AksaraAlert.Dark</item>
         <item name="android:alertDialogTheme">@style/AksaraAlert.Dark</item>
         <item name="popupMenuStyle">@style/AksaraMenu</item>
@@ -57,6 +59,7 @@
     </style>
 
     <style name="AksaraAlert" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="android:windowBackground">@drawable/aksara_dialog</item>
         <item name="buttonBarButtonStyle">@style/AksaraDialogButton</item>
         <item name="android:windowMinWidthMajor">80%</item>
@@ -88,6 +91,7 @@
 
     <!-- Dialogs that build their own content -->
     <style name="GlassDialogTheme" parent="DarkDialogTheme">
+        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="android:textColorPrimary">@color/aksara_glass_primary</item>
         <item name="android:textColorSecondary">@color/aksara_glass_secondary</item>
         <item name="colorAccent">@color/aksara_glass_accent</item>
@@ -97,6 +101,7 @@
         <item name="android:shadowRadius">6</item>
     </style>
     <style name="GlassDialogMinWidthTheme" parent="DarkDialogMinWidthTheme">
+        <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="android:textColorPrimary">@color/aksara_glass_primary</item>
         <item name="android:textColorSecondary">@color/aksara_glass_secondary</item>
         <item name="colorAccent">@color/aksara_glass_accent</item>
@@ -107,6 +112,11 @@
     </style>
 
     <style name="GlassThemeIvory" parent="GlassTheme">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="actionColor">#000000</item>
+        <item name="toolbarSearchColor">#000000</item>
+        <item name="colorControlNormal">#000000</item>
         <item name="android:textColorPrimary">#000000</item>
         <item name="android:textColorSecondary">#000000</item>
         <item name="colorAccent">#000000</item>
@@ -115,6 +125,11 @@
         <item name="android:alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
     </style>
     <style name="GlassSettingsThemeIvory" parent="GlassSettingsTheme">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="actionColor">#000000</item>
+        <item name="toolbarSearchColor">#000000</item>
+        <item name="colorControlNormal">#000000</item>
         <item name="android:textColorPrimary">#000000</item>
         <item name="android:textColorSecondary">#000000</item>
         <item name="colorAccent">#000000</item>

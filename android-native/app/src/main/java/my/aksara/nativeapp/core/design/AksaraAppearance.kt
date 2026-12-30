@@ -27,7 +27,7 @@ internal object AksaraThemeState {
     val surface:Color get()=if(isLight)AksaraVisualPolicy.lightSurface else background
     val secondarySurface:Color get()=if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else Color(0xFF101010)
     val selectedSurface:Color get()=if(isLight)AksaraVisualPolicy.lightSelectedSurface else foreground.copy(alpha=.15f)
-    val foreground:Color get()=when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->if(darkGlassInk)Color.Black else Color.White}
+    val foreground:Color get()=automaticAppearanceForeground(theme,wallpaperLuminance)
     val secondary:Color get()=when(theme){"default"->if(darkGlassInk)Color(0xFF28231C) else Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}
     val muted:Color get()=when(theme){"default"->if(darkGlassInk)Color(0xFF514A43) else Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
     val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
@@ -53,6 +53,26 @@ internal data class AksaraAppearance(
 internal fun restoreAppearanceInk(hex:String,customInk:Boolean?,ivoryDefaults:Boolean):Pair<String,Boolean> =
     if(ivoryDefaults) hex to (customInk==true)
     else if(customInk==false || hex=="F4F7FB") "000000" to false else hex to true
+
+/** One persisted interpretation for the host and all integrated process snapshots. */
+internal fun storedAppearanceInk(prefs:android.content.SharedPreferences,key:String,flag:String):Pair<String,Boolean> =
+    storedAppearanceInk(prefs.all,key,flag)
+internal fun storedAppearanceInk(values:Map<String,*>,key:String,flag:String):Pair<String,Boolean> {
+    if(!values.containsKey(key))return "000000" to false
+    val stored=values[key] as? String
+    val hex=if(values["color_tokens_v2"]==true) stored?.takeIf{appearanceColor(it)!=null} ?: "000000"
+        else migratedAppearanceHex(stored)
+    return restoreAppearanceInk(hex,values[flag] as? Boolean,values["ivory_ink_defaults_v1"]==true)
+}
+internal fun automaticAppearanceForeground(theme:String,wallpaperLuminance:Float):Color =
+    when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->if(wallpaperLuminance>=.30f)Color.Black else Color.White}
+internal fun appearanceForegroundForTheme(theme:String,wallpaperLuminance:Float,explicit:Pair<String,Boolean>,minimum:Float):Color {
+    val automatic=automaticAppearanceForeground(theme,wallpaperLuminance)
+    val chosen=explicit.takeIf{it.second}?.first?.let(::appearanceColor)?:return automatic
+    // Match the host's open glass role: preserve chosen hue; known flat surfaces correct for contrast.
+    return when(theme){"light"->readableAppearanceInk(chosen,AksaraVisualPolicy.lightBackground,minimum)
+        "dark"->readableAppearanceInk(chosen,Color.Black,minimum);else->chosen}
+}
 
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
 
@@ -122,10 +142,16 @@ internal fun liveWallpaperBase(id:String):String = id.removePrefix("live:")
 /** Shared cache identity for the exact static artwork; only file metadata is read on refresh. */
 internal fun wallpaperInkKey(id:String,photo:File):String =
     if(id=="custom") "$id-${photo.lastModified()}-${photo.length()}" else id
+internal fun hasCachedWallpaperLuminance(values:Map<String,*>,id:String,photo:File):Boolean =
+    id==defaultWallpaperId || values["wallpaper_luminance_key"]==wallpaperInkKey(id,photo)
 internal fun cachedWallpaperLuminance(prefs:android.content.SharedPreferences,id:String,photo:File):Float =
-    if(prefs.getString("wallpaper_luminance_key",null)==wallpaperInkKey(id,photo))
-        prefs.getFloat("wallpaper_luminance",if(id==defaultWallpaperId) .76f else .12f).coerceIn(0f,1f)
-    else if(id==defaultWallpaperId) .76f else .12f
+    cachedWallpaperLuminance(prefs.all,id,photo)
+internal fun cachedWallpaperLuminance(values:Map<String,*>,id:String,photo:File):Float {
+    val fallback=if(id==defaultWallpaperId) .76f else .12f
+    return if(values["wallpaper_luminance_key"]==wallpaperInkKey(id,photo))
+        (values["wallpaper_luminance"] as? Float)?.takeIf{it.isFinite()}?.coerceIn(0f,1f)?:fallback
+        else fallback
+}
 
 /** Only static artwork or a locally available imported photo can be used in-app. */
 internal fun wallpaperSupported(id:String,photo:File):Boolean = id in builtInWallpaperIds ||
@@ -151,14 +177,7 @@ internal class AksaraAppearanceController(context:Context) {
         val image=decode(BitmapFactory.Options().apply{inSampleSize=sample;inScaled=false;inPreferredConfig=Bitmap.Config.ARGB_8888})
             ?:return@runCatching null
         try {
-            val values=ArrayList<Float>(64)
-            for(y in 0 until 8)for(x in 0 until 8){
-                val px=((x+.5f)*image.width/8).toInt().coerceIn(0,image.width-1)
-                val py=((y+.5f)*image.height/8).toInt().coerceIn(0,image.height-1)
-                values.add(Color(image.getPixel(px,py)).luminance())
-            }
-            values.sort()
-            values[51]
+            my.aksara.look.staticWallpaperLuminance(image)
         }finally{image.recycle()}
         }.getOrNull()
         // This executes on the existing IO sampler, not on integrated module refresh.
@@ -167,18 +186,9 @@ internal class AksaraAppearanceController(context:Context) {
             prefs.edit().putString("wallpaper_luminance_key",key).putFloat("wallpaper_luminance",sampled).apply()
         return sampled?:cachedWallpaperLuminance(prefs,id,photo)
     }
-    private fun persistedColor(key:String):String = if(prefs.getBoolean("color_tokens_v2",false)) {
-        prefs.getString(key,null)?.takeIf{appearanceColor(it)!=null} ?: "000000"
-    } else migratedAppearanceHex(prefs.getString(key,null))
     private val ivoryDefaults=prefs.getBoolean("ivory_ink_defaults_v1",false)
-    private fun storedInk(key:String,flag:String):Pair<String,Boolean> {
-        val configured=prefs.contains(key)
-        val hex=if(configured)persistedColor(key) else "000000"
-        return if(!configured) "000000" to false else restoreAppearanceInk(hex,
-            if(prefs.contains(flag))prefs.getBoolean(flag,false) else null,ivoryDefaults)
-    }
-    private val iconPreference=storedInk("icon","custom_icon_ink")
-    private val fontPreference=storedInk("accent","custom_font_ink")
+    private val iconPreference=storedAppearanceInk(prefs,"icon","custom_icon_ink")
+    private val fontPreference=storedAppearanceInk(prefs,"accent","custom_font_ink")
     var state by mutableStateOf(AksaraAppearance(
         theme=prefs.getString("theme","default").takeIf{it in setOf("default","light","dark")}?:"default",
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",

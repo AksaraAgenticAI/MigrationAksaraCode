@@ -1,0 +1,382 @@
+diff --git a/app/src/main/java/dev/warden/Shell.kt b/app/src/main/java/dev/warden/Shell.kt
+index 18e2384..d1dc994 100644
+--- a/app/src/main/java/dev/warden/Shell.kt
++++ b/app/src/main/java/dev/warden/Shell.kt
+@@ -45,7 +45,7 @@ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+diff --git a/core-design/src/main/java/dev/warden/design/Bento.kt b/core-design/src/main/java/dev/warden/design/Bento.kt
+index 3934ed5..1e76ba0 100644
+--- a/core-design/src/main/java/dev/warden/design/Bento.kt
++++ b/core-design/src/main/java/dev/warden/design/Bento.kt
+@@ -35,7 +35,6 @@ import androidx.compose.foundation.selection.selectableGroup
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.TextAutoSize
+-import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/core-design/src/main/java/dev/warden/design/Buttons.kt b/core-design/src/main/java/dev/warden/design/Buttons.kt
+index 08aa196..116de1f 100644
+--- a/core-design/src/main/java/dev/warden/design/Buttons.kt
++++ b/core-design/src/main/java/dev/warden/design/Buttons.kt
+@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+diff --git a/core-design/src/main/java/dev/warden/design/Common.kt b/core-design/src/main/java/dev/warden/design/Common.kt
+index 6bbcdca..4a41d96 100644
+--- a/core-design/src/main/java/dev/warden/design/Common.kt
++++ b/core-design/src/main/java/dev/warden/design/Common.kt
+@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.material3.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/core-design/src/main/java/dev/warden/design/PowerButton.kt b/core-design/src/main/java/dev/warden/design/PowerButton.kt
+index 4cb82bf..8372e3d 100644
+--- a/core-design/src/main/java/dev/warden/design/PowerButton.kt
++++ b/core-design/src/main/java/dev/warden/design/PowerButton.kt
+@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.CircleShape
+-import androidx.compose.material3.Icon
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.remember
+diff --git a/core-design/src/main/java/dev/warden/design/Theme.kt b/core-design/src/main/java/dev/warden/design/Theme.kt
+index 032fba6..8c10dbd 100644
+--- a/core-design/src/main/java/dev/warden/design/Theme.kt
++++ b/core-design/src/main/java/dev/warden/design/Theme.kt
+@@ -46,7 +46,8 @@ object Warden {
+
+ /** Whether [mode] is a light theme. The choice in Settings goes before the theme that is chosen in Aksara. */
+ fun isWardenLight(mode: ThemeMode) = when (mode) {
+-    ThemeMode.System -> AksaraLook.current.theme == AksaraLook.Theme.LIGHT
++    ThemeMode.System -> AksaraLook.current.theme == AksaraLook.Theme.LIGHT ||
++        (AksaraLook.current.theme == AksaraLook.Theme.GLASS && AksaraLook.current.darkGlassInk)
+     ThemeMode.Light -> true
+     ThemeMode.Dark -> false
+ }
+@@ -56,11 +57,14 @@ fun WardenTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+     val context = LocalContext.current
+     // Decided before anything is drawn: glass is what the surfaces under this theme are made of.
+     AksaraLook.fixed = mode != ThemeMode.System
+-    val colors = when {
++    val baseColors = when {
+         AksaraLook.isGlass -> if (AksaraLook.usesDarkGlassInk) GlassColors.copy(surface = androidx.compose.ui.graphics.Color(0xFFF5F1EB), text = androidx.compose.ui.graphics.Color.Black, muted = androidx.compose.ui.graphics.Color.Black, accentInk = androidx.compose.ui.graphics.Color.Black, onPrimary = androidx.compose.ui.graphics.Color.Black, blocked = LightColors.blocked, warning = LightColors.warning) else GlassColors
+         isWardenLight(mode) -> LightColors
+         else -> DarkColors
+     }
++    val textInk = if (AksaraLook.isGlass) AksaraLook.textInk else AksaraLook.textInkFor(baseColors.background)
++    val iconInk = if (AksaraLook.isGlass) AksaraLook.iconInk else AksaraLook.iconInkFor(baseColors.background)
++    val colors = baseColors.copy(text = textInk, muted = textInk)
+     val reduceMotion = remember(context) {
+         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+     }
+@@ -69,12 +73,13 @@ fun WardenTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+     val type = remember(font, shadow) { wardenType(font, shadow) }
+     CompositionLocalProvider(
+         LocalWardenColors provides colors,
++        LocalWardenIconInk provides iconInk,
+         LocalWardenType provides type,
+         LocalReduceMotion provides reduceMotion,
+     ) {
+         MaterialTheme(
+             colorScheme = colors.toMaterial(),
+-            typography = Typography(
++            typography = my.aksara.look.aksaraTypography(Typography(
+                 displayMedium = type.display,
+                 headlineMedium = type.headline,
+                 titleLarge = type.title,
+@@ -82,7 +87,7 @@ fun WardenTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+                 bodyMedium = type.body,
+                 labelLarge = type.label,
+                 labelMedium = type.label,
+-            ),
++            )),
+             shapes = Shapes(
+                 small = RoundedCornerShape(Radii.small),
+                 medium = RoundedCornerShape(Radii.medium),
+diff --git a/feature-apps/src/main/java/dev/warden/apps/AppDetail.kt b/feature-apps/src/main/java/dev/warden/apps/AppDetail.kt
+index d2e8674..14c1695 100644
+--- a/feature-apps/src/main/java/dev/warden/apps/AppDetail.kt
++++ b/feature-apps/src/main/java/dev/warden/apps/AppDetail.kt
+@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-apps/src/main/java/dev/warden/apps/AppList.kt b/feature-apps/src/main/java/dev/warden/apps/AppList.kt
+index 9c341ab..7c05204 100644
+--- a/feature-apps/src/main/java/dev/warden/apps/AppList.kt
++++ b/feature-apps/src/main/java/dev/warden/apps/AppList.kt
+@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-apps/src/main/java/dev/warden/apps/AppsScreen.kt b/feature-apps/src/main/java/dev/warden/apps/AppsScreen.kt
+index cdd21f7..3593c3a 100644
+--- a/feature-apps/src/main/java/dev/warden/apps/AppsScreen.kt
++++ b/feature-apps/src/main/java/dev/warden/apps/AppsScreen.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.lazy.rememberLazyListState
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt b/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
+index f1e2c1f..b221956 100644
+--- a/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
++++ b/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
+@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.rememberModalBottomSheetState
+ import androidx.compose.runtime.Composable
+diff --git a/feature-apps/src/main/java/dev/warden/apps/RouteRow.kt b/feature-apps/src/main/java/dev/warden/apps/RouteRow.kt
+index 544cc63..85f1fc1 100644
+--- a/feature-apps/src/main/java/dev/warden/apps/RouteRow.kt
++++ b/feature-apps/src/main/java/dev/warden/apps/RouteRow.kt
+@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
+index f206fa0..f9bd423 100644
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DashboardScreen.kt
+@@ -35,7 +35,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DataView.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DataView.kt
+index 573f1ea..f7ccd12 100644
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/DataView.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DataView.kt
+@@ -59,7 +59,7 @@ import dev.warden.design.WardenButton
+ import dev.warden.design.formatBytes
+ import dev.warden.design.tabular
+ import androidx.annotation.DrawableRes
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.ui.res.painterResource
+ import dev.warden.design.Radii
+ import java.text.SimpleDateFormat
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt
+index a2f6b3c..cb47590 100644
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DayCalendar.kt
+@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt
+index 9415e12..c929b45 100644
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/DnsCard.kt
+@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ExperimentalMaterial3Api
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.rememberModalBottomSheetState
+ import androidx.compose.runtime.Composable
+diff --git a/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt b/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
+index 3d4801e..741361b 100644
+--- a/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
++++ b/feature-dashboard/src/main/java/dev/warden/dashboard/Tools.kt
+@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-logs/src/main/java/dev/warden/logs/LogScreen.kt b/feature-logs/src/main/java/dev/warden/logs/LogScreen.kt
+index 55f91e4..d52b2c4 100644
+--- a/feature-logs/src/main/java/dev/warden/logs/LogScreen.kt
++++ b/feature-logs/src/main/java/dev/warden/logs/LogScreen.kt
+@@ -32,7 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+diff --git a/feature-map/src/main/java/dev/warden/map/MapScreen.kt b/feature-map/src/main/java/dev/warden/map/MapScreen.kt
+index f2595a7..5b16d6f 100644
+--- a/feature-map/src/main/java/dev/warden/map/MapScreen.kt
++++ b/feature-map/src/main/java/dev/warden/map/MapScreen.kt
+@@ -38,7 +38,7 @@ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.rememberModalBottomSheetState
+ import androidx.compose.runtime.Composable
+diff --git a/feature-settings/src/main/java/dev/warden/settings/BlocklistsScreen.kt b/feature-settings/src/main/java/dev/warden/settings/BlocklistsScreen.kt
+index a31927e..3b92894 100644
+--- a/feature-settings/src/main/java/dev/warden/settings/BlocklistsScreen.kt
++++ b/feature-settings/src/main/java/dev/warden/settings/BlocklistsScreen.kt
+@@ -37,7 +37,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-settings/src/main/java/dev/warden/settings/DnsSection.kt b/feature-settings/src/main/java/dev/warden/settings/DnsSection.kt
+index f2a9903..f5074b5 100644
+--- a/feature-settings/src/main/java/dev/warden/settings/DnsSection.kt
++++ b/feature-settings/src/main/java/dev/warden/settings/DnsSection.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-settings/src/main/java/dev/warden/settings/ProtectionRows.kt b/feature-settings/src/main/java/dev/warden/settings/ProtectionRows.kt
+index 9af22eb..af5d8d8 100644
+--- a/feature-settings/src/main/java/dev/warden/settings/ProtectionRows.kt
++++ b/feature-settings/src/main/java/dev/warden/settings/ProtectionRows.kt
+@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material3.DropdownMenuItem
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-settings/src/main/java/dev/warden/settings/RulesScreen.kt b/feature-settings/src/main/java/dev/warden/settings/RulesScreen.kt
+index 6a3a235..56989b9 100644
+--- a/feature-settings/src/main/java/dev/warden/settings/RulesScreen.kt
++++ b/feature-settings/src/main/java/dev/warden/settings/RulesScreen.kt
+@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt b/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt
+index 6000797..161a466 100644
+--- a/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt
++++ b/feature-settings/src/main/java/dev/warden/settings/SettingsScreen.kt
+@@ -33,7 +33,7 @@ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/feature-settings/src/main/java/dev/warden/settings/VpnScreen.kt b/feature-settings/src/main/java/dev/warden/settings/VpnScreen.kt
+index 9986055..f05104e 100644
+--- a/feature-settings/src/main/java/dev/warden/settings/VpnScreen.kt
++++ b/feature-settings/src/main/java/dev/warden/settings/VpnScreen.kt
+@@ -24,7 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.HorizontalDivider
+-import androidx.compose.material3.Icon
++import dev.warden.design.Icon
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+diff --git a/core-design/src/main/java/dev/warden/design/Ink.kt b/core-design/src/main/java/dev/warden/design/Ink.kt
+new file mode 100644
+index 0000000..84e1172
+--- /dev/null
++++ b/core-design/src/main/java/dev/warden/design/Ink.kt
+@@ -0,0 +1,27 @@
++package dev.warden.design
++
++import androidx.compose.material3.Icon as MaterialIcon
++import androidx.compose.material3.LocalContentColor
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.staticCompositionLocalOf
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.painter.Painter
++import androidx.compose.ui.graphics.vector.ImageVector
++
++internal val LocalWardenIconInk = staticCompositionLocalOf { Color.Unspecified }
++
++@Composable
++private fun tintFor(tint: Color): Color {
++    val c = Warden.colors
++    val ink = LocalWardenIconInk.current
++    return if (ink != Color.Unspecified && tint in listOf(c.text, c.muted, c.accentInk)) ink.copy(alpha = tint.alpha) else tint
++}
++
++@Composable
++fun Icon(painter: Painter, contentDescription: String?, modifier: Modifier = Modifier,
++         tint: Color = LocalContentColor.current) = MaterialIcon(painter, contentDescription, modifier, tintFor(tint))
++
++@Composable
++fun Icon(imageVector: ImageVector, contentDescription: String?, modifier: Modifier = Modifier,
++         tint: Color = LocalContentColor.current) = MaterialIcon(imageVector, contentDescription, modifier, tintFor(tint))

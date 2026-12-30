@@ -1,0 +1,1386 @@
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+index ca75ed17..2b7583aa 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+@@ -556,7 +556,11 @@ class MainActivity : ComponentActivity() {
+             }
+         }
+
+-        val useDarkTheme = ForceDarkTheme
++        val hostLook = my.aksara.look.AksaraLook.current
++        val followsHost = com.mochyy.mochymusic.modules.skin.ActiveSkin.theme==null &&
++            com.mochyy.mochymusic.modules.skin.ActiveSkin.appBackground==null
++        val useDarkTheme = if(followsHost) hostLook.theme==my.aksara.look.AksaraLook.Theme.DARK ||
++            (hostLook.theme==my.aksara.look.AksaraLook.Theme.GLASS && !hostLook.darkGlassInk) else ForceDarkTheme
+
+         LaunchedEffect(useDarkTheme) {
+             setSystemBarAppearance(useDarkTheme)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt
+index c741faa7..14f4e4fe 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt
+@@ -350,7 +350,7 @@ private fun TabIcons(
+         Icon(
+             painter = unlitIcon,
+             contentDescription = stringResource(screen.titleId),
+-            tint = Color.White,
++            tint = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(Color.White),
+             modifier = Modifier
+                 .size(iconSize)
+                 .graphicsLayer {
+@@ -361,7 +361,7 @@ private fun TabIcons(
+         Icon(
+             painter = litIcon,
+             contentDescription = null,
+-            tint = Color.White,
++            tint = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(Color.White),
+             modifier = Modifier
+                 .size(iconSize)
+                 .graphicsLayer {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HomeCards.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HomeCards.kt
+index c0e06f49..7312ebd3 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HomeCards.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HomeCards.kt
+@@ -88,7 +88,7 @@ private val HomeRankStyleCache = headingTextStyle(
+ )
+ private val HomeRankStyle: TextStyle get() = HomeRankStyleCache.current()
+
+-private val SectionLabelColor = Color.White.copy(alpha = 0.69f)
++private val SectionLabelColor get() = LookTheme.ordinaryText(Color.White.copy(alpha = 0.69f))
+ private val HomeRowShape by squarable { RoundedCornerShape(14.dp) }
+ val HomeRowHeight = 54.dp
+
+@@ -185,7 +185,7 @@ private fun SectionChevron() {
+     Icon(
+         painter = painterResource(R.drawable.ic_chevron_right),
+         contentDescription = null,
+-        tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)),
++        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)),
+         modifier = Modifier.size(18.dp),
+     )
+ }
+@@ -355,7 +355,7 @@ fun HomeVideoCard(
+                 Text(
+                     text = subtitle,
+                     style = HomeVideoSubtitleStyle,
+-                    color = LookTheme.ink(Color.White.copy(alpha = 0.72f)),
++                    color = Color.White.copy(alpha = 0.72f),
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis,
+                 )
+@@ -433,7 +433,7 @@ fun HomeTrackRow(
+             Text(
+                 text = rank.toString(),
+                 style = HomeRankStyle,
+-                color = Color.White,
++                color = LookTheme.ordinaryText(Color.White),
+                 maxLines = 1,
+                 modifier = Modifier.width(37.dp),
+             )
+@@ -462,7 +462,7 @@ fun HomeTrackRow(
+                 text = title,
+                 songId = songId,
+                 style = HomeCardTitleStyle.copy(fontSize = 15.sp),
+-                color = if (isActive) Color.White else Color.White.copy(alpha = 0.92f),
++                color = LookTheme.ordinaryText(if (isActive) Color.White else Color.White.copy(alpha = 0.92f)),
+             )
+             if (!subtitle.isNullOrEmpty()) {
+                 Text(
+@@ -494,7 +494,7 @@ fun HomeTrackRow(
+                 Icon(
+                     painter = painterResource(R.drawable.more_horiz),
+                     contentDescription = stringResource(R.string.more_label),
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.85f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.85f)),
+                     modifier = Modifier.size(17.dp),
+                 )
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt
+index a908221f..a5fcfa68 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/LookDropdown.kt
+@@ -74,7 +74,7 @@ fun LookDropdownMenu(
+ fun LookChevronIcon(
+     expanded: Boolean,
+     modifier: Modifier = Modifier,
+-    tint: Color = LookTheme.ink ?: Color.White.copy(alpha = 0.72f),
++    tint: Color = LookTheme.ordinaryIcon(LookTheme.ink ?: Color.White).copy(alpha = 0.72f),
+     contentDescription: String? = null,
+ ) {
+     val cfg = LookTheme.dropdownConfig
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Menu.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Menu.kt
+index c1f72ace..fefc6aad 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Menu.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/Menu.kt
+@@ -64,7 +64,8 @@ internal fun MenuItemRow(
+ ) {
+     val contentAlpha = if (enabled) 1f else 0.35f
+     val rowShape = RoundedCornerShape(16.dp)
+-    val ink = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White
++    val ink = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White)
++    val textInk = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryText(com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White)
+     val rowBorder = com.mochyy.mochymusic.ui.theme.LookTheme.border
+
+     Row(
+@@ -103,7 +104,7 @@ internal fun MenuItemRow(
+                 MaterialTheme.typography.bodyLarge.copy(
+                     fontSize = 14.sp,
+                     fontWeight = FontWeight.SemiBold,
+-                    color = ink.copy(alpha = contentAlpha),
++                    color = textInk.copy(alpha = contentAlpha),
+                 )
+             ) {
+                 title()
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NavigationTitle.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NavigationTitle.kt
+index 5299747b..e97f80de 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NavigationTitle.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NavigationTitle.kt
+@@ -81,7 +81,7 @@ fun NavigationTitle(
+                     text = title,
+                     style = MaterialTheme.typography.titleLarge,
+                     fontWeight = FontWeight.Bold,
+-                    color = MaterialTheme.colorScheme.primary,
++                    color = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryText(MaterialTheme.colorScheme.onSurface),
+                     overflow = TextOverflow.Ellipsis,
+                     maxLines = 1,
+                 )
+@@ -91,7 +91,7 @@ fun NavigationTitle(
+                 Icon(
+                     imageVector = Icons.Rounded.ChevronRight,
+                     contentDescription = null,
+-                    tint = MaterialTheme.colorScheme.primary
++                    tint = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(MaterialTheme.colorScheme.primary)
+                 )
+             }
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NewMenuComponents.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NewMenuComponents.kt
+index 9ab28b84..14d82cf4 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NewMenuComponents.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/NewMenuComponents.kt
+@@ -75,7 +75,7 @@ private fun rememberTapTrigger(action: NewAction): () -> Unit {
+ /** The actions bring icons tinted for the old grey buttons; this draws them white whatever they ask for. */
+ @Composable
+ private fun WhiteIcon(size: Dp, icon: @Composable () -> Unit) {
+-    val tint = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White
++    val tint = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White)
+     Box(
+         contentAlignment = Alignment.Center,
+         modifier = Modifier
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt
+index b00b0b35..7ff7c4ea 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt
+@@ -483,7 +483,7 @@ internal fun SheetActionCard(
+ ) {
+     val cardShape = RoundedCornerShape(18.dp)
+     val cardBorder = com.mochyy.mochymusic.ui.theme.LookTheme.border
+-    val cardInk = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White
++    val cardInk = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryText(com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White)
+     Column(
+         verticalArrangement = Arrangement.SpaceBetween,
+         modifier = modifier
+@@ -501,7 +501,7 @@ internal fun SheetActionCard(
+             )
+             .padding(16.dp),
+     ) {
+-        icon()
++        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(Color.White)) { icon() }
+         Spacer(Modifier.height(16.dp))
+         Text(
+             text = title,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SpeedDialSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SpeedDialSheet.kt
+index a19efba3..370b7659 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SpeedDialSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SpeedDialSheet.kt
+@@ -216,7 +216,7 @@ private fun SpeedDialHeader(
+                     Icon(
+                         painter = painterResource(R.drawable.person),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.8f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.8f)),
+                         modifier = Modifier.size(28.dp)
+                     )
+                 }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt
+index 8e4c2b0b..50484774 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/SubSettingsScaffold.kt
+@@ -315,7 +315,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
+                 Icon(
+                     painter = painterResource(R.drawable.arrow_back_ios),
+                     contentDescription = stringResource(R.string.back_content_desc),
+-                    tint = LookTheme.ink ?: Color.White,
++                    tint = LookTheme.ordinaryIcon(LookTheme.ink ?: Color.White),
+                     modifier = Modifier.size(18.dp)
+                 )
+             }
+@@ -534,7 +534,7 @@ fun SubSettingsSearchBar(
+                     Icon(
+                         painter = painterResource(R.drawable.close),
+                         contentDescription = stringResource(R.string.settings_clear_search),
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                         modifier = Modifier.size(20.dp)
+                     )
+                 }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt
+index 35a2383e..c36fe914 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/TopToast.kt
+@@ -242,7 +242,7 @@ private fun ToastPill(toast: TopToast) {
+                     }
+                     .padding(horizontal = 4.dp, vertical = 8.dp),
+             ) {
+-                Icon(painterResource(R.drawable.undo), null, tint = LookTheme.ink(Color(0xFFE6E6E6)), modifier = Modifier.size(18.dp))
++                Icon(painterResource(R.drawable.undo), null, tint = LookTheme.iconInk(Color(0xFFE6E6E6)), modifier = Modifier.size(18.dp))
+                 Spacer(Modifier.width(4.dp))
+                 Text(
+                     toast.actionLabel,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/AddToPlaylistDialog.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/AddToPlaylistDialog.kt
+index 3fa6384d..9b996442 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/AddToPlaylistDialog.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/AddToPlaylistDialog.kt
+@@ -465,7 +465,7 @@ private fun PlaylistPickRow(
+                 Icon(
+                     painter = painterResource(R.drawable.queue_music),
+                     contentDescription = null,
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                     modifier = Modifier.size(24.dp),
+                 )
+             },
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt
+index cbbdb71d..e2c5faf5 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/PlaylistMenu.kt
+@@ -389,7 +389,7 @@ fun PlaylistMenu(
+                                     Icon(
+                                         painter = painterResource(R.drawable.ic_mix_it),
+                                         contentDescription = null,
+-                                        tint = LookTheme.ink(Color(0xFFF4F7FB)),
++                                        tint = LookTheme.iconInk(Color(0xFFF4F7FB)),
+                                     )
+                                 },
+                                 onClick = {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/LyricsFileBox.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/LyricsFileBox.kt
+index 1a420cbd..7ef4723f 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/LyricsFileBox.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/LyricsFileBox.kt
+@@ -118,7 +118,7 @@ fun LyricsFileBox(
+             Icon(
+                 painter = painterResource(R.drawable.close),
+                 contentDescription = stringResource(R.string.song_edit_lyrics_remove),
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                 modifier = Modifier
+                     .size(32.dp)
+                     .clip(RoundedCornerShape(50))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/SongArtistPicker.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/SongArtistPicker.kt
+index 62aee278..9d05e725 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/SongArtistPicker.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/menu/songedit/SongArtistPicker.kt
+@@ -179,7 +179,7 @@ private fun ArtistCircle(artist: EditedArtist, picked: Boolean, label: String, o
+                     Icon(
+                         painter = painterResource(R.drawable.person),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                         modifier = Modifier.size(30.dp),
+                     )
+                 }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
+index 39dda396..1bf26695 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
+@@ -1414,7 +1414,7 @@ fun MorphingCover(
+                         playerConnection?.togglePlayPause()
+                     },
+                 ) {
+-                    val tint = MaterialTheme.colorScheme.onSurface
++                    val tint = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(MaterialTheme.colorScheme.onSurface)
+                     // replay pops in for a finished song; play and pause swap with the flagship's squash
+                     AnimatedContent(
+                         targetState = playbackState == Player.STATE_ENDED,
+@@ -1464,7 +1464,7 @@ fun MorphingCover(
+                         }
+                     },
+                 ) {
+-                    AnimatedSkipGlyph(cycle = skipCycle, backwards = false, color = MaterialTheme.colorScheme.onSurface, width = MiniSkipWidth)
++                    AnimatedSkipGlyph(cycle = skipCycle, backwards = false, color = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(MaterialTheme.colorScheme.onSurface), width = MiniSkipWidth)
+                 }
+             }
+         }
+@@ -1499,7 +1499,7 @@ private fun MiniPreviousButton(progressProvider: () -> Float, endpointsPx: Morph
+                 playerConnection?.seekToPrevious()
+             },
+         ) {
+-            AnimatedSkipGlyph(cycle = cycle, backwards = true, color = MaterialTheme.colorScheme.onSurface, width = MiniSkipWidth)
++            AnimatedSkipGlyph(cycle = cycle, backwards = true, color = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryIcon(MaterialTheme.colorScheme.onSurface), width = MiniSkipWidth)
+         }
+     }
+ }
+@@ -1613,7 +1613,7 @@ private fun MiniSongLines(title: String, artist: String, album: String, modifier
+             text = title,
+             style = MaterialTheme.typography.bodyMedium,
+             fontWeight = FontWeight.SemiBold,
+-            color = MaterialTheme.colorScheme.onSurface,
++            color = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryText(MaterialTheme.colorScheme.onSurface),
+             maxLines = 1,
+             softWrap = false,
+         )
+@@ -1626,7 +1626,7 @@ private fun MiniSongLines(title: String, artist: String, album: String, modifier
+             Text(
+                 text = subtitle,
+                 style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant,
++                color = com.mochyy.mochymusic.ui.theme.LookTheme.ordinaryText(MaterialTheme.colorScheme.onSurfaceVariant),
+                 maxLines = 1,
+                 softWrap = false,
+             )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/lockscreen/LockScreenActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/lockscreen/LockScreenActivity.kt
+index d85ea654..135bc76d 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/lockscreen/LockScreenActivity.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/lockscreen/LockScreenActivity.kt
+@@ -170,7 +170,7 @@ class LockScreenActivity : ComponentActivity() {
+                 }
+             }
+
+-            MochyTheme(darkTheme = true, pureBlack = true) {
++            MochyTheme(darkTheme = true, pureBlack = true, followHost = false) {
+                 CompositionLocalProvider(
+                     LocalDatabase provides database,
+                     LocalPlayerConnection provides playerConnection,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ByosOfflineBanner.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ByosOfflineBanner.kt
+index 823c0832..69e1e455 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ByosOfflineBanner.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/ByosOfflineBanner.kt
+@@ -52,7 +52,7 @@ fun ByosOfflineBanner(
+             Icon(
+                 painter = painterResource(R.drawable.offline),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.85f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.85f)),
+                 modifier = Modifier.size(13.dp),
+             )
+             Spacer(Modifier.width(6.dp))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/EditHomeSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/EditHomeSheet.kt
+index c2c40681..afdde480 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/EditHomeSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/EditHomeSheet.kt
+@@ -262,7 +262,7 @@ internal fun EditHomeSheetContent(
+                     Icon(
+                         painter = painterResource(R.drawable.restore),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.9f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.9f)),
+                         modifier = Modifier.size(15.dp),
+                     )
+                     Text(
+@@ -458,7 +458,7 @@ private fun ReorderableCollectionItemScope.ActiveCategoryRow(
+                     Icon(
+                         painter = painterResource(slot.iconRes),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.9f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.9f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+@@ -484,7 +484,7 @@ private fun ReorderableCollectionItemScope.ActiveCategoryRow(
+                 Icon(
+                     painter = painterResource(R.drawable.remove),
+                     contentDescription = stringResource(R.string.edit_home_remove_cd),
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.45f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.45f)),
+                     modifier = Modifier.size(18.dp),
+                 )
+             }
+@@ -604,7 +604,7 @@ private fun HiddenCategoryRow(
+                 Icon(
+                     painter = painterResource(slot.iconRes),
+                     contentDescription = null,
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)),
+                     modifier = Modifier.size(18.dp),
+                 )
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
+index dab5a8bf..614988d1 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
+@@ -450,7 +450,7 @@ fun CommunityPlaylistCard(
+                 Text(
+                     text = item.playlist.songCountText ?: "",
+                     style = MaterialTheme.typography.bodySmall,
+-                    color = LookTheme.ink(Color.White.copy(alpha = 0.75f)),
++                    color = Color.White.copy(alpha = 0.75f),
+                     maxLines = 1,
+                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                 )
+@@ -561,7 +561,7 @@ private fun HomeShell() {
+             Icon(
+                 painter = painterResource(R.drawable.ic_mochy_mark),
+                 contentDescription = stringResource(R.string.app_name),
+-                tint = Color.White,
++                tint = LookTheme.ordinaryIcon(Color.White),
+                 modifier = Modifier
+                     .launchMarkTarget()
+                     .size(HomeMarkWidth, HomeMarkHeight)
+@@ -929,7 +929,7 @@ fun HomeScreen(
+                             Icon(
+                                 painter = painterResource(R.drawable.queue_music),
+                                 contentDescription = null,
+-                                tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                                 modifier = Modifier.size(size / 3)
+                             )
+                         },
+@@ -1333,7 +1333,7 @@ fun HomeScreen(
+                                     Icon(
+                                         painter = painterResource(R.drawable.queue_music),
+                                         contentDescription = null,
+-                                        tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                                         modifier = Modifier.size(size / 3)
+                                     )
+                                 },
+@@ -1683,7 +1683,7 @@ fun HomeScreen(
+                                                     Icon(
+                                                         painter = painterResource(id = R.drawable.person),
+                                                         contentDescription = null,
+-                                                        tint = LookTheme.ink(Color.White.copy(alpha = 0.69f)),
++                                                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.69f)),
+                                                         modifier = Modifier.size(30.dp)
+                                                     )
+                                                 }
+@@ -1953,7 +1953,7 @@ fun HomeScreen(
+                         Icon(
+                             painter = painterResource(R.drawable.ic_mochy_mark),
+                             contentDescription = stringResource(R.string.app_name),
+-                            tint = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
++                            tint = LookTheme.ordinaryIcon(LookTheme.ink ?: Color.White),
+                             modifier = Modifier
+                                 .launchMarkTarget()
+                                 .size(HomeMarkWidth, HomeMarkHeight)
+@@ -1979,7 +1979,7 @@ fun HomeScreen(
+                                 fontSize = 32.sp,
+                                 letterSpacing = (-0.06).em,
+                             ),
+-                            color = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
++                            color = LookTheme.ordinaryText(LookTheme.ink ?: Color.White),
+                             maxLines = 1,
+                             modifier = Modifier.graphicsLayer {
+                                 val p = topBarProgressState.value
+@@ -1992,7 +1992,7 @@ fun HomeScreen(
+                     }
+
+                     Spacer(Modifier.weight(1f))
+-                    my.aksara.look.DashboardButton(Modifier.launchRise(order = 0, distance = HomeTopBarRise), tint = Color.White)
++                    my.aksara.look.DashboardButton(Modifier.launchRise(order = 0, distance = HomeTopBarRise), tint = LookTheme.ordinaryIcon(Color.White))
+                     val (profileAnchorMod, openProfilePopup) = rememberProfilePopupAnchor(
+                         anchorId = "home",
+                         navController = navController,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/ArtistDesign.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/ArtistDesign.kt
+index f7f9c586..505c67de 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/ArtistDesign.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/ArtistDesign.kt
+@@ -655,7 +655,7 @@ internal fun ArtistShelfTitle(
+                 Icon(
+                     painter = painterResource(R.drawable.ic_chevron_right),
+                     contentDescription = null,
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                     modifier = Modifier.size(18.dp),
+                 )
+             }
+@@ -672,7 +672,7 @@ internal fun ArtistShelfTitle(
+                     Icon(
+                         painter = painterResource(R.drawable.more_horiz),
+                         contentDescription = stringResource(R.string.more_label),
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.78f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.78f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+@@ -696,7 +696,7 @@ internal fun ArtistShelfTitle(
+                     Icon(
+                         painter = painterResource(R.drawable.ic_chevron_right),
+                         contentDescription = stringResource(R.string.platform_artist_see_all),
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/SimilarDesign.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/SimilarDesign.kt
+index c4667b21..1b0caae9 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/SimilarDesign.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/artist/SimilarDesign.kt
+@@ -573,7 +573,7 @@ private fun TallPlaylistCard(
+             Icon(
+                 painter = painterResource(R.drawable.ic_chevron_right),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.8f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.8f)),
+                 modifier = Modifier.size(20.dp),
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt
+index 02a29b09..16a00eec 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioLabKit.kt
+@@ -104,10 +104,10 @@ object LabColors {
+     val Row: Color get() = LookTheme.cardFill(Color(0xFF26262A))
+     val RowSelected: Color get() = LookTheme.cardFill(Color(0xFF34343A))
+     val Chip: Color get() = LookTheme.cardFill(Color(0xFF232327))
+-    val Primary: Color get() = LookTheme.ink ?: Color.White
+-    val Secondary: Color get() = LookTheme.muted ?: LookTheme.ink(Color(0xFF9A9AA0))
+-    val Faint: Color get() = LookTheme.muted ?: LookTheme.faintInk(Color(0xFF5C5C63))
+-    val Ink: Color get() = LookTheme.muted ?: LookTheme.ink(Color(0xFF8A8A92))
++    val Primary: Color get() = LookTheme.ordinaryText(LookTheme.ink ?: Color.White)
++    val Secondary: Color get() = LookTheme.ordinaryText(Color(0xFF9A9AA0))
++    val Faint: Color get() = LookTheme.faintInk(Color(0xFF5C5C63))
++    val Ink: Color get() = LookTheme.ordinaryText(Color(0xFF8A8A92))
+
+     /** the equalizer's node colours, soft enough to sit on mochy's greys and apart enough to tell */
+     val Nodes = listOf(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt
+index 282ef89f..44536bc5 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/AudioQualityScreen.kt
+@@ -341,7 +341,7 @@ private fun ProviderOrderSection(
+                 Icon(
+                     painter = painterResource(R.drawable.add),
+                     contentDescription = stringResource(R.string.aq_add_provider),
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.90f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.90f)),
+                     modifier = Modifier.size(18.dp),
+                 )
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt
+index 189c5a96..a40972a0 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderOrderBoard.kt
+@@ -453,7 +453,7 @@ private fun SwipeableProviderCard(
+                 Icon(
+                     painter = painterResource(R.drawable.settings),
+                     contentDescription = stringResource(R.string.aq_module_settings, row.name),
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.68f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.68f)),
+                     modifier = Modifier.size(22.dp),
+                 )
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderSheets.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderSheets.kt
+index cb0b85d3..9c95ba35 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderSheets.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/audiolab/ProviderSheets.kt
+@@ -215,7 +215,7 @@ private fun ProviderQualitySheetBody(
+                     Icon(
+                         painter = painterResource(R.drawable.navigate_next),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.45f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.45f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 },
+@@ -278,7 +278,7 @@ internal fun PopupSheetState.showAddProviderSheet(
+                             Icon(
+                                 painter = painterResource(R.drawable.add),
+                                 contentDescription = null,
+-                                tint = LookTheme.ink(Color.White.copy(alpha = 0.70f)),
++                                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.70f)),
+                                 modifier = Modifier.size(18.dp),
+                             )
+                         },
+@@ -298,7 +298,7 @@ internal fun PopupSheetState.showAddProviderSheet(
+                     Icon(
+                         painter = painterResource(R.drawable.navigate_next),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.45f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.45f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 },
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt
+index db0baea1..b9ff9b67 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/devices/ControllingPill.kt
+@@ -135,7 +135,7 @@ fun ControllingPill(
+                                 Icon(
+                                     painterResource(R.drawable.person),
+                                     contentDescription = null,
+-                                    tint = LookTheme.ink(Color.White.copy(alpha = 0.78f)),
++                                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.78f)),
+                                     modifier = Modifier.size(12.dp),
+                                 )
+                             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/CustomisationFont.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/CustomisationFont.kt
+index 33a19f6d..b71e3050 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/CustomisationFont.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/CustomisationFont.kt
+@@ -230,7 +230,7 @@ internal fun FontSection(state: FontSectionState) {
+             Icon(
+                 painter = painterResource(R.drawable.ic_chevron_right),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.8f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.8f)),
+                 modifier = Modifier.size(18.dp),
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/FontCustomizerSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/FontCustomizerSheet.kt
+index 477baffb..f5bdc457 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/FontCustomizerSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/FontCustomizerSheet.kt
+@@ -486,7 +486,7 @@ private fun RoleCustomizerCard(
+             Icon(
+                 painter = painterResource(R.drawable.expand_more),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.65f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.65f)),
+                 modifier = Modifier.size(18.dp),
+             )
+         }
+@@ -779,7 +779,7 @@ private fun FontOptionPickerRow(
+                 Icon(
+                     painter = painterResource(R.drawable.delete),
+                     contentDescription = stringResource(R.string.customise_font_remove),
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.65f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.65f)),
+                     modifier = Modifier.size(18.dp),
+                 )
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt
+index 31bd3113..8c2fb7e4 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt
+@@ -412,7 +412,7 @@ private fun ViewSwitchButton(icon: Int, description: String, selected: Boolean,
+         Icon(
+             painter = painterResource(icon),
+             contentDescription = description,
+-            tint = Color.White.copy(alpha = if (selected) 1f else 0.55f),
++            tint = LookTheme.ordinaryIcon(Color.White.copy(alpha = if (selected) 1f else 0.55f)),
+             modifier = Modifier.size(15.dp),
+         )
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt
+index bebc6af9..6b9a3acd 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/playlist/LocalPlaylistScreen.kt
+@@ -906,7 +906,7 @@ fun LocalPlaylistScreen(
+                                         Icon(
+                                             painter = painterResource(R.drawable.drag_handle),
+                                             contentDescription = stringResource(R.string.playlist_drag_to_move),
+-                                            tint = LookTheme.ink(Color.White.copy(alpha = 0.78f)),
++                                            tint = LookTheme.iconInk(Color.White.copy(alpha = 0.78f)),
+                                         )
+                                     }
+                                 }
+@@ -975,7 +975,7 @@ fun LocalPlaylistScreen(
+                         Icon(
+                             painter = painterResource(R.drawable.add),
+                             contentDescription = null,
+-                            tint = LookTheme.ink(Color.White.copy(alpha = 0.85f)),
++                            tint = LookTheme.iconInk(Color.White.copy(alpha = 0.85f)),
+                             modifier = Modifier.size(20.dp),
+                         )
+                     }
+@@ -1053,7 +1053,7 @@ fun LocalPlaylistScreen(
+                                             Icon(
+                                                 painter = painterResource(R.drawable.music_note),
+                                                 contentDescription = null,
+-                                                tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                                                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                                                 modifier = Modifier
+                                                     .size(44.dp)
+                                                     .align(Alignment.Center)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/EditProfileSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/EditProfileSheet.kt
+index 348e94de..5e39da23 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/EditProfileSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/EditProfileSheet.kt
+@@ -192,7 +192,7 @@ private fun EditablePhoto(photo: Any?, onClick: () -> Unit) {
+             Icon(
+                 painterResource(R.drawable.add),
+                 contentDescription = stringResource(R.string.profile_picture_add_cd),
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                 modifier = Modifier.size(34.dp),
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
+index 11fbd96e..30628c02 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
+@@ -473,7 +473,7 @@ private fun PlaylistsSection(state: ProfileMorphState, viewModel: UserProfileVie
+                             Icon(
+                                 painter = painterResource(R.drawable.queue_music),
+                                 contentDescription = null,
+-                                tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                                 modifier = Modifier.size(size / 3),
+                             )
+                         },
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt
+index e5e1c32c..2297358b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/ProfileQuickSheet.kt
+@@ -583,7 +583,7 @@ private fun MorphAvatarCircle(
+                 Icon(
+                     painter = painterResource(R.drawable.person),
+                     contentDescription = stringResource(R.string.profile_label),
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.8f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.8f)),
+                     modifier = Modifier.fillMaxSize(0.54f),
+                 )
+             }
+@@ -683,7 +683,7 @@ private fun PopupSwitchProfileRow(
+             Icon(
+                 painter = painterResource(R.drawable.lock),
+                 contentDescription = stringResource(R.string.profiles_locked_cd),
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.45f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.45f)),
+                 modifier = Modifier.size(14.dp),
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt
+index 63c37c52..194d9d52 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/OnlineSearchResult.kt
+@@ -1431,7 +1431,7 @@ private fun ServiceSearchTrackRow(
+                     Icon(
+                         painter = painterResource(R.drawable.radio),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.72f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.72f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+@@ -1451,7 +1451,7 @@ private fun ServiceSearchTrackRow(
+                     Icon(
+                         painter = painterResource(R.drawable.link),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.72f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.72f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+@@ -1527,7 +1527,7 @@ private fun ServiceSearchMetaRow(
+                     Icon(
+                         painter = painterResource(R.drawable.radio),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.72f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.72f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+@@ -1547,7 +1547,7 @@ private fun ServiceSearchMetaRow(
+                     Icon(
+                         painter = painterResource(R.drawable.link),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.72f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.72f)),
+                         modifier = Modifier.size(18.dp),
+                     )
+                 }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+index 24b13388..b633c730 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+@@ -123,9 +123,9 @@ object SearchColors {
+     val Tile: Color get() = LookTheme.cardFill(Color(0xFF121214))
+     val TileHigh: Color get() = LookTheme.cardFill(Color(0xFF1C1C1F))
+     val Divider: Color get() = LookTheme.line ?: LookTheme.divider(Color(0xFF232326))
+-    val Primary: Color get() = LookTheme.ink ?: Color.White
+-    val Secondary: Color get() = LookTheme.muted ?: LookTheme.ink(Color(0xFF9A9AA0))
+-    val Placeholder: Color get() = LookTheme.muted ?: LookTheme.ink(Color(0xFF77777D))
++    val Primary: Color get() = LookTheme.ordinaryText(LookTheme.ink ?: Color.White)
++    val Secondary: Color get() = LookTheme.ordinaryText(Color(0xFF9A9AA0))
++    val Placeholder: Color get() = LookTheme.ordinaryText(Color(0xFF77777D))
+
+     fun page(pureBlack: Boolean): Color = LookTheme.background ?: Color.Black
+ }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt
+index deb6bba7..ea4986d3 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/MochySettingsScreen.kt
+@@ -559,7 +559,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
+                         Icon(
+                             painter = painterResource(R.drawable.close),
+                             contentDescription = stringResource(R.string.settings_clear_search),
+-                            tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                            tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                             modifier = Modifier
+                                 .size(20.dp)
+                                 .clip(CircleShape)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
+index e2d88a87..d1ad8a75 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
+@@ -791,7 +791,7 @@ fun ProfileScreen(navController: NavController) {
+                             Icon(
+                                 painter = painterResource(R.drawable.expand_more),
+                                 contentDescription = stringResource(R.string.profile_pull_down_cd),
+-                                tint = LookTheme.ink(Color.White.copy(alpha = 0.35f)),
++                                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.35f)),
+                                 modifier = Modifier
+                                     .size(30.dp)
+                                     .graphicsLayer {
+@@ -1243,7 +1243,7 @@ private fun ActionTile(
+         Icon(
+             painter = painterResource(iconRes),
+             contentDescription = null,
+-            tint = LookTheme.ink(Color(0xFFD8D8D8)),
++            tint = LookTheme.iconInk(Color(0xFFD8D8D8)),
+             modifier = Modifier.size(24.dp),
+         )
+         Text(
+@@ -1402,7 +1402,7 @@ private fun VersionCard(
+                     Icon(
+                         painter = painterResource(R.drawable.ic_mochy_mark),
+                         contentDescription = null,
+-                        tint = LookTheme.ink(Color(0xFFA0A0A0)),
++                        tint = LookTheme.iconInk(Color(0xFFA0A0A0)),
+                         modifier = Modifier.size(width = 16.dp, height = 17.5.dp),
+                     )
+                     Spacer(Modifier.width(8.dp))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt
+index 0811aef6..61df8249 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsPane.kt
+@@ -140,7 +140,7 @@ fun SettingsPanePlaceholder() {
+             Icon(
+                 painter = painterResource(R.drawable.ic_mochy_mark),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.35f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.35f)),
+                 modifier = Modifier.size(40.dp),
+             )
+             Text(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRows.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRows.kt
+index bfb58e36..9d6921e8 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRows.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/SettingsRows.kt
+@@ -137,7 +137,7 @@ private fun NextArrow() {
+     Icon(
+         painter = painterResource(R.drawable.navigate_next),
+         contentDescription = null,
+-        tint = LookTheme.ink(Color.White.copy(alpha = 0.5f)),
++        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.5f)),
+         modifier = Modifier.size(20.dp),
+     )
+ }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt
+index 9c129c74..143d7d0a 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/devspace/DevRepoCards.kt
+@@ -141,7 +141,7 @@ internal fun RepoFiguresCard(
+                 Icon(
+                     painter = painterResource(R.drawable.navigate_next),
+                     contentDescription = null,
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                     modifier = Modifier.size(20.dp),
+                 )
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationLibrary.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationLibrary.kt
+index 54475954..a0e4f3d4 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationLibrary.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationLibrary.kt
+@@ -337,7 +337,7 @@ internal fun ArtworkTile(
+             Icon(
+                 painter = painterResource(fallbackIcon),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.75f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.75f)),
+                 modifier = Modifier.size((sizeDp * 0.45f).dp),
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationParts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationParts.kt
+index 670ebf4e..60a41dec 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationParts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/integrations/IntegrationParts.kt
+@@ -259,7 +259,7 @@ internal fun ServiceAccountHeroCard(
+                 Icon(
+                     painter = painterResource(R.drawable.ic_chevron_right),
+                     contentDescription = null,
+-                    tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                    tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                     modifier = Modifier.size(13.dp),
+                 )
+             }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt
+index eec62a9f..8803b662 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageEditorialBlocks.kt
+@@ -1088,7 +1088,7 @@ private fun PagedSongsRow(
+                                     menuState.show { YouTubeSongMenu(song = song, navController = navController, onDismiss = menuState::dismiss) }
+                                 },
+                         ) {
+-                            Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
++                            Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
+                         }
+                     }
+                     if (idx < col.lastIndex) {
+@@ -1391,7 +1391,7 @@ internal fun PageLibraryLinksBlock(block: PageBlock.LibraryLinks, page: PageCont
+                     color = Color.White,
+                     modifier = Modifier.weight(1f),
+                 )
+-                Icon(painterResource(R.drawable.navigate_next), contentDescription = null, tint = LookTheme.ink(Color.White.copy(alpha = 0.35f)), modifier = Modifier.size(18.dp))
++                Icon(painterResource(R.drawable.navigate_next), contentDescription = null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.35f)), modifier = Modifier.size(18.dp))
+             }
+             if (idx < block.items.lastIndex) {
+                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f), thickness = 0.5.dp, modifier = Modifier.padding(start = 38.dp))
+@@ -1498,7 +1498,7 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
+             Icon(
+                 painterResource(R.drawable.search_outline),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.65f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.65f)),
+                 modifier = Modifier
+                     .size(18.dp)
+                     .clickable { if (query.isNotBlank()) submittedQuery = query.trim() },
+@@ -1717,12 +1717,12 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
+                         }
+                         .padding(vertical = 9.dp, horizontal = 4.dp),
+                 ) {
+-                    Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
++                    Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
+                     Text(sug, fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                     Icon(
+                         painterResource(R.drawable.arrow_top_left),
+                         contentDescription = stringResource(R.string.page_search_fill),
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.45f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.45f)),
+                         modifier = Modifier.size(18.dp).clickable { query = sug },
+                     )
+                 }
+@@ -1761,12 +1761,12 @@ internal fun PageSearchLiveBlock(block: PageBlock.SearchLive, page: PageContext)
+                         }
+                         .padding(vertical = 9.dp),
+                 ) {
+-                    Icon(painterResource(R.drawable.music_history), contentDescription = null, tint = LookTheme.ink(Color.White.copy(alpha = 0.5f)), modifier = Modifier.size(18.dp))
++                    Icon(painterResource(R.drawable.music_history), contentDescription = null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.5f)), modifier = Modifier.size(18.dp))
+                     Text(entry.query, fontFamily = InterFontFamily, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                     Icon(
+                         painterResource(R.drawable.close),
+                         contentDescription = stringResource(R.string.page_search_remove),
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.45f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.45f)),
+                         modifier = Modifier.size(16.dp).clickable { scope.launch(Dispatchers.IO) { database.delete(entry) } },
+                     )
+                 }
+@@ -1815,7 +1815,7 @@ private fun TopResultCard(item: CatalogItem, onClick: () -> Unit, onMenu: () ->
+             contentAlignment = Alignment.Center,
+             modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onMenu),
+         ) {
+-            Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)), modifier = Modifier.size(19.dp))
++            Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)), modifier = Modifier.size(19.dp))
+         }
+     }
+ }
+@@ -1878,7 +1878,7 @@ private fun SearchResultSongRow(
+                 contentAlignment = Alignment.Center,
+                 modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onMenu),
+             ) {
+-                Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
++                Icon(painterResource(R.drawable.more_vert), contentDescription = null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
+             }
+         }
+         HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.5.dp, modifier = Modifier.padding(start = 62.dp))
+@@ -2121,7 +2121,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
+                     .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                     .padding(horizontal = 14.dp),
+             ) {
+-                Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(16.dp))
++                Icon(painterResource(R.drawable.search_outline), contentDescription = null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(16.dp))
+                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                     if (page.subjectQuery.isEmpty()) {
+                         Text(stringResource(R.string.page_detail_filter), fontFamily = InterFontFamily, fontSize = 14.sp, color = LookTheme.ink(Color.White.copy(alpha = 0.45f)))
+@@ -2139,7 +2139,7 @@ internal fun PageDetailHeaderBlock(block: PageBlock.DetailHeader, page: PageCont
+                     Icon(
+                         painterResource(R.drawable.close),
+                         contentDescription = stringResource(R.string.clear),
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)),
+                         modifier = Modifier.size(16.dp).clickable { page.onSubjectQueryChange("") },
+                     )
+                 }
+@@ -2636,7 +2636,7 @@ private fun ShelfHeader(title: String, onChevronClick: (() -> Unit)? = null) {
+             Icon(
+                 painterResource(R.drawable.navigate_next),
+                 contentDescription = null,
+-                tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)),
++                tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)),
+                 modifier = Modifier.size(20.dp),
+             )
+         }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageMediaBlocks.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageMediaBlocks.kt
+index 74a4e1e0..08f00adc 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageMediaBlocks.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModulePageMediaBlocks.kt
+@@ -387,7 +387,7 @@ internal fun PageSongsBlock(block: PageBlock.Songs, page: PageContext, glass: Gl
+                     verticalAlignment = Alignment.CenterVertically,
+                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                 ) {
+-                    Icon(painterResource(R.drawable.search_outline), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(16.dp))
++                    Icon(painterResource(R.drawable.search_outline), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(16.dp))
+                     Spacer(Modifier.width(8.dp))
+                     Box(Modifier.weight(1f)) {
+                         if (filter.isEmpty()) {
+@@ -404,7 +404,7 @@ internal fun PageSongsBlock(block: PageBlock.Songs, page: PageContext, glass: Gl
+                     }
+                     if (filter.isNotEmpty()) {
+                         Icon(
+-                            painterResource(R.drawable.close), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                            painterResource(R.drawable.close), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                             modifier = Modifier.size(16.dp).clickable { filter = "" },
+                         )
+                     }
+@@ -555,7 +555,7 @@ private fun SongListRow(
+                         contentAlignment = Alignment.Center,
+                         modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onMenu),
+                     ) {
+-                        Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
++                        Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.55f)), modifier = Modifier.size(18.dp))
+                     }
+                 }
+             }
+@@ -614,7 +614,7 @@ private fun SongListRow(
+                     contentAlignment = Alignment.Center,
+                     modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onMenu),
+                 ) {
+-                    Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(18.dp))
++                    Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(18.dp))
+                 }
+             }
+         }
+@@ -836,7 +836,7 @@ internal fun PagePlaylistsBlock(block: PageBlock.Playlists, page: PageContext) {
+                                 contentAlignment = Alignment.Center,
+                                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { openMenu(item.entity) },
+                             ) {
+-                                Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(18.dp))
++                                Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(18.dp))
+                             }
+                         } else {
+                             Icon(painterResource(R.drawable.navigate_next), null, tint = LabColors.Secondary, modifier = Modifier.size(18.dp))
+@@ -960,7 +960,7 @@ internal fun PageAlbumsBlock(block: PageBlock.Albums, page: PageContext) {
+                                 contentAlignment = Alignment.Center,
+                                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { openMenu(item.entity) },
+                             ) {
+-                                Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(18.dp))
++                                Icon(painterResource(R.drawable.more_vert), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.65f)), modifier = Modifier.size(18.dp))
+                             }
+                         } else {
+                             Icon(painterResource(R.drawable.navigate_next), null, tint = LabColors.Secondary, modifier = Modifier.size(18.dp))
+@@ -1232,7 +1232,7 @@ internal fun PageSearchBarBlock(block: PageBlock.SearchBar, page: PageContext, g
+             verticalAlignment = Alignment.CenterVertically,
+             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+         ) {
+-            Icon(painterResource(R.drawable.search_outline), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.72f)), modifier = Modifier.size(18.dp))
++            Icon(painterResource(R.drawable.search_outline), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.72f)), modifier = Modifier.size(18.dp))
+             Spacer(Modifier.width(10.dp))
+             Box(Modifier.weight(1f)) {
+                 if (query.isEmpty()) {
+@@ -1254,7 +1254,7 @@ internal fun PageSearchBarBlock(block: PageBlock.SearchBar, page: PageContext, g
+             }
+             if (query.isNotEmpty()) {
+                 Icon(
+-                    painterResource(R.drawable.close), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                    painterResource(R.drawable.close), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                     modifier = Modifier.size(18.dp).clip(CircleShape).clickable { query = "" },
+                 )
+             }
+@@ -1507,7 +1507,7 @@ private fun MediaCardTile(
+             if (cover != null) {
+                 AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+             } else {
+-                Icon(painterResource(fallbackIcon), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)), modifier = Modifier.size(28.dp))
++                Icon(painterResource(fallbackIcon), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)), modifier = Modifier.size(28.dp))
+             }
+         }
+         if (!card) Spacer(Modifier.height(2.dp))
+@@ -1531,7 +1531,7 @@ private fun MediaThumb(url: String?, fallbackIcon: Int, size: androidx.compose.u
+         if (url != null) {
+             AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+         } else {
+-            Icon(painterResource(fallbackIcon), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.6f)), modifier = Modifier.size(size * 0.48f))
++            Icon(painterResource(fallbackIcon), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.6f)), modifier = Modifier.size(size * 0.48f))
+         }
+     }
+ }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt
+index 5a627f50..f976b19b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleParts.kt
+@@ -322,6 +322,6 @@ private fun PlusSquare(size: Dp) {
+             .background(LookTheme.glassFill(Color(0xFF28282D))),
+         contentAlignment = Alignment.Center,
+     ) {
+-        Icon(painterResource(R.drawable.add), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.85f)), modifier = Modifier.size(size * 0.46f))
++        Icon(painterResource(R.drawable.add), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.85f)), modifier = Modifier.size(size * 0.46f))
+     }
+ }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt
+index 4dd844f0..22cf9323 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleScreen.kt
+@@ -354,7 +354,7 @@ private fun OpenIntegrationCard(onClick: () -> Unit) {
+         Icon(
+             painterResource(R.drawable.ic_chevron_right),
+             contentDescription = null,
+-            tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++            tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+             modifier = Modifier.size(18.dp),
+         )
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsBlocks.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsBlocks.kt
+index 00c43961..71ad1368 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsBlocks.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleSettingsBlocks.kt
+@@ -135,7 +135,7 @@ internal fun PageSettingsSearchBlock(block: PageBlock.SettingsSearch, page: Page
+                 verticalAlignment = Alignment.CenterVertically,
+                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+             ) {
+-                Icon(painterResource(R.drawable.search_outline), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)), modifier = Modifier.size(18.dp))
++                Icon(painterResource(R.drawable.search_outline), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)), modifier = Modifier.size(18.dp))
+                 Spacer(Modifier.width(10.dp))
+                 Box(Modifier.weight(1f)) {
+                     if (query.isEmpty()) {
+@@ -157,7 +157,7 @@ internal fun PageSettingsSearchBlock(block: PageBlock.SettingsSearch, page: Page
+                     Icon(
+                         painterResource(R.drawable.close),
+                         contentDescription = stringResource(R.string.settings_clear_search),
+-                        tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)),
++                        tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)),
+                         modifier = Modifier.size(18.dp).clip(CircleShape).clickable { query = "" },
+                     )
+                 }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
+index 5039e75b..e82772dd 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
+@@ -154,7 +154,7 @@ private fun ModuleSafetyBanner(
+             .stableStatusBarsPadding()
+             .padding(horizontal = 16.dp, vertical = 10.dp),
+     ) {
+-        Icon(painterResource(R.drawable.puzzle), null, tint = LookTheme.ink(Color.White.copy(alpha = 0.7f)), modifier = Modifier.size(16.dp))
++        Icon(painterResource(R.drawable.puzzle), null, tint = LookTheme.iconInk(Color.White.copy(alpha = 0.7f)), modifier = Modifier.size(16.dp))
+         Text(
+             stringResource(R.string.module_settings_styled_by, moduleName),
+             fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt
+index 58af19ad..f7bbc8a7 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileParts.kt
+@@ -307,7 +307,7 @@ internal fun ActiveRoomCard(
+                         Icon(
+                             painterResource(R.drawable.person),
+                             contentDescription = null,
+-                            tint = LookTheme.ink(Color.White.copy(alpha = 0.78f)),
++                            tint = LookTheme.iconInk(Color.White.copy(alpha = 0.78f)),
+                             modifier = Modifier.size(16.dp),
+                         )
+                     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt
+index 38d79293..07826b9b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialProfileScreen.kt
+@@ -206,7 +206,7 @@ internal fun SocialProfileContent(
+             LabBackButton(onBack = backAction)
+             Spacer(Modifier.weight(1f))
+             // beside the profile's own menu, as beside the profile picture on Home
+-            my.aksara.look.DashboardButton(tint = LookTheme.ink ?: Color.White)
++            my.aksara.look.DashboardButton(tint = LookTheme.ordinaryIcon(LookTheme.ink ?: Color.White))
+             if (ready != null && actions != null) {
+                 MoreButton {
+                     menuState.show(surface = SocialColors.Sheet) {
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
+index 1f8b7ac0..25eaa874 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/social/SocialsScreen.kt
+@@ -180,7 +180,7 @@ private fun SocialsLanding(
+                 ) {
+                     LabBackButton(onBack = backAction)
+                     Spacer(Modifier.weight(1f))
+-                    my.aksara.look.DashboardButton(tint = LookTheme.ink ?: Color.White)
++                    my.aksara.look.DashboardButton(tint = LookTheme.ordinaryIcon(LookTheme.ink ?: Color.White))
+                 }
+                 Spacer(Modifier.height(22.dp))
+                 Row(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/update/AboutSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/update/AboutSheet.kt
+index 257ceb8d..2f4f10e8 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/update/AboutSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/update/AboutSheet.kt
+@@ -1105,7 +1105,7 @@ private fun ArrowBadge() {
+         Icon(
+             painter = painterResource(R.drawable.arrow_forward),
+             contentDescription = null,
+-            tint = LookTheme.ink(Color.White.copy(alpha = 0.85f)),
++            tint = LookTheme.iconInk(Color.White.copy(alpha = 0.85f)),
+             modifier = Modifier.size(12.dp),
+         )
+     }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/AppFonts.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/AppFonts.kt
+index b41ba530..fd25de75 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/AppFonts.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/AppFonts.kt
+@@ -176,7 +176,21 @@ internal object AppFonts {
+     @Volatile private var lastResolvedLook: FontFamily? = null
+     @Volatile private var cachedResolved: ResolvedFonts = buildResolved(State(), null)
+
++    // The host's exact family is stable per theme/font snapshot; direct InterFontFamily and role styles share it.
++    private var hostKey: Triple<Int,Int,Boolean>? = null
++    private var hostFonts: ResolvedFonts? = null
++    @Synchronized private fun hostResolved(): ResolvedFonts {
++        val look=my.aksara.look.AksaraLook.current
++        val glass=look.theme==my.aksara.look.AksaraLook.Theme.GLASS
++        val key=Triple(look.font,look.headingFont,glass)
++        hostFonts?.takeIf{hostKey==key}?.let{return it}
++        val body=ResolvedRoleFont(BuiltinInterId,my.aksara.look.aksaraFont(look.font,glass))
++        val heading=ResolvedRoleFont(BuiltinInterId,my.aksara.look.aksaraFont(look.headingFont,glass))
++        return ResolvedFonts(heading=heading,subheading=body,global=body).also{hostKey=key;hostFonts=it}
++    }
++
+     fun resolvedFonts(): ResolvedFonts {
++        if(my.aksara.look.AksaraLook.current.font!=0)return hostResolved()
+         val currentLook = LookFont.family
+         if (currentLook == null) return defaultResolved
+         val currentState = state
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
+index 4e15ef75..248c817c 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
+@@ -29,26 +29,26 @@ object LookTheme {
+     val glass: Boolean get() = AksaraLook.isGlass
+
+     /** what a page paints behind itself: nothing while the wallpaper is to be seen */
+-    val page: Color get() = if (glass) Color.Transparent else background ?: Color.Black
++    val page: Color get() = if (glass) Color.Transparent else background ?: if(!AksaraLook.fixed && AksaraLook.current.theme==AksaraLook.Theme.LIGHT) Color(0xFFF5F1EB) else Color.Black
+
+     /** a dark card or button as a soft fill on the glass, every other colour as it is */
+     fun glassFill(color: Color): Color = when {
++        !AksaraLook.fixed && AksaraLook.current.theme==AksaraLook.Theme.LIGHT && isPlain(color) && color!=Color.Black -> Color(0xFFE9E2D9)
+         !glass || !isPlain(color) || color == Color.Black -> color
+         color.red < 0.1f -> Color(0x1FFFFFFF)
+         else -> Color(0x29FFFFFF)
+     }
+
+-    /**
+-     * Ordinary text or an icon in one of mochy's greys: white on the glass, as everywhere in Aksara, where a grey is lost
+-     * over a wallpaper. A colour that means something, and dark ink on a light button, stay as they are.
+-     */
+-    fun ink(color: Color): Color = if (glass && color.red > 0.27f && isGrey(color)) (if (AksaraLook.usesDarkGlassInk) Color.Black else Color.White) else color
++    /** Exposed app chrome follows the host. Artwork/album/player tones do not use these roles. */
++    private val ordinarySurface: Color get() = surface ?: background ?: Color.Black
++    fun ordinaryText(fallback:Color):Color = if(glass || !AksaraLook.fixed) AksaraLook.textInk else AksaraLook.textInkFor(ordinarySurface)
++    fun ordinaryIcon(fallback:Color):Color = if(glass || !AksaraLook.fixed) AksaraLook.iconInk else AksaraLook.iconInkFor(ordinarySurface)
+
+-    /** ink that is there but steps back, such as something that is off */
+-    fun faintInk(color: Color): Color = if (glass) (if (AksaraLook.usesDarkGlassInk) Color(0xB3000000) else Color(0xB3FFFFFF)) else color
+-
+-    /** a line between things */
+-    fun divider(color: Color): Color = if (glass) (if (AksaraLook.usesDarkGlassInk) Color(0x47000000) else Color(0x47FFFFFF)) else color
++    /** Neutral (non-semantic) text/icon helpers for existing ordinary UI sites. */
++    fun ink(color: Color): Color = if (color.red > 0.27f && isGrey(color)) ordinaryText(color) else color
++    fun iconInk(color: Color): Color = if (color.red > 0.27f && isGrey(color)) ordinaryIcon(color) else color
++    fun faintInk(color: Color): Color = ordinaryText(color).copy(alpha=.70f)
++    fun divider(color: Color): Color = ordinaryIcon(color).copy(alpha=.28f)
+
+     /** a shape that only decorates a card, dark on mochy's black and light on the glass */
+     fun decoration(color: Color): Color = if (glass) Color(0x29FFFFFF) else color
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+index 38b3009e..1f1eb655 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.SaverScope
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.compositeOver
+ import androidx.compose.ui.graphics.luminance
++import androidx.compose.ui.unit.sp
+ import androidx.compose.ui.graphics.toArgb
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.palette.graphics.Palette
+@@ -80,30 +81,42 @@ private val LightBaseColorScheme = lightColorScheme(
+ fun MochyTheme(
+     darkTheme: Boolean = ForceDarkTheme,
+     pureBlack: Boolean = false,
++    followHost: Boolean = true,
+     content: @Composable () -> Unit,
+ ) {
+-    val baseColorScheme = if (darkTheme) DarkBaseColorScheme else LightBaseColorScheme
+-
+     val look = ActiveSkin.theme
+     // decided before anything is drawn: a look or a background of mochy's own goes before aksara's
+     AksaraLook.fixed = look != null || ActiveSkin.appBackground != null
+-    val colorScheme = remember(baseColorScheme, pureBlack, darkTheme, look) {
+-        if (darkTheme && pureBlack) {
+-            baseColorScheme.pureBlack(true)
+-        } else {
+-            baseColorScheme
+-        }.withLook(look)
+-    }.let { if (LookTheme.glass) remember(it) { it.copy(secondary = Color.White, tertiary = Color.White) } else it }
++    val follows=followHost && !AksaraLook.fixed // backdrop ownership only
++    val dark=if(follows) AksaraLook.current.theme==AksaraLook.Theme.DARK ||
++        (AksaraLook.current.theme==AksaraLook.Theme.GLASS && !AksaraLook.usesDarkGlassInk) else darkTheme
++    val baseColorScheme = if(dark) DarkBaseColorScheme else LightBaseColorScheme
++    val textInk=AksaraLook.textInk
++    val iconInk=AksaraLook.iconInk
++    val colorScheme=remember(baseColorScheme,pureBlack,dark,look,follows,textInk,iconInk) {
++        val base=(if(dark&&pureBlack)baseColorScheme.pureBlack(true) else baseColorScheme).withLook(look)
++        // A locally chosen background never takes ownership of ordinary Settings ink.
++        val pageText=if(follows) textInk else AksaraLook.textInkFor(base.background)
++        val sheetText=if(follows) textInk else AksaraLook.textInkFor(base.surface)
++        val glyph=if(follows) iconInk else AksaraLook.iconInkFor(base.surface)
++        val onIcon=if(glyph.luminance()>.35f) Color.Black else Color.White
++        base.copy(primary=glyph,onPrimary=onIcon,secondary=glyph,onSecondary=onIcon,
++            tertiary=glyph,onTertiary=onIcon,onBackground=pageText,onSurface=sheetText,
++            onSurfaceVariant=if(follows) textInk else AksaraLook.textInkFor(base.surfaceVariant),
++            onPrimaryContainer=AksaraLook.textInkFor(base.primaryContainer),
++            onSecondaryContainer=AksaraLook.textInkFor(base.secondaryContainer))
++    }
+
+     val resolvedFonts = AppFonts.resolvedFonts()
+     val shadow = aksaraShadow
+-    val typography = remember(resolvedFonts, shadow) { appTypography(resolvedFonts).each { copy(shadow = shadow) } }
++    val typography = remember(resolvedFonts,shadow,follows) { appTypography(resolvedFonts).each { copy(shadow=shadow,letterSpacing=0.sp) } }
+     MaterialTheme(
+         colorScheme = colorScheme,
+         typography = typography,
+         shapes = if (LookShapes.square) SquareShapes else DefaultShapes,
+     ) {
+         // material put its ripple here; a theme that flickers taps puts its flash on every plain tap instead
++        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colorScheme.onBackground) {
+         if (look?.flickerPress == true) {
+             CompositionLocalProvider(LocalIndication provides FlickerTap) {
+                 ProvideTextStyle(value = typography.bodyLarge, content = content)
+@@ -114,6 +127,7 @@ fun MochyTheme(
+                 content = content
+             )
+         }
++        }
+     }
+ }
+
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Type.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Type.kt
+index 460acdbb..213b1dd1 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Type.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Type.kt
+@@ -61,7 +61,7 @@ internal class RoleTextStyle(
+     fun current(): TextStyle {
+         val resolved = AppFonts.resolvedFor(role)
+         if (resolved === lastResolved) return cached
+-        val next = resolved.applyTo(base)
++        val next = resolved.applyTo(base).let { if(my.aksara.look.AksaraLook.current.font!=0) it.copy(letterSpacing=0.sp) else it }
+         lastResolved = resolved
+         cached = next
+         return next
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt
+index aa3af193..5f34a746 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt
+@@ -83,7 +83,7 @@ class TvActivity : ComponentActivity() {
+         TvProfiles.load(this)
+         val skipPicker = TvProfiles.takePickedBeforeRestart(this) && TvProfiles.active() != null
+         setContent {
+-            MochyTheme(darkTheme = true, pureBlack = true) {
++            MochyTheme(darkTheme = true, pureBlack = true, followHost = false) {
+                 CompositionLocalProvider(LocalTvLink provides remember { TvLink(phoneSync, pairing) }) {
+                     TvRoot(
+                         player = playerConnection,

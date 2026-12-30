@@ -1,0 +1,75 @@
+"""Verify actual installed-module Forge evidence; no synthetic screenshot accepted as QA."""
+import hashlib
+import json
+import re
+import struct
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+MODULES = ("music", "streaming", "editor", "browser", "firewall")
+HOST_ROUTES = ("studio", "today", "crypto", "gutenberg", "philosophy", "writing", "literature")
+PHASES = ("ivory", "dark", "ivory-return", "swatch-restart", "swatch-restart-icon")
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def capture(folder, name):
+    png, xml = folder / (name + ".png"), folder / (name + ".xml")
+    with png.open("rb") as file:
+        header = file.read(24)
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        raise ValueError("Missing or invalid actual PNG: " + name)
+    width, height = struct.unpack(">II", header[16:24])
+    if min(width, height) < 100:
+        raise ValueError("Unexpected capture dimensions: " + name)
+    nodes = ET.parse(xml).getroot()
+    if not list(nodes.iter("node")):
+        raise ValueError("Missing real UI hierarchy: " + name)
+    return {"capture": name, "pngSha256": digest(png), "hierarchySha256": digest(xml),
+            "width": width, "height": height}
+
+
+def manifest(folder):
+    result = {"schema": 1, "ordinaryForegroundProbes": [], "dashboardCaptures": [],
+              "limitations": ["Real APK UI in disposable offline emulator, not physical device.",
+                              "Probe tests selected ordinary labels only; screenshots require visual review of other icons, typography and media/semantic colors.",
+                              "Activity recreation, theme refresh and force-stopped disposable APK restart are tested; not a physical device.",
+                              "All dashboard routes captured; actual network media rows are not inferred from offline capture."]}
+    for module, phase in [(m, p) for m in MODULES for p in PHASES] + [("sara", "ivory")]:
+        name = f"andromeda-{module}-{phase}"
+        row = capture(folder, name)
+        receipt = folder / (name + ".appearance.json")
+        meta = json.loads(receipt.read_text())
+        if (meta.get("module"), meta.get("phase"), meta.get("width"), meta.get("height")) != (
+                module, phase, row["width"], row["height"]):
+            raise ValueError("Mismatched probe identity: " + name)
+        if not meta.get("label") or meta.get("passed") is not True or meta.get("expectedDarkInk") != (phase not in ("dark", "swatch-restart")) or meta.get("expectedBlueInk") != (phase=="swatch-restart"):
+            raise ValueError("Ordinary foreground probe failed: " + name)
+        left, top, right, bottom = (meta[k] for k in ("left", "top", "right", "bottom"))
+        if not (0 <= left < right <= row["width"] and 0 <= top < bottom <= row["height"]):
+            raise ValueError("Invalid label bounds: " + name)
+        area = (right-left)*(bottom-top)
+        counts = [meta[k] for k in ("darkGlyphPixels", "lightGlyphPixels", "warmBackgroundPixels", "blueGlyphPixels")]
+        if any(type(v) is not int or not 0 <= v <= area for v in counts):
+            raise ValueError("Invalid measured pixel counts: " + name)
+        dark, light, warm, blue = counts
+        enough = max(5, area//500)
+        valid=(blue>=enough and warm>=enough) if phase=="swatch-restart" else (light>=enough if phase=="dark" else dark>=enough and warm>=enough and dark>=light)
+        if meta["requiredPixels"] != enough or not valid:
+            raise ValueError("Reported contrast probe does not meet defined rule: " + name)
+        row.update({"probe": meta, "receiptSha256": digest(receipt)})
+        result["ordinaryForegroundProbes"].append(row)
+    for label in [f"open-{m}" for m in MODULES] + [f"page-{m}" for m in HOST_ROUTES]:
+        result["dashboardCaptures"].append(capture(folder, label))
+    return result
+
+
+if __name__ == "__main__":
+    folder, output = map(Path, sys.argv[1:])
+    with output.open("x") as file:
+        json.dump(manifest(folder), file, indent=2)
+        file.write("\n")

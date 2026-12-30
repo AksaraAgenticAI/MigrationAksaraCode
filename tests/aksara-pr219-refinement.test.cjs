@@ -31,7 +31,7 @@ test("refinement keeps explicit consent and uses neutral SSH progress",()=>{
  assert.ok(cortex.includes('" · "+uiLabel("bundled","disertakan")'));
  assert.ok(!cortex.includes('uiLabel("Base RootFS","RootFS Asas")'));
  assert.ok(!cortex.includes('if(basic) uiLabel("Download","Muat turun") else uiLabel("Bundled","Disertakan")'));
- assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=if(AksaraThemeState.isLight)AksaraVisualPolicy.lightPrimary else Color.White,trackColor='));
+ assert.ok(ssh.includes('if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))'));
 });
 test("main AI Models shows four rows; their statuses are on their own pages and share one typography",()=>{
  const menu=read(chat+"AdaptiveMenuContent.kt"),health=read(chat+"ProviderHealthContent.kt");
