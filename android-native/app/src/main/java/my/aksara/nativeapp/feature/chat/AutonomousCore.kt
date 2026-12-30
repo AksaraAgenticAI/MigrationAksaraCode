@@ -185,6 +185,7 @@ internal object AutonomousCore {
     }
 
     internal suspend fun executeInline(context:Context,api:ChatApi,id:String,planned:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
+            val steps=currentCoroutineContext()[AutonomousRuntimeCatalog.Steps]
             require(planned.agent in setOf(Agent.GATEWAY,Agent.LOCAL,Agent.MEDIA_AGENT))
             return coroutineScope {
             planned.personalMedia?.let{media->
@@ -333,18 +334,20 @@ internal object AutonomousCore {
                             var step=prior?.draft?.parts?.size?:-1
                             DocumentSections.write(goal,prior?.draft,{draft->
                                 AutonomousJournal.saveDraft(context,id,kind,planned.objective,binding,requireNotNull(route),draft)
+                                steps?.documentPlan(draft)
                             },beforeRequest={
                                 ensureActive()
                                 check(AdaptiveContextSharing.allowed(context)&&binding==api.autonomousRouteBinding())
                             }){prompt->
-                                val phase=if(step<0)"outline" else "section."+(step+1)
+                                val expansion=prompt.startsWith("The document is incomplete:")
+                                val phase=if(step<0)"outline" else if(expansion)"expansion" else "section."+(step+1)
                                 emit("autonomous.content."+phase,"running")
                                 val answer=withTimeout(AutonomousRuntimeCatalog.inferenceWait(scoped,90_000L)){
                                     AutonomousRuntimeCatalog.query(scoped,prompt,synthesis=true,mode=mode,phase=phase)
                                 }
                                 check(answer.provider!="aksara_local"&&answer.actionTurn==null&&answer.nativeAction==null&&route!=null)
                                 emit("autonomous.content."+phase,if(answer.partial)"partial" else "returned")
-                                step++
+                                if(!expansion)step++
                                 answer
                             }
                         }else{
