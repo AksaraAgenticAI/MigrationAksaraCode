@@ -46,7 +46,7 @@ class ChatEdgeUiTest {
     @Test fun everyShaderCompilesAndTakesItsScene() {
         assumeTrue(Build.VERSION.SDK_INT >= 33)
         val rain = "live:when_the_rain_remembers"
-        assertTrue(my.aksara.nativeapp.core.design.AksaraAppearance().wallpaper == "a_parliament_of_kittens")
+        assertTrue(my.aksara.nativeapp.core.design.AksaraAppearance().wallpaper == "the_stillness_of_ivory")
         assertTrue(!PhoneWallpaper.canOffer(rain))
         assertTrue(LiveWallpaperShaders.source(rain).isEmpty())
         assertTrue(wallpaperResource(rain) == my.aksara.nativeapp.R.drawable.when_the_rain_remembers)

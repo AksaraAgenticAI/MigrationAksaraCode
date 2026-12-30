@@ -9,18 +9,17 @@ import my.aksara.nativeapp.R
 import my.aksara.nativeapp.feature.chat.wallpaperResource
 
 /**
- * The saved theme and wallpaper, for the integrated apps, which run in processes of their own. A live wallpaper is shown
- * as its artwork and a video as its first frame. Nothing is written here: the appearance has one owner, Aksara's main
+ * The saved theme and wallpaper, for the integrated apps, which run in processes of their own. Only static artwork is used. Nothing is written here: the appearance has one owner, Aksara's main
  * process.
  */
 internal fun integratedLook(context:Context):AksaraLook {
     // Another process changes this file. Without this mode Android keeps the values it read first.
     @Suppress("DEPRECATION")
     val prefs=context.getSharedPreferences("aksara_appearance_v1",Context.MODE_MULTI_PROCESS)
-    val wallpaper=migratedWallpaperId(prefs.getString("wallpaper",null))?:defaultWallpaperId
+    val photo=File(context.filesDir,"aksara_wallpaper.jpg")
+    val wallpaper=migratedWallpaperId(prefs.getString("wallpaper",null))?.takeIf{wallpaperSupported(it,photo)}?:defaultWallpaperId
     val file=when(wallpaper){
-        "custom"->File(context.filesDir,"aksara_wallpaper.jpg")
-        "video"->File(context.filesDir,"aksara_wallpaper_video.jpg")
+        "custom"->photo
         else->null
     }?.takeIf{it.isFile}
     return AksaraLook(
@@ -29,7 +28,8 @@ internal fun integratedLook(context:Context):AksaraLook {
             "dark"->AksaraLook.Theme.DARK
             else->AksaraLook.Theme.GLASS
         },
-        wallpaperKey=if(file==null)wallpaper else "$wallpaper-${file.lastModified()}",
+        darkGlassInk=cachedWallpaperLuminance(prefs,wallpaper,photo)>=.30f,
+        wallpaperKey=wallpaperInkKey(wallpaper,photo),
         font=R.font.inter_variable,
         loadWallpaper={decodeWallpaper(context,wallpaper,file)},
     )

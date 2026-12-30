@@ -67,6 +67,7 @@ private val appearancePresets=listOf(
     "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
 )
 private val builtInWallpaperOptions=listOf(
+    "the_stillness_of_ivory" to "The Stillness of Ivory",
     "a_parliament_of_kittens" to "A Parliament of Kittens",
     "when_the_rain_remembers" to "When the Rain Remembers",
     "rose_in_the_mist" to "Rose in the Mist"
@@ -116,16 +117,15 @@ private val liveWallpaperOptions=listOf(
         }
         "colors"->{
             AppearancePreview()
-            // A theme-default ink saved by an earlier build renders the same foreground as the white swatch.
+            // Black is the default swatch; explicit choices remain independent.
             AksaraGroupLabel(uiLabel("Icon Color","Warna Ikon"))
-            ColorEditor(if(appearance.customIconInk)appearance.iconHex else "F4F7FB"){controller.colors(it,controller.state.accentHex,customIconInk=true)}
+            ColorEditor(appearance.iconHex){controller.colors(it,controller.state.accentHex,customIconInk=true)}
             AksaraGroupLabel(uiLabel("Font Color","Warna Fon"))
-            ColorEditor(appearance.accentHex){controller.colors(controller.state.iconHex,it)}
+            ColorEditor(appearance.accentHex){controller.colors(controller.state.iconHex,it,customFontInk=true)}
         }
         "wallpaper"->{
             val options=builtInWallpaperOptions+listOfNotNull(
-                ("custom" to uiLabel("Imported Photo","Gambar Diimport")).takeIf{controller.photo.isFile},
-                ("video" to uiLabel("Saved Video Still","Imej Pegun Video")).takeIf{controller.videoPoster.isFile})
+                ("custom" to uiLabel("Imported Photo","Gambar Diimport")).takeIf{controller.photo.isFile})
             if(options.isNotEmpty())AksaraSettingsCluster {
                 if(options.size>1 && aksaraMotionAllowed()) key("static-wallpaper") {
                     WallpaperStack(options,appearance.wallpaper,controller){id->
@@ -144,11 +144,12 @@ private val liveWallpaperOptions=listOf(
             AksaraButton(if(importing)uiLabel("Importing…","Mengimport…") else uiLabel("Import Photo","Import Gambar"),{notice="";photoPicker.launch("image/*")},Modifier.fillMaxWidth(),icon="upload",enabled=!importing,height=50.dp,size=14f)
             // Android system wallpaper has its own explicit chooser and never changes the in-app still.
             if(android.os.Build.VERSION.SDK_INT>=33) {
+                val phoneUnsupported=uiLabel("This phone cannot show living wallpapers.","Telefon ini tidak menyokong wallpaper hidup.")
                 AksaraGroupLabel(uiLabel("Phone Wallpaper","Wallpaper Telefon"))
                 AksaraSettingsCluster {
                     liveWallpaperOptions.filter{PhoneWallpaper.canOffer(it.first)}.forEach{(id,title)->
                         AksaraSettingsRow(title,"phone",{
-                            if(!PhoneWallpaper.offer(context,id))notice=uiLabel("This phone cannot show living wallpapers.","Telefon ini tidak menyokong wallpaper hidup.")
+                            if(!PhoneWallpaper.offer(context,id))notice=phoneUnsupported
                         })
                     }
                 }
@@ -235,7 +236,6 @@ private val liveWallpaperOptions=listOf(
         value=null
         value=withContext(Dispatchers.IO) {
             fun decode(options:BitmapFactory.Options)=if(id=="custom")BitmapFactory.decodeFile(controller.photo.absolutePath,options)
-                else if(id=="video")BitmapFactory.decodeFile(controller.videoPoster.absolutePath,options)
                 else BitmapFactory.decodeResource(context.resources,wallpaperResource(id),options)
             val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true;inScaled=false}
             decode(bounds)

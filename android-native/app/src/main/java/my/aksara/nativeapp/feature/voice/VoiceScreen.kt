@@ -70,7 +70,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val phase=voiceWorkspacePhase(state)
     // The kittens hold on to the right edge, so what is written stands beside them.
     val wallpaper=LocalAksaraAppearance.current?.state?.wallpaper?:fallbackWallpaperId
-    val peeking=!flatTheme&&liveWallpaperBase(wallpaper)==fallbackWallpaperId
+    val peeking=!flatTheme&&liveWallpaperBase(wallpaper)=="a_parliament_of_kittens"
     val level=when(voiceWorkspacePhase(state)){
         "listening"->state.micLevel.coerceIn(0f,1f)
         "speaking"->(state.playbackLevel * state.volume).coerceIn(0f,1f)

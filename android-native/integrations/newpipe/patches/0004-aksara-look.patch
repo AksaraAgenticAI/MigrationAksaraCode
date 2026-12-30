@@ -463,7 +463,7 @@ index 8f81e3c..1fa19d2 100644
      @StyleRes
      public static int getDialogTheme(final Context context) {
 +        if (isGlass(context)) {
-+            return R.style.GlassDialogTheme;
++            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassDialogThemeIvory : R.style.GlassDialogTheme;
 +        }
          return isLightThemeSelected(context) ? R.style.LightDialogTheme : R.style.DarkDialogTheme;
      }
@@ -473,7 +473,7 @@ index 8f81e3c..1fa19d2 100644
      @StyleRes
      public static int getMinWidthDialogTheme(final Context context) {
 +        if (isGlass(context)) {
-+            return R.style.GlassDialogMinWidthTheme;
++            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassDialogMinWidthThemeIvory : R.style.GlassDialogMinWidthTheme;
 +        }
          return isLightThemeSelected(context) ? R.style.LightDialogMinWidthTheme
                  : R.style.DarkDialogMinWidthTheme;
@@ -483,7 +483,7 @@ index 8f81e3c..1fa19d2 100644
      @StyleRes
      public static int getThemeForService(final Context context, final int serviceId) {
 +        if (isGlass(context)) {
-+            return R.style.GlassTheme;
++            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassThemeIvory : R.style.GlassTheme;
 +        }
          final Resources res = context.getResources();
          final String lightThemeKey = res.getString(R.string.light_theme_key);
@@ -493,7 +493,7 @@ index 8f81e3c..1fa19d2 100644
      @StyleRes
      public static int getSettingsThemeStyle(final Context context) {
 +        if (isGlass(context)) {
-+            return R.style.GlassSettingsTheme;
++            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassSettingsThemeIvory : R.style.GlassSettingsTheme;
 +        }
          final Resources res = context.getResources();
          final String lightTheme = res.getString(R.string.light_theme_key);

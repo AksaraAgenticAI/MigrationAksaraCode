@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import my.aksara.nativeapp.core.design.*
@@ -186,6 +187,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     Text(label,color=uiAccent(),fontSize=11.sp,maxLines=2)
                 }
                 val terminalTheme=AksaraThemeState.theme
+                // Same global ordinary text resolver as Compose; capture both
+                // the swatch and wallpaper signature as observable UI inputs.
+                val terminalAppearance=CortexTerminalPalette.appearance(
+                    terminalTheme,uiTextColor(AksaraThemeState.foreground).toArgb(),AksaraThemeState.wallpaperLuminance
+                )
                 if(taskSlot!=null&&!taskInFront&&vm.taskViewAvailable())CortexTaskReturn(vm.nativeAgents.isBusy(taskSlot),vm::showTaskView)
                 // One workspace: the task (approval, run, review) has the whole surface while it is in front. The shell
                 // session, its jobs and output live in the session, not in this view, and return unchanged.
@@ -193,8 +199,8 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 else AndroidView(factory={ ctx -> TerminalView(ctx,null).apply {
                     CortexTerminalStyle.apply(this,terminalTheme)
                     isFocusable=true; isFocusableInTouchMode=true
-                    vm.attach(this)
-                } }, update={ CortexTerminalStyle.applyShadow(it,terminalTheme); vm.attach(it) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
+                    vm.attach(this,terminalAppearance)
+                } }, update={ CortexTerminalStyle.applyShadow(it,terminalTheme); vm.attach(it,terminalAppearance) }, onRelease={ vm.detach(it) }, modifier=Modifier.weight(1f).fillMaxWidth())
             } else {
                 Column(Modifier.weight(1f).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     if(vm.status in setOf("Setup","Installing")||vm.install?.failed==true) {

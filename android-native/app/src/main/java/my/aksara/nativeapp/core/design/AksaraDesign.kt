@@ -89,19 +89,19 @@ object AksaraGlassTokens {
     val controlRadius = 17.dp
 }
 object AksaraColors {
-    val text get()=if(AksaraThemeState.isDefault)Color(0xFFFFF4E4) else AksaraThemeState.foreground
+    val text get()=AksaraThemeState.foreground
     // Neutral foreground for controls; keep the original theme-resolved value.
     val foregroundInk get()=AksaraThemeState.foreground
-    val muted get()=if(AksaraThemeState.isDefault)Color(0xFFB9C1CD) else if(AksaraThemeState.isLight)AksaraThemeState.muted else AksaraThemeState.secondary
+    val muted get()=AksaraThemeState.muted
     val border get()=if(AksaraThemeState.isDefault)Color(190,201,214,55) else AksaraThemeState.edge.copy(alpha=.42f)
 }
 /** Default restores the original Liquid Glass palette; Light and Dark are monochrome alternatives. */
 object AksaraUnifiedGlass {
-    val primary get()=if(AksaraThemeState.isDefault)Color(0xFFF4F7FB) else AksaraThemeState.foreground
-    val secondary get()=if(AksaraThemeState.isDefault)Color(0xFFD6DEE8) else AksaraThemeState.secondary
-    val muted get()=if(AksaraThemeState.isDefault)Color(0xFFAEB9C7) else AksaraThemeState.muted
-    val highlightInk get()=if(AksaraThemeState.isDefault)Color.White else AksaraThemeState.foreground
-    val ready get()=if(AksaraThemeState.isLight)Color(0xFF176B43) else Color(0xFF9ED8B5)
+    val primary get()=AksaraThemeState.foreground
+    val secondary get()=AksaraThemeState.secondary
+    val muted get()=AksaraThemeState.muted
+    val highlightInk get()=AksaraThemeState.foreground
+    val ready get()=if(AksaraThemeState.isLight||AksaraThemeState.darkGlassInk)Color(0xFF176B43) else Color(0xFF9ED8B5)
     val edge get()=if(AksaraThemeState.isDefault)Color.White.copy(alpha=.17f) else AksaraThemeState.edge
     val chatBubble get()=when {AksaraThemeState.isDefault->Color(0x1AFFFFFF);AksaraThemeState.isLight->AksaraThemeState.secondarySurface;else->Color(0x66111111)}
 }

@@ -23,22 +23,23 @@ class PhaseOneFoundationContractTest {
         assertEquals(appearanceColor("79B9EF"),resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"79B9EF"))
         assertEquals(appearanceColor("79B9EF"),resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"79B9EF"))
         assertTrue(my.aksara.nativeapp.core.design.AksaraVisualPolicy.contrastRatio(resolveAppearanceTextColor(AksaraUnifiedGlass.primary,"000000"),AksaraThemeState.background)>=4.5f)
-        assertEquals(AksaraThemeState.secondary,resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"F4F7FB"))
+        assertEquals(appearanceColor("F4F7FB"),resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,"F4F7FB"))
         assertEquals(AksaraUnifiedGlass.ready,resolveAppearanceTextColor(AksaraUnifiedGlass.ready,"79B9EF"))
         val warning=Color(0xffffb1a8)
         assertEquals(warning,resolveAppearanceTextColor(warning,"000000"))
         AksaraThemeState.set("default")
     }
-    @Test fun liquidGlassOrdinaryTextIsPureWhiteByDefaultAndFollowsTheChosenFontSwatch() {
+    @Test fun liquidGlassOrdinaryTextIsBlackOnIvoryAndFollowsExplicitSwatches() {
         AksaraThemeState.set("default")
+        AksaraThemeState.wallpaperLuminance=.76f
         val roles=listOf(AksaraUnifiedGlass.primary,AksaraUnifiedGlass.secondary,AksaraUnifiedGlass.muted,AksaraUnifiedGlass.highlightInk,
             my.aksara.nativeapp.core.design.AksaraColors.text,my.aksara.nativeapp.core.design.AksaraColors.muted,my.aksara.nativeapp.core.design.AksaraColors.foregroundInk)
-        for(role in roles) for(swatch in listOf(null,"F4F7FB")) {
-            assertEquals(Color.White,resolveAppearanceTextColor(role,swatch))
-            assertEquals(Color.White,my.aksara.nativeapp.core.design.liquidGlassOrdinaryTextInk(role))
+        for(role in roles) {
+            assertEquals(Color.Black,resolveAppearanceTextColor(role,null))
+            assertEquals(Color.Black,my.aksara.nativeapp.core.design.liquidGlassOrdinaryTextInk(role))
         }
         for(role in roles) {
-            for(swatch in listOf("79B9EF","EA8895","EE9B58"))assertEquals(appearanceColor(swatch),resolveAppearanceTextColor(role,swatch))
+            for(swatch in listOf("79B9EF","EA8895","EE9B58","F4F7FB"))assertEquals(appearanceColor(swatch),resolveAppearanceTextColor(role,swatch))
             // Black is black: over a wallpaper the ink is exactly the colour that was chosen (owner, 2026-12-26).
             assertEquals(Color.Black,resolveAppearanceTextColor(role,"000000"))
         }
@@ -51,8 +52,9 @@ class PhaseOneFoundationContractTest {
     }
     @Test fun defaultLightAndDarkThemesSwitchWithoutLosingTheOriginalGlassPalette() {
         AksaraThemeState.set("default")
+        AksaraThemeState.wallpaperLuminance=.76f
         assertTrue(AksaraThemeState.isDefault)
-        assertEquals(Color(0xFFF4F7FB),AksaraUnifiedGlass.primary)
+        assertEquals(Color.Black,AksaraUnifiedGlass.primary)
         assertEquals(Color(0x1AFFFFFF),AksaraUnifiedGlass.chatBubble)
 
         AksaraThemeState.set("light")
@@ -69,8 +71,18 @@ class PhaseOneFoundationContractTest {
         assertEquals(Color(0x66111111),AksaraUnifiedGlass.chatBubble)
 
         AksaraThemeState.set("default")
+        AksaraThemeState.wallpaperLuminance=.76f
         assertTrue(AksaraThemeState.isDefault)
-        assertEquals(Color(0xFFF4F7FB),AksaraUnifiedGlass.primary)
+        assertEquals(Color.Black,AksaraUnifiedGlass.primary)
+    }
+
+    @Test fun darkWallpaperStillHasReadableAutomaticInk() {
+        AksaraThemeState.set("default")
+        try {
+            AksaraThemeState.wallpaperLuminance=.12f
+            assertEquals(Color.White,AksaraUnifiedGlass.primary)
+            assertEquals(Color.White,resolveAppearanceTextColor(AksaraUnifiedGlass.secondary,null))
+        } finally { AksaraThemeState.wallpaperLuminance=.76f }
     }
 
 }

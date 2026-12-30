@@ -238,10 +238,10 @@ test("Full tracked Android UI passes every existing pattern gate, including unch
   const report=auditTracked();assert.ok(report.checked>0);
   assert.deepEqual(report.failures,[]);
 });
-test("Neutral ink accessors retain the previous values and do not restore gold aliases",()=>{
+test("Neutral ink accessors use theme-aware foreground and do not restore gold aliases",()=>{
  const design=read(main+"core/design/AksaraDesign.kt");
  assert.match(design,/val foregroundInk get\(\)=AksaraThemeState\.foreground/);
- assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+ assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.foreground/);
  assert.doesNotMatch(design,/\bval gold get\(|\bval accent get\(/);
  assert.match(design,/color==AksaraColors\.foregroundInk \|\| color==AksaraUnifiedGlass\.highlightInk/);
 });

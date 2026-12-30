@@ -154,8 +154,8 @@ test("Today tutorial and calendar use the new interaction system and current nav
 test("Unified experience keeps appearance preferences isolated and protected foundation fixed",()=>{
   const a=read(main+"core/design/AksaraAppearance.kt"),u=read(main+"feature/chat/AksaraCustomize.kt"),d=read(main+"core/design/AksaraDesign.kt"),w=read(main+"feature/chat/ChatWallpaper.kt");
   assert.match(a,/language:String="en"/);
-  assert.match(a,/iconHex:String="F4F7FB"/);
-  assert.match(a,/accentHex:String="F4F7FB"/);
+  assert.match(a,/iconHex:String="000000"/);
+  assert.match(a,/accentHex:String="000000"/);
   assert.match(a,/wallpaper:String=defaultWallpaperId/);
   assert.doesNotMatch(a,/twilight_butterfly_meadow/);
   assert.doesNotMatch(u,/twilight_butterfly_meadow|Twilight Butterfly Meadow/);
@@ -175,7 +175,7 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(u,/AksaraCustomizeTitle\("wallpaper"\)/);
   assert.match(u,/controller.importPhoto\(uri\)/);
   assert.doesNotMatch(u,/"Typography"|Glass Appearance|Motion Profiles|Haptic Profiles|Search Settings/);
-  assert.match(w,/requested=="custom"\s*\|\|\s*requested=="video"/);
+  assert.match(w,/requested=="custom"/);
   assert.match(w,/R.drawable.a_parliament_of_kittens/);
   assert.match(u,/"A Parliament of Kittens"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
@@ -300,8 +300,8 @@ test("Maturity provider evidence, runtime journal and pressure-aware optics have
   assert.doesNotMatch(checkpoint,/put\("(secret|key|apiKey|prompt|answer)"/);
   assert.match(diag,/it.module in modules&&it.status in statuses/);
   assert.match(screen,/LocalWorkspaceOpticsReady provides destinationReady/);
-  assert.match(design,/val primary get\(\)=if\(AksaraThemeState\.isDefault\)Color\(0xFFF4F7FB\) else AksaraThemeState\.foreground/);
-  assert.match(design,/val highlightInk get\(\)=if\(AksaraThemeState\.isDefault\)Color\.White else AksaraThemeState\.foreground/);
+  assert.match(design,/val primary get\(\)=AksaraThemeState\.foreground/);
+  assert.match(design,/val highlightInk get\(\)=AksaraThemeState\.foreground/);
 });
 
 test("Composer preserves one editor, focus-driven Main Chat and Cortex measured geometry",()=>{

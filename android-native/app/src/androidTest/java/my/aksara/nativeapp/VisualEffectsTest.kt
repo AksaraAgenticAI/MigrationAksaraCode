@@ -49,7 +49,7 @@ class VisualEffectsTest {
         } finally {saved.edit().remove("liquid_touch").remove("gravity_chat").commit()}
     }
     @Test fun staticArtworkChangesAndRemainsStill(){
-        val appearance=aksara.main{AksaraAppearanceController(aksara.app).apply{theme("default");wallpaper("a_parliament_of_kittens")}}
+        val appearance=aksara.main{AksaraAppearanceController(aksara.app).apply{theme("default");wallpaper("the_stillness_of_ivory")}}
         aksara.screen=ActivityScenario.launch(VisualTestActivity::class.java)
         aksara.screen.onActivity{it.setContent{CompositionLocalProvider(LocalAksaraAppearance provides appearance){ChatWallpaper(Modifier.fillMaxSize())}}}
         fun image():IntArray{
@@ -61,7 +61,7 @@ class VisualEffectsTest {
         aksara.main{appearance.wallpaper("rose_in_the_mist")}
         aksara.until("artwork changes"){!first.contentEquals(image())}
         val second=image();Thread.sleep(600);assertArrayEquals(second,image())
-        aksara.main{appearance.wallpaper("a_parliament_of_kittens")}
+        aksara.main{appearance.wallpaper("the_stillness_of_ivory")}
         aksara.until("original still returns"){first.contentEquals(image())}
         assertNoDecorativeWork()
     }

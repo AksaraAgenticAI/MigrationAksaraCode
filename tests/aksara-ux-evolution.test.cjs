@@ -65,13 +65,15 @@ test('in-app wallpaper is a static source; live shader draw is system-only',()=>
   assert.match(read(main+'feature/chat/PhoneWallpaper.kt'),/LivePainter.load/);
 });
 
-test('retired video renderer cannot allocate a decoder; existing poster remains selectable',()=>{
+test('retired video and its poster cannot be selected as wallpaper',()=>{
   const l=read(main+'feature/chat/LiveWallpaper.kt');
   assert.doesNotMatch(l,/MediaPlayer|TextureView|VideoWallpaperPlayer/);
   assert.equal(fs.existsSync(main+'core/design/VideoWallpaperImport.kt'),false);
   const a=read(main+'core/design/AksaraAppearance.kt');
-  assert.match(a,/if\(wallpaper=="video"\)controller.videoPoster else controller.photo/);
-  assert.match(a,/id=="video"&&poster.isFile/);
+  assert.match(a,/val file=controller.photo/);
+  assert.doesNotMatch(a,/videoPoster/);
+  assert.match(a,/base=="video"/);
+  assert.doesNotMatch(read(main+"feature/chat/AksaraCustomize.kt"),/Saved Video Still|Import Video|videoPoster/);
 });
 
 test('interaction sounds: original assets, sonification usage, no audio focus, suppressed during capture', () => {
@@ -199,4 +201,18 @@ test('Fluidity 3 navigation and static wallpaper source remain independent',()=>
   const picker=read(main+'feature/chat/AksaraCustomize.kt');
   assert.match(picker,/val layoutDirection=LocalLayoutDirection.current[\s\S]*graphicsLayer \{[\s\S]*layoutDirection==LayoutDirection.Rtl/);
   assert.match(read('forge/visual-ci.sh'),/suites=\([\s\S]*InteractiveMotionTest feature\.chat\.ChatEdgeUiTest/);
+});
+
+test('integrated glass shares the current imported-photo ink decision and rebuilds only on palette change',()=>{
+  const a=read(main+'core/design/AksaraAppearance.kt');
+  const integrated=read(main+'core/design/IntegratedAppearance.kt');
+  const look=read('android-native/integrations/look/src/main/java/my/aksara/look/AksaraLook.kt');
+  assert.match(a,/wallpaperInkKey[\s\S]*photo.lastModified\(\)[\s\S]*photo.length\(\)/);
+  assert.match(a,/wallpaper_luminance_key[\s\S]*wallpaperInkKey/);
+  assert.match(a,/withContext\(Dispatchers.IO\)\{controller.sampleWallpaperLuminance\(wallpaper\)\}/);
+  assert.match(a,/putString\("wallpaper_luminance_key",key\).putFloat\("wallpaper_luminance",sampled\)/);
+  assert.match(integrated,/darkGlassInk=cachedWallpaperLuminance\(prefs,wallpaper,photo\)>=.30f/);
+  assert.match(integrated,/wallpaperKey=wallpaperInkKey\(wallpaper,photo\)/);
+  assert.match(look,/val changed = next.theme != current.theme \|\| next.darkGlassInk != current.darkGlassInk/);
+  assert.match(look,/if \(changed \|\| next.wallpaperKey != current.wallpaperKey\) current = next\s+return changed/);
 });

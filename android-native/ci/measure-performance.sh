@@ -82,7 +82,26 @@ for repetition in 1 2 3; do
   adb pull "/sdcard/Android/data/$package/files/streaming-render-fixture.json" "$out/streaming-$repetition.json"
   adb shell dumpsys gfxinfo "$package" framestats > "$out/streaming-framestats-$repetition.txt"
 done
+# The historical 1.89 GiB RSS was associated with BackupRestoreTest, not an
+# idle process. Exercise the identical existing real restore method from each
+# paired APK/test set. Only on the guarded disposable emulator: this method
+# uses synthetic encrypted stores and ordinary Android APIs, no owner data.
+if [[ "${AKSARA_DISPOSABLE_EMULATOR:-}" == 1 && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]; then
+  adb shell am force-stop "$package"
+  adb shell am instrument -w -r -e class 'my.aksara.nativeapp.feature.backup.BackupRestoreTest#conversationsAndMemoryComeBackMergedOrReplaced' \
+    io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/backup-restore.txt" &
+  backup_pid=$!
+  for index in 1 2 3 4; do
+    sleep 2
+    if ! kill -0 "$backup_pid" 2>/dev/null; then break; fi
+    snapshot "backup-restore-$index"
+  done
+  wait "$backup_pid"
+  cat "$out/backup-restore.txt"
+  grep -Eq '^OK \(1 test\)' "$out/backup-restore.txt"
+fi
 adb logcat -d -b crash > "$out/crashes.txt"
+python3 android-native/ci/summarize-resource-snapshots.py "$out/resources" "$out/resource-summary.json"
 python3 - "$out" <<'PY'
 import json, math, pathlib, re, statistics, sys
 root = pathlib.Path(sys.argv[1])
@@ -127,8 +146,19 @@ for i in range(1, 4):
         'nativeHeapBytes': trial['nativeHeapBytes'], 'javaHeapUsedBytes': trial['javaHeapUsedBytes']})
 memory = (root / 'meminfo.txt').read_text()
 report['idleMemoryRawTotals'] = [line.strip() for line in memory.splitlines() if 'TOTAL' in line]
+report['resourceSummaryFile'] = 'resource-summary.json' if (root/'resource-summary.json').is_file() else None
 report['resourceSnapshots'] = sorted(str(path.relative_to(root)) for path in (root / 'resources').glob('*/status.txt'))
 report['resourceSnapshotLimits'] = 'Raw per-PID meminfo/status/smaps when accessible; concurrent probe overhead applies equally and is not a leak verdict. Do not sum RSS across processes or invent missing values.'
+report['backupRestore'] = None
+backup = root/'backup-restore.txt'
+if backup.exists():
+    text = backup.read_text()
+    if not re.search(r'^OK \(1 test\)', text, re.M):
+        raise SystemExit('Real backup restore instrumentation did not pass')
+    elapsed = re.search(r'^Time: ([0-9.]+)', text, re.M)
+    report['backupRestore'] = {'result':'PASS','testElapsedSeconds':float(elapsed.group(1)) if elapsed else None,
+        'sampledProcessSnapshots':sorted(str(path.relative_to(root)) for path in (root/'resources').glob('backup-restore-*/status.txt')),
+        'note':'Existing Android real encrypted restore test; sampled, not peak RSS, and process may exit before capture.'}
 footprint = (root / 'installed-code-and-private.txt').read_text().splitlines()
 report['installedFootprintKiB'] = {'codeDirectory':int(footprint[0].split()[0]), 'appPrivate':int(footprint[1].split()[0]), 'note':'du code directory plus app-private data; excludes shared OS caches'}
 report['startupFrameSummary'] = [line.strip() for line in (root / 'startup-framestats.txt').read_text().splitlines() if 'Total frames rendered:' in line or 'Janky frames:' in line]

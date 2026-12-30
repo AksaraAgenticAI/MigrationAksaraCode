@@ -227,9 +227,12 @@ test("native integrated glass uses the same optical kernel and aligned displayed
   assert.match(look,/context is Activity\) return context.window.decorView/);
   assert.match(glass,/GlassSurface\(with\(density\)/);
   assert.match(sheets,/InsetDrawable\(GlassSurface/);
-  // Integrated media keeps its actual scene: authored live poster/video
-  // first frame, not a second live wallpaper or a captured foreign screen.
-  assert.match(read(main+"core/design/IntegratedAppearance.kt"),/video as its first frame/);
+  // Integrated media uses the same actual static artwork, never a second
+  // wallpaper animation, decoder or a captured foreign screen.
+  const integrated=read(main+"core/design/IntegratedAppearance.kt");
+  assert.match(integrated,/Only static artwork is used/);
+  assert.match(integrated,/wallpaperResource\(wallpaper\)/);
+  assert.doesNotMatch(integrated,/aksara_wallpaper_video|VideoWallpaper/);
 });
 
 test("production keeps one optical kernel and the original baseline only for paired tests",()=>{

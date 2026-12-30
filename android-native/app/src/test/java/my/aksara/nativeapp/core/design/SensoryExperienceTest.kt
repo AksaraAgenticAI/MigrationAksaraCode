@@ -28,25 +28,26 @@ class SensoryExperienceTest {
     }
 
     @Test fun systemWallpapersHaveStaticArtAndNoInAppLiveRoute() {
-        assertEquals(setOf("when_the_rain_remembers", "a_parliament_of_kittens", "rose_in_the_mist"), builtInWallpaperIds)
+        assertEquals(setOf("the_stillness_of_ivory","when_the_rain_remembers", "a_parliament_of_kittens", "rose_in_the_mist"), builtInWallpaperIds)
         assertEquals(listOf("live:a_parliament_of_kittens","live:rose_in_the_mist"), liveWallpaperIds)
         for (id in liveWallpaperIds) assertTrue(id, LiveWallpaperShaders.source(id).isNotEmpty() && liveWallpaperBase(id) in builtInWallpaperIds)
         val missing = File("/nonexistent/aksara")
-        assertTrue(wallpaperSupported("rose_in_the_mist", missing, missing))
-        assertFalse("an imported video that no longer exists is never selected", wallpaperSupported("video", missing, missing))
-        assertFalse(wallpaperSupported("custom", missing, missing))
-        for(id in liveWallpaperIds) assertFalse(wallpaperSupported(id,missing,missing))
-        assertEquals("kittens are the temporary static default on every API", "a_parliament_of_kittens", AksaraAppearance().wallpaper)
+        assertTrue(wallpaperSupported("rose_in_the_mist", missing))
+        assertFalse("an imported video that no longer exists is never selected", wallpaperSupported("video", missing))
+        assertFalse(wallpaperSupported("custom", missing))
+        for(id in liveWallpaperIds) assertFalse(wallpaperSupported(id,missing))
+        assertEquals("Ivory is the static default on every API", "the_stillness_of_ivory", AksaraAppearance().wallpaper)
     }
 
     @Test fun aLegacyLiveWallpaperBecomesStaticArtwork() {
         for (gone in listOf("ocean", "the_art_of_returning", "the_quiet_between_tides", "veil_of_clouds", "behind_the_rose_wall", "moonlight_farewell",
-            "nostalgic_horizon", "the_apothecarys_rose", "the_creation_of_cat")) assertEquals(gone, "a_parliament_of_kittens", migratedWallpaperId(gone))
+            "nostalgic_horizon", "the_apothecarys_rose", "the_creation_of_cat")) assertEquals(gone, "the_stillness_of_ivory", migratedWallpaperId(gone))
         for (gone in listOf("live:the_art_of_returning", "live:midnight_rain", "live:deep_into_space", "live:the_last_train_home"))
-            assertEquals(gone, "a_parliament_of_kittens", migratedWallpaperId(gone))
+            assertEquals(gone, "the_stillness_of_ivory", migratedWallpaperId(gone))
         // Present selections and imports are untouched; a missing preference stays missing.
         for (id in liveWallpaperIds + listOf("live:when_the_rain_remembers")) assertEquals(liveWallpaperBase(id),migratedWallpaperId(id))
-        for (kept in builtInWallpaperIds + listOf("custom", "video")) assertEquals(kept, migratedWallpaperId(kept))
+        for (kept in builtInWallpaperIds + listOf("custom")) assertEquals(kept, migratedWallpaperId(kept))
+        assertEquals("the_stillness_of_ivory",migratedWallpaperId("video"))
         assertNull(migratedWallpaperId(null))
     }
 

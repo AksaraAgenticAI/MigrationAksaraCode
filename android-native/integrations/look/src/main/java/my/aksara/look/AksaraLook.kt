@@ -25,6 +25,7 @@ class AksaraLook(
     val theme: Theme,
     val wallpaperKey: String,
     val font: Int,
+    val darkGlassInk: Boolean = false,
     val loadWallpaper: () -> Bitmap?,
 ) {
     enum class Theme { GLASS, LIGHT, DARK }
@@ -47,17 +48,18 @@ class AksaraLook(
             current = source()
         }
 
-        /** True when the theme itself changed, so that the screen has to be built again. */
+        /** True when theme or foreground palette changed; artwork-only changes still refresh the backdrop. */
         @JvmStatic
         fun refresh(): Boolean {
             val next = read?.invoke() ?: return false
-            val changed = next.theme != current.theme
+            val changed = next.theme != current.theme || next.darkGlassInk != current.darkGlassInk
             if (changed || next.wallpaperKey != current.wallpaperKey) current = next
             return changed
         }
 
         @JvmStatic
         val isGlass get() = !fixed && current.theme == Theme.GLASS
+        @JvmStatic val usesDarkGlassInk get() = isGlass && current.darkGlassInk
     }
 }
 

@@ -7865,13 +7865,13 @@ index 47e9215..f84bb0a 100644
 +     * Ordinary text or an icon in one of mochy's greys: white on the glass, as everywhere in Aksara, where a grey is lost
 +     * over a wallpaper. A colour that means something, and dark ink on a light button, stay as they are.
 +     */
-+    fun ink(color: Color): Color = if (glass && color.red > 0.27f && isGrey(color)) Color.White else color
++    fun ink(color: Color): Color = if (glass && color.red > 0.27f && isGrey(color)) (if (AksaraLook.usesDarkGlassInk) Color.Black else Color.White) else color
 +
 +    /** ink that is there but steps back, such as something that is off */
-+    fun faintInk(color: Color): Color = if (glass) Color(0xB3FFFFFF) else color
++    fun faintInk(color: Color): Color = if (glass) (if (AksaraLook.usesDarkGlassInk) Color(0xB3000000) else Color(0xB3FFFFFF)) else color
 +
 +    /** a line between things */
-+    fun divider(color: Color): Color = if (glass) Color(0x47FFFFFF) else color
++    fun divider(color: Color): Color = if (glass) (if (AksaraLook.usesDarkGlassInk) Color(0x47000000) else Color(0x47FFFFFF)) else color
 +
 +    /** a shape that only decorates a card, dark on mochy's black and light on the glass */
 +    fun decoration(color: Color): Color = if (glass) Color(0x29FFFFFF) else color

@@ -22,7 +22,7 @@ internal object AksaraScreens : AksaraWindows() {
 
     /** What decides the theme: glass or not, and Aksara's theme while it is followed. */
     private fun look(activity: Activity) =
-        ThemeHelper.isGlass(activity) to AksaraLook.current.theme.takeUnless { AksaraLook.fixed }
+        Triple(ThemeHelper.isGlass(activity), AksaraLook.current.theme.takeUnless { AksaraLook.fixed }, AksaraLook.usesDarkGlassInk)
 
     override fun onActivityResumed(activity: Activity) {
         val look = look(activity)

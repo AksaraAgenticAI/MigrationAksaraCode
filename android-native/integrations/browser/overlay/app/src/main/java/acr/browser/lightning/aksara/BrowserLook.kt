@@ -92,7 +92,7 @@ private val lightColors = lightColorScheme(
 fun AppTheme.aksaraColors(): ColorScheme = when (this) {
     AppTheme.LIGHT -> lightColors
     AppTheme.BLACK -> darkColors
-    AppTheme.DARK, AppTheme.SYSTEM -> glassColors
+    AppTheme.DARK, AppTheme.SYSTEM -> if(AksaraLook.usesDarkGlassInk) lightColors.copy(primary=Color.Black,secondary=Color.Black,tertiary=Color.Black,onBackground=Color.Black,onSurface=Color.Black,onSurfaceVariant=Color.Black) else glassColors
 }
 
 /** The look the host last read. */

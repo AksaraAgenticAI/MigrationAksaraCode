@@ -60,7 +60,7 @@ fun aksaraFont(font: Int): FontFamily {
 }
 
 /** White on clear glass is held by a shadow of the letters, never by a tint. */
-val aksaraShadow: Shadow? get() = if (AksaraLook.isGlass) Shadow(Color(0x8F000000), Offset(0f, 2f), 6f) else null
+val aksaraShadow: Shadow? get() = if (AksaraLook.isGlass && !AksaraLook.usesDarkGlassInk) Shadow(Color(0x8F000000), Offset(0f, 2f), 6f) else null
 
 /** [base] in Aksara's font, with the letter shadow over glass. */
 @Composable

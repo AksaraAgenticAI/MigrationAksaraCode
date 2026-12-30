@@ -603,40 +603,36 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
     }
 
-    private var paletteEmulator:com.termux.terminal.TerminalEmulator?=null
-    private var paletteTheme:String?=null
-    private var paletteSignature=0
-    private fun applyTerminalPalette(){
-        val emulator=session?.emulator?:return
-        val theme=AksaraThemeState.theme
-        val light=theme=="light"
-        val signature=CortexTerminalStyle.signatureColor(theme,AksaraThemeState.wallpaperLuminance)
-        if(paletteEmulator===emulator&&paletteTheme==theme&&paletteSignature==signature)return
-        val colors=emulator.mColors.mCurrentColors
-        val palette=if(light)intArrayOf(0xFF211E1B.toInt(),0xFF972D35.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF514A43.toInt(),0xFF5C554D.toInt(),0xFFAD303A.toInt(),0xFF176B43.toInt(),0xFF725222.toInt(),0xFF254C91.toInt(),0xFF79407D.toInt(),0xFF155D55.toInt(),0xFF211E1B.toInt())
-            // Wallpaper/Dark: every ANSI colour is light enough to read over a bright wallpaper with only a glyph shadow
-            // (post-build #754 audit raised the low-contrast grey, black-as-grey and green entries); hues are unchanged.
-            else intArrayOf(0xFFC2C9D2.toInt(),0xFFF7B7B3.toInt(),0xFFA3EBC4.toInt(),0xFFFFD2B8.toInt(),0xFFB9D3F6.toInt(),0xFFE0C2E4.toInt(),0xFF9BE3D6.toInt(),0xFFE6ECF2.toInt(),0xFFCAD2DC.toInt(),0xFFFFC4C0.toInt(),0xFFB8F2D2.toInt(),0xFFFFDDC8.toInt(),0xFFC9DEFA.toInt(),0xFFEAD2EE.toInt(),0xFFB2EEE4.toInt(),0xFFFFFFFF.toInt())
-        palette.copyInto(colors)
-        colors[256]=if(light)0xFF211E1B.toInt() else 0xFFFFFFFF.toInt() // default foreground: solid white over the wallpaper
-        colors[257]=if(light)0xFFF5F1EB.toInt() else 0xFF101010.toInt() // inverse-video/default background
-        // Only Aksara's own header and prompt print with these two; the output of commands keeps its colours.
-        colors[CortexTerminalStyle.SIGNATURE_INDEX]=signature
-        colors[CortexTerminalStyle.STATUS_INDEX]=if(theme=="light"||theme=="dark")palette[2] else signature
-        colors[258]=colors[256] // cursor follows the readable terminal foreground
-        // Keep the existing transparent terminal host and PTY unchanged.
-        paletteEmulator=emulator;paletteTheme=theme;paletteSignature=signature
+    private val terminalPalette=CortexTerminalPalette.Owner()
+    private var paletteAppearance:CortexTerminalPalette.Appearance?=null
+    private fun applyTerminalPalette(appearance:CortexTerminalPalette.Appearance){
+        if(paletteAppearance==appearance)return
+        val defaults=com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors
+        val live=sessions.values.mapNotNull{it.emulator?.mColors?.mCurrentColors}
+        terminalPalette.apply(defaults,live,appearance)
+        paletteAppearance=appearance
+        refreshTerminalBackground()
         terminal?.invalidate()
     }
 
-    fun attach(view: TerminalView) {
-        if(terminal === view && view.currentSession === session){applyTerminalPalette();return}
+    private fun refreshTerminalBackground(){
+        val view=terminal?:return
+        val current=view.currentSession?.emulator?.mColors?.mCurrentColors
+        val defaults=com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors
+        view.setBackgroundColor(terminalPalette.viewBackground(defaults,current))
+    }
+
+    internal fun attach(view: TerminalView,appearance:CortexTerminalPalette.Appearance) {
+        // Apply host defaults before attaching: even a lazily created emulator
+        // starts with the correct scheme and OSC resets return to it.
+        applyTerminalPalette(appearance)
+        if(terminal === view && view.currentSession === session)return
         // A different view or session: a latch engaged for the previous one never applies here.
         modifiers.release()
         terminal = view
         view.setTerminalViewClient(this)
         session?.let { if (view.currentSession !== it) view.attachSession(it) }
-        applyTerminalPalette()
+        refreshTerminalBackground()
         publishSessions()
     }
     fun detach(view: TerminalView) { if (terminal === view) terminal = null; if(pendingTerminalFrame === view) pendingTerminalFrame=null }
@@ -678,7 +674,6 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun onTextChanged(changedSession: TerminalSession) {
         if(session !== changedSession) return
         val view=terminal ?: return
-        applyTerminalPalette()
         if(pendingTerminalFrame === view) return
         pendingTerminalFrame=view
         view.postOnAnimation {
@@ -730,7 +725,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
     }
     override fun onBell(session: TerminalSession) {}
-    override fun onColorsChanged(session: TerminalSession) { if (this.session === session) { terminal?.setBackgroundColor(android.graphics.Color.TRANSPARENT); terminal?.invalidate() } }
+    override fun onColorsChanged(session: TerminalSession) {
+        session.emulator?.mColors?.mCurrentColors?.let { colors ->
+            terminalPalette.observe(com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors,colors)
+        }
+        if(this.session===session && terminal?.currentSession===session){refreshTerminalBackground();terminal?.invalidate()}
+    }
     override fun onTerminalCursorStateChange(state: Boolean) {}
     override fun getTerminalCursorStyle(): Int? = null
     override fun onScale(scale: Float) = 1f
@@ -758,7 +758,7 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     override fun readFnKey() = false
     // TerminalView has already applied the latched modifiers to this character.
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean { modifiers.onCodePoint(); return false }
-    override fun onEmulatorSet() { applyTerminalPalette(); terminal?.onScreenUpdated(); publishSessions() }
+    override fun onEmulatorSet() { refreshTerminalBackground(); terminal?.onScreenUpdated(); publishSessions() }
     override fun logError(tag: String, message: String) { android.util.Log.e(tag,message) }
     override fun logWarn(tag: String, message: String) { android.util.Log.w(tag,message) }
     override fun logInfo(tag: String, message: String) { android.util.Log.i(tag,message) }

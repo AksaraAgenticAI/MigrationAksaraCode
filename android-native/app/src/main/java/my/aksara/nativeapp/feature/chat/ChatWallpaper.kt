@@ -19,7 +19,7 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 @Composable internal fun ChatWallpaper(modifier: Modifier = Modifier) {
     Box(modifier) {
         val requested=LocalAksaraAppearance.current?.state?.wallpaper ?: defaultWallpaperId
-        val imported=requested=="custom" || requested=="video"
+        val imported=requested=="custom"
         var lastBuiltIn by remember { mutableStateOf(requested.takeUnless{imported} ?: fallbackWallpaperId) }
         if(!imported) SideEffect { lastBuiltIn=requested }
         val theme=LocalAksaraAppearance.current?.state?.theme ?: AksaraThemeState.theme
@@ -41,5 +41,6 @@ internal val LocalWorkspaceSceneBackdrop=staticCompositionLocalOf<HazeState?>{nu
 internal fun wallpaperResource(id: String): Int = when (liveWallpaperBase(id)) {
     "when_the_rain_remembers" -> R.drawable.when_the_rain_remembers
     "rose_in_the_mist" -> R.drawable.rose_in_the_mist
-    else -> R.drawable.a_parliament_of_kittens
+    "a_parliament_of_kittens" -> R.drawable.a_parliament_of_kittens
+    else -> R.drawable.the_stillness_of_ivory
 }

@@ -287,7 +287,7 @@ test('Hub rows use local Humanistic artwork, neutral material and Customize text
  assert.doesNotMatch(s,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
  assert.doesNotMatch(s,/SessionChip|Role\.Tab/);
 });
-test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), white ink, wallpaper-only shadow, ANSI backgrounds preserved',()=>{
+test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), global font ink, wallpaper-only shadow, ANSI backgrounds preserved',()=>{
  const dir="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
  const style=fs.readFileSync(dir+"CortexTerminalStyle.kt","utf8");
  const font=fs.readFileSync("android-native/app/src/main/res/font/jetbrains_mono_semibold.ttf");
@@ -302,10 +302,15 @@ test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), wh
  assert.match(style,/setBackgroundColor\(android\.graphics\.Color\.TRANSPARENT\)/);
  assert.match(style,/if \(theme == "light" \|\| theme == "dark"\) paint\.clearShadowLayer\(\)/);
  assert.ok(style.indexOf("view.setTypeface(")<style.indexOf("applyShadow(view, theme)"),"shadow after the renderer is rebuilt");
- assert.match(s,/update=\{ CortexTerminalStyle\.applyShadow\(it,terminalTheme\); vm\.attach\(it\) \}/);
- // Default foreground is solid white outside Light; the default background stays a distinct value, so the renderer
- // still skips default cells (transparent) and draws only explicit ANSI backgrounds.
- assert.match(s,/colors\[256\]=if\(light\)0xFF211E1B\.toInt\(\) else 0xFFFFFFFF\.toInt\(\)/);
- assert.match(s,/colors\[257\]=if\(light\)0xFFF5F1EB\.toInt\(\) else 0xFF101010\.toInt\(\)/);
+ assert.match(s,/uiTextColor\(AksaraThemeState.foreground\).toArgb\(\)/);
+ assert.match(s,/update=\{ CortexTerminalStyle\.applyShadow\(it,terminalTheme\); vm\.attach\(it,terminalAppearance\) \}/);
+ const palette=fs.readFileSync(dir+"CortexTerminalPalette.kt","utf8");
+ assert.match(s,/TerminalColors.COLOR_SCHEME.mDefaultColors/);
+ assert.match(s,/terminalPalette.apply\(defaults,live,appearance\)/);
+ assert.match(palette,/if\(!ownership.explicit\[index\] && colors\[index\]==previous\)\{[\s\S]*?colors\[index\]=new/);
+ assert.match(palette,/update\(TextStyle.COLOR_INDEX_FOREGROUND,appearance.foreground\)/);
+ assert.match(palette,/update\(TextStyle.COLOR_INDEX_CURSOR,appearance.foreground\)/);
+ assert.match(palette,/update\(TextStyle.COLOR_INDEX_BACKGROUND,defaultBackground\(appearance.foreground\)\)/);
+ assert.match(palette,/if\(sessions.getValue\(current\).explicit\[index\]\)current\[index\] else 0/);
  assert.doesNotMatch(s,/jetbrains_mono_regular\)\)\s+isFocusable/);
 });

@@ -59,8 +59,8 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
-- A Parliament of Kittens is the default in Aksara. Choose When the Rain Remembers and swipe the glass in Living, or choose Still for any scene without motion.
-- Static built-in and imported photo wallpapers, with saved video posters when available and separate icon and font colours. Android system live wallpapers remain a separate choice.
+- The Stillness of Ivory is the cream static default in Aksara. Older still artworks remain optional; no in-app living or video wallpaper route exists.
+- Static built-in and imported photo wallpapers, with The Stillness of Ivory as the default and black default icon/font ink on cream. No in-app Living or Video wallpaper choices. Android system live wallpapers remain a separate choice.
 - English or Malay, and layouts for portrait, landscape, tablets, foldables and split screen.
 
 ### Privacy

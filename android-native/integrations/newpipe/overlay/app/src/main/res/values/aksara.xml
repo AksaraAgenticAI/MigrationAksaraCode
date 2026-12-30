@@ -106,6 +106,41 @@
         <item name="android:shadowRadius">6</item>
     </style>
 
+    <style name="GlassThemeIvory" parent="GlassTheme">
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#000000</item>
+        <item name="colorAccent">#000000</item>
+        <item name="android:shadowColor">#00000000</item>
+        <item name="alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
+        <item name="android:alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
+    </style>
+    <style name="GlassSettingsThemeIvory" parent="GlassSettingsTheme">
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#000000</item>
+        <item name="colorAccent">#000000</item>
+        <item name="android:shadowColor">#00000000</item>
+        <item name="alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
+        <item name="android:alertDialogTheme">@style/AksaraAlert.GlassIvory</item>
+    </style>
+    <style name="GlassDialogThemeIvory" parent="GlassDialogTheme">
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#000000</item>
+        <item name="colorAccent">#000000</item>
+        <item name="android:shadowColor">#00000000</item>
+    </style>
+    <style name="GlassDialogMinWidthThemeIvory" parent="GlassDialogMinWidthTheme">
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#000000</item>
+        <item name="colorAccent">#000000</item>
+        <item name="android:shadowColor">#00000000</item>
+    </style>
+    <style name="AksaraAlert.GlassIvory" parent="AksaraAlert.Glass">
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#000000</item>
+        <item name="colorAccent">#000000</item>
+        <item name="android:shadowColor">#00000000</item>
+    </style>
+
     <style name="AksaraMenu" parent="Widget.AppCompat.PopupMenu.Overflow">
         <item name="android:popupBackground">@drawable/aksara_menu</item>
         <item name="android:popupElevation">0dp</item>

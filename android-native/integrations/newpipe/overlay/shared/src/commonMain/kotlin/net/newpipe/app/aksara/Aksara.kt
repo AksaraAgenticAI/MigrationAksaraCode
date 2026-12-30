@@ -39,6 +39,7 @@ expect fun isAksaraGlass(): Boolean
 /** The theme that is chosen in Aksara: true for its Light. */
 @Composable
 expect fun isAksaraLight(): Boolean
+expect fun isAksaraGlassDarkInk(): Boolean
 
 /** Aksara's font at Aksara's weights. */
 @Composable
@@ -48,7 +49,7 @@ expect fun aksaraFont(): FontFamily
 @Composable
 fun aksaraTypography(): Typography {
     val font = aksaraFont()
-    val shadow = if (isAksaraGlass()) Shadow(Color(0x8F000000), Offset(0f, 2f), 6f) else null
+    val shadow = if (isAksaraGlass() && !isAksaraGlassDarkInk()) Shadow(Color(0x8F000000), Offset(0f, 2f), 6f) else null
     fun TextStyle.own() = copy(fontFamily = font, shadow = shadow, letterSpacing = 0.sp)
     return with(MaterialTheme.typography) {
         copy(
@@ -93,9 +94,9 @@ private fun dark(secondary: Color, background: Color, surface: Color, raised: Co
     surfaceContainerHighest = raised
 )
 
-internal val aksaraGlassScheme =
-    dark(ink, Color.Transparent, Color.Transparent, Color(0xFF1C1C1F))
-        .copy(primary = ink, onPrimary = Color(0xFF1C1C1F), secondary = ink)
+internal val aksaraGlassScheme get() =
+    if (isAksaraGlassDarkInk()) aksaraLightScheme.copy(primary=Color.Black,secondary=Color.Black,onBackground=Color.Black,onSurface=Color.Black,onSurfaceVariant=Color.Black,background=Color.Transparent,surface=Color.Transparent,surfaceContainerLowest=Color.Transparent,surfaceContainerLow=Color.Transparent,surfaceContainer=Color.Transparent)
+    else dark(ink, Color.Transparent, Color.Transparent, Color(0xFF1C1C1F)).copy(primary = ink, onPrimary = Color(0xFF1C1C1F), secondary = ink)
 internal val aksaraDarkScheme = dark(Color(0xFFB9C2C8), Color.Black, Color.Black, Color(0xFF161616))
 internal val aksaraLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF155D55),

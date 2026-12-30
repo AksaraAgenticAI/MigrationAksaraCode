@@ -46,6 +46,10 @@ for field in ('art.gc.bytes-allocated','art.gc.gc-count','art.gc.gc-time'):
  a=[r['runtimeCounterDeltas'][field] for r in controls if r['runtimeCounterDeltas'][field] is not None]
  b=[r['runtimeCounterDeltas'][field] for r in final['streaming'] if r['runtimeCounterDeltas'][field] is not None]
  result['metrics'][field]={'baseline':a,'final':b,'baselineMedian':statistics.median(a) if a else None,'finalMedian':statistics.median(b) if b else None}
+result['resourceSummaryFiles']={label:folder+'/'+row['resourceSummaryFile'] if row.get('resourceSummaryFile') else None for label,folder,row in [('baselineBefore','baseline-before',before),('candidate','final',final),('baselineAfter','baseline-after',after)]}
+result['backupRestore']={label:row.get('backupRestore') for label,row in [('baselineBefore',before),('candidate',final),('baselineAfter',after)]}
+if any(row is None or row['result']!='PASS' for row in result['backupRestore'].values()):
+ raise SystemExit('Paired real backup restore workload missing or failed')
 result['startup']={mode:{'baselineBefore':before[mode],'final':final[mode],'baselineAfter':after[mode]} for mode in ('cold','warm','hot')}
 # Separate actual APK bytes from installed footprint; never infer one from the other.
 result['apk']={}

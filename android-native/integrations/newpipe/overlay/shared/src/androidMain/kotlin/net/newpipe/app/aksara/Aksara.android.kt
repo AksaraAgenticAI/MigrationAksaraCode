@@ -14,6 +14,7 @@ import my.aksara.look.aksaraWallpaper as wallpaper
 
 @Composable
 actual fun isAksaraGlass() = AksaraLook.isGlass
+actual fun isAksaraGlassDarkInk() = AksaraLook.usesDarkGlassInk
 
 @Composable
 actual fun isAksaraLight() = AksaraLook.current.theme == AksaraLook.Theme.LIGHT

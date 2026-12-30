@@ -534,7 +534,6 @@
    "ranked": [
     "reverse-gravity",
     "customization",
-    "sara-character",
     "liquid-touch"
    ]
   },
@@ -1521,8 +1520,8 @@
    },
    "ranked": [
     "sara-character",
-    "customization",
-    "settings-map"
+    "settings-map",
+    "customization"
    ]
   },
   {
@@ -1856,8 +1855,8 @@
    },
    "ranked": [
     "experience-design",
-    "document-intelligence",
-    "customization"
+    "customization",
+    "document-intelligence"
    ]
   },
   {

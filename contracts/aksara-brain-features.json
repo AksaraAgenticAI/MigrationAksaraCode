@@ -39,6 +39,7 @@
   {"name":"Liquid Glass","section":"experience-design","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt"],"core":true},
   {"name":"Dynamic Island","section":"experience-design","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt"],"core":true},
   {"name":"When the Rain Remembers","section":"customization","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt"]},
+  {"name":"The Stillness of Ivory","section":"customization","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt","android-native/app/src/main/res/drawable-nodpi/the_stillness_of_ivory.jpg"]},
   {"name":"A Parliament of Kittens","section":"customization","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LiveWallpaper.kt"]},
   {"name":"Project Gutenberg","section":"today-library","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/GutenbergLibrary.kt"]},
   {"name":"Writing","section":"writing-studio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/writing/WritingStudio.kt"]},

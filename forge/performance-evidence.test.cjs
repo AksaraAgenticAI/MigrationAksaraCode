@@ -139,3 +139,45 @@ esac
     assert.equal(fs.existsSync(path.join(root,"denied")),false);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test("paired backup benchmark uses existing real restore entry point and rejects a failing result",()=>{
+  assert.match(source,/AKSARA_DISPOSABLE_EMULATOR[\s\S]*BackupRestoreTest#conversationsAndMemoryComeBackMergedOrReplaced/);
+  const missing=fixture();
+  assert.equal(missing.report.backupRestore,null);
+  const valid=fixture(put=>put("backup-restore.txt","Time: 3.42\n\nOK (1 test)\n"));
+  assert.equal(valid.status,0,valid.stderr);
+  assert.equal(valid.report.backupRestore.testElapsedSeconds,3.42);
+  const failed=fixture(put=>put("backup-restore.txt","FAILURES!!!\nTests run: 1, Failures: 1\n"));
+  assert.notEqual(failed.status,0);
+  assert.match(failed.stderr,/backup restore instrumentation did not pass/);
+});
+
+test("resource summary distinguishes per-PID RSS PSS USS, categories and missing identities",()=>{
+  const script=`
+import pathlib, tempfile, runpy
+summarize=runpy.run_path(__import__('sys').argv[1])['summarize']
+with tempfile.TemporaryDirectory() as tmp:
+ root=pathlib.Path(tmp)
+ first=root/'backup-restore-1'/'pid-10'; first.mkdir(parents=True)
+ (first/'identity.txt').write_text('same PID and process name observed after capture')
+ (first/'process-name.txt').write_text('io.renaissance.dev')
+ (first/'status.txt').write_text('VmRSS: 900 kB\\nRssAnon: 400 kB\\nRssFile: 300 kB\\nRssShmem: 200 kB\\n')
+ (first/'smaps_rollup.txt').write_text('Rss: 890 kB\\nPss: 700 kB\\nPrivate_Clean: 40 kB\\nPrivate_Dirty: 500 kB\\n')
+ (first/'meminfo.txt').write_text('App Summary\\n Java Heap: 150 220\\n Graphics: 70 100\\n TOTAL PSS: 710 TOTAL RSS: 895 TOTAL SWAP PSS: 0\\n')
+ second=root/'backup-restore-1'/'pid-11'; second.mkdir()
+ (second/'identity.txt').write_text('same PID and process name observed after capture')
+ (second/'meminfo.txt').write_text(' Pss Private Private SwapPss Rss\\n Total Dirty Clean Dirty Total\\n TOTAL 800 400 60 0 1000\\nApp Summary\\n Native Heap: 410 490\\n TOTAL PSS: 800 TOTAL RSS: 1000\\n')
+ changed=root/'backup-restore-1'/'pid-12'; changed.mkdir()
+ (changed/'identity.txt').write_text('target changed or identity unconfirmed')
+ (changed/'status.txt').write_text('VmRSS: 8888 kB\\n')
+ rows=summarize(root)['snapshots'][0]['processes']
+ assert (rows[0]['rssKiB'],rows[0]['pssKiB'],rows[0]['ussKiB'])==(890,700,540)
+ assert rows[0]['androidMeminfo']['categories']['Graphics']['pssKiB']==70
+ assert rows[0]['procStatusKiB']['RssShmem']==200
+ assert (rows[1]['rssKiB'],rows[1]['pssKiB'],rows[1]['ussKiB'])==(1000,800,460)
+ assert rows[1]['ussSource']=='dumpsys_meminfo_private_clean_dirty'
+ assert rows[2]['rssKiB'] is None and not rows[2]['identityConfirmed']
+`;
+  const result=spawnSync("python3",["-c",script,path.join(ci,"summarize-resource-snapshots.py")],{encoding:"utf8"});
+  assert.equal(result.status,0,result.stderr);
+});
