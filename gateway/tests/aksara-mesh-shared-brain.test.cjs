@@ -24,7 +24,7 @@ test("A busy or silent Horde queue does not end a job that is still in it",async
 test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
- assert.equal(B.REVISION,42);
+ assert.equal(B.REVISION,require("../../contracts/aksara-brain.json").revision);
  assert.match(ALL,/jurnal undo tersulit pada peranti menyimpan generasi asal/);
  assert.match(ALL,/skrin recovery menawarkan Retry/);
  assert.match(ALL,/lalai ialah The Stillness of Ivory/);

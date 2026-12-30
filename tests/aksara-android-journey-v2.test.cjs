@@ -3,6 +3,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const canonicalBrain = require("../contracts/aksara-brain.json");
 
 const vmPath = path.join(__dirname, "../android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatViewModel.kt");
 test("Beyond the Code is retired and its asset and route do not return",()=>{
@@ -121,7 +122,8 @@ test("Main Chat and OpenCode bubbles use shared optical material or fixed 3dp fa
 test("Shared Brain matches the live Adaptive AI roster and merged P2.5 capabilities",()=>{
  const B=require("../gateway/netlify/functions/aksara-shared-brain");
  const all=B.CORE+"\n"+B.SECTIONS.map(x=>x.text).join("\n");
- assert.equal(B.REVISION,41);
+ assert.equal(B.REVISION,canonicalBrain.revision);
+ assert.ok(B.CORE.includes(`AKSARA SHARED BRAIN V${canonicalBrain.revision}`));
  assert.deepEqual([...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS],
   ["gemini","groq","workers_ai","openrouter","sealion","crowllm","apisfreellm","nararouter","ilmu"]);
  for(const fact of ["ILMU TTS","AI Horde","OCR Latin","E5-Small","Knowledge Graph","22 MiB","MCP","Intelligence Inspector"])
@@ -138,7 +140,8 @@ test("ILMU Voice Chat uses one canonical Brain and transport-only voice policy",
  const voice=fs.readFileSync(path.join(assets,"voice-adaptive-policy.txt"),"utf8");
  const content=fs.readFileSync(path.join(path.dirname(vmPath),"../voice/VoiceContent.kt"),"utf8");
  assert.match(script,/voice-adaptive-policy/);
- assert.match(brain,/AKSARA SHARED BRAIN V41/);
+ assert.deepEqual(JSON.parse(brain),canonicalBrain);
+ assert.ok(brain.includes(`AKSARA SHARED BRAIN V${canonicalBrain.revision}`));
  assert.match(brain,/Identiti tunggal aplikasi/);
  assert.match(voice,/VOICE CAPABILITIES/);
  assert.match(voice,/Jangan mendakwa membuka lampiran/);
