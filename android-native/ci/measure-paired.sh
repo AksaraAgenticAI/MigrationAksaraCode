@@ -6,7 +6,9 @@ if [ "${AKSARA_DISPOSABLE_EMULATOR:-}" != "1" ] || [ "$(adb shell getprop ro.ker
   echo "Refusing paired measurement: select a disposable emulator and set AKSARA_DISPOSABLE_EMULATOR=1." >&2
   exit 2
 fi
-out=docs/android-rebuild/visual-comparison/performance/paired
+out=${1:-docs/android-rebuild/visual-comparison/performance/paired}
+baseline=${2:-android-native/baseline-artifact}
+candidate=${3:-android-native/build-artifact}
 mkdir -p "$out"
 install_pair() {
   local root=$1
@@ -23,10 +25,10 @@ measure() {
   install_pair "$root"
   APK_PATH="$root/outputs/apk/debug/app-debug.apk" bash android-native/ci/measure-performance.sh "$out/$label"
 }
-measure android-native/baseline-artifact baseline-before
-measure android-native/build-artifact final
-measure android-native/baseline-artifact baseline-after
-install_pair android-native/build-artifact
+measure "$baseline" baseline-before
+measure "$candidate" final
+measure "$baseline" baseline-after
+install_pair "$candidate"
 adb shell am start -W -n io.renaissance.dev/my.aksara.nativeapp.MainActivity > "$out/final-installed-launch.txt"
 python3 - "$out" <<'PY'
 import json,pathlib,statistics,sys

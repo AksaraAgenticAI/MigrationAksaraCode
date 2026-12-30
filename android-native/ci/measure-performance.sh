@@ -2,6 +2,12 @@
 set -euo pipefail
 out=${1:?Output directory}
 mkdir -p "$out"
+# Keep raw component memory evidence separate from timed startup measurements.
+snapshot() {
+  if ! bash android-native/ci/capture-resource-snapshot.sh "$out/resources/$1"; then
+    printf "%s\n" "Snapshot $1 unavailable; see raw evidence" >> "$out/resource-snapshot-errors.txt"
+  fi
+}
 package=io.renaissance.dev
 component=$package/.MainActivity
 adb shell getprop > "$out/device-properties.txt"
@@ -22,10 +28,12 @@ for repetition in $(seq 1 10); do
   adb shell am force-stop "$package"
   launch > "$out/cold-$repetition.txt"
   sleep 4
+  if [[ "$repetition" == 1 || "$repetition" == 10 ]]; then snapshot "cold-$repetition"; fi
   adb shell input keyevent KEYCODE_HOME
   sleep 1
   launch > "$out/hot-$repetition.txt"
   sleep 1
+  if [[ "$repetition" == 1 || "$repetition" == 10 ]]; then snapshot "hot-$repetition"; fi
   if ! adb shell pidof "$package" > "$out/warm-pid-before-$repetition.txt"; then
     echo "warm-$repetition: target process absent before warm launch; inspect launch activity and permission state" >&2
     exit 1
@@ -39,7 +47,9 @@ for repetition in $(seq 1 10); do
     exit 1
   fi
   sleep 4
+  if [[ "$repetition" == 1 || "$repetition" == 10 ]]; then snapshot "warm-$repetition"; fi
 done
+snapshot idle-after-10-launch-cycles
 adb shell dumpsys gfxinfo "$package" framestats > "$out/startup-framestats.txt"
 adb shell dumpsys meminfo "$package" > "$out/meminfo.txt"
 adb shell dumpsys cpuinfo > "$out/cpuinfo-processes.txt"
@@ -60,9 +70,13 @@ for repetition in 1 2 3; do
   result="$out/streaming-$repetition.txt"
   adb shell top -b -n 10 -d 1 > "$out/streaming-cpu-$repetition.txt" &
   cpu_sampler=$!
+  # Observe selected resource state during the identical synthetic workload in both A and B.
+  (sleep 5; snapshot "stream-$repetition-mid") &
+  resource_sampler=$!
   adb shell am instrument -w -r -e class my.aksara.nativeapp.PerformanceFixtureTest \
     io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$result"
   wait "$cpu_sampler"
+  wait "$resource_sampler"
   cat "$result"
   grep -Eq '^OK \([0-9]+ tests?\)' "$result"
   adb pull "/sdcard/Android/data/$package/files/streaming-render-fixture.json" "$out/streaming-$repetition.json"
@@ -113,6 +127,8 @@ for i in range(1, 4):
         'nativeHeapBytes': trial['nativeHeapBytes'], 'javaHeapUsedBytes': trial['javaHeapUsedBytes']})
 memory = (root / 'meminfo.txt').read_text()
 report['idleMemoryRawTotals'] = [line.strip() for line in memory.splitlines() if 'TOTAL' in line]
+report['resourceSnapshots'] = sorted(str(path.relative_to(root)) for path in (root / 'resources').glob('*/status.txt'))
+report['resourceSnapshotLimits'] = 'Raw per-PID meminfo/status/smaps when accessible; concurrent probe overhead applies equally and is not a leak verdict. Do not sum RSS across processes or invent missing values.'
 footprint = (root / 'installed-code-and-private.txt').read_text().splitlines()
 report['installedFootprintKiB'] = {'codeDirectory':int(footprint[0].split()[0]), 'appPrivate':int(footprint[1].split()[0]), 'note':'du code directory plus app-private data; excludes shared OS caches'}
 report['startupFrameSummary'] = [line.strip() for line in (root / 'startup-framestats.txt').read_text().splitlines() if 'Total frames rendered:' in line or 'Janky frames:' in line]

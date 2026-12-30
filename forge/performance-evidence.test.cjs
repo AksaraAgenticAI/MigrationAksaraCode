@@ -109,3 +109,33 @@ test("startup parser rejects permission controller masquerading as successful la
   assert.match(result.stderr,/unexpected or missing target activity/);
   assert.equal(result.report,null);
 });
+
+test("disposable Android memory snapshots select exact target PIDs and preserve unavailable data",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"aksara-memory-snapshot-"));
+  try {
+    const adb=path.join(root,"adb");
+    fs.writeFileSync(adb,`#!/bin/sh
+case "$*" in
+  'shell getprop ro.kernel.qemu') echo 1;;
+  'shell getprop ro.product.cpu.abilist') echo x86_64;;
+  'shell ps -A -o PID,NAME') printf 'PID NAME\\n10 io.renaissance.dev\\n11 io.renaissance.dev:music\\n12 io.renaissance.dev.test\\n13 com.other\\n';;
+  'shell dumpsys meminfo -a 10'|'shell dumpsys meminfo -a 11') echo 'TOTAL PSS: 1234';;
+  'shell cat /proc/10/status'|'shell cat /proc/11/status') echo 'VmRSS: 1234 kB';;
+  'shell cat /proc/10/smaps_rollup'|'shell cat /proc/11/smaps_rollup') echo 'Permission denied' >&2; exit 1;;
+  *) exit 8;;
+esac
+`,{mode:0o755});
+    const script=path.join(ci,"capture-resource-snapshot.sh");
+    const out=path.join(root,"snapshot");
+    const env={...process.env,PATH:root+path.delimiter+process.env.PATH,AKSARA_DISPOSABLE_EMULATOR:"1"};
+    const run=spawnSync("bash",[script,out],{encoding:"utf8",env});
+    assert.equal(run.status,0,run.stderr);
+    assert.deepEqual(fs.readdirSync(out).filter(v=>v.startsWith("pid-")).sort(),["pid-10","pid-11"]);
+    assert.match(fs.readFileSync(path.join(out,"pid-10","identity.txt"),"utf8"),/same PID/);
+    assert.match(fs.readFileSync(path.join(out,"pid-10","smaps_rollup-status.txt"),"utf8"),/unavailable/);
+    assert.equal(fs.readFileSync(path.join(out,"pid-10","smaps_rollup.txt"),"utf8"),"");
+    const denied=spawnSync("bash",[script,path.join(root,"denied")],{encoding:"utf8",env:{...env,AKSARA_DISPOSABLE_EMULATOR:"0"}});
+    assert.equal(denied.status,2);
+    assert.equal(fs.existsSync(path.join(root,"denied")),false);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});

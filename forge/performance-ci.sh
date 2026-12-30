@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Reuse the established A-B-A driver inside a disposable loopback-only emulator.
 set -euo pipefail
-[[ $# == 2 ]] || { echo "Usage: performance-ci.sh AVD NEW_LOG_DIR" >&2; exit 2; }
+[[ $# == 2 || $# == 4 ]] || { echo "Usage: performance-ci.sh AVD NEW_LOG_DIR [BASELINE_ROOT CANDIDATE_ROOT]" >&2; exit 2; }
 avd=$1; logs=$2
 [[ ! -e "$logs" && "$(ip -o link show | wc -l)" == 1 && -z "$(ip route show default)" && -z "$(ip -6 route show default)" ]] || exit 2
 [[ -r /dev/kvm && -w /dev/kvm ]] || exit 2
 mkdir -p "$logs"
 ip -o link show > "$logs/network.txt"
 export ANDROID_SERIAL=emulator-5554
-emulator -avd "$avd" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -accel on -no-metrics -timezone UTC > "$logs/emulator.log" 2>&1 &
+emulator -avd "$avd" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu lavapipe -accel on -no-metrics -timezone UTC > "$logs/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
   code=$?
@@ -36,4 +36,8 @@ adb shell wm density 160
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 adb shell getprop ro.build.fingerprint > "$logs/device-fingerprint.txt"
-AKSARA_DISPOSABLE_EMULATOR=1 bash android-native/ci/measure-paired.sh
+if [[ $# == 4 ]]; then
+  AKSARA_DISPOSABLE_EMULATOR=1 bash android-native/ci/measure-paired.sh "$logs/paired" "$3" "$4"
+else
+  AKSARA_DISPOSABLE_EMULATOR=1 bash android-native/ci/measure-paired.sh
+fi
