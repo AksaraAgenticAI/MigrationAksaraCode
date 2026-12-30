@@ -43,13 +43,13 @@ internal fun CortexInitialization(status:String,install:CortexInstallTracker.Vie
                 CortexInstallTracker.Status.BUNDLED->"Completed"
             }
             val shown=uiStatusLabel(value)+if(stage.status==CortexInstallTracker.Status.BUNDLED)" · "+uiLabel("bundled","disertakan") else ""
-            CortexStatusLine(labels.getValue(stage.stage),shown,if(stage.status==CortexInstallTracker.Status.FAILED)AksaraSemanticColour.error else if(stage.status==CortexInstallTracker.Status.RUNNING)uiAccent() else AksaraUnifiedGlass.secondary)
+            CortexStatusLine(labels.getValue(stage.stage),shown,if(stage.status==CortexInstallTracker.Status.FAILED)AksaraSemanticColour.error else if(stage.status==CortexInstallTracker.Status.RUNNING)uiTextColor(AksaraUnifiedGlass.primary) else AksaraUnifiedGlass.secondary)
         }
         if(!install.failed&&!install.finished){
             // Measured progress only: the current stage's own fraction, otherwise an indeterminate indicator.
             val fraction=install.fraction
-            if(fraction!=null)LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
-            else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+            if(fraction!=null)LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
+            else LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
             val facts=listOfNotNull(
                 install.bytesDone?.let{done->install.bytesTotal?.let{total->cortexBytes(done)+" / "+cortexBytes(total)}?:cortexBytes(done)},
                 install.bytesPerSecond?.let{cortexBytes(it)+"/s"},

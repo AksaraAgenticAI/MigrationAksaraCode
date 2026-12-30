@@ -66,7 +66,7 @@ internal fun CortexDoctorPanel(runtime:String,command:(String)->Unit,recheck:()-
     }
     val shown=if(running) live else report
     AksaraSettingsCluster {
-        if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=AksaraUnifiedGlass.primary,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.18f))
+        if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.18f))
         CortexDoctorHealth.CATEGORIES.forEach { name ->
             val category=shown?.categories?.firstOrNull{it.name==name}
             val evidence=category?.evidence.orEmpty()
@@ -133,7 +133,7 @@ internal fun CortexDependencyInventory() {
         finally{running=false}
     }
     AksaraSettingsCluster {
-        if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=AksaraUnifiedGlass.primary,trackColor=AksaraUnifiedGlass.muted.copy(alpha=.18f))
+        if(running) LinearProgressIndicator(modifier=Modifier.fillMaxWidth().height(2.dp),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.18f))
         val passed=lines.count{it.status==CortexDoctorHealth.Status.PASSED}
         Row(Modifier.fillMaxWidth().heightIn(min=43.dp).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
             AksaraText("Verified",Modifier.weight(1f),size=13f,weight=500)

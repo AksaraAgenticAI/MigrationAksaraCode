@@ -158,9 +158,9 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
             if((project==null && !mainSelected && vm.raw(selectedSlot)) || hasProjectTerminal) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     if(project==null && !mainSelected && vm.raw(selectedSlot)) {
-                        Text(uiLabel("Native UI","UI Native"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
-                        if(vm.rawActive(selectedSlot)) Text(uiLabel("Stop","Henti"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
-                        else Text(uiLabel("Relaunch","Lancarkan Semula"),color=uiAccent(),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
+                        Text(uiLabel("Native UI","UI Native"),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp,modifier=Modifier.clickable{vm.showNative(selectedSlot)}.padding(6.dp))
+                        if(vm.rawActive(selectedSlot)) Text(uiLabel("Stop","Henti"),color=AksaraSemanticColour.error,fontSize=11.sp,modifier=Modifier.clickable{vm.stopRaw(selectedSlot)}.padding(6.dp))
+                        else Text(uiLabel("Relaunch","Lancarkan Semula"),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp,modifier=Modifier.clickable{vm.launchAgent(selectedSlot)}.padding(6.dp))
                     }
                     if(hasProjectTerminal)AgentButton(
                         if(projectTerminalVisible)uiLabel("Tasks","Tugasan") else uiLabel("Terminal","Terminal"),
@@ -184,7 +184,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                 CortexAgentSlotPreview(selectedSlot,vm.slotStatus(selectedSlot),vm.agentMessage(selectedSlot),Modifier.weight(1f).fillMaxWidth()){vm.launchAgent(selectedSlot)}
             } else if (vm.session != null) {
                 vm.projectTerminal(selectedSlot)?.let{label->
-                    Text(label,color=uiAccent(),fontSize=11.sp,maxLines=2)
+                    Text(label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp,maxLines=2)
                 }
                 val terminalTheme=AksaraThemeState.theme
                 // Same global ordinary text resolver as Compose; capture both
@@ -206,11 +206,11 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
                     if(vm.status in setOf("Setup","Installing")||vm.install?.failed==true) {
                         CortexInitialization(vm.status,vm.install,vm.installIssue,Modifier.weight(1f),onAgree={vm.submit("agree")},onRetry={vm.retryInstall()},onCancel={vm.cancelInstall()})
                     } else {
-                        Text("Cortex Engine · " + vm.status,color=uiAccent(),fontFamily=FluidityTypography.heading,fontSize=14.sp)
+                        Text("Cortex Engine · " + vm.status,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FluidityTypography.heading,fontSize=14.sp)
                         Text(vm.detail,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp,modifier=Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()))
                         // Stopping ends the session and its command bar, so the way back is here.
                         if(vm.status=="Stopped"&&!vm.busy) CortexModalAction(uiLabel("Start Cortex","Mulakan Cortex"),"terminal"){vm.checkRuntime()}
-                        if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text(uiLabel("Try Again","Cuba Lagi"),color=uiAccent()) }
+                        if(vm.status=="Error") TextButton(onClick={vm.checkRuntime()}) { Text(uiLabel("Try Again","Cuba Lagi"),color=uiTextColor(AksaraUnifiedGlass.primary)) }
                     }
                 }
             }
@@ -219,7 +219,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         // Outside the terminal's box: extra keys, notice and composer are the dock below it.
         if((project==null||projectTerminalVisible) && extraKeys && !nativeSelected && !taskInFront && vm.session?.isRunning==true) CortexExtraKeys(vm)
         if(!sshAuthentication&&!projectTerminalVisible)CortexComposerNotice(vm,input){setInput("")}
-        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Explore Cortex.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Explore Cortex."),color=uiAccent(),fontSize=11.sp)
+        if(sshAuthentication)Text(uiLabel("Authenticate directly in the terminal. Then verify your connection in Explore Cortex.","Sahkan log masuk terus dalam terminal. Kemudian semak sambungan di Explore Cortex."),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         else if(!projectTerminalVisible&&(project!=null||vm.session!=null||vm.status=="Ready")) CortexCommandBar(
             value=input,
             enabled=if(project!=null)vm.ssh.canReview(selectedSlot,input,vm.automaticEngineering,vm::sshReady) else (!vm.busy && (mainSelected || if(nativeSelected) vm.canRequestEngineering(input) else vm.session?.isRunning==true)),
@@ -268,7 +268,7 @@ private fun CortexAgentSlotPreview(slot:CortexSlot,status:String,message:String,
     Box(modifier,contentAlignment=Alignment.Center) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             AksaraIcon(slot.icon,Modifier.size(42.dp),AksaraUnifiedGlass.primary,navigationInk=true)
-            Text(slot.label,color=uiAccent(),fontSize=18.sp,fontFamily=FluidityTypography.heading)
+            Text(slot.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=18.sp,fontFamily=FluidityTypography.heading)
             Text(status,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=12.sp)
             Text(message,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             CortexModalAction("Launch "+slot.label,slot.icon,onLaunch)

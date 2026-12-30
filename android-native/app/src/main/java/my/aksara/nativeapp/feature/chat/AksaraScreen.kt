@@ -124,6 +124,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     val state by remember(live){derivedStateOf(SameButForWords){live.value}}
     val growingReply=remember(live){{id:String->growingReply(live.value,id)}}
     val growingReplyLength=remember(live){{id:String->growingReplyLength(live.value,id)}}
+    val growingReplyChunks=remember(live){{id:String->growingReplyChunks(live.value,id)}}
     val ambientEpoch by AmbientAppEntry.epoch.collectAsStateWithLifecycle()
     val pendingMcp by vm.mcpApproval.collectAsStateWithLifecycle()
     val runtimeSnapshot by NativeRuntimeBus.state.collectAsStateWithLifecycle()
@@ -525,7 +526,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       if (page == linuxPage) {
         my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
       } else {
-        AksaraScreen(workspaceChatState, growingReply=growingReply, growingReplyLength=growingReplyLength, onSend = { q ->
+        AksaraScreen(workspaceChatState, growingReply=growingReply, growingReplyLength=growingReplyLength, growingReplyChunks=growingReplyChunks, onSend = { q ->
         val textDocs = attachments.filter { it.text.isNotBlank() }
         val text = AttachedDocuments.join(textDocs.map { it.name to it.text })
         val name = textDocs.joinToString(", ") { it.name }.take(100)
@@ -752,7 +753,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     onSearchMeaning:suspend(String)->List<String> = {emptyList()},
     onPinSession:suspend(String,Boolean)->Boolean={_,_->false},onRenameSession:suspend(String,String)->Boolean={_,_->false},
      ambientEnabled:Boolean=false,ambientOpening:AmbientOpening?=null,onAmbientReplyVisible:(Boolean)->Unit={},
-     attachmentPreviews:List<Attachment> = emptyList(),sentAttachmentPreviews:Pair<String,List<Attachment>>?=null,onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")},growingReplyLength:(String)->Int?={id->growingReply(id)?.text?.length}) {
+     attachmentPreviews:List<Attachment> = emptyList(),sentAttachmentPreviews:Pair<String,List<Attachment>>?=null,onRemoveAttachmentAt:(Int)->Unit={},attachmentSharingDisclosure:Boolean=false,undoDraft:String?=null,onUndoDraftConsumed:()->Unit={},sharedOverlay:MutableState<String?>?=null,onClearMemory:()->Unit={onMemory(false,"")},growingReplyLength:(String)->Int?={id->growingReply(id)?.text?.length},growingReplyChunks:(String)->StreamingMessageList?={null}) {
     val sendHapticView=androidx.compose.ui.platform.LocalView.current
     val rootBackdrop=LocalWorkspaceWallpaperBackdrop.current
     val backdrop = rootBackdrop ?: remember { HazeState() }
@@ -1163,7 +1164,15 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     Spacer(Modifier.height(0.dp))
                                 }
                                 items(state.messages,key={it.id},contentType={it.role}) { settled ->
-                                    val message=if(settled.incomplete)growingReply(settled.id)?:settled else settled
+                                    val chunks=if(state.busy&&settled.incomplete&&settled.role=="assistant"&&LocalFluidityEnabled.current&&ReplyListener.messageId!=settled.id)
+                                        growingReplyChunks(settled.id)?.takeIf{it.metadata.model!="local-philosophy-quote"&&it.metadata.provider!="aksara_local"&&it.metadata.studioImageId==null}
+                                        else null
+                                    val markdownCursor=remember(settled.id){StreamingMarkdownBlocks()}
+                                    val streamingPieces=chunks?.let{remember(it){markdownCursor.pieces(it)}}
+                                    // The bubble's existing metadata is enough for the incremental
+                                    // formatted path. Full text is requested only for the fallback
+                                    // renderer or an explicit copy/selection/export operation.
+                                    val message=if(streamingPieces!=null)checkNotNull(chunks).metadata else if(settled.incomplete)growingReply(settled.id)?:settled else settled
                                     val animateMessage=remember(message.id){state.loaded && message.id !in seenMotionMessages && state.messages.takeLast(2).any{it.id==message.id}}
                                     SideEffect { seenMotionMessages.add(message.id) }
                                     Box(Modifier.fillMaxWidth().testTagCompat("chat-message-${message.id}").then(if(foundShown?.id==message.id)Modifier.foundLight{foundLight.value} else Modifier).then(when {
@@ -1171,14 +1180,15 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                         message.model=="local-philosophy-quote" && !message.incomplete -> Modifier.reflectionReveal(message.id)
                                         else -> Modifier.aksaraMotionEntrance(message.id,enabled=animateMessage)
                                     })) {
-                                    if(!(message.role=="assistant"&&message.incomplete&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) SpokenMessage(message.id,{followVoice&&!(state.busy&&autoFollow)},listEdge.top+24.dp,{followVoice=true}) { AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,onContinueTask=if(!state.busy)onContinueTask else null,
+                                    if(!(message.role=="assistant"&&message.incomplete&&streamingPieces==null&&message.text.isBlank()&&(!state.busy||message.id!=state.messages.lastOrNull()?.id))) SpokenMessage(message.id,{followVoice&&!(state.busy&&autoFollow)},listEdge.top+24.dp,{followVoice=true}) { AksaraChatBubble(message,fixedTimestamp=fixedTimestamp,streamingPieces=streamingPieces,sentAttachments=sentAttachmentPreviews?.takeIf{it.first==message.id}?.second.orEmpty(),onAttachArtifact=if(!state.busy)onAttachWorkspace else null,onContinueTask=if(!state.busy)onContinueTask else null,
                                         listening=ReplyListener.messageId==message.id,
                                         onMenu={actions->messageActions=actions;messageActionId=message.id;open("message-actions")},
                                         onSelectText={selectionMessageId=message.id;open("message-select-text")},
                                         onListen=if(message.role=="assistant" && !message.incomplete) ({if(speech.owner==null&&!voiceHolding){if(ReplyListener.messageId==message.id)ReplyListener.stop() else ReplyListener.start(context,message.id,UnifiedContextEngine.visibleAssistantText(message.text),state.messages.getOrNull(state.messages.indexOf(message)-1)?.text.orEmpty())}}) else null,
                                         onCopy={
+                                            val full=if(message.incomplete)growingReply(message.id)?:chunks?.lastOrNull()?:message else message
                                             my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(
-                                                context,"Aksara",if(message.role=="assistant")UnifiedContextEngine.visibleAssistantText(message.text,streaming=message.incomplete) else message.text,persist=false
+                                                context,"Aksara",if(full.role=="assistant")UnifiedContextEngine.visibleAssistantText(full.text,streaming=full.incomplete) else full.text,persist=false
                                             )
                                         },
                                         onReuse={draft=it.substringBefore("\n\n[Lampiran: ");editingId=null;autoFollow=true},
@@ -1193,7 +1203,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                                 }
                                             }
                                         }) else null,
-                                        onDetails=if(!message.incomplete||message.text.isNotBlank()) ({
+                                        onDetails=if(!message.incomplete||streamingPieces!=null||message.text.isNotBlank()) ({
                                             selectedResponseId=message.id
                                             open("response-details")
                                         }) else null,
@@ -1449,17 +1459,22 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     onCopy:(()->Unit)?=null,onReuse:((String)->Unit)?=null,
     onEdit:(()->Unit)?=null,onBranch:(()->Unit)?=null,
     onDetails:(()->Unit)?=null,onRetry:(()->Unit)?=null,onListen:(()->Unit)?=null,listening:Boolean=false,
-    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null,onContinueTask:((String)->Boolean)?=null,sentAttachments:List<Attachment> = emptyList()) {
+    onMenu:((List<MessageContextAction>)->Unit)?=null,onDelete:(()->Unit)?=null,onSelectText:(()->Unit)?=null,onAttachArtifact:((Uri)->Unit)?=null,onContinueTask:((String)->Boolean)?=null,sentAttachments:List<Attachment> = emptyList(),streamingPieces:List<String>?=null) {
     val ai=message.role!="user"
     val attachmentSuffix=if(!ai&&message.text.endsWith("]"))message.text.substringAfterLast("\n\n[Lampiran: ","").removeSuffix("]").takeIf{it.isNotBlank()} else null
     val visibleMessage=if(attachmentSuffix!=null)message.text.substringBeforeLast("\n\n[Lampiran: ") else message.text
     val displayText=if(message.model=="local-philosophy-quote")compactPhilosophyAttribution(visibleMessage) else if(ai)UnifiedContextEngine.visibleAssistantText(visibleMessage,streaming=message.incomplete) else visibleMessage
-    val formatted=remember(displayText){markdownPresentationNeeded(displayText)}
-    val showActions=!initial && !message.id.startsWith("welcome") && (!message.incomplete||displayText.isNotBlank())
+    val formatted=remember(displayText,streamingPieces!=null){streamingPieces!=null||markdownPresentationNeeded(displayText)}
+    val hasDisplayText=streamingPieces!=null||displayText.isNotBlank()
+    // An answer watched in pieces remains in that layout at terminal materialization.
+    // This latch has no effect on subsequent messages or ordinary history renders.
+    var watchedPieces by remember(message.id){mutableStateOf(false)}
+    SideEffect{if(streamingPieces!=null)watchedPieces=true}
+    val showActions=!initial && !message.id.startsWith("welcome") && (!message.incomplete||hasDisplayText)
     val actions=if(showActions) buildList {
         if(ai&&onListen!=null)add(MessageContextAction(if(listening)"Stop" else "Listen",if(listening)"stop" else "speaker",onListen))
         if(onCopy!=null)add(MessageContextAction("Copy","copy",onCopy))
-        if(onSelectText!=null&&displayText.isNotBlank())add(MessageContextAction("Select text","file-text",onSelectText))
+        if(onSelectText!=null&&hasDisplayText)add(MessageContextAction("Select text","file-text",onSelectText))
         if(!ai&&onEdit!=null)add(MessageContextAction("Edit","pencil",onEdit))
         if(!ai&&onReuse!=null)add(MessageContextAction("Reuse","repeat"){onReuse(message.text)})
         if(ai&&onRetry!=null)add(MessageContextAction(if(message.incomplete)"Retry" else "Regenerate",if(message.incomplete)"retry" else "refresh",onRetry))
@@ -1484,7 +1499,7 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
             accountName,contentWidth,aksaraResolvedTextStyle(11f,15f,550,AksaraUnifiedGlass.primary),
             horizontalPadding=identityPadding,avatar=identityAvatar,gap=identityGap,minimum=112.dp)
         val bubbleWidth=adaptiveMessageWidth(displayText,contentWidth,if(ai)8.dp else 30.dp,style,
-            wide=studio||video||attachmentSuffix!=null,minimum=identityMinimum)
+            wide=streamingPieces!=null||studio||video||attachmentSuffix!=null,minimum=identityMinimum)
         Box(Modifier.fillMaxWidth(),contentAlignment=if(ai)Alignment.CenterStart else Alignment.CenterEnd) {
             MessageSurface(ai,
                 Modifier.width(bubbleWidth).testTagCompat("bubble")
@@ -1501,7 +1516,9 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
                     }
                     val quoteFooter=displayText.substringAfterLast("\n\n","").takeIf{message.model=="local-philosophy-quote"&&it.contains(" • [Source](")&&it.endsWith(")")}
                     val loveCredit=if(message.model=="local-philosophy-quote")loveAttribution(displayText) else null
-                    if(loveCredit!=null){
+                    if(streamingPieces!=null){
+                        StreamingMarkdownPieces(streamingPieces,Modifier.fillMaxWidth(),onMessageLongPress=messageLongPress)
+                    } else if(loveCredit!=null){
                         AksaraText(displayText.substringBeforeLast("\n\n"),Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                         AksaraText(loveCredit,Modifier.fillMaxWidth(),size=12f,line=18f,color=AksaraUnifiedGlass.secondary,
                             textAlign=androidx.compose.ui.text.style.TextAlign.Right)
@@ -1516,7 +1533,7 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
                         else AksaraText(displayText,Modifier.fillMaxWidth(),size=15f,line=23.85f,tracking=-.12f)
                     } else {
                         Column(Modifier.fillMaxWidth()) {
-                            if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth(),growing=message.incomplete,onMessageLongPress=messageLongPress)
+                            if(message.text.isNotEmpty()) NativeMarkdown(displayText,Modifier.fillMaxWidth(),growing=message.incomplete,onMessageLongPress=messageLongPress,preferPieces=watchedPieces)
                             if(studio) my.aksara.nativeapp.feature.studio.StudioChatImage(message.studioImageId!!)
                             if(video) AutonomousVideoCard(message.id,onAttachArtifact)
                         }
@@ -1548,8 +1565,8 @@ private fun Modifier.testTagCompat(tag:String) = semantics { testTag=tag }
     else AksaraGlassSurface(modifier,radius=22.dp,role=LiquidGlassRole.Bubble,border=Color.Transparent,
         bubbleTint=AksaraUnifiedGlass.chatBubble){content()}
 }
-@Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,growing:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
-    if(LocalFluidityEnabled.current||LocalSpokenOnScreen.current!=null||chatMathCandidate(value)||value.contains("```")||value.contains("~~~")){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd,growing=growing,onMessageLongPress=onMessageLongPress);return}
+@Composable private fun NativeMarkdown(value:String,modifier:Modifier,alignEnd:Boolean=false,growing:Boolean=false,onMessageLongPress:(()->Unit)?=null,preferPieces:Boolean=false) {
+    if(LocalFluidityEnabled.current||LocalSpokenOnScreen.current!=null||chatMathCandidate(value)||value.contains("```")||value.contains("~~~")){FluidityMarkdown(value,modifier,size=15f,line=23.85f,color=AksaraUnifiedGlass.primary,alignEnd=alignEnd,growing=growing,onMessageLongPress=onMessageLongPress,preferPieces=preferPieces);return}
     val context=LocalContext.current
     val renderer=remember {Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()}
     val resolvedColor=uiTextColor(AksaraUnifiedGlass.primary)

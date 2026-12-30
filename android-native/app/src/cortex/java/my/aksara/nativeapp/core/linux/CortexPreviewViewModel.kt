@@ -604,15 +604,34 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
     }
 
     private val terminalPalette=CortexTerminalPalette.Owner()
+    private val artifactTerminals=mutableSetOf<TerminalSession>()
     private var paletteAppearance:CortexTerminalPalette.Appearance?=null
     private fun applyTerminalPalette(appearance:CortexTerminalPalette.Appearance){
         if(paletteAppearance==appearance)return
         val defaults=com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors
-        val live=sessions.values.mapNotNull{it.emulator?.mColors?.mCurrentColors}
+        val live=(sessions.values+artifactTerminals).mapNotNull{it.emulator?.mColors?.mCurrentColors}
         terminalPalette.apply(defaults,live,appearance)
         paletteAppearance=appearance
         refreshTerminalBackground()
         terminal?.invalidate()
+    }
+
+    /** Artifact preview PTYs use the same palette owner; registration happens
+     * before their first native view attach, and disposal drops the session. */
+    internal fun attachArtifactTerminal(view:TerminalView,session:TerminalSession,appearance:CortexTerminalPalette.Appearance){
+        artifactTerminals.add(session)
+        applyTerminalPalette(appearance)
+        if(view.currentSession!==session)view.attachSession(session)
+        refreshArtifactTerminal(view,session)
+    }
+
+    internal fun detachArtifactTerminal(session:TerminalSession){artifactTerminals.remove(session)}
+
+    internal fun refreshArtifactTerminal(view:TerminalView,session:TerminalSession){
+        val defaults=com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors
+        val current=session.emulator?.mColors?.mCurrentColors
+        view.setBackgroundColor(terminalPalette.viewBackground(defaults,current))
+        view.invalidate()
     }
 
     private fun refreshTerminalBackground(){

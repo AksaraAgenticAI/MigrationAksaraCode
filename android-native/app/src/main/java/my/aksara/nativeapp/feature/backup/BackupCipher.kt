@@ -54,7 +54,10 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
                 System.arraycopy(bytes,at,piece,size,part);size+=part;at+=part;left-=part
             }
         }
-        override fun close(){if(closed)return;closed=true;flushPiece(true);piece.fill(0);out.flush();out.close()}
+        override fun close(){
+            if(closed)return;closed=true
+            try{flushPiece(true);out.flush()}finally{piece.fill(0);out.close()}
+        }
     }
     private inner class Opened(private val source:PushbackInputStream):InputStream() {
         private var piece=ByteArray(0);private var at=0;private var index=0;private var ended=false

@@ -184,7 +184,10 @@ test('Main Chat message and code copies enter the shared clipboard history befor
  const root='android-native/app/src/main/java/my/aksara/nativeapp/';
  const chat=fs.readFileSync(root+'feature/chat/AksaraScreen.kt','utf8');
  const markdown=fs.readFileSync(root+'core/design/FluidityMarkdown.kt','utf8');
- assert.match(chat,/CortexClipboardHistory\.copy\(\s*context,"Aksara",if\(message\.role=="assistant"\)UnifiedContextEngine\.visibleAssistantText\(message\.text,streaming=message\.incomplete\) else message\.text,persist=false/);
+ // The chunk path must materialize the exact live/captured Message, not copy its
+ // metadata-only display record or a list of Markdown rendering blocks.
+ assert.match(chat,/val full=if\(message\.incomplete\)growingReply\(message\.id\)\?:chunks\?\.lastOrNull\(\)\?:message else message/);
+ assert.match(chat,/CortexClipboardHistory\.copy\(\s*context,"Aksara",if\(full\.role=="assistant"\)UnifiedContextEngine\.visibleAssistantText\(full\.text,streaming=full\.incomplete\) else full\.text,persist=false/);
  assert.match(markdown,/CortexClipboardHistory\.copy\(context,"Aksara code",part\.text,persist=false\)/);
  assert.doesNotMatch(chat,/setPrimaryClip\(/);
  assert.doesNotMatch(markdown,/clipboard\.setText\(/);
@@ -313,4 +316,34 @@ test('Clean Workspace terminal: real SemiBold face at 12sp (post-build #754), gl
  assert.match(palette,/update\(TextStyle.COLOR_INDEX_BACKGROUND,defaultBackground\(appearance.foreground\)\)/);
  assert.match(palette,/if\(sessions.getValue\(current\).explicit\[index\]\)current\[index\] else 0/);
  assert.doesNotMatch(s,/jetbrains_mono_regular\)\)\s+isFocusable/);
+});
+
+
+test('Cortex ordinary section headings, storage actions and progress use global typography and resolved Font Color',()=>{
+ const base="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+ const read=name=>fs.readFileSync(base+name,"utf8");
+ const github=read("CortexGitHubPanel.kt"), packages=read("CortexPackagesPanel.kt"), storage=read("CortexStorage.kt"), controls=read("CortexControls.kt");
+ assert.match(github,/AksaraText\(uiLabel\("Connection Status"/);
+ assert.match(github,/AksaraText\(if\(busy\)"Verifying…" else "Verify Connection",[\s\S]*?color=cortexActionInk\(!busy\)/);
+ assert.match(packages,/AksaraText\(uiLabel\("Developer Environment"/);
+ assert.match(packages,/LinearProgressIndicator[^\n]*color=uiTextColor\(AksaraUnifiedGlass.primary\)/);
+ for(const name of ["GitHubPanel","PackagesPanel","Storage"]){assert.doesNotMatch(read("Cortex"+name+".kt"),/uiAccent\(/);}
+ for(const label of ['"Home"','"Import"','"Export"','"Download"','"Folder"'])assert.match(storage,new RegExp("AksaraText[^\\n]*"+label));
+ assert.match(storage,/cortexActionInk\(!loading&&selected!=null\)/);
+ assert.match(controls,/fun cortexActionInk\(enabled:Boolean=true\):Color =[\s\S]*?uiTextColor[\s\S]*?if\(enabled\)it else it.copy\(alpha=.45f\)/);
+ const ssh=read("CortexSshManager.kt");assert.doesNotMatch(ssh,/LinearProgressIndicator[^\n]*Color.White/);
+});
+
+test('Artifact terminal uses same native palette and typography as Cortex, including mounted updates',()=>{
+ const base="android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/";
+ const artifact=fs.readFileSync(base+"CortexArtifacts.kt","utf8");
+ const terminal=artifact.slice(artifact.indexOf("private fun CortexArtifactTerminal"));
+ assert.match(terminal,/CortexTerminalStyle.apply\(this,theme\)/);
+ assert.match(terminal,/vm.attachArtifactTerminal\(this,active,appearance\)/);
+ assert.match(terminal,/update=\{CortexTerminalStyle.applyShadow\(it,theme\);vm.attachArtifactTerminal\(it,active,appearance\)/);
+ assert.match(terminal,/onDispose\{vm.detachArtifactTerminal\(active\);active.finishIfRunning\(\)/);
+ assert.doesNotMatch(terminal,/setBackgroundColor\(android.graphics.Color.BLACK\)|Typeface.MONOSPACE/);
+ const vm=fs.readFileSync(base+"CortexPreviewViewModel.kt","utf8");
+ assert.match(vm,/val live=\(sessions.values\+artifactTerminals\)/);
+ assert.match(vm,/terminalPalette.viewBackground\(defaults,current\)/);
 });

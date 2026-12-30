@@ -210,7 +210,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                     },onStarted={dialog="";dialogOrigin=""})
                 "Backup" -> if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else CortexBackupPanel(vm.backup)
                 "Project Files" -> project?.let { target->
-                    Text(target.label,color=uiAccent(),fontSize=12.sp)
+                    Text(target.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
                     val inspector=if(mainSelected)CortexSlot.OPENCODE else selectedSlot
                     CortexProjectFiles(inspector,vm,target)
                 }
@@ -285,7 +285,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                         catch(_:Exception){transcriptNotice="Read failed"}
                         finally{transcriptBusy=false}
                     }
-                    Text(outputSlot.label,color=uiAccent(),fontSize=12.sp)
+                    Text(outputSlot.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
                     val output=savedOutput
                     if(transcriptBusy)Text(uiLabel("Loading…","Memuatkan…"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
                     else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)

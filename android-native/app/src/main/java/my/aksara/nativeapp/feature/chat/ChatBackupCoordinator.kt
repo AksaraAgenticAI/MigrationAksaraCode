@@ -123,7 +123,14 @@ internal class ChatBackupCoordinator(
     }
 
     /** A new phone has nothing to keep, so there the whole backup is the natural choice. */
-    override suspend fun isEmpty():Boolean=inventory().let{it.chats==0&&it.notes==0&&it.drafts==0}
+    override suspend fun isEmpty():Boolean {
+        val existing=inventory()
+        return withContext(Dispatchers.IO){
+            existing.chats==0&&existing.notes==0&&existing.drafts==0&&existing.unreadableDrafts==0&&
+                existing.voiceNotes==0&&voiceFolder.listFiles().orEmpty().isEmpty()&&
+                BackupSettings.read(::preferences).isEmpty()&&BackupArchive.pictures.values.none{File(app.filesDir,it).exists()}
+        }
+    }
 
     /**
      * Everything is prepared and proved before the first change. Each store is written as a whole; if one of them fails,
@@ -154,6 +161,7 @@ internal class ChatBackupCoordinator(
                 restored
             }
             derivedContext.awaitPendingClear()
+            job.ensureActive()
             withContext(NonCancellable){
                 val added=archiveMutex.withLock{contextMutex.withLock{pendingMutex.withLock{commit(content,replace,staging,stageKeys)}}}
                 val chat=BackupPart.CHAT in content.parts

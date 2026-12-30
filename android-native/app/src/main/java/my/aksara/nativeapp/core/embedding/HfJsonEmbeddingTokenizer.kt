@@ -17,6 +17,9 @@ internal class HfJsonEmbeddingTokenizer(
         }
         require(expectedSha256.matches(Regex("[a-fA-F0-9]{64}")))
         PinnedAsset.require(tokenizerFile, expectedSha256, "Tokenizer checksum does not match its pinned manifest.")
+        // Construction is metadata-only. The native library is loaded on
+        // the first real encode, already on the shared embedding worker.
+        nativeLibrary
         nativeCreateFromFile(tokenizerFile.absolutePath, expectedSha256).also {
             check(it != 0L) { "Hugging Face tokenizer could not be initialized." }
         }
@@ -60,6 +63,8 @@ internal class HfJsonEmbeddingTokenizer(
     companion object {
         private const val MAX_INPUT_CHARS = 4_000
         private const val MAX_TOKENIZER_BYTES = 24L * 1024L * 1024L
-        init { System.loadLibrary("aksara_hf_tokenizer") }
+        private val nativeLibrary by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            System.loadLibrary("aksara_hf_tokenizer")
+        }
     }
 }

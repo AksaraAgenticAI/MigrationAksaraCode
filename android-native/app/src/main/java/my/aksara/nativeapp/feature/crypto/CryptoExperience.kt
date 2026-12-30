@@ -102,8 +102,9 @@ private val malaysia=ZoneId.of("Asia/Kuala_Lumpur")
 
 @Composable internal fun CoinLogo(symbol:String,size:Dp) {
     val logo=coinLogo(symbol)
-    if(logo==null)AksaraIcon("crypto-market",Modifier.size(size),AksaraUnifiedGlass.primary)
-    else Image(painterResource(logo),null,Modifier.size(size),colorFilter=ColorFilter.tint(AksaraUnifiedGlass.primary))
+    val ink=uiIconAccent()
+    if(logo==null)AksaraIcon("crypto-market",Modifier.size(size),ink)
+    else Image(painterResource(logo),null,Modifier.size(size),colorFilter=ColorFilter.tint(ink))
 }
 
 /** Entry point: an open page over the wallpaper, like Weather. Prices and news only; nothing here buys, sells or advises. */
@@ -202,7 +203,7 @@ private fun moment(at:Long,range:CryptoRange,locale:Locale):String=Instant.ofEpo
 @Composable private fun PriceChart(prices:List<CryptoPrice>,range:CryptoRange) {
     var chosen by remember(prices){mutableStateOf<Int?>(null)}
     val low=remember(prices){prices.minOf{it.usd}};val high=remember(prices){prices.maxOf{it.usd}}
-    val ink=AksaraUnifiedGlass.primary
+    val ink=uiIconAccent()
     val lowest=uiLabel("Low ","Rendah ")+dollars(low);val highest=uiLabel("High ","Tinggi ")+dollars(high)
     val locale=shownLocale()
     val described="Bitcoin, ${range.label}. $lowest. $highest."

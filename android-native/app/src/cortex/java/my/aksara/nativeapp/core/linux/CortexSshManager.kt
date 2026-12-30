@@ -390,7 +390,7 @@ internal class CortexSshManager(
         key(add){
             Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
     if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
-    if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=if(AksaraThemeState.isLight)AksaraVisualPolicy.lightPrimary else Color.White,trackColor=(if(AksaraThemeState.isLight)Color.Black else Color.White).copy(alpha=.22f))
+    if(manager.checking)LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
                 if(!add){
     manager.profiles.filter{it.remote}.forEach{target->
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
@@ -469,10 +469,10 @@ internal class CortexSshManager(
     val history=manager.history(slot,automatic)
     LaunchedEffect(history.size){scroll.animateScrollTo(scroll.maxValue)}
     Column(modifier.verticalScroll(scroll).padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text(target.label,color=uiAccent(),fontSize=12.sp)
-        if(manager.notice.isNotBlank())Text(manager.notice,color=uiAccent(),fontSize=11.sp)
+        Text(target.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
+        if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         val available=manager.canSubmit(if(automatic)manager.automaticSlot()?:slot else slot)
-        if(target.remote&&!manager.isVerified(target))Text("Verify this SSH connection in Explore Cortex before sending tasks.",color=uiAccent(),fontSize=12.sp)
+        if(target.remote&&!manager.isVerified(target))Text("Verify this SSH connection in Explore Cortex before sending tasks.",color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
         AgentButton(uiLabel("Project Files","Fail Projek"),available,onProjectFiles)
         AgentButton("Project Terminal",!manager.taskLocked,onTerminal)
         AgentButton(uiLabel("MCP Plugins","Plugin MCP"),!manager.taskLocked,onMcp)
@@ -489,7 +489,7 @@ internal class CortexSshManager(
                 else uiLabel("Use project CLI configuration","Guna konfigurasi CLI projek"),enabled){
                 manager.selectVaultProfile(providerSlot)
             }
-            if(profile!=null)Text(profile.name+" · "+profile.model,color=uiAccent(),fontSize=11.sp)
+            if(profile!=null)Text(profile.name+" · "+profile.model,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         }
         if(sessionSlot!=null){
             val enabled=ready(sessionSlot)&&!manager.checking&&!manager.taskLocked
@@ -502,7 +502,7 @@ internal class CortexSshManager(
         history.forEach{turn->
             CortexAgentBubble(slot,turn.prompt,true)
             if(turn.answer.isNotBlank())CortexAgentBubble(slot,turn.answer,false,turn.status)
-            else Text(turn.status,color=uiAccent(),fontSize=11.sp)
+            else Text(turn.status,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
             if(turn.tools.isNotEmpty())SelectionContainer{Text(turn.tools.joinToString("\n"),fontSize=11.sp)}
         }
     }
@@ -510,8 +510,8 @@ internal class CortexSshManager(
     manager.pending?.let{request->
         AksaraGlassAlertDialog(onDismissRequest=manager::dismiss,title={Text("Run in project?")},
             text={Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState())){
-                Text(request.target.label,color=uiAccent(),fontSize=13.sp)
-                Text(if(request.slot==CortexSlot.MAIN)"Bash command" else request.slot.label,color=uiAccent(),fontSize=12.sp)
+                Text(request.target.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=13.sp)
+                Text(if(request.slot==CortexSlot.MAIN)"Bash command" else request.slot.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
                 if(request.slot==CortexSlot.OPENCODE)Text("Mode · "+request.mode,fontSize=11.sp)
                 if(request.session.isNotEmpty())Text("Resume selected project session",fontSize=11.sp)
                 SelectionContainer{Text(request.prompt,fontSize=12.sp)}

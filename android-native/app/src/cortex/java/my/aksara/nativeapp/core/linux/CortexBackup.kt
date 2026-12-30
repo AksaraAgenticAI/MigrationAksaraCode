@@ -121,7 +121,7 @@ private enum class BackupStep { START,SAVE,RESTORE }
     if(backup.work!=CortexBackup.Work.NONE) {
         val size=Formatter.formatShortFileSize(context,backup.moved)
         BackupText(if(backup.work==CortexBackup.Work.SAVING)uiLabel("Saving and checking… $size","Menyimpan dan menyemak… $size") else uiLabel("Restoring… $size","Memulihkan… $size"),strong=true)
-        LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiAccent(),trackColor=AksaraUnifiedGlass.muted.copy(alpha=.22f))
+        LinearProgressIndicator(Modifier.fillMaxWidth(),color=uiTextColor(AksaraUnifiedGlass.primary),trackColor=uiTextColor(AksaraUnifiedGlass.muted).copy(alpha=.22f))
         BackupText(uiLabel("You may close this page. Keep Aksara running.","Halaman ini boleh ditutup. Biarkan Aksara berjalan."))
         AksaraButton(uiLabel("Stop","Henti"),{backup.stop()},Modifier.fillMaxWidth(),height=44.dp)
         return

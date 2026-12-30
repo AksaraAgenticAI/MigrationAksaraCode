@@ -36,6 +36,9 @@ internal class GrowingPiecesCursor {
     // Deterministic diagnostic for tests; excludes the immutable-prefix check.
     internal var scannedChars: Long = 0L
         private set
+    // Only boundaries established by complete lines, never speculative EOF splits.
+    internal val settledCount get()=closed.size
+    internal val settledEnd get()=scan.start
 
     fun split(source: String): List<String> {
         if (source == previous) return result

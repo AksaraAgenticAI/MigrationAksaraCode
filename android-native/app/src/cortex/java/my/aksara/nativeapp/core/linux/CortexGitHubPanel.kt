@@ -32,7 +32,7 @@ internal fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSe
         }
     }
     if(runtime!="Ready"){CortexRuntimeRequired(runtime,onRuntimeSetup);return}
-    Text(uiLabel("Connection Status","Status Sambungan"),color=uiAccent(),fontSize=13.sp,fontFamily=FluidityTypography.heading)
+    AksaraText(uiLabel("Connection Status","Status Sambungan"),size=13f,weight=600,family=FluidityTypography.heading,color=AksaraUnifiedGlass.primary)
     for((key,label) in listOf("git" to "Git Runtime","gh" to "GitHub CLI","auth" to "Authentication","helper" to "Credential Helper","ssh" to "SSH Client")) {
         val value=local[key] ?: "Checking"
         CortexStatusLine(label,value)
@@ -48,7 +48,7 @@ internal fun CortexGitHubPanel(runtime:String,command:(String)->Unit,onRuntimeSe
         CortexModalAction("Trust Current Repository","shield"){command(CortexPreviewRuntime.trustCommand)}
     }
     if(local["auth"]=="Configured") {
-        TextButton(enabled=!busy,onClick={verify++}){Text(if(busy)"Verifying…" else "Verify Connection",color=uiAccent())}
+        TextButton(enabled=!busy,onClick={verify++}){AksaraText(if(busy)"Verifying…" else "Verify Connection",size=14f,weight=500,color=cortexActionInk(!busy))}
         CortexModalAction("Logout GitHub","arrow-right"){command("gh auth logout --hostname github.com")}
     }
 }

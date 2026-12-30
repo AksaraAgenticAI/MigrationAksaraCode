@@ -26,6 +26,8 @@ internal object SameButForWords : SnapshotMutationPolicy<ChatState> {
 
 /** Access to full text is deliberate (visible bubble, copy, selection, export, checkpoint or terminal result). */
 internal fun growingReply(state: ChatState, id: String): Message? = state.messages.lastOrNull()?.takeIf { it.id == id }
+internal fun growingReplyChunks(state:ChatState,id:String):StreamingMessageList? =
+    (state.messages as? StreamingMessageList)?.takeIf{it.tailId==id&&it.metadata.incomplete}
 internal fun growingReplyLength(state:ChatState,id:String):Int? = when(val messages=state.messages){
     is StreamingMessageList->if(messages.tailId==id)messages.tailLength else null
     else->messages.lastOrNull()?.takeIf{it.id==id}?.text?.length
@@ -69,6 +71,17 @@ private class ReplyText private constructor(
         cached=result;seed=null
         return result
     }
+    /** All appended immutable slices after a known prefix, without creating its full String.
+     * Null means a replacement rather than a continuation; callers must reset their cursor. */
+    fun slicesAfter(other:ReplyText?):List<String>? {
+        val wanted=other?.head
+        val result=ArrayList<String>()
+        var node=head
+        while(node!==wanted&&node!=null){result.add(node.value);node=node.previous}
+        if(node!==wanted)return null
+        result.reverse()
+        return result
+    }
     fun sameContent(other:ReplyText):Boolean =
         this===other || (length==other.length&&(head===other.head||value()==other.value()))
     companion object {
@@ -89,6 +102,10 @@ internal class StreamingMessageList private constructor(
     override val size: Int get() = history.size + 1
     internal val tailId get()=tailMetadata.id
     internal val tailLength get()=text.length
+    internal val metadata get()=tailMetadata
+    internal fun slicesAfter(previous:StreamingMessageList?):List<String>? =
+        if(previous!=null&&(!sharesHistory(previous)||tailMetadata!=previous.tailMetadata))null
+        else text.slicesAfter(previous?.text)
     private val tail:Message by lazy(LazyThreadSafetyMode.SYNCHRONIZED){tailMetadata.copy(text=text.value())}
     override fun get(index: Int): Message = if (index == history.size) tail else history[index]
     fun sharesHistory(other: StreamingMessageList): Boolean = history === other.history

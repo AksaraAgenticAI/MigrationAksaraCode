@@ -88,7 +88,8 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val lips by rememberUpdatedState(mouth)
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))
-        CompositionLocalProvider(LocalBackdrop provides voiceBackdrop,LocalAksaraColorCustomization provides false){
+        // Sara renders its own character material; ordinary voice chrome still inherits the global swatches.
+        CompositionLocalProvider(LocalBackdrop provides voiceBackdrop){
         val compact=maxWidth<=360.dp
         val wide=maxHeight<520.dp&&maxWidth>maxHeight
         val side=maxOf(if(compact)8.dp else 11.dp,margins.horizontal)
@@ -125,7 +126,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             AksaraText(uiLabel("You","Kau")+" · "+voiceCaption(state.lastHeard,110),Modifier.weight(1f),size=12f,line=17f,color=AksaraColors.muted)
                             AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable{captionDraft=state.lastHeard;voiceDialog="caption"}.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
-                        warning.forEach{AksaraText(it,size=11f,line=15f,color=Color(0xffffb49e))}
+                        warning.forEach{AksaraText(it,size=11f,line=15f,color=AksaraSemanticColour.warning)}
                         if(failure.isNotBlank())AksaraText(failure,size=12f,line=17f,color=AksaraSemanticColour.error)
                     }
                 }
@@ -146,8 +147,8 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             }.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
                     }
-                    if(!preview&&state.transcriptWarning.isNotBlank())AksaraText(state.transcriptWarning,size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
-                    if(state.routeWarning.isNotBlank()) AksaraText(uiStatusLabel(state.routeWarning),size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
+                    if(!preview&&state.transcriptWarning.isNotBlank())AksaraText(state.transcriptWarning,size=11f,line=15f,color=AksaraSemanticColour.warning,textAlign=side)
+                    if(state.routeWarning.isNotBlank()) AksaraText(uiStatusLabel(state.routeWarning),size=11f,line=15f,color=AksaraSemanticColour.warning,textAlign=side)
                     if(!preview && (actionableError!=null||state.phase in setOf("error","paused","reconnecting")))AksaraText(actionableError?:state.message,size=12f,line=17f,color=AksaraSemanticColour.error,textAlign=side)
                 }
                 Spacer(Modifier.weight(1.4f))

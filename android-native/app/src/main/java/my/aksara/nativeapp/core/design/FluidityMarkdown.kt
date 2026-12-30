@@ -71,9 +71,9 @@ private class MarkdownSegmentsCursor {
     }
 }
 
-@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,alignEnd:Boolean=false,growing:Boolean=false,onMessageLongPress:(()->Unit)?=null) {
+@Composable internal fun FluidityMarkdown(value:String,modifier:Modifier=Modifier,size:Float=15f,line:Float=size*1.59f,color:Color=AksaraUnifiedGlass.primary,alignEnd:Boolean=false,growing:Boolean=false,onMessageLongPress:(()->Unit)?=null,preferPieces:Boolean=false) {
     // A reply that was watched while it was written stays in its pieces until it leaves the screen, so nothing moves at its end.
-    val inPieces=remember{growing}
+    val inPieces=remember{growing||preferPieces}
     val resolvedColor=uiTextColor(color)
     val latestSource=rememberUpdatedState(value)
     var previewHtml by remember { mutableStateOf<String?>(null) }
@@ -230,6 +230,37 @@ private data class MarkdownPiece(val text:String,val parsed:Spanned?)
         FluidityMarkdownText(value,size,line,color,alignEnd,steady,whole?.takeIf{it.text==value}?.parsed)
         return
     }
+    MarkdownPieceColumn(pieces,size,line,color,alignEnd,steady)
+
+}
+/** Same renderer, spacing, font and long-press behavior as the existing growing
+ * Markdown path. Only completed source pieces arrive pre-separated; full/cross-
+ * block inputs are still rendered by FluidityMarkdown. */
+@Composable internal fun StreamingMarkdownPieces(value:List<String>,modifier:Modifier=Modifier,size:Float=15f,line:Float=23.85f,
+    color:Color=AksaraUnifiedGlass.primary,onMessageLongPress:(()->Unit)?=null) {
+    val context=LocalContext.current
+    val fluidity=LocalFluidityEnabled.current
+    val renderer=remember(context,size,fluidity){MarkdownRenderers.of(context,size,fluidity)}
+    val latest=rememberUpdatedState(value)
+    var pieces by remember(renderer){mutableStateOf(value.map{MarkdownPiece(it,renderer.finished(it))})}
+    LaunchedEffect(renderer){
+        snapshotFlow{latest.value}.conflate().collect{source->
+            val known=pieces
+            pieces=withContext(Dispatchers.Default){source.mapIndexed{index,text->
+                known.getOrNull(index)?.takeIf{it.text==text&&it.parsed!=null}?:MarkdownPiece(text,renderer.parse(text))
+            }}
+        }
+    }
+    val press by rememberUpdatedState(onMessageLongPress)
+    val steady:(()->Unit)?=if(onMessageLongPress==null)null else remember{{press?.invoke();Unit}}
+    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        MarkdownPieceColumn(pieces,size,line,uiTextColor(color),false,steady,externalParsing=true)
+    }
+}
+
+@Composable private fun MarkdownPieceColumn(pieces:List<MarkdownPiece>,size:Float,line:Float,color:Color,alignEnd:Boolean,steady:(()->Unit)?,externalParsing:Boolean=false) {
+    val context=LocalContext.current
+    val fluidity=LocalFluidityEnabled.current
     // Between two blocks of one text stands an empty line, and the last line of a text lacks the spacing of the others.
     val gap=remember(context,size,line,fluidity){
         val paint=android.text.TextPaint().apply{
@@ -240,13 +271,14 @@ private data class MarkdownPiece(val text:String,val parsed:Spanned?)
         2*height-paint.getFontMetricsInt(null)
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(with(androidx.compose.ui.platform.LocalDensity.current){gap.toDp()})){
-        pieces.forEachIndexed{index,piece->key(index){FluidityMarkdownText(piece.text,size,line,color,alignEnd,steady,piece.parsed)}}
+        pieces.forEachIndexed{index,piece->key(index){FluidityMarkdownText(piece.text,size,line,color,alignEnd,steady,piece.parsed,externalParsing)}}
     }
 }
+
 /** Conflated parsing off the main thread; UI application stays on the main thread
  * and uses Markwon.setParsedMarkdown, preserving span and plugin lifecycle. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?,ready:Spanned?=null) {
+@Composable private fun FluidityMarkdownText(value:String,size:Float,line:Float,color:Color,alignEnd:Boolean,onMessageLongPress:(()->Unit)?,ready:Spanned?=null,externalParsing:Boolean=false) {
     val context=LocalContext.current
     val fluidity=LocalFluidityEnabled.current
     val renderer=remember(context,size,fluidity){MarkdownRenderers.of(context,size,fluidity)}
@@ -254,13 +286,14 @@ private data class MarkdownPiece(val text:String,val parsed:Spanned?)
     val given=rememberUpdatedState(ready)
     var parsed by remember(renderer){mutableStateOf(renderer.finished(value)?.let{value to it})}
     DisposableEffect(renderer){onDispose{parsed?.let{(source,text)->renderer.keep(source,text)}}}
-    LaunchedEffect(renderer){
+    LaunchedEffect(renderer,externalParsing){
+        if(externalParsing)return@LaunchedEffect
         snapshotFlow{latest.value}.conflate().collect { source ->
             if(given.value==null&&parsed?.first!=source)parsed=withContext(Dispatchers.Default){renderer.parse(source)}?.let{source to it}
         }
     }
     // Every state is read here. A state read inside update posts to a view that may just have left the window, which crashes.
-    val content=ready?:parsed?.second
+    val content=ready?:if(externalParsing)parsed?.takeIf{it.first==value}?.second else parsed?.second
     val open=LocalOpenText.current
     val shadow=AksaraTypography.adaptiveShadow(color,context.resources.displayMetrics.density,wallpaper=AksaraThemeState.isDefault,open=open)
     val spoken=LocalSpokenOnScreen.current

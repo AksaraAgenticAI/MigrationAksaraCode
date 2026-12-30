@@ -61,7 +61,10 @@ test("Main chat uses a contextual menu and retains provider provenance", () => {
   assert.match(chat, /if\(ai\)CompositionLocalProvider\(LocalOpenText provides true\)\{Box\(modifier\)\{content\(\)\}\}\s*else AksaraGlassSurface\(modifier,radius=22\.dp,role=LiquidGlassRole\.Bubble/);
   assert.match(bubble, /val messageLongPress:\(\(\)->Unit\)\?=if\(onMenu!=null&&actions\.isNotEmpty\(\)\)\(\{onMenu\(actions\)\}\) else null/);
   assert.match(bubble, /onLongClick=messageLongPress/);
-  assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),growing=message\.incomplete,onMessageLongPress=messageLongPress\)/);
+  assert.match(bubble, /NativeMarkdown\(displayText,Modifier\.fillMaxWidth\(\),growing=message\.incomplete,onMessageLongPress=messageLongPress,preferPieces=watchedPieces\)/);
+  // Both the optimized and canonical paths retain the same message long-press menu.
+  assert.match(bubble, /if\(streamingPieces!=null\)\{\s*StreamingMarkdownPieces\(streamingPieces,Modifier\.fillMaxWidth\(\),onMessageLongPress=messageLongPress\)/);
+  assert.match(chat, /val message=if\(streamingPieces!=null\)checkNotNull\(chunks\)\.metadata else if\(settled\.incomplete\)growingReply\(settled\.id\)\?:settled else settled/);
   assert.match(bubble, /MessageContextAction\("Select text","file-text",onSelectText\)/);
   assert.match(chat, /overlay=="message-select-text"/);
   const markdown=read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/FluidityMarkdown.kt");

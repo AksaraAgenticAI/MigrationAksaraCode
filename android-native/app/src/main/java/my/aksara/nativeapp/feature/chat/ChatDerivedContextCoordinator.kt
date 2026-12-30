@@ -58,22 +58,33 @@ internal class ChatDerivedContextCoordinator(
     private suspend fun ensureUnifiedContextEngine(notifyPreparation:Boolean=true,install:Boolean=true): UnifiedContextEngine? {
         if(disposed||retirement.pending)return null
         unifiedContextEngine?.let {
-            if (my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app)) return it
+            if (withContext(Dispatchers.IO) { my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app) }) {
+                return it.takeUnless { disposed||retirement.pending }
+            }
             unifiedContextEngine = null
             indexedContextFingerprint = null
             withContext(Dispatchers.IO+NonCancellable) { it.close() }
         }
         if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return null
         if (!NativeResourceGovernor.allowEmbeddingWork(app)) return null
-        var runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.createIfInstalled(app)
+        var runtime = withContext(Dispatchers.IO) {
+            my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.createIfInstalled(app)
+        }
         if (runtime == null) {
             if (!install) return null
+            currentCoroutineContext().ensureActive()
             if(notifyPreparation)onEmbeddingPrepare()
             install()
             if (disposed||retirement.pending||!NativeResourceGovernor.allowEmbeddingWork(app)) return null
-            runtime = my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.createIfInstalled(app)
+            runtime = withContext(Dispatchers.IO) {
+                my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.createIfInstalled(app)
+            }
         }
         val ready = runtime ?: return null
+        if(disposed||retirement.pending){
+            withContext(Dispatchers.IO+NonCancellable){ready.close()}
+            return null
+        }
         return UnifiedContextEngine(
             semanticVectorIndex, ready, my.aksara.nativeapp.core.embedding.E5SmallModelManifest.MODEL_VERSION, knowledgeGraphStore
         ).also { unifiedContextEngine = it }

@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 out=${1:?Output directory}
+# This standalone entry point changes test settings and runs synthetic
+# instrumentation. A paired caller is not a substitute for its own guard.
+[[ "${AKSARA_DISPOSABLE_EMULATOR:-}" == 1 && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || {
+  echo 'Refusing performance measurement outside a disposable emulator' >&2; exit 2;
+}
 mkdir -p "$out"
 # Keep raw component memory evidence separate from timed startup measurements.
 snapshot() {
@@ -9,7 +14,35 @@ snapshot() {
   fi
 }
 package=io.renaissance.dev
-component=$package/.MainActivity
+component=$package/my.aksara.nativeapp.MainActivity
+# Device conditions are actual values returned by the emulator; never
+# interpret emulator battery/thermal sensors as physical power evidence.
+conditions() {
+  local label=$1 dir="$out/device-conditions/$1"
+  mkdir -p "$dir"
+  date -u +'%Y-%m-%dT%H:%M:%S.%NZ' > "$dir/utc.txt"
+  for service in battery thermalservice power; do
+    timeout 8 adb shell dumpsys "$service" > "$dir/$service.txt" 2> "$dir/$service-error.txt" || true
+  done
+  timeout 8 adb shell dumpsys batterystats "$package" > "$dir/batterystats.txt" 2> "$dir/batterystats-error.txt" || true
+}
+cpu_marker= cpu_pid=
+cpu_stop() {
+  if [[ -n "$cpu_marker" ]]; then
+    rm -f "$cpu_marker"
+    # Sampler failure is a missing metric, not a workload failure or zero CPU.
+    wait "$cpu_pid" || printf '%s\n' "CPU sampler failed: $cpu_marker" >> "$out/resource-snapshot-errors.txt"
+    cpu_marker= cpu_pid=
+  fi
+}
+trap 'cpu_stop' EXIT
+cpu_start() {
+  local label=$1
+  cpu_marker="$out/.cpu-$label-active"
+  : > "$cpu_marker"
+  bash android-native/ci/capture-process-cpu.sh "$out/cpu-phases/$label" "$cpu_marker" &
+  cpu_pid=$!
+}
 adb shell getprop > "$out/device-properties.txt"
 adb shell dumpsys display > "$out/display.txt"
 adb shell cat /proc/cpuinfo > "$out/cpuinfo.txt"
@@ -50,6 +83,12 @@ for repetition in $(seq 1 10); do
   if [[ "$repetition" == 1 || "$repetition" == 10 ]]; then snapshot "warm-$repetition"; fi
 done
 snapshot idle-after-10-launch-cycles
+# Distinct settled foreground idle window, outside timed cold/warm/hot launches.
+conditions idle-before
+cpu_start idle-foreground
+sleep 10
+cpu_stop
+conditions idle-after
 adb shell dumpsys gfxinfo "$package" framestats > "$out/startup-framestats.txt"
 adb shell dumpsys meminfo "$package" > "$out/meminfo.txt"
 adb shell dumpsys cpuinfo > "$out/cpuinfo-processes.txt"
@@ -66,8 +105,14 @@ if [ -n "${APK_PATH:-}" ]; then
   stat -c %s "$APK_PATH" > "$out/apk-bytes.txt"
   sha256sum "$APK_PATH" > "$out/apk-sha256.txt"
 fi
+if [ -n "${TEST_APK_PATH:-}" ]; then
+  stat -c %s "$TEST_APK_PATH" > "$out/test-apk-bytes.txt"
+  sha256sum "$TEST_APK_PATH" > "$out/test-apk-sha256.txt"
+fi
 for repetition in 1 2 3; do
   result="$out/streaming-$repetition.txt"
+  conditions "stream-$repetition-before"
+  cpu_start "stream-$repetition"
   adb shell top -b -n 10 -d 1 > "$out/streaming-cpu-$repetition.txt" &
   cpu_sampler=$!
   # Observe selected resource state during the identical synthetic workload in both A and B.
@@ -75,6 +120,8 @@ for repetition in 1 2 3; do
   resource_sampler=$!
   adb shell am instrument -w -r -e class my.aksara.nativeapp.PerformanceFixtureTest \
     io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$result"
+  cpu_stop
+  conditions "stream-$repetition-after"
   wait "$cpu_sampler"
   wait "$resource_sampler"
   cat "$result"
@@ -88,6 +135,8 @@ done
 # uses synthetic encrypted stores and ordinary Android APIs, no owner data.
 if [[ "${AKSARA_DISPOSABLE_EMULATOR:-}" == 1 && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]; then
   adb shell am force-stop "$package"
+  conditions backup-before
+  cpu_start backup-restore
   adb shell am instrument -w -r -e class 'my.aksara.nativeapp.feature.backup.BackupRestoreTest#conversationsAndMemoryComeBackMergedOrReplaced' \
     io.renaissance.dev.test/androidx.test.runner.AndroidJUnitRunner > "$out/backup-restore.txt" &
   backup_pid=$!
@@ -97,11 +146,14 @@ if [[ "${AKSARA_DISPOSABLE_EMULATOR:-}" == 1 && "$(adb shell getprop ro.kernel.q
     snapshot "backup-restore-$index"
   done
   wait "$backup_pid"
+  cpu_stop
+  conditions backup-after
   cat "$out/backup-restore.txt"
   grep -Eq '^OK \(1 test\)' "$out/backup-restore.txt"
 fi
 adb logcat -d -b crash > "$out/crashes.txt"
 python3 android-native/ci/summarize-resource-snapshots.py "$out/resources" "$out/resource-summary.json"
+python3 android-native/ci/summarize-process-cpu.py "$out" "$out/cpu-and-conditions-summary.json"
 python3 - "$out" <<'PY'
 import json, math, pathlib, re, statistics, sys
 root = pathlib.Path(sys.argv[1])
@@ -147,6 +199,8 @@ for i in range(1, 4):
 memory = (root / 'meminfo.txt').read_text()
 report['idleMemoryRawTotals'] = [line.strip() for line in memory.splitlines() if 'TOTAL' in line]
 report['resourceSummaryFile'] = 'resource-summary.json' if (root/'resource-summary.json').is_file() else None
+report['cpuAndConditionsSummaryFile'] = 'cpu-and-conditions-summary.json' if (root/'cpu-and-conditions-summary.json').is_file() else None
+report['cpuAndConditionLimits'] = 'Per-PID sampled CPU intervals during settled foreground idle, synthetic streaming and backup; no startup CPU measurement (avoids timing interference), no physical power/battery/thermal claim.'
 report['resourceSnapshots'] = sorted(str(path.relative_to(root)) for path in (root / 'resources').glob('*/status.txt'))
 report['resourceSnapshotLimits'] = 'Raw per-PID meminfo/status/smaps when accessible; concurrent probe overhead applies equally and is not a leak verdict. Do not sum RSS across processes or invent missing values.'
 report['backupRestore'] = None
@@ -165,6 +219,9 @@ report['startupFrameSummary'] = [line.strip() for line in (root / 'startup-frame
 if (root / 'apk-bytes.txt').exists():
     report['apkBytes'] = int((root / 'apk-bytes.txt').read_text())
     report['apkSha256'] = (root / 'apk-sha256.txt').read_text().split()[0]
+if (root / 'test-apk-bytes.txt').exists():
+    report['testApkBytes'] = int((root / 'test-apk-bytes.txt').read_text())
+    report['testApkSha256'] = (root / 'test-apk-sha256.txt').read_text().split()[0]
 (root / 'summary.json').write_text(json.dumps(report, indent=2))
 print('AKSARA_PERFORMANCE_SUMMARY=' + json.dumps(report))
 PY
