@@ -1371,16 +1371,3 @@ index 460acdbb..213b1dd1 100644
          lastResolved = resolved
          cached = next
          return next
-diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt
-index aa3af193..5f34a746 100644
---- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt
-+++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/tv/TvActivity.kt
-@@ -83,7 +83,7 @@ class TvActivity : ComponentActivity() {
-         TvProfiles.load(this)
-         val skipPicker = TvProfiles.takePickedBeforeRestart(this) && TvProfiles.active() != null
-         setContent {
--            MochyTheme(darkTheme = true, pureBlack = true) {
-+            MochyTheme(darkTheme = true, pureBlack = true, followHost = false) {
-                 CompositionLocalProvider(LocalTvLink provides remember { TvLink(phoneSync, pairing) }) {
-                     TvRoot(
-                         player = playerConnection,

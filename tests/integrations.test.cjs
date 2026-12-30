@@ -27,6 +27,22 @@ test('an upstream arrives as a pinned fetch, a patch and an overlay, never as a 
     assert.doesNotMatch(file, /\.(apk|aab|aar|so|jar|dex)$/, file);
 });
 
+test('patches only target retained upstream files (removals run before patches)', () => {
+  for (const name of Object.keys(upstreams)) {
+    const folder = path.join(home, name);
+    const removalList = path.join(folder, 'removed.txt');
+    const patchDir = path.join(folder, 'patches');
+    if (!fs.existsSync(removalList) || !fs.existsSync(patchDir)) continue;
+    const removed = new Set(fs.readFileSync(removalList, 'utf8').split('\n').filter(Boolean));
+    for (const patch of files(patchDir).filter(file => file.endsWith('.patch'))) {
+      const diff = fs.readFileSync(patch, 'utf8');
+      for (const [, from, to] of diff.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)) {
+        assert.ok(!removed.has(from) && !removed.has(to), `${name}: ${path.basename(patch)} targets removed file ${from}`);
+      }
+    }
+  }
+});
+
 test('each upstream has its own process and AksaraApplication starts nothing for the others', () => {
   const app = read('android-native/app/src/main/java/my/aksara/nativeapp/AksaraApplication.kt');
   const starts = [...app.matchAll(/(\w+)\.PROCESS -> (\w+)\.start\(this\b/g)];
