@@ -3,9 +3,29 @@ package my.aksara.nativeapp.feature.dive
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /** Opt-in observation bridge. Android exposes other apps only after the user enables this service. */
 class DiveAccessibilityService : AccessibilityService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var overlay: DiveOverlay? = null
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        overlay = DiveOverlay(this)
+        scope.launch {
+            DiveRuntime.state.collectLatest { snapshot ->
+                if (snapshot.session.phase == DivePhase.OBSERVING) overlay?.show()
+                else overlay?.hide()
+            }
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val session = DiveRuntime.state.value.session
         if (session.phase != DivePhase.OBSERVING) return
@@ -19,7 +39,13 @@ class DiveAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() { DiveRuntime.stop() }
-    override fun onDestroy() { DiveRuntime.stop(); super.onDestroy() }
+    override fun onDestroy() {
+        DiveRuntime.stop()
+        scope.cancel()
+        overlay?.close()
+        overlay = null
+        super.onDestroy()
+    }
 
     private fun compact(root: AccessibilityNodeInfo): List<DiveElement> {
         val result = ArrayList<DiveElement>(80)

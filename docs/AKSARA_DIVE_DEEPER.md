@@ -1,8 +1,8 @@
 # Aksara Dive Deeper
 
-Status: opt-in semantic observation prototype. Android Accessibility is declared,
+Status: opt-in semantic observation and floating Stop prototype. Android Accessibility is declared,
 but only starts collecting bounded, visible control labels after Start Dive in
-Settings. **No system overlay, screen capture, autonomous device control or
+Settings. **No screen capture, autonomous device control or
 background microphone is enabled by this change.** Device acceptance remains pending.
 
 ## Locked owner direction (2026-12-30)
@@ -98,7 +98,9 @@ and revalidate actual permissions, UI target and cancellation before dispatch.
 - `DiveRuntime` keeps observations only in process memory. Stop clears them,
   increments the session generation and rejects delayed observations.
 - The settings page shows recent controls after returning from another app.
-  This is a diagnostic prototype, not an agent action or always-on island.
+  While observing, a small system-wide glass surface shows status and Stop via
+  Android's accessibility overlay window. It is removed on Stop or disconnect.
+  This is a diagnostic prototype, not an agent action or full Dynamic Island.
 - The service has no gesture or screenshot capability. Model text cannot trigger
   an action. The ILMU voice lifecycle remains untouched.
 
