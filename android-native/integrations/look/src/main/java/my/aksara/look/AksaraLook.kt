@@ -143,6 +143,7 @@ object AksaraWallpaper {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var key: String? = null
+    private var generation = 0L
     private var root = WeakReference<View>(null)
     private val position = IntArray(2)
 
@@ -160,14 +161,26 @@ object AksaraWallpaper {
     /** Reads the wallpaper in the background if another one was chosen. It needs no window yet. */
     fun read() {
         val look = AksaraLook.current
-        if (look.theme != AksaraLook.Theme.GLASS || key == look.wallpaperKey) return
+        if (look.theme != AksaraLook.Theme.GLASS) {
+            // Flat themes own no wallpaper cache. Invalidate queued decodes too;
+            // a later return to the same artwork must be a new request.
+            if (key == null && clear == null && settled == null) return
+            generation++
+            key = null
+            clear = null
+            settled = null
+            root.get()?.let(::redraw)
+            return
+        }
+        if (key == look.wallpaperKey) return
         key = look.wallpaperKey
+        val request = ++generation
         worker.execute {
             val picture = look.loadWallpaper()
             val soft = picture?.let(::settle)
             val sampled=if(!look.wallpaperLuminanceKnown)picture?.let { runCatching { staticWallpaperLuminance(it) }.getOrNull() } else null
             main.post {
-                if (key == look.wallpaperKey) {
+                if (generation == request && key == look.wallpaperKey && AksaraLook.current.theme == AksaraLook.Theme.GLASS) {
                     clear = picture
                     settled = soft
                     sampled?.let { AksaraLook.acceptDecodedLuminance(look.wallpaperKey,it) }

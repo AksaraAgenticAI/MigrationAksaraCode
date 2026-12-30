@@ -55,7 +55,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 
 ### Interface
 
-- **Liquid Glass** panels that refract the wallpaper behind them, plus Light and Dark themes.
+- **Dark Mode** is the initial and reset theme. Light and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
@@ -73,7 +73,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 
 | Status | Features |
 | --- | --- |
-| Depends on the device | Living wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
+| Depends on the device | Android system live wallpapers and full glass effects (Android 13+), speech recognition quality, Cortex performance |
 | Depends on a provider or account | Cloud models, Voice Chat, image and video generation, quotas |
 | Experimental | OCR of scanned documents |
 | Trial | ILMU (needs its key on the gateway) |
