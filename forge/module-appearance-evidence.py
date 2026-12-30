@@ -63,6 +63,23 @@ def manifest(folder):
             raise ValueError("Reported contrast probe does not meet defined rule: " + name)
         row.update({"probe": meta, "receiptSha256": digest(receipt)})
         result["ordinaryForegroundProbes"].append(row)
+    # The intentionally attenuated Editor subtitle is not a full-white label.
+    # Its separate measured contrast must still pass and refer to the same image.
+    caption = folder / "andromeda-editor-dark-caption.contrast.json"
+    meta = json.loads(caption.read_text())
+    row = next(p for p in result["ordinaryForegroundProbes"] if p["capture"] == "andromeda-editor-dark")
+    left, top, right, bottom = (meta[k] for k in ("left", "top", "right", "bottom"))
+    if not (0 <= left < right <= row["width"] and 0 <= top < bottom <= row["height"]):
+        raise ValueError("Invalid Editor dark caption bounds")
+    area = (right-left)*(bottom-top)
+    readable = meta["readablePixels"]
+    if (meta.get("label") != "Powered By Concat" or meta.get("passed") is not True
+            or meta.get("minimumContrast") != 4.5 or not 0 <= meta["backgroundLuminance"] < .1
+            or type(readable) is not int or not max(5, area//500) <= readable <= area
+            or meta["requiredPixels"] != max(5, area//500)):
+        raise ValueError("Editor dark caption contrast failed")
+    result["editorDarkCaption"] = {"probe": meta, "receiptSha256": digest(caption),
+                                   "pngSha256": row["pngSha256"], "hierarchySha256": row["hierarchySha256"]}
     for label in [f"open-{m}" for m in MODULES] + [f"page-{m}" for m in HOST_ROUTES]:
         result["dashboardCaptures"].append(capture(folder, label))
     return result

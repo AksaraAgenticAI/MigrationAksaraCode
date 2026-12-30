@@ -192,7 +192,7 @@ class AndromedaAppearanceDeviceTest {
         val candidates=when(module.id){
             // Library is an ordinary wallpaper surface, unlike the album-art hero.
             "music"->openMochyLibrary(app)
-            "editor"->listOf(By.text("Powered By Concat"),By.text("Editor"),By.text("New project"),By.text("Projects"))
+            "editor"->listOf(By.text("Editor"),By.text("New project"),By.text("Projects"))
             "firewall"->openWardenHome(app)
             "browser"->listOf(By.text("Search or enter address"),By.text("Bookmarks"),By.text("Recent"),By.desc("Search or enter address"))
             // Offline service availability is not inferred. Only the visible
@@ -210,6 +210,7 @@ class AndromedaAppearanceDeviceTest {
         marker=candidates.firstNotNullOfOrNull(app::find)?:marker
         val cold=phase=="swatch-restart"
         capture(app,module.id,phase,checkNotNull(marker),phase!="dark"&&!cold,expectedBlueInk=cold)
+        if(module.id=="editor"&&phase=="dark")verifyEditorDarkCaption(app)
         if(cold){
             // Shared Dashboard icon is ordinary chrome, not selection or album art.
             val dashboard=app.see(By.desc("Dashboard"),30_000)
@@ -217,6 +218,33 @@ class AndromedaAppearanceDeviceTest {
         }
         // The next CLEAR_TASK launch replaces this window. An asynchronous HOME
         // transition can overtake it and put Launcher above the actual module.
+    }
+
+    /** The Editor title uses the unattenuated global foreground. The secondary
+     * caption deliberately draws pageDim at 70% alpha, so test its actual
+     * readable contrast separately instead of misclassifying it as pure white. */
+    private fun verifyEditorDarkCaption(app:AppOnScreen){
+        val caption=app.see(By.text("Powered By Concat"))
+        val bounds=Rect(caption.visibleBounds)
+        val folder=File(app.app.getExternalFilesDir(null),"evidence")
+        val bitmap=checkNotNull(BitmapFactory.decodeFile(File(folder,"andromeda-editor-dark.png").absolutePath))
+        try{
+            check(bounds.intersect(0,0,bitmap.width,bitmap.height)&&bounds.width()>0&&bounds.height()>0)
+            val pixels=IntArray(bounds.width()*bounds.height())
+            bitmap.getPixels(pixels,0,bounds.width(),bounds.left,bounds.top,bounds.width(),bounds.height())
+            val background=checkNotNull(pixels.asIterable().groupingBy{it}.eachCount().maxByOrNull{it.value}).key
+            val backgroundLuminance=android.graphics.Color.luminance(background)
+            val minimum=maxOf(5,pixels.size/500)
+            val readable=pixels.count{(android.graphics.Color.luminance(it)+.05f)/(backgroundLuminance+.05f)>=4.5f}
+            val passed=backgroundLuminance<.1f&&readable>=minimum
+            File(folder,"andromeda-editor-dark-caption.contrast.json").writeText(JSONObject()
+                .put("label","Powered By Concat").put("left",bounds.left).put("top",bounds.top)
+                .put("right",bounds.right).put("bottom",bounds.bottom)
+                .put("backgroundArgb",background).put("backgroundLuminance",backgroundLuminance.toDouble())
+                .put("minimumContrast",4.5).put("readablePixels",readable).put("requiredPixels",minimum)
+                .put("passed",passed).toString())
+            assertTrue("Secondary Editor caption contrast: readable=$readable min=$minimum background=$backgroundLuminance",passed)
+        }finally{bitmap.recycle()}
     }
 
     private fun capture(app:AppOnScreen,module:String,phase:String,marker:UiObject2,darkInk:Boolean,expectedBlueInk:Boolean=false){
