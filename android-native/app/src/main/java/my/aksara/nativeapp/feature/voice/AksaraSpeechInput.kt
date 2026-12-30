@@ -20,9 +20,8 @@ import android.speech.SpeechRecognizer
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 
-/** One screen-scoped owner; on-device first. The system service is the fallback, on by default (owner decision 2026-12-28). Privacy > Voice Data > Ask
- * turns it off, and an earlier choice of Ask stays.
- * Aksara never uploads raw microphone audio itself; the Android service may use its own network. */
+/** One screen-scoped owner. Explicit ILMU selection allows cloud PCM only during capture.
+ * Sherpa and Android remain local choices; system fallback has its separate, revocable permission. */
 internal object SpeechFallbackConsent {
     private const val KEY="system_speech_fallback_allowed_v1"
     fun allowed(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).getBoolean(KEY,true)
@@ -32,6 +31,8 @@ internal object SpeechFallbackConsent {
 internal class AksaraSpeechInput(private val context:Context){
     private val handler=Handler(Looper.getMainLooper())
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private var ilmuCapture:IlmuMicCapture?=null
+    private var ilmuJob:Job?=null
     private var sherpaCapture:SherpaMicCapture?=null
     private var sherpaJob:Job?=null
     // Android Speech: one app-owned capture for the whole session; recognisers come and go on top of it.
@@ -73,15 +74,71 @@ internal class AksaraSpeechInput(private val context:Context){
     var stopping by mutableStateOf(false);private set
     var error by mutableStateOf<String?>(null);private set
 
-    private data class Recovery(val purpose:String,val language:String,val callback:(String)->Unit)
+    private data class Recovery(val purpose:String,val language:String,val callback:(String)->Unit,val cloud:Boolean=false)
     private var recovery by mutableStateOf<Recovery?>(null)
     val recoveryPurpose:String? get()=recovery?.purpose
+    val cloudRecoveryPurpose:String? get()=recovery?.takeIf{it.cloud}?.purpose
+    fun retryWithIlmuRecognition(purpose:String):Boolean{
+        val request=recovery?.takeIf{it.purpose==purpose&&it.cloud}?:return false
+        recovery=null
+        IlmuVoiceConsent.set(context,true)
+        return start(request.purpose,request.language,finishOnUtterance=finishOnUtterance,onResult=request.callback)
+    }
+    fun declineIlmuRecognition(purpose:String){
+        val request=recovery?.takeIf{it.purpose==purpose&&it.cloud}?:return
+        recovery=null
+        startLocal(request.purpose,request.language,request.callback)
+    }
     private fun offerSystemRecovery(purpose:String,language:String,onResult:(String)->Unit,automatic:Boolean=true):Boolean{
         if(purpose=="hold"||!runCatching{SpeechRecognizer.isRecognitionAvailable(context)}.getOrDefault(false))return false
         if(automatic&&SpeechFallbackConsent.allowed(context))return startAndroid(purpose,language,true,onResult)
         recovery=Recovery(purpose,language,onResult)
         return false
     }
+
+    private fun startIlmu(purpose:String,language:String,onResult:(String)->Unit):Boolean {
+        val capture=IlmuMicCapture()
+        if(!VoiceCaptureOwner.lease.acquire(this)){error="Microphone is in use";return false}
+        val token=++generation
+        val autoTurn=finishOnUtterance
+        owner=purpose;partial="";level=0f;stopping=false;result=onResult
+        probing=true;recognitionReady=false;error=null;recovery=null;ilmuCapture=capture
+        RuntimeTelemetry.speechSession("ilmu","ilmu")
+        fun failed(message:String){
+            if(generation!=token)return
+            val draft=partial
+            val canUseLocal=!capture.audioSent&&!stopping
+            ilmuJob=null;release()
+            if(canUseLocal){
+                pendingFallbackReason="ILMU unavailable before PCM admission"
+                if(startLocal(purpose,language,onResult))return
+            }
+            error=message
+            if(draft.isNotBlank())onResult(draft)
+        }
+        val job=scope.launch(start=CoroutineStart.LAZY){
+            try{
+                val text=capture.listen(if(purpose=="translation")IlmuSecondaryVoice.language(language) else "auto",autoTurn,
+                    allowed={IlmuVoiceConsent.selected(context)},
+                    onReady={if(generation==token){recognitionReady=true;probing=false}},
+                    onLevel={amplitude->handler.post{if(generation==token&&!stopping)level=amplitude}},
+                    onText={draft->if(generation==token){partial=draft;if(purpose=="dictation"&&!stopping)result?.invoke(draft)}})
+                if(generation==token){
+                    ilmuJob=null;release()
+                    if(text.isNotBlank())onResult(text)else error="No speech recognized"
+                }
+            }catch(e:TimeoutCancellationException){failed("ILMU speech timed out")}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){failed(e.message?.take(160)?:"ILMU speech unavailable")}
+            finally{if(generation==token)VoiceCaptureOwner.lease.release(this@AksaraSpeechInput)}
+        }
+        ilmuJob=job;job.start()
+        return true
+    }
+
+    /** Failure before any PCM was sent can fall back to local; admitted data is never replayed. */
+    private fun startLocal(purpose:String,language:String,onResult:(String)->Unit):Boolean =
+        if(BundledSpeech.isAvailable(context))startSherpa(purpose,onResult) else startAndroid(purpose,language,false,onResult)
 
     private fun startSherpa(purpose:String, onResult:(String)->Unit, shared:PcmCapture?=null, from:Long?=null, finishing:Boolean=false):Boolean {
         val capture=SherpaMicCapture()
@@ -133,7 +190,7 @@ internal class AksaraSpeechInput(private val context:Context){
         if(recovery?.purpose==purpose){recovery=null;error="System recognition not selected"}
     }
     fun retryWithSystemRecognition(purpose:String):Boolean{
-        val request=recovery?.takeIf{it.purpose==purpose}?:return false
+        val request=recovery?.takeIf{it.purpose==purpose&&!it.cloud}?:return false
         recovery=null
         SpeechFallbackConsent.set(context,true)
         return start(request.purpose,request.language,allowSystemRecognition=true,finishOnUtterance=finishOnUtterance,onResult=request.callback)
@@ -146,6 +203,13 @@ internal class AksaraSpeechInput(private val context:Context){
         mixedLanguages=false
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             error="Microphone permission required";return false
+        }
+        if(!allowSystemRecognition&&BundledSpeech.engine(context)==SpeechEngine.ILMU){
+            if(IlmuVoiceConsent.allowed(context))return startIlmu(purpose,language,onResult)
+            // Hold-to-send has no consent modal: keep that turn local instead of silently uploading.
+            if(purpose=="hold"||IlmuVoiceConsent.explicitlyDisabled(context))return startLocal(purpose,language,onResult)
+            recovery=Recovery(purpose,language,onResult,cloud=true)
+            return false
         }
         // App-owned audio routing for the Android recogniser needs API 33; older devices use the bundled engine.
         val bundled=!allowSystemRecognition&&(BundledSpeech.engine(context)==SpeechEngine.SHERPA||Build.VERSION.SDK_INT<33||
@@ -206,7 +270,7 @@ internal class AksaraSpeechInput(private val context:Context){
     private fun newRecognizer(system:Boolean):SpeechRecognizer=
         if(system)SpeechRecognizer.createSpeechRecognizer(context) else SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
 
-    private fun requestedEngine()=if(BundledSpeech.engine(context)==SpeechEngine.SHERPA)"sherpa" else "android"
+    private fun requestedEngine()=BundledSpeech.engine(context).name.lowercase(java.util.Locale.ROOT)
     private fun autoTurn()=isWorkspaceSpeech(owner)&&finishOnUtterance
     private fun segmented()=Build.VERSION.SDK_INT>=33&&!autoTurn()&&owner!="hold"
 
@@ -486,6 +550,7 @@ internal class AksaraSpeechInput(private val context:Context){
     /** The user pressed Stop or the check mark. */
     fun finish(){
         if(owner==null||stopping)return
+        ilmuCapture?.let{stopping=true;level=0f;it.finish();return}
         sherpaCapture?.let{stopping=true;level=0f;it.finish();return}
         stopping=true;level=0f
         pcm?.closeMicrophone()
@@ -511,6 +576,8 @@ internal class AksaraSpeechInput(private val context:Context){
     private fun release(){
         generation++;recognitionSession++;sessionOpen=false;probing=false;recognitionReady=false;pendingText=""
         timeout?.let(handler::removeCallbacks);timeout=null
+        ilmuJob?.cancel();ilmuJob=null
+        ilmuCapture?.close();ilmuCapture=null
         sherpaJob?.cancel();sherpaJob=null
         // The microphone is free from here, not when the decoder gets round to noticing.
         sherpaCapture?.let{it.close();VoiceCaptureOwner.lease.release(it)};sherpaCapture=null

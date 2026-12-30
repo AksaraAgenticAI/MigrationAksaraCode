@@ -205,6 +205,8 @@ async function handler(event){
   Intent.safeConnectors(p.actionConnectors).filter(c=>!PROTECTED.test(c.name)&&!PROTECTED.test(c.id)):[];
  clientHandoffScope=clientHandoffScope.filter(a=>
   (a!=="connector.use"||r.connectors.length>0)&&(a!=="memory.manage"||ownerScope));
+ // Voice playback may only perform the read-only observation actions the device offers.
+ if(r.voiceTurn)clientHandoffScope=clientHandoffScope.filter(a=>replayable.has(a));
  if(r.observations)clientHandoffScope=r.observations.length>=MAX_NATIVE_RESULTS?[]:
   clientHandoffScope.filter(a=>replayable.has(a));
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.

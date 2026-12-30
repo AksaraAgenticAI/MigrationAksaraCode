@@ -31,7 +31,7 @@ class ContextParityTest {
     }
     private fun row(id:String,role:String,content:String)=Message(id,role,content)
     @Test fun selectsOlderCorrectionForFollowUp() {
-        val history=listOf(row("1","user","Keputusan akhir: jangan ubah rekaan voice Aksara, kekalkan Aoede."))
+        val history=listOf(row("1","user","Keputusan akhir: jangan ubah rekaan voice Aksara, kekalkan suara ILMU voice_1."))
             .plus((2..23).map { row(it.toString(),if(it%2==0)"assistant" else "user","Sembang umum yang lain nombor "+it) })
         val selected=ContextPolicy.selectHistory(history,"Sambung yang tadi tentang voice")
         assertTrue(selected.any { it.id=="1" })

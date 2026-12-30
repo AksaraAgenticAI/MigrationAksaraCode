@@ -262,14 +262,15 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         persistence.commitOwnerMemory(before,next){savedContext=it}
     private suspend fun persistArchive() = persistence.persistArchive()
     fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
-        // Gemini callbacks arrive off the main thread. Never store raw audio or
+        // Voice callbacks arrive off the main thread. Never store raw audio or
         // unfinished fragments; completed transcript turns are ordinary session history.
         val epoch=eraseEpoch
         val session=state.value.sessionStarts.lastOrNull()
         viewModelScope.launch(Dispatchers.Main.immediate) {
             val messages = turns.filter { it.role in setOf("user", "assistant") && it.content.isNotBlank() }
                 .map { Message(UUID.randomUUID().toString(), it.role, it.content,
-                    provider = if (it.role == "assistant") "gemini" else null) }
+                    provider = if(it.role=="assistant")it.provider else null,
+                    model=if(it.role=="assistant")it.model else null) }
             if (messages.isEmpty()) return@launch
             state.first { it.loaded }
             while(archiveMutation)delay(25)

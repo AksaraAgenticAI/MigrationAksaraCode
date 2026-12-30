@@ -25,7 +25,7 @@ import my.aksara.nativeapp.feature.sara.*
 
 internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     "listening" -> if(state.ready && state.mic && (!state.pushToTalk || state.talkHeld) && state.capturingAudio) "listening" else "active"
-    "speaking" -> if(state.ready && state.speaker && state.volume>0f && state.playbackWriting) "speaking" else "active"
+    "speaking" -> if(state.speaker && state.volume>0f && state.playbackWriting) "speaking" else "active"
     else -> state.phase
 }
 
@@ -34,7 +34,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     onStyle:(String)->Unit={},onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
-    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={},mouth:((FloatArray)->Float)?=null){
+    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={},selectedVoice:String="voice_1",onVoice:(String)->Unit={},mouth:((FloatArray)->Float)?=null){
     val margins=aksaraDeviceMargins()
     val endCallDescription=uiLabel("End call","Tamatkan sesi")
     val latestVolume by rememberUpdatedState(onVolume)
@@ -47,14 +47,23 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val voiceFocus by aksaraModalFocusProgress(voiceDialog!=null)
     val modePicker=voiceDialog=="mode"
     val stylePicker=voiceDialog=="style"
+    val voicePicker=voiceDialog=="voice"
     val tuning=voiceDialog=="tune"
     // Personality and Thinking Mode are opened from the voice settings and return there.
-    fun closeDialog(){voiceDialog=if(voiceDialog=="mode"||voiceDialog=="style")"tune" else null}
+    fun closeDialog(){voiceDialog=if(voiceDialog=="mode"||voiceDialog=="style"||voiceDialog=="voice")"tune" else null}
     val spokenLanguageLabels=VoiceSpokenLanguages.associateWith { code -> when(code) {
         "ms-MY" -> uiLabel("Malay","Bahasa Melayu")
         "en" -> uiLabel("English","Bahasa Inggeris")
+        "id" -> uiLabel("Indonesian","Bahasa Indonesia")
+        "zh" -> uiLabel("Mandarin","Mandarin")
+        "yue" -> uiLabel("Cantonese","Kantonis")
         else -> uiLabel("Automatic","Automatik")
     }}
+    val voiceLabels=listOf(
+        uiLabel("Voice 1 · Female","Suara 1 · Wanita"),uiLabel("Voice 2 · Male","Suara 2 · Lelaki"),
+        uiLabel("Voice 3 · Higher-pitched Male","Suara 3 · Lelaki nada tinggi"),uiLabel("Voice 4 · Brighter Female","Suara 4 · Wanita cerah"),
+        uiLabel("Voice 5 · Alternate Male","Suara 5 · Lelaki alternatif"))
+    val voiceIds=my.aksara.engine.voice.IlmuVoiceTransport.VOICES
     val routePicker=voiceDialog=="route"
     val captionEditor=voiceDialog=="caption"
     val captionsVisible = captionsEnabled
@@ -111,8 +120,8 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     if(open==0f)her.mouth.fill(0f)
                     her.level=open
                 }
-                val warning=listOf(uiStatusLabel(state.routeWarning),if(captionsVisible)state.transcriptWarning else "").filter{it.isNotBlank()}
-                val failure=if(actionableError!=null||state.phase=="error")actionableError?:state.message else ""
+                val warning=listOf(uiStatusLabel(state.routeWarning),state.transcriptWarning).filter{it.isNotBlank()}
+                val failure=if(actionableError!=null||state.phase in setOf("error","paused","reconnecting"))actionableError?:state.message else ""
                 val words=captionsVisible&&(state.lastSpoken.isNotBlank()||state.lastHeard.isNotBlank())
                 if(words||warning.isNotEmpty()||failure.isNotBlank())AksaraGlassSurface(Modifier.align(Alignment.BottomCenter).padding(horizontal=side).padding(bottom=12.dp).widthIn(max=420.dp).fillMaxWidth().semantics{testTag="voice-words"},
                     radius=26.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){
@@ -142,10 +151,10 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                                 captionDraft=state.lastHeard;voiceDialog="caption"
                             }.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
-                        if(state.transcriptWarning.isNotBlank())AksaraText(state.transcriptWarning,size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
                     }
+                    if(!preview&&state.transcriptWarning.isNotBlank())AksaraText(state.transcriptWarning,size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
                     if(state.routeWarning.isNotBlank()) AksaraText(uiStatusLabel(state.routeWarning),size=11f,line=15f,color=Color(0xffffb49e),textAlign=side)
-                    if(!preview && (actionableError!=null||state.phase=="error"))AksaraText(actionableError?:state.message,size=12f,line=17f,color=AksaraSemanticColour.error,textAlign=side)
+                    if(!preview && (actionableError!=null||state.phase in setOf("error","paused","reconnecting")))AksaraText(actionableError?:state.message,size=12f,line=17f,color=AksaraSemanticColour.error,textAlign=side)
                 }
                 Spacer(Modifier.weight(1.4f))
             }
@@ -165,7 +174,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         AksaraGlassSurface(Modifier.size(56.dp)
                             .pointerInput(state.ready,state.mic,state.pushToTalk) {
                                 detectTapGestures(onTap={ if(!state.mic)onMic() },onPress={
-                                    if(state.ready && state.mic) {
+                                    if((state.ready||state.phase in setOf("paused","thinking","speaking")) && state.mic) {
                                         onTalkHeld(true)
                                         try { tryAwaitRelease() } finally { onTalkHeld(false) }
                                     }
@@ -207,9 +216,9 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides pickerBack){
         Box(Modifier.fillMaxSize().clickable{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
-                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || stylePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
+                my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || stylePicker || voicePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
-                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(tuning)uiLabel("Voice","Suara") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
+                        if(modePicker)uiLabel("Thinking Mode","Mod pemikiran") else if(captionEditor)uiLabel("Correct Transcript","Betulkan transkripsi") else if(tuning||voicePicker)uiLabel("Voice","Suara") else if(routePicker)uiLabel("Audio Devices","Peranti Audio") else uiLabel("Personality","Personaliti"),
                         onBack={closeDialog()},size=17f
                     )
                     
@@ -219,7 +228,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             size=10f,line=15f,color=AksaraColors.muted)
                         Spacer(Modifier.height(12.dp))
                         AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=70.dp,max=140.dp),radius=13.dp){
-                            BasicTextField(captionDraft,{captionDraft=it.take(700)},
+                            BasicTextField(captionDraft,{captionDraft=it.take(32_000)},
                                 Modifier.fillMaxWidth().padding(12.dp),
                                 textStyle=AksaraTypography.style(13f,18f,color=uiTextColor(AksaraUnifiedGlass.primary)).copy(fontFamily=FluidityTypography.body),cursorBrush=SolidColor(uiAccent()))
                         }
@@ -234,6 +243,8 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             Column(Modifier.weight(1f)){AksaraText(uiLabel("Personality","Personaliti"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton("Aksara",{voiceDialog="style"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                             Column(Modifier.weight(1f)){AksaraText(uiLabel("Thinking Mode","Mod pemikiran"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp));AksaraButton(my.aksara.nativeapp.feature.chat.thinkingModeLabel(mode),{voiceDialog="mode"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)}
                         }
+                        Spacer(Modifier.height(8.dp))
+                        AksaraButton(voiceLabels[voiceIds.indexOf(selectedVoice).coerceAtLeast(0)],{voiceDialog="voice"},Modifier.fillMaxWidth(),size=11f,height=42.dp,radius=17.dp)
                         Spacer(Modifier.height(8.dp));AksaraText(uiLabel("Volume","Volum"),Modifier.fillMaxWidth(),size=10f,line=14.5f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center);Spacer(Modifier.height(4.dp))
                         AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=17.dp,blur=10.dp){
                             Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -252,6 +263,12 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                                 AksaraText("${(state.volume*100).toInt()}%",Modifier.width(42.dp),size=12f,line=15.6f,textAlign=TextAlign.End)
                             }
                         }
+                    } else if(voicePicker){
+                        my.aksara.nativeapp.feature.chat.AksaraGlobalSelector(voiceLabels,voiceLabels[voiceIds.indexOf(selectedVoice).coerceAtLeast(0)],vertical=true){choice->
+                            val next=voiceLabels.indexOf(choice)
+                            if(next>=0)onVoice(voiceIds[next])
+                            voiceDialog="tune"
+                        }
                     } else if(routePicker){
                         Spacer(Modifier.height(6.dp))
                         val automaticLabel=uiLabel("Automatic","Automatik")
@@ -269,7 +286,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         var diagnostics by remember{mutableStateOf(false)}
                         AksaraButton(if(diagnostics)uiLabel("Hide diagnostics","Sembunyikan diagnostik") else uiLabel("Audio diagnostics","Diagnostik audio"),{diagnostics=!diagnostics},Modifier.fillMaxWidth(),height=36.dp)
                         if(diagnostics){
-                        AksaraText(uiLabel("PCM MIC 16 kHz · output 24 kHz · frame ","PCM MIC 16 kHz · output 24 kHz · bingkai ")+state.captureFrameMs+"ms",
+                        AksaraText(uiLabel("PCM MIC 16 kHz · output 48 kHz · frame ","PCM MIC 16 kHz · output 48 kHz · bingkai ")+state.captureFrameMs+"ms",
                             size=10f,color=AksaraColors.muted)
                         AksaraText("AEC "+(if(state.echoCancellation)"ON" else uiLabel("Unavailable","Belum tersedia"))+
                             " · Noise "+(if(state.noiseSuppression)"ON" else uiLabel("Unavailable","Belum tersedia"))+

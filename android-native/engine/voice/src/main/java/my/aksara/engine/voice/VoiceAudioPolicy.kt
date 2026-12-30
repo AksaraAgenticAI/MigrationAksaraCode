@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 /**
  * P2 low-latency microphone and duplex route policy. Actual endpointing remains
- * the Gemini Live server's responsibility. RMS is an advisory level, not ASR
+ * the ILMU ASR server's responsibility. RMS is an advisory level, not ASR
  * confidence or proof of speech language/content.
  */
 object VoiceAudioPolicy {

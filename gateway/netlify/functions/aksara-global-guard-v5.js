@@ -43,8 +43,11 @@ async function reserve({ip,purpose="chat",env=process.env,fetchImpl=fetch,now=Da
  if(typeof ip!=="string"||!ip||ip==="unknown")throw fail(503,"Trusted client IP missing");
  const bucket=Math.floor(now/60000),ttl=125;
  const hash=crypto.createHmac("sha256",cfg.salt).update(ip).digest("hex").slice(0,40);
- const lane=purpose==="chat"?"chat":purpose==="health"?"health":"aux";
- const limit=lane==="chat"?cfg.limit:Math.min(cfg.limit,lane==="health"?3:4);
+ const lane=purpose==="chat"?"chat":purpose==="voice"?"voice":purpose==="health"?"health":"aux";
+ // Voice reading can synthesize each sentence without blocking ordinary chat.
+ // An explicit operator request cap is still authoritative (never raise it).
+ const voiceLimit=env.AKSARA_V5_PER_MINUTE?Math.min(60,cfg.limit):60;
+ const limit=lane==="chat"?cfg.limit:lane==="voice"?voiceLimit:Math.min(cfg.limit,lane==="health"?3:4);
  const key="aksara:v5:minute:"+bucket+":"+hash+(lane==="chat"?"":":"+lane);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),800);
  if(signal?.aborted){clearTimeout(timer);throw fail(499,"Aborted");}
@@ -60,7 +63,7 @@ async function reserve({ip,purpose="chat",env=process.env,fetchImpl=fetch,now=Da
   };
   if(await hit(key,ttl)>limit)throw fail(429,"Shared guard rate exceeded",Math.max(1,60-Math.floor((now%60000)/1000)));
   // Optional daily allowance per client for operator-funded chat; 0 disables it.
-  if(lane==="chat"&&cfg.daily>0){
+  if((lane==="chat"||lane==="voice")&&cfg.daily>0){
    const day=Math.floor(now/86400000);
    if(await hit("aksara:v5:day:"+day+":"+hash,90000)>cfg.daily)throw fail(429,"Daily allowance exceeded",3600);
   }

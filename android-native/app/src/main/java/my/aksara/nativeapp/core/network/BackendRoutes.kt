@@ -15,7 +15,6 @@ object BackendRoutes {
     internal const val NETLIFY_SERVER_STREAM = "/api/aksara-native-stream"
     internal const val NETLIFY_PREVIEW_STREAM = "/api/aksara-native-stream-preview"
     const val MCP = "/.netlify/functions/aksara-native-mcp"
-    const val LIVE_TOKEN = "/.netlify/functions/bilik-antara-live-token"
     const val LARGE_UPLOAD = "/.netlify/functions/aksara-large-upload"
     const val STUDIO_IMAGE = "/.netlify/functions/studio-image"
     const val STUDIO_ENHANCE = "/.netlify/functions/studio-enhance"

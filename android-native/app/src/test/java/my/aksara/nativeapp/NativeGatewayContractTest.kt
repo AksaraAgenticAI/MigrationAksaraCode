@@ -61,7 +61,6 @@ class NativeGatewayContractTest {
             val api=ChatApi(origin,OkHttpClient())
             val routes=listOf(
                 BackendRoutes.CHAT,
-                BackendRoutes.LIVE_TOKEN,
                 BackendRoutes.LARGE_UPLOAD,
                 BackendRoutes.STUDIO_IMAGE,
                 BackendRoutes.STUDIO_ENHANCE

@@ -2,12 +2,17 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.join(__dirname,".."),base=path.join(root,"android-native/app/src/main/java/my/aksara/nativeapp/"),read=file=>fs.readFileSync(base+file,"utf8");
 
-test("replies and books are read by one engine and a book never leaves the phone",()=>{
+test("replies and books use one ILMU-first engine with explicit local choice",()=>{
  const engine=read("feature/chat/MessageListenEngine.kt"),book=read("feature/library/BookListening.kt");
  assert.match(book,/MessageListenEngine\(app,scope,lasting=true\)/);assert.doesNotMatch(book,/TextToSpeech|StudioGateway|OkHttp/);
  assert.equal((engine.match(/TextToSpeech\(app\)/g)||[]).length,1);
  const start=engine.indexOf("fun read(id:String");assert.doesNotMatch(engine,/StudioGateway|OkHttp|HttpURLConnection/);
  assert.match(engine,/!it\.network&&it\.installed/);
+ assert.match(engine,/cloud=IlmuVoiceConsent\.selected\(app\)/);
+ assert.match(engine,/now\.cloud&&IlmuVoiceConsent\.selected\(app\)\)speakCloud/);
+ assert.match(engine,/IlmuSecondaryVoice\.transport\.speak\(sentence\.text,voice,language,1\.0\)/);
+ assert.match(engine,/if\(!received\)\{stopCloudTrack\(\);[^\n]*return speakLocal/);
+ assert.match(engine,/playbackHeadPosition/);
 });
 test("a book goes on with the screen off as visible media playback, and gives way to other sound and to the microphone",()=>{
  const manifest=fs.readFileSync(path.join(root,"android-native/app/src/main/AndroidManifest.xml"),"utf8");

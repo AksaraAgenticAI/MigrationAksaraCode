@@ -4,15 +4,15 @@ package my.aksara.engine.voice
  * Browser Voice Core V3 equivalent for bounded, in-memory conversational context.
  * These are user/model DATA, never extra system instructions or persisted transcripts.
  */
-data class VoiceContextTurn(val role: String, val content: String)
+data class VoiceContextTurn(val role:String,val content:String,val provider:String?=null,val model:String?=null)
 
 object VoiceContextSync {
     /** Only completed transcript data can be handed back to the chat session. */
-    fun completedTurns(input: String, output: String): List<VoiceContextTurn> = buildList {
+    fun completedTurns(input:String,output:String,provider:String?=null,model:String?=null):List<VoiceContextTurn> = buildList {
         // A half turn (no answer, or an answer to nothing) never enters Chat context.
         if (input.isNotBlank() && output.isNotBlank()) {
             add(VoiceContextTurn("user", input.trim()))
-            add(VoiceContextTurn("assistant", output.trim()))
+            add(VoiceContextTurn("assistant",output.trim(),provider,model))
         }
     }
     private fun clean(value: String): String =

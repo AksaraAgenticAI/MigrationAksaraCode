@@ -12,7 +12,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-/** Real Live handshake and platform audio lifecycle. No acoustic-quality claim. */
+/** Real ILMU ASR handshake and platform audio lifecycle. No acoustic-quality claim. */
 class LiveVoiceLifecycleTest {
     @Test fun realLiveSessionInitializesAudioAndRestoresModeOnClose() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -26,8 +26,10 @@ class LiveVoiceLifecycleTest {
         val initialMode = manager.mode
         val before = manager.activeRecordingConfigurations.size
         ActivityScenario.launch(MainActivity::class.java).use {
-            val client = LiveVoiceClient(context, BuildConfig.API_ORIGIN,
-                "Berbual dalam Bahasa Melayu santai. Ini ujian kitar hayat audio; tunggu pengguna bercakap.")
+            val client = LiveVoiceClient(context, BuildConfig.API_ORIGIN)
+            client.setSpokenLanguage("ms")
+            client.setPushToTalk(true) // This handshake/audio lifecycle test must not send paid speech.
+
             val start = SystemClock.elapsedRealtime()
             try {
                 client.start()
@@ -35,7 +37,7 @@ class LiveVoiceLifecycleTest {
                 while (!client.state.value.ready && client.state.value.phase != "error" && SystemClock.elapsedRealtime() < deadline) {
                     SystemClock.sleep(100)
                 }
-                assertTrue("Real Live initialization failed: " + client.state.value.message, client.state.value.ready)
+                assertTrue("Real ILMU ASR initialization failed: " + client.state.value.message, client.state.value.ready)
                 val initializedMs = SystemClock.elapsedRealtime() - start
                 SystemClock.sleep(300)
                 client.close()

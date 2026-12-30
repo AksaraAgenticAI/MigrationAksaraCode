@@ -26,6 +26,18 @@ internal object NativePromptAssembler {
         if(chatTurn)append("\n").append(NativeActionSchema.LIVE_GROUNDING)
         append("\nOnly Android can verify memory writes; never claim a memory was saved, updated or deleted without its explicit verified receipt.")
         append("\nReasoning effort controls depth only, never identity or personality.")
+        // Same typed Voice Chat policy on direct Adaptive fallback, not a free-form system override.
+        if(chatTurn&&prepared.optBoolean("voiceTurn")){
+            append("\n").append(brain.voicePolicy)
+            append(when(prepared.optString("voiceLanguage")){
+                "ms"->" Respond in Bahasa Melayu Malaysia by default; allow natural Malay–English code-switching and follow explicit language requests."
+                "en"->" Respond in English by default; follow explicit language requests."
+                "id"->" Respond in Indonesian by default; follow explicit language requests."
+                "zh"->" Respond in Mandarin Chinese by default; follow explicit language requests."
+                "yue"->" Respond in Cantonese Chinese by default; follow explicit language requests."
+                else->" Match the user's language, including natural Malay–English code-switching."
+            })
+        }
         if(nativeActions.isNotEmpty())append("\nApplication functions are available this turn. Call them only when the user's current request genuinely needs them, in any language or as a follow-up; independent calls (for example the same read for two places, to compare) may be made in parallel. Otherwise answer normally. A call is a proposal Aksara validates and may ask the owner to approve; never claim it ran before its result arrives.")
         if(hostedSearch)append("\nYour own web search is enabled for this turn: use it for current or public facts and cite what you found. Prefer original, Malaysian and international sources; use Indonesian pages when the question concerns Indonesia. In Malay, tell the findings in Malaysian words.")
         frame?.let{append("\n").append(it.instruction())}

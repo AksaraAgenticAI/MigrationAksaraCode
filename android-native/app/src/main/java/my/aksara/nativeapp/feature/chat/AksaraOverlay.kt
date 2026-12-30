@@ -104,7 +104,7 @@ import my.aksara.nativeapp.feature.library.NovelContent
                         AksaraText(uiLabel("Enable microphone","Aktifkan mikrofon"),size=17f,line=22.1f,weight=600,family=AksaraTypography.heading)
                     }
                     Spacer(Modifier.height(17.dp))
-                    AksaraText(uiLabel("Aksara needs microphone permission to listen. Audio is only sent to Gemini Live during an active voice session.","Aksara perlukan izin mikrofon untuk mendengar kau. Audio hanya dihantar ke Gemini Live apabila sesi suara aktif."),size=13f,line=21.45f,weight=500)
+                    AksaraText(uiLabel("Aksara needs microphone permission to listen. Audio is sent to ILMU through the Aksara gateway only during an active cloud voice session.","Aksara perlukan izin mikrofon untuk mendengar kau. Audio dihantar kepada ILMU melalui gateway Aksara hanya semasa sesi suara cloud aktif."),size=13f,line=21.45f,weight=500)
                     Spacer(Modifier.height(22.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraButton(uiLabel("Cancel","Batal"),onClose,Modifier.weight(.37f))

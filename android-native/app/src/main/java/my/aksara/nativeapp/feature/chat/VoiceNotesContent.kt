@@ -43,20 +43,35 @@ import java.util.Date
     var playbackDuration by remember{mutableLongStateOf(0L)}
     val idle=recorder.phase=="idle"&&speech.owner==null&&!saving&&transcriptionJob==null
     fun stopAll(){pending=null;heard="";transcriptionEpoch++;preparingAudio=false;transcriptionJob?.cancel();transcriptionJob=null;recorder.cancel();speech.cancel();listen.stop()}
-    fun transcribeFile(file:java.io.File){
+    fun transcribeFile(file:java.io.File,cloud:Boolean=false){
+        if(transcriptionJob!=null||saving)return
         val app=context.applicationContext as android.app.Application
         listen.stop();val generation=++transcriptionEpoch
         transcriptionJob=scope.launch{
-            status="Transcribing offline"
+            status=if(cloud)"Transcribing via ILMU" else "Transcribing offline"
             try{
-                val result=BundledSpeech.transcribe(app,file,onPreparing={active->
+                suspend fun localTranscript():String=BundledSpeech.transcribe(app,file,onPreparing={active->
                     if(generation==transcriptionEpoch)preparingAudio=active
                 },onProgress={share,words->
                     if(generation==transcriptionEpoch){status="Transcribing offline · $share%";heard=words}
                 })
-                if(generation==transcriptionEpoch){transcript=result;onHistory(false);status="Transcribed offline"}
-            }catch(e:CancellationException){throw e}
-            catch(e:Exception){if(generation==transcriptionEpoch)status=e.message?.take(120)?:"Offline transcription unavailable; audio retained"}
+                var activeCloud=cloud
+                val result=if(cloud)try{
+                    IlmuSecondaryVoice.transcribe(file,allowed={IlmuVoiceConsent.selected(context)}){share,words->
+                        if(generation==transcriptionEpoch){status="Transcribing via ILMU · $share%";heard=words}
+                    }
+                }catch(e:IlmuSecondaryVoice.FileFailure){
+                    if(e.audioSent)throw e
+                    activeCloud=false;status="ILMU unavailable; transcribing offline";localTranscript()
+                }else localTranscript()
+                if(generation==transcriptionEpoch){transcript=result;onHistory(false);status=if(activeCloud)"Transcribed via ILMU" else "Transcribed offline"}
+            }catch(e:TimeoutCancellationException){if(generation==transcriptionEpoch)status="Transcription timed out; audio retained"}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){if(generation==transcriptionEpoch){
+                if(cloud&&heard.isNotBlank()&&transcript.isBlank()){
+                    transcript=heard;onHistory(false);status="ILMU transcription incomplete; partial transcript and audio retained"
+                }else status=e.message?.take(120)?:"Transcription unavailable; audio retained"
+            }}
             finally{if(generation==transcriptionEpoch){preparingAudio=false;transcriptionJob=null;heard=""}}
         }
     }
@@ -109,8 +124,8 @@ import java.util.Date
         val file=recorder.file
         if(recorder.phase=="idle"&&file!=null&&file.isFile&&file.length()>0&&autoTranscribedPath!=file.absolutePath){
             autoTranscribedPath=file.absolutePath
-            // the per-file Groq consent; never upload merely because recording ended.
-            if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&transcript.isBlank()&&transcriptionJob==null)transcribeFile(file)
+            // A new recording uses the selected voice engine; saved history is never uploaded automatically.
+            if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&transcript.isBlank()&&transcriptionJob==null)transcribeFile(file,cloud=IlmuVoiceConsent.selected(context))
         }
     }
     LaunchedEffect(recorder.phase){
@@ -138,7 +153,8 @@ import java.util.Date
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)uiLabel("Stop","Henti") else uiLabel("Play","Mainkan"),{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
-                    if(note.hasAudio)AksaraButton(uiLabel("Transcribe","Transkripsi"),{store.audio(note)?.let(::transcribeFile)},height=36.dp)
+                    if(note.hasAudio)AksaraButton(uiLabel("Transcribe","Transkripsi"),{store.audio(note)?.let{transcribeFile(it)}},height=36.dp,enabled=idle)
+                    if(note.hasAudio&&IlmuVoiceConsent.selected(context))AksaraButton(uiLabel("ILMU (Cloud)","ILMU (Awan)"),{store.audio(note)?.let{transcribeFile(it,cloud=true)}},height=36.dp,enabled=idle)
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.transcript.isNotBlank())AksaraButton(uiLabel("Use","Guna"),{listen.stop();transcript=note.transcript;onHistory(false)},height=36.dp)
@@ -177,7 +193,7 @@ import java.util.Date
                     },enabled=idle&&(!notePlaying||listen.filePlaybackReady),diameter=52.dp,emphasized=true)
                 AudioControl("trash",uiLabel("Discard audio","Buang audio"),{confirmDiscard=true},enabled=idle,tint=AksaraSemanticColour.error)
             }
-            else->AudioControl("mic",uiLabel("Record","Rakam"),{request("record")},enabled=idle,tint=AksaraSemanticColour.error,diameter=52.dp,emphasized=true)
+            else->AudioControl("mic",if(IlmuVoiceConsent.selected(context))uiLabel("Record & transcribe via ILMU","Rakam & transkripsi ILMU") else uiLabel("Record","Rakam"),{request("record")},enabled=idle,tint=AksaraSemanticColour.error,diameter=52.dp,emphasized=true)
         }
     }
     if(confirmDiscard&&recorder.file!=null&&recorder.phase=="idle"){
@@ -187,7 +203,9 @@ import java.util.Date
             AksaraButton(uiLabel("Discard","Buang"),{listen.stop();recorder.cancel();samples.clear();elapsed=0L;confirmDiscard=false},Modifier.weight(1f),height=36.dp,contentColor=AksaraSemanticColour.error)
         }
     }
-    if(recorder.file!=null&&recorder.phase=="idle"&&transcriptionJob==null&&transcript.isBlank())AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let(::transcribeFile)},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+    if(recorder.file!=null&&recorder.phase=="idle"&&transcriptionJob==null&&transcript.isBlank())AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let{transcribeFile(it)}},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+    if(recorder.file!=null&&recorder.phase=="idle"&&transcriptionJob==null&&IlmuVoiceConsent.selected(context))
+        AksaraButton(uiLabel("Transcribe with ILMU (Cloud)","Transkripsi dengan ILMU (Awan)"),{recorder.file?.let{transcribeFile(it,cloud=true)}},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     BasicTextField(transcript,{transcript=it},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=idle)
     if(recorder.file==null&&recorder.phase=="idle")AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())LiveTranscript(speech.partial)

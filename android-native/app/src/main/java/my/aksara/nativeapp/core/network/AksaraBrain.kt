@@ -18,7 +18,8 @@ internal class AksaraBrain private constructor(
     val sections:List<Section>,
     /** The gateway's NATIVE_IDENTITY (contract `persona`): voice and personality shared by every route. */
     val persona:String="",
-    private val productIdentity:String=""
+    private val productIdentity:String="",
+    val voicePolicy:String=""
 ){
     internal data class Section(val id:String,val title:String,val text:String,val domain:String="",val gist:String=""){
         /** What retrieval compares a question with: the subject first, then the facts. */
@@ -160,10 +161,13 @@ internal class AksaraBrain private constructor(
         @Volatile private var cached:AksaraBrain?=null
 
         fun load(context:Context):AksaraBrain=cached?:synchronized(this){
-            cached?:parse(context.applicationContext.assets.open("aksara-brain.json").bufferedReader().use{it.readText()}).also{cached=it}
+            cached?:context.applicationContext.assets.let{assets->
+                parse(assets.open("aksara-brain.json").bufferedReader().use{it.readText()},
+                    assets.open("voice-adaptive-policy.txt").bufferedReader().use{it.readText()})
+            }.also{cached=it}
         }
 
-        internal fun parse(json:String):AksaraBrain{
+        internal fun parse(json:String,voicePolicy:String=""):AksaraBrain{
             val root=JSONObject(json)
             val core=StringBuilder()
             val coreArray=root.getJSONArray("core")
@@ -177,7 +181,7 @@ internal class AksaraBrain private constructor(
                 Section(item.getString("id"),item.getString("title"),item.getString("text"),item.optString("domain"),item.optString("gist"))
             }
             val persona=root.optJSONArray("persona")?.let{rows->(0 until rows.length()).joinToString("\n"){rows.getString(it)}}.orEmpty()
-            return AksaraBrain(core.toString(),sections,persona,root.optString("productIdentity"))
+            return AksaraBrain(core.toString(),sections,persona,root.optString("productIdentity"),voicePolicy)
         }
     }
 }

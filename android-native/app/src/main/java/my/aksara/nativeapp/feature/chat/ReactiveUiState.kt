@@ -11,7 +11,7 @@ internal object ThinkingActivity {
     }
 }
 
-/** Voice status must come from the LiveVoiceClient state, not the Gemini text health check. */
+/** Voice status must come from the LiveVoiceClient state, not a text-provider health check. */
 internal enum class VoiceLinkState(val description: String) {
     IDLE("Sedia"),
     CONNECTING("Menyambung"),

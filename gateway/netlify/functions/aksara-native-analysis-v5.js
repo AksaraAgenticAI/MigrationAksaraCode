@@ -16,7 +16,7 @@ function document(question,text){
  return {characters:s.length,sections:chunks.length,selected,scope:"character_offsets_not_page_numbers"};
 }
 function decisionLedger(history){
- const categories={memory:/\b(memori|memory|privasi)\b/i,routing:/\b(gemini|groq|openrouter|routing|fallback|provider)\b/i,ui:/\b(ui|ikon|header|butang|settings|latar)\b/i,voice:/\b(voice|suara|aoede|mikrofon)\b/i,build:/\b(build|apk|merge|deploy|branch|alpine)\b/i,writing:/\b(puisi|sastera|diksi|rangkap|gaya)\b/i};
+ const categories={memory:/\b(memori|memory|privasi)\b/i,routing:/\b(gemini|groq|openrouter|routing|fallback|provider)\b/i,ui:/\b(ui|ikon|header|butang|settings|latar)\b/i,voice:/\b(voice|suara|mikrofon)\b/i,build:/\b(build|apk|merge|deploy|branch|alpine)\b/i,writing:/\b(puisi|sastera|diksi|rangkap|gaya)\b/i};
  const out=new Map();
  for(const row of (Array.isArray(history)?history:[]).slice(-24)){
   if(row?.role!=="user"||typeof row.content!=="string"||!/\b(jangan|jgn|kekalkan|ubah|tukar|pilih|revert|batalkan|default|maksud aku)\b/i.test(row.content))continue;

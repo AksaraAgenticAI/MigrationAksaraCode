@@ -2923,7 +2923,7 @@ test("Netlify Server preview admits changing mobile IPs only on exact deploy and
  const ctx={ip:"203.0.113.42",deploy:{context:"deploy-preview",published:false,branch:"fix/netlify-streaming-recovery",id:"fixture-deploy"},waitUntil(){}};
  let calls=0,seen;backend.handler=e=>{calls++;seen=e;return Promise.resolve({statusCode:200,body:'{"reply":"fixture"}'});};
  try{
-  assert.deepEqual(config,{path:["/api/aksara-native-stream","/api/aksara-native-stream-preview"],size:"small",region:"cmh",scale:{min:0,max:1}});
+  assert.deepEqual(config,{path:["/api/aksara-native-stream","/api/aksara-native-stream-preview","/api/aksara-voice-asr","/api/aksara-voice-tts"],size:"small",region:"cmh",scale:{min:0,max:1}});
   const mobile=await preview(request(),{...ctx,ip:"203.0.113.99"});
   assert.equal(mobile.status,200);assert.equal((await mobile.text()).trim().split("\n").map(JSON.parse).at(-1).type,"done");
   assert.equal(seen.headers["x-nf-client-connection-ip"],"203.0.113.99");assert.equal(calls,1);calls=0;

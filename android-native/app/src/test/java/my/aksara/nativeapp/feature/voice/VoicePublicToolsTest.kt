@@ -13,35 +13,36 @@ import org.junit.Test
  * arguments, never by reparsing the transcript, and never require a command word.
  */
 class VoicePublicToolsTest {
-    @Test fun declarationsHaveStructuredParametersNotAnEmptyObject(){
-        val d=VoicePublicTools.declarations()
-        assertEquals(5,d.length())
-        for(i in 0 until d.length()){
-            val props=d.getJSONObject(i).getJSONObject("parameters").getJSONObject("properties")
-            assertTrue(d.getJSONObject(i).getString("name"),props.length()>0)
-        }
+    private fun d(json:String)=my.aksara.nativeapp.core.network.NativeActionDirective.parse(JSONObject(json))
+    @Test fun actualOfferedActionsArePublicReadOnly(){
+        assertEquals(setOf("today.crypto","today.github","live.weather","live.prayer"),VoicePublicTools.actions.toSet())
+        assertFalse(VoicePublicTools.admits(d("""{"action":"task.run","prompt":"change files","mode":"code"}""")!!))
+        assertFalse(VoicePublicTools.admits(d("""{"action":"system.monitor","prompt":""}""")!!))
     }
     @Test fun spokenCryptoAndCommitRequestsMapToTheSharedNativeTools(){
-        val crypto=VoicePublicTools.directive("aksara_crypto_quote",JSONObject("""{"symbols":["BTC","ETH"]}"""))!!
+        val crypto=d("""{"action":"today.crypto","prompt":"BTC,ETH"}""")!!
+        assertTrue(VoicePublicTools.admits(crypto))
         assertEquals(NativeToolRouter.Tool.CRYPTO,SemanticNativeActions.request(crypto)!!.tool)
         assertEquals("BTC,ETH",crypto.prompt)
-        // "Berapa harga crypto sekarang" — the model calls without symbols: all coins.
-        assertEquals(NativeToolRouter.Tool.CRYPTO,SemanticNativeActions.request(VoicePublicTools.directive("aksara_crypto_quote",JSONObject())!!)!!.tool)
-        val commits=VoicePublicTools.directive("aksara_project_commits",JSONObject("""{"repository":"gateway"}"""))!!
+        assertTrue(VoicePublicTools.admits(d("""{"action":"today.crypto","prompt":""}""")!!))
+        val commits=d("""{"action":"today.github","prompt":"gateway"}""")!!
+        assertTrue(VoicePublicTools.admits(commits))
         assertEquals(NativeToolRouter.Tool.COMMIT,SemanticNativeActions.request(commits)!!.tool)
     }
     @Test fun liveFactsNeedANamedPlaceAndNeverUseDeviceLocation(){
-        val weather=VoicePublicTools.directive("aksara_weather",JSONObject("""{"place":"Johor Bahru","when":"tomorrow"}"""))!!
+        val weather=d("""{"action":"live.weather","prompt":"Johor Bahru","when":"tomorrow"}""")!!
+        assertTrue(VoicePublicTools.admits(weather))
         val request=LiveFactAction.request(weather,null)!!
         assertEquals("Johor Bahru",request.getJSONObject("liveFact").getString("place"))
         assertFalse(request.has("coarseLocation"))
-        assertNull(VoicePublicTools.directive("aksara_weather",JSONObject("""{"place":"","when":"today"}""")))
-        assertNull(VoicePublicTools.directive("aksara_prayer_times",JSONObject("""{"place":"Ipoh","when":"current"}""")))
+        assertFalse(VoicePublicTools.admits(d("""{"action":"live.weather","prompt":"","when":"today"}""")!!))
+        assertNull(d("""{"action":"live.prayer","prompt":"Ipoh","when":"current"}"""))
+        assertFalse(VoicePublicTools.admits(weather,false))
     }
     @Test fun unknownFunctionsAndExtraArgumentsAreRejected(){
-        assertNull(VoicePublicTools.directive("aksara_public_lookup",JSONObject()))
-        assertNull(VoicePublicTools.directive("aksara_crypto_quote",JSONObject("""{"symbols":["DOGE"]}""")))
-        assertNull(VoicePublicTools.directive("aksara_crypto_quote",JSONObject("""{"symbols":["BTC"],"memory":"x"}""")))
+        assertNull(d("""{"action":"unknown.action","prompt":""}"""))
+        assertNull(d("""{"action":"today.crypto","prompt":"DOGE"}"""))
+        assertNull(d("""{"action":"today.crypto","prompt":"BTC","memory":"x"}"""))
     }
     @Test fun devicePrayerZoneIsSentInsteadOfCoordinates(){
         val prayer=my.aksara.nativeapp.core.network.NativeActionDirective.parse(JSONObject("""{"action":"live.prayer","prompt":"","when":"tomorrow"}"""))!!
@@ -72,10 +73,9 @@ class VoicePublicToolsTest {
 
     @Test fun productKnowledgeComesFromTheSharedBrainAndIsBounded(){
         val brain=my.aksara.nativeapp.core.network.AksaraBrain.parse(java.io.File("src/main/assets/aksara-brain.json").readText())
-        fun ask(topic:String)=VoicePublicTools.knowledge(brain,JSONObject().put("topic",topic))
-        assertTrue(ask("Dreaming Memory")!!.contains("DREAMING MEMORY"))
-        assertTrue(ask("zzz")!!.contains("GAMBARAN KESELURUHAN AKSARA"))
-        assertTrue(ask("Cortex")!!.length<=3200)
-        assertNull(ask(" "));assertNull(VoicePublicTools.knowledge(brain,JSONObject("""{"topic":"x","memory":"y"}""")))
+        fun ask(topic:String)=brain.excerpt(brain.rank(topic,limit=3).ifEmpty{listOf(brain.sections.first().id)},3200)
+        assertTrue(ask("Dreaming Memory").contains("DREAMING MEMORY"))
+        assertTrue(ask("zzz").contains("GAMBARAN KESELURUHAN AKSARA"))
+        assertTrue(ask("Cortex").length<=3200)
     }
 }

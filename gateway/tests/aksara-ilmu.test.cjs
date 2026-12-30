@@ -1238,3 +1238,41 @@ for(const production of [false,true])test(`Server ${production?"production":"pre
    assert.ok(!frames.some(x=>x.type==="ping"));assert.deepEqual(only(store).held,{});
   });
 });
+
+test("ASR seconds and TTS characters share text ILMU CAS spend/concurrency and release cancelled holds",async()=>{
+ const when=Date.UTC(2026,11,30,5);
+ await using({env:{ILMU_MAX_CONCURRENT:"2",ILMU_DAILY_LIMIT_PER_IP_MYR:"0.5",ILMU_DAILY_LIMIT_MYR:"0.5",ILMU_WEEKLY_LIMIT_MYR:"1",ILMU_MONTHLY_LIMIT_MYR:"1"},fetch:async()=>{throw Error("no external call");}},async store=>{
+  const event={headers:{"x-nf-client-connection-ip":"203.0.113.42"}};
+  await Credentials.run(event,async()=>{
+   const asr=await Ilmu.reserveSpeech("ilmu-asr-v4.2",1790,when+1790000,when);
+   assert.equal(asr.amount,358000);assert.equal(Object.keys(only(store).held).length,1);
+   const tts=await Ilmu.reserveSpeech("ilmu-tts-v2.1",100,when+60000,when);
+   assert.equal(tts.amount,8000);
+   await assert.rejects(Ilmu.reserveSpeech("ilmu-tts-v2.1",10,when+60000,when),{reason:"too_many_at_once"});
+   asr.usage={seconds:2.5};await Ilmu.settle(asr,when+1000);
+   tts.charged=false;await Ilmu.settle(tts,when+1000);
+   assert.equal(only(store).spent,500);assert.deepEqual(only(store).held,{});
+   const text=await Ilmu.reserve({model:Ilmu.FAST,messages:[{role:"user",content:"test"}],max_tokens:20},when+1000);
+   text.usage={prompt_tokens:500,completion_tokens:100};await Ilmu.settle(text,when+1000);
+   assert.equal(only(store).spent,720);
+   await assert.rejects(Ilmu.reserveSpeech("ilmu-tts-v2.1",10000,when+60000,when+1000),{reason:"daily_limit"});
+   assert.equal(Object.keys(only(store).held).length,0);
+  });
+ });
+});
+
+test("a partially depleted paid allowance still admits bounded ASR seconds without raising any limit",async()=>{
+ const when=Date.UTC(2026,11,30,5);
+ await using({env:{ILMU_MAX_CONCURRENT:"2",ILMU_DAILY_LIMIT_MYR:"0.1",ILMU_DAILY_LIMIT_PER_IP_MYR:"0.05"},fetch:async()=>{throw Error("no external call");}},async store=>{
+  await Credentials.run({headers:{"x-nf-client-connection-ip":"203.0.113.42"}},async()=>{
+   const hold=await Ilmu.reserveSpeech("ilmu-asr-v4.2",1790,when+1790000,when);
+   assert.equal(hold.amount,50000);assert.equal(Object.values(only(store).held)[0].amount,50000);
+   await assert.rejects(Ilmu.reserveSpeech("ilmu-tts-v2.1",1,when+60000,when),{reason:"ip_daily_limit"});
+   hold.usage={seconds:25};await Ilmu.settle(hold,when+25000);
+   const remainder=await Ilmu.reserveSpeech("ilmu-asr-v4.2",1790,when+1790000,when+25000);
+   assert.equal(remainder.amount,45000);
+   remainder.charged=false;await Ilmu.settle(remainder,when+25000);
+   assert.equal(only(store).spent,5000);assert.deepEqual(only(store).held,{});
+  });
+ });
+});
