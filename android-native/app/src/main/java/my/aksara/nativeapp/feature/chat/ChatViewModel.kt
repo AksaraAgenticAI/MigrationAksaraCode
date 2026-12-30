@@ -155,6 +155,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
+                    my.aksara.nativeapp.feature.backup.RestoreRecovery.awaitReady(app)
                     runCatching { RetiredChatGptAccount.erase(app) }
                     runCatching { ChatBackupCoordinator.cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir) }
                 }
@@ -1243,8 +1244,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
 
     fun exportSessions(startId: String? = null): String = sessionMutations.exportSessions(startId)
     suspend fun deleteSession(startId: String): Boolean = keepingMarks { sessionMutations.deleteSession(startId) }
-    suspend fun pinSession(startId:String,on:Boolean):Boolean = sessionMarks.change { it.withPinned(startId,on) }
-    suspend fun renameSession(startId:String,title:String):Boolean = sessionMarks.change { it.withTitle(startId,title) }
+    suspend fun pinSession(startId:String,on:Boolean):Boolean = !archiveMutation&&sessionMarks.change { it.withPinned(startId,on) }
+    suspend fun renameSession(startId:String,title:String):Boolean = !archiveMutation&&sessionMarks.change { it.withTitle(startId,title) }
     private suspend fun keepingMarks(remove:suspend()->Boolean):Boolean {
         val marks=state.value.sessionMarks
         if(marks.pinned.isEmpty()&&marks.titles.isEmpty())return remove()

@@ -61,6 +61,39 @@ internal object BackupSettings {
             if(!editor.commit())throw IOException("Settings unavailable")
         }
     }
+    /** Exact undo values for allowlisted keys only. Preserve absent keys and
+     * legacy preference types without copying credentials or consent settings. */
+    fun undoSnapshot(store:(String)->SharedPreferences):ByteArray = JSONObject().apply {
+        stores.forEach{(name,keys)->
+            val all=store(name).all
+            put(name,JSONObject().apply{keys.keys.forEach{key->
+                if(all.containsKey(key))all[key]?.let{value->
+                    val type=when(value){is String->"s";is Boolean->"b";is Int->"i";is Long->"l";is Float->"f";is Set<*>->"set";else->error("Unsupported preference")}
+                    put(key,JSONObject().put("type",type).put("value",if(value is Set<*>)JSONArray(value.toList()) else value))
+                }
+            }})
+        }
+    }.toString().toByteArray(Charsets.UTF_8)
+    fun undo(values:ByteArray,store:(String)->SharedPreferences) {
+        val json=JSONObject(String(values,Charsets.UTF_8))
+        for((name,keys) in stores) {
+            val saved=json.optJSONObject(name)?:continue
+            val editor=store(name).edit()
+            keys.keys.forEach{key->
+                editor.remove(key)
+                saved.optJSONObject(key)?.let{row->when(row.getString("type")){
+                    "s"->editor.putString(key,row.getString("value"))
+                    "b"->editor.putBoolean(key,row.getBoolean("value"))
+                    "i"->editor.putInt(key,row.getInt("value"))
+                    "l"->editor.putLong(key,row.getLong("value"))
+                    "f"->editor.putFloat(key,row.getDouble("value").toFloat())
+                    "set"->editor.putStringSet(key,row.getJSONArray("value").let{a->(0 until a.length()).map{a.getString(it)}.toSet()})
+                    else->throw IOException("Unsupported restore preference")
+                }}
+            }
+            if(!editor.commit())throw IOException("Settings recovery unavailable")
+        }
+    }
     fun decode(json:JSONObject):Map<String,Map<String,Any>> = stores.mapNotNull{(name,keys)->
         val saved=json.optJSONObject(name)?:return@mapNotNull null
         name to keys.mapNotNull{(key,type)->saved.opt(key)?.takeIf{matches(it,type)}?.let{key to it}}.toMap()

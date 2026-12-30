@@ -126,6 +126,7 @@ class SessionStore(context: Context) {
         return String(cipher.doFinal(bytes, 13, bytes.size - 13), Charsets.UTF_8)
     }
     private fun writeEncrypted(target: AtomicFile, plaintext: String) {
+        my.aksara.nativeapp.feature.backup.RestoreRecovery.requireReady()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = byteArrayOf(1) + cipher.iv + cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         val stream = target.startWrite()
@@ -146,6 +147,7 @@ class SessionStore(context: Context) {
     internal suspend fun eraseAll() = withContext(Dispatchers.IO) { archive.erase(); streamCheckpoint.delete() }
     /** Only sessions whose messages changed are rewritten; see [SegmentedArchive]. */
     suspend fun save(messages: List<Message>, starts: List<String>? = null) = withContext(Dispatchers.IO) {
+        my.aksara.nativeapp.feature.backup.RestoreRecovery.requireReady()
         archive.commit(messages, starts ?: archive.currentStarts())
         // Only discard the sidecar after the canonical commit succeeds.
         checkpoint.settle(messages)

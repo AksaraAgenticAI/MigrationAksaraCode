@@ -43,4 +43,8 @@ internal class ChatWorkspaceCheckpointCoordinator(
         workspaceCheckpointJob?.cancelAndJoin()
         workspaceCheckpointMutex.withLock { store.clearWorkspaceCheckpoint() }
     }
+    suspend fun pauseForRestore() {
+        workspaceCheckpointJob?.cancelAndJoin()
+        workspaceCheckpointMutex.withLock { /* any noncancellable disk write has settled */ }
+    }
 }

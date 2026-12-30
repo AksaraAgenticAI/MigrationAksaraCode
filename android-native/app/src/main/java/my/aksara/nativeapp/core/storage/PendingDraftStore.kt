@@ -75,6 +75,7 @@ class PendingDraftStore(context:Context) {
         }
     }
     suspend fun save(items:List<PendingDraft>) = withContext(Dispatchers.IO) {
+        my.aksara.nativeapp.feature.backup.RestoreRecovery.requireReady()
         require(items.size<=OfflineDraftPolicy.MAX_COUNT)
         val payload=JSONArray().apply{items.forEach {
             require(it.text.length<=OfflineDraftPolicy.MAX_TEXT)

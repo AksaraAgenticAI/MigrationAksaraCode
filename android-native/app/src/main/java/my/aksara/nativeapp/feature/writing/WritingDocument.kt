@@ -146,6 +146,7 @@ internal data class WritingShelf(val documents:List<WritingDocument>,val unreada
 
 /** One app-private file per document. A save replaces the whole file or leaves the previous one untouched. */
 internal class WritingStore(private val folder:File,private val clock:()->Long=System::currentTimeMillis) {
+    internal var beforeAccess:()->Unit={}
     private fun valid(id:String)=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
     private fun file(id:String):File {require(valid(id)){"Invalid document"};return File(folder,"$id.json")}
     fun create(like:WritingDocument?=null,poem:Boolean=false):WritingDocument {
@@ -154,14 +155,16 @@ internal class WritingStore(private val folder:File,private val clock:()->Long=S
             face=like?.face?:TypeFace.MONO,size=like?.size?:17,created=now,updated=now,poem=poem)
     }
     @Synchronized fun list():WritingShelf {
+        beforeAccess()
         var unreadable=0
         val documents=folder.listFiles().orEmpty().filter{it.extension=="json"&&valid(it.nameWithoutExtension)}.mapNotNull{file->
             runCatching{WritingCodec.decode(file.readText(Charsets.UTF_8),file.nameWithoutExtension)}.getOrElse{unreadable++;null}
         }.sortedByDescending{it.updated}
         return WritingShelf(documents,unreadable)
     }
-    @Synchronized fun load(id:String):WritingDocument=WritingCodec.decode(file(id).readText(Charsets.UTF_8),id)
+    @Synchronized fun load(id:String):WritingDocument {beforeAccess();return WritingCodec.decode(file(id).readText(Charsets.UTF_8),id)}
     @Synchronized fun save(document:WritingDocument) {
+        beforeAccess()
         val target=file(document.id)
         if(!folder.isDirectory&&!folder.mkdirs())throw IOException("Storage unavailable")
         val temporary=File(folder,document.id+".part")
@@ -178,7 +181,13 @@ internal class WritingStore(private val folder:File,private val clock:()->Long=S
         return load(id).copy(id=UUID.randomUUID().toString(),title=title,created=now,updated=now).also(::save)
     }
     @Synchronized fun delete(id:String) {
+        beforeAccess()
         val target=file(id)
         if(target.exists()&&!target.delete())throw IOException("Could not delete document")
+    }
+    @Synchronized fun restore(documents:List<WritingDocument>,replace:Boolean) {
+        val here=list().documents.mapTo(HashSet()){it.id}
+        documents.filter{replace||it.id !in here}.forEach(::save)
+        if(replace){val kept=documents.mapTo(HashSet()){it.id};here.filter{it !in kept}.forEach(::delete)}
     }
 }

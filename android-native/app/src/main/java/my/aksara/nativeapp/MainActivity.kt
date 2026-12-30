@@ -158,10 +158,16 @@ class MainActivity : ComponentActivity() {
             runCatching { NativeEntry.shortcuts(applicationContext) }
         }
         setContent {
+            val recovery by my.aksara.nativeapp.feature.backup.RestoreRecovery.state.collectAsStateWithLifecycle()
             val request by launchRequest.collectAsStateWithLifecycle()
             val locked by vaultLocked.collectAsStateWithLifecycle()
             val notice by vaultStatus.collectAsStateWithLifecycle()
-            if(locked) {
+            if(recovery!=my.aksara.nativeapp.feature.backup.RestoreRecovery.State.READY) {
+                my.aksara.nativeapp.feature.backup.RestoreRecoveryScreen(recovery){
+                    my.aksara.nativeapp.feature.backup.RestoreRecovery.retry(applicationContext)
+                }
+                ReportDrawn()
+            } else if(locked) {
                 my.aksara.nativeapp.feature.chat.AksaraVaultGate(notice){authenticateVault{setVaultLocked(false)}}
                 ReportDrawn()
             } else {

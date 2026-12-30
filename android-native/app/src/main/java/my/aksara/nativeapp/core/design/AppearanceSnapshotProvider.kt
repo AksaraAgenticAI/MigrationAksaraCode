@@ -19,6 +19,8 @@ class AppearanceSnapshotProvider : ContentProvider() {
         check(Binder.getCallingUid()==Process.myUid()) {"Appearance snapshot is local to Aksara"}
         if(method!="snapshot")return null
         val owner=context?:return null
+        my.aksara.nativeapp.feature.backup.RestoreRecovery.start(owner)
+        my.aksara.nativeapp.feature.backup.RestoreRecovery.requireReady()
         return appearanceSnapshot(owner.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE),
             File(owner.filesDir,"aksara_wallpaper.jpg"))
     }

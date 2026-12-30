@@ -34,6 +34,7 @@ import org.schabi.newpipe.App as NewPipeApp
 class AksaraApplication : MochyHostApplication(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
+        if(processSuffix().isEmpty())my.aksara.nativeapp.feature.backup.RestoreRecovery.start(this)
         AppExits.follow(baseContext)
         // Before any other start-up: Mochy's process has folders of its own, and the language is Aksara's.
         AppLanguage.follow(baseContext)

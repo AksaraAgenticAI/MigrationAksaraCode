@@ -17,6 +17,7 @@ import my.aksara.nativeapp.core.storage.*
 import my.aksara.nativeapp.feature.backup.*
 import my.aksara.nativeapp.feature.voice.VoiceNoteStore
 import my.aksara.nativeapp.feature.writing.WritingDrafts
+import my.aksara.nativeapp.feature.writing.WritingStore
 
 /** Writes and restores a backup with the chat's own stores, locks and state, like the local erase does. */
 internal class ChatBackupCoordinator(
@@ -134,13 +135,14 @@ internal class ChatBackupCoordinator(
 
     /**
      * Everything is prepared and proved before the first change. Each store is written as a whole; if one of them fails,
-     * chat and memory go back to what they were. Only the parts that are in the backup are touched. False means that all
+     * a durable encrypted undo generation restores every affected store. Only selected parts are touched. False means that all
      * of it is back except the names and pins of conversations.
      */
     override suspend fun restore(backup:OpenedBackup,replace:Boolean):Boolean=withContext(Dispatchers.Main.immediate) {
         if(!ready())throw IOException("Storage not ready")
         val staging=File(app.noBackupFilesDir,"backup-sealed-"+java.util.UUID.randomUUID())
         val stageKeys=mutableMapOf<String,BackupKey>()
+        var recovered=true
         setArchiveMutation(true)
         try{
             val job=currentCoroutineContext().job
@@ -163,20 +165,69 @@ internal class ChatBackupCoordinator(
             derivedContext.awaitPendingClear()
             job.ensureActive()
             withContext(NonCancellable){
-                val added=archiveMutex.withLock{contextMutex.withLock{pendingMutex.withLock{commit(content,replace,staging,stageKeys)}}}
-                val chat=BackupPart.CHAT in content.parts
-                if(chat||BackupPart.MEMORY in content.parts)derivedContext.scheduleClear()
-                // False only when this phone's own list of names and pins cannot be read; it is then kept.
-                !chat||sessionMarks.change{here->if(replace)content.marks.remapped{id->id.takeIf{it in added}} else BackupMerge.marks(here,content.marks,added)}
+                workspaceCheckpoint.pauseForRestore()
+                val committed=archiveMutex.withLock{contextMutex.withLock{pendingMutex.withLock{sessionMarks.withRestore{writeMarks->
+                    // The Typewriter queue and Voice Notes use these same owners;
+                    // no queued autosave can race the undo generation or rollback.
+                    WritingDrafts.withRestore(app){writing->VoiceNoteStore.withRestore {
+                        val journal=RestoreRecovery.journal(app)
+                        val before=mutable.value;val beforeMemory=readContext()
+                        suspend fun undo() {
+                            withContext(Dispatchers.IO) {
+                                journal.rollback{values->BackupSettings.undo(values,::preferences)}
+                            }
+                            // Raw undo restores the exact encrypted generation; reset
+                            // the archive's memoized segment/manifest references too.
+                            store.loadSnapshot()
+                            writeContext(beforeMemory)
+                            mutable.value=before
+                        }
+                        withContext(Dispatchers.IO){journal.lock()}.use {
+                            val committed=try {
+                                if(BackupPart.CHAT in content.parts||BackupPart.MEMORY in content.parts)derivedContext.clearDerivedContext()
+                                withContext(Dispatchers.IO) {
+                                    val prefs=if(BackupPart.SETTINGS in content.parts&&replace)BackupSettings.undoSnapshot(::preferences) else "{}".toByteArray()
+                                    journal.prepare(RestoreRecovery.targetIds(content.parts,replace),prefs)
+                                }
+                                val committed=commit(content,replace,staging,stageKeys,writing,writeMarks)
+                                withContext(Dispatchers.IO){journal.finish()}
+                                committed
+                            }catch(e:Throwable){
+                                try{undo()}catch(rollback:Throwable){
+                                    recovered=false
+                                    e.addSuppressed(rollback)
+                                    // Keep all canonical mutations gated until this exact
+                                    // rollback and cache reset can complete, or cold start.
+                                    RestoreRecovery.failed {
+                                        withContext(Dispatchers.Main.immediate) {
+                                            archiveMutex.withLock{contextMutex.withLock{pendingMutex.withLock{
+                                                WritingDrafts.withRestore(app){VoiceNoteStore.withRestore {
+                                                    withContext(Dispatchers.IO){journal.lock()}.use{undo()}
+                                                }}
+                                                setArchiveMutation(false)
+                                            }}}
+                                        }
+                                    }
+                                }
+                                throw e
+                            }
+                            committed
+                        }
+                    }}
+                }}}}
+                committed.publish()
+                if(BackupPart.CHAT in content.parts||BackupPart.MEMORY in content.parts)derivedContext.scheduleClear()
+                committed.marksRestored
             }
         }finally{
-            setArchiveMutation(false)
+            if(recovered)setArchiveMutation(false)
             withContext(NonCancellable+Dispatchers.IO){stageKeys.clear();staging.deleteRecursively()}
         }
     }
 
-    /** Returns the conversations that came from the backup. */
-    private suspend fun commit(content:BackupContent,replace:Boolean,staging:File,stageKeys:Map<String,BackupKey>):Set<String> {
+    private data class Committed(val marksRestored:Boolean,val publish:()->Unit)
+    /** Write canonical stores; publish only after the undo journal retires. */
+    private suspend fun commit(content:BackupContent,replace:Boolean,staging:File,stageKeys:Map<String,BackupKey>,writing:WritingStore,writeMarks:suspend (SessionMarks)->Boolean):Committed {
         val before=mutable.value;val beforeMemory=readContext()
         val chat=BackupPart.CHAT in content.parts
         val phone=conversations(before)
@@ -193,27 +244,26 @@ internal class ChatBackupCoordinator(
         val messages=sessions.flatten();val starts=sessions.map{it.first().id}
         val pending=if(!chat)before.pendingDrafts else if(replace)content.pending else BackupMerge.pending(before.pendingDrafts,content.pending)
         val memory=withContext(Dispatchers.Default){
-            val saved=content.memory
+            val saved=content.memory.takeIf{BackupPart.MEMORY in content.parts}
             val next=if(saved==null)beforeMemory else if(replace)AksaraContinuousLearning.restore(BackupMerge.replaced(saved,messages)) else AksaraContinuousLearning.restore(BackupMerge.memory(beforeMemory,saved))
             // A replaced archive can also take away the conversation that this phone's own summary describes.
             if(chat&&replace&&saved==null)BackupMerge.replaced(next,messages) else next
         }
-        try{
-            if(chat){store.save(messages,starts);pendingStore.save(pending)}
-            if(memory!=beforeMemory)contextStore.save(memory)
-            if(BackupPart.WRITING in content.parts)WritingDrafts.restore(app,content.drafts,replace)
-            withContext(Dispatchers.IO){files(content,replace,staging,stageKeys)}
-        }catch(e:Throwable){
-            // Best effort in both directions: the first error is the one that is reported.
-            if(chat){runCatching{store.save(phone.flatten(),phone.map{it.first().id})};runCatching{pendingStore.save(before.pendingDrafts)}}
-            if(memory!=beforeMemory)runCatching{contextStore.save(beforeMemory)}
-            throw e
-        }
-        if(chat&&replace){incrementEraseEpoch();clearAttachment();workspaceCheckpoint.erase()}
-        writeContext(memory)
+        if(chat){store.save(messages,starts);pendingStore.save(pending)}
+        if(memory!=beforeMemory)contextStore.save(memory)
+        if(BackupPart.WRITING in content.parts)withContext(Dispatchers.IO){writing.restore(content.drafts,replace)}
+        withContext(Dispatchers.IO){files(content,replace,staging,stageKeys)}
+        val added=if(replace)starts.toHashSet() else starts.toHashSet()-phone.mapTo(HashSet()){it.first().id}
+        val marks=if(replace)content.marks.remapped{id->id.takeIf{it in added}} else BackupMerge.marks(before.sessionMarks,content.marks,added)
+        val marksRestored=!chat||writeMarks(marks)
+        if(chat&&replace)workspaceCheckpoint.erase()
         val mode=preferences("aksara_native_thinking").getString("mode",null)?.takeIf{replace&&it in setOf("cahaya","adaptive","gelap")}
+        return Committed(marksRestored){
+        if(chat&&replace){incrementEraseEpoch();clearAttachment()}
+        writeContext(memory)
         mutable.update{current->
-            val shown=current.copy(memoryEnabled=memory.memoryEnabled,memoryNotes=memory.memoryNotes,learning=AksaraContinuousLearning.snapshot(memory),mode=mode?:current.mode)
+            val shown=current.copy(memoryEnabled=memory.memoryEnabled,memoryNotes=memory.memoryNotes,learning=AksaraContinuousLearning.snapshot(memory),mode=mode?:current.mode,
+                sessionMarks=if(chat&&marksRestored)marks else current.sessionMarks)
             when{
                 !chat->shown
                 replace->clearAnswerDiagnostics(shown.copy(messages=emptyList(),archive=messages,sessionStarts=starts,pendingDrafts=pending,
@@ -221,7 +271,7 @@ internal class ChatBackupCoordinator(
                 else->shown.copy(archive=messages,sessionStarts=starts,pendingDrafts=pending)
             }
         }
-        return if(replace)starts.toHashSet() else starts.toHashSet()-phone.mapTo(HashSet()){it.first().id}
+        }
     }
 
     private fun files(content:BackupContent,replace:Boolean,staging:File,stageKeys:Map<String,BackupKey>) {
@@ -242,7 +292,9 @@ internal class ChatBackupCoordinator(
             // The note's own record goes last, so a recording without its record is never shown as a note.
             val names=content.files.filter{it.startsWith("voice/")}.sortedBy{it.endsWith(".json")}
             for(name in names){val target=home(name);if(replace||!File(folder,target.nameWithoutExtension+".json").isFile)move(name,target)}
-            if(replace){val kept=names.mapTo(HashSet()){it.removePrefix("voice/")};folder.listFiles().orEmpty().filter{it.name !in kept}.forEach{it.delete()}}
+            if(replace){val kept=names.mapTo(HashSet()){it.removePrefix("voice/")};folder.listFiles().orEmpty().filter{it.name !in kept}.forEach{
+                if(!it.delete()&&it.exists())throw IOException("Voice Notes could not be replaced")
+            }}
         }
         if(BackupPart.SETTINGS in content.parts&&replace){
             for(name in BackupArchive.pictures.keys)if(name in content.files)move(name,home(name))

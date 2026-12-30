@@ -68,6 +68,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - History, drafts and memory are encrypted on the device, and keys are protected by the Android Keystore.
 - **Vault** can lock the app with the device's own authentication.
 - Text sent to a cloud provider falls under that provider's policy. A JSON export is plain text.
+- **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal and offers Retry; portable backups still use the owner's passphrase and keep their existing format.
 
 ### Feature status
 

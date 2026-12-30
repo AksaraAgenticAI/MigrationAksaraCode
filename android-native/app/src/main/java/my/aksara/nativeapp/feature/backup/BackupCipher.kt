@@ -26,6 +26,9 @@ internal class BackupException(val problem:BackupProblem):IOException(problem.na
  * is the last one, so a piece that is changed, moved, missing or added is refused. The header is bound to every piece.
  */
 internal class BackupKey private constructor(private val secret:SecretKey,internal val header:ByteArray) {
+    /** Only for the device-private restore journal. This material must itself be
+     * sealed with the device Keystore key; it is never a portable backup entry. */
+    internal fun journalMaterial():ByteArray=header+secret.encoded
     fun seal(target:OutputStream):OutputStream {target.write(header);return Sealed(target)}
     /** [source] must stand at the start of the file; its header has to be the one this key was made from. */
     fun open(source:InputStream):InputStream {
@@ -89,6 +92,12 @@ internal class BackupKey private constructor(private val secret:SecretKey,intern
     }
 
     companion object {
+        internal fun fromJournalMaterial(value:ByteArray):BackupKey {
+            require(value.size==HEADER+32)
+            val header=value.copyOfRange(0,HEADER)
+            require(header.copyOf(MAGIC.size).contentEquals(MAGIC)&&header[8]==VERSION)
+            return BackupKey(SecretKeySpec(value.copyOfRange(HEADER,value.size),"AES"),header)
+        }
         private val MAGIC="AKSARABK".toByteArray(Charsets.US_ASCII)
         private const val VERSION:Byte=1
         private const val SALT=16

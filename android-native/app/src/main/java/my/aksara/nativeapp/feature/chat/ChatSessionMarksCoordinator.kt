@@ -32,6 +32,14 @@ internal class ChatSessionMarksCoordinator(private val store:SessionStore,privat
         } catch(e:CancellationException){throw e}
         catch(_:Exception){false}
     }
+    /** Persist for the enclosing restore; publish only with the other stores. */
+    suspend fun <T> withRestore(block:suspend (suspend (SessionMarks)->Boolean)->T):T=mutex.withLock {
+        block { value->
+            if(!readable||!mutable.value.loaded)false else try{store.writeSessionMarks(value);true}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){false}
+        }
+    }
     /** Follow a session across message deletion, or forget it once deleted. */
     suspend fun reconcile(before:List<ArchivedConversation>,after:List<ArchivedConversation>) {
         change{marks->marks.remapped{id->followSession(id,before,after)}}

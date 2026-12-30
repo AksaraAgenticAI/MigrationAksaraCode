@@ -113,6 +113,7 @@ class SessionContextStore(context:Context) {
         SavedConversationContext.decode(obj)
     }
     suspend fun save(data:SavedConversationContext)=withContext(Dispatchers.IO) {
+        my.aksara.nativeapp.feature.backup.RestoreRecovery.requireReady()
         val obj=data.encode()
         val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE,key()) }
         val bytes=byteArrayOf(1)+cipher.iv+cipher.doFinal(obj.toString().toByteArray(Charsets.UTF_8))
