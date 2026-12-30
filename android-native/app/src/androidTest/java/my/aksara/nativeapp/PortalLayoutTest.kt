@@ -178,6 +178,7 @@ class PortalLayoutTest {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithTag("dashboard-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
         compose.onNodeWithTag("dashboard-module-literature").performClick()
+        compose.onNodeWithTag("explore-option-literature").assertIsDisplayed().performClick()
         compose.waitUntil(5_000L){compose.onAllNodesWithText("Explore Poems").fetchSemanticsNodes().isNotEmpty()}
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-panel").fetchSemanticsNodes().isNotEmpty()}
@@ -201,9 +202,10 @@ class PortalLayoutTest {
             compose.runOnIdle{assertEquals(target,dialogs.dialog);dialogs.closeDialog();assertEquals(CortexDialogState.DASHBOARD,dialogs.dialog)}
         }
         val grid=compose.onNodeWithTag("cortex-dashboard-grid")
-        for((id,target) in listOf("ssh" to "SSH","github" to "GitHub","ubuntu" to "Settings:Ubuntu","opencode" to "Settings:OpenCode","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
+        for((id,target) in listOf("projects" to "Projects","backup" to "Backup","ssh" to "SSH","github" to "GitHub","ubuntu" to "Settings:Ubuntu","opencode" to "Settings:OpenCode","packages" to "Packages","doctor" to "Doctor","keyboard" to "Settings:Keyboard","storage" to "Storage")){
             grid.performScrollToNode(hasTestTag("dashboard-module-cortex-$id"))
             compose.onNodeWithTag("dashboard-module-cortex-$id").assertIsDisplayed().performClick()
+            compose.onNodeWithTag("explore-option-cortex-$id").assertIsDisplayed().performClick()
             opens(target)
         }
         compose.waitUntil(5_000L){runCatching{grid.performScrollToNode(hasText("Terminal"))}.isSuccess}

@@ -145,3 +145,13 @@ test('every Explore logo is black and white', () => {
     }
   }
 });
+
+test("Explore cards show a single category line above the original logo and defer launches",()=>{
+ const card=panel.slice(panel.indexOf("fun DashboardCard("),panel.indexOf("fun ExploreMenu("));
+ assert.match(modules,/dashboard_mochy,category="Music"/);
+ assert.match(card,/AksaraText\(primary,[^\n]*maxLines=1[\s\S]*painterResource\(module.artwork\)/);
+ assert.doesNotMatch(card,/module.secondary/);
+ assert.match(panel,/DashboardCard\(module,heights\[index\],fit\)\{onCategory\(module.category\)\}/);
+ assert.match(panel,/ExploreMenu\(title,available,.*openModule\(context,it,onNavigate\)/);
+ assert.match(panel,/modules.filter\{it.category==title\}/);
+});

@@ -36,7 +36,7 @@ internal object DashboardModules {
     const val CRYPTO_ROUTE="crypto"
 
     val all=listOf(
-        DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY,artwork=R.drawable.dashboard_mochy),
+        DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY,artwork=R.drawable.dashboard_mochy,category="Music"),
         DashboardModule("streaming","Stream","Videos & Channels","film",activity=STREAMING_ACTIVITY,artwork=R.drawable.dashboard_stream),
         DashboardModule("editor","Editor","Video Projects","video-editor",activity=EDITOR_ACTIVITY,artwork=R.drawable.dashboard_editor),
         DashboardModule("studio","Studio","Generative Media","image-generation",route=STUDIO_ROUTE,artwork=R.drawable.dashboard_studio),
@@ -59,7 +59,8 @@ internal data class DashboardModule(
     val icon:String,
     val activity:String?=null,
     val route:String?=null,
-    @param:DrawableRes val artwork:Int?=null
+    @param:DrawableRes val artwork:Int?=null,
+    val category:String=primary
 )
 
 internal fun availableModules(modules:List<DashboardModule>,resolves:(String)->Boolean):List<DashboardModule> =

@@ -17,7 +17,7 @@ import my.aksara.nativeapp.feature.dashboard.*
 
 /** The Explore Cortex cards in display order. A route is the workspace dialog the card opens. A
  * "Settings:" route is a page of Cortex Settings, which keeps its own entry. */
-internal val cortexHubModules=listOf(
+private val cortexDestinations=listOf(
     DashboardModule("cortex-ubuntu","Ubuntu","Native ELF Loader","terminal",route="Settings:Ubuntu",artwork=R.drawable.dashboard_ubuntu),
     DashboardModule("cortex-opencode","OpenCode","Coding Agent","code",route="Settings:OpenCode",artwork=R.drawable.dashboard_opencode),
     DashboardModule("cortex-github","GitHub","Repositories","github",route="GitHub",artwork=R.drawable.dashboard_github),
@@ -29,8 +29,9 @@ internal val cortexHubModules=listOf(
     DashboardModule("cortex-packages","Packages","Tools & Software","package",route="Packages",artwork=R.drawable.dashboard_packages),
     DashboardModule("cortex-storage","Storage","Space & Cleanup","storage",route="Storage",artwork=R.drawable.dashboard_storage)
 )
+internal val cortexHubModules=cortexDestinations.distinctBy{it.category}
 internal fun isCortexHubPage(dialog:String)=
-    dialog=="Tutorial Library"||cortexHubModules.any{it.route==dialog}
+    dialog=="Tutorial Library"||cortexDestinations.any{it.route==dialog}
 
 /**
  * The Dashboard of the Cortex workspace: the Hub where Main Chat has its apps, tutorials where it has its chats.
@@ -39,7 +40,12 @@ internal fun isCortexHubPage(dialog:String)=
 @Composable internal fun CortexDashboard(scroll:LazyGridState,search:String?,onSearch:(String?)->Unit,onClose:()->Unit,onOpen:(String)->Unit,onTutorials:(String)->Unit) {
     val english=uiLabel("en","ms")=="en"
     val subjects=remember(english){CortexTutorials.all.map{it.category.text(english)}.distinct()}
-    DashboardFrame(active=true,onClose=onClose) { columns,_->
+    var category by remember{mutableStateOf<String?>(null)}
+    DashboardFrame(active=true,onClose=onClose,dialogOpen=category!=null,dialog={
+        category?.let { title->
+            ExploreMenu(title,cortexDestinations,{category=null}){module->module.route?.let(onOpen)}
+        }
+    }) { columns,_->
         DashboardSearchPill(uiLabel("Search Tutorials","Cari Tutorial"),search,onSearch,"cortex-dashboard-search",
             Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
         val query=search.orEmpty()
@@ -54,7 +60,7 @@ internal fun isCortexHubPage(dialog:String)=
                 horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
                 item("heading",span=fullRow){DashboardHeading("Explore Cortex")}
                 itemsIndexed(cortexHubModules,key={_,it->it.id},contentType={_,_->"module"}){index,module->
-                    DashboardCard(module,heights[index],fit){module.route?.let(onOpen)}
+                    DashboardCard(module,heights[index],fit){category=module.category}
                 }
                 item("tutorials",span=fullRow){
                     Column(Modifier.fillMaxWidth()) {

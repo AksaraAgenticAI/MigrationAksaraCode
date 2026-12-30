@@ -63,7 +63,14 @@ private val panelRadius=28.dp
     var actionsFor by rememberSaveable{mutableStateOf<String?>(null)}
     val actionSession=sessions.firstOrNull{it.startId==actionsFor}
     var search by rememberSaveable{mutableStateOf<String?>(null)}
-    DashboardFrame(active,onClose,dialogOpen=actionSession!=null,dialog={
+    val context=LocalContext.current
+    val available=remember(context){availableModules(DashboardModules.all){moduleResolves(context,it)}}
+    val modules=remember(available){available.distinctBy{it.category}}
+    var category by rememberSaveable{mutableStateOf<String?>(null)}
+    DashboardFrame(active,onClose,dialogOpen=actionSession!=null||category!=null,dialog={
+        category?.let { title->
+            ExploreMenu(title,available,{category=null}){openModule(context,it,onNavigate)}
+        }
         if(actionSession!=null)ConversationActionsDialog(actionSession,state.sessionMarks,enabled=state.loaded&&!state.busy,onClose={actionsFor=null},
             onPin=onPin,onRename=onRename,onExport=onExportSession,onDelete=onDeleteSession)
     }) { columns,close->
@@ -74,7 +81,7 @@ private val panelRadius=28.dp
         if(query.isNotBlank())ChatSearchResults(query,sessions,state.sessionMarks,state.loaded&&!state.busy,onSearchMeaning){hit->
             onFound(hit,query);close()
         } else DashboardContent(state,sessions,scroll,columns,
-            onNavigate=onNavigate,
+            modules=modules,onCategory={category=it},onNavigate=onNavigate,
             onRestore={id->onRestoreSession(id);close()},
             onActions={actionsFor=it})
         AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewChat,
@@ -173,10 +180,9 @@ private val panelRadius=28.dp
 
 @Composable private fun ColumnScope.DashboardContent(
     state:ChatState,sessions:List<ArchivedConversation>,scroll:LazyGridState,columns:Int,
+    modules:List<DashboardModule>,onCategory:(String)->Unit,
     onNavigate:(String)->Unit,onRestore:(String)->Unit,onActions:(String)->Unit
 ) {
-    val context=LocalContext.current
-    val modules=remember(context){availableModules(DashboardModules.all){moduleResolves(context,it)}}
     val marks=state.sessionMarks
     val byId=remember(sessions){sessions.associateBy{it.startId}}
     val pinned=remember(byId,marks.pinned){marks.pinned.mapNotNull(byId::get)}
@@ -193,7 +199,7 @@ private val panelRadius=28.dp
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
         item("heading",span=fullRow){DashboardHeading("Explore AKSARA")}
         itemsIndexed(modules,key={_,it->"module-"+it.id},contentType={_,_->"module"}){index,module->
-            DashboardCard(module,heights[index],fit){openModule(context,module,onNavigate)}
+            DashboardCard(module,heights[index],fit){onCategory(module.category)}
         }
         item("chats-divider",span=fullRow){DashboardDivider(Modifier.padding(top=6.dp))}
         if(pinned.isNotEmpty()) {
@@ -216,10 +222,9 @@ private val panelRadius=28.dp
 }
 
 @Composable private fun primaryStyle(fit:Float)=aksaraResolvedTextStyle(16f*fit,20f,600,AksaraUnifiedGlass.primary)
-@Composable private fun secondaryStyle()=aksaraResolvedTextStyle(12f,16f,550,AksaraUnifiedGlass.secondary)
 
 /**
- * One size for every card title: the largest at which no word is broken across two lines.
+ * One size for every card title: the largest at which each category fits on one line.
  * Each candidate is measured, because the resolved size does not follow the requested one in proportion.
  */
 @Composable internal fun dashboardTitleFit(modules:List<DashboardModule>,grid:Dp,columns:Int):Float {
@@ -228,7 +233,7 @@ private val panelRadius=28.dp
     val styles=titleFits.map{primaryStyle(it)}
     return remember(modules,grid,columns,density,measurer,styles) {
         val width=with(density){DashboardLayout.labelWidth(grid.value,columns).dp.roundToPx()}
-        val words=modules.flatMap{it.primary.split(' ')}
+        val words=modules.map{it.category}
         titleFits.zip(styles).firstOrNull{(_,style)->
             words.all{measurer.measure(AnnotatedString(it),style,softWrap=false,maxLines=1).size.width<=width}
         }?.first?:titleFits.last()
@@ -241,13 +246,12 @@ private val titleFits=List(17){1f-it*.025f}
     val density=LocalDensity.current
     val measurer=rememberTextMeasurer(cacheSize=0)
     val primary=primaryStyle(fit)
-    val secondary=secondaryStyle()
-    return remember(modules,grid,columns,density,measurer,primary,secondary) {
+    return remember(modules,grid,columns,density,measurer,primary) {
         val width=Constraints(maxWidth=with(density){DashboardLayout.labelWidth(grid.value,columns).dp.roundToPx()})
         fun lines(text:String,style:androidx.compose.ui.text.TextStyle)=
-            measurer.measure(AnnotatedString(text),style,overflow=TextOverflow.Ellipsis,maxLines=2,constraints=width).size.height
+            measurer.measure(AnnotatedString(text),style,overflow=TextOverflow.Ellipsis,maxLines=1,constraints=width).size.height
         DashboardLayout.rowHeights(modules.map{
-            with(density){(lines(it.primary,primary)+lines(it.secondary,secondary)).toDp().value}+DashboardLayout.CARD_CHROME
+            with(density){lines(it.category,primary).toDp().value}+DashboardLayout.CARD_CHROME
         },columns).map{it.dp}
     }
 }
@@ -298,25 +302,45 @@ private class DashboardLaunch(val logo:Animatable<Float,AnimationVector1D>,val o
 private const val LAUNCH_MS=130
 
 @Composable internal fun DashboardCard(module:DashboardModule,height:Dp,fit:Float,onClick:()->Unit) {
-    val primary=module.primary
-    val secondary=module.secondary
+    val primary=module.category
     val launch=rememberDashboardLaunch(onClick)
     val touch=rememberTouchMotion()
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height)
         .then(touch?.observer ?: Modifier).aksaraMotionClick(hapticFeedback=false,onClick=launch.open)
         .then(touch?.tilt ?: Modifier)
-        .semantics(mergeDescendants=true){contentDescription="$primary, $secondary"}.testTag("dashboard-module-${module.id}"),
+        .semantics(mergeDescendants=true){contentDescription=primary}.testTag("dashboard-module-${module.id}"),
         radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
         if(touch!=null) Box(Modifier.matchParentSize().then(touch.spotlight))
         Column(Modifier.fillMaxWidth().padding(DashboardLayout.CARD_PADDING.dp)) {
+            AksaraText(primary,size=16f*fit,line=20f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Spacer(Modifier.height(DashboardLayout.CARD_ICON_GAP.dp))
             Box(Modifier.size(DashboardLayout.CARD_ICON.dp).then(touch?.magnet ?: Modifier).graphicsLayer{scaleX=launch.logo.value;scaleY=launch.logo.value},contentAlignment=Alignment.Center) {
                 if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(DashboardLayout.CARD_ICON.dp),contentScale=ContentScale.Fit)
                 else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
             }
-            Spacer(Modifier.height(DashboardLayout.CARD_ICON_GAP.dp))
-            AksaraText(primary,size=16f*fit,line=20f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=2,overflow=TextOverflow.Ellipsis)
-            Spacer(Modifier.height(DashboardLayout.CARD_LABEL_GAP.dp))
-            AksaraText(secondary,size=12f,line=16f,weight=550,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable internal fun ExploreMenu(
+    title:String,modules:List<DashboardModule>,onClose:()->Unit,onSelect:(DashboardModule)->Unit
+) {
+    AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,refinedWallpaperOptics=true) {
+        AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            AksaraDialogHeader(title,onBack=onClose)
+            modules.filter{it.category==title}.forEach { module->
+                val secondary=module.secondary
+                Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("explore-option-${module.id}")
+                    .aksaraBouncyClick{onClose();onSelect(module)}.padding(8.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    if(module.artwork!=null)Image(painterResource(module.artwork),null,Modifier.size(DashboardLayout.CARD_ICON.dp),contentScale=ContentScale.Fit)
+                    else AksaraIcon(module.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+                    Column(Modifier.weight(1f)) {
+                        if(module.primary!=title)AksaraText(module.primary,size=15f,line=20f,weight=600,color=AksaraUnifiedGlass.primary)
+                        AksaraText(secondary,size=12f,line=16f,weight=550,color=AksaraUnifiedGlass.secondary)
+                    }
+                }
+            }
         }
     }
 }

@@ -154,7 +154,8 @@ test('The Cortex Dashboard holds the Hub cards in the owner order, then the tuto
  }
  const order=['"cortex-dashboard-search"','TutorialResults(','DashboardHeading("Explore Cortex")','itemsIndexed(cortexHubModules','DashboardSection("Tutorial")','items(subjects'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
+ assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose,dialogOpen=category!=null,dialog=/);
+ assert.match(dashboard,/ExploreMenu\(title,cortexDestinations/);
  assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
  for(const title of ["Ubuntu","OpenCode"])assert.match(s,new RegExp('AksaraSettingsRow\\("'+title+'"'),title+" stays in Settings");
  // Extra keys are one setting with two ways in.
