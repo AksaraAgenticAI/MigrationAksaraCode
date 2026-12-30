@@ -52,7 +52,7 @@ internal class ChatInferenceTransport(
                     if(isCurrentRequest())mutable.update{it.copy(responsePhase="native_tool",executionTools=it.executionTools+(tool to status))}
                 })
             }
-            else->api.chat(payload)
+            else->api.chat(payload,transportAudit=true)
         }
         // Native code is the execution authority: only actions Android offered for this turn, through each
         // action's own consent path. A provider call or gateway handoff is never itself authorization.
@@ -88,7 +88,12 @@ internal class ChatInferenceTransport(
         suspend fun consumeEvent(incoming:ChatEvent){
             if (!isCurrentRequest()) return
             if(incoming is ChatEvent.Stage){
-                if(!sawFirstDelta&&finishedEvent==null)mutable.update{(incoming.refused?.let{kind->ExecutionSteps.refused(it,kind==my.aksara.nativeapp.core.network.InferenceFailure.TIMEOUT,AksaraMonotonicClock.nowMillis())}?:it).copy(responsePhase=incoming.phase)}
+                if(incoming.audit.isNotEmpty())mutable.update{value->
+                    ChatInferenceReducer.apply(value,assistantId,incoming,elapsedMs={elapsedMs()},wallMs={System.currentTimeMillis()})
+                }
+                if(!sawFirstDelta&&finishedEvent==null){
+                    if(incoming.phase.isNotEmpty())mutable.update{(incoming.refused?.let{kind->ExecutionSteps.refused(it,kind==my.aksara.nativeapp.core.network.InferenceFailure.TIMEOUT,AksaraMonotonicClock.nowMillis())}?:it).copy(responsePhase=incoming.phase)}
+                }
                 return
             }
             // Typed handoffs never reach here: they are collected and executed by the action loop below.
@@ -144,7 +149,7 @@ internal class ChatInferenceTransport(
         // sends keep their transport deadline; specialized research keeps its guard.
         // The same holds when a public endpoint may answer: each exchange has its own inactivity limit.
         if(hasPersonalSession&&!collaborate||!hasPersonalSession&&api.usesPublicInference())events.collect{deferOrConsume(it)}
-        else withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.COLLECTION_TIMEOUT_MS){
+        else withTimeout(if(hasPersonalSession)ChatTransportBudget.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget.gatewayCollectionTimeoutMs(api.origin)){
             events.collect { deferOrConsume(it) }
         }
         // Provider-native calls, validated compatibility proposals and gateway handoffs run after the provider
@@ -215,7 +220,7 @@ internal class ChatInferenceTransport(
                 var spoke=false
                 val continuation=StringBuilder()
                 val outcome=runCatching{
-                    withTimeout(if(gateway)ChatTransportBudget.COLLECTION_TIMEOUT_MS else Long.MAX_VALUE){
+                    withTimeout(if(gateway)ChatTransportBudget.gatewayCollectionTimeoutMs(api.origin) else Long.MAX_VALUE){
                         resume(step.map{it.observation}).collect{event->
                             if(!isCurrentRequest())return@collect
                             when(event){
@@ -281,7 +286,9 @@ internal class ChatInferenceTransport(
                 api.textSuffix(route,prompt).collect{if(it is ChatEvent.Done)answer=it}
                 checkNotNull(answer)
             }
-            consumeEvent(resumed.copy(nativeAudit=resumed.nativeAudit+("Initial cutoff" to partial.partialReason.ifBlank{"unknown"})))
+            consumeEvent(resumed.copy(nativeAudit=resumed.nativeAudit+mapOf(
+                "Initial cutoff" to partial.partialReason.ifBlank{"unknown"},
+                "Final cutoff" to if(resumed.partial)resumed.partialReason.ifBlank{"unknown"} else "none")))
         }
         return Outcome(finishedEvent,inlineProposal)
     }

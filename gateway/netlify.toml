@@ -5,3 +5,13 @@
   directory = "entrypoints"
   node_bundler = "esbuild"
   external_node_modules = ["@netlify/blobs"]
+
+# Netlify Server requires Node 24+ in every deploy context.
+# The owner still controls publication.
+[build.environment]
+  NODE_VERSION = "24"
+
+# Only production builds are filtered. Deploy Previews and branch validation
+# retain existing behavior. Build hooks/manual deploys remain operator-controlled.
+[context.production]
+  ignore = "bash ./scripts/netlify-ignore-production.sh"

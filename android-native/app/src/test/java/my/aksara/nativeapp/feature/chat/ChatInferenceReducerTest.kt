@@ -136,4 +136,27 @@ class ChatInferenceReducerTest {
         assertEquals(initial.failedRequests+1,result.failedRequests)
         assertEquals(initial.providers,result.providers)
     }
+
+    @Test fun attemptAuditDoesNotCompleteOrAttributePartialResponse(){
+        val trace=NativeRequestTrace("general","medium","default","direct",0,0,false,false,1)
+        val state=initial.copy(nativeTrace=trace)
+        val event=ChatEvent.Stage("",audit=mapOf("Gateway attempt request ID" to "attempt-one",
+            "Gateway attempt phase" to "missing_terminal","Gateway attempted provider" to "ilmu",
+            "Gateway attempted model" to "ilmu-glm-5.3-flash"))
+        val result=ChatInferenceReducer.apply(state,"a",event,{error("unused")},{error("unused")})
+        assertEquals(state.messages,result.messages)
+        assertTrue(result.messages.last().incomplete)
+        assertEquals(state.completedRequests,result.completedRequests)
+        assertEquals("",result.nativeTrace!!.provider)
+        assertEquals("",result.nativeTrace!!.model)
+        assertEquals("missing_terminal",result.nativeTrace!!.audit["Gateway attempt phase"])
+        val nextAttempt=ChatInferenceReducer.apply(result,"a",ChatEvent.Stage("",audit=mapOf(
+            "Gateway attempt request ID" to "attempt-two","Gateway attempt phase" to "dispatch")),{0L},{0L})
+        assertNull(nextAttempt.nativeTrace!!.audit["Gateway attempted provider"])
+        val done=ChatInferenceReducer.apply(result,"a",ChatEvent.Done("complete","groq",emptyList(),model="actual"),
+            {100L},{100L})
+        assertEquals("groq",done.nativeTrace!!.provider)
+        assertEquals("actual",done.nativeTrace!!.model)
+        assertEquals("ilmu",done.nativeTrace!!.audit["Gateway attempted provider"])
+    }
 }

@@ -268,6 +268,8 @@ jobs:
             args+=(-Pkotlin.incremental=false)
           fi
           ./gradlew --no-daemon --stacktrace "${args[@]}" :app:compileDebugKotlin :app:testDebugUnitTest :mochy:app:testDebugUnitTest --tests '*modules.youtube*' :engine:runtime:testDebugUnitTest :engine:voice:testDebugUnitTest :engine:local-inference:testDebugUnitTest :engine:speech-local:testDebugUnitTest :engine:knowledge-graph:testDebugUnitTest :app:assembleDebug "${extra_tasks[@]}"
+      - name: Verify production Netlify Server routing in packaged debug APK
+        run: bash android-native/ci/check_netlify_server_apk.sh android-native/app/build/outputs/apk/debug/app-debug.apk
       - name: Hand the application to the device suites
         if: env.EMULATOR == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -361,6 +363,58 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Reuse the existing verified Android build and native engine artifacts.
+      # Ordinary debug/device tests have already uploaded their own APKs; this
+      # second debug APK has a separate install identity and never changes release.
+      - name: Assemble explicit Netlify Server preview debug APK
+        if: ${{ github.event_name == 'pull_request' && github.repository == 'AksaraAgenticAI/MigrationAksaraCode' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/netlify-streaming-recovery' }}
+        working-directory: android-native
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AKSARA_PREVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]]
+          PREVIEW_ORIGIN="https://deploy-preview-${PR_NUMBER}--aksara-native-gateway.netlify.app"
+          # A PR merge ref can differ from the deployed head. Refuse ambiguous provenance.
+          git diff --exit-code "$AKSARA_PREVIEW_HEAD_SHA" HEAD --
+          ./gradlew --no-daemon --stacktrace "-PaksaraNetlifyPreviewGateway=$PREVIEW_ORIGIN" -PaksaraNetlifyPreviewServer=true :app:assembleDebug
+          config=app/build/generated/source/buildConfig/debug/my/aksara/nativeapp/BuildConfig.java
+          test -f "$config"
+          grep -F "API_ORIGIN = \"$PREVIEW_ORIGIN\"" "$config"
+          grep -F "SOURCE_COMMIT_SHA = \"$AKSARA_PREVIEW_HEAD_SHA\"" "$config"
+          grep -F 'NETLIFY_PREVIEW_SERVER = true' "$config"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          python3 ci/check_dex_linkage.py "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/netlify-preview-signer.txt"
+          grep -F 'CN=Android Debug' "$RUNNER_TEMP/netlify-preview-signer.txt"
+          mkdir -p "$RUNNER_TEMP/netlify-preview"
+          analyzer="$(command -v apkanalyzer || find "$ANDROID_HOME/cmdline-tools" -path '*/bin/apkanalyzer' -type f -print -quit)"
+          test -x "$analyzer"
+          "$analyzer" dex code --class my.aksara.nativeapp.core.network.BackendRoutes "$apk" > "$RUNNER_TEMP/netlify-preview/backend-route.dex.txt"
+          grep -F "$PREVIEW_ORIGIN" "$RUNNER_TEMP/netlify-preview/backend-route.dex.txt"
+          grep -F '/api/aksara-native-stream-preview' "$RUNNER_TEMP/netlify-preview/backend-route.dex.txt"
+          "$analyzer" dex code --class my.aksara.nativeapp.feature.chat.ChatViewModel "$apk" > "$RUNNER_TEMP/netlify-preview/chat-route.dex.txt"
+          grep -F "$PREVIEW_ORIGIN" "$RUNNER_TEMP/netlify-preview/chat-route.dex.txt"
+          "$analyzer" dex code --class my.aksara.nativeapp.core.network.ChatTransportBudget "$apk" > "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
+          grep -Ei '0x71c|\b1820\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
+          grep -Ei '0x1c1380|\b1840000\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
+          "$analyzer" manifest application-id "$apk" | grep -Fx io.renaissance.dev.preview
+          "$analyzer" manifest debuggable "$apk" | grep -Fx true
+          cp "$apk" "$RUNNER_TEMP/netlify-preview/aksara-netlify-preview.apk"
+          cp "$RUNNER_TEMP/netlify-preview-signer.txt" "$RUNNER_TEMP/netlify-preview/signer.txt"
+          printf 'Origin: %s\nStream path: /api/aksara-native-stream-preview\nPR head: %s\nBuild ref: %s\n' "$PREVIEW_ORIGIN" "$AKSARA_PREVIEW_HEAD_SHA" "$(git rev-parse HEAD)" > "$RUNNER_TEMP/netlify-preview/provenance.txt"
+          (cd "$RUNNER_TEMP/netlify-preview" && sha256sum aksara-netlify-preview.apk > SHA256SUMS)
+      - name: Upload only the explicit Netlify Server preview APK
+        if: ${{ github.event_name == 'pull_request' && github.repository == 'AksaraAgenticAI/MigrationAksaraCode' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/netlify-streaming-recovery' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aksara-netlify-preview-apks
+          path: ${{ runner.temp }}/netlify-preview/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
   android-release:
     needs: [scope, native-engines]
     # Runs on main too: that is where the build cache of every pull request comes from.
@@ -401,6 +455,7 @@ jobs:
           python3 ci/check_e5_apk_assets.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 ci/check_dex_linkage.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 ci/check_e5_tokenizer_alignment.py app/build/outputs/apk/release/app-release-unsigned.apk
+          bash ci/check_netlify_server_apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Test release signing and update acceptance with throwaway keys
         run: python3 -m unittest android-native/ci/test_sign_release_apk.py android-native/ci/test_release_metadata.py
       # Two consecutive builds for the emulator. The distributed ARM64 package was already built and checked above.

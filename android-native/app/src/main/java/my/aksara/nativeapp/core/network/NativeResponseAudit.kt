@@ -36,7 +36,7 @@ internal object NativeResponseAudit {
             }.takeIf{it.isNotEmpty()}?.let{put(GATEWAY_ROUTES,it.joinToString(" · "))}
         }
         val outputBudget=item.optJSONObject("outputBudget")
-        outputBudget?.optString("source")?.takeIf{it in setOf("provider_default","model_metadata","request_grant","model_and_grant","legacy_grant")}?.let{put("Output budget source",it)}
+        outputBudget?.optString("source")?.takeIf{it in setOf("provider_default","provider_wire","model_metadata","request_grant","model_and_grant","legacy_grant")}?.let{put("Output budget source",it)}
         number("Output token limit sent",outputBudget,"tokens")
         (item.opt("partial") as? Boolean)?.takeIf{it}?.let{put("Output incomplete","true")}
         if(routing?.optString("policy")=="observed_health_latency")put("Routing policy","observed_health_latency")

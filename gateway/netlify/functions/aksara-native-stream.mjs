@@ -9,14 +9,18 @@ const {say,inLanguage}=language;
 // NDJSON separates partial text from a committed final answer.
 const ORIGIN="https://aksara-native-gateway.netlify.app";
 const MAX_BODY=5400000;
-// A buffered answer (code, function, research or JSON tasks) sends no delta until it is complete. Keep the
-// connection observably alive so no intermediary closes an idle stream before the terminal frame. Clients
-// ignore unknown frame types; a heartbeat is never treated as answer text.
-export const HEARTBEAT_MS=8000;
-// Netlify documents 60 seconds for a streaming function, but ended this site's at 30 without a word (measured
-// 2026-12-27): no answer, no error, and nothing settled in ILMU's ledger. Raise the variable once Netlify allows more.
-const limitMs=()=>{const seconds=Number(process.env.AKSARA_STREAM_LIMIT_SECONDS);return 1000*(seconds>=20&&seconds<=60?seconds:30);};
-export async function readNativeBody(request,limit=MAX_BODY){
+// Owner confirmed this site now uses the credit-based Free plan. Native
+// Functions have a documented 60s maximum; absence of an override therefore
+// uses 60s, not the historical 30s application deadline. A malformed explicit
+// override retains the conservative bound rather than silently extending it.
+export const functionEnvelopeMs=(env=process.env)=>{
+ const configured=env.AKSARA_STREAM_LIMIT_SECONDS;
+ if(configured===undefined||configured==="")return 60000;
+ const seconds=Number(configured);
+ return 1000*(Number.isSafeInteger(seconds)&&seconds>=20&&seconds<=60?seconds:30);
+};
+const maxQueuedBytes=4*1024*1024;
+export async function readNativeBody(request,limit=MAX_BODY,timeoutMs=30000){
  if(!request.body)return "";
  const reader=request.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
  const parts=[];let bytes=0;
@@ -24,7 +28,7 @@ export async function readNativeBody(request,limit=MAX_BODY){
  const stop=()=>{void reader.cancel().catch(()=>{});};
  request.signal.addEventListener("abort",stop,{once:true});
  let timedOut=false;
- const timer=setTimeout(()=>{timedOut=true;stop();},30000);
+ const timer=setTimeout(()=>{timedOut=true;stop();},Math.max(1,timeoutMs));
  try{
   if(request.signal.aborted)throw error(499,say("The request was cancelled.","Permintaan dibatalkan."));
   while(true){
@@ -42,10 +46,25 @@ export async function readNativeBody(request,limit=MAX_BODY){
  finally{clearTimeout(timer);request.signal.removeEventListener("abort",stop);reader.releaseLock();}
 }
 export default (request,...grants)=>inLanguage(request.headers,()=>stream(request,...grants));
-async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null){
+// Only the separately admitted Server adapter selects a long-running runtime.
+export function netlifyServerStream(request,context,preview=false){
+ return inLanguage(request.headers,()=>stream(request,null,"",null,context,preview?"netlify-server-preview":"netlify-server"));
+}
+async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null,context=null,serverRuntime=null){
  const ingressStarted=Date.now(),clientId=request.headers.get("X-Aksara-Request-Id");
  const requestId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(clientId||"")?clientId:randomUUID();
- const trace=(event,fields={})=>console.info("[aksara-stream]",{requestId,event,elapsedMs:Date.now()-ingressStarted,...fields});
+ const runtime=serverRuntime||"netlify",envelopeMs=serverRuntime?1800000:functionEnvelopeMs(),platformDeadline=ingressStarted+envelopeMs;
+ const boundedId=value=>typeof value==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(value)?value:null;
+ const versionId=boundedId(context?.deploy?.id||process.env.DEPLOY_ID);
+ const platformRequestId=boundedId(context?.requestId);
+ const deploymentRevision=/^[a-f0-9]{40}$/i.test(process.env.COMMIT_REF||"")?process.env.COMMIT_REF:null;
+ let inferenceBudgetMs=null,providerRemainingMs=null,transportObserver=null;
+ const trace=(event,fields={})=>{
+  if(event==="inference_budget")inferenceBudgetMs=fields.inferenceBudgetMs;
+  if(event==="upstream_headers")providerRemainingMs=fields.remainingDeadlineMs;
+  console.info("[aksara-stream]",{requestId,platformRequestId,runtime,versionId,deploymentRevision,event,elapsedMs:Date.now()-ingressStarted,...fields});
+  if(event==="inference_budget"||event==="upstream_headers")transportObserver?.(event,fields);
+ };
  const origin=process.env.ALLOWED_ORIGIN||ORIGIN;
  const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS",
   "Access-Control-Allow-Headers":"Content-Type, X-Aksara-Request-Id","Content-Type":"application/x-ndjson; charset=utf-8",
@@ -55,45 +74,87 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
  if(request.method!=="POST")return fail(405,say("Use POST.","Gunakan POST."));
  if(request.headers.get("origin")&&request.headers.get("origin")!==origin)return fail(403,say("This origin is not allowed.","Origin tidak dibenarkan."));
  if(Number(request.headers.get("content-length")||0)>MAX_BODY)return fail(413,say("The request is too large.","Permintaan terlalu besar."));
- let body;try{body=await readNativeBody(request);}catch(e){return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
+ trace("ingress",{envelopeMs});
+ let body;try{body=await readNativeBody(request,MAX_BODY,Math.min(serverRuntime?10000:30000,platformDeadline-Date.now()-3000));}
+ catch(e){trace("body_rejected",{status:e.status||400});return fail(e.status||400,e.status?e.message:say("The request body is not valid.","Badan permintaan tidak sah."));}
+ trace("body_received");
  const abort=new AbortController(),encoder=new TextEncoder();let cancelled=false,terminal=false,firstDelta=false;
  let resolveStop;
  const stopped=new Promise(resolve=>{resolveStop=resolve;});
- const stop=()=>{
-  if(!terminal&&!abort.signal.aborted)trace("client_disconnect");
+ const stop=reason=>{
+  if(!terminal&&!abort.signal.aborted)trace(typeof reason==="string"?reason:"client_disconnect");
   abort.abort();resolveStop(null);
  };
  request.signal.addEventListener("abort",stop,{once:true});
  if(request.signal.aborted)stop();
  const frames=new ReadableStream({
   async start(controller){
-   let lastWrite=Date.now(),heartbeat=null,settled=null;
-   const emit=value=>{if(!cancelled&&!abort.signal.aborted){controller.enqueue(encoder.encode(JSON.stringify(value)+"\n"));lastWrite=Date.now();}};
-   const beat=()=>{heartbeat=setTimeout(()=>{
-     if(cancelled||abort.signal.aborted)return;
-     try{if(Date.now()-lastWrite>=HEARTBEAT_MS-100)emit({type:"ping"});}catch(_){return;}
-     beat();
-   },HEARTBEAT_MS);};
+   let settled=null,queued="",flushTimer=null,visibleSent=false;
+   let deltaCount=0,visibleChars=0,firstDeltaMs=null,lastDeltaMs=null,maxDeltaGapMs=0;
+   const osMemory=()=>{const {rss,heapUsed}=process.memoryUsage();return {rssBytes:rss,heapUsedBytes:heapUsed};};
+   // Bound unread output; never silently drop frames or replay an admitted request.
+   const enqueue=line=>{
+    if(cancelled||abort.signal.aborted)return;
+    const bytes=encoder.encode(line);
+    if(controller.desiredSize!==null&&controller.desiredSize<bytes.byteLength){
+     cancelled=true;stop("downstream_backpressure");
+     controller.error(new Error("Downstream reader exceeded queue budget"));return;
+    }
+    controller.enqueue(bytes);
+   };
+   const flush=()=>{
+    clearTimeout(flushTimer);flushTimer=null;
+    const batch=queued;queued="";
+    if(batch&&!cancelled&&!abort.signal.aborted){enqueue(batch);}
+   };
+   const emit=value=>{
+    if(cancelled||abort.signal.aborted)return;
+    const line=JSON.stringify(value)+"\n";
+    // Keep the first visible delta immediate. Later NDJSON lines can share
+    // one encoded native stream chunk without changing protocol boundaries.
+    if(value.type==="delta"&&visibleSent){
+     queued+=line;
+     if(queued.length>=8192)flush();
+     else if(flushTimer===null)flushTimer=setTimeout(()=>{try{flush();}catch(_){stop("gateway_write_failure");}},20);
+     return;
+    }
+    if(value.type==="delta")visibleSent=true;
+    if(queued)flush();
+    enqueue(line);
+   };
    try{
     if(abort.signal.aborted)return;
     emit({type:"start",version:1});
-    beat();
-    // Reserve platform/serialization overhead and account for request upload time; never trust a client deadline.
-    const streamBudget=Math.max(1,Math.min(50000,limitMs()-1500-(Date.now()-ingressStarted)));
+    // The verified operator envelope is authoritative; no artificial 50s cap
+    // or heartbeat. Reserve serialization and ledger time.
+    const streamBudget=Math.max(1,platformDeadline-Date.now()-1500);
     const streamDeadline=Date.now()+Math.max(1,streamBudget-1500);
-    trace("start",{streamBudget});
+    trace("start",{streamBudget,envelopeMs,...osMemory()});
+    const transport=()=>({requestId,runtime,versionId,deploymentRevision,envelopeMs,streamBudgetMs:streamBudget,
+      inferenceBudgetMs,providerRemainingMs,elapsedMs:Date.now()-ingressStarted});
+    emit({type:"transport",...transport()});
+    transportObserver=(event,fields)=>emit({type:"transport",...transport(),
+      ...(event==="upstream_headers"&&fields.provider==="ilmu"&&Object.hasOwn(Ilmu.MODELS,fields.model)
+        ?{attemptProvider:"ilmu",attemptModel:fields.model}:{} )});
     let timeout;
     timeout=setTimeout(()=>{
-      terminal=true;trace("gateway_timeout",{streamBudget});
-      emit({type:"error",status:504,code:"STREAM_INTERRUPTED",interruption:"timeout",error:"The provider did not finish within the gateway streaming time limit. Your message is kept; tap Retry.",retryAfterSeconds:3});
+      terminal=true;trace("gateway_timeout",{streamBudget,deltaCount,firstDeltaMs,lastDeltaMs,maxDeltaGapMs});
+      emit({type:"error",status:504,code:"STREAM_INTERRUPTED",interruption:"timeout",error:"The provider did not finish within the gateway streaming time limit. Your message is kept; tap Retry.",retryAfterSeconds:3,gatewayTransport:transport()});
       stop();
     },streamBudget);
     let response,bookkeeping=null;
-    const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:Object.fromEntries(request.headers),body,
-      signal:abort.signal,streamDeadline,onProviderTiming:trace,afterAnswer:work=>{bookkeeping=work;},
+    const requestHeaders=Object.fromEntries(request.headers);
+    // Netlify supplies the client identity; never use a caller-supplied
+    // x-nf-client-connection-ip on the new long-running route.
+    if(serverRuntime)requestHeaders["x-nf-client-connection-ip"]=context.ip;
+    const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:requestHeaders,body,
+      signal:abort.signal,streamDeadline,streamEnvelopeMs:envelopeMs,streamRuntime:runtime,onProviderTiming:trace,afterAnswer:work=>{bookkeeping=work;},
       onStage:phase=>{trace("stage",{phase});emit({type:"stage",phase});},
       onDelta:text=>{
-       if(!firstDelta){firstDelta=true;trace("first_delta");}
+       const elapsed=Date.now()-ingressStarted;
+       if(!firstDelta){firstDelta=true;firstDeltaMs=elapsed;trace("first_delta");}
+       if(lastDeltaMs!==null)maxDeltaGapMs=Math.max(maxDeltaGapMs,elapsed-lastDeltaMs);
+       lastDeltaMs=elapsed;deltaCount++;visibleChars+=text.length;
        emit({type:"delta",text});
       }});
     // The app closes the connection as soon as it has the final frame, and Stop closes it at any time. What was spent is still written.
@@ -104,23 +165,27 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     if(!response)return;
     const data=JSON.parse(response.body||"{}");
     terminal=true;
-    trace("terminal",{status:response.statusCode,
+    trace("terminal",{status:response.statusCode,deltaCount,visibleChars,firstDeltaMs,lastDeltaMs,maxDeltaGapMs,...osMemory(),
      partialReason:["gateway_deadline","provider_output_limit","session_limit","unknown"].includes(data.partialReason)?data.partialReason:null,
      interruption:["timeout","upstream"].includes(data.interruption)?data.interruption:null,
      handoff:data.nativeAction?.action==="deep_research"?"deep_research":data.nativeAction?"other":null});
-    if(response.statusCode>=400)emit({type:"error",status:response.statusCode,...data});
-    else emit({type:"done",...data});
+    if(response.statusCode>=400)emit({type:"error",status:response.statusCode,...data,gatewayTransport:transport()});
+    else emit({type:"done",...data,gatewayTransport:transport()});
    }catch(_){if(!terminal&&!abort.signal.aborted){terminal=true;trace("gateway_error");}try{emit({type:"error",status:502,code:"STREAM_INTERRUPTED",error:"The gateway could not complete the answer. Tap Retry."});}catch(_){}}
    finally{
-    clearTimeout(heartbeat);
+    try{flush();}catch(_){stop("gateway_write_failure");}
     // The answer is out. The function may be ended with the stream, so the ledger is written before it closes, within bounds.
-    let limit;
-    await Promise.race([settled,new Promise(resolve=>{limit=setTimeout(resolve,3000);})]);clearTimeout(limit);
+    const settlementWindow=Math.min(3000,platformDeadline-Date.now()-250);
+    if(settlementWindow>0){
+     let limit;
+     await Promise.race([settled,new Promise(resolve=>{limit=setTimeout(resolve,settlementWindow);})]);clearTimeout(limit);
+    }
+    trace("stream_closed",{terminal,deltaCount,firstDeltaMs,lastDeltaMs});
     request.signal.removeEventListener("abort",stop);
     if(!cancelled){try{controller.close();}catch(_){}}
    }
   },
   cancel(){cancelled=true;stop();}
- });
+ },{highWaterMark:maxQueuedBytes,size:chunk=>chunk.byteLength});
  return new Response(frames,{headers});
 }

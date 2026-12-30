@@ -147,8 +147,20 @@ async function handler(event){
  }
  // Only the server-side NDJSON wrapper supplies the longer absolute deadline.
  const extendedStream=r.purpose==="chat"&&typeof event.onDelta==="function"&&Number.isSafeInteger(event.streamDeadline);
- const inferenceBudget=extendedStream?Math.max(1,Math.min(50000,event.streamDeadline-Date.now())):24500;
+ // Only a server-owned transport policy can set this envelope; request JSON
+ // is never consulted. Direct/legacy internal callers retain the old bound.
+ const isNetlifyServer=event.streamRuntime==="netlify-server"||event.streamRuntime==="netlify-server-preview";
+ const explicitEnvelope=extendedStream&&Number.isSafeInteger(event.streamEnvelopeMs)&&
+  event.streamEnvelopeMs>=20000&&event.streamEnvelopeMs<=(isNetlifyServer?1800000:60000)?event.streamEnvelopeMs:0;
+ const inferenceBudget=extendedStream?Math.max(1,Math.min(explicitEnvelope||50000,event.streamDeadline-Date.now())):24500;
  const control=requestControl(inferenceBudget,event.signal),deadline=Date.now()+inferenceBudget;
+ event.onProviderTiming?.("inference_budget",{inferenceBudgetMs:inferenceBudget});
+ // ILMU's real reasoning route can take >12s before headers. The measured
+ // 29.7s first-delta preview does not prove a header timeout, so keep a
+ // bounded 32s pre-admission window within the actual operator envelope,
+ // retaining the existing reserve for eligible fallback/intent recovery.
+ const attemptCap=(provider,streaming)=>provider===Ilmu.ID&&explicitEnvelope?
+  (streaming?(isNetlifyServer?50000:32000):explicitEnvelope):(streaming&&extendedStream?12000:18000);
  let emitted=false,firstVisibleAt=null,unifiedStreamAccepted=false;
  const preAdmissionFailures=new Map();
  // What this instance has measured, joined with what the app remembers from others.
@@ -268,7 +280,7 @@ async function handler(event){
   for(const [index,provider] of unifiedOrder.entries()){
    if(control.signal.aborted||deadline-Date.now()<=15500)break;
    // Leave the existing normal route's recovery window; no changed global timeout.
-   const attemptDeadline=Math.min(deadline-13000,Date.now()+providerWindow(deadline-Date.now(),unifiedOrder.length-index-1,extendedStream?12000:18000));
+   const attemptDeadline=Math.min(deadline-13000,Date.now()+providerWindow(deadline-Date.now(),unifiedOrder.length-index-1,attemptCap(provider,true)));
    const capabilityControl=requestControl(Math.max(1,attemptDeadline-Date.now()),control.signal);
    const streaming=typeof event.onDelta==="function";
    let routeKey="",attemptedThisProvider=false;
@@ -455,14 +467,14 @@ async function handler(event){
     if(unifiedAnswer){answer=unifiedAnswer;dispatchMetrics=contextMetrics(system,question,r.history);}
     else if(provider==="gemini"){
      dispatchMetrics=contextMetrics(system,question,actual.history);
-     answer=await gemini({...actual,taskRoute:taskRouteFor(provider),adaptiveFailoverTurn:r.equalPool},system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000)});
+     answer=await gemini({...actual,taskRoute:taskRouteFor(provider),adaptiveFailoverTurn:r.equalPool},system,question,tools,{signal:control.signal,onDelta:emit,deadline:inferenceDeadline,firstBudget:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,attemptCap(provider,!!emit))});
     }
     else if(allowed.includes(provider)){
      const reduced=r.maintenancePool?actual:(r.imageFallback||r.nativeMediaGrant||r.documentFallback)&&!r.equalPool?{...r,history:[],notes:"",summary:"",ideas:[],episode:"",doc:r.documentFallback||r.nativeMediaGrant?r.doc:"",documentName:r.documentFallback?r.documentName:"",files:[],url:null,search:false,publicQuery:null}:r;
      const fallbackQuestion=r.equalPool?question:r.imageFallback?r.q:r.nativeMediaGrant?contextFor(reduced,{}).question:r.documentFallback?contextFor(reduced,{}).question:question;
      const fallbackSystem=r.equalPool?system:r.imageFallback?systemFor(reduced)+"\nAnalisis imej yang dilampirkan sahaja. Sejarah dan memori tidak dihantar.":r.nativeMediaGrant?systemFor(reduced)+"\nAnalyze the selected media and document data only. History and saved memory are not shared.":r.documentFallback?systemFor(reduced)+"\nAnalisis teks dokumen yang dibenarkan sahaja. Sejarah dan memori tidak dihantar.":system;
      dispatchMetrics=contextMetrics(fallbackSystem,fallbackQuestion,reduced.history);
-     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,emit&&extendedStream?12000:18000),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,ownSearch:ownSearch&&!(r.search&&research.sources.length),firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
+     answer=await Router.complete({cloudflareAI:ai,replyLimit:r.replyLimit,taskRoute:taskRouteFor(provider),taskInference:r.taskInference,allowAlternateEndpoint:!r.taskInference&&r.purpose==="chat"&&!r.privateContext&&!r.search&&!r.url&&!functionTask&&!research.sources.length&&r.format!=="json",system:fallbackSystem,history:reduced.history,question:fallbackQuestion,mediaImages:[],mediaInputs:r.imageFallback||r.nativeMediaGrant?r.media:[],maxTokens:r.outputBudget,only:[provider],observeRuntime:false,deadline:inferenceDeadline,timeoutMs:providerWindow(inferenceDeadline-Date.now(),order.length-index-1,attemptCap(provider,!!emit)),admittedMediaRoute:mediaAdmission?.find(row=>row.provider===provider),signal:control.signal,onDelta:emit,reasoningLevel:r.effort,ownSearch:ownSearch&&!(r.search&&research.sources.length),firstTextDeadline:emit&&index<order.length-1?deadline-TAKEOVER_MS:0,format:r.format,functionTask,task:r.task==="critical"?"critique":r.task,webIntent:flags.toolExecutionEnabled&&codeTask?codeToolIntent:flags.toolExecutionEnabled&&!r.privateContext&&!research.sources.length?{question:r.url||r.webQuery||r.q,search:r.search,hasLink:!!r.url,calculate:Potential.wantsCode(r),privateContext:false}:null});
     }
     if(control.signal.aborted)throw new DOMException("Stopped","AbortError");
     if(answer?.reply&&(r.media.length||r.files.length)&&answer.mediaAccepted!==r.media.length+r.files.length)throw fail(502,"Provider did not accept every selected attachment.");

@@ -12,7 +12,17 @@ internal object ChatInferenceReducer {
         // Streaming deltas do not update completion evidence or timestamps.
         // Copy the list only when a matching message actually changes; keep
         // every other Message instance and all non-message state unchanged.
-        if (event is ChatEvent.Stage) return value
+        if (event is ChatEvent.Stage) {
+            if(event.audit.isEmpty())return value
+            val trace=value.nativeTrace?:return value
+            val attempt=event.audit["Gateway attempt request ID"]
+            val prior=trace.audit["Gateway attempt request ID"]
+            val previous=if(attempt!=null&&prior!=null&&attempt!=prior)trace.audit.filterKeys{
+                !it.startsWith("Gateway attempt")&&!it.startsWith("Provider attempt")&&!it.startsWith("Android HTTP")
+            }else trace.audit
+            // A transport receipt is evidence of an attempt, never a completed answer.
+            return value.copy(nativeTrace=trace.copy(audit=previous+event.audit))
+        }
         if (event is ChatEvent.Delta) {
             if (event.text.isEmpty()) return value
             var updated: MutableList<Message>? = null

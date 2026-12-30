@@ -17,6 +17,15 @@ plugins {
 require(providers.gradleProperty("aksaraDedicatedGateway").orNull?.toBooleanStrict() != false) { "Aksara requires its dedicated gateway." }
 require(providers.gradleProperty("aksaraNativeCore").orNull?.toBooleanStrict() != false) { "Aksara requires Native Core." }
 val dedicatedGatewayOrigin = "https://aksara-native-gateway.netlify.app"
+// An explicit, owner-site Deploy Preview is a debug-only build input, never a
+// production endpoint override or a general arbitrary-host credential recipient.
+val netlifyPreviewGateway = providers.gradleProperty("aksaraNetlifyPreviewGateway").orNull?.also { origin ->
+    require(origin.matches(Regex("https://deploy-preview-[1-9][0-9]{0,9}--aksara-native-gateway\\.netlify\\.app"))) {
+        "aksaraNetlifyPreviewGateway must be an exact HTTPS Deploy Preview origin for aksara-native-gateway."
+    }
+}
+val netlifyPreviewServer = providers.gradleProperty("aksaraNetlifyPreviewServer").orNull?.toBooleanStrict() ?: false
+require(!netlifyPreviewServer || netlifyPreviewGateway != null) { "The preview Server route requires an explicit Netlify Deploy Preview." }
 fun quotedBuildConfig(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 // Public OAuth client identifiers only. Never include a client secret in the APK.
 val connectorGitHubClientId = providers.gradleProperty("connectorGitHubClientId").orElse(providers.environmentVariable("AKSARA_GITHUB_MCP_CLIENT_ID")).getOrElse("")
@@ -174,6 +183,7 @@ android {
         buildConfigField("String", "GITHUB_MCP_CLIENT_ID", quotedBuildConfig(connectorGitHubClientId))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_ORIGIN", quotedBuildConfig(dedicatedGatewayOrigin))
+        buildConfigField("boolean", "NETLIFY_PREVIEW_SERVER", "false")
         // Only display a source commit when CI supplies a verified 40-hex PR head.
         // An ordinary local build leaves this unknown; never imply APK matches GitHub.
         val sourceSha = providers.environmentVariable("AKSARA_PREVIEW_HEAD_SHA").orNull
@@ -181,7 +191,14 @@ android {
         buildConfigField("String", "SOURCE_COMMIT_SHA", "\"$sourceSha\"")
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".dev" }
+        getByName("debug") {
+            applicationIdSuffix = ".dev"
+            netlifyPreviewGateway?.let {
+                applicationIdSuffix = ".dev.preview"
+                buildConfigField("String", "API_ORIGIN", quotedBuildConfig(it))
+                buildConfigField("boolean", "NETLIFY_PREVIEW_SERVER", netlifyPreviewServer.toString())
+            }
+        }
         // Packaged unsigned. The trusted release workflow signs it, or publishes nothing.
         getByName("release") {
             isDebuggable = false

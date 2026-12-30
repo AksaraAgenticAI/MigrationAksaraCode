@@ -350,15 +350,17 @@ test("native gateway wraps an active long answer as NDJSON without replay or a c
   backend.handler=event=>{calls++;incoming=event;return new Promise(resolve=>{release=resolve;});};
   const response=await stream(new Request(origin,{method:"POST",body:JSON.stringify({question:"Long answer",streamDeadline:1})}));
   const reader=response.body.getReader();
-  // Frames can be coalesced into one chunk; heartbeats are counted separately from answer frames.
-  let pending=[],pings=0;
-  const next=async()=>{while(true){if(pending.length){const f=pending.shift();if(f.type==="ping"){pings++;continue;}return f;}const chunk=await reader.read();if(chunk.done)return null;pending.push(...decoder.decode(chunk.value).split("\n").filter(Boolean).map(line=>JSON.parse(line)));}};
+  // Diagnostic frames are independent of answer text. Short Functions do not
+  // emit synthetic keepalives; idle work still delivers its first token.
+  let pending=[],pings=0,transport=[];
+  const next=async()=>{while(true){if(pending.length){const f=pending.shift();if(f.type==="ping"){pings++;continue;}if(f.type==="transport"){transport.push(f);continue;}return f;}const chunk=await reader.read();if(chunk.done)return null;pending.push(...decoder.decode(chunk.value).split("\n").filter(Boolean).map(line=>JSON.parse(line)));}};
   assert.equal((await next()).type,"start");
-  // The platform ended this site's streams at 30 seconds, so the answer has to be over before that.
-  assert.ok(incoming.streamDeadline>Date.now()+24000&&incoming.streamDeadline<=Date.now()+27000);
+  // The owner-confirmed credit-based Free plan permits 60s. The shorter
+  // historical 30s app default is no longer imposed without an override.
+  assert.ok(incoming.streamDeadline>Date.now()+54000&&incoming.streamDeadline<=Date.now()+57000);
   for(let i=0;i<25;i++){t.mock.timers.tick(1000);await Promise.resolve();}
   incoming.onDelta("sebahagian");assert.equal((await next()).type,"delta");
-  assert.ok(pings>=3,"an idle buffered stream emits heartbeats before the first token");
+  assert.equal(pings,0,"no artificial keepalive consumes credit");assert.equal(transport[0].envelopeMs,60000);
   t.mock.timers.tick(1000);
   release({statusCode:200,body:JSON.stringify({reply:"sebahagian akhirnya lengkap",nativeProtocol:1})});
   assert.equal((await next()).type,"done");
@@ -386,7 +388,7 @@ test("a stream that exceeds its budget ends with a terminal English error frame,
   while(true){const chunk=await reader.read();if(chunk.done)break;frames.push(...decoder.decode(chunk.value).split("\n").filter(Boolean).map(l=>JSON.parse(l)));}
   const types=frames.map(f=>f.type);
   assert.equal(types[0],"start");
-  assert.ok(types.includes("ping"));
+  assert.ok(!types.includes("ping"));assert.ok(types.includes("transport"));
   const last=frames.at(-1);
   assert.equal(last.type,"error");assert.equal(last.status,504);assert.equal(last.code,"STREAM_INTERRUPTED");
   assert.match(last.error,/^The provider did not finish/);
@@ -2856,4 +2858,89 @@ test("the length of a message never decides its effort",()=>{
    assert.equal(r.effort,"medium");assert.equal(r.outputBudget,2500);
   }
  }
+});
+
+
+test("Netlify Functions obey operator envelope, emit bounded provenance and never trust client timing",async(t)=>{
+ const backend=require("../netlify/functions/aksara-native-chat");
+ const {default:stream,functionEnvelopeMs}=await import("../netlify/functions/aksara-native-stream.mjs");
+ const old=backend.handler,previous=process.env.AKSARA_STREAM_LIMIT_SECONDS;
+ t.mock.timers.enable({apis:["setTimeout","Date"],now:9000000});
+ const id="b909d63e-cd1d-4a01-8de6-83990d08bffe";
+ for(const [value,expected] of [[undefined,60000],["",60000],["30",30000],["40",40000],["60",60000],["61",30000],["300",30000],["40.5",30000]]){
+  assert.equal(functionEnvelopeMs({AKSARA_STREAM_LIMIT_SECONDS:value}),expected);
+ }
+ try{
+  for(const seconds of [30,40,60]){
+   process.env.AKSARA_STREAM_LIMIT_SECONDS=String(seconds);
+   let incoming,finish;backend.handler=event=>{incoming=event;return new Promise(resolve=>finish=resolve);};
+   const response=await stream(new Request("https://aksara-native-gateway.netlify.app",{method:"POST",headers:{"X-Aksara-Request-Id":id},body:JSON.stringify({streamDeadline:9e15,streamEnvelopeMs:330000})}),null,"",null,{requestId:"platform-test-id",deploy:{id:"deploy-test-id"},waitUntil(){}});
+   const reader=response.body.getReader(),decoder=new TextDecoder();
+   assert.equal(response.headers.get("X-Aksara-Request-Id"),id);
+   assert.equal(incoming.streamEnvelopeMs,seconds*1000);
+   assert.equal(incoming.streamDeadline-Date.now(),seconds*1000-3000);
+   incoming.onProviderTiming("inference_budget",{inferenceBudgetMs:seconds*1000-3000});
+   incoming.onDelta("First ");
+   incoming.onDelta("second");
+   t.mock.timers.tick(20);await Promise.resolve();
+   incoming.onDelta(" and final");
+   finish({statusCode:200,body:JSON.stringify({reply:"First second and final"})});
+   let frames=[],chunks=0;for(;;){const x=await reader.read();if(x.done)break;chunks++;frames.push(...decoder.decode(x.value).split("\n").filter(Boolean).map(JSON.parse));}
+   assert.equal(frames.filter(x=>x.type==="done").length,1);
+   assert.equal(frames.filter(x=>x.type==="delta").map(x=>x.text).join(""),"First second and final");
+   assert.ok(!frames.some(x=>x.type==="ping"));
+   const transport=frames.find(x=>x.type==="transport");
+   assert.equal(transport.requestId,id);assert.equal(transport.envelopeMs,seconds*1000);
+   assert.equal(transport.versionId,"deploy-test-id");
+   assert.equal(frames.at(-1).gatewayTransport.inferenceBudgetMs,seconds*1000-3000);
+  }
+ }finally{backend.handler=old;if(previous===undefined)delete process.env.AKSARA_STREAM_LIMIT_SECONDS;else process.env.AKSARA_STREAM_LIMIT_SECONDS=previous;}
+});
+
+test("Netlify Server preview admits changing mobile IPs only on exact deploy and never trusts spoofable headers",async(t)=>{
+ const {default:preview,config}=await import("../netlify/server/index.mjs");
+ const backend=require("../netlify/functions/aksara-native-chat"),old=backend.handler;
+ const base="https://deploy-preview-337--aksara-native-gateway.netlify.app";
+ const request=()=>new Request(base+"/api/aksara-native-stream-preview",{method:"POST",headers:{"x-nf-client-connection-ip":"203.0.113.42"},body:"{}"});
+ const ctx={ip:"203.0.113.42",deploy:{context:"deploy-preview",published:false,branch:"fix/netlify-streaming-recovery",id:"fixture-deploy"},waitUntil(){}};
+ let calls=0,seen;backend.handler=e=>{calls++;seen=e;return Promise.resolve({statusCode:200,body:'{"reply":"fixture"}'});};
+ try{
+  assert.deepEqual(config,{path:["/api/aksara-native-stream","/api/aksara-native-stream-preview"],size:"small",region:"cmh",scale:{min:0,max:1}});
+  const mobile=await preview(request(),{...ctx,ip:"203.0.113.99"});
+  assert.equal(mobile.status,200);assert.equal((await mobile.text()).trim().split("\n").map(JSON.parse).at(-1).type,"done");
+  assert.equal(seen.headers["x-nf-client-connection-ip"],"203.0.113.99");assert.equal(calls,1);calls=0;
+  for(const denied of [{...ctx,ip:undefined},{...ctx,deploy:{...ctx.deploy,published:true}},{...ctx,deploy:{...ctx.deploy,context:"production"}},{...ctx,deploy:{...ctx.deploy,branch:"other"}}]){
+   assert.equal((await preview(request(),denied)).status,403);
+  }
+  assert.equal((await preview(new Request(base+"/wrong",{method:"POST",body:"{}"}),ctx)).status,403);
+  assert.equal(calls,0);
+  const response=await preview(new Request(base+"/api/aksara-native-stream-preview",{method:"POST",headers:{"x-nf-client-connection-ip":"198.51.100.7"},body:"{}"}),ctx);
+  const frames=(await response.text()).trim().split("\n").map(JSON.parse);
+  assert.equal(calls,1);assert.equal(seen.headers["x-nf-client-connection-ip"],ctx.ip);
+  assert.equal(seen.streamRuntime,"netlify-server-preview");assert.equal(seen.streamEnvelopeMs,1800000);
+  assert.equal(frames.find(f=>f.type==="transport").runtime,"netlify-server-preview");
+  assert.equal(frames.at(-1).type,"done");assert.ok(!frames.some(f=>f.type==="ping"));
+ }finally{backend.handler=old;}
+});
+
+
+test("published main Server uses the full shared envelope and denies untrusted deploys",async()=>{
+ const {default:server}=await import("../netlify/server/index.mjs");
+ const backend=require("../netlify/functions/aksara-native-chat"),old=backend.handler;
+ const request=(path="/api/aksara-native-stream")=>new Request("https://aksara-native-gateway.netlify.app"+path,{method:"POST",headers:{"x-nf-client-connection-ip":"198.51.100.7"},body:"{}"});
+ const ctx={ip:"203.0.113.42",deploy:{context:"production",published:true,branch:"main",id:"production-fixture"},waitUntil(){}};
+ let calls=0,seen;backend.handler=e=>{calls++;seen=e;return Promise.resolve({statusCode:200,body:'{"reply":"fixture"}'});};
+ try{
+  for(const deny of [{...ctx,ip:undefined},{...ctx,deploy:{...ctx.deploy,published:false}},{...ctx,deploy:{...ctx.deploy,context:"deploy-preview"}},{...ctx,deploy:{...ctx.deploy,branch:"other"}}]){
+   assert.equal((await server(request(),deny)).status,403);
+  }
+  assert.equal((await server(request("/api/aksara-native-stream-preview"),ctx)).status,403);
+  assert.equal(calls,0);
+  const response=await server(request(),ctx);
+  const frames=(await response.text()).trim().split("\n").map(JSON.parse);
+  assert.equal(response.status,200);assert.equal(calls,1);assert.equal(seen.streamRuntime,"netlify-server");
+  assert.equal(seen.headers["x-nf-client-connection-ip"],ctx.ip);assert.equal(seen.streamEnvelopeMs,1800000);
+  assert.equal(frames.find(f=>f.type==="transport").runtime,"netlify-server");
+  assert.equal(frames.at(-1).type,"done");
+ }finally{backend.handler=old;}
 });
