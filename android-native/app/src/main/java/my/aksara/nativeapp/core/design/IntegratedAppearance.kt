@@ -23,8 +23,8 @@ internal fun integratedLook(context:Context):AksaraLook {
     return AksaraLook(
         theme=when(snapshot.getString("theme")) {
             "light"->AksaraLook.Theme.LIGHT
-            "dark"->AksaraLook.Theme.DARK
-            else->AksaraLook.Theme.GLASS
+            "default"->AksaraLook.Theme.GLASS
+            else->AksaraLook.Theme.DARK
         },
         darkGlassInk=snapshot.getBoolean("darkGlassInk"),
         wallpaperLuminanceKnown=snapshot.getBoolean("luminanceKnown"),

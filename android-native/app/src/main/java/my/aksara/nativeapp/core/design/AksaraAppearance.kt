@@ -14,11 +14,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Dark is the initial/reset theme; "default" remains the stored ID for Liquid Glass. */
+internal const val defaultAppearanceTheme="dark"
+internal fun resolvedAppearanceTheme(value:String?):String =
+    value?.takeIf{it in setOf("default","light","dark")}?:defaultAppearanceTheme
+
 /** Global monochrome appearance tokens shared by every Aksara workspace. */
 internal object AksaraThemeState {
     var wallpaperLuminance by mutableStateOf(.76f)
     var textDensity by mutableStateOf(1f)
-    var theme by mutableStateOf("default")
+    var theme by mutableStateOf(defaultAppearanceTheme)
         private set
     val isLight:Boolean get()=theme=="light"
     val isDefault:Boolean get()=theme=="default"
@@ -31,12 +36,12 @@ internal object AksaraThemeState {
     val secondary:Color get()=when(theme){"default"->if(darkGlassInk)Color(0xFF28231C) else Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}
     val muted:Color get()=when(theme){"default"->if(darkGlassInk)Color(0xFF514A43) else Color(0xFFAEB9C7);"light"->AksaraVisualPolicy.lightMuted;"dark"->foreground;else->foreground}
     val edge:Color get()=when(theme){"default"->Color.White.copy(alpha=.17f);"light"->Color.Black.copy(alpha=.14f);else->Color.White.copy(alpha=.18f)}
-    fun set(value:String){theme=value.takeIf{it in setOf("default","light","dark")}?:"default"}
+    fun set(value:String){theme=resolvedAppearanceTheme(value)}
 }
 
 /** Presentation-only state. No provider, prompt, runtime or conversation preferences. */
 internal data class AksaraAppearance(
-    val theme:String="default",
+    val theme:String=defaultAppearanceTheme,
     val language:String="en",
     val iconHex:String="000000",
     val accentHex:String="000000",
@@ -190,7 +195,7 @@ internal class AksaraAppearanceController(context:Context) {
     private val iconPreference=storedAppearanceInk(prefs,"icon","custom_icon_ink")
     private val fontPreference=storedAppearanceInk(prefs,"accent","custom_font_ink")
     var state by mutableStateOf(AksaraAppearance(
-        theme=prefs.getString("theme","default").takeIf{it in setOf("default","light","dark")}?:"default",
+        theme=resolvedAppearanceTheme(prefs.getString("theme",null)),
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
         iconHex=iconPreference.first,
         accentHex=fontPreference.first,

@@ -117,11 +117,12 @@ private val liveWallpaperOptions=listOf(
         }
         "colors"->{
             AppearancePreview()
-            // Black is the default swatch; explicit choices remain independent.
+            // The automatic swatch follows the active backdrop; explicit choices remain independent.
+            val automaticSwatch=if(AksaraThemeState.foreground==Color.White)"F4F7FB" else "000000"
             AksaraGroupLabel(uiLabel("Icon Color","Warna Ikon"))
-            ColorEditor(appearance.iconHex){controller.colors(it,controller.state.accentHex,customIconInk=true)}
+            ColorEditor(if(appearance.customIconInk)appearance.iconHex else automaticSwatch){controller.colors(it,controller.state.accentHex,customIconInk=true)}
             AksaraGroupLabel(uiLabel("Font Color","Warna Fon"))
-            ColorEditor(appearance.accentHex){controller.colors(controller.state.iconHex,it,customFontInk=true)}
+            ColorEditor(if(appearance.customFontInk)appearance.accentHex else automaticSwatch){controller.colors(controller.state.iconHex,it,customFontInk=true)}
         }
         "wallpaper"->{
             val options=builtInWallpaperOptions+listOfNotNull(

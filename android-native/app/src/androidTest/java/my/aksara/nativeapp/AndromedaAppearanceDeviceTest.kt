@@ -186,6 +186,7 @@ class AppearanceColdRestartSetupTest {
         app.main{
             AksaraAppearanceController(app.app).apply{
                 reset()
+                theme("default") // explicit Ivory, not the new Dark default
                 assertTrue(colors("000000","79B9EF",customIconInk=true,customFontInk=true))
             }
         }

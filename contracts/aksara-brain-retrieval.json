@@ -430,7 +430,8 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch"
+    "liquid-touch",
+    "customization"
    ]
   },
   {
@@ -488,7 +489,8 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design"
+    "experience-design",
+    "customization"
    ]
   },
   {
@@ -613,9 +615,9 @@
    },
    "ranked": [
     "customization",
-    "settings-map",
-    "sara-character",
-    "retired-features"
+    "creator-philosophy",
+    "experience-design",
+    "sara-character"
    ]
   },
   {

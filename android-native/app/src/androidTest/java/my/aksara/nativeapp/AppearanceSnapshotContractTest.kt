@@ -18,9 +18,19 @@ class AppearanceSnapshotContractTest {
         val previous=prefs.all
         val provider=Uri.parse("content://${context.packageName}.appearance")
         try {
+            // Missing theme (fresh install) and reset must both select Dark; existing explicit selections survive.
+            assertTrue(prefs.edit().remove("theme").commit())
+            assertEquals("dark",context.contentResolver.call(provider,"snapshot",null,null)?.getString("theme"))
             val appearance=AksaraAppearanceController(context)
+            assertEquals("dark",appearance.state.theme)
             appearance.reset()
             AksaraLook.start{integratedLook(context)}
+            assertEquals(AksaraLook.Theme.DARK,AksaraLook.current.theme)
+            assertEquals(Color.White,AksaraLook.textInk)
+            assertEquals(Color.White,AksaraLook.iconInk)
+            appearance.theme("default")
+            assertTrue(AksaraLook.refresh())
+            assertEquals(AksaraLook.Theme.GLASS,AksaraLook.current.theme)
             assertEquals(Color.Black,AksaraLook.textInk)
             assertEquals(Color.Black,AksaraLook.iconInk)
             assertEquals(R.font.inter_variable,AksaraLook.current.font)
@@ -46,8 +56,8 @@ class AppearanceSnapshotContractTest {
             assertEquals(Color(0xFF79B9EF),AksaraLook.textInk)
             fresh.reset()
             assertTrue(AksaraLook.refresh())
-            fresh.theme("dark")
-            assertTrue(AksaraLook.refresh())
+            assertEquals("dark",fresh.state.theme)
+            assertEquals(AksaraLook.Theme.DARK,AksaraLook.current.theme)
             assertEquals(Color.White,AksaraLook.textInk)
             assertEquals(Color.White,AksaraLook.iconInk)
         } finally {

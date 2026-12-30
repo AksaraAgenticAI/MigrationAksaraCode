@@ -34,8 +34,12 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   const customize = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(appearance, /theme:String="default"/);
-  assert.match(appearance, /prefs\.getString\("theme","default"\)/);
+  assert.match(appearance, /defaultAppearanceTheme="dark"/);
+  assert.match(appearance, /theme:String=defaultAppearanceTheme/);
+  assert.match(appearance, /theme=resolvedAppearanceTheme\(prefs\.getString\("theme",null\)\)/);
+  const snapshot = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AppearanceSnapshotProvider.kt");
+  assert.match(snapshot, /theme=resolvedAppearanceTheme\(values\["theme"\] as\? String\)/);
+  assert.match(customize, /automaticSwatch=if\(AksaraThemeState\.foreground==Color\.White\)"F4F7FB" else "000000"/);
   assert.match(appearance, /setOf\("default","light","dark"\)/);
   assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);

@@ -32,7 +32,7 @@ class AppearanceSnapshotProvider : ContentProvider() {
 /** Only presentation data; no account, runtime or credential fields cross the process boundary. */
 internal fun appearanceSnapshot(prefs:SharedPreferences,photo:File):Bundle {
     val values=prefs.all // one atomic SharedPreferences snapshot, not a mixed sequence of getters
-    val theme=(values["theme"] as? String)?.takeIf{it in setOf("default","light","dark")}?:"default"
+    val theme=resolvedAppearanceTheme(values["theme"] as? String)
     val wallpaper=migratedWallpaperId(values["wallpaper"] as? String)?.takeIf{wallpaperSupported(it,photo)}?:defaultWallpaperId
     val luminance=cachedWallpaperLuminance(values,wallpaper,photo)
     val fontInk=storedAppearanceInk(values,"accent","custom_font_ink")

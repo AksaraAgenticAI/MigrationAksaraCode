@@ -51,6 +51,15 @@ class SensoryExperienceTest {
         assertNull(migratedWallpaperId(null))
     }
 
+    @Test fun darkIsInitialAndResetThemeWithoutOverridingStoredChoice() {
+        assertEquals("dark", AksaraAppearance().theme)
+        assertEquals("dark", resolvedAppearanceTheme(null))
+        assertEquals("dark", resolvedAppearanceTheme("invalid"))
+        for(theme in listOf("default","light","dark")) assertEquals(theme,resolvedAppearanceTheme(theme))
+        assertEquals(androidx.compose.ui.graphics.Color.White, automaticAppearanceForeground("dark",.76f))
+        assertEquals(androidx.compose.ui.graphics.Color.Black, automaticAppearanceForeground("default",.76f))
+    }
+
     @Test fun soundAndHapticsDefaultOn() {
         val defaults = AksaraAppearance()
         assertTrue(defaults.soundEffects)
