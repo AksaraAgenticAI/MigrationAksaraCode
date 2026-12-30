@@ -31,6 +31,7 @@ import my.aksara.nativeapp.core.design.AksaraButton
 import my.aksara.nativeapp.core.design.AksaraGlassSurface
 import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.LiquidGlassRole
+import my.aksara.nativeapp.feature.voice.DiveVoiceService
 
 /** Small shared-material Stop surface; the system owns its overlay permission. */
 internal class DiveOverlay(private val service: DiveAccessibilityService) : LifecycleOwner,
@@ -57,6 +58,8 @@ internal class DiveOverlay(private val service: DiveAccessibilityService) : Life
             setViewTreeSavedStateRegistryOwner(this@DiveOverlay)
             setContent {
                 val snapshot by DiveRuntime.state.collectAsState()
+                val voiceStatus by DiveVoiceService.status.collectAsState()
+                val voiceRunning by DiveVoiceService.running.collectAsState()
                 var expanded by remember { mutableStateOf(false) }
                 var receipt by remember { mutableStateOf("") }
                 AksaraGlassSurface(radius = 24.dp, role = LiquidGlassRole.Floating) {
@@ -64,10 +67,15 @@ internal class DiveOverlay(private val service: DiveAccessibilityService) : Life
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         AksaraText("Dive · ${snapshot.elements.size}", size = 12f, line = 18f)
+                        if (voiceRunning)
+                            AksaraText("ILMU · $voiceStatus", size = 12f, line = 18f)
                         AksaraButton(if (expanded) "Close" else "Controls", { expanded = !expanded })
                         AksaraButton("Stop", { DiveRuntime.stop() })
                     }
                     if (expanded) {
+                        if (voiceRunning)
+                            AksaraButton("Stop ILMU Voice", { DiveVoiceService.stop(service) },
+                                Modifier.padding(horizontal = 12.dp, vertical = 3.dp))
                         snapshot.elements.filter { it.action == "tap" }.take(4).forEach { element ->
                             AksaraButton("Tap: ${element.label}", {
                                 val tap = DiveManualTap(snapshot.session.generation, snapshot.revision,

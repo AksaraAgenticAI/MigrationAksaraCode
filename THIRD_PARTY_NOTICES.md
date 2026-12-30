@@ -139,6 +139,14 @@ Other separate payloads still requiring exact-revision/source and license eviden
 
 ### Exact upstream project licenses
 
+**OpenRing semantic privacy filter** — `DiveObservationPolicy.kt` adapts the
+sensitive-label patterns in `SensitiveFilter.kt` from
+[OpenRing b61094ab9e427d14913e61cea194fe9f4cee43cb](https://github.com/SunZhi-Will/OpenRing/tree/b61094ab9e427d14913e61cea194fe9f4cee43cb)
+(MIT, Copyright (c) 2026 OpenRing Contributors). Aksara adds Malay terms,
+excludes whole subtrees and bounds traversal; no OpenRing app runtime is bundled.
+The complete upstream MIT text ships at
+`android-native/app/src/main/assets/licenses/OpenRing-MIT.txt`.
+
 The shipped `android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt` contains the complete upstream license files, with source links and Git blob IDs.
 
 | Component | Source revision | Project license |

@@ -71,7 +71,8 @@ class DiveAccessibilityService : AccessibilityService() {
         while (queue.isNotEmpty() && visited++ < 240 && result.size < 80) {
             val (node, depth) = queue.removeFirst()
             val privateField = DiveObservationPolicy.privateField(
-                node.isPassword, node.isEditable, node.className?.toString())
+                node.isPassword, node.isEditable, node.className?.toString()) ||
+                DiveObservationPolicy.sensitiveLabel(node.contentDescription?.toString())
             // No text from editable fields, even when Android does not mark them as passwords.
             if (!privateField && node.isVisibleToUser) {
                 val label = (node.contentDescription ?: node.text)?.toString()

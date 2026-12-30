@@ -1,9 +1,10 @@
 # Aksara Dive Deeper
 
-Status: opt-in semantic observation and floating Stop prototype. Android Accessibility is declared,
+Status: opt-in semantic observation, user-tap and ILMU Voice prototype. Android Accessibility is declared,
 but only starts collecting bounded, visible control labels after Start Dive in
-Settings. **No screen capture, autonomous device control or
-background microphone is enabled by this change.** Device acceptance remains pending.
+Settings. A separate foreground microphone service can be started by the user
+while Aksara is visible and continue in another app. **No screen capture or
+autonomous device control is enabled by this change.** Device acceptance remains pending.
 
 ## Locked owner direction (2026-12-30)
 
@@ -107,11 +108,22 @@ and revalidate actual permissions, UI target and cancellation before dispatch.
   agent action or full Dynamic Island.
 - The service has no gesture or screenshot capability. Direct user clicks use
   node ACTION_CLICK; model text cannot trigger an action. The ILMU voice
-  lifecycle remains untouched.
+  lifecycle in ordinary Voice Chat remains untouched.
+- Dive Voice is an independent, user-started foreground microphone service. It
+  uses the existing `LiveVoiceClient`, ILMU ASR → Adaptive GLM → ILMU TTS turn
+  adapter, stored Malay/English/Mandarin and voice choice, ILMU consent, and
+  the shared exclusive mic lease. Its in-session recent turns are retained in
+  the client; it does not import Chat history or saved memory. Stop Dive, the
+  notification action, or the overlay's Stop Voice closes audio and releases
+  the lease. It starts only from visible Settings after microphone permission;
+  Android may still decline or end the foreground service.
 
-The OpenRing compact-tree design informed the bounded traversal, but no upstream
-source file or code was copied into this prototype. Adoption and provenance
-review remain open before importing any third-party implementation.
+The OpenRing compact-tree design informed the bounded traversal. The sensitive
+label patterns in `SensitiveFilter.kt` at pinned commit
+`b61094ab9e427d14913e61cea194fe9f4cee43cb` are adapted in
+`DiveObservationPolicy.kt`; Aksara adds Malay and skips sensitive subtrees.
+The MIT notice ships in the APK and is recorded in `THIRD_PARTY_NOTICES.md`.
+No OpenRing runtime, network connector or model dependency is bundled.
 
 ## Verification gates
 

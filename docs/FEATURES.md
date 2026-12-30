@@ -24,6 +24,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 ### Voice
 
 - **Voice Chat** uses real-time PCM16 over the Aksara Netlify Server WebSocket to ILMU ASR; the Adaptive inference route (ILMU GLM by default) produces each turn, and ILMU TTS streams spoken output. It is turn-based, not a direct speech-to-speech model. Five official catalogue voices are available.
+- **Dive Deeper (prototype)** starts from Settings with Android Accessibility enabled by the user. It observes bounded visible controls in another app, provides Stop and direct user taps through a floating surface, and can run a separate ILMU Voice session as a foreground microphone service. Autonomous actions, screen capture and full cross-app Dynamic Island remain in development.
 - **Microphone** (dictation), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit privacy choices remain respected. Saved recordings stay local unless transcription to the cloud is explicitly requested.
 - **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 

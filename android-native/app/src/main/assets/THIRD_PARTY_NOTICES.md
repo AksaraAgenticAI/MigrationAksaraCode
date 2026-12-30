@@ -18,6 +18,10 @@ The character Sara is "Victoria Rubin", a VRoid sample model by pixiv Inc. Her f
 
 These notices do not replace the license terms, copyright notices or attribution requirements of other components. See the repository-level THIRD_PARTY_NOTICES.md for the dependency inventory and current review status.
 
+The Dive Deeper semantic privacy filter adapts OpenRing `SensitiveFilter.kt`
+(commit b61094ab9e427d14913e61cea194fe9f4cee43cb, MIT, Copyright (c) 2026
+OpenRing Contributors). The complete MIT license is at `licenses/OpenRing-MIT.txt`.
+
 ## Free Fallback provider marks
 
 One-ink vectors bundled with the app; nothing is loaded remotely. Names and marks belong to their owners and are used only to identify each service.

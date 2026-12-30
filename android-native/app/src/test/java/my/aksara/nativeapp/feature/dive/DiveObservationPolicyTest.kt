@@ -9,6 +9,10 @@ class DiveObservationPolicyTest {
         assertTrue(DiveObservationPolicy.privateField(true, false, "Button"))
         assertTrue(DiveObservationPolicy.privateField(false, true, "CustomControl"))
         assertTrue(DiveObservationPolicy.privateField(false, false, "Vendor.EditTextView"))
+        assertTrue(DiveObservationPolicy.privateField(false, false, "Vendor.PasswordView"))
+        assertTrue(DiveObservationPolicy.sensitiveLabel("Enter private key"))
+        assertTrue(DiveObservationPolicy.sensitiveLabel("Masukkan kata laluan"))
+        assertTrue(DiveObservationPolicy.sensitiveLabel("助記詞"))
         assertFalse(DiveObservationPolicy.privateField(false, false, "Button"))
     }
 
