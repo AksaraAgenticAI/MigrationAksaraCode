@@ -105,8 +105,9 @@ class AndromedaAppearanceDeviceTest {
         fun control(label:String):UiObject2?=text(label)?.let{node->
             generateSequence(node){it.parent}.firstOrNull{it.isClickable}
         }?.takeIf{it.isEnabled}
-        val nav=By.desc("Library")
-        val pageMarkers=listOf(By.text("Search your library"),By.text("Search your local music"),
+        // The actual pinned bottom-tab title (Screens.Library) is Your Library.
+        val nav=By.desc("Your Library")
+        val pageMarkers=listOf(By.text("Library"),By.text("Search your library"),By.text("Search your local music"),
             By.text("Search offline music"),By.text("Library songs will show up here"),By.text("Your playlists will show up here"))
         app.until("actual Mochy Library navigation after local setup",120_000){
             if(pageMarkers.any{app.find(it)!=null})return@until true
@@ -143,12 +144,36 @@ class AndromedaAppearanceDeviceTest {
                 click("nah, skip. I'll stay offline")->Unit
                 click("Skip tutorial")->Unit
                 click("Skip")->Unit
-                else->(app.find(nav)?:text("Library"))?.click()
+                else->app.find(nav)?.let{node->
+                    generateSequence(node){it.parent}.firstOrNull{it.isClickable&&it.isEnabled}?.click()
+                }
             }
             SystemClock.sleep(750)
             false
         }
         return pageMarkers
+    }
+
+    /** Warden has a separate first-run flow. Decline VPN and notification
+     * permissions; never enable protection or leave the test app for settings. */
+    private fun openWardenHome(app:AppOnScreen):List<BySelector>{
+        val home=By.text("Protection is off")
+        app.until("actual Warden home with protection off",30_000){
+            if(app.find(home)!=null)return@until true
+            val action=when{
+                app.find(By.text("Skip intro"))!=null->By.text("Skip intro")
+                app.find(By.text("Allow the local VPN"))!=null->By.text("Not now")
+                app.find(By.text("One quiet notification"))!=null->By.text("Not now")
+                app.find(By.text("Finish"))!=null->By.text("Finish")
+                else->null
+            }
+            action?.let{app.find(it)}?.let{node->
+                generateSequence(node){it.parent}.firstOrNull{it.isClickable&&it.isEnabled}?.click()
+            }
+            SystemClock.sleep(900)
+            false
+        }
+        return listOf(By.text("Warden"),home)
     }
 
     private fun openModule(app:AppOnScreen,module:DashboardModule,phase:String){
@@ -168,7 +193,7 @@ class AndromedaAppearanceDeviceTest {
             // Library is an ordinary wallpaper surface, unlike the album-art hero.
             "music"->openMochyLibrary(app)
             "editor"->listOf(By.text("Powered By Concat"),By.text("Editor"),By.text("New project"),By.text("Projects"))
-            "firewall"->listOf(By.text("Warden"),By.text("Protection is off"),By.text("Blocked"),By.text("Connects"))
+            "firewall"->openWardenHome(app)
             "browser"->listOf(By.text("Search or enter address"),By.text("Bookmarks"),By.text("Recent"),By.desc("Search or enter address"))
             // Offline service availability is not inferred. Only the visible
             // app's ordinary chrome/tab text is evaluated.

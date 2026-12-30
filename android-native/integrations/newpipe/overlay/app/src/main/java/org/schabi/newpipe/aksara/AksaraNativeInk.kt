@@ -59,6 +59,10 @@ object AksaraNativeInk {
     private fun iconInk(context: Context): Int = if (AksaraLook.isGlass)
         AksaraLook.iconInkArgb() else AksaraLook.iconInkFor(surface(context)).toArgb()
 
+    /** The Dashboard action is added programmatically after chrome initialization. */
+    @JvmStatic
+    fun dashboardIconTint(context: Context): ColorStateList = ColorStateList.valueOf(iconInk(context))
+
     private fun ordinary(context: Context, color: Int, keys: IntArray): Boolean {
         val values = context.obtainStyledAttributes(keys)
         return try { keys.indices.any { values.getColorStateList(it)?.defaultColor == color } }

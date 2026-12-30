@@ -254,3 +254,15 @@ test('Mochy and Concat exposed ordinary labels and chrome resolve the actual sha
  for(const value of ['ConcatColors.pageText','ConcatColors.pageIcon','AksaraLook.textInkFor(page)','AksaraLook.iconInkFor(page)','settingsTextInk','settingsIconInk'])assert.ok(concat.includes(value),value);
  assert.doesNotMatch(concat,/^\+[ \t]*val fg = Color/m); // dark media timeline token remains independent
 });
+
+test('ordinary dashboard action icons use the icon role independently of the global font role',()=>{
+ const mochy=read('android-native/integrations/mochy/patches/0009-search-icon-role.patch');
+ const warden=read('android-native/integrations/warden/patches/0005-dashboard-icon-role.patch');
+ const stream=read('android-native/integrations/newpipe/patches/0006-dashboard-icon-role.patch');
+ const ink=read('android-native/integrations/newpipe/overlay/app/src/main/java/org/schabi/newpipe/aksara/AksaraNativeInk.kt');
+ assert.match(mochy,/^\+\s*tint = LookTheme\.ordinaryIcon\(SearchColors\.Primary\)/m);
+ assert.equal((mochy.match(/^\+\s*tint = LookTheme\.ordinaryIcon\(SearchColors\.Secondary\)/gm)||[]).length,4);
+ assert.match(warden,/^\+\s*DashboardButton\(tint = Warden\.iconInk\)/m);
+ assert.match(stream,/setIconTintList\(AksaraNativeInk\.dashboardIconTint\(toolbarLayoutBinding\.toolbar\.getContext\(\)\)\)/);
+ assert.match(ink,/fun dashboardIconTint\(context: Context\): ColorStateList = ColorStateList\.valueOf\(iconInk\(context\)\)/);
+});
