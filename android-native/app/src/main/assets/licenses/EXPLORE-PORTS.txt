@@ -27,7 +27,7 @@ SOFTWARE.
 
 Office — genspark-ai/genoffice (Apache-2.0)
 https://github.com/genspark-ai/genoffice @ 67c5ccd1832138a23dad232b05c2b0bb43b492e1
-Modified for Aksara. Adapted field quoting and formula protection to Kotlin TSV export. No enterprise code. DOCX editing is plain-text extraction and new document creation. Office also reads text from sheet1 and numbered slides and exports fresh XLSX, PPTX, PDF, Markdown and escaped HTML. Layout and formulas are discarded.
+Modified for Aksara. Earlier Adapted field quoting and formula protection to Kotlin TSV export. Additional native adaptations at 3f26e99824ef9054ede620b407bff3f946551d61: packages/xlsx-gateway/src/gateway/csv-import.ts, domain/cell-address.ts, domain/sort-range.ts. Preserve literal cell values, quoted records, sparse rows, stable blank-last sorting. New copies only, first worksheet and ordered slide text, no external relationships fetched or formulas evaluated. No enterprise code, bundled fonts or third-party desktop dependencies.
 
 LICENSE
 Apache License

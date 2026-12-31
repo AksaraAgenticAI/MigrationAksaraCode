@@ -22,7 +22,7 @@
   "cortex-packages": "developer package groups",
   "cortex-storage": "storage and bounded home listing",
   "video": "saved timeline and export metadata only",
-  "office": "saved document text",
+  "office": "saved document grid or presentation text",
   "learning": "saved study notes",
   "world": "last timestamped USGS snapshot"
 }

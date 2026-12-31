@@ -38,20 +38,22 @@ internal object OfficeFiles {
             part("[Content_Types].xml","""<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>$types</Types>""")
         }
     }
-    fun workbook(out:OutputStream,text:String,check:()->Unit={}){
+    fun workbook(out:OutputStream,text:String,check:()->Unit={})=workbook(out,OfficeGrid.parse(text,check=check),check)
+    fun workbook(out:OutputStream,rows:List<List<String>>,check:()->Unit={}){
+        OfficeGrid.validate(rows)
         ZipOutputStream(out).use{zip->
             with(Package(zip)){
                 part("xl/workbook.xml","""<workbook xmlns="$sheet" xmlns:r="$rel"><sheets><sheet name="Aksara" sheetId="1" r:id="rId1"/></sheets></workbook>""","spreadsheetml.sheet.main")
                 links("xl/_rels/workbook.xml.rels",listOf("worksheet" to "worksheets/sheet1.xml"))
                 part("xl/worksheets/sheet1.xml",buildString{
                     append("""<worksheet xmlns="$sheet"><sheetData>""")
-                    text.lineSequence().forEachIndexed{i,line->
+                    rows.forEachIndexed{i,line->
                         check()
                         require(i<1048576)
                         append("""<row r="${i+1}">""")
-                        line.splitToSequence('\t').forEachIndexed{j,value->
+                        line.forEachIndexed{j,value->
                             require(value.length<=32767)
-                            append("""<c r="${column(j)}${i+1}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>""")
+                            append("""<c r="${column(j)}${i+1}" t="inlineStr"><is><t xml:space="preserve">${xml(value).replace("\r","&#13;")}</t></is></c>""")
                         }
                         append("</row>")
                     }
@@ -65,8 +67,9 @@ internal object OfficeFiles {
         it.chunked(360).asSequence()
     }.toList().also{require(it.isNotEmpty())}
 
-    fun slides(out:OutputStream,text:String,check:()->Unit={}){
-        val pages=lessons(text)
+    fun slides(out:OutputStream,text:String,check:()->Unit={})=slides(out,lessons(text),check)
+    fun slides(out:OutputStream,pages:List<String>,check:()->Unit={}){
+        require(pages.isNotEmpty());OfficeGrid.validate(pages.map{listOf(it)})
         val attrs="""xmlns:p="$ppt" xmlns:a="$drawing" xmlns:r="$rel"""".trim()
         val group="""<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>"""
         val empty="""<p:cSld><p:spTree>$group</p:spTree></p:cSld>"""
@@ -99,8 +102,10 @@ internal object OfficeFiles {
         return """<a:theme xmlns:a="$drawing" name="Aksara"><a:themeElements><a:clrScheme name="Aksara">$colors</a:clrScheme><a:fontScheme name="Aksara">$fonts</a:fontScheme><a:fmtScheme name="Aksara"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${"<a:ln>$fill</a:ln>".repeat(3)}</a:lnStyleLst><a:effectStyleLst>${"<a:effectStyle><a:effectLst/></a:effectStyle>".repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>"""
     }
     /** Extract visible text from a simple first worksheet or numbered slides. Never evaluate formulas or relationships. */
-    fun readTableOrDeck(bytes:ByteArray):String?{
+    fun readTableOrDeck(bytes:ByteArray):String?=readDraft(bytes)?.asText()
+    fun readDraft(bytes:ByteArray):OfficeDraft?{
         val slide=Regex("ppt/slides/slide([1-9][0-9]*)\\.xml")
+        val worksheetPath=Regex("xl/worksheets/sheet([1-9][0-9]*)\\.xml")
         val files=mutableMapOf<String,ByteArray>()
         java.util.zip.ZipInputStream(bytes.inputStream()).use{zip->
             val buffer=ByteArray(8192)
@@ -110,7 +115,7 @@ internal object OfficeFiles {
                 val entry=zip.nextEntry?:break
                 require(++count<=4096)
                 if(entry.name=="word/document.xml")return null
-                val keep=entry.name in setOf("xl/worksheets/sheet1.xml","xl/sharedStrings.xml")||slide.matches(entry.name)
+                val keep=entry.name in setOf("xl/workbook.xml","xl/_rels/workbook.xml.rels","xl/sharedStrings.xml","ppt/presentation.xml","ppt/_rels/presentation.xml.rels")||worksheetPath.matches(entry.name)||slide.matches(entry.name)
                 val out=if(keep)java.io.ByteArrayOutputStream() else null
                 while(true){
                     val n=zip.read(buffer)
@@ -136,38 +141,62 @@ internal object OfficeFiles {
             val nodes=getElementsByTagNameNS(ns,name)
             return List(nodes.length){nodes.item(it) as org.w3c.dom.Element}
         }
-        val worksheet=files["xl/worksheets/sheet1.xml"]
+        // Only local numbered OOXML parts are read. Relationship targets outside
+        // this package or with unknown paths are rejected, never fetched.
+        fun orderedParts(root:String,rootRels:String,tagNs:String,tag:String,prefix:String,allowed:Regex):List<String>?{
+            val manifest=files[root]?:return null
+            val relationships=requireNotNull(files[rootRels])
+            val nodes=parse(relationships).documentElement.elements(ns+"package/2006/relationships","Relationship")
+            val byId=nodes.associateBy{it.getAttribute("Id")}
+            return parse(manifest).documentElement.elements(tagNs,tag).map{element->
+                val id=element.getAttributeNS(rel,"id")
+                val link=requireNotNull(byId[id])
+                require(link.getAttribute("TargetMode")!="External")
+                val target=link.getAttribute("Target")
+                val path=if(target.startsWith("/"))target.removePrefix("/") else prefix+target
+                require(allowed.matches(path)&&path in files)
+                path
+            }
+        }
+        val sheetNames=orderedParts("xl/workbook.xml","xl/_rels/workbook.xml.rels",sheet,"sheet","xl/",worksheetPath)
+            ?:files.keys.filter(worksheetPath::matches).sortedBy{worksheetPath.matchEntire(it)!!.groupValues[1].toInt()}
+        val worksheet=sheetNames.firstOrNull()?.let{files.getValue(it)}
         if(worksheet==null){
-            val names=files.keys.filter(slide::matches).sortedBy{slide.matchEntire(it)!!.groupValues[1].toInt()}
+            val names=orderedParts("ppt/presentation.xml","ppt/_rels/presentation.xml.rels",ppt,"sldId","ppt/",slide)
+                ?:files.keys.filter(slide::matches).sortedBy{slide.matchEntire(it)!!.groupValues[1].toInt()}
             require(names.isNotEmpty())
-            return names.joinToString("\n"){name->
+            return OfficeDraft.deck(names.map{name->
                 parse(files.getValue(name)).documentElement.elements(drawing,"p").joinToString(" "){p->
                     p.elements(drawing,"t").joinToString(""){it.textContent}
                 }.removePrefix("AKSARA   /   "+slide.matchEntire(name)!!.groupValues[1]+" ")
-            }
+            })
         }
         val shared=files["xl/sharedStrings.xml"]?.let{parse(it).documentElement.elements(sheet,"si").map{it.textContent}}.orEmpty()
-        return buildString{
-            val rows=parse(worksheet).documentElement.elements(sheet,"row")
-            rows.forEachIndexed{i,row->
-                if(i>0)append('\n')
-                var column=0
-                row.elements(sheet,"c").forEach{cell->
-                    val id=cell.getAttribute("r").takeWhile{it in 'A'..'Z'}
-                    require(id.length<=3)
-                    val at=if(id.isEmpty())column+1 else id.fold(0){n,c->26*n+(c-'A'+1)}
-                    require(at in (column+1)..16384)
-                    repeat(at-maxOf(column,1)){append('\t')}
-                    column=at
-                    val value=cell.elements(sheet,"v").firstOrNull()?.textContent.orEmpty()
-                    append(when(cell.getAttribute("t")){
-                        "s"->shared[value.toInt()]
-                        "inlineStr"->cell.elements(sheet,"t").joinToString(""){it.textContent}
-                        else->value
-                    })
-                    require(length<=1_000_000)
-                }
+        val rows=parse(worksheet).documentElement.elements(sheet,"row")
+        val result=mutableListOf<List<String>>()
+        var count=0
+        rows.forEach{row->
+            val rn=row.getAttribute("r").takeIf{it.isNotEmpty()}?.toInt()?.minus(1)?:result.size
+            require(rn in result.size until OfficeGrid.MAX_ROWS)
+            while(result.size<rn){result.add(listOf(""));require(++count<=OfficeGrid.MAX_CELLS)}
+            val cells=mutableListOf<String>()
+            row.elements(sheet,"c").forEach{cell->
+                val ref=cell.getAttribute("r")
+                val at=if(ref.isBlank())cells.size else OfficeGrid.address(ref).also{require(it.row==rn)}.column
+                require(at in cells.size until OfficeGrid.MAX_COLS)
+                while(cells.size<at)cells.add("")
+                val value=cell.elements(sheet,"v").firstOrNull()?.textContent.orEmpty()
+                val formula=cell.elements(sheet,"f").firstOrNull()?.textContent
+                cells.add(if(formula!=null)"="+formula else when(cell.getAttribute("t")){
+                    "s"->shared[value.toInt()]
+                    "inlineStr"->cell.elements(sheet,"t").joinToString(""){it.textContent}
+                    else->value
+                })
             }
+            if(cells.isEmpty())cells.add("")
+            count+=cells.size;require(count<=OfficeGrid.MAX_CELLS)
+            result.add(cells)
         }
+        return OfficeDraft.grid(result)
     }
 }

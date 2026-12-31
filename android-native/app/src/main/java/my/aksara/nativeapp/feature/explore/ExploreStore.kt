@@ -9,7 +9,7 @@ import javax.net.ssl.HttpsURLConnection
 
 internal object ExploreStore {
     private fun file(context:Context,id:String):AtomicFile{
-        require(id in setOf("office","learning","world","video","lesson","timeline","events","attempt","video-plan"))
+        require(id in setOf("office","learning","world","video","lesson","timeline","events","attempt","video-plan","office-plan"))
         return AtomicFile(File(context.noBackupFilesDir,"explore-$id.txt"))
     }
     @Synchronized fun save(context:Context,id:String,text:String){

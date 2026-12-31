@@ -26,7 +26,7 @@ internal object ExploreReaders {
         "cortex-packages" to "developer package groups",
         "cortex-storage" to "storage and bounded home listing",
         "video" to "saved timeline and export metadata only",
-        "office" to "saved document text",
+        "office" to "saved document grid or presentation text",
         "learning" to "saved study notes",
         "world" to "last timestamped USGS snapshot",
     )

@@ -28,6 +28,7 @@ import my.aksara.nativeapp.core.platform.DocxTextExtractor
 import my.aksara.nativeapp.core.platform.DocxWriter
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.AksaraGlassModal
+import my.aksara.nativeapp.feature.chat.AksaraGlobalSelector
 import my.aksara.nativeapp.feature.dashboard.dashboardModule
 import my.aksara.nativeapp.feature.studio.StudioEditor
 import my.aksara.nativeapp.feature.writing.*
@@ -71,10 +72,12 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     val done=uiLabel("Done","Selesai")
     val work=remember(scope){Work(scope,failure,done)}
     var page by remember(initial){mutableStateOf(initial)}
-    var office by remember{mutableStateOf("")}
+    var office by remember{mutableStateOf(OfficeDraft())}
     var study by remember{mutableStateOf("")}
     fun send(to:String,text:String){
-        if(to=="office")office=text else study=text
+        if(to=="office")office=if(page in setOf("world","learning")&&'\t' in text)
+            runCatching{OfficeDraft.grid(OfficeGrid.parse(text))}.getOrElse{OfficeDraft(body=text)}
+            else OfficeDraft(body=text) else study=text
         work.message=""
         page=to
     }
@@ -92,7 +95,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
                         }
                     }
                     when(page){
-                        "office"->Office(work,office,{office=it}){send("learning",it)}
+                        "office"->Office(work,office,{office=it},compose,reply){send("learning",it)}
                         "learning"->Learning(work,study,{study=it},compose,speak,reply){send("office",it)}
                         "world"->World(work,{send("learning",it)}){send("office",it)}
                         "video"->Video(work,compose,reply){send("office",it)}
@@ -103,16 +106,32 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
 }
 
-@Composable private fun Sources(work:Work,accept:(String)->Unit){
+@Composable private fun Sources(work:Work,accept:(String)->Unit,acceptDraft:((OfficeDraft)->Unit)?=null){
     val context=LocalContext.current
     var drafts by remember{mutableStateOf<List<WritingDocument>>(emptyList())}
     val picker=rememberLauncherForActivityResult(OpenDocument()){uri->
         if(uri!=null)work.run{
-            accept(withContext(Dispatchers.IO){
-                val bytes=ExploreStore.bytes(requireNotNull(context.contentResolver.openInputStream(uri)),3_600_000)
-                if(bytes.size>=2&&bytes[0]==80.toByte()&&bytes[1]==75.toByte())OfficeFiles.readTableOrDeck(bytes)?:DocxTextExtractor.extract(bytes,1_000_000)
-                else bytes.decodeToString(throwOnInvalidSequence=true).removePrefix("\uFEFF")
-            })
+            val draft=withContext(Dispatchers.IO){
+                val resolver=context.contentResolver
+                val bytes=ExploreStore.bytes(requireNotNull(resolver.openInputStream(uri)),3_600_000)
+                if(bytes.size>=2&&bytes[0]==80.toByte()&&bytes[1]==75.toByte())
+                    OfficeFiles.readDraft(bytes)?:OfficeDraft(body=DocxTextExtractor.extract(bytes,1_000_000))
+                else {
+                    val name=resolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0).orEmpty() else ""}.orEmpty().lowercase(java.util.Locale.ROOT)
+                    val mime=resolver.getType(uri).orEmpty()
+                    val text=when {
+                        bytes.size>=2&&bytes[0]==0xff.toByte()&&bytes[1]==0xfe.toByte()->bytes.copyOfRange(2,bytes.size).toString(Charsets.UTF_16LE)
+                        bytes.size>=2&&bytes[0]==0xfe.toByte()&&bytes[1]==0xff.toByte()->bytes.copyOfRange(2,bytes.size).toString(Charsets.UTF_16BE)
+                        else->bytes.decodeToString(throwOnInvalidSequence=true).removePrefix("\uFEFF")
+                    }
+                    when{
+                        name.endsWith(".csv")||mime=="text/csv"->OfficeDraft.grid(OfficeGrid.csv(text){ensureActive()})
+                        name.endsWith(".tsv")||mime=="text/tab-separated-values"->OfficeDraft.grid(OfficeGrid.parse(text,check={ensureActive()}))
+                        else->OfficeDraft(body=text)
+                    }
+                }
+            }
+            if(acceptDraft!=null)acceptDraft(draft) else accept(draft.asText())
         }
     }
     Action("Open DOCX, XLSX, PPTX or text","Buka DOCX, XLSX, PPTX atau teks",!work.busy){picker.launch(arrayOf(DocxWriter.MIME,"text/*","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation"))}
@@ -121,7 +140,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
     drafts.forEach{draft->
         val title=draft.displayTitle(uiLabel("Untitled","Tanpa tajuk"))
-        AksaraButton(title,{accept(WritingText.plain(draft.sheets));drafts=emptyList()},Modifier.fillMaxWidth())
+        AksaraButton(title,{val text=WritingText.plain(draft.sheets);if(acceptDraft!=null)acceptDraft(OfficeDraft(body=text)) else accept(text);drafts=emptyList()},Modifier.fillMaxWidth())
     }
 }
 
@@ -135,29 +154,74 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
 }
 
-@Composable private fun Office(work:Work,text:String,change:(String)->Unit,study:(String)->Unit){
+@Composable private fun Office(work:Work,draft:OfficeDraft,change:(OfficeDraft)->Unit,compose:(String)->Unit,reply:()->String,study:(String)->Unit){
     val context=LocalContext.current
+    val text=draft.asText()
     fun export(uri:Uri?,format:String){
         if(uri==null)return
-        work.run{withContext(Dispatchers.IO){
-            requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use{out->
-                when(format){
-                    "pdf"->WritingExport.write(context,WritingDocument("office",sheets=listOf(WritingSheet(text))),WritingFormat.PDF,out)
-                    "xlsx"->OfficeFiles.workbook(out,text){ensureActive()}
-                    "pptx"->OfficeFiles.slides(out,text){ensureActive()}
-                    "md"->out.write(text.toByteArray())
-                    "html"->out.write(OfficeFiles.html(text).toByteArray())
-                    "docx"->DocxWriter.writeText(out,text){ensureActive()}
-                else->out.write(ExploreEngines.table(text.lines().map{it.split('\t')}).toByteArray())
-                }
+        val snapshot=draft
+        work.run{OfficeTransfer.export(context,uri,snapshot,format)}
+    }
+    val document=uiLabel("Document","Dokumen")
+    val spreadsheet=uiLabel("Spreadsheet","Hamparan")
+    val presentation=uiLabel("Presentation","Pembentangan")
+    val modes=listOf(document,spreadsheet,presentation)
+    AksaraGlobalSelector(modes,modes[draft.mode.ordinal],enabled=!work.busy){label->
+        val next=OfficeMode.entries[modes.indexOf(label)]
+        work.run{change(withContext(Dispatchers.Default){draft.switch(next)})}
+    }
+    Sources(work,{change(OfficeDraft(body=it))},acceptDraft=change)
+    AksaraText(uiLabel("New editable copies. Imported sheets use the first worksheet and literal values; complex layouts and formulas are not executed.",
+        "Salinan baharu boleh disunting. Hamparan diimport menggunakan helaian pertama dan nilai literal; susun atur kompleks serta formula tidak dijalankan."),size=12f)
+    when(draft.mode){
+        OfficeMode.DOCUMENT->Field(text,document,8){change(OfficeDraft(body=it))}
+        OfficeMode.SPREADSHEET->OfficeSpreadsheet(work,draft,change)
+        OfficeMode.PRESENTATION->OfficePresentation(work,draft,change)
+    }
+    var goal by remember{mutableStateOf("")}
+    var proposal by remember{mutableStateOf<Pair<OfficeEditPlan.Request,OfficeDraft>?>(null)}
+    Field(goal,uiLabel("AI edit goal","Matlamat suntingan AI")){goal=it}
+    AksaraText(uiLabel("Draft sends the current Office content to Chat only when you send the message. Review the suggested copy before applying.",
+        "Draf menghantar kandungan Office ke Chat hanya apabila mesej dihantar. Semak cadangan sebelum digunakan."),size=12f)
+    if(draft.body.length>60_000)AksaraText(uiLabel("Select a smaller copy for a single reviewed AI edit.","Pilih salinan lebih kecil untuk satu suntingan AI disemak."),size=12f)
+    Action("Draft Office edit in Chat","Draf suntingan Office dalam Chat",!work.busy&&goal.isNotBlank()&&draft.body.isNotBlank()&&draft.body.length<=60_000){
+        val snapshot=draft;val desired=goal
+        work.run{
+            val request=OfficeEditPlan.request(snapshot)
+            withContext(Dispatchers.IO){ExploreStore.save(context,"office-plan",request.save())}
+            compose(OfficeEditPlan.prompt(request,desired))
+        }
+    }
+    Action("Review AI edit from Chat","Semak suntingan AI dari Chat",!work.busy){
+        work.run{
+            val request=withContext(Dispatchers.IO){OfficeEditPlan.restore(ExploreStore.read(context,"office-plan"))}
+            val base=if(draft.body.isEmpty())request.draft else draft
+            val raw=reply()
+            val suggested=withContext(Dispatchers.Default){OfficeEditPlan.parse(raw,request,base)}
+            if(draft.body.isEmpty())change(base)
+            proposal=request to suggested
+        }
+    }
+    proposal?.let{(request,suggested)->
+        AksaraText(uiLabel("Suggested Office copy","Salinan Office dicadangkan"),weight=600)
+        AksaraText(suggested.asText())
+        Action("Apply proposed Office edit","Guna cadangan suntingan Office",!work.busy){
+            work.run{
+                require(OfficeEditPlan.fingerprint(draft)==request.fingerprint)
+                change(suggested);proposal=null
+                withContext(Dispatchers.IO){ExploreStore.save(context,"office-plan","")}
             }
-        }}
+        }
+        Action("Discard Office proposal","Buang cadangan Office",!work.busy){proposal=null}
     }
     val doc=rememberLauncherForActivityResult(CreateDocument(DocxWriter.MIME)){export(it,"docx")}
     val table=rememberLauncherForActivityResult(CreateDocument("text/tab-separated-values")){export(it,"tsv")}
-    Sources(work,change)
-    Field(text,uiLabel("Document","Dokumen"),8,change)
-    Save(work,"office",text,change)
+    Action("Save or replace local copy","Simpan atau ganti salinan setempat",!work.busy&&draft.body.isNotBlank()){
+        val value=draft.saved();work.run{withContext(Dispatchers.IO){ExploreStore.save(context,"office",value)}}
+    }
+    Action("Open saved copy","Buka salinan tersimpan",!work.busy){
+        work.run{change(withContext(Dispatchers.IO){OfficeDraft.restore(ExploreStore.read(context,"office").also{require(it.isNotBlank())})})}
+    }
     Action("Export DOCX","Eksport DOCX",!work.busy&&text.isNotBlank()){doc.launch("Aksara.docx")}
     Action("Export tab-separated table","Eksport jadual tab",!work.busy&&text.isNotBlank()){table.launch("Aksara.tsv")}
     val formats=mapOf("xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -168,6 +232,67 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         Action("Export "+ext.uppercase(),"Eksport "+ext.uppercase(),!work.busy&&text.isNotBlank()){save.launch("Aksara.$ext")}
     }}
     Action("Study in Learning","Belajar dalam Learning",!work.busy&&text.isNotBlank()){study(text)}
+}
+
+@Composable private fun OfficeSpreadsheet(work:Work,draft:OfficeDraft,change:(OfficeDraft)->Unit){
+    val rows=remember(draft){draft.rows()}
+    var startRow by remember{mutableIntStateOf(0)}
+    var startCol by remember{mutableIntStateOf(0)}
+    var address by remember{mutableStateOf("A1")}
+    var value by remember{mutableStateOf("")}
+    var header by remember{mutableStateOf(true)}
+    val displayedRows=maxOf(rows.size,1)
+    val displayedCols=maxOf(rows.maxOfOrNull{it.size}?:1,4)
+    AksaraText("${rows.size} × ${rows.maxOfOrNull{it.size}?:0}",weight=600)
+    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            AksaraText("#",Modifier.width(36.dp))
+            for(c in startCol until minOf(startCol+4,OfficeGrid.MAX_COLS))AksaraText(OfficeGrid.columnLabel(c),Modifier.width(100.dp),weight=600)
+        }
+        for(r in startRow until minOf(startRow+8,maxOf(displayedRows,startRow+1)))Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
+            AksaraText((r+1).toString(),Modifier.width(36.dp))
+            for(c in startCol until minOf(startCol+4,OfficeGrid.MAX_COLS)){
+                val here=rows.getOrNull(r)?.getOrNull(c).orEmpty()
+                AksaraButton(here.ifEmpty{"·"},{address=OfficeGrid.columnLabel(c)+(r+1);value=here},Modifier.width(100.dp),height=42.dp,enabled=!work.busy)
+            }
+        }
+    }
+    if(startRow>0)Action("Previous rows","Baris sebelumnya"){startRow=(startRow-8).coerceAtLeast(0)}
+    if(startRow+8<displayedRows)Action("Next rows","Baris seterusnya"){startRow+=8}
+    if(startCol>0)Action("Previous columns","Lajur sebelumnya"){startCol=(startCol-4).coerceAtLeast(0)}
+    if(startCol+4<displayedCols)Action("Next columns","Lajur seterusnya"){startCol+=4}
+    Field(address,uiLabel("Cell address","Alamat sel")){address=it}
+    Action("Load cell","Muat sel",!work.busy){
+        work.run{val cell=OfficeGrid.address(address);value=rows.getOrNull(cell.row)?.getOrNull(cell.column).orEmpty();startRow=cell.row/8*8;startCol=cell.column/4*4}
+    }
+    Field(value,uiLabel("Cell value","Nilai sel"),3){value=it}
+    Action("Apply cell","Guna sel",!work.busy){
+        work.run{val cell=OfficeGrid.address(address);val input=value;change(withContext(Dispatchers.Default){OfficeDraft.grid(OfficeGrid.edit(rows,cell,input))});startRow=cell.row/8*8;startCol=cell.column/4*4}
+    }
+    Action(if(header)"First row is header" else "No header",if(header)"Baris pertama ialah pengepala" else "Tiada pengepala"){header=!header}
+    Action("Sort selected column A–Z","Isih lajur dipilih A–Z",!work.busy&&rows.size>1){
+        work.run{val column=OfficeGrid.address(address).column;val hasHeader=header;change(withContext(Dispatchers.Default){OfficeDraft.grid(OfficeGrid.sort(rows,column,true,hasHeader))})}
+    }
+    Action("Sort selected column Z–A","Isih lajur dipilih Z–A",!work.busy&&rows.size>1){
+        work.run{val column=OfficeGrid.address(address).column;val hasHeader=header;change(withContext(Dispatchers.Default){OfficeDraft.grid(OfficeGrid.sort(rows,column,false,hasHeader))})}
+    }
+}
+
+@Composable private fun OfficePresentation(work:Work,draft:OfficeDraft,change:(OfficeDraft)->Unit){
+    val pages=remember(draft){draft.pages()}
+    var current by remember{mutableIntStateOf(0)}
+    val index=current.coerceIn(0,maxOf(0,pages.lastIndex))
+    AksaraText(uiLabel("Slide","Slaid")+" ${if(pages.isEmpty())0 else index+1} / ${pages.size}",weight=600)
+    val limit=uiLabel("Slide or deck exceeds the editable size.","Slaid atau dek melebihi saiz suntingan.")
+    Field(pages.getOrNull(index).orEmpty(),uiLabel("Slide text","Teks slaid"),6){value->
+        runCatching{OfficeDraft.deck(if(pages.isEmpty())listOf(value)else pages.toMutableList().apply{set(index,value)})}.onSuccess(change).onFailure{work.message=limit}
+    }
+    Action("Add slide","Tambah slaid",!work.busy){work.run{change(OfficeDraft.deck(pages+""));current=pages.size}}
+    if(index>0)Action("Previous slide","Slaid sebelumnya"){current=index-1}
+    if(index<pages.lastIndex)Action("Next slide","Slaid seterusnya"){current=index+1}
+    if(index>0)Action("Move slide up","Naikkan slaid",!work.busy){change(OfficeDraft.deck(pages.toMutableList().apply{add(index-1,removeAt(index))}));current=index-1}
+    if(index<pages.lastIndex)Action("Move slide down","Turunkan slaid",!work.busy){change(OfficeDraft.deck(pages.toMutableList().apply{add(index+1,removeAt(index))}));current=index+1}
+    if(pages.isNotEmpty())Action("Remove slide","Buang slaid",!work.busy){change(OfficeDraft.deck(pages.filterIndexed{i,_->i!=index}));current=(index-1).coerceAtLeast(0)}
 }
 
 @Composable private fun Learning(work:Work,text:String,change:(String)->Unit,compose:(String)->Unit,
@@ -191,7 +316,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         }
         Sources(work,change)
         Action("Open saved Office document","Buka dokumen Office tersimpan",!work.busy){
-            work.run{change(withContext(Dispatchers.IO){ExploreStore.read(context,"office")}.also{require(it.isNotBlank())})}
+            work.run{change(withContext(Dispatchers.IO){OfficeDraft.restore(ExploreStore.read(context,"office")).asText()}.also{require(it.isNotBlank())})}
         }
         Field(text,uiLabel("Topic, notes or question :: answer pairs","Topik, nota atau pasangan soalan :: jawapan"),6,change)
         Save(work,"learning",text,change)

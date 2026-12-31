@@ -12,7 +12,11 @@ Adapted exclusive right-edge preview timing and single-track source-range splitt
 
 ## Office — genspark-ai/genoffice (Apache-2.0)
 
-Adapted field quoting and formula protection to Kotlin TSV export. No enterprise code. DOCX editing is plain-text extraction and new document creation. Office also reads text from sheet1 and numbered slides and exports fresh XLSX, PPTX, PDF, Markdown and escaped HTML. Layout and formulas are discarded.
+Adapted field quoting and formula protection to Kotlin TSV export; added native GenOffice row parsing, A1 address and stable row sorting at the current audited pin. Editable Document, Spreadsheet, Presentation modes; lossless literal cell values with explicit limits, ordered slide text, private saved mode, reviewed correlated Chat edit proposals, staged new-file export. DOCX/PPTX complex layout is not retained, formulas are literal (never executed), only first worksheet supported. No enterprise code or upstream desktop runtime.
+
+- [csv-import.ts](https://github.com/genspark-ai/genoffice/blob/3f26e99824ef9054ede620b407bff3f946551d61/packages/xlsx-gateway/src/gateway/csv-import.ts)
+- [cell-address.ts](https://github.com/genspark-ai/genoffice/blob/3f26e99824ef9054ede620b407bff3f946551d61/packages/xlsx-gateway/src/domain/cell-address.ts)
+- [sort-range.ts](https://github.com/genspark-ai/genoffice/blob/3f26e99824ef9054ede620b407bff3f946551d61/packages/xlsx-gateway/src/domain/sort-range.ts)
 
 - [apps/sheets/src/renderer/clipboard-tsv.ts](https://github.com/genspark-ai/genoffice/blob/67c5ccd1832138a23dad232b05c2b0bb43b492e1/apps/sheets/src/renderer/clipboard-tsv.ts)
 - [packages/xlsx-gateway/src/domain/csv-formula-guard.ts](https://github.com/genspark-ai/genoffice/blob/67c5ccd1832138a23dad232b05c2b0bb43b492e1/packages/xlsx-gateway/src/domain/csv-formula-guard.ts)

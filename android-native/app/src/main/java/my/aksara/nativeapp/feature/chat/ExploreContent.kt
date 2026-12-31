@@ -88,7 +88,8 @@ internal object ExploreContent {
                     else Result("Source: Video · saved local metadata only\n"+bounded(body,MAX_REFERENCE-500),true)
                 }
                 "office","learning","world"->{
-                    val saved=my.aksara.nativeapp.feature.explore.ExploreStore.read(context,module)
+                    val raw=my.aksara.nativeapp.feature.explore.ExploreStore.read(context,module)
+                    val saved=if(module=="office")my.aksara.nativeapp.feature.explore.OfficeDraft.restore(raw).asText() else raw
                     if(saved.isBlank())unavailable(target.primary,"No local copy saved.")
                     else if(selector.isBlank()||selector.equals(target.primary,true))
                         Result("Source: "+target.primary+" · saved local copy\n"+bounded(saved,MAX_REFERENCE-500),true)
