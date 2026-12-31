@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.compose.runtime.*
+import my.aksara.look.AksaraPalette
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -14,8 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Light is the initial/reset theme; "default" remains the stored ID for Liquid Glass. */
-internal const val defaultAppearanceTheme="light"
+/** Dark is the initial/reset theme; "default" remains the stored ID for Liquid Glass. */
+internal const val defaultAppearanceTheme="dark"
 internal fun resolvedAppearanceTheme(value:String?):String =
     value?.takeIf{it in setOf("default","light","dark")}?:defaultAppearanceTheme
 
@@ -28,9 +29,9 @@ internal object AksaraThemeState {
     val isLight:Boolean get()=theme=="light"
     val isDefault:Boolean get()=theme=="default"
     val darkGlassInk:Boolean get()=isDefault&&wallpaperLuminance>=.30f
-    val background:Color get()=when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->if(darkGlassInk)Color(0xFFE8DCC4) else Color(0xFF080C17)}
+    val background:Color get()=when(theme){"light"->AksaraVisualPolicy.lightBackground;"dark"->Color.Black;else->if(darkGlassInk)AksaraPalette.glassBrightFallback else AksaraPalette.glassDarkFallback}
     val surface:Color get()=if(isLight)AksaraVisualPolicy.lightSurface else background
-    val secondarySurface:Color get()=if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else Color(0xFF101010)
+    val secondarySurface:Color get()=if(isLight)AksaraVisualPolicy.lightSecondarySurface else if(isDefault)Color(0x0DFFFFFF) else AksaraPalette.darkSecondarySurface
     val selectedSurface:Color get()=if(isLight)AksaraVisualPolicy.lightSelectedSurface else foreground.copy(alpha=.15f)
     val foreground:Color get()=automaticAppearanceForeground(theme,wallpaperLuminance)
     val secondary:Color get()=when(theme){"default"->if(darkGlassInk)Color(0xFF28231C) else Color(0xFFD6DEE8);"light"->AksaraVisualPolicy.lightSecondary;"dark"->foreground;else->foreground}

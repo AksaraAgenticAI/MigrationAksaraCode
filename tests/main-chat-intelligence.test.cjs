@@ -105,7 +105,7 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  for(const text of ["AKSARA","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
  assert.match(about,/AksaraText\("AKSARA",/);
  assert.doesNotMatch(about,/AKSARA A\.I/i);
- assert.match(about,/R\.drawable\.aksara_icon_transparent/);
+ assert.match(about,/R\.drawable\.bisik_brand/);
 
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
  for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));

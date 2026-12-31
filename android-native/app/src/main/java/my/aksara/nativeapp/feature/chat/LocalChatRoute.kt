@@ -88,6 +88,9 @@ internal object LocalChatRoute {
         }.joinToString("\n")
     }
 
+    fun productBudget(question:String,contextTokens:Int?,persona:String):Int =
+        remainingContext(question,contextTokens,persona)?.let{it/3}?:Int.MAX_VALUE
+
     /** Reuse canonical context policy. No second history, memory or skill store.
      * Only completed local generative exchanges and ordinary eligible conversation
      * enter this text-only route; local diagnostics and attachments stay excluded. */
@@ -108,8 +111,7 @@ internal object LocalChatRoute {
         val history = ContextPolicy.selectHistory(safe, promptQuestion, historyBudget, 8).joinToString("\n") {
             (if (it.role == "user") "Pengguna: " else "Aksara: ") + it.text
         }
-        // One relevant product section, only when it leaves most of a small model's window to the conversation.
-        val productRoom=remainingContext(promptQuestion,contextTokens,persona)?.let{it/3}?:Int.MAX_VALUE
+        val productRoom=productBudget(promptQuestion,contextTokens,persona)
         return buildString {
             append(NativeIdentity.localInstruction)
             append('\n')

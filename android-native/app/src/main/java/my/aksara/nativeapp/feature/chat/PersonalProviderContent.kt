@@ -33,7 +33,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** The AI Models pages: four rows, and behind them everything about each. */
 @Composable internal fun AdaptiveAccessContent(
-    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,byokRevision:Int=0,ilmu:IlmuCheck=remember{IlmuCheck()},onMode:((String)->Unit)?=null
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,ilmu:IlmuCheck=remember{IlmuCheck()},onMode:((String)->Unit)?=null,byok:ByokCheck=remember{ByokCheck()}
 ){
     Column(Modifier.fillMaxWidth().then(if(overviewScrollable||expandedId.isNotBlank())Modifier.verticalScroll(key(expandedId){rememberScrollState()}) else Modifier),
         verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
@@ -55,23 +55,23 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderPage{ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={})}
             expandedId==AdaptiveMenuRoutes.BYOK||AdaptiveMenuRoutes.isByokDetail(expandedId) ->
-                key(byokRevision) { PersonalAccessContent(state.busy,if(expandedId==AdaptiveMenuRoutes.BYOK)"" else AdaptiveMenuRoutes.byokProvider(expandedId)){id->
-                    onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.BYOK else AdaptiveMenuRoutes.byokDetail(id))} }
+                PersonalAccessContent(state.busy,if(expandedId==AdaptiveMenuRoutes.BYOK)"" else AdaptiveMenuRoutes.byokProvider(expandedId),byok){id->
+                    onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.BYOK else AdaptiveMenuRoutes.byokDetail(id))}
             else -> AdaptiveMenuContent(state,showThinking=onMode!=null,onOpen=onExpandedChange)
         }
     }
 }
 
 /** The owner's own keys, and the way back to Adaptive while one of them answers instead. */
-@Composable private fun PersonalAccessContent(busy:Boolean,provider:String,onProvider:(String)->Unit){
+@Composable private fun PersonalAccessContent(busy:Boolean,provider:String,byok:ByokCheck,onProvider:(String)->Unit){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
     val scope=rememberCoroutineScope()
     var access by remember{mutableStateOf(PersonalProviderVault.Access())}
     var readable by remember{mutableStateOf(true)}
     var changing by remember{mutableStateOf(false)}
-    LaunchedEffect(vault){
-        try{access=withContext(Dispatchers.IO){vault.access()}}
+    LaunchedEffect(vault,byok.revision){
+        try{access=withContext(Dispatchers.IO){vault.access()};readable=true}
         catch(e:CancellationException){throw e}
         catch(_:Exception){readable=false}
     }
@@ -85,14 +85,14 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
         }
     },Modifier.fillMaxWidth(),height=50.dp,size=14f,enabled=!busy&&!changing&&readable)
     if(!readable)AksaraText(uiLabel("Personal vault not available","Vault peribadi tidak tersedia"),Modifier.padding(horizontal=16.dp),size=13f,line=18f,color=AksaraUnifiedGlass.secondary)
-    PersonalProviderContent(busy,access,{access=it},provider,onProvider)
+    PersonalProviderContent(busy,access,{access=it},provider,byok,onProvider)
 }
 
 /** Everything about one provider on one piece of glass. */
 @Composable private fun ProviderPage(content:@Composable ColumnScope.()->Unit)=
     AksaraSettingsCluster(readable=true){Column(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
 
-@Composable private fun PersonalProviderContent(chatBusy:Boolean,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,selected:String,select:(String)->Unit){
+@Composable private fun PersonalProviderContent(chatBusy:Boolean,access:PersonalProviderVault.Access,onAccess:(PersonalProviderVault.Access)->Unit,selected:String,byok:ByokCheck,select:(String)->Unit){
     val context=LocalContext.current.applicationContext
     val vault=remember(context){PersonalProviderVault(context)}
     val scope=rememberCoroutineScope()
@@ -115,10 +115,12 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var automaticAccess by remember{mutableStateOf(access.mode=="Hybrid")}
     var confirm by remember{mutableStateOf(false)}
     val busy=chatBusy||working
-    LaunchedEffect(vault){
-        try{profiles=withContext(Dispatchers.IO){vault.profiles()};readable=true}
+    LaunchedEffect(vault,byok.revision){
+        working=true
+        try{profiles=withContext(Dispatchers.IO){vault.profiles()};readable=true;status=""}
         catch(e:CancellationException){throw e}
-        catch(_:Exception){status="Encrypted vault unavailable"}
+        catch(_:Exception){readable=false;status="Encrypted vault unavailable"}
+        finally{working=false}
     }
     LaunchedEffect(selected){secret="";models=emptyList();filter="";checkedKey=false;visibleCount=8;status="";confirm=false;model=profiles.firstOrNull{it.provider==selected}?.model.orEmpty()}
     // Never carry a previous provider's consent or limits into a newly selected provider.

@@ -1,0 +1,66 @@
+diff --git a/core-design/src/main/java/dev/warden/design/Tokens.kt b/core-design/src/main/java/dev/warden/design/Tokens.kt
+--- a/core-design/src/main/java/dev/warden/design/Tokens.kt
++++ b/core-design/src/main/java/dev/warden/design/Tokens.kt
+@@ -12,6 +12,7 @@
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
++import my.aksara.look.AksaraPalette
+
+ @Immutable
+ data class WardenColors(
+@@ -40,14 +41,14 @@
+
+ // Aksara's own colours. Light muted/blocked/warning are dark enough for 4.5:1 as text on every surface: see ContrastTest.
+ val LightColors = WardenColors(
+-    background = Color(0xFFF5F1EB),
+-    surface = Color(0xFFFFFCF8),
+-    surfaceVariant = Color(0xFFE9E2D9),
+-    outline = Color(0xFFD1C6B8),
+-    text = Color(0xFF211E1B),
+-    muted = Color(0xFF514A43),
++    background = AksaraPalette.lightBackground,
++    surface = AksaraPalette.lightSurface,
++    surfaceVariant = AksaraPalette.lightSecondarySurface,
++    outline = AksaraPalette.lightSelectedSurface,
++    text = AksaraPalette.lightPrimary,
++    muted = AksaraPalette.lightSecondary,
+     primary = Color(0xFF155D55),
+-    onPrimary = Color(0xFFFFFCF8),
++    onPrimary = AksaraPalette.lightSurface,
+     accentInk = Color(0xFF155D55),
+     blocked = Color(0xFFA8321A),
+     onBlocked = Color(0xFFFFFFFF),
+@@ -57,9 +58,9 @@
+ )
+
+ val DarkColors = WardenColors(
+-    background = Color.Black,
+-    surface = Color(0xFF161616),
+-    surfaceVariant = Color(0xFF262626),
++    background = AksaraPalette.darkBackground,
++    surface = AksaraPalette.darkSecondarySurface,
++    surfaceVariant = AksaraPalette.darkSelectedSurface,
+     outline = Color(0xFF333333),
+     text = Color(0xFFF4F7FB),
+     muted = Color(0xFFB9C2C8),
+diff --git a/core-design/src/main/java/dev/warden/design/Theme.kt b/core-design/src/main/java/dev/warden/design/Theme.kt
+--- a/core-design/src/main/java/dev/warden/design/Theme.kt
++++ b/core-design/src/main/java/dev/warden/design/Theme.kt
+@@ -18,6 +18,7 @@
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.text.font.FontFamily
+ import my.aksara.look.AksaraLook
++import my.aksara.look.AksaraPalette
+ import my.aksara.look.aksaraFont
+ import my.aksara.look.aksaraShadow
+
+@@ -62,7 +63,7 @@
+     // Decided before anything is drawn: glass is what the surfaces under this theme are made of.
+     AksaraLook.fixed = mode != ThemeMode.System
+     val baseColors = when {
+-        AksaraLook.isGlass -> if (AksaraLook.usesDarkGlassInk) GlassColors.copy(surface = androidx.compose.ui.graphics.Color(0xFFF5F1EB), text = androidx.compose.ui.graphics.Color.Black, muted = androidx.compose.ui.graphics.Color.Black, accentInk = androidx.compose.ui.graphics.Color.Black, onPrimary = androidx.compose.ui.graphics.Color.Black, blocked = LightColors.blocked, warning = LightColors.warning) else GlassColors
++        AksaraLook.isGlass -> if (AksaraLook.usesDarkGlassInk) GlassColors.copy(surface = AksaraPalette.lightBackground, text = androidx.compose.ui.graphics.Color.Black, muted = androidx.compose.ui.graphics.Color.Black, accentInk = androidx.compose.ui.graphics.Color.Black, onPrimary = androidx.compose.ui.graphics.Color.Black, blocked = LightColors.blocked, warning = LightColors.warning) else GlassColors
+         isWardenLight(mode) -> LightColors
+         else -> DarkColors
+     }

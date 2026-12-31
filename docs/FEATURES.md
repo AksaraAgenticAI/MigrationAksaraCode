@@ -4,6 +4,8 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ## Features
 
+**Bisik** is the official mascot and product visual identity, not another AI model. Its Chat-header animation follows native activity and interaction states. Sara is a separate voice avatar; Cortex retains its own logo. See [Bisik branding](BISIK_BRANDING.md).
+
 ### Chat and AI
 
 - **Conversation** with streamed answers. Stop, retry an incomplete answer, undo the last turn, or long-press a message for its details.
@@ -29,6 +31,14 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Explore — Aksara
 
+- **Video** previews the current cut. Arrange compatible cuts, choose original, muted or replacement AAC audio and export MP4 from preceding keyframes. Saving a timeline retains read access. Send output to Editor or details to Office.
+- **Office** edits text from DOCX, the first XLSX worksheet, numbered PPTX slides, plain text or Typewriter. Export a new DOCX, XLSX, PPTX, PDF, Markdown, HTML or TSV file. Formatting and formulas are discarded.
+- **Learning** drafts a course request in Chat for review. Import the last answer, listen to lessons, save progress, sketch, simulate free fall and take a quiz. Use question :: answer pairs or tabs. Quiz questions stay off lesson slides. Save one local quiz with its notes and answers, resume it, retry missed questions or draft a request for an explanation in Chat. Send slides and results to Office.
+- **World** shows USGS M2.5+ earthquakes for the previous day on a globe or flat plot. Restore the last snapshot offline, check weather at coordinates through Today (Open-Meteo), send reports to Office or study locations in Learning.
+
+Office and Learning each keep one explicitly saved local copy. Save replaces that copy. Export important work before leaving. The last World snapshot and Video receipt are local. These records are excluded from backup. Chat can request saved content with the existing disclosure approval.
+
+
 | Application | What it does |
 | --- | --- |
 | Mochy | Plays music from online sources and from the phone, with lyrics, a queue, downloads and background playback. Name a song or an artist in Chat and it plays. |
@@ -41,7 +51,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 | Warden | Blocks network access per app and filters domains. It starts only after you allow Android's VPN request. |
 | Gutenberg | Classic public-domain books, downloaded for reading offline. |
 | Philosophy | Words of Wisdom: sourced quotations in eight categories, from Stoicism to Islamic Philosophy. |
-| Typewriter | A quiet page with a moving carriage, a bell and strike-over. Exports text and PDF. |
+| Typewriter | A quiet page with a moving carriage, a bell and strike-over. Save or share editable DOCX and plain text without struck characters, or PDF with the paper appearance. Attach a DOCX to Chat to read its text. |
 | Literature | Puisi Gaya Bebas, free-verse poetry by Shaiful Ridhwan, and the novel *Antara Cahaya dan Gelap*. |
 
 These applications are part of Aksara; nothing else needs installing. Mochy, Stream, Editor, Browser and Warden are built from open-source projects, listed with their exact versions in the [upstream registry](integrations/UPSTREAM_REGISTRY.md). What is present, limited or left out is in the [feature parity list](integrations/FEATURE_PARITY.md).
@@ -55,7 +65,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 
 ### Interface
 
-- **Light Mode** uses warm cream and dark ink on fresh installs and reset. Dark and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
+- **Dark Mode** is the fresh-install and reset theme. Warm cream Light and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
@@ -82,13 +92,17 @@ A provider or model appearing in a list does not mean it is online.
 
 ## More screens
 
-These earlier screenshots predate the current navigation. See the [workspace guide](WORKSPACE_GUIDE.md) for current routes, Bisik, the four Explore additions in #345 and the #349 hotfix scope.
+These earlier screenshots predate the current navigation. See the [workspace guide](WORKSPACE_GUIDE.md) for current routes, Bisik, the four native Explore workspaces and branding.
 
 **Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 
 ![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
 
 **Cortex Ubuntu LTS tab in Explore**: accounts, packages, health checks and storage for the workspace.
+
+**Shared Brain v47** — Questions spanning multiple features can retrieve more than six relevant sections. The local model selects complete sections that fit its context. A registration describes what can be read. Only a completed action confirms a transfer, edit or export.
+
+**Explore discovery** — Ask Chat which Explore sources it can read. The native registry lists available destinations and the kind of information each reader supports. It does not open projects, inspect saved data or authorize sharing. A listed reader can still have no data.
 
 **Explore contents from Chat**: with Context Sharing enabled, a provider can propose a bounded read of one named module, such as a poem title in Literature or a Typewriter draft. Aksara reads the actual module source, asks which record when ambiguous, and requests exact data disclosure to the originating provider before sharing any retrieved content. The result is not replayed through another provider or harvested by Dreaming Memory. Isolated /umum, private/local and attached-file turns do not offer this read. Metadata-only sources are explicitly labelled, including media session, project, normal-browser and Warden status; unavailable content is never invented.
 

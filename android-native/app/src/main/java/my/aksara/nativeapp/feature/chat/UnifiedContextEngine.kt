@@ -722,7 +722,7 @@ internal class UnifiedContextEngine(
         internal fun leadingSections(scored:List<Pair<String,Float>>):List<String>{
             if(scored.isEmpty())return emptyList()
             val level=maxOf(scored[scored.size/2].second+BRAIN_LEAD,scored.first().second-BRAIN_MARGIN)
-            return scored.takeWhile{it.second>=level}.take(4).map{it.first}
+            return scored.takeWhile{it.second>=level}.map{it.first}
         }
         private const val BRAIN_MARGIN = 0.04f
         private const val SEMANTIC_SOURCE_MARKER = "[Memori semantik setempat · arkib perbualan · bukan fakta runtime semasa]"

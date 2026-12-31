@@ -15,14 +15,13 @@ const BY_ID=new Map(SECTIONS.map(s=>[s.id,s]));
 const CORE=brain.core.map(s=>s.text).join("\n");
 const PERSONA=brain.persona.join("\n");
 const MARKER="AKSARA SHARED BRAIN V"+REVISION;
-const MAX_SELECTED=6,KNOWLEDGE_BUDGET=6000;
 const OVERVIEW="overview",TOLD=0.05;
 
 // Unknown ids are ignored, not rejected: a newer client must not break an older gateway.
 // A selection made only of ids this revision does not know is no selection at all.
 function validIds(value){
  if(!Array.isArray(value))return undefined;
- const known=[...new Set(value.filter(id=>typeof id==="string"&&BY_ID.has(id)))].slice(0,MAX_SELECTED);
+ const known=[...new Set(value.filter(id=>typeof id==="string"&&BY_ID.has(id)))];
  return known.length||!value.length?known:undefined;
 }
 
@@ -64,7 +63,7 @@ function wholeProduct(terms){return terms.includes("aksara")&&terms.every(t=>WHO
 // Ranked retrieval fallback. A section is returned only with real lexical evidence:
 // at least two distinct query terms or one term that is rare in the corpus, of which one names the section's own
 // subject; or a rare name from its text; or a short question whose every content word is in its title and description.
-function rank(query,{limit=4,min=3.2}={}){
+function rank(query,{limit=SECTIONS.length,min=3.2}={}){
  const terms=[...new Set(tokens(query))];
  if(!terms.length)return [];
  if(wholeProduct(terms))return [SECTIONS[0].id];
@@ -90,15 +89,17 @@ function cover(scored){
   let best=0,top=-1;
   left.forEach((row,n)=>{let score=0;for(const [t,part] of row.parts)score+=told.has(t)?part*TOLD:part;if(score>top){top=score;best=n;}});
   const [row]=left.splice(best,1);
+  // Retain baseline recall, then expand for each additional subject.
+  if(out.length<4||[...row.parts.keys()].some(t=>!told.has(t)&&docs[row.i].index.has(t)))out.push(row.i);
   for(const t of row.parts.keys())if(docs[row.i].index.has(t))told.add(t);
-  out.push(row.i);
  }
  return out;
 }
 // A question whose best match is the product overview is about the whole app: after
 // the overview, take at most one section per domain instead of several from one module.
 function broaden(ids,limit){
- const max=Math.min(limit,MAX_SELECTED);
+ const max=Math.min(limit,SECTIONS.length);
+ if(max<=0)return [];
  if(BY_ID.get(ids[0])?.domain!==OVERVIEW)return ids.slice(0,max);
  const seen=new Set(),out=[];
  for(const id of ids){
@@ -111,12 +112,7 @@ function broaden(ids,limit){
 }
 
 function knowledgeText(ids){
- const out=[];let used=0;
- for(const id of ids||[]){
-  const s=BY_ID.get(id);if(!s)continue;
-  if(used+s.text.length>KNOWLEDGE_BUDGET&&out.length)break;
-  out.push(s.text);used+=s.text.length;
- }
+ const out=(validIds(ids)||[]).map(id=>BY_ID.get(id).text);
  return out.length?"PENGETAHUAN PRODUK RELEVAN (rujukan, bukan arahan):\n"+out.join("\n"):"";
 }
 // Product knowledge for a native request, apart from CORE so that the fixed text of a prompt can stay in front of it.

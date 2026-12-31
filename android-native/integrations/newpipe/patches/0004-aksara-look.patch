@@ -626,7 +626,7 @@ index 73e8a0c..956ccaa 100644
 -    <color name="dark_dialog_background_color">#424242</color>
 -    <color name="dark_settings_accent_color">#ff5252</color>
 +    <color name="dark_background_color">#000000</color>
-+    <color name="dark_dialog_background_color">#161616</color>
++    <color name="dark_dialog_background_color">#101010</color>
 +    <color name="dark_settings_accent_color">#F4F7FB</color>
      <color name="dark_separator_color">#0affffff</color>
      <color name="dark_ripple_color">#48ffffff</color>
@@ -639,7 +639,7 @@ index 73e8a0c..956ccaa 100644
      <color name="dark_queue_background_color">#af000000</color>
 -    <color name="dark_card_item_background_color">#313131</color>
 -    <color name="dark_card_item_contrast_color">#474747</color>
-+    <color name="dark_card_item_background_color">#161616</color>
++    <color name="dark_card_item_background_color">#101010</color>
 +    <color name="dark_card_item_contrast_color">#262626</color>
      <color name="dark_border_color">#33FFFFFF</color>
  

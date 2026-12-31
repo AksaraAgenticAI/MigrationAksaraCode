@@ -104,6 +104,35 @@ class WorkspaceTouchRegressionTest {
         }
     }
 
+    @Test fun byokRefreshIsOnlyInTheTrailingHeaderAndReloadsTheDirectory(){
+        val byok=ByokCheck()
+        val ilmu=IlmuCheck()
+        val state=ChatState(loaded=true)
+        val refresh=hasContentDescription("Refresh") or hasContentDescription("Muat Semula")
+        compose.setContent {
+            GlassTestHost {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()){
+                    AksaraDialogHeader("BYOK",onBack={},closeModal=false,
+                        onRefresh=adaptiveRefresh(AdaptiveMenuRoutes.BYOK,state,ilmu,{},byok))
+                    AdaptiveAccessContent(state,onRefresh={},expandedId=AdaptiveMenuRoutes.BYOK,
+                        onExpandedChange={},byok=byok)
+                }
+            }
+        }
+        compose.onAllNodes(refresh).assertCountEquals(1)
+        val title=compose.onNodeWithText("BYOK").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val icon=compose.onNode(refresh).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("Refresh belongs to the right of the title",icon.left>=title.right)
+        compose.onAllNodes(hasText("Refresh") or hasText("Muat Semula")).assertCountEquals(0)
+        compose.onNode(refresh).performClick()
+        compose.runOnIdle { assertEquals(1,byok.revision) }
+        compose.waitUntil(timeoutMillis=10_000){
+            compose.onAllNodesWithText("Anthropic Claude").fetchSemanticsNodes().size==1
+        }
+        compose.onNodeWithText("Anthropic Claude").assertIsDisplayed()
+        compose.onAllNodes(refresh).assertCountEquals(1)
+    }
+
     @Test fun leavingPageCannotInterceptBackForTheVisiblePage(){
         val leaving=my.aksara.nativeapp.core.design.FluidPages.Page("old","old",true)
         var currentBacks=0

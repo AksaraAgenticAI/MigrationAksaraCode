@@ -1,5 +1,7 @@
 # Unified Brain and gateway installation identity
 
+Bisik is part of the always-on Shared Brain identity and a retrievable product section, not an independent model/provider. Sara remains a separate voice character; Cortex retains its Linux identity. [Branding contract](BISIK_BRANDING.md).
+
 ## Canonical Brain
 - Source of truth: `contracts/aksara-brain.json` (revision, product identity, always-on `core`, `persona`, retrievable `knowledge` sections).
 - `node scripts/sync-aksara-brain.cjs` writes the byte-identical generated copies used at runtime:
@@ -7,7 +9,7 @@
   `--check` fails CI when either is stale or when changelog or test-history text is present.
 - Prompt shape: `core` is always sent and includes a compact map of the whole product, so a question with no selected
   section still describes all of Aksara rather than one module. Detailed sections are sent only when selected for the request
-  (at most 4 by default, 6 accepted, 6,000 characters).
+  from the versioned catalogue. After the initial four lexical matches, additional sections must cover another query subject. Semantic matches retain their similarity thresholds. Android and the gateway render unique selected sections in full. BYOK reserves their actual length. Local inference fits complete sections into its available UTF-8 budget.
 - Prompt order, on the gateway (`native-prompt.js`) and on Android (`NativePromptAssembler`): what is the same for every question
   comes first (core, persona, fixed rules, action instructions), then product knowledge and the rules of this question, and the
   clock last. Providers with prefix caching, ILMU among them, reuse only the identical beginning. Do not put text that depends on

@@ -57,6 +57,20 @@ fun Modifier.aksaraCard(): Modifier = fillMaxWidth()
     .aksaraGlass(22.dp)
     .clip(RoundedCornerShape(22.dp))
 
+// Platform bridge: canonical ordinary surfaces/ink, not Stream-specific media roles.
+internal expect object HostPalette {
+    val lightBackground: Color
+    val lightSurface: Color
+    val lightSecondarySurface: Color
+    val lightSelectedSurface: Color
+    val lightPrimary: Color
+    val lightSecondary: Color
+    val lightMuted: Color
+    val darkBackground: Color
+    val darkSecondarySurface: Color
+    val darkSelectedSurface: Color
+}
+
 private val ink = Color(0xFFF4F7FB)
 
 private fun dark(secondary: Color, background: Color, surface: Color, raised: Color) = darkColorScheme(
@@ -65,11 +79,24 @@ private fun dark(secondary: Color, background: Color, surface: Color, raised: Co
     primaryContainer = surface,
     onPrimaryContainer = ink,
     secondary = ink,
+    onSecondary = Color(0xFF17191C),
+    secondaryContainer = raised,
+    onSecondaryContainer = ink,
+    tertiary = ink,
+    onTertiary = Color(0xFF17191C),
+    tertiaryContainer = raised,
+    onTertiaryContainer = ink,
     background = background,
     onBackground = ink,
     surface = surface,
     onSurface = ink,
     onSurfaceVariant = secondary,
+    surfaceVariant = raised,
+    outline = secondary,
+    outlineVariant = Color(0x33FFFFFF),
+    surfaceTint = Color.Transparent,
+    inverseSurface = ink,
+    inverseOnSurface = Color(0xFF17191C),
     surfaceContainerLowest = surface,
     surfaceContainerLow = surface,
     surfaceContainer = surface,
@@ -78,23 +105,45 @@ private fun dark(secondary: Color, background: Color, surface: Color, raised: Co
 )
 
 internal val aksaraGlassScheme get() =
-    if (isAksaraGlassDarkInk()) aksaraLightScheme.copy(primary=Color.Black,secondary=Color.Black,onBackground=Color.Black,onSurface=Color.Black,onSurfaceVariant=Color.Black,background=Color.Transparent,surface=Color.Transparent,surfaceContainerLowest=Color.Transparent,surfaceContainerLow=Color.Transparent,surfaceContainer=Color.Transparent)
+    if (isAksaraGlassDarkInk()) aksaraLightScheme.copy(primary=Color.Black,secondary=Color.Black,tertiary=Color.Black,onBackground=Color.Black,onSurface=Color.Black,onSurfaceVariant=Color.Black,background=Color.Transparent,surface=Color.Transparent,surfaceContainerLowest=Color.Transparent,surfaceContainerLow=Color.Transparent,surfaceContainer=Color.Transparent)
     else dark(ink, Color.Transparent, Color.Transparent, Color(0xFF1C1C1F)).copy(primary = ink, onPrimary = Color(0xFF1C1C1F), secondary = ink)
-internal val aksaraDarkScheme = dark(Color(0xFFB9C2C8), Color.Black, Color.Black, Color(0xFF161616))
+internal val aksaraDarkScheme = dark(Color(0xFFB9C2C8), HostPalette.darkBackground, HostPalette.darkBackground, HostPalette.darkSecondarySurface).copy(surfaceVariant = HostPalette.darkSelectedSurface, surfaceContainerHighest = HostPalette.darkSelectedSurface)
+// Same distinct OLED cards as the legacy BlackTheme resources.
+internal val aksaraBlackScheme = aksaraDarkScheme.copy(
+    surfaceVariant = Color(0xFF202020),
+    surfaceContainerLowest = Color(0xFF0B0B0B),
+    surfaceContainerLow = Color(0xFF0B0B0B),
+    surfaceContainer = Color(0xFF0B0B0B),
+    surfaceContainerHigh = Color(0xFF0B0B0B),
+    surfaceContainerHighest = Color(0xFF202020),
+)
 internal val aksaraLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF155D55),
-    onPrimary = Color(0xFFFFFCF8),
-    primaryContainer = Color(0xFFF5F1EB),
-    onPrimaryContainer = Color(0xFF211E1B),
+    onPrimary = HostPalette.lightSurface,
+    primaryContainer = HostPalette.lightBackground,
+    onPrimaryContainer = HostPalette.lightPrimary,
     secondary = Color(0xFF155D55),
-    background = Color(0xFFF5F1EB),
-    onBackground = Color(0xFF211E1B),
-    surface = Color(0xFFF5F1EB),
-    onSurface = Color(0xFF211E1B),
-    onSurfaceVariant = Color(0xFF514A43),
-    surfaceContainerLowest = Color(0xFFFFFCF8),
-    surfaceContainerLow = Color(0xFFFFFCF8),
-    surfaceContainer = Color(0xFFFFFCF8),
-    surfaceContainerHigh = Color(0xFFFFFCF8),
-    surfaceContainerHighest = Color(0xFFE9E2D9)
+    onSecondary = HostPalette.lightSurface,
+    secondaryContainer = HostPalette.lightSelectedSurface,
+    onSecondaryContainer = HostPalette.lightPrimary,
+    tertiary = Color(0xFF155D55),
+    onTertiary = HostPalette.lightSurface,
+    tertiaryContainer = HostPalette.lightSelectedSurface,
+    onTertiaryContainer = HostPalette.lightPrimary,
+    background = HostPalette.lightBackground,
+    onBackground = HostPalette.lightPrimary,
+    surface = HostPalette.lightBackground,
+    onSurface = HostPalette.lightPrimary,
+    onSurfaceVariant = HostPalette.lightSecondary,
+    surfaceVariant = HostPalette.lightSecondarySurface,
+    outline = HostPalette.lightMuted,
+    outlineVariant = Color(0x24000000),
+    surfaceTint = Color.Transparent,
+    inverseSurface = HostPalette.lightPrimary,
+    inverseOnSurface = HostPalette.lightSurface,
+    surfaceContainerLowest = HostPalette.lightSurface,
+    surfaceContainerLow = HostPalette.lightSurface,
+    surfaceContainer = HostPalette.lightSurface,
+    surfaceContainerHigh = HostPalette.lightSurface,
+    surfaceContainerHighest = HostPalette.lightSecondarySurface
 )

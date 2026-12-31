@@ -46,10 +46,11 @@ internal class ChatOnDeviceTurn(private val host: ChatTurnHost) {
         val promptHistory=ContextPolicy.withoutSupersededPairs(localHistory,savedContext.learning.factStamps)
         val promptMemoryEnabled=savedContext.memoryEnabled&&contextReadable
         var admittedNotes=""
-        val localProduct=host.productKnowledge(localQuestion,localHistory).let{(brain,ids)->brain.excerpt(ids.take(1),1_300)}
+        val (productBrain,productIds)=host.productKnowledge(localQuestion,localHistory)
         val persona=my.aksara.nativeapp.feature.core.PersonaProfile.read(app)
         val promptForContext:(Int)->String={ tokens->
             if(promptMemoryEnabled)admittedNotes=LocalChatRoute.fittedNotes(notes,localQuestion,tokens,persona)
+            val localProduct=productBrain.localExcerpt(productIds,LocalChatRoute.productBudget(localQuestion,tokens,persona))
             LocalChatRoute.prompt(localQuestion,promptHistory,notes,promptMemoryEnabled,contextTokens=tokens,product=localProduct,persona=persona)
         }
         stream.begin()

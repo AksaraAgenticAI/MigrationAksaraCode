@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import my.aksara.look.AksaraLook
+import my.aksara.look.AksaraPalette
 import my.aksara.look.aksaraGlass as glass
 import my.aksara.look.aksaraWallpaper as wallpaper
 
@@ -40,4 +41,17 @@ actual fun Modifier.aksaraGlass(radius: Dp): Modifier =
 
 @Composable
 actual fun Modifier.aksaraWallpaper(): Modifier =
-    wallpaper(Color.Transparent)
+    wallpaper(MaterialTheme.colorScheme.background)
+
+internal actual object HostPalette {
+    actual val lightBackground: Color get() = AksaraPalette.lightBackground
+    actual val lightSurface: Color get() = AksaraPalette.lightSurface
+    actual val lightSecondarySurface: Color get() = AksaraPalette.lightSecondarySurface
+    actual val lightSelectedSurface: Color get() = AksaraPalette.lightSelectedSurface
+    actual val lightPrimary: Color get() = AksaraPalette.lightPrimary
+    actual val lightSecondary: Color get() = AksaraPalette.lightSecondary
+    actual val lightMuted: Color get() = AksaraPalette.lightMuted
+    actual val darkBackground: Color get() = AksaraPalette.darkBackground
+    actual val darkSecondarySurface: Color get() = AksaraPalette.darkSecondarySurface
+    actual val darkSelectedSurface: Color get() = AksaraPalette.darkSelectedSurface
+}

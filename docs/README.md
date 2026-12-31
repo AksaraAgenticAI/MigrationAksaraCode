@@ -13,6 +13,8 @@ Keep these correct when the behaviour they describe changes.
 | [Repository development instructions](../AGENTS.md) | Rules for everyone who changes this repository, people and agents alike |
 | [Aksara Forge](../forge/README.md) | Development governance, evidence rules and the change planner |
 | [Features and how they work](FEATURES.md) | Every feature, how a request is handled, and how Cortex runs |
+| [Bisik product identity](BISIK_BRANDING.md) | Approved branding, runtime identity, mask safety and dashboard pill acceptance |
+| [Explore appearance regression](EXPLORE_APPEARANCE_REGRESSION.md) | Root cause, shared palette and all-theme visual evidence |
 | [Aksara Global UI Design Contract](GLOBAL_UI_DESIGN_CONTRACT.md) | Locked interface design. Read before any UI change |
 | [Permission inventory](PERMISSIONS.md) | Every Android permission: owner, moment of request, behaviour after refusal |
 | [Semakan telefon sebenar](PHYSICAL-QA.md) | What the owner checks on a real ARM64 phone, with expected results and signs of failure |
@@ -165,6 +167,12 @@ Dated evidence and design notes. They explain why something was built or repaire
 ### Integrated modules
 
 - [Upstream registry: pinned commits, licenses and update steps](integrations/UPSTREAM_REGISTRY.md)
+- [Explore native ports and data flow](integrations/EXPLORE_PORTS.md)
+- [Explore implementation checkpoints and upstream audit](integrations/EXPLORE_MILESTONES.md)
+- [Video production workspace and parity](integrations/VIDEO_PRODUCTION_PARITY.md)
+- [Office production workspace and parity](integrations/OFFICE_WORKSPACE_PARITY.md)
+- [Learning production workspace and parity](integrations/LEARNING_PARITY.md)
+- [World production workspace and parity](integrations/WORLD_PRODUCTION_PARITY.md)
 - [Dashboard applications: feature parity](integrations/FEATURE_PARITY.md)
 
 ### Performance and earlier milestones

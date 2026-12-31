@@ -9,7 +9,10 @@ import org.junit.Test
 class AmbientIntelligenceTest {
     @Test fun ordinaryAmbientSentencesAreTwentyToOneHundredTwentySecondsApart(){
         val random=Random(19)
-        repeat(200){assertTrue(AmbientIdleInterval.millis(random) in 20_000L..120_000L)}
+        val samples=List(200){AmbientIdleInterval.millis(random)}
+        assertTrue(samples.all{it in 20_000L..120_000L})
+        assertTrue(samples.min()<25_000L)
+        assertTrue(samples.max()>115_000L)
     }
 
     @Test fun readingHoldIsEightSeconds(){

@@ -1,5 +1,9 @@
 # Aksara
 
+<img src="android-native/app/src/main/res/drawable-nodpi/bisik_brand.webp" width="112" alt="Bisik, Aksara’s official cream and caramel fennec fox mascot">
+
+**Bisik** is Aksara’s official mascot and primary visual identity. Its header animations reflect native activity states; Sara remains the separate voice character, and Cortex retains its own identity. [Branding and runtime identity](docs/BISIK_BRANDING.md).
+
 Aksara is a native Android app that brings AI, personal memory, voice, creative tools, reading and software development into one place. **Chat** is for conversation, documents, images and research. **Code** is an Ubuntu workspace on the same phone.
 
 The app owns your conversations, memory and permissions. AI models are interchangeable engines behind it: changing the provider does not change who you are talking to or what Aksara remembers.
@@ -14,16 +18,16 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 
 ## Screens
 
-New installs and resets use warm cream **Light**. Choose **Dark** or **Liquid Glass** in Settings → Customize. Updates preserve your selected theme. See the [workspace guide](docs/WORKSPACE_GUIDE.md) for current routes and changes by build.
+New installs and resets use **Dark**. Choose warm cream **Light** or **Liquid Glass** in Settings → Customize. Updates preserve your selected theme. See the [workspace guide](docs/WORKSPACE_GUIDE.md) for current routes and changes by build.
 
 | Main Chat | Explore Aksara | Cortex | Explore Cortex |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat with the Chat and Code switch above and the message bar below, over the living kitten wallpaper"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
-| Ask, attach a file or talk | Twelve applications and your chats | Ubuntu in the terminal | Tools and tutorials for the workspace |
+| <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat (historical screenshot before the Bisik identity hotfix)"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Historical Explore Aksara screenshot before the direct workspace routes"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
+| Ask, attach a file or talk | Explore applications (historical) | Ubuntu in the terminal | Tools and tutorials for the workspace |
 
-New installations start with **The Stillness of Ivory**, the owner-supplied cream artwork, with ordinary black icon and font ink. Static wallpapers and imported photos are available in Settings → Customize → Wallpaper. Android system live wallpaper remains a separate option. Valid saved static selections stay in place.
+The default static wallpaper for Liquid Glass is **The Stillness of Ivory**, the owner-supplied cream artwork, with automatic dark icon and font ink on that artwork. Static wallpapers and imported photos are available in Settings → Customize → Wallpaper. Android system live wallpaper remains a separate option. Valid saved static selections stay in place.
 
-The screenshots below predate the Bisik identity hotfix; see its CI evidence for current screens. Light and Dark themes are in Settings, Customize.
+The screenshots above are historical; see the workspace guide for current routes and evidence. Light and Dark themes are in Settings, Customize.
 
 ## Get started
 
@@ -75,12 +79,16 @@ Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (de
 | Philosophy | Words of Wisdom, with their sources |
 | Typewriter | Drafts and pages |
 | Literature | Puisi Gaya Bebas and the novel *Antara Cahaya dan Gelap* |
+| Video | Native timeline, preview and MP4 export |
+| Office | Document, spreadsheet and presentation workspaces |
+| Learning | Saved lessons, classroom, quizzes, board and lab |
+| World | Interactive globe and public geospatial data |
 
 All of them are part of Aksara. Nothing else needs installing.
 
 ### Changes by build
 
-[Explore #345](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/345) adds **Video** for MP4 cuts, **Office** for document conversion, **Learning** for lessons and quizzes, and **World** for earthquake maps. It also connects Typewriter DOCX export and approved saved-content reads. [Hotfix #349](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/349) extends Bisik branding and addresses control visibility. Check [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build) against your build.
+The four native workspaces share existing file handling, approved saved-content reads and explicit cross-app handoffs. See [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build).
 
 ### Cortex
 

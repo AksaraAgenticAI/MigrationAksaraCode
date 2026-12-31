@@ -40,7 +40,7 @@ internal object NativeEntry {
         manager.setDynamicShortcuts(listOf("chat" to "Chat Aksara","voice" to "Voice Live","linux" to "Aksara Linux","today" to "Aksara Today")
             .take(manager.maxShortcutCountPerActivity).map{(target,label)->
                 ShortcutInfo.Builder(context,"aksara_"+target).setShortLabel(label)
-                    .setIcon(Icon.createWithResource(context,R.drawable.aksara_icon_transparent))
+                    .setIcon(Icon.createWithResource(context,R.drawable.bisik_brand))
                     .setIntent(intent(context,target)).build()
             })
     }

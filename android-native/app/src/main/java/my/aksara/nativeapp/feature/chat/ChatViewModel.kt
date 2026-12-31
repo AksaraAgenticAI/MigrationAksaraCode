@@ -704,8 +704,9 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             savedContext.learning.factStamps)
         val window=if(turnHost.memoryAvailable)ContextPolicy.summaryWindow(completed.size,savedContext.summarizedThrough) else null
         val document=turn.attachment?.documentText.orEmpty()
+        val brainKnowledgeIds=productKnowledge(question,turn.previous).second
         val limits=route.personalRoute?.let{(access,credential)->
-            PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.MEMORY_BUDGET,question.length+document.length,route.personalSession?.brainChars?:0)
+            PersonalContextBudget.limits(credential.profile,access,NativeMemoryIntegrity.MEMORY_BUDGET,question.length+document.length,route.personalSession?.brainChars(brainKnowledgeIds)?:0)
         }
         val notes=savedContext.memoryNotes
         val recallStarted=android.os.SystemClock.elapsedRealtime()
@@ -714,8 +715,6 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         val skillTopics=contextRecall.skillTopics(turn,context,route.api,mayAskCloud=route.personalSession==null&&!isolated,startedAtMs=recallStarted)
         emitChatTiming("foregroundRecallMs="+(android.os.SystemClock.elapsedRealtime()-recallStarted))
         val passages=contextRecall.documentText(turn)
-        // Relevant product knowledge; never blocks or gates the request.
-        val brainKnowledgeIds=productKnowledge(question,turn.previous).second
         val offer=actionOffer(turn,route,isolated)
         val referenceKind=if(ChatTurnAttachments.isReferenceImage(turn.attachment))"image" else if(ChatTurnAttachments.isReferenceAudio(turn.attachment))"audio" else null
         val asked=route.functionExpression?.let{"guna function calling: kira "+it}
