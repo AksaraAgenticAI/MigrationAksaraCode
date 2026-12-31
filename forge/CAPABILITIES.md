@@ -3,7 +3,7 @@ Status is deliberately conservative: foundation = executable routing/inventory/v
 
 | Domain | Status / mechanism |
 |---|---|
-| Constitution, global governance, engineering memory, skills | Foundation: constitution, decision index, router, six reusable playbooks and eleven optional [Replica workflows](replica/README.md) with exact file routes. Client discovery remains unverified. |
+| Constitution, global governance, engineering memory, skills | Foundation: constitution, decision index, router, six reusable playbooks, three Aksara engineering skills (independent review, CI evidence, upstream adoption) and eleven optional [Replica workflows](replica/README.md) with exact file routes. Client discovery remains unverified. |
 | Deep root audit, code intelligence, entropy | Foundation: Git inventory, exact-blob duplicates, size and UI-pattern candidate report; AST/call graph, reachability and historical analytics proposed |
 | Advanced testing, visual/device, performance | Existing tests, visual parity, macrobenchmark and performance contracts; mutation, property, screenshot automation and device matrix proposed |
 | Intelligence evaluation | Existing intelligence tests and neural benchmark evidence; unified holdout evaluation, provider budget and statistical metrics proposed |

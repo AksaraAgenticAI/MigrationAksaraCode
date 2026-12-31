@@ -358,6 +358,28 @@
         "validation",
         "runtime-security"
       ]
+    },
+    {
+      "prefix": ".agents/skills/aksara-independent-review/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/aksara-ci-evidence/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/aksara-upstream-adoption/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation",
+        "runtime-security"
+      ]
     }
   ]
 }

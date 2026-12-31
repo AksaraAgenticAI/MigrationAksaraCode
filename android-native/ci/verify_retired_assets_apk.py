@@ -26,6 +26,10 @@ def inspect(apk):
                  b"Lmy/aksara/nativeapp/feature/chat/AksaraStreamingCatalog;"]
         retired_media = [name for name in dex if any(token in archive.read(name) for token in media)]
         retired_media += [name for name in names if pathlib.PurePosixPath(name).name.startswith("humanistic_music_player")]
+        # Failed Video/Office/Learning/World workspaces must not ship in any form.
+        retired_media += [name for name in names if name.startswith("assets/world/") or name.endswith("EXPLORE-PORTS.txt")]
+        workspace = [b"Lmy/aksara/nativeapp/feature/explore/", b"media3-transformer", b"androidx/media3/transformer/"]
+        retired_media += [name for name in dex if any(token in archive.read(name) for token in workspace)]
         if retired_media:
             raise ValueError("Retired media application packaged: " + ", ".join(retired_media))
         # The first Sara was retired. The VRM character has the same name, and only these two files.
