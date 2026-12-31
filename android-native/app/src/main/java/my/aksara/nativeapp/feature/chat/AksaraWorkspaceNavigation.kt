@@ -362,10 +362,10 @@ private fun ThoughtState.shape()=when(this){
     val expand={if(openIsland!=null)openIsland() else ownExpanded=true}
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active
-    val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
     // Only the main workspace host owns Bisik. Preserve external overlays and media artwork.
     val showBisik=forceVisible && chat!=null && expandedByHost!=null && allowInteraction && primary?.media==null
-    SideEffect{onReserveSpaceChange(islandOccupiesSpace || showBisik)}
+    val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState||showBisik
+    SideEffect{onReserveSpaceChange(islandOccupiesSpace)}
     Column(horizontalAlignment=Alignment.CenterHorizontally) {
     if(showBisik) Bisik(bisikState(primary,failure),motion)
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
