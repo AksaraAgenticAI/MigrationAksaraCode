@@ -54,12 +54,31 @@ class VideoWorkspaceDeviceTest {
             compose.onNodeWithTag("video-clip-2",useUnmergedTree=true).assertExists()
             compose.onNodeWithContentDescription("Undo").performClick()
             compose.onNodeWithTag("video-clip-2",useUnmergedTree=true).assertDoesNotExist()
+            compose.onNodeWithContentDescription("Redo").performClick()
+            compose.onNodeWithTag("video-clip-2",useUnmergedTree=true).assertExists()
+            compose.onNodeWithContentDescription("Undo").performClick()
+            compose.onNodeWithTag("video-clip-2",useUnmergedTree=true).assertDoesNotExist()
             compose.onNodeWithTag("video-playhead").performSemanticsAction(SemanticsActions.SetProgress){assertTrue(it(.125f))}
+            // Compact action opens contextual tools while the preview/timeline stay available.
+            compose.onNodeWithText("Trim",substring=false).assertIsDisplayed().performClick()
+            compose.onNodeWithTag("video-preview-canvas",useUnmergedTree=true).assertIsDisplayed()
+            compose.onNodeWithText("Trim",substring=false).assertIsSelected()
             compose.onNodeWithText("Trim in").performClick()
             compose.onNodeWithText("00:01.750",substring=true).assertExists()
+            compose.onNodeWithText("Trim",substring=false).performClick()
+            compose.onNodeWithText("Trim in",substring=false).assertDoesNotExist()
+            compose.onNodeWithText("Audio",substring=false).assertIsDisplayed().performClick()
+            compose.onNodeWithText("Mute",substring=false).assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("Close").performClick()
+            compose.onNodeWithText("Muted",substring=false).assertIsDisplayed()
+            compose.onNodeWithContentDescription("Project options").performClick()
+            compose.onNodeWithText("AI edit",substring=false).assertIsDisplayed()
+            compose.onNodeWithText("Projects",substring=false).assertIsDisplayed()
+            compose.onNodeWithContentDescription("Close").performClick()
             for(theme in listOf("dark","light","default")){
                 compose.runOnUiThread{AksaraThemeState.set(theme)}
                 compose.waitUntil(15_000){compose.onAllNodesWithTag("video-preview-ready",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                compose.waitForIdle()
                 val evidence=File(compose.activity.getExternalFilesDir(null),"evidence").apply{mkdirs()}
                 assertTrue(UiDevice.getInstance(instrumentation).takeScreenshot(File(evidence,"video-workspace-$theme.png")))
             }

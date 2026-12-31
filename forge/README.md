@@ -10,6 +10,19 @@ Frontier AI-native engineering infrastructure. Development-only; no application 
 
 The machine-readable routing and canonical references are in [registry.json](registry.json). The existing UI contract remains authoritative for visual rules. Existing CI, tests, SBOM, runtime and performance infrastructure remain authoritative for their domains. The router is a deterministic recommendation, not an AI orchestrator or proof of coverage. No agent auto-discovery is assumed; AGENTS.md explicitly points here.
 
+## Explore integration
+
+Use the [Replica guide](replica/README.md) for licensed upstream adaptation and behavioural comparisons. The eleven optional skills complement the Forge plan. They have no runtime registration or deployment hooks.
+
+Example for an existing integration review
+
+```sh
+node forge/forge.cjs plan .agents/skills/replica-diff/SKILL.md docs/integrations/UPSTREAM_REGISTRY.md
+node --test forge/replica.test.cjs
+```
+
+Add the actual implementation files to the plan. Exact skill paths select existing Forge playbooks. Unregistered files still require inspection. Selected Replica skills and their guide are returned as fingerprinted, optional references outside the authority list. The Node test invokes the Python 3 parity suite as part of the existing Forge test glob.
+
 ## Frontier target
 Level 7 is a target, not a certified achieved maturity. Add capabilities only with demonstrated value, compatibility, cost and evidence; use existing tools first. Runtime/device tests, independent review, external model benchmarks and continuous monitoring require real execution environments and explicit budgets. Never fabricate scores or silently close open findings.
 

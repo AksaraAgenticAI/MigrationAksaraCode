@@ -11,6 +11,12 @@ Read [AGENTS.md](../../../AGENTS.md), the [Global UI Design Contract](../../../d
 
 Use the latest explicit founder-approved reference for the authorized surface. Treat concept previews, suggested token values and unapproved mockups as proposals, not permission to redesign. Where references conflict with locked policy or native constraints, preserve the working baseline, document the deviation and seek approval only for the unresolved design decision. Continue independent authorized work.
 
+## Current workspace
+
+Preserve the UI freeze. Correct regressions and integrate necessary controls within the existing layout. Start with the Andromeda and Core decisions in the design contract. The earlier Project X and in-app living wallpaper descriptions are historical. Do not restore Liquid Touch, shake physics or decorative parallax when repairing Glass. Preserve the optical kernel, Fluidity, Sara gaze and separate Android system wallpapers.
+
+Check warm cream Light on install and reset, a saved Dark choice and explicit Liquid Glass. Check Chat, Code, Core and Explore using the bottom bar. Keep Bisik centred at 64 dp in the 72 dp workspace header. Secondary panels may cover it. Verify return, active state and Stop with the [phone checklist](../../../docs/PHYSICAL-QA.md).
+
 ## Visual freeze and baseline
 
 1. Resolve the actual PR, branch, HEAD and pending work. Preserve concurrent changes; never force-push or reset another agent's work.

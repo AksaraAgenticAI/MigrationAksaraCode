@@ -440,7 +440,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
     // Navigation/modal eligibility controls selection, never the lifetime of a published message.
-    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
+    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&workspaceChatOverlay.value==null&&!overlayVisible&&!todayDialogVisible&&!linuxDialogVisible&&!islandOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
     LaunchedEffect(ambientPresentation){
         val event=ambientPresentation?:return@LaunchedEffect
         kotlinx.coroutines.delay(event.remaining(android.os.SystemClock.elapsedRealtime()))
@@ -640,7 +640,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // One stable presentation above the registered modal stack: the same surface, small or grown.
     run {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
-        val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
+        val modalActive=voicePresentation||workspaceChatOverlay.value!=null||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
         LaunchedEffect(modalActive){if(modalActive)islandOpen=false}
         // The space kept for the island is that of its small form; growing covers the page instead of moving it.
         var presentedHeight by remember{mutableIntStateOf(0)}

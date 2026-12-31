@@ -238,3 +238,13 @@ test("all four workspace sections state actual abilities and upstream limits",()
  assert.match(section("bisik-identity").text,/64dp dalam header 72dp/);
  assert.doesNotMatch(section("bisik-identity").text,/hotfix berasingan/);
 });
+
+test("design and Customize describe the same fresh and reset theme as Android",()=>{
+ const appearance=read(app+"core/design/AksaraAppearance.kt");
+ assert.match(appearance,/defaultAppearanceTheme\s*=\s*"light"/);
+ const design=B.SECTIONS.find(s=>s.text.startsWith("REKA BENTUK:"));
+ const customize=B.SECTIONS.find(s=>s.text.startsWith("CUSTOMIZE:"));
+ assert.match(design.text,/Light Mode[^.]*tema awal dan Reset to Default/);
+ assert.match(customize.text,/Light Mode \(lalai/);
+ assert.doesNotMatch(customize.text,/Dark Mode \(lalai/);
+});

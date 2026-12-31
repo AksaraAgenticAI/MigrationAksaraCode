@@ -37,6 +37,18 @@ class LearningLibraryTest{
         assertEquals(1,StudyAttempt.restore(restored.quiz).second.answers.size)
         assertEquals("",library.import("Another lesson").active!!.quiz)
     }
+    @Test fun personalNotesPersistPerLessonAndOldRecordsStillRestore(){
+        val library=LearningLibrary().import("Mechanics\nGravity")
+        val original=library.active!!
+        val saved=library.update(original.copy(personalNotes="My private note"))
+        val next=saved.import("Biology")
+        assertEquals("",next.active!!.personalNotes)
+        assertEquals("My private note",LearningLibrary.restore(next.save()).select(original.id).active!!.personalNotes)
+        assertEquals(original.material,LearningLibrary.restore(next.save()).select(original.id).active!!.material)
+        val legacy=original.saveJson().apply{remove("personalNotes")}
+        assertEquals(original,LearningLesson.restore(legacy))
+        assertThrows(IllegalArgumentException::class.java){original.copy(personalNotes="x".repeat(120_001))}
+    }
     @Test fun legacyDistinctAttemptIsRetainedSeparately(){
         val source="Q1 :: A1\nQ2 :: A2"
         val quiz=StudyAttempt(LearningMaterial.questions(source)).save(source)

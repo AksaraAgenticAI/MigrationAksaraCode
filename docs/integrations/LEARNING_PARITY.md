@@ -42,3 +42,7 @@ MIT upstream notice already included in assets/licenses/EXPLORE-PORTS.txt; the s
 Native JVM tests cover course independence, progress, quiz/board persistence and migration, upstream ordered end actions and viewport geometry. Device tests exercise actual AtomicFile and canonical selected reader projection plus a real native fixture lesson, quiz and whiteboard interactions, screenshot themes, and classroom-entry workflow. Fixture source is not a live ILMU response. CI and owner physical validation are distinct. No claim of physical-device acceptance until owner checks updated APK.
 
 Outstanding user scope: native full project-based orchestration, complete authored scene editor, richer quiz types, whiteboard AI tools and arbitrary interactive simulation portability. These are not placeholders; they are absent rather than represented as working. They require future actual compatible implementations and proof.
+
+## Final UI refinement
+
+Five visible activity tabs share the host selector; Library, Notes, Ask AI and Office are real contextual actions. Personal notes are saved in the private per-lesson record, excluded from automatic Chat/retrieval context, and sent to Office only through an explicit action. The free-fall canvas reads the existing solver from t=0, not an illustration. OpenMAIC upstream HEAD c3a0d684081369c2e237b6f5e0a733094aebcef9 was checked against pinned 88d1dd0: LICENSE, transition.ts, peer-context.ts, inquiry-lesson.md and grading.ts blobs are unchanged. Existing MIT attribution remains.

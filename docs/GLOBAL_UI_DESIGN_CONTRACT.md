@@ -2,6 +2,8 @@
 
 Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Dashboard, plugins, Studio, settings, media and consent windows. This is a merge requirement, not a suggestion.
 
+> **Reading order for maintenance.** Apply the Andromeda and Core decisions below before using older examples. Project X, Liquid Touch, Reverse Gravity, decorative gyroscope effects and moving in-app backgrounds are historical. Their removal tests must keep passing. Preserve Liquid Glass optics, Fluidity and separate Android system wallpaper services. Fresh installs and reset use warm cream Light. See the [physical checks](PHYSICAL-QA.md).
+
 ## Fluidity 3.0 interactive motion (owner direction 2026-12-29)
 
 1. Keep the shared motion policy, existing haptics and gesture owners. Native pointer observation is passive. Press position drives the layers and release speed adjusts spring stiffness.

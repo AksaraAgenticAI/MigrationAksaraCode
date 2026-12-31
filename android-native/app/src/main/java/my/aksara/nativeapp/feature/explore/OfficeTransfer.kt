@@ -16,6 +16,7 @@ import java.io.File
  * the provider destination; even cancellation during generation cannot truncate it. */
 internal object OfficeTransfer {
     suspend fun export(context:Context,uri:Uri,draft:OfficeDraft,format:String)=withContext(Dispatchers.IO){
+        ExploreStore.requireDocumentUri(uri)
         val file=File.createTempFile("office-export-", ".$format",context.cacheDir)
         try{
             file.outputStream().use{out->

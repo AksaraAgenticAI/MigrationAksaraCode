@@ -45,11 +45,13 @@ private val cameraSaver=listSaver<WorldCamera,Any>(
     restore={WorldCamera(WorldCoordinate(it[0] as Double,it[1] as Double),it[2] as Double,it[3] as Boolean)})
 
 private data class SavedWorldView(val camera:WorldCamera,val days:Int,val quakes:Boolean,val thermal:Boolean,
-    val grid:Boolean,val filter:String,val threshold:String,val depth:String,val radius:String,val target:WorldCoordinate?,val targetName:String){
+    val grid:Boolean,val filter:String,val threshold:String,val depth:String,val radius:String,val target:WorldCoordinate?,val targetName:String,
+    val eventId:String?,val binKey:String?){
     fun encode()=JSONObject().put("version",1).put("lat",camera.center.lat).put("lon",camera.center.lon)
         .put("zoom",camera.zoom).put("globe",camera.globe).put("days",days).put("quakes",quakes).put("thermal",thermal)
         .put("grid",grid).put("filter",filter).put("threshold",threshold).put("depth",depth).put("radius",radius)
-        .put("targetLat",target?.lat?:JSONObject.NULL).put("targetLon",target?.lon?:JSONObject.NULL).put("targetName",targetName).toString()
+        .put("targetLat",target?.lat?:JSONObject.NULL).put("targetLon",target?.lon?:JSONObject.NULL).put("targetName",targetName)
+        .put("eventId",eventId?:JSONObject.NULL).put("binKey",binKey?:JSONObject.NULL).toString()
     companion object{
         fun decode(text:String)=JSONObject(text).let{
             require(it.getInt("version")==1)
@@ -58,7 +60,11 @@ private data class SavedWorldView(val camera:WorldCamera,val days:Int,val quakes
                 it.optBoolean("grid",true),it.optString("filter").take(180),it.optString("threshold","2.5").take(180),
                 it.optString("depth","All").takeIf{d->d in listOf("All","Shallow","Intermediate","Deep","Unknown")}?: "All",
                 it.optString("radius").take(180),if(it.isNull("targetLat")||it.isNull("targetLon"))null else WorldCoordinate(it.getDouble("targetLat"),it.getDouble("targetLon")),
-                it.optString("targetName").take(180))
+                it.optString("targetName").take(180),
+                // Optional IDs keep existing v1 files compatible. They resolve
+                // only against already validated private snapshots/cells.
+                it.optString("eventId").takeIf{v->v.isNotBlank()&&v.length<=180&&!it.isNull("eventId")},
+                it.optString("binKey").takeIf{v->v.isNotBlank()&&v.length<=80&&!it.isNull("binKey")})
         }
     }
 }
@@ -135,11 +141,14 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
             camera=saved.camera;days=saved.days;quakeOn=saved.quakes;thermalOn=saved.thermal
             gridOn=saved.grid;filter=saved.filter;threshold=saved.threshold;depth=saved.depth;radius=saved.radius
             targetLat=saved.target?.lat;targetLon=saved.target?.lon;targetName=saved.targetName
+            selectedEventId=saved.eventId;selectedBinKey=saved.binKey
             coordinateInput=saved.target?.let{String.format(java.util.Locale.ROOT,"%.5f, %.5f",it.lat,it.lon)}.orEmpty()
         }
         restoredView=true
-        land=withContext(Dispatchers.IO){context.assets.open("world/ne_110m_land.geojson").bufferedReader().use{WorldLand.rings(it.readText())}}
-        places=withContext(Dispatchers.IO){context.assets.open("world/populated_places.json").bufferedReader().use{WorldPlaces.parse(it.readText())}}
+        // A broken optional geography asset must not prevent access to saved
+        // observations, coordinates and the other available sources.
+        land=withContext(Dispatchers.IO){runCatching{context.assets.open("world/ne_110m_land.geojson").bufferedReader().use{WorldLand.rings(it.readText())}}.getOrDefault(emptyList())}
+        places=withContext(Dispatchers.IO){runCatching{context.assets.open("world/populated_places.json").bufferedReader().use{WorldPlaces.parse(it.readText())}}.getOrDefault(emptyList())}
         snapshot=withContext(Dispatchers.IO){runCatching{WorldSnapshot.restore(ExploreStore.read(context,"events")).also{it.events}}.getOrNull()}
         thermal=withContext(Dispatchers.IO){runCatching{WorldThermal.restore(ExploreStore.read(context,"thermal"))}.getOrNull()}
         ready=true
@@ -147,7 +156,7 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
     LaunchedEffect(ready){
         if(!ready)return@LaunchedEffect
         snapshotFlow{SavedWorldView(camera,days,quakeOn,thermalOn,gridOn,filter,threshold,depth,radius,
-            targetLat?.let{a->targetLon?.let{b->WorldCoordinate(a,b)}},targetName)}.collectLatest{
+            targetLat?.let{a->targetLon?.let{b->WorldCoordinate(a,b)}},targetName,selectedEventId,selectedBinKey)}.collectLatest{
             delay(180)
             withContext(Dispatchers.IO){runCatching{WorldViewStore.save(context,it)}}
         }
@@ -170,9 +179,19 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
     val selectedEvent=visibleRows.firstOrNull{it.id==selectedEventId}
     val selectedBin=thermal?.bins?.firstOrNull{"${it.lat},${it.lon}"==selectedBinKey}
     val thermalBins=if(thermalOn)thermal?.bins.orEmpty() else emptyList()
-    val placeResults=remember(query,places){WorldPlaces.search(places,query)}
-    val eventResults=remember(query,selectedSnapshot){
-        if(query.isBlank())emptyList()else selectedSnapshot?.events.orEmpty().filter{it.place.contains(query.trim(),true)}.take(5)
+    // The offline pack is 7,342 records. Search and sort only while the
+    // panel is open, on the existing cancellable worker dispatcher.
+    var placeResults by remember{mutableStateOf<List<WorldPlaces.Place>>(emptyList())}
+    var eventResults by remember{mutableStateOf<List<ExploreEngines.Event>>(emptyList())}
+    LaunchedEffect(panel,query,places,selectedSnapshot){
+        placeResults=emptyList();eventResults=emptyList()
+        if(panel!="search"||query.isBlank())return@LaunchedEffect
+        delay(90)
+        val result=withContext(Dispatchers.Default){
+            WorldPlaces.search(places,query) to selectedSnapshot?.events.orEmpty().asSequence()
+                .filter{it.place.contains(query.trim(),true)}.take(5).toList()
+        }
+        placeResults=result.first;eventResults=result.second
     }
     val coordinates=remember(query){WorldCoordinates.parse(query)}
     var nearby by remember{mutableStateOf<WorldPlaces.Place?>(null)}
@@ -183,7 +202,7 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
     val picker=rememberLauncherForActivityResult(OpenDocument()){uri->
         if(uri!=null)run(importing){
             thermal=withContext(Dispatchers.IO){
-                val bytes=ExploreStore.bytes(requireNotNull(context.contentResolver.openInputStream(uri)),8_000_000)
+                val bytes=ExploreStore.bytes(requireNotNull(context.contentResolver.openInputStream(ExploreStore.requireDocumentUri(uri))),8_000_000)
                 WorldThermal.parse(bytes.decodeToString(throwOnInvalidSequence=true),System.currentTimeMillis()){ensureActive()}.also{
                     ensureActive();ExploreStore.save(context,"thermal",it.save())
                 }
@@ -218,43 +237,41 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
         "Analisis pemerhatian gempa USGS terpilih. Bezakan pemerhatian dan inferens; jangan ramal gempa akan datang. Huraikan geografi, kedalaman, magnitud dan data hilang atau lapuk.")
     val thermalPrompt=uiLabel("Explain this user-imported NASA FIRMS aggregated thermal anomaly dataset. Distinguish anomalies from confirmed fires and note limitations.",
         "Terangkan anomali haba agregat NASA FIRMS diimport pengguna. Bezakan anomali dan kebakaran disahkan serta batasan.")
-    BackHandler(panel.isNotBlank()){panel="";focus.clearFocus();keyboard?.hide()}
+    fun togglePanel(next:String){
+        focus.clearFocus();keyboard?.hide();panel=if(panel==next)"" else next
+    }
+    BackHandler(panel.isNotBlank()){togglePanel(panel)}
     Column(Modifier.fillMaxSize().testTag("world-workspace"),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            WorldTool("search",uiLabel("Find location","Cari lokasi"),panel=="search"){panel=if(panel=="search")"" else "search"}
-            WorldTool(if(camera.globe)"globe" else "grid",uiLabel("Globe / map","Glob / peta"),false){camera=camera.copy(globe=!camera.globe)}
-            WorldTool("layers",uiLabel("Layers","Lapisan"),panel=="layers"){panel=if(panel=="layers")"" else "layers"}
-            WorldTool("tune",uiLabel("Filters","Penapis"),panel=="filters"){panel=if(panel=="filters")"" else "filters"}
-            Spacer(Modifier.weight(1f))
-            WorldTool("refresh",uiLabel("Refresh from USGS","Muat semula daripada USGS"),false,!busy&&ready){refresh()}
-        }
-        val periods=listOf(uiLabel("24h","24j"),uiLabel("7 days","7 hari"),uiLabel("30 days","30 hari"))
+        val periods=listOf(uiLabel("24 hours","24 jam"),uiLabel("7 days","7 hari"),uiLabel("30 days","30 hari"))
         val coverage=listOf(1,7,30)
-        AksaraGlobalSelector(periods,periods[coverage.indexOf(days)],enabled=!busy){days=coverage[periods.indexOf(it)]}
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Box(Modifier.weight(1f)){
+                AksaraGlobalSelector(periods,periods[coverage.indexOf(days)],enabled=!busy){days=coverage[periods.indexOf(it)]}
+            }
+            WorldTool("more",uiLabel("World options","Pilihan World"),panel=="options"){togglePanel("options")}
+        }
         Box(Modifier.fillMaxWidth().weight(1f).testTag("world-map-viewport")){
             WorldCanvas(camera,land,if(quakeOn)visibleRows else emptyList(),thermalBins,gridOn,target,selectedEventId,
                 onCamera={camera=it},onPick={point,event,bin->
                     if(event!=null){
                         choose(WorldCoordinate(event.lat,event.lon),event.place)
-                        selectedEventId=event.id
+                        selectedEventId=event.id;panel=""
                     }else if(bin!=null){
                         // Only the imported five-degree cell, never individual observations.
                         choose(WorldCoordinate(bin.lat+2.5,bin.lon+2.5),"NASA FIRMS")
-                        selectedBinKey="${bin.lat},${bin.lon}"
-                    }else if(point!=null)choose(point)
+                        selectedBinKey="${bin.lat},${bin.lon}";panel=""
+                    }else if(point!=null){choose(point);panel=""}
                 },modifier=Modifier.fillMaxSize())
-            if(land.isEmpty())AksaraText(uiLabel("Loading map…","Memuat peta…"),Modifier.align(Alignment.Center),size=12f)
-            Column(Modifier.align(Alignment.TopEnd).padding(5.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                WorldTool("add",uiLabel("Zoom in","Zum masuk"),false,camera.zoom<8){camera=camera.magnified(1.45f)}
-                WorldTool("remove",uiLabel("Zoom out","Zum keluar"),false,camera.zoom>1){camera=camera.magnified(1/1.45f)}
-                WorldTool("location",uiLabel("Reset zoom","Set semula zum")){camera=camera.reset()}
-                WorldTool("info",uiLabel("Inspect view","Periksa pandangan"),panel=="inspect"){
-                    if(panel=="inspect")panel="" else choose(camera.center)
+            if(land.isEmpty())AksaraText(if(ready)uiLabel("Land data unavailable","Data daratan tidak tersedia")else uiLabel("Loading map…","Memuat peta…"),
+                Modifier.align(Alignment.Center),size=12f)
+            // Two zoom actions in one shared surface; the globe gets the remaining
+            // viewport. Reset/map/filters are intentionally secondary controls.
+            if(panel.isBlank())AksaraGlassSurface(Modifier.align(Alignment.TopEnd).padding(5.dp).width(46.dp),
+                radius=24.dp,role=LiquidGlassRole.Content,border=Color.Transparent){
+                Column(Modifier.fillMaxWidth()){
+                    WorldZoomAction("add",uiLabel("Zoom in","Zum masuk"),camera.zoom<8){camera=camera.magnified(1.45f)}
+                    WorldZoomAction("remove",uiLabel("Zoom out","Zum keluar"),camera.zoom>1){camera=camera.magnified(1/1.45f)}
                 }
-            }
-            Column(Modifier.align(Alignment.BottomStart).padding(6.dp)){
-                AksaraText(nearby?.let{uiLabel("Near ","Dekat ")+it.name}?:camera.center.label(),size=12f,weight=600,maxLines=2)
-                AksaraText("Natural Earth · ${(camera.zoom*100).roundToInt()}%",size=10f,color=AksaraUnifiedGlass.secondary)
             }
             if(panel.isNotBlank()){
                 AksaraGlassSurface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max=300.dp).testTag("world-panel"),
@@ -264,11 +281,37 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             AksaraText(when(panel){
                                 "search"->uiLabel("Location","Lokasi");"layers"->uiLabel("Layers","Lapisan");"filters"->uiLabel("Filters","Penapis")
-                                "events"->uiLabel("Events","Peristiwa");else->uiLabel("Inspect","Periksa")
+                                "events"->uiLabel("Events","Peristiwa");"options"->uiLabel("World options","Pilihan World")
+                                "locate"->uiLabel("Locate","Lokasi");else->uiLabel("Inspect","Periksa")
                             },Modifier.weight(1f),weight=650)
                             WorldTool("close",uiLabel("Close panel","Tutup panel")){panel="";focus.clearFocus();keyboard?.hide()}
                         }
                         when(panel){
+                            "options"->{
+                                AksaraButton(uiLabel("Refresh from USGS","Muat semula daripada USGS"),
+                                    {panel="";refresh()},icon="refresh",enabled=!busy&&ready,modifier=Modifier.fillMaxWidth())
+                                AksaraButton(uiLabel("Event list and share","Senarai dan kongsi peristiwa"),
+                                    {panel="events"},icon="events",modifier=Modifier.fillMaxWidth())
+                                AksaraButton(uiLabel("Filters","Penapis"),{panel="filters"},icon="tune",modifier=Modifier.fillMaxWidth())
+                                AksaraButton(if(camera.globe)uiLabel("Flat map","Peta rata")else uiLabel("Globe","Glob"),
+                                    {camera=camera.copy(globe=!camera.globe);panel=""},icon=if(camera.globe)"grid" else "globe",modifier=Modifier.fillMaxWidth())
+                                AksaraButton(uiLabel("Reset zoom","Set semula zum"),{camera=camera.reset();panel=""},icon="location",modifier=Modifier.fillMaxWidth())
+                            }
+                            "locate"->{
+                                // Locate uses an explicitly selected coordinate or the current
+                                // map centre. It never invokes the device location service.
+                                val point=target?:camera.center
+                                AksaraText(targetName.ifBlank{point.label()},weight=650)
+                                AksaraText(point.label(),size=12f,color=AksaraUnifiedGlass.secondary)
+                                AksaraButton(uiLabel("Centre selected point","Pusatkan titik terpilih"),{
+                                    camera=camera.copy(center=point);panel=""
+                                },icon="location",modifier=Modifier.fillMaxWidth())
+                                AksaraButton(uiLabel("Use map centre","Guna pusat peta"),{choose(camera.center);panel=""},icon="location",modifier=Modifier.fillMaxWidth())
+                                WorldField(coordinateInput,uiLabel("Manual coordinates","Koordinat manual"),"world-locate-coordinates"){coordinateInput=it}
+                                AksaraButton(uiLabel("Go to coordinates","Ke koordinat"),{WorldCoordinates.parse(coordinateInput)?.let{choose(it,center=true)}},
+                                    height=42.dp,enabled=WorldCoordinates.parse(coordinateInput)!=null,icon="location",modifier=Modifier.fillMaxWidth())
+                                AksaraButton(uiLabel("Reset zoom","Set semula zum"),{camera=camera.reset();panel=""},modifier=Modifier.fillMaxWidth())
+                            }
                             "search"->{
                                 WorldField(query,uiLabel("City, coordinates, or saved earthquake","Bandar, koordinat, atau gempa tersimpan"),"world-location-query"){query=it}
                                 coordinates?.let{p->WorldRow(p.label(),uiLabel("Coordinates","Koordinat")){choose(p,center=true)}}
@@ -278,7 +321,8 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
                                 }}
                                 if(query.isNotBlank()&&coordinates==null&&placeResults.isEmpty()&&eventResults.isEmpty())
                                     AksaraText(uiLabel("No offline match","Tiada padanan luar talian"),size=12f)
-                                AksaraText(uiLabel("Offline city index · Natural Earth","Indeks bandar luar talian · Natural Earth"),size=10f)
+                                AksaraText(if(ready&&places.isEmpty())uiLabel("Offline city index unavailable","Indeks bandar luar talian tidak tersedia")
+                                    else uiLabel("Offline city index · Natural Earth","Indeks bandar luar talian · Natural Earth"),size=10f)
                             }
                             "layers"->{
                                 WorldToggle(uiLabel("Earthquakes","Gempa bumi"),quakeOn){quakeOn=!quakeOn}
@@ -351,19 +395,79 @@ internal fun WorldWorkspace(compose:(String)->Unit,learn:(String)->Unit,report:(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Column(Modifier.weight(1f)){
-                AksaraText(selectedSnapshot?.let{
-                    val age=it.age(now)
-                    "USGS · ${visibleRows.size} · "+if(age>=60)uiLabel("stale ${age}m","lapuk ${age}m")else uiLabel("cached ${age}m","simpan ${age}m")
-                }?:uiLabel("USGS · no snapshot","USGS · tiada rekod"),size=12f,weight=600)
-                if(selectedSnapshot!=null&&days>selectedSnapshot.days)AksaraText(uiLabel("Only ${selectedSnapshot.days}d cached; refresh for full range","Hanya ${selectedSnapshot.days}h disimpan; muat semula"),size=10f)
-                if(thermalOn&&thermal!=null)AksaraText("FIRMS · ${thermalBins.size} cells",size=10f)
-                if(busy)AksaraText(busyLabel,size=11f)
-                if(dataNotice.isNotBlank())AksaraText(dataNotice,size=11f)
+        // The card shows actual selected observations/coordinates, with feed
+        // freshness kept separate from event time. Never imply a city is a quake.
+        if(panel.isBlank())AksaraGlassSurface(Modifier.fillMaxWidth().testTag("world-summary").aksaraMotionClick{panel="inspect"},
+            radius=18.dp,role=LiquidGlassRole.Content,border=Color.Transparent){
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.weight(1f)){
+                    val title=selectedEvent?.place?:targetName.takeIf{it.isNotBlank()}?:nearby?.name?:camera.center.label()
+                    AksaraText(title,size=15f,line=19f,weight=650,maxLines=2)
+                    val chosenEvent=selectedEvent
+                    val bin=selectedBin
+                    val detail=when{
+                        chosenEvent!=null->listOfNotNull(chosenEvent.time?.let{Instant.ofEpochMilli(it).toString()},
+                            chosenEvent.depth?.let{"${it} km"}, "USGS").joinToString(" · ")
+                        bin!=null->"FIRMS · ${bin.count} · 5°"
+                        else->(target?:camera.center).label()
+                    }
+                    AksaraText(detail,size=11f,line=15f,color=AksaraUnifiedGlass.secondary,maxLines=2)
+                    AksaraText(selectedSnapshot?.let{
+                        val age=it.age(now)
+                        "USGS · ${visibleRows.size} · "+if(age>=60)uiLabel("stale ${age}m","lapuk ${age}m")else uiLabel("cached ${age}m","simpan ${age}m")
+                    }?:uiLabel("USGS · no snapshot","USGS · tiada rekod"),size=11f,line=15f)
+                    if(selectedSnapshot!=null&&days>selectedSnapshot.days)AksaraText(uiLabel("Only ${selectedSnapshot.days}d cached; refresh for full range","Hanya ${selectedSnapshot.days}h disimpan; muat semula"),size=10f,line=13f)
+                    if(thermalOn&&thermal!=null)AksaraText("FIRMS · ${thermalBins.size} cells",size=10f,line=13f)
+                    AksaraText("Natural Earth · ${(camera.zoom*100).roundToInt()}%",size=10f,line=13f,color=AksaraUnifiedGlass.secondary)
+                }
+                selectedEvent?.let{event->
+                    Box(Modifier.background(AksaraThemeState.selectedSurface,androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(horizontal=12.dp,vertical=7.dp)){
+                        AksaraText("M ${event.mag}",weight=700,size=13f,maxLines=1)
+                    }
+                }
             }
+        }
+        if(busy||dataNotice.isNotBlank())Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+            AksaraText(if(busy)busyLabel else dataNotice,Modifier.weight(1f),size=11f,maxLines=2)
             if(busy)WorldTool("close",uiLabel("Cancel","Batal")){task?.cancel()}
-            WorldTool("events",uiLabel("Event list and share","Senarai dan kongsi peristiwa"),panel=="events"){panel=if(panel=="events")"" else "events"}
+        }
+        // A single compact shared toolbar, with semantic selected state driven by
+        // the actual open panel (no extra navigation or local appearance system).
+        AksaraGlassSurface(Modifier.fillMaxWidth(),radius=30.dp,role=LiquidGlassRole.Content,border=Color.Transparent){
+            Row(Modifier.fillMaxWidth().padding(3.dp),verticalAlignment=Alignment.CenterVertically){
+                WorldBottomAction("search",uiLabel("Search","Cari"),uiLabel("Find location","Cari lokasi"),panel=="search",Modifier.weight(1f)){
+                    togglePanel("search")
+                }
+                WorldBottomAction("layers",uiLabel("Layers","Lapisan"),uiLabel("Layers","Lapisan"),panel=="layers",Modifier.weight(1f)){
+                    togglePanel("layers")
+                }
+                WorldBottomAction("location",uiLabel("Locate","Lokasi"),uiLabel("Locate","Lokasi"),panel=="locate",Modifier.weight(1f)){
+                    togglePanel("locate")
+                }
+                WorldBottomAction("info",uiLabel("Inspect","Periksa"),uiLabel("Inspect view","Periksa pandangan"),panel=="inspect",Modifier.weight(1f)){
+                    togglePanel("inspect")
+                }
+            }
+        }
+
+    }
+}
+
+@Composable private fun WorldZoomAction(icon:String,label:String,enabled:Boolean,onClick:()->Unit){
+    Box(Modifier.fillMaxWidth().height(44.dp).aksaraMotionClick(enabled=enabled,onClick=onClick)
+        .semantics{contentDescription=label},contentAlignment=Alignment.Center){
+        AksaraIcon(icon,Modifier.size(20.dp),if(enabled)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+    }
+}
+
+@Composable private fun WorldBottomAction(icon:String,label:String,description:String,selected:Boolean,modifier:Modifier,onClick:()->Unit){
+    Box(modifier.heightIn(min=52.dp).aksaraMotionClick(selected=selected,onClick=onClick)
+        .semantics{contentDescription=description},contentAlignment=Alignment.Center){
+        if(selected)AksaraSelectionLens(Modifier.matchParentSize(),24.dp,AksaraThemeState.selectedSurface)
+        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
+            AksaraIcon(icon,Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+            AksaraText(label,size=11f,line=14f,weight=if(selected)650 else 500,maxLines=1)
         }
     }
 }

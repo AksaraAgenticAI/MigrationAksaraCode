@@ -198,6 +198,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(effect,/liveActivity\.all\{it\.background\}/);
   assert.match(effect,/if\(!ambientEligible\)/);
   assert.match(effect,/keyboardOpen/);
+  assert.match(effect,/workspaceChatOverlay\.value==null/);
+  assert.match(effect,/!todayDialogVisible&&!linuxDialogVisible/);
   assert.match(ambient,/markIslandDisplayed\(epoch\)/);
   assert.match(screen,/LaunchedEffect\(ambientPresentation\)/);
   assert.match(ambient,/now\+AmbientReadingDuration\.millis\(text\)/);
@@ -208,6 +210,12 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(ambient,/rainNext3Hours/);
   assert.match(screen,/LocalWorkspaceAmbient provides ambientIsland/);
   assert.match(island,/LocalWorkspaceAmbient\.current\?\.takeIf\{operations\.isEmpty\(\)\}/);
+  assert.match(screen,/val modalActive=.*workspaceChatOverlay\.value!=null\|\|overlayVisible/);
+  assert.match(screen,/allowInteraction=!modalActive/);
+  assert.match(island,/val ambient=LocalWorkspaceAmbient\.current[^\n]*takeIf\{allowInteraction\}/);
+  assert.match(island,/if\(hideAmbientExit\)return@AnimatedVisibility/);
+  assert.match(island,/else if\(!allowInteraction&&lastPrimary\?\.label=="Ambient"\)lastPrimary=null/);
+  assert.match(island,/islandOccupiesSpace=active\|\|\(!hideAmbientExit && lastPrimary!=null/);
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
   assert.match(vm,/val question=rawQuestion\n/);

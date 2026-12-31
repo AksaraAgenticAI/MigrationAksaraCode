@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.explore
 
 import android.content.Context
+import android.net.Uri
 import android.util.AtomicFile
 import java.io.File
 import java.io.InputStream
@@ -8,6 +9,11 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 internal object ExploreStore {
+    /** Only Android document-provider results, never arbitrary filesystem or remote URLs. */
+    fun requireDocumentUri(uri:Uri):Uri {
+        require(uri.scheme=="content"&&!uri.authority.isNullOrBlank()){"Expected an Android document provider URI"}
+        return uri
+    }
     private fun file(context:Context,id:String):AtomicFile{
         require(id in setOf("office","learning","world","video","lesson","timeline","events","attempt","video-plan","office-plan","classroom","inquiry","thermal"))
         return AtomicFile(File(context.noBackupFilesDir,"explore-$id.txt"))

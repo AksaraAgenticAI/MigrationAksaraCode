@@ -33,6 +33,18 @@ class OfficeFilesDeviceTest {
         val include=opening+"ok"+closing.replace("</w:p>","""<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="file:///etc/passwd"/></w:p>""")
         assertThrows(IllegalArgumentException::class.java){DocxTextExtractor.extract(archive(include.toByteArray()))}
     }
+    @Test fun rejectsNonDocumentUriBeforeOpeningDestination()=runBlocking{
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val sentinel=File.createTempFile("office-uri-guard-",".txt",context.cacheDir)
+        try{
+            sentinel.writeText("unchanged")
+            val malformed=listOf(android.net.Uri.fromFile(sentinel),android.net.Uri.parse("https://example.invalid/output"),android.net.Uri.parse("content:///missing"))
+            for(uri in malformed){
+                assertTrue(runCatching{OfficeTransfer.export(context,uri,OfficeDraft(body="replacement"),"md")}.exceptionOrNull() is IllegalArgumentException)
+                assertEquals("unchanged",sentinel.readText())
+            }
+        }finally{sentinel.delete()}
+    }
     @Test fun exportsRealDocumentsAndRestoresExactOfficeModes()=runBlocking{
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val folder=File(context.cacheDir,"writing-share").apply{mkdirs()}

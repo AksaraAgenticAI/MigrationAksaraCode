@@ -377,3 +377,15 @@ test("Performance V3 wallpaper binds only common frame constants once per shader
   assert.match(scenes,/setFloatUniform\("ball", kittenBalls\[i\]\)/);
   assert.doesNotMatch(scenes,/setFloatUniform\("(?:shut|eyes|look)", FloatArray|setFloatUniform\("ball", balls\.copyOfRange/);
 });
+
+
+test("integrated drawable registry tolerates weak keys disappearing without changing optics",()=> {
+ const w=read("android-native/integrations/look/src/main/java/my/aksara/look/WindowPicture.kt");
+ assert.match(w,/Collections\.newSetFromMap\(WeakHashMap\(\)\)/);
+ assert.match(w,/synchronized\(live\) \{ live\.add\(this\) \}/);
+ assert.match(w,/snapshotLive\(\): List<WindowPicture> = synchronized\(live\)/);
+ assert.match(w,/val iterator = live\.iterator\(\)\s+while \(iterator\.hasNext\(\)\) snapshot\.add\(iterator\.next\(\)\)/);
+ assert.doesNotMatch(w,/live\.toList\(/);
+ assert.match(w,/fun redrawAll\(\) = snapshotLive\(\)\.forEach \{ it\.invalidateSelf\(\) \}/);
+ assert.match(w,/followMovement[\s\S]*?snapshotLive\(\)\.forEach \{ it\.follow\(\) \}/);
+});

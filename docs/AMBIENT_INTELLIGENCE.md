@@ -8,6 +8,7 @@ Owner-approved refinement, 2026-12-10: one compact, non-interactive message in t
 - Ordinary sentences are scheduled 20–120 seconds after the previous message expires (owner decision, 2026-12-31), subject to eligibility; reminders and the greeting of a fresh launch do not wait for that.
 - The foreground loop checks every 15 seconds when idle, with bounded refresh work when due. A reminder may be later than 30 minutes if the app is busy, backgrounded or its data is unavailable. No Android notification when closed.
 - Existing recent IDs and bounded reminder deduplication keys are stored locally in the Ambient preferences and cleared by existing memory/local erase handling. No ambient text is added to ChatState.messages, SessionStore, summaries, embeddings or provider requests. The old request-local ambient reply bridge remains for compatibility but is not activated by Main Chat.
+- Opening a Dashboard or modal card hides a visible Ambient sentence immediately, including its exit frame and reserved space. The original deadline continues. Closing the card can reveal only the unexpired remainder. Verify both early and late dismissal and a concurrent operation.
 - The current Dynamic Island is status-only for Ambient: no expand, no cancel button, no chat actions. Actual downloads, inference, OAuth and other live operations retain priority and existing controls.
 - Existing Global Liquid Glass and Spring Motion unchanged.
 

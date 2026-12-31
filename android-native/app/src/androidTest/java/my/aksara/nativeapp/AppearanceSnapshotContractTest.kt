@@ -25,6 +25,43 @@ class AppearanceSnapshotContractTest {
         instrumentation.waitForIdleSync()
     }
 
+    @Test fun integratedWeakPictureRegistrySurvivesDrawableChurn() {
+        val context=instrumentation.targetContext
+        val invalidations=AtomicInteger()
+        instrumentation.runOnMainSync {
+            val bitmap=Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888)
+            val canvas=android.graphics.Canvas(bitmap)
+            fun register(retained:Boolean):android.view.View {
+                val view=object:android.view.View(context){
+                    override fun invalidateDrawable(drawable:android.graphics.drawable.Drawable){
+                        if(retained&&drawable===background)invalidations.incrementAndGet()
+                        super.invalidateDrawable(drawable)
+                    }
+                }
+                // Exercise the actual shared registry while a drawable belongs to
+                // a View, without sampling or modifying the optical kernel.
+                val picture=object:my.aksara.look.WindowPicture(){
+                    override fun draw(canvas:android.graphics.Canvas){scene(null)}
+                }
+                view.background=picture
+                picture.setBounds(0,0,2,2)
+                picture.draw(canvas)
+                return view
+            }
+            val held=register(true)
+            invalidations.set(0)
+            try{
+                repeat(10){
+                    repeat(64){register(false)}
+                    System.gc()
+                    my.aksara.look.WindowPicture.redrawAll()
+                }
+                assertNotNull(held.background)
+                assertTrue("Retained picture still receives redraw callbacks",invalidations.get()>0)
+            }finally{held.background=null;bitmap.recycle()}
+        }
+    }
+
     @Test fun flatThemesReleaseLoadedWallpaperAndGlassReloadsTheSameSelection() {
         val before=AksaraLook.current
         val loads=AtomicInteger()

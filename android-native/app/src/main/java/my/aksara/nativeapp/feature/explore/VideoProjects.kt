@@ -103,7 +103,7 @@ internal object VideoProjectStore {
         ExploreStore.save(context,"timeline",catalog.project.timelineJson())
     }
     fun persistRead(context:Context,uri:Uri){
-        require(uri.scheme=="content")
+        ExploreStore.requireDocumentUri(uri)
         if(context.contentResolver.persistedUriPermissions.none{it.uri==uri&&it.isReadPermission})
             context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }

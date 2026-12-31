@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Dark is the initial/reset theme; "default" remains the stored ID for Liquid Glass. */
+/** Light is the initial/reset theme; "default" remains the stored ID for Liquid Glass. */
 internal const val defaultAppearanceTheme="light"
 internal fun resolvedAppearanceTheme(value:String?):String =
     value?.takeIf{it in setOf("default","light","dark")}?:defaultAppearanceTheme

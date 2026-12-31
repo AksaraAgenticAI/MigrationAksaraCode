@@ -18,24 +18,30 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 
 ## Screens
 
+New installs and resets use warm cream **Light**. Choose **Dark** or **Liquid Glass** in Settings → Customize. Updates preserve your selected theme. See the [workspace guide](docs/WORKSPACE_GUIDE.md) for current routes and changes by build.
+
 | Main Chat | Explore Aksara | Cortex | Explore Cortex |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat (historical screenshot before the Bisik identity hotfix)"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
-| Ask, attach a file or talk | Twelve applications and your chats | Ubuntu in the terminal | Tools and tutorials for the workspace |
+| <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat (historical screenshot before the Bisik identity hotfix)"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Historical Explore Aksara screenshot before the direct workspace routes"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
+| Ask, attach a file or talk | Explore applications (historical) | Ubuntu in the terminal | Tools and tutorials for the workspace |
 
-New installations start with **The Stillness of Ivory**, the owner-supplied cream artwork, with ordinary black icon and font ink. Static wallpapers and imported photos are available in Settings → Customize → Wallpaper. Android system live wallpaper remains a separate option. Valid saved static selections stay in place.
+The default static wallpaper for Liquid Glass is **The Stillness of Ivory**, the owner-supplied cream artwork, with automatic dark icon and font ink on that artwork. Static wallpapers and imported photos are available in Settings → Customize → Wallpaper. Android system live wallpaper remains a separate option. Valid saved static selections stay in place.
 
-The screenshots below predate the Bisik identity hotfix; see its CI evidence for current screens. Light and Dark themes are in Settings, Customize.
+The screenshots above are historical; see the workspace guide for current routes and evidence. Light and Dark themes are in Settings, Customize.
 
 ## Get started
 
 1. Install `Aksara-Basic-arm64.apk` from [Releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) on an ARM64 phone with Android 12 or later.
 2. Open **Chat** and ask something. No account or API key is needed.
-3. If you want Linux, choose **Code** at the top of the screen and tap **Install Ubuntu**. Use Wi-Fi: the download is about 1.8 GB and needs about 10 GB of free space. Chat works without it.
+3. If you want Linux, choose **Code** in the bottom bar and tap **Install Ubuntu**. Use Wi-Fi: the download is about 1.8 GB and needs about 10 GB of free space. Chat works without it.
 
 Later versions install from **Settings**, **Update**. Aksara looks for one only when you ask.
 
 ## Features
+
+**Chat | Code | Core | Explore**
+
+Open **Core** for Persona.md, Dreaming Memory, ILMU, Aksara Free Fallback, Askesis and E5. Change Thinking Mode in the Chat composer. Open **Explore** for Aksara Playground and Cortex Ubuntu LTS. The Chat dashboard holds conversations and the Code dashboard holds tutorials.
 
 ### Chat and AI
 
@@ -73,8 +79,16 @@ Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (de
 | Philosophy | Words of Wisdom, with their sources |
 | Typewriter | Drafts and pages |
 | Literature | Puisi Gaya Bebas and the novel *Antara Cahaya dan Gelap* |
+| Video | Native timeline, preview and MP4 export |
+| Office | Document, spreadsheet and presentation workspaces |
+| Learning | Saved lessons, classroom, quizzes, board and lab |
+| World | Interactive globe and public geospatial data |
 
 All of them are part of Aksara. Nothing else needs installing.
+
+### Changes by build
+
+The four native workspaces share existing file handling, approved saved-content reads and explicit cross-app handoffs. See [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build).
 
 ### Cortex
 
@@ -84,7 +98,7 @@ Android still sets the limits: there is no systemd or full container support, an
 
 ### Interface
 
-Liquid Glass panels that bend the wallpaper behind them, **Dynamic Island** for running work and media, static in-app wallpapers, and home-screen widgets. The app is in English or Malay and adapts to landscape, tablets and split screen. Separate Android system live wallpapers and the full glass effect need Android 13 or later.
+**Bisik**, the fennec mascot, reflects activity in the workspace header. **Dynamic Island** shows progress and controls. Aksara includes Liquid Glass panels that bend the wallpaper behind them, static in-app wallpapers, and home-screen widgets. The app is in English or Malay and adapts to landscape, tablets and split screen. Separate Android system live wallpapers and the full glass effect need Android 13 or later.
 
 Every feature, its limits and the way a request is handled are in [Features and how they work](docs/FEATURES.md).
 
@@ -113,6 +127,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The gat
 | [android-native/](android-native/) | Android app, Compose interface and runtime modules |
 | [gateway/](gateway/) | Native Gateway: provider routing, ILMU and web search |
 | [contracts/](contracts/) | Shared Brain, provider list and release definitions |
+| [Replica skills](forge/replica/README.md) | Eleven development skills for evaluating and porting Explore apps, including a read-only Muse.ai trial |
 | [forge/](forge/) | Development and verification tools kept outside the APK |
 | [scripts/](scripts/) | Generators and source checks |
 | [tests/](tests/) | Contract tests across the app and the gateway |

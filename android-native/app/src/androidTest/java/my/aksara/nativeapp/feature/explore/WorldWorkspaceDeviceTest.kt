@@ -63,6 +63,11 @@ class WorldWorkspaceDeviceTest {
                 }
             }
             compose.onNodeWithTag("world-map-canvas").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Find location").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Layers").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Locate").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Inspect view").assertIsDisplayed()
+            compose.onNodeWithText("24 hours").assertExists()
             compose.waitUntil(8_000){compose.onAllNodesWithText("USGS · 1 ·",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithContentDescription("Find location").performClick()
             compose.onNodeWithTag("world-location-query").performTextInput("Kuala Lumpur")
@@ -77,6 +82,15 @@ class WorldWorkspaceDeviceTest {
             compose.onNodeWithTag("world-coordinates").assertExists()
             compose.onNodeWithText("Kuala Lumpur").assertExists()
             compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithTag("world-summary").assert(hasText("Kuala Lumpur"))
+            // Locate centres only the explicit saved point, never requests device GPS.
+            compose.onNodeWithContentDescription("Locate").performClick()
+            compose.onNodeWithTag("world-locate-coordinates").assertExists()
+            compose.onNodeWithText("Centre selected point").performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithTag("world-panel").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Inspect view").performClick()
+            compose.onNodeWithTag("world-coordinates").assertExists()
+            compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("Zoom in").performClick()
             compose.onNodeWithText("145%",substring=true).assertExists()
             for(mode in listOf("dark","light","default")){
@@ -89,12 +103,26 @@ class WorldWorkspaceDeviceTest {
             compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("FIRMS · 1 cells").assertExists()
             screenshot("world-layers")
-            compose.onNodeWithContentDescription("Event list and share").performClick()
+            compose.onNodeWithContentDescription("World options").performClick()
+            compose.onNodeWithText("Event list and share").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("M4.2 · Fixture Malaysia").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("Fixture Malaysia").assertExists()
             screenshot("world-event")
             compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
-            compose.onNodeWithContentDescription("Event list and share").performClick()
+            compose.onNodeWithTag("world-summary").assert(hasText("Fixture Malaysia"))
+            compose.onNodeWithText("M 4.2").assertExists()
+            screenshot("world-event-summary")
+            // Recreate the workspace and verify the selected real snapshot ID,
+            // coordinates and layers survive composition disposal.
+            compose.waitUntil(5000){runCatching{viewFile.readText().contains("qa-location")}.getOrDefault(false)}
+            compose.runOnUiThread{showing.value=false}
+            compose.waitForIdle()
+            compose.runOnUiThread{showing.value=true}
+            compose.waitUntil(8000){compose.onAllNodesWithText("M 4.2").fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithTag("world-summary").assert(hasText("Fixture Malaysia"))
+            compose.onNodeWithText("FIRMS · 1 cells").assertExists()
+            compose.onNodeWithContentDescription("World options").performClick()
+            compose.onNodeWithText("Event list and share").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("Office").performScrollTo().assertIsDisplayed().performClick()
             compose.waitUntil(5000){compose.runOnIdle{shared.contains("Fixture Malaysia")&&shared.contains("USGS M2.5+")}}
             compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()

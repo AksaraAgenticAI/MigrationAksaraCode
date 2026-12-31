@@ -322,6 +322,37 @@ class PortalLayoutTest {
         }
     }
 
+    @Test fun cardHidesAmbientWithoutHidingWorkOrReplayingExpiredText(){
+        val covered=mutableStateOf(false)
+        val text=mutableStateOf<String?>("Ambient card test")
+        val busy=mutableStateOf(false)
+        var reserved=false
+        compose.setContent {
+            val scene=remember{HazeState()}
+            Box(Modifier.fillMaxSize()){
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
+                CompositionLocalProvider(LocalBackdrop provides scene,LocalAksaraMotionBudget provides false,
+                    LocalWorkspaceAmbient provides text.value){
+                    WorkspaceLiveActivity(false,chat=ChatState(loaded=true,busy=busy.value,responsePhase="streaming",
+                        operationStartedElapsedMs=100L),forceVisible=true,allowInteraction=!covered.value,
+                        clockNow={1100L},onReserveSpaceChange={reserved=it})
+                }
+            }
+        }
+        val island=compose.onNodeWithTag("dynamic-island-surface")
+        island.assertIsDisplayed()
+        compose.runOnIdle{covered.value=true}
+        island.assertDoesNotExist()
+        compose.runOnIdle{assertTrue(!reserved);covered.value=false}
+        island.assertIsDisplayed()
+        compose.runOnIdle{covered.value=true;busy.value=true}
+        island.assertIsDisplayed()
+        compose.runOnIdle{assertTrue(reserved);text.value=null;busy.value=false}
+        island.assertDoesNotExist()
+        compose.runOnIdle{covered.value=false}
+        island.assertDoesNotExist()
+    }
+
     /** Same real header and activity presentation, before/during/after a request.
      * Reduced motion is used only for the geometry assertion, not to bypass any route or control. */
     @Test fun bisikHeaderKeepsTheWholeScreenCentreAndIslandIndependent(){
