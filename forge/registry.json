@@ -247,6 +247,117 @@
         "runtime-security",
         "validation"
       ]
+    },
+    {
+      "prefix": "README.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": "THIRD_PARTY_NOTICES.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/aksara-engineering-orchestrator/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/aksara-visual-refinement/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation",
+        "ui-device"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-recon/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-architect/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation",
+        "runtime-security"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-design/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation",
+        "ui-device"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-build/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-backend/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation",
+        "runtime-security",
+        "intelligence"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-test/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-diff/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-entrepreneur/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-brand/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-launch/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation"
+      ]
+    },
+    {
+      "prefix": ".agents/skills/replica-deploy/SKILL.md",
+      "skills": [
+        "research-product",
+        "validation",
+        "runtime-security"
+      ]
     }
   ]
 }

@@ -11,6 +11,13 @@ Follow repository AGENTS.md and forge/CONSTITUTION.md, including P0 Continuous W
 
 Resolve the actual checkout, branch, HEAD, active task/PR and authorized scope. Inspect saved changes and checkpoints before editing; preserve existing work. Use the active PR branch rather than assuming the environment's default branch is the target.
 
+## Explore integration and concurrent PRs
+
+1. Identify the upstream pin, permitted reuse, owning module and the user task. For porting or parity requests select the relevant [Replica steps](../../../forge/replica/README.md). Read the selected SKILL.md explicitly and include its path alongside implementation paths in Forge plan. No client-specific discovery is assumed.
+2. Compare base and head for concurrent work on the same files. Keep ownership separate. After syncing, reconcile changed capabilities and generated Brain outputs from the canonical contract. Preserve independent changes. Only regenerate for actual knowledge changes.
+3. Trace a real flow from entry to result, including denial, offline operation and recovery where applicable. For UI hotfixes preserve the approved layout and record the failing and fixed states. For documentation-only changes check the feature guide, workspace guide, index and release claims against the relevant build.
+4. Record upstream and Aksara revisions, evidence per must-have, exclusions and outstanding checks in the PR. Owner-controlled release and deployment remain separate.
+
 ## Execution loop
 
 Complete → Consolidate → Verify → Report.

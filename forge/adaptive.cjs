@@ -100,6 +100,7 @@ function resolve(paths,r,task,files,safePath,ordered){
     for(const m of matches)for(const id of m.skills)if(id!=="root-audit")add(id,m.prefix);
     if(p===visual||p===uiContract||/^android-native\/app\/src\/[^/]+\/res\//.test(p))add("ui-device",p);
   }
+  const replica=paths.some(p=>p.startsWith("forge/replica/")||p==="forge/replica.test.cjs"||/^\.agents\/skills\/replica-[a-z-]+\/SKILL\.md$/.test(p));
   const uncertain=!paths.length||!!unmatched.length;
   const critical=(paths.some(p=>p.startsWith("gateway/"))&&paths.some(p=>p.startsWith("android-native/")))||["high","privacy","security","concurrency"].includes(risk)||intent==="architecture"||
     paths.some(p=>mandatory.includes(p)||p===visual||p.startsWith(".github/workflows/")||p.startsWith("contracts/"));
@@ -136,8 +137,10 @@ function resolve(paths,r,task,files,safePath,ordered){
     reasoning:{effort,ownerEffort:task.ownerEffort??null,why:[intent,risk,uncertain?"resolve scope":critical?"critical dependency":"bounded scope"],
       escalate:"Unresolved dependencies, repeated failures or new risk",reduce:"After resolving uncertainty; respect owner settings"},
     visual:ui?{approvedReference:task.reference??null,review:["source","compile","render","physical device"],status:"unverified"}:null,
-    verification:["All mandatory CI and affected tests",...(paths.some(p=>p.startsWith("forge/"))?["node forge/forge.cjs validate","node --test forge/*.test.cjs"]:[]),
+    verification:["All mandatory CI and affected tests",...(replica||paths.some(p=>p.startsWith("forge/"))?["node forge/forge.cjs validate","node --test forge/*.test.cjs"]:[]),
+      ...(replica?["python3 -B -m unittest discover -s forge/replica/tests","Review forge/replica/README.md and licence provenance"]:[]),
       ...(paths.some(p=>described.test(p))?[productKnowledge]:[]),
+      ...(paths.some(p=>p.endsWith(".md"))?["node --test tests/documentation.test.cjs"]:[]),
       ...(ui?["Global UI Compliance Audit","Manual UI evidence and founder review"]:[])],
     metrics,plannedBytes,overBudget:task.budgetBytes!=null&&plannedBytes>task.budgetBytes,
     note:"Recommendations only; required checks remain mandatory. Inspect unknown scope before deep audit. Lexical candidates cannot prove dispatch, coverage or runtime."};
