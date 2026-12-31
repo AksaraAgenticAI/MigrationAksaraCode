@@ -202,6 +202,26 @@ class PortalLayoutTest {
         }
     }
 
+    @Test fun productionWorkspaceCardsOpenDirectlyAndReturnToExplore(){
+        var selected=0
+        val navigation=WorkspaceNavigation{selected=it}
+        compose.setContent { CompositionLocalProvider(LocalWorkspaceNavigation provides navigation) { exploreDirectory() }}
+        for(id in listOf("video","office","learning","world")){
+            val card=compose.onNodeWithTag("dashboard-module-$id")
+            compose.onNodeWithTag("explore-grid").performScrollToNode(hasTestTag("dashboard-module-$id"))
+            card.assertIsDisplayed().performClick()
+            compose.waitUntil(8_000L){navigation.requestedPage==id}
+            compose.onNodeWithTag("explore-option-$id").assertDoesNotExist()
+            compose.runOnIdle{
+                assertEquals(WorkspaceDestination.CHAT.page,selected)
+                assertTrue(navigation.returnFromDirectory())
+                assertEquals(WorkspaceDestination.EXPLORE.page,selected)
+                assertEquals(null,navigation.requestedPage)
+            }
+            card.assertIsDisplayed()
+        }
+    }
+
     @Test fun cortexExploreOpensExistingRoutes(){
         var page=0
         val navigation=WorkspaceNavigation{page=it}

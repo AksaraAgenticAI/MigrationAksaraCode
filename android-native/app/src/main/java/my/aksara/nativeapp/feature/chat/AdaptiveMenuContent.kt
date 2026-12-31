@@ -52,11 +52,17 @@ internal object AdaptiveMenuRoutes {
     }
 }
 
-/** The one refresh control of an AI Models page, in its header. Only the pages that show a live reading have one. */
-internal fun adaptiveRefresh(page:String,state:ChatState,ilmu:IlmuCheck,onProviders:()->Unit,onByok:()->Unit):(()->Unit)? = when(page){
+/** Shared BYOK catalogue refresh signal; no provider credentials or inference are sent. */
+@Stable internal class ByokCheck {
+    var revision by mutableIntStateOf(0);private set
+    fun again(){revision++}
+}
+
+/** The one refresh control of a model directory page, in its header. */
+internal fun adaptiveRefresh(page:String,state:ChatState,ilmu:IlmuCheck,onProviders:()->Unit,byok:ByokCheck):(()->Unit)? = when(page){
     AdaptiveMenuRoutes.ILMU->ilmu::again
-    AdaptiveMenuRoutes.BYOK->if(state.busy)null else onByok
     AdaptiveMenuRoutes.FREE->{{if(!state.providerRefreshing)onProviders()}}
+    AdaptiveMenuRoutes.BYOK->if(state.busy)null else byok::again
     else->null
 }
 

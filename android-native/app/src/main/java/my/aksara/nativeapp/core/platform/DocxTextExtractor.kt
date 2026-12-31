@@ -5,8 +5,6 @@ import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 
 /** Parses user-supplied DOCX text locally. No external entities or executable macros. */
 object DocxTextExtractor {
@@ -39,16 +37,7 @@ object DocxTextExtractor {
             }
         }
         val xml=wordXml?:throw IllegalArgumentException("DOCX has no word/document.xml.")
-        val factory=DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware=true
-            isExpandEntityReferences=false
-            isXIncludeAware=false
-            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING,true)
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl",true)
-            setFeature("http://xml.org/sax/features/external-general-entities",false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities",false)
-        }
-        val root=factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
+        val root=SafeOfficeXml.parse(xml)
         val paragraphs=root.getElementsByTagNameNS(WORD_NS,"p")
         val answer=StringBuilder()
         fun append(node:Node,depth:Int=0){

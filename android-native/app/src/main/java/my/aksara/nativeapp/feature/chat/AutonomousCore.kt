@@ -18,8 +18,7 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import java.util.UUID
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
+import my.aksara.nativeapp.core.platform.DocxWriter
 import java.util.zip.ZipFile
 
 /** Typed task boundary. Only validated formats are executed, never model-produced commands. */
@@ -822,7 +821,6 @@ internal object AutonomousArtifacts {
         if(json.has("sha256"))require(json.getString("sha256")==digest(file))
         Artifact(file,kind)
     }.getOrNull()
-    private fun xml(s:String)=s.filter{it=='\t'||it=='\n'||it=='\r'||it.code>=32}.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
     fun create(context:Context,id:String,kind:AutonomousCore.Kind,content:String,pdfPages:Int?=null):File{
         require(kind!=AutonomousCore.Kind.VIDEO&&content.length in 1..100_000)
         val dir=folder(context,id);require(dir.mkdirs())
@@ -861,13 +859,8 @@ internal object AutonomousArtifacts {
                     }
                 }
                 AutonomousCore.Kind.DOCX->{
-                    val documentXml="""<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"""+content.lines().joinToString(""){"<w:p><w:r><w:t xml:space=\"preserve\">"+xml(it)+"</w:t></w:r></w:p>"}+"<w:sectPr/></w:body></w:document>"
-                    ZipOutputStream(output.outputStream()).use{zip->
-                        fun entry(name:String,text:String){zip.putNextEntry(ZipEntry(name));zip.write(text.toByteArray(Charsets.UTF_8));zip.closeEntry()}
-                        entry("[Content_Types].xml","""<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""")
-                        entry("_rels/.rels","""<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""")
-                        entry("word/document.xml",documentXml)
-                    }
+                    val documentXml=DocxWriter.documentXml(content)
+                    output.outputStream().use{DocxWriter.write(it,documentXml)}
                     ZipFile(output).use{zip->
                         require(zip.getEntry("[Content_Types].xml")!=null&&zip.getEntry("_rels/.rels")!=null)
                         val document=requireNotNull(zip.getEntry("word/document.xml"))

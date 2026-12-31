@@ -29,8 +29,8 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     // Provider details are a child of Core, not a Chat overlay. Leaving Core closes the detail.
     var modelPage by remember{mutableStateOf("")}
     fun backFromModel(){modelPage=AdaptiveMenuRoutes.parent(modelPage)}
-    val byokReload=androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val ilmu=remember{IlmuCheck()}
+    val byok=remember{ByokCheck()}
     var cortex by rememberSaveable{mutableStateOf(false)}
     var category by rememberSaveable{mutableStateOf<String?>(null)}
     val coreCards=remember{listOf(
@@ -43,32 +43,26 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     val margins=aksaraDeviceMargins()
     val aksaraScroll=rememberLazyGridState()
     val cortexScroll=rememberLazyGridState()
-    // Remember the actual launch card across the directory's SaveableStateProvider.
-    // The grid can be clamped while the island is still measuring on return.
-    var launchCard by rememberSaveable { mutableStateOf<String?>(null) }
-    val grid = if(cortex) cortexScroll else aksaraScroll
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    if(!core) {
-        var returning by remember { mutableStateOf(launchCard) }
-        LaunchedEffect(returning, grid, cards) {
-            val id = returning ?: return@LaunchedEffect
-            // layoutInfo is published after every layout, even if its viewport has not changed.
-            // Observe it only while restoring a card, never from composition (which remeasures the grid).
-            snapshotFlow { grid.layoutInfo.viewportSize.height }.first { it > 0 }
-            // Wait for a stable viewport and yield to manual scrolling.
+    var launchCard by rememberSaveable{mutableStateOf<String?>(null)}
+    val grid=if(cortex)cortexScroll else aksaraScroll
+    val density=androidx.compose.ui.platform.LocalDensity.current
+    if(!core){
+        var returning by remember{mutableStateOf(launchCard)}
+        LaunchedEffect(returning,grid,cards){
+            val id=returning ?: return@LaunchedEffect
+            // Do not observe layoutInfo in composition: it changes on each layout pass.
+            snapshotFlow{grid.layoutInfo.viewportSize.height}.first{it>0}
             kotlinx.coroutines.delay(160)
-            launchCard = null
-            if (grid.isScrollInProgress) { returning = null; return@LaunchedEffect }
-            val index = cards.indexOfFirst { it.id == id }
-            if (index < 0) return@LaunchedEffect
-            val layout = grid.layoutInfo
-            val item = layout.visibleItemsInfo.firstOrNull { it.key == id }
-            val inset = with(density) { 32.dp.roundToPx() }
-            if (item == null || item.offset.y < layout.viewportStartOffset ||
-                item.offset.y + item.size.height / 2 > layout.viewportEndOffset - inset) {
-                grid.scrollToItem(index)
+            launchCard=null
+            if(grid.isScrollInProgress){returning=null;return@LaunchedEffect}
+            val index=cards.indexOfFirst{it.id==id}
+            if(index>=0){
+                val layout=grid.layoutInfo
+                val item=layout.visibleItemsInfo.firstOrNull{it.key==id}
+                val inset=with(density){32.dp.roundToPx()}
+                if(item==null||item.offset.y<layout.viewportStartOffset||item.offset.y+item.size.height/2>layout.viewportEndOffset-inset)grid.scrollToItem(index)
             }
-            returning = null
+            returning=null
         }
     }
     BackHandler(enabled=category==null){
@@ -78,7 +72,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         .padding(top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally){
         if(modelPage.isNotBlank()) {
             AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
-                onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh){byokReload.intValue++})
+                onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh,byok))
         }else WorkspaceHeaderRow{
             if(persona)WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
             AksaraText(if(persona)"Persona.md" else destination.label,Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
@@ -86,7 +80,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         WorkspaceIslandSlot(false)
         if(modelPage.isNotBlank()){
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp)) {
-                AdaptiveAccessContent(state,onRefresh,expandedId=modelPage,onExpandedChange={modelPage=it},ilmu=ilmu,onMode=onMode,byokRevision=byokReload.intValue)
+                AdaptiveAccessContent(state,onRefresh,expandedId=modelPage,onExpandedChange={modelPage=it},ilmu=ilmu,onMode=onMode,byok=byok)
             }
         }else if(persona){
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
@@ -101,6 +95,10 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                     itemsIndexed(cards,key={_,item->item.id}){index,item->
                         DashboardCard(item,heights[index],fit){
                             if(core){if(item.id=="persona")persona=true else navigation?.fromDirectory(destination,"settings:core-memory")}
+                            else if(!cortex&&item.route in DashboardModules.nativeWorkspaceRoutes){
+                                launchCard=item.id
+                                navigation?.fromDirectory(destination,requireNotNull(item.route))
+                            }
                             else category=item.category
                         }
                     }
@@ -114,7 +112,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     }
     category?.let { title->
         ExploreMenu(title,modules,{category=null}){module->
-            launchCard = cards.firstOrNull { it.category == title }?.id
+            launchCard=cards.firstOrNull{it.category==title}?.id
             if(cortex)module.route?.let{navigation?.fromDirectory(destination,it,cortex=true)}
             else openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
         }

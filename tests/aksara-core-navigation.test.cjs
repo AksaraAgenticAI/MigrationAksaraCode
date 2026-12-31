@@ -82,7 +82,7 @@ test("Core owns the full AI Models list and its details, Settings cannot restore
  const screen=read(app+"feature/chat/AksaraScreen.kt");
  const settings=read(app+"feature/chat/AksaraSettings.kt");
  assert.match(core,/itemsIndexed\(cards[\s\S]*?if\(core\)item\(key="core-ai-models",span=\{GridItemSpan\(maxLineSpan\)\}\)[\s\S]*?AdaptiveMenuContent\(state,showThinking=false,onOpen=\{modelPage=it\}\)/);
- assert.match(core,/AdaptiveAccessContent\(state,onRefresh,expandedId=modelPage,onExpandedChange=\{modelPage=it\},ilmu=ilmu,onMode=onMode,byokRevision=byokReload\.intValue\)/);
+ assert.match(core,/AdaptiveAccessContent\(state,onRefresh,expandedId=modelPage,onExpandedChange=\{modelPage=it\},ilmu=ilmu,onMode=onMode,byok=byok\)/);
  assert.match(core,/fun backFromModel\(\)\{modelPage=AdaptiveMenuRoutes.parent\(modelPage\)\}/);
  assert.match(screen,/state=workspaceChatState,onRefresh=\{vm.refreshProviders\(probe=true\)\},onMode=vm::setMode/);
  assert.doesNotMatch(settings,/AdaptiveEntryRow|onAdaptive/);
@@ -93,6 +93,19 @@ test("Core owns the full AI Models list and its details, Settings cannot restore
  assert.doesNotMatch(core,/AksaraButton\("Explore /);
  const brain=JSON.parse(read("contracts/aksara-brain.json"));
  assert.match(brain.knowledge.find(x=>x.id==="ai-models").text,/dipaparkan terus di Core/);
+});
+
+test("BYOK refresh uses the same header and reloads the vault without a redundant row",()=>{
+ const overlay=read(app+"feature/chat/AksaraOverlay.kt");
+ const menu=read(app+"feature/chat/AdaptiveMenuContent.kt");
+ const byok=read(app+"feature/chat/PersonalProviderContent.kt");
+ assert.match(core,/val byok=remember\{ByokCheck\(\)\}/);
+ assert.match(core,/onRefresh=adaptiveRefresh\(modelPage,state,ilmu,onRefresh,byok\)/);
+ assert.match(overlay,/onRefresh=adaptiveRefresh\(expandedProviderId,state,ilmu,onRefresh,byok\)/);
+ assert.match(overlay,/AdaptiveAccessContent\([^\n]+byok=byok\)/);
+ assert.match(menu,/AdaptiveMenuRoutes\.BYOK->if\(state\.busy\)null else byok::again/);
+ assert.match(byok,/LaunchedEffect\(vault,byok.revision\)\{[\s\S]*?vault.profiles\(\)/);
+ assert.doesNotMatch(byok,/AksaraSettingsLine\(uiLabel\("Refresh"/);
 });
 
 test("Every provider sees current product facts even if the old chat claimed Alibaba was built in",()=>{
@@ -120,11 +133,11 @@ test("BYOK refresh lives in both headers and reloads the local vault",()=>{
  const providers=read(app+"feature/chat/PersonalProviderContent.kt");
  const menu=read(app+"feature/chat/AdaptiveMenuContent.kt");
  for(const host of [core,overlay]){
-  assert.match(host,/onRefresh=adaptiveRefresh\(\w+,state,ilmu,onRefresh\)\{byokReload\.intValue\+\+\}/);
-  assert.match(host,/byokRevision=byokReload\.intValue/);
+  assert.match(host,/onRefresh=adaptiveRefresh\(\w+,state,ilmu,onRefresh,byok\)/);
+  assert.match(host,/AdaptiveAccessContent\([^\n]+byok=byok\)/);
  }
- assert.match(menu,/AdaptiveMenuRoutes\.BYOK->if\(state\.busy\)null else onByok/);
- assert.match(providers,/key\(byokRevision\) \{ PersonalAccessContent/);
+ assert.match(menu,/AdaptiveMenuRoutes\.BYOK->if\(state\.busy\)null else byok::again/);
+ assert.match(providers,/LaunchedEffect\(vault,byok.revision\)\{[\s\S]*?vault.access\(\)/);
  assert.doesNotMatch(providers,/AksaraSettingsLine\(uiLabel\("Refresh",/);
  assert.match(providers,/Refresh Balance/);
 });

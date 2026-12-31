@@ -1,76 +1,611 @@
 {
- "note":"What the Shared Brain must be able to explain. Each feature names the section that owns it, the source that implements it, and whether the always-on core must name it too. Retired names are described only as gone. Checked by tests/aksara-knowledge-sync.test.cjs; how to change it: docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md.",
- "features":[
-  {"name":"Bisik","section":"bisik-identity","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/Bisik.kt","android-native/app/src/main/res/drawable-nodpi/bisik_brand.webp"],"core":true},
-  {"name":"Persona.md","section":"aksara-overview","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/core/PersonaProfile.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt"],"core":true},
-  {"name":"Report a Problem","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraReportIssue.kt"]},
-  {"name":"Notification","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraNotificationSettings.kt"]},
-  {"name":"Display Name","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraLocalAccount.kt"]},
-  {"name":"System Monitor","section":"chat-actions","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SemanticNativeActions.kt"]},
-  {"name":"Adaptive AI","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderConnectionStatus.kt"],"core":true},
-  {"name":"Aksara Free Fallback","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt"],"core":true},
-  {"name":"Context Sharing","section":"adaptive-providers","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveContextSharing.kt"]},
-  {"name":"IP Based","section":"provider-access","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/network/PublicProviderCatalog.kt"]},
-  {"name":"BYOK","section":"byok-adaptive","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/network/PersonalProviderVault.kt"],"core":true},
-  {"name":"ILMU","section":"ilmu-ai","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/IlmuConnection.kt","gateway/netlify/functions/lib/aksara-ilmu.js"],"core":true},
-  {"name":"AI Models","section":"ai-models","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveMenuContent.kt"]},
-  {"name":"Thinking Mode","section":"thinking-context","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt"],"core":true},
-  {"name":"Intelligence Inspector","section":"evaluation-benchmark","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraIntelligenceInspector.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeRequestTrace.kt"]},
-  {"name":"Askesis","section":"local-runtimes","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LocalModelUiCatalog.kt"],"core":true},
-  {"name":"Unified Memory","section":"memory-retrieval","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/storage/VectorIndexStore.kt"],"core":true},
-  {"name":"Dreaming Memory","section":"dreaming-memory","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/DreamingKnowledge.kt"],"core":true},
-  {"name":"E5-Small","section":"askesis-memory","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/embedding/E5SmallEmbeddingRuntimeFactory.kt"],"core":true},
-  {"name":"About Me","section":"memory-control","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMemoryContent.kt"],"core":true},
-  {"name":"Voice Chat","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceContent.kt"],"core":true},
-  {"name":"ILMU ASR","section":"voice-audio","source":["gateway/netlify/server/voice.mjs","android-native/engine/voice/src/main/java/my/aksara/engine/voice/IlmuVoiceTransport.kt"]},
-  {"name":"ILMU TTS","section":"voice-audio","source":["gateway/netlify/server/voice.mjs","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt"]},
-  {"name":"Voice Notes","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/VoiceNotesContent.kt"],"core":true},
-  {"name":"Sherpa ONNX","section":"voice-audio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"]},
-  {"name":"Listening Mode","section":"listening","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt"],"core":true},
-  {"name":"Sara","section":"sara-character","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/sara/SaraStage.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SaraPage.kt"]},
-  {"name":"Live Translation","section":"live-translation","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/LocalVoiceTranslation.kt"],"core":true},
-  {"name":"Camera","section":"camera-media","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/PhoneCamera.kt"],"core":true},
-  {"name":"Browser","section":"aksara-dashboard","source":["android-native/integrations/upstreams.json"],"core":true},
-  {"name":"Generate Image","section":"studio-antara","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt"],"core":true},
-  {"name":"Generate Video","section":"studio-antara","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/video"],"core":true},
-  {"name":"Literature","section":"today-library","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/library/LibraryContent.kt"],"core":true},
-  {"name":"Puisi Gaya Bebas","section":"today-library","source":["android-native/app/src/main/assets/karya-index.json"],"core":true},
-  {"name":"Words of Wisdom","section":"today-library","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/QuoteFilsafatLibrary.kt"],"core":true},
-  {"name":"Philosophy of Love","section":"today-library","source":["android-native/app/src/main/assets/philosophy-journey.json"]},
-  {"name":"The Coder Poet","section":"creator-philosophy","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"]},
-  {"name":"Liquid Glass","section":"experience-design","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt"],"core":true},
-  {"name":"Dynamic Island","section":"experience-design","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt"],"core":true},
-  {"name":"When the Rain Remembers","section":"customization","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt"]},
-  {"name":"The Stillness of Ivory","section":"customization","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt","android-native/app/src/main/res/drawable-nodpi/the_stillness_of_ivory.jpg"]},
-  {"name":"A Parliament of Kittens","section":"customization","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LiveWallpaper.kt"]},
-  {"name":"Project Gutenberg","section":"today-library","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/GutenbergLibrary.kt"]},
-  {"name":"Writing","section":"writing-studio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/writing/WritingStudio.kt"]},
-  {"name":"Backup & Restore","section":"backup-restore","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/backup/BackupDialog.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatBackupCoordinator.kt"]},
-  {"name":"Picture Card","section":"writing-studio","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/card/PoemCardDialog.kt"]},
-  {"name":"Weather","section":"dashboard-widgets","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/weather/WeatherExperience.kt"]},
-  {"name":"Crypto","section":"dashboard-widgets","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/crypto/CryptoExperience.kt"],"core":true},
-  {"name":"Mochy","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"],"core":true},
-  {"name":"Stream","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"],"core":true},
-  {"name":"Editor","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"],"core":true},
-  {"name":"Warden","section":"integrated-apps","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt","android-native/integrations/upstreams.json"],"core":true},
-  {"name":"Dashboard","section":"aksara-dashboard","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt"],"core":true},
-  {"name":"Prayer Times","section":"dashboard-widgets","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayScreen.kt","android-native/app/src/main/java/my/aksara/nativeapp/AksaraHomeWidgets.kt"]},
-  {"name":"Today","section":"dashboard-widgets","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayScreen.kt"],"core":true},
-  {"name":"New Chat","section":"conversation-history","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt"]},
-  {"name":"Delete Session","section":"conversation-history","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatSessionMutationCoordinator.kt"]},
-  {"name":"Live Execution","section":"execution-lifecycle","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LiveExecution.kt"]},
-  {"name":"Smart Clipboard","section":"document-intelligence","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SmartClipboardContent.kt"]},
-  {"name":"Deep Research","section":"web-research","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraDeepResearch.kt"],"core":true},
-  {"name":"Web Search","section":"web-research","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWebSearchPreference.kt"],"core":true},
-  {"name":"Selected Text","section":"selected-text","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/selection/SelectedTextSheet.kt"]},
-  {"name":"Update","section":"app-update","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/update/UpdatePage.kt"]},
-  {"name":"Connector","section":"connectors-catalogue","source":["android-native/app/src/main/java/my/aksara/nativeapp/core/mcp/McpConnectorCatalog.kt"],"core":true},
-  {"name":"MCP","section":"mcp-connectors","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/McpAdaptiveContent.kt"]},
-  {"name":"Native ELF Loader","section":"linux-agent","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt"]},
-  {"name":"Ubuntu","section":"linux-agent","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"],"core":true},
-  {"name":"OpenCode","section":"cortex-agents","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexAgentRuntime.kt"],"core":true},
-  {"name":"Cortex Doctor","section":"cortex-workstation","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDoctorHealth.kt"]},
-  {"name":"SSH","section":"cortex-ssh-ui","source":["android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt"],"core":true}
+ "note": "What the Shared Brain must be able to explain. Each feature names the section that owns it, the source that implements it, and whether the always-on core must name it too. Retired names are described only as gone. Checked by tests/aksara-knowledge-sync.test.cjs; how to change it: docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md.",
+ "features": [
+  {
+   "name": "Bisik",
+   "section": "bisik-identity",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/Bisik.kt",
+    "android-native/app/src/main/assets/bisik/Idle.webp",
+    "android-native/app/src/main/res/drawable-nodpi/bisik_brand.webp"
+   ],
+   "core": true
+  },
+  {
+   "name": "Video",
+   "section": "explore-video",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/VideoWorkspace.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/VideoProjects.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/PreciseVideoExport.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Office",
+   "section": "explore-office",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeWorkspace.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeWorkspaceModel.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeFiles.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeCalculation.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Learning",
+   "section": "explore-learning",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/LearningWorkspace.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/LearningLibrary.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/LearningLibraryStore.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "World",
+   "section": "explore-world",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/WorldWorkspace.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/WorldNavigation.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Persona.md",
+   "section": "aksara-overview",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/core/PersonaProfile.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Report a Problem",
+   "section": "settings-map",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraReportIssue.kt"
+   ]
+  },
+  {
+   "name": "Notification",
+   "section": "settings-map",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraNotificationSettings.kt"
+   ]
+  },
+  {
+   "name": "Display Name",
+   "section": "settings-map",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraLocalAccount.kt"
+   ]
+  },
+  {
+   "name": "System Monitor",
+   "section": "chat-actions",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SemanticNativeActions.kt"
+   ]
+  },
+  {
+   "name": "Adaptive AI",
+   "section": "adaptive-providers",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderConnectionStatus.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Aksara Free Fallback",
+   "section": "adaptive-providers",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ProviderHealthContent.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Context Sharing",
+   "section": "adaptive-providers",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveContextSharing.kt"
+   ]
+  },
+  {
+   "name": "IP Based",
+   "section": "provider-access",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/core/network/PublicProviderCatalog.kt"
+   ]
+  },
+  {
+   "name": "BYOK",
+   "section": "byok-adaptive",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/core/network/PersonalProviderVault.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "ILMU",
+   "section": "ilmu-ai",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/IlmuConnection.kt",
+    "gateway/netlify/functions/lib/aksara-ilmu.js"
+   ],
+   "core": true
+  },
+  {
+   "name": "AI Models",
+   "section": "ai-models",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveMenuContent.kt"
+   ]
+  },
+  {
+   "name": "Thinking Mode",
+   "section": "thinking-context",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeThinkingContent.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Intelligence Inspector",
+   "section": "evaluation-benchmark",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraIntelligenceInspector.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/NativeRequestTrace.kt"
+   ]
+  },
+  {
+   "name": "Askesis",
+   "section": "local-runtimes",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LocalModelUiCatalog.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Unified Memory",
+   "section": "memory-retrieval",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/core/storage/VectorIndexStore.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Dreaming Memory",
+   "section": "dreaming-memory",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/DreamingKnowledge.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "E5-Small",
+   "section": "askesis-memory",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/core/embedding/E5SmallEmbeddingRuntimeFactory.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "About Me",
+   "section": "memory-control",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraMemoryContent.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Voice Chat",
+   "section": "voice-audio",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceContent.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "ILMU ASR",
+   "section": "voice-audio",
+   "source": [
+    "gateway/netlify/server/voice.mjs",
+    "android-native/engine/voice/src/main/java/my/aksara/engine/voice/IlmuVoiceTransport.kt"
+   ]
+  },
+  {
+   "name": "ILMU TTS",
+   "section": "voice-audio",
+   "source": [
+    "gateway/netlify/server/voice.mjs",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt"
+   ]
+  },
+  {
+   "name": "Voice Notes",
+   "section": "voice-audio",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/VoiceNotesContent.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Sherpa ONNX",
+   "section": "voice-audio",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"
+   ]
+  },
+  {
+   "name": "Listening Mode",
+   "section": "listening",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/MessageListenEngine.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Sara",
+   "section": "sara-character",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/sara/SaraStage.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SaraPage.kt"
+   ]
+  },
+  {
+   "name": "Live Translation",
+   "section": "live-translation",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/LocalVoiceTranslation.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Camera",
+   "section": "camera-media",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/PhoneCamera.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Browser",
+   "section": "aksara-dashboard",
+   "source": [
+    "android-native/integrations/upstreams.json"
+   ],
+   "core": true
+  },
+  {
+   "name": "Generate Image",
+   "section": "studio-antara",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/StudioWorkspace.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Generate Video",
+   "section": "studio-antara",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/studio/video"
+   ],
+   "core": true
+  },
+  {
+   "name": "Literature",
+   "section": "today-library",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/library/LibraryContent.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Puisi Gaya Bebas",
+   "section": "today-library",
+   "source": [
+    "android-native/app/src/main/assets/karya-index.json"
+   ],
+   "core": true
+  },
+  {
+   "name": "Words of Wisdom",
+   "section": "today-library",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/QuoteFilsafatLibrary.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Philosophy of Love",
+   "section": "today-library",
+   "source": [
+    "android-native/app/src/main/assets/philosophy-journey.json"
+   ]
+  },
+  {
+   "name": "The Coder Poet",
+   "section": "creator-philosophy",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"
+   ]
+  },
+  {
+   "name": "Liquid Glass",
+   "section": "experience-design",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Dynamic Island",
+   "section": "experience-design",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "When the Rain Remembers",
+   "section": "customization",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt"
+   ]
+  },
+  {
+   "name": "The Stillness of Ivory",
+   "section": "customization",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt",
+    "android-native/app/src/main/res/drawable-nodpi/the_stillness_of_ivory.jpg"
+   ]
+  },
+  {
+   "name": "A Parliament of Kittens",
+   "section": "customization",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LiveWallpaper.kt"
+   ]
+  },
+  {
+   "name": "Project Gutenberg",
+   "section": "today-library",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/GutenbergLibrary.kt"
+   ]
+  },
+  {
+   "name": "Writing",
+   "section": "writing-studio",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/writing/WritingStudio.kt"
+   ]
+  },
+  {
+   "name": "Backup & Restore",
+   "section": "backup-restore",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/backup/BackupDialog.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatBackupCoordinator.kt"
+   ]
+  },
+  {
+   "name": "Picture Card",
+   "section": "writing-studio",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/card/PoemCardDialog.kt"
+   ]
+  },
+  {
+   "name": "Weather",
+   "section": "dashboard-widgets",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/weather/WeatherExperience.kt"
+   ]
+  },
+  {
+   "name": "Crypto",
+   "section": "dashboard-widgets",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/crypto/CryptoExperience.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Mochy",
+   "section": "integrated-apps",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt",
+    "android-native/integrations/upstreams.json"
+   ],
+   "core": true
+  },
+  {
+   "name": "Stream",
+   "section": "integrated-apps",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt",
+    "android-native/integrations/upstreams.json"
+   ],
+   "core": true
+  },
+  {
+   "name": "Editor",
+   "section": "integrated-apps",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt",
+    "android-native/integrations/upstreams.json"
+   ],
+   "core": true
+  },
+  {
+   "name": "Warden",
+   "section": "integrated-apps",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt",
+    "android-native/integrations/upstreams.json"
+   ],
+   "core": true
+  },
+  {
+   "name": "Dashboard",
+   "section": "aksara-dashboard",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Prayer Times",
+   "section": "dashboard-widgets",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayScreen.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/AksaraHomeWidgets.kt"
+   ]
+  },
+  {
+   "name": "Today",
+   "section": "dashboard-widgets",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/today/TodayScreen.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "New Chat",
+   "section": "conversation-history",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt"
+   ]
+  },
+  {
+   "name": "Delete Session",
+   "section": "conversation-history",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatSessionMutationCoordinator.kt"
+   ]
+  },
+  {
+   "name": "Live Execution",
+   "section": "execution-lifecycle",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/LiveExecution.kt"
+   ]
+  },
+  {
+   "name": "Smart Clipboard",
+   "section": "document-intelligence",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SmartClipboardContent.kt"
+   ]
+  },
+  {
+   "name": "Deep Research",
+   "section": "web-research",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraDeepResearch.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Web Search",
+   "section": "web-research",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWebSearchPreference.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Selected Text",
+   "section": "selected-text",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/selection/SelectedTextSheet.kt"
+   ]
+  },
+  {
+   "name": "Update",
+   "section": "app-update",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/update/UpdatePage.kt"
+   ]
+  },
+  {
+   "name": "Connector",
+   "section": "connectors-catalogue",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/core/mcp/McpConnectorCatalog.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "MCP",
+   "section": "mcp-connectors",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/McpAdaptiveContent.kt"
+   ]
+  },
+  {
+   "name": "Native ELF Loader",
+   "section": "linux-agent",
+   "source": [
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt"
+   ]
+  },
+  {
+   "name": "Ubuntu",
+   "section": "linux-agent",
+   "source": [
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "OpenCode",
+   "section": "cortex-agents",
+   "source": [
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexAgentRuntime.kt"
+   ],
+   "core": true
+  },
+  {
+   "name": "Cortex Doctor",
+   "section": "cortex-workstation",
+   "source": [
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDoctorHealth.kt"
+   ]
+  },
+  {
+   "name": "SSH",
+   "section": "cortex-ssh-ui",
+   "source": [
+    "android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexSshManager.kt"
+   ],
+   "core": true
+  }
  ],
- "retired":{"section":"retired-features","names":["permainan","Qwen","Hybrid Memory","The Quiet Between Tides","Radio","Whisper","Kali Linux","PRoot","NVIDIA NIM","Typhoon","ChatGPT Codex","Alibaba Cloud","Gyroscope","Living Wallpaper","Voice Personality"]}
+ "retired": {
+  "section": "retired-features",
+  "names": [
+   "permainan",
+   "Qwen",
+   "Hybrid Memory",
+   "The Quiet Between Tides",
+   "Radio",
+   "Whisper",
+   "Kali Linux",
+   "PRoot",
+   "NVIDIA NIM",
+   "Typhoon",
+   "ChatGPT Codex",
+   "Alibaba Cloud",
+   "Gyroscope",
+   "Living Wallpaper",
+   "Voice Personality"
+  ]
+ }
 }

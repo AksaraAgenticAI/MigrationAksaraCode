@@ -30,7 +30,8 @@
     "first": "aksara-overview"
    },
    "ranked": [
-    "aksara-overview"
+    "aksara-overview",
+    "explore-workflows"
    ]
   },
   {
@@ -42,9 +43,7 @@
    },
    "ranked": [
     "aksara-overview",
-    "product-history",
-    "linux-agent",
-    "feature-status"
+    "product-history"
    ]
   },
   {
@@ -128,8 +127,8 @@
    },
    "ranked": [
     "customization",
-    "execution-local-media",
     "retired-features",
+    "execution-local-media",
     "sara-character"
    ]
   },
@@ -192,7 +191,8 @@
    "ranked": [
     "studio-antara",
     "execution-paid-media",
-    "execution-local-media"
+    "execution-local-media",
+    "aksara-dashboard"
    ]
   },
   {
@@ -249,7 +249,8 @@
    },
    "ranked": [
     "cortex-workstation",
-    "customization"
+    "customization",
+    "explore-video"
    ]
   },
   {
@@ -555,7 +556,8 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity"
+    "reverse-gravity",
+    "explore-learning"
    ]
   },
   {
@@ -583,8 +585,8 @@
     ]
    },
    "ranked": [
-    "liquid-touch",
     "reverse-gravity",
+    "liquid-touch",
     "creator-philosophy",
     "linux-agent"
    ]
@@ -846,7 +848,7 @@
    "ranked": [
     "writing-studio",
     "explore-content",
-    "settings-map"
+    "explore-office"
    ]
   },
   {
@@ -924,7 +926,8 @@
     "first": "aksara-dashboard"
    },
    "ranked": [
-    "aksara-dashboard"
+    "aksara-dashboard",
+    "integrated-apps"
    ]
   },
   {
@@ -934,8 +937,7 @@
     "first": "dashboard-widgets"
    },
    "ranked": [
-    "dashboard-widgets",
-    "writing-studio"
+    "dashboard-widgets"
    ]
   },
   {
@@ -987,7 +989,8 @@
     "first": "document-intelligence"
    },
    "ranked": [
-    "document-intelligence"
+    "document-intelligence",
+    "explore-content"
    ]
   },
   {
@@ -1059,7 +1062,8 @@
     "first": "execution-editor-debugger"
    },
    "ranked": [
-    "execution-editor-debugger"
+    "execution-editor-debugger",
+    "cortex-workstation"
    ]
   },
   {
@@ -1111,7 +1115,7 @@
     "execution-local-media",
     "document-intelligence",
     "cortex-workstation",
-    "studio-antara"
+    "explore-video"
    ]
   },
   {
@@ -1252,6 +1256,7 @@
     "product-history",
     "camera-media",
     "memory-control",
+    "retired-features",
     "aksara-dashboard"
    ]
   },
@@ -1265,7 +1270,8 @@
     "offline-use",
     "liquid-touch",
     "local-runtimes",
-    "cortex-agents"
+    "cortex-agents",
+    "linux-agent"
    ]
   },
   {
@@ -1303,8 +1309,8 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "voice-audio",
-    "app-update"
+    "app-update",
+    "voice-audio"
    ]
   },
   {
@@ -1433,7 +1439,8 @@
    "ranked": [
     "integrated-apps",
     "aksara-dashboard",
-    "customization"
+    "customization",
+    "explore-workflows"
    ]
   },
   {
@@ -1446,7 +1453,7 @@
     "integrated-apps",
     "forge-product",
     "creator-philosophy",
-    "aksara-overview"
+    "explore-workflows"
    ]
   },
   {
@@ -1461,7 +1468,7 @@
     "app-update",
     "product-history",
     "document-intelligence",
-    "retired-features"
+    "integrated-apps"
    ]
   },
   {
@@ -1521,8 +1528,6 @@
    },
    "ranked": [
     "sara-character",
-    "settings-map",
-    "customization",
     "bisik-identity"
    ]
   },
@@ -1755,6 +1760,7 @@
    },
    "ranked": [
     "provider-access",
+    "explore-workflows",
     "document-intelligence"
    ]
   },
@@ -2057,6 +2063,47 @@
    ]
   },
   {
+   "id": "cross-module-expansion",
+   "question": "Compare Gutenberg, Warden, Mochy, Typewriter, E5, OpenCode, SSH, ILMU, OCR, Dreaming Memory, Sara, Live Translation, Dynamic Island and Studio Antara",
+   "expect": {
+    "includes": [
+     "aksara-dashboard",
+     "voice-audio",
+     "live-translation",
+     "integrated-apps",
+     "dreaming-memory",
+     "today-library",
+     "document-intelligence"
+    ]
+   },
+   "ranked": [
+    "aksara-dashboard",
+    "experience-design",
+    "feature-status",
+    "retired-features",
+    "voice-audio",
+    "live-translation",
+    "dreaming-memory",
+    "integrated-apps",
+    "today-library",
+    "document-intelligence"
+   ]
+  },
+  {
+   "id": "explore-apps",
+   "question": "How do I send the USGS earthquakes table to Office and start a quiz in Learning?",
+   "expect": {
+    "includes": [
+     "explore-workflows"
+    ]
+   },
+   "ranked": [
+    "explore-workflows",
+    "explore-world",
+    "explore-learning"
+   ]
+  },
+  {
    "id": "bisik-identity",
    "question": "Siapa Bisik, maskot fennec fox dengan telinga tegak dan terkulai?",
    "expect": {
@@ -2065,6 +2112,55 @@
    "ranked": [
     "bisik-identity",
     "sara-character"
+   ]
+  },
+  {
+   "id": "explore-video-ms",
+   "question": "Macam mana trim dan split klip dalam timeline Video, kemudian export MP4?",
+   "expect": {
+    "first": "explore-video"
+   },
+   "ranked": [
+    "explore-video",
+    "conversation-history",
+    "explore-workflows",
+    "execution-local-media"
+   ]
+  },
+  {
+   "id": "explore-office-en",
+   "question": "How do I edit a spreadsheet worksheet and formula bar in Office and export XLSX?",
+   "expect": {
+    "first": "explore-office"
+   },
+   "ranked": [
+    "explore-office",
+    "memory-control",
+    "explore-workflows",
+    "explore-video"
+   ]
+  },
+  {
+   "id": "explore-learning-ms",
+   "question": "Macam mana AI Classroom Teacher Peer Assessment dan whiteboard Learning berfungsi?",
+   "expect": {
+    "first": "explore-learning"
+   },
+   "ranked": [
+    "explore-learning",
+    "explore-workflows"
+   ]
+  },
+  {
+   "id": "explore-world-en",
+   "question": "How do World globe location search, USGS earthquakes and FIRMS thermal layers work?",
+   "expect": {
+    "first": "explore-world"
+   },
+   "ranked": [
+    "explore-world",
+    "offline-use",
+    "explore-workflows"
    ]
   }
  ]

@@ -82,6 +82,20 @@
    "source": "https://db-ip.com",
    "note": "CONDITION: DB-IP must be credited; Aksara does so in About."
   },
+  "natural-earth-world": {
+   "name": "Natural Earth World land",
+   "version": "ca96624a56bd078437bca8184e78163e5039ad19",
+   "licence": "public domain",
+   "source": "https://github.com/nvkelso/natural-earth-vector/tree/ca96624a56bd078437bca8184e78163e5039ad19",
+   "note": "1:110m land GeoJSON, https://www.naturalearthdata.com/about/terms-of-use/; attribution and SHA-256 in EXPLORE-PORTS.txt."
+  },
+  "natural-earth-world-places": {
+   "name": "Natural Earth World populated places",
+   "version": "ca96624a56bd078437bca8184e78163e5039ad19",
+   "licence": "public domain",
+   "source": "https://github.com/bilawalsidhu/gods-eye-view/blob/28debdaf2fba6f00ca866d9ebac1ea18cbed5c73/src/data/local_data/natural_earth/populated_places.json",
+   "note": "Natural Earth 10m populated places, public domain; upstream curated 7342 rows. Exact source provenance and hash in EXPLORE-PORTS.txt."
+  },
   "firestack": {
    "name": "firestack",
    "version": "d3d530ea3e",
@@ -254,6 +268,14 @@
   {
    "path": "^assets/geo/",
    "component": "geo"
+  },
+  {
+   "path": "^assets/world/ne_110m_land\\.geojson$",
+   "component": "natural-earth-world"
+  },
+  {
+   "path": "^assets/world/populated_places\\.json$",
+   "component": "natural-earth-world-places"
   },
   {
    "path": "libgojni",

@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.writing
 
+import my.aksara.nativeapp.core.platform.DocxWriter
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
@@ -18,7 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.R
 
-internal enum class WritingFormat(val mime:String,val extension:String) { TEXT("text/plain","txt"),PDF("application/pdf","pdf") }
+internal enum class WritingFormat(val mime:String,val extension:String) { TEXT("text/plain","txt"),PDF("application/pdf","pdf"),DOCX(DocxWriter.MIME,"docx") }
 
 /** A name every file system and mail client accepts; the document's own title is kept wherever possible. */
 internal fun exportFileName(title:String,format:WritingFormat):String =
@@ -32,6 +33,7 @@ internal object WritingExport {
     suspend fun write(context:Context,document:WritingDocument,format:WritingFormat,out:OutputStream)=withContext(Dispatchers.IO){
         when(format){
             WritingFormat.TEXT->out.write(WritingText.plain(document.sheets).toByteArray(Charsets.UTF_8))
+            WritingFormat.DOCX->DocxWriter.writeText(out,WritingText.plain(document.sheets)){ensureActive()}
             WritingFormat.PDF->pdf(context,document,out){ensureActive()}
         }
         out.flush()

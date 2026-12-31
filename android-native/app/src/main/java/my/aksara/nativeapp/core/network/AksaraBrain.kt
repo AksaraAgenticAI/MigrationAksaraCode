@@ -44,7 +44,7 @@ internal class AksaraBrain private constructor(
     private val documentFrequency by lazy{HashMap<String,Int>().apply{documents.forEach{d->d.frequency.keys.forEach{merge(it,1,Int::plus)}}}}
 
     /** Ranked lexical retrieval; mirrors gateway rank(). Always available, so no route depends on a warm E5. */
-    fun rank(query:String,limit:Int=DEFAULT_SECTIONS):List<String> = broaden(rankAll(query),limit)
+    fun rank(query:String,limit:Int=sections.size):List<String> = broaden(rankAll(query),limit)
 
     private fun rankAll(query:String):List<String>{
         val terms=tokens(query).distinct()
@@ -83,15 +83,16 @@ internal class AksaraBrain private constructor(
                 if(score>top){top=score;best=n}
             }
             val (section,parts)=left.removeAt(best)
+            // Preserve the initial recall set. Expand for additional subjects, not repeated matches.
+            if(out.size<4 || parts.keys.any{it !in told && it in documents[section].described})out.add(section)
             parts.keys.filterTo(told){it in documents[section].described}
-            out.add(section)
         }
         return out
     }
 
     /** A question about the whole app gets the overview, then at most one section per domain. */
     private fun broaden(ids:List<String>,limit:Int):List<String>{
-        val max=minOf(limit,MAX_SECTIONS)
+        val max=limit.coerceIn(0,sections.size)
         if(ids.isEmpty()||byId[ids.first()]?.domain!=OVERVIEW)return ids.take(max)
         val seen=HashSet<String>()
         return ids.filter{id->val domain=byId.getValue(id).domain;seen.add(domain)||domain==OVERVIEW}.take(max)
@@ -101,7 +102,7 @@ internal class AksaraBrain private constructor(
      * Sections for one request. The local E5 ranking and the lexical ranking are fused by reciprocal rank;
      * either alone is sufficient. An unrelated question selects nothing and sends the compact core only.
      */
-    fun select(question:String,previousUser:String="",semantic:List<String> = emptyList(),limit:Int=DEFAULT_SECTIONS):List<String>{
+    fun select(question:String,previousUser:String="",semantic:List<String> = emptyList(),limit:Int=sections.size):List<String>{
         if(wholeProduct(tokens(question)))return listOf(sections.first().id)
         val score=LinkedHashMap<String,Double>()
         for(ranking in listOf(semantic.filter(byId::containsKey),rankAll(question+" "+previousUser.take(400))))
@@ -109,37 +110,41 @@ internal class AksaraBrain private constructor(
         return broaden(score.entries.sortedByDescending{it.value}.map{it.key},limit)
     }
 
-    /** The section texts alone, whole sections only, for a surface with its own small budget. */
-    fun excerpt(ids:List<String>,maxChars:Int):String{
-        var used=0
-        return ids.mapNotNull(byId::get).takeWhile{used+=it.text.length+1;used<=maxChars}.joinToString("\n"){it.text}
+    /** Fit complete sections into a surface-specific window, including separators. */
+    fun excerpt(ids:List<String>,maxChars:Int):String = fit(ids,maxChars){it.length}
+    fun localExcerpt(ids:List<String>,bytes:Int):String = fit(ids,bytes){it.toByteArray(Charsets.UTF_8).size}
+    private fun fit(ids:List<String>,budget:Int,size:(String)->Int):String = buildString {
+        var remaining=budget
+        for(id in validIds(ids)){
+            val text=byId.getValue(id).text
+            val cost=size(text)+if(isEmpty())0 else 1
+            if(cost>remaining)continue
+            if(isNotEmpty())append('\n')
+            append(text)
+            remaining-=cost
+        }
     }
 
-    /** Worst-case size of identity and knowledge together, used by context budgeting. */
-    val maxChars:Int get()=core.length+KNOWLEDGE_BUDGET+HEADING.length+2+(if(persona.isEmpty())0 else persona.length+1)
-
-    /** What every request starts with, whatever it asks: core and persona. Product knowledge follows apart, see [knowledge]. */
     val identity:String get()=if(persona.isEmpty())core else core+"\n"+persona
 
-    /** Section ids are validated against the contract: unknown ids are ignored, duplicates removed. */
+    /** Only the finite, versioned catalogue can contribute text. */
     fun validIds(ids:List<String>?):List<String> =
-        ids.orEmpty().distinct().filter{id->sections.any{it.id==id}}.take(MAX_SECTIONS)
+        ids.orEmpty().filter(byId::containsKey).distinct()
 
-    /** Mirrors gateway knowledgeText(): the first section is always kept, later ones obey the budget. Empty when nothing was selected. */
     fun knowledge(ids:List<String>?):String{
-        val picked=validIds(ids).mapNotNull{id->sections.firstOrNull{it.id==id}}
-        val kept=ArrayList<String>();var used=0
-        for(section in picked){
-            if(used+section.text.length>KNOWLEDGE_BUDGET&&kept.isNotEmpty())break
-            kept.add(section.text);used+=section.text.length
-        }
-        return if(kept.isEmpty())"" else HEADING+"\n"+kept.joinToString("\n")
+        val selected=validIds(ids)
+        return if(selected.isEmpty())"" else HEADING+"\n"+selected.joinToString("\n"){byId.getValue(it).text}
     }
 
+    fun promptChars(ids:List<String>):Int {
+        val selected=validIds(ids)
+        return identity.length + if(selected.isEmpty())0 else
+            1 + HEADING.length + selected.sumOf{1+byId.getValue(it).text.length}
+    }
+
+    val maxChars:Int get()=promptChars(sections.map{it.id})
+
     companion object {
-        const val KNOWLEDGE_BUDGET=6000
-        const val MAX_SECTIONS=6
-        private const val DEFAULT_SECTIONS=4
         private const val MIN_SCORE=3.2
         private const val RANK_FUSION=10
         private const val TOLD=0.05

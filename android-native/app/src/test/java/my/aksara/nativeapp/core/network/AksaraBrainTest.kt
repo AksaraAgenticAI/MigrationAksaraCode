@@ -22,10 +22,10 @@ class AksaraBrainTest {
         assertEquals("",brain.knowledge(emptyList()))
     }
 
-    @Test fun unknownAndDuplicateIdsAreIgnoredAndSelectionIsCapped() {
+    @Test fun unknownAndDuplicateIdsAreIgnoredAndCatalogueIsComplete() {
         val first=brain.sections.first().id
         assertEquals(listOf(first),brain.validIds(listOf("missing",first,first)))
-        assertEquals(AksaraBrain.MAX_SECTIONS,brain.validIds(brain.sections.map{it.id}).size)
+        assertEquals(brain.sections.size,brain.validIds(brain.sections.map{it.id}).size)
     }
 
     @Test fun renderedKnowledgeIsBoundedAndMatchesGatewayHeading() {
@@ -99,7 +99,30 @@ class AksaraBrainTest {
         val picked=brain.select("Apa itu Cortex?",semantic=listOf("missing","cortex-agents","linux-agent"))
         assertTrue(picked.containsAll(listOf("linux-agent","cortex-agents")))
         assertFalse("missing" in picked)
-        assertTrue(picked.size<=AksaraBrain.MAX_SECTIONS)
+        assertTrue(picked.size<=brain.sections.size)
+    }
+
+    @Test fun completeSelectionAndActualTurnCostAgree() {
+        val ids=brain.sections.map{it.id}
+        val rendered=brain.knowledge(ids+ids+"unknown")
+        assertEquals(AksaraBrain.HEADING+"\n"+brain.sections.joinToString("\n"){it.text},rendered)
+        assertEquals(brain.identity.length,brain.promptChars(emptyList()))
+        assertEquals(brain.identity.length+1+rendered.length,brain.promptChars(ids+ids))
+        // Each product section is bounded, while the local excerpt still skips one
+        // that does not fit the caller's actual UTF-8 byte budget.
+        val large=brain.sections.maxBy{it.text.length}
+        assertTrue("largest detailed section remains nontrivial and bounded",large.text.length in 1000..1300)
+        assertTrue(brain.sections.all{it.text.length in 1..1300})
+        val largeBytes=large.text.toByteArray(Charsets.UTF_8).size
+        assertEquals(large.text,brain.localExcerpt(listOf(large.id),largeBytes))
+        assertEquals("",brain.localExcerpt(listOf(large.id),largeBytes-1))
+        val small=brain.sections.minBy{it.text.toByteArray(Charsets.UTF_8).size}
+        val smallBytes=small.text.toByteArray(Charsets.UTF_8).size
+        assertTrue("large section must exceed the smaller fixture's byte budget",largeBytes>smallBytes)
+        assertEquals(small.text,brain.localExcerpt(listOf(large.id,small.id),smallBytes))
+        val multibyte=brain.sections.first{it.text.toByteArray(Charsets.UTF_8).size>it.text.length}
+        assertEquals("",brain.localExcerpt(listOf(multibyte.id),multibyte.text.length))
+        assertEquals(multibyte.text,brain.localExcerpt(listOf(multibyte.id),multibyte.text.toByteArray(Charsets.UTF_8).size))
     }
 
     @Test fun excerptKeepsWholeSectionsWithinItsBudget() {

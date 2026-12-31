@@ -279,12 +279,12 @@ internal object AmbientReadingDuration {
     fun millis(@Suppress("UNUSED_PARAMETER") text:String):Long=8_000L
 }
 
-/** The pause between two ordinary sentences: 20 to 120 seconds. Reminders do not wait for it. */
+/** The pause between two ordinary sentences: 20 to 120 seconds, by the owner's decision. Reminders do not wait for it. */
 internal object AmbientIdleInterval {
     fun millis(random:Random=Random.Default):Long=random.nextLong(20_000L,120_000L+1)
 }
 
-/** How many shown sentences are remembered, by ID only: several days of ordinary use. */
+/** How many shown sentences are remembered, by ID only. */
 private const val REMEMBERED=900
 
 /** Process-owned transient state; the only persisted information is recent sentence IDs. */

@@ -9,12 +9,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ExploreContentTest {
+    @Test fun discoveryOnlyDescribesResolvedRegisteredModules(){
+        val editor=DashboardModules.all.single{it.id=="editor"}
+        val unknown=editor.copy(id="unregistered",primary="Unknown")
+        val report=ExploreContent.describe(listOf(editor,unknown,editor))
+        assertEquals(1,report.lines().size)
+        assertTrue(report.contains("video project metadata only"))
+        assertFalse(report.contains("Unknown"))
+        assertFalse(report.contains("writing"))
+        assertEquals("",ExploreContent.describe(emptyList()))
+        assertEquals(26,ExploreContent.readers(DashboardModules.all+CortexExploreContent.modules).size)
+    }
+
     @Test fun allCanonicalModulesHaveClosedTypedSelectors(){
         val modules=DashboardModules.all+CortexExploreContent.modules
-        assertEquals(22,modules.size)
+        assertEquals(26,modules.size)
         assertEquals(modules.map{it.id}.toSet(),NativeActionSchema.exploreModules.toSet())
         val schema=NativeActionSchema.functionSchema("explore.read").getJSONObject("properties")
-        assertEquals(22,schema.getJSONObject("module").getJSONArray("enum").length())
+        assertEquals(26,schema.getJSONObject("module").getJSONArray("enum").length())
         modules.forEach { module->
             val json=JSONObject().put("action","explore.read").put("module",module.id).put("prompt","")
             assertNotNull(NativeActionDirective.parse(json))
