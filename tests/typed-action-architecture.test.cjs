@@ -64,7 +64,7 @@ const readers = require("../gateway/netlify/functions/lib/explore-readers.json")
 test("Android and gateway expose the same complete Explore read vocabulary", () => {
   execFileSync(process.execPath, [require.resolve("../scripts/sync-explore-readers.cjs"), "--check"]);
   const schema = intent.unifiedDeclaration(["explore.read"]).parameters.properties;
-  assert.equal(Object.keys(readers).length, 26);
+  assert.equal(Object.keys(readers).length, 22);
   assert.deepEqual(schema.module.enum, Object.keys(readers));
   assert.match(readers.editor, /metadata only/);
   assert.match(readers.today, /cached/);
