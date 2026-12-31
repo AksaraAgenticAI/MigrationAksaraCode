@@ -1340,6 +1340,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         }
                     )
                 }
+            if(!imeOpen) Spacer(Modifier.height(8.dp))
             if(!imeOpen) WorkspaceBottomNavigation(WorkspaceDestination.CHAT)
             }
             }
