@@ -55,14 +55,15 @@ class WorkspaceTouchRegressionTest {
                     }
                 }
             }
-            compose.onNodeWithText("Dreaming Memory",useUnmergedTree=true).performTouchInput{click()}
+            compose.onNodeWithText("Askesis",useUnmergedTree=true).performTouchInput{click()}
             compose.waitUntil(timeoutMillis=10_000){
                 compose.onAllNodes(download).fetchSemanticsNodes().size==1
             }
             compose.onNodeWithText("Askesis").assertIsDisplayed()
-            compose.onNodeWithText("E5-Small Retrieval").assertIsDisplayed()
-            compose.onNodeWithText("Dreaming Memory").assertIsDisplayed()
-            // Exactly three rows, and Download alone says that Askesis is not installed.
+            compose.onNodeWithText("E5-Small Retrieval").assertDoesNotExist()
+            compose.onNodeWithText("Dreaming Memory").assertDoesNotExist()
+            compose.onNodeWithText("135M Instruct").assertIsDisplayed()
+            // Askesis is standalone, and Download alone says that it is not installed.
             compose.onAllNodesWithText("Hybrid Memory").assertCountEquals(0)
             compose.onAllNodesWithText("Not Installed").assertCountEquals(0)
             compose.onAllNodes(hasText("Qwen",substring=true)).assertCountEquals(0)
@@ -80,10 +81,24 @@ class WorkspaceTouchRegressionTest {
             compose.runOnUiThread { chatBusy=true }
             compose.onNode(download).assertIsNotEnabled()
             compose.runOnUiThread { chatBusy=false; expanded="" }
-            for(name in listOf("ILMU","YTL AI Labs","Aksara","Free Fallback","Askesis","Dreaming Memory"))
+            for(name in listOf("ILMU","YTL AI Labs","Aksara","Free Fallback","Askesis","On-Device LLM","E5-Small","Semantic Retrieval"))
                 compose.onNodeWithText(name,useUnmergedTree=true).assertIsDisplayed()
-            for(retired in listOf("On-Device LLM","Agentic","E5-Small Retrieval"))
+            for(retired in listOf("Dreaming Memory","Agentic","E5-Small Retrieval"))
                 compose.onNodeWithText(retired,useUnmergedTree=true).assertDoesNotExist()
+            compose.onNodeWithText("E5-Small").performClick()
+            val statusMatcher=hasText("Active") or hasText("On Demand") or hasText("Unavailable")
+            compose.waitUntil(timeoutMillis=10_000){compose.onAllNodes(statusMatcher,useUnmergedTree=true).fetchSemanticsNodes().size==1}
+            for(theme in listOf("light","dark")){
+                compose.runOnUiThread { AksaraThemeState.set(theme) }
+                val label=compose.onNodeWithText("E5-Small Retrieval",useUnmergedTree=true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val status=compose.onNode(statusMatcher,useUnmergedTree=true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertTrue("E5 status belongs to the trailing edge",status.left>=label.right && kotlin.math.abs(status.center.y-label.center.y)<=3f)
+                val image=compose.onNodeWithTag("askesis-qa-screen").captureToImage().asAndroidBitmap()
+                File(output,"e5-"+theme+".png").outputStream().use{check(image.compress(Bitmap.CompressFormat.PNG,100,it))}
+            }
+            compose.onNodeWithText("Askesis").assertDoesNotExist()
+            compose.onNode(download).assertDoesNotExist()
+
         }finally{
             compose.runOnUiThread { AksaraThemeState.set(originalTheme) }
         }

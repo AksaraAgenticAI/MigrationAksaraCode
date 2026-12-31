@@ -137,7 +137,7 @@ class DreamingMemoryUiTest {
         for(text in listOf("About Me","Clear Memory","Dream History","AI Models"))compose.onNodeWithText(text).assertDoesNotExist()
     }
 
-    @Test fun coreShowsTheFourLiveModelRowsAndThinkingReturnsToCore(){
+    @Test fun coreShowsFourStandaloneModelRowsAndE5ReturnsToCore(){
         var mode by mutableStateOf("adaptive")
         compose.setContent {
             val haze=remember{HazeState()}
@@ -153,16 +153,19 @@ class DreamingMemoryUiTest {
         compose.onNodeWithText("Persona").assertIsDisplayed()
         compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
         compose.onNodeWithText("AI Models").assertDoesNotExist()
-        for(label in listOf("ILMU","Aksara","Askesis","Thinking Mode")){
+        for(label in listOf("ILMU","Aksara","Askesis","E5-Small")){
             grid.performScrollToNode(hasText(label))
             compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()
         }
-        compose.onNodeWithText("Thinking Mode").performClick()
-        compose.onNodeWithText("Deep Reasoning").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Thinking Mode").assertDoesNotExist()
+        compose.onNodeWithText("E5-Small").performClick()
+        compose.onNodeWithText("E5-Small Retrieval").assertIsDisplayed()
+        compose.onNodeWithText("Askesis").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
-        assertEquals("gelap",mode)
-        grid.performScrollToNode(hasText("Thinking Mode"))
-        compose.onNodeWithText("Thinking Mode").assertIsDisplayed()
-        compose.onNodeWithText("Deep Reasoning").assertExists()
+        assertEquals("adaptive",mode)
+        grid.performScrollToNode(hasText("E5-Small"))
+        compose.onNodeWithText("E5-Small").assertIsDisplayed()
+        compose.onNodeWithText("Thinking Mode").assertDoesNotExist()
     }
 }

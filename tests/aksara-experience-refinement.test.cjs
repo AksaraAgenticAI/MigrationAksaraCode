@@ -190,7 +190,7 @@ test('Settings shares a single icon column; Core reuses the original provider ro
  assert.match(account.slice(account.indexOf('fun AksaraAccountCard')),/LocalAccountAvatar\(Modifier\.size\(56\.dp\)\)[\s\S]*uiLabel\("Account","Akaun"\)/);
  assert.doesNotMatch(adaptive,/fun AdaptiveEntryRow/);
  const core=read(chat.replace('feature/chat/','feature/core/')+'WorkspaceDirectory.kt');
- assert.match(core,/AdaptiveMenuContent\(state,showThinking=true,onOpen=/);
+ assert.match(core,/AdaptiveMenuContent\(state,showThinking=false,onOpen=/);
 });
 
 test('Dashboard Search migration preserves the independent prayer zone input',()=>{

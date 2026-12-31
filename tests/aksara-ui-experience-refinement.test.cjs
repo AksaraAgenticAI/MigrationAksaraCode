@@ -19,7 +19,7 @@ test('adaptive rows and memory avoid duplicate surfaces',()=>{
  const menu=read('feature/chat/AdaptiveMenuContent.kt');
  assert.match(p,/AdaptiveMenuContent\(state,/);
  assert.equal((menu.match(/@Composable internal fun ProviderRow\(/g)||[]).length,1);
- assert.match(menu,/groups\.filter\{[^}]*\}\.forEach\{id->[\s\S]*?ProviderRow\(name,/);
+ assert.match(menu,/groups\+listOfNotNull\(AdaptiveMenuRoutes\.THINKING\.takeIf\{showThinking\}\)\)\.forEach\{id->[\s\S]*?ProviderRow\(name,/);
  assert.ok(fs.existsSync('android-native/artwork/humanistic-android-resources.zip'));
  assert.doesNotMatch(s,/memory entries/);
  assert.match(read('feature/chat/AksaraMemoryContent.kt'),/DreamCount\(state\.learning\.pendingSources/);

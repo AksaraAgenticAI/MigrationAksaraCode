@@ -109,8 +109,8 @@ class AdaptiveProvidersUiTest {
     @Test fun everyAdaptivePageFitsAndReturns() {
         scene("default") { Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth().padding(bottom = 60.dp).testTag("panel")) {
             ComposerThinkingPopover(ChatState(loaded = true, memoryEnabled = true), {}, {}, {}) } }
-        val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
-        assertEquals(listOf("ILMU" to "YTL AI Labs", "Aksara" to "Free Fallback", "Askesis" to "Dreaming Memory", "Thinking Mode" to ""), rows)
+        val rows = (AdaptiveMenuRoutes.groups + AdaptiveMenuRoutes.THINKING).map { AdaptiveMenuRoutes.identity(it) }
+        assertEquals(listOf("ILMU" to "YTL AI Labs", "Aksara" to "Free Fallback", "Askesis" to "On-Device LLM", "E5-Small" to "Semantic Retrieval", "Thinking Mode" to ""), rows)
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->
@@ -126,9 +126,9 @@ class AdaptiveProvidersUiTest {
             keep("models-$look", compose.onRoot().captureToImage().asAndroidBitmap())
             for (retired in listOf("Alibaba", "ChatGPT", "Adaptive", "BYOK", "Incoming")) compose.onAllNodesWithText(retired).assertCountEquals(0)
             for ((row, page, expected) in listOf(Triple("ILMU", "ILMU", "ILMU"), Triple("Aksara", "Aksara Free Fallback", "Nara Router"),
-                Triple("Askesis", "Askesis Dreaming Memory", "E5-Small Retrieval"), Triple("Thinking Mode", "Thinking Mode", "Thinking Mode"))) {
+                Triple("Askesis", "Askesis", "135M Instruct"), Triple("E5-Small", "E5-Small", "E5-Small Retrieval"), Triple("Thinking Mode", "Thinking Mode", "Thinking Mode"))) {
                 compose.onNodeWithText(row).performClick(); compose.waitForIdle()
-                compose.onNodeWithText(expected).assertExists()
+                compose.onNodeWithText(expected,substring=expected=="135M Instruct").assertExists()
                 // The header holds the only control, and only where a live reading is shown.
                 compose.onAllNodesWithContentDescription("Refresh").assertCountEquals(if (page in listOf("ILMU", "Aksara Free Fallback")) 1 else 0)
                 compose.onAllNodesWithText("Refresh").assertCountEquals(0)

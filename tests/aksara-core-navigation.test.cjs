@@ -81,7 +81,7 @@ test("Core owns the full AI Models list and its details, Settings cannot restore
  const overlay=read(app+"feature/chat/AksaraOverlay.kt");
  const screen=read(app+"feature/chat/AksaraScreen.kt");
  const settings=read(app+"feature/chat/AksaraSettings.kt");
- assert.match(core,/itemsIndexed\(cards[\s\S]*?if\(core\)item\(key="core-ai-models",span=\{GridItemSpan\(maxLineSpan\)\}\)[\s\S]*?AdaptiveMenuContent\(state,showThinking=true,onOpen=\{modelPage=it\}\)/);
+ assert.match(core,/itemsIndexed\(cards[\s\S]*?if\(core\)item\(key="core-ai-models",span=\{GridItemSpan\(maxLineSpan\)\}\)[\s\S]*?AdaptiveMenuContent\(state,showThinking=false,onOpen=\{modelPage=it\}\)/);
  assert.match(core,/AdaptiveAccessContent\(state,onRefresh,expandedId=modelPage,onExpandedChange=\{modelPage=it\},ilmu=ilmu,onMode=onMode\)/);
  assert.match(core,/fun backFromModel\(\)\{modelPage=AdaptiveMenuRoutes.parent\(modelPage\)\}/);
  assert.match(screen,/state=workspaceChatState,onRefresh=\{vm.refreshProviders\(probe=true\)\},onMode=vm::setMode/);
@@ -103,7 +103,7 @@ test("Every provider sees current product facts even if the old chat claimed Ali
  assert.doesNotMatch(core,/Alibaba Cloud/);
  assert.match(core,/Aksara Playground dalam Explore/);
  assert.match(core,/Cortex Ubuntu LTS/);
- assert.match(brain.knowledge.find(x=>x.id==="aksara-overview").text,/empat baris AI Models/);
+ assert.match(brain.knowledge.find(x=>x.id==="aksara-overview").text,/ILMU, Free Fallback, Askesis, E5-Small/);
  assert.match(brain.knowledge.find(x=>x.id==="retired-features").text,/wallpaper aplikasi kini pegun, Ivory lalai/);
  const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],contextFallback:true};
  const req=G.validate({nativeProtocol:1,question:"Explain lagi",history:[{role:"user",content:"Dulu ada Alibaba Cloud"},{role:"assistant",content:"Alibaba Cloud ialah provider Aksara"}],nativePlan:plan,contextFallback:true,knowledgeIds:[]});

@@ -77,7 +77,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                         }
                     }
                     if(core)item(key="core-ai-models",span={GridItemSpan(maxLineSpan)}) {
-                        AdaptiveMenuContent(state,showThinking=true,onOpen={modelPage=it})
+                        AdaptiveMenuContent(state,showThinking=false,onOpen={modelPage=it})
                     }
                 }
             }

@@ -160,3 +160,12 @@ test("Explore cards show a single category line above the original logo and defe
  assert.match(directory,/ExploreMenu\(title,modules,[\s\S]*openModule\(context,module\)/);
  assert.match(panel,/modules.filter\{it.category==title\}/);
 });
+
+test("pinned chat actions use the pin icon without changing the menu action",()=>{
+ const pinned=panel.slice(panel.indexOf('items(pinned'),panel.indexOf('item("chats"'));
+ const recent=panel.slice(panel.indexOf('items(recent'),panel.indexOf('fun primaryStyle'));
+ assert.match(pinned,/pinned=true\)\{onActions\(session.startId\)\}/);
+ assert.doesNotMatch(recent,/pinned=true/);
+ assert.match(panel,/DashboardMore\(uiLabel\("Chat actions","Tindakan chat"\)\+": "\+title,onActions,icon=if\(pinned\)"pin" else "more"\)/);
+ assert.match(panel,/onLongClick=onActions,onClick=onOpen/);
+});

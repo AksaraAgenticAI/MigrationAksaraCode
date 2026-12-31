@@ -45,7 +45,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 }
             }
             expandedId==AdaptiveMenuRoutes.ILMU -> IlmuUsageContent(ilmu)
-            expandedId==AdaptiveMenuRoutes.DREAMING -> ProviderPage{AskesisMemoryContent(state)}
+            expandedId==AdaptiveMenuRoutes.ASKESIS -> ProviderPage{AskesisContent(state)}
+            expandedId==AdaptiveMenuRoutes.E5 -> ProviderPage{E5RetrievalContent()}
             expandedId==AdaptiveMenuRoutes.FREE -> {
                 ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                     expandedId="",onExpandedChange={onExpandedChange(AdaptiveMenuRoutes.freeDetail(it))})
