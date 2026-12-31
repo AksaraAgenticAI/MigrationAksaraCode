@@ -1406,7 +1406,18 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="weather") my.aksara.nativeapp.feature.weather.WeatherExperience(onClose={dismissOverlay()})
                 else if(overlay=="crypto") my.aksara.nativeapp.feature.crypto.CryptoExperience(onClose={dismissOverlay()})
-                else if(overlay=="video"||overlay=="office"||overlay=="learning"||overlay=="world") my.aksara.nativeapp.feature.explore.ExploreApp(overlay){dismissOverlay()}
+                else if(overlay=="video"||overlay=="office"||overlay=="learning"||overlay=="world") my.aksara.nativeapp.feature.explore.ExploreApp(
+                    overlay, { state.messages.lastOrNull { it.role=="assistant" && !it.incomplete }?.text.orEmpty() },
+                    { prompt -> appendSpeech(prompt); dismissOverlay() },
+                    { lesson ->
+                        if(lesson.isEmpty()) {
+                            if(listen.activeId=="explore-lesson")listen.stop()
+                        } else {
+                            val locale=java.util.Locale.getDefault()
+                            listen.read("explore-lesson",SpokenText.reply(lesson,locale),0,null)
+                        }
+                    }
+                ){dismissOverlay()}
                 else if(overlay=="writing") my.aksara.nativeapp.feature.writing.WritingStudio(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){closeOverlay();autoFollow=true}

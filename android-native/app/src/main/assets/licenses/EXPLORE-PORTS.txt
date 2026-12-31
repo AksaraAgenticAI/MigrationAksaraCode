@@ -1,6 +1,6 @@
 Video — Augani/openreel-video (MIT)
 https://github.com/Augani/openreel-video @ ed150e8900a6b75713d4fd57418ea132e1a0a888
-Modified for Aksara. Adapted exclusive right-edge preview timing. Android handles single-clip playback and MP4 stream copying from the preceding sync sample. No multitrack timeline.
+Modified for Aksara. Adapted exclusive right-edge preview timing. Android handles single-clip playback and MP4 stream copying from the preceding sync sample. Compatible clips share a video track. Choose original audio, mute or replacement AAC. Preview plays the source cut.
 
 LICENSE
 MIT License
@@ -27,7 +27,7 @@ SOFTWARE.
 
 Office — genspark-ai/genoffice (Apache-2.0)
 https://github.com/genspark-ai/genoffice @ 67c5ccd1832138a23dad232b05c2b0bb43b492e1
-Modified for Aksara. Adapted field quoting and formula protection to Kotlin TSV export. No enterprise code. DOCX editing is plain-text extraction and new document creation. No layout preservation, XLSX, PDF or slides.
+Modified for Aksara. Adapted field quoting and formula protection to Kotlin TSV export. No enterprise code. DOCX editing is plain-text extraction and new document creation. Office also reads text from sheet1 and numbered slides and exports fresh XLSX, PPTX, PDF, Markdown and escaped HTML. Layout and formulas are discarded.
 
 LICENSE
 Apache License
@@ -360,7 +360,7 @@ and development tooling and are not shipped in the application.
 
 Learning — THU-MAIC/OpenMAIC (MIT)
 https://github.com/THU-MAIC/OpenMAIC @ 089454b647f55afc5590dab1b8c116018012674d
-Modified for Aksara. Adapted answer comparison for offline quizzes. Local prompts use missing words or tab-separated pairs. No classroom agents.
+Modified for Aksara. Adapted answer comparison for offline quizzes. Local prompts use missing words or tab-separated pairs. Course drafts pass through Chat for review. Aksara supplies speech. Whiteboard strokes are temporary.
 
 LICENSE
 MIT License
@@ -387,7 +387,7 @@ SOFTWARE.
 
 World — bilawalsidhu/gods-eye-view (MIT)
 https://github.com/bilawalsidhu/gods-eye-view @ c91ea58f1396f6d5e482c8ee491555e894955948
-Modified for Aksara. Adapted USGS feed selection and GeoJSON normalization. On-demand USGS earthquake data, 2D coordinate plot only. No globe or other live layers.
+Modified for Aksara. Adapted USGS feed selection and GeoJSON normalization. On-demand USGS earthquake data, flat plot and rotatable orthographic globe. Explicit coordinate weather requests use Today and Open-Meteo.
 
 LICENSE
 MIT License

@@ -37,4 +37,55 @@ class ExploreEnginesTest {
         for(id in listOf("video","office","learning","world"))for(en in listOf(false,true))
             assertTrue(id,TutorialRegistry.search(id,en).take(3).any{it.lesson.id=="app-"+id})
     }
+    @Test fun globeOccludesBackAndRotates(){
+        assertNull(ExploreEngines.globe(0.0,180.0,0.0,0.0))
+        val p=ExploreEngines.globe(3.0,101.0,101.0,3.0)!!
+        assertEquals(0f,p.first,.001f)
+        assertEquals(0f,p.second,.001f)
+    }
+    @Test fun simulationToReport(){
+        val sample=ExploreEngines.fall("20","10")
+        assertEquals(listOf("2.000","0.000","20.000"),sample.last())
+        assertTrue(ExploreEngines.fall("NaN","1").isEmpty())
+        assertTrue(ExploreEngines.fall("42","0").isEmpty())
+        assertEquals(21,ExploreEngines.table(sample).lines().size)
+    }
+    @Test fun lessonAndTableFiles(){
+        fun parts(write:(java.io.OutputStream)->Unit):Map<String,String>{
+            val out=java.io.ByteArrayOutputStream()
+            write(out)
+            val map=mutableMapOf<String,String>()
+            java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use{zip->
+                while(true){
+                    val item=zip.nextEntry?:break
+                    val bytes=zip.readBytes()
+                    javax.xml.parsers.DocumentBuilderFactory.newInstance().apply{isNamespaceAware=true}.newDocumentBuilder().parse(bytes.inputStream())
+                    map[item.name]=bytes.decodeToString()
+                }
+            }
+            return map
+        }
+        val notes="A & B\n<study>"
+        val slides=parts{OfficeFiles.slides(it,notes)}
+        assertTrue(slides.getValue("ppt/slides/slide2.xml").contains("&lt;study&gt;"))
+        val sheet=parts{OfficeFiles.workbook(it,List(27){"=2+2"}.joinToString("\t"))}.getValue("xl/worksheets/sheet1.xml")
+        assertTrue(sheet.contains("AA1"))
+        assertFalse(sheet.contains("<f>"))
+        assertFalse(OfficeFiles.html("<script>").contains("<script>"))
+    }
+    @Test fun officeRoundTrip(){
+        val notes="α & β\t=1+1\t\tC\nD\tE"
+        val out=java.io.ByteArrayOutputStream()
+        OfficeFiles.workbook(out,notes)
+        assertEquals(notes,OfficeFiles.readTableOrDeck(out.toByteArray()))
+        out.reset()
+        OfficeFiles.slides(out,notes)
+        assertEquals(notes,OfficeFiles.readTableOrDeck(out.toByteArray()))
+        out.reset()
+        java.util.zip.ZipOutputStream(out).use{
+            it.putNextEntry(java.util.zip.ZipEntry("xl/worksheets/sheet1.xml"))
+            it.write("<!DOCTYPE data><data/>".toByteArray())
+        }
+        assertThrows(IllegalArgumentException::class.java){OfficeFiles.readTableOrDeck(out.toByteArray())}
+    }
 }

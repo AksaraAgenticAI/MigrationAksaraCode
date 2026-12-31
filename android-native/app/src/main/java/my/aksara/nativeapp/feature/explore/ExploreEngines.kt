@@ -84,4 +84,26 @@ internal object ExploreEngines {
             }
         }.sortedByDescending{it.time}
     }
+
+    fun fall(height:String,gravity:String):List<List<String>>{
+        val h=height.toDoubleOrNull()?:return emptyList()
+        val g=gravity.toDoubleOrNull()?:return emptyList()
+        if(!h.isFinite()||!g.isFinite()||h<=0||g<=0)return emptyList()
+        val duration=kotlin.math.sqrt(2*h/g)
+        if(!duration.isFinite()||!(duration*g).isFinite())return emptyList()
+        return (0..20).map{i->
+            val t=duration*(i/20.0)
+            listOf(t,if(i==20)0.0 else h-.5*g*t*t,g*t).map{String.format(java.util.Locale.ROOT,"%.3f",it)}
+        }
+    }
+    fun globe(lat:Double,lon:Double,center:Double,tilt:Double):Pair<Float,Float>?{
+        val phi=Math.toRadians(lat)
+        val delta=Math.toRadians(lon-center)
+        val angle=Math.toRadians(tilt)
+        val x=kotlin.math.cos(phi)*kotlin.math.sin(delta)
+        val y=kotlin.math.sin(phi)
+        val z=kotlin.math.cos(phi)*kotlin.math.cos(delta)
+        if(y*kotlin.math.sin(angle)+z*kotlin.math.cos(angle)<0)return null
+        return x.toFloat() to (z*kotlin.math.sin(angle)-y*kotlin.math.cos(angle)).toFloat()
+    }
 }

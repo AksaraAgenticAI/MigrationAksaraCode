@@ -6,6 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import my.aksara.nativeapp.feature.today.TodayRepository
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -62,7 +65,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
 }
 
-@Composable internal fun ExploreApp(initial:String,onClose:()->Unit){
+@Composable internal fun ExploreApp(initial:String,reply:()->String,compose:(String)->Unit,speak:(String)->Unit,onClose:()->Unit){
     val scope=rememberCoroutineScope()
     val failure=uiLabel("Could not complete this action. Check the source and try again.","Tindakan gagal. Semak sumber dan cuba lagi.")
     val done=uiLabel("Done","Selesai")
@@ -83,10 +86,15 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
             key(page){
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    if(page=="office"||page=="learning"){
+                        Action("Import last Chat answer","Import jawapan Chat terakhir",!work.busy){
+                            work.run{send(page,reply().also{require(it.isNotBlank())})}
+                        }
+                    }
                     when(page){
                         "office"->Office(work,office,{office=it}){send("learning",it)}
-                        "learning"->Learning(work,study,{study=it}){send("office",it)}
-                        "world"->World(work){send("office",it)}
+                        "learning"->Learning(work,study,{study=it},compose,speak){send("office",it)}
+                        "world"->World(work,{send("learning",it)}){send("office",it)}
                         "video"->Video(work){send("office",it)}
                     }
                 }
@@ -102,12 +110,12 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         if(uri!=null)work.run{
             accept(withContext(Dispatchers.IO){
                 val bytes=ExploreStore.bytes(requireNotNull(context.contentResolver.openInputStream(uri)),3_600_000)
-                if(bytes.size>=2&&bytes[0]==80.toByte()&&bytes[1]==75.toByte())DocxTextExtractor.extract(bytes,1_000_000)
+                if(bytes.size>=2&&bytes[0]==80.toByte()&&bytes[1]==75.toByte())OfficeFiles.readTableOrDeck(bytes)?:DocxTextExtractor.extract(bytes,1_000_000)
                 else bytes.decodeToString(throwOnInvalidSequence=true).removePrefix("\uFEFF")
             })
         }
     }
-    Action("Open DOCX or text","Buka DOCX atau teks",!work.busy){picker.launch(arrayOf(DocxWriter.MIME,"text/*"))}
+    Action("Open DOCX, XLSX, PPTX or text","Buka DOCX, XLSX, PPTX atau teks",!work.busy){picker.launch(arrayOf(DocxWriter.MIME,"text/*","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation"))}
     Action("Typewriter drafts","Draf Typewriter",!work.busy){
         work.run{drafts=WritingDrafts.read(context).documents.filterNot{it.poem}}
     }
@@ -129,26 +137,40 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
 
 @Composable private fun Office(work:Work,text:String,change:(String)->Unit,study:(String)->Unit){
     val context=LocalContext.current
-    fun export(uri:Uri?,doc:Boolean){
+    fun export(uri:Uri?,format:String){
         if(uri==null)return
         work.run{withContext(Dispatchers.IO){
             requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use{out->
-                if(doc)DocxWriter.writeText(out,text){ensureActive()}
-                else out.write(ExploreEngines.table(text.lines().map{it.split('\t')}).toByteArray())
+                when(format){
+                    "pdf"->WritingExport.write(context,WritingDocument("office",sheets=listOf(WritingSheet(text))),WritingFormat.PDF,out)
+                    "xlsx"->OfficeFiles.workbook(out,text){ensureActive()}
+                    "pptx"->OfficeFiles.slides(out,text){ensureActive()}
+                    "md"->out.write(text.toByteArray())
+                    "html"->out.write(OfficeFiles.html(text).toByteArray())
+                    "docx"->DocxWriter.writeText(out,text){ensureActive()}
+                else->out.write(ExploreEngines.table(text.lines().map{it.split('\t')}).toByteArray())
+                }
             }
         }}
     }
-    val doc=rememberLauncherForActivityResult(CreateDocument(DocxWriter.MIME)){export(it,true)}
-    val table=rememberLauncherForActivityResult(CreateDocument("text/tab-separated-values")){export(it,false)}
+    val doc=rememberLauncherForActivityResult(CreateDocument(DocxWriter.MIME)){export(it,"docx")}
+    val table=rememberLauncherForActivityResult(CreateDocument("text/tab-separated-values")){export(it,"tsv")}
     Sources(work,change)
     Field(text,uiLabel("Document","Dokumen"),8,change)
     Save(work,"office",text,change)
     Action("Export DOCX","Eksport DOCX",!work.busy&&text.isNotBlank()){doc.launch("Aksara.docx")}
     Action("Export tab-separated table","Eksport jadual tab",!work.busy&&text.isNotBlank()){table.launch("Aksara.tsv")}
+    val formats=mapOf("xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "pdf" to "application/pdf","md" to "text/markdown","html" to "text/html")
+    formats.forEach{(ext,mime)->key(ext){
+        val save=rememberLauncherForActivityResult(CreateDocument(mime)){export(it,ext)}
+        Action("Export "+ext.uppercase(),"Eksport "+ext.uppercase(),!work.busy&&text.isNotBlank()){save.launch("Aksara.$ext")}
+    }}
     Action("Study in Learning","Belajar dalam Learning",!work.busy&&text.isNotBlank()){study(text)}
 }
 
-@Composable private fun Learning(work:Work,text:String,change:(String)->Unit,report:(String)->Unit){
+@Composable private fun Learning(work:Work,text:String,change:(String)->Unit,compose:(String)->Unit,speak:(String)->Unit,report:(String)->Unit){
     var quiz by remember(text){mutableStateOf<List<ExploreEngines.Question>>(emptyList())}
     var answers by remember(text){mutableStateOf<List<String>>(emptyList())}
     val context=LocalContext.current
@@ -159,6 +181,12 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         }
         Field(text,uiLabel("Two or more lines, or question and answer pairs separated by tabs","Dua baris atau lebih, atau soalan dan jawapan dipisahkan tab"),6,change)
         Save(work,"learning",text,change)
+        val request=uiLabel("Create a lesson on the topic below. Use one fact per line, then two or more question-answer pairs separated by a tab.",
+            "Bina pelajaran berdasarkan topik di bawah. Tulis satu fakta setiap baris, kemudian sekurang-kurangnya dua pasangan soalan dan jawapan dipisahkan tab.")
+        Action("Draft course request in Chat","Draf permintaan kursus dalam Chat",!work.busy&&text.isNotBlank()){
+            compose(request+"\n"+text)
+        }
+        if(text.isNotBlank())Course(work,text,speak,report)
         Action("Start quiz","Mula kuiz",!work.busy&&text.isNotBlank()){
             work.run{quiz=withContext(Dispatchers.Default){ExploreEngines.quiz(text)};work.message=""}
         }
@@ -182,7 +210,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
 }
 
-@Composable private fun World(work:Work,report:(String)->Unit){
+@Composable private fun World(work:Work,learn:(String)->Unit,report:(String)->Unit){
     val context=LocalContext.current
     var events by remember{mutableStateOf<List<ExploreEngines.Event>>(emptyList())}
     var filter by remember{mutableStateOf("")}
@@ -191,11 +219,29 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     val rows=remember(events,filter){events.filter{it.place.contains(filter.trim(),true)}}
     val header=listOf("UTC","Place","Magnitude","Latitude","Longitude")
     AksaraText(uiLabel("USGS earthquakes · past 24 hours · M2.5+","Gempa USGS · 24 jam lalu · M2.5+"),weight=600)
+    var globe by remember{mutableStateOf(true)}
+    var lat by remember{mutableStateOf("3.139")}
+    var lon by remember{mutableStateOf("101.687")}
+    var weather by remember(lat,lon){mutableStateOf("")}
+    Action("Open offline snapshot","Buka rekod luar talian",!work.busy){
+        work.run{
+            val snapshot=withContext(Dispatchers.IO){
+                val saved=ExploreStore.read(context,"events")
+                saved.substringBefore('\n') to ExploreEngines.earthquakes(saved.substringAfter('\n'))
+            }
+            loaded=snapshot.first
+            events=snapshot.second
+        }
+    }
     Action("Refresh from USGS","Muat semula daripada USGS",!work.busy){
         work.run{
-            val next=withContext(Dispatchers.IO){ExploreStore.snapshot()}
+            val (raw,next)=withContext(Dispatchers.IO){
+                val data=ExploreStore.snapshot()
+                data to ExploreEngines.earthquakes(data)
+            }
             val at=java.time.Instant.now().toString()
             withContext(Dispatchers.IO){
+                ExploreStore.save(context,"events",at+"\n"+raw)
                 ExploreStore.save(context,"world","USGS · "+at+"\n"+ExploreEngines.table(listOf(header)+next.map{it.row()}))
             }
             events=next
@@ -206,7 +252,9 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         AksaraText("$loaded · ${rows.size}")
         Field(filter,uiLabel("Filter by place","Tapis lokasi")){filter=it}
         val ink=AksaraUnifiedGlass.primary
-        Canvas(Modifier.fillMaxWidth().aspectRatio(2f)){
+        Action("Globe / flat map","Glob / peta rata"){globe=!globe}
+        if(globe)Globe(rows,lat.toDoubleOrNull(),lon.toDoubleOrNull())
+        else Canvas(Modifier.fillMaxWidth().aspectRatio(2f)){
             for(i in 0..12)drawLine(ink.copy(alpha=.2f),Offset(size.width*i/12,0f),Offset(size.width*i/12,size.height))
             for(i in 0..6)drawLine(ink.copy(alpha=.2f),Offset(0f,size.height*i/6),Offset(size.width,size.height*i/6))
             rows.forEach{e->drawCircle(ink,e.mag.toFloat().dp.toPx(),Offset(((e.lon+180)*size.width/360).toFloat(),((90-e.lat)*size.height/180).toFloat()))}
@@ -214,11 +262,65 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         Action("Send table to Office","Hantar jadual ke Office",!work.busy&&rows.isNotEmpty()){
             report(ExploreEngines.table(listOf(header)+rows.map{it.row()}))
         }
+        Action("Study locations in Learning","Belajar lokasi dalam Learning",!work.busy&&rows.size>=2){
+            learn(rows.joinToString("\n"){it.place+" ("+it.row().first()+")\t"+it.lat+", "+it.lon})
+        }
         rows.take(visible).forEach{e->
-            AksaraText("M${e.mag}  ·  ${e.place}",weight=600)
+            AksaraText("M${e.mag}  ·  ${e.place}",Modifier.fillMaxWidth().aksaraBouncyClick{
+                lat=e.lat.toString();lon=e.lon.toString()
+            }.padding(vertical=10.dp),weight=600)
             AksaraText("${e.row().first()}  ·  ${e.lat}, ${e.lon}",size=12f)
         }
         if(visible<rows.size)Action("More","Lagi"){visible+=12}
+    }
+    Field(lat,uiLabel("Latitude","Latitud")){lat=it}
+    Field(lon,uiLabel("Longitude","Longitud")){lon=it}
+    Action("Check weather via Open-Meteo","Semak cuaca melalui Open-Meteo",!work.busy){
+        val a=lat
+        val b=lon
+        work.run{
+            val location=android.location.Location("World").apply{
+                latitude=a.toDouble().also{require(it in -90.0..90.0)}
+                longitude=b.toDouble().also{require(it in -180.0..180.0)}
+            }
+            val feed=withContext(Dispatchers.IO){TodayRepository(context).weather(location)}
+            val w=requireNotNull(feed.value)
+            weather="Open-Meteo · "+feed.freshness.name+" · "+(feed.updatedAt?.let{java.time.Instant.ofEpochMilli(it)}?:"—")+
+                "\n$a, $b\n${w.celsius} °C · ${w.windKmh} km/h"
+        }
+    }
+    if(weather.isNotBlank()){
+        AksaraText(weather)
+        Action("Send weather to Office","Hantar cuaca ke Office"){report(weather)}
+    }
+}
+
+@Composable private fun Globe(events:List<ExploreEngines.Event>,lat:Double?,lon:Double?){
+    val ink=AksaraUnifiedGlass.primary
+    var meridian by remember(lon){mutableDoubleStateOf(lon?.takeIf{it in -180.0..180.0}?:0.0)}
+    var tilt by remember(lat){mutableDoubleStateOf(lat?.takeIf{it in -90.0..90.0}?:0.0)}
+    Canvas(Modifier.fillMaxWidth().aspectRatio(1f).pointerInput(Unit){
+        detectDragGestures{change,delta->
+            change.consume()
+            meridian-=delta.x*180.0/size.width
+            tilt=(tilt+delta.y*180.0/size.height).coerceIn(-90.0,90.0)
+        }
+    }){
+        val r=size.minDimension*.47f
+        val origin=Offset(size.width/2,size.height/2)
+        fun point(a:Double,b:Double)=ExploreEngines.globe(a,b,meridian,tilt)?.let{origin+Offset(it.first*r,it.second*r)}
+        drawCircle(ink.copy(alpha=.07f),r,origin)
+        fun grid(points:Iterable<Offset?>){
+            var last:Offset?=null
+            points.forEach{p->
+                if(p!=null)last?.let{drawLine(ink.copy(alpha=.25f),it,p)}
+                last=p
+            }
+        }
+        for(i in -75..75 step 15)grid((-180..180 step 4).map{point(i.toDouble(),it.toDouble())})
+        for(i in -180 until 180 step 15)grid((-90..90 step 3).map{point(it.toDouble(),i.toDouble())})
+        events.forEach{e->point(e.lat,e.lon)?.let{drawCircle(ink,e.mag.toFloat().dp.toPx(),it)}}
+        if(lat!=null&&lon!=null)point(lat,lon)?.let{drawCircle(ink,9.dp.toPx(),it,style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))}
     }
 }
 
@@ -231,6 +333,12 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     var end by remember{mutableLongStateOf(0L)}
     var fps by remember{mutableDoubleStateOf(30.0)}
     var receipt by remember{mutableStateOf("")}
+    var cuts by remember{mutableStateOf(emptyList<ClipExport.Cut>())}
+    var soundtrack by remember{mutableStateOf<Uri?>(null)}
+    var mute by remember{mutableStateOf(false)}
+    val selectAudio=rememberLauncherForActivityResult(OpenDocument()){uri->
+        if(uri!=null){soundtrack=uri;mute=false}
+    }
     val bad=uiLabel("Cannot preview this video.","Video ini tidak dapat dipratonton.")
     val pick=rememberLauncherForActivityResult(OpenDocument()){uri->
         if(uri!=null){
@@ -242,18 +350,27 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
     fun render(destination:Uri?){
         val uri=source?:return
-        val from=start
-        val until=end
+        val timeline=cuts.ifEmpty{listOf(ClipExport.Cut(uri,start,end))}
+        val audio=soundtrack
+        val silent=mute
         player?.pause()
         work.run{
             val folder=File(context.cacheDir,"studio-editor")
             val temp=withContext(Dispatchers.IO){folder.mkdirs();File.createTempFile("clip-",".mp4",folder)}
             try{
                 val result=withContext(Dispatchers.IO){
-                    val output=ClipExport.write(context,uri,from,until,temp)
+                    val output=ClipExport.write(context,timeline,audio,silent,temp)
                     if(destination!=null){
                         requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).use{out->
-                            temp.inputStream().use{input->input.copyTo(out)}
+                            temp.inputStream().use{input->
+                                val buffer=ByteArray(65536)
+                                while(true){
+                                    ensureActive()
+                                    val n=input.read(buffer)
+                                    if(n<0)break
+                                    out.write(buffer,0,n)
+                                }
+                            }
                         }
                     }
                     output
@@ -268,6 +385,30 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     LifecycleEventEffect(Lifecycle.Event.ON_STOP){player?.pause()}
     DisposableEffect(Unit){onDispose{player?.stopPlayback()}}
     Action("Open video","Buka video",!work.busy){pick.launch(arrayOf("video/*"))}
+    Action("Restore saved timeline","Pulihkan garis masa",!work.busy){
+        work.run{
+            val saved=withContext(Dispatchers.IO){
+                val data=org.json.JSONObject(ExploreStore.read(context,"timeline"))
+                val items=data.getJSONArray("items")
+                fun uri(value:String):Uri{
+                    val u=Uri.parse(value)
+                    require(u.scheme=="content"&&context.contentResolver.persistedUriPermissions.any{it.uri==u&&it.isReadPermission})
+                    return u
+                }
+                val restored=List(items.length()){i->
+                    val part=items.getJSONObject(i)
+                    ClipExport.Cut(uri(part.getString("uri")),part.getLong("start"),part.getLong("end"))
+                }
+                require(restored.isNotEmpty())
+                Triple(restored,data.optString("audio").takeIf{it.isNotEmpty()}?.let{uri(it)},data.getBoolean("mute"))
+            }
+            cuts=saved.first;soundtrack=saved.second;mute=saved.third
+            player?.stopPlayback()
+            duration=0;start=0;end=0;receipt=""
+            source=cuts.first().source
+            player?.setVideoURI(cuts.first().source)
+        }
+    }
     if(source!=null){
         AndroidView(factory={ctx->VideoView(ctx).also{view->
             player=view
@@ -303,11 +444,104 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         }
         Action("Reset range","Tetapkan semula julat",!work.busy){start=0;end=duration}
         AksaraText(uiLabel("MP4 starts at the previous keyframe. Keep the original file.","MP4 bermula pada bingkai utama sebelumnya. Kekalkan fail asal."),size=12f)
+        Action("Add cut to timeline","Tambah potongan ke garis masa",!work.busy&&duration>0){
+            cuts=cuts+ClipExport.Cut(requireNotNull(source),start,end)
+        }
+        if(cuts.isNotEmpty()){
+            AksaraText(uiLabel("Only listed cuts are exported. Use matching codecs and dimensions.","Hanya potongan tersenarai dieksport. Gunakan codec dan dimensi sepadan."))
+            cuts.forEachIndexed{i,c->
+                AksaraText("${i+1} · ${c.start} – ${c.end} ms")
+                if(i>0)Action("Move up","Naikkan",!work.busy){
+                    cuts=cuts.toMutableList().apply{java.util.Collections.swap(this,i,i-1)}
+                }
+                Action("Remove cut","Buang potongan",!work.busy){cuts=cuts.filterIndexed{j,_->j!=i}}
+            }
+            Action("Save timeline and retain file access","Simpan garis masa dan kekalkan akses fail",!work.busy){
+                val timeline=cuts
+                val audio=soundtrack
+                val silent=mute
+                work.run{withContext(Dispatchers.IO){
+                    val items=org.json.JSONArray()
+                    timeline.forEach{c->items.put(org.json.JSONObject().put("uri",c.source.toString()).put("start",c.start).put("end",c.end))}
+                    val data=org.json.JSONObject().put("items",items).put("audio",audio?.toString().orEmpty()).put("mute",silent)
+                    (timeline.map{it.source}+listOfNotNull(audio)).distinct().forEach{
+                        context.contentResolver.takePersistableUriPermission(it,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    ExploreStore.save(context,"timeline",data.toString())
+                }}
+            }
+        }
+        Action("Replace audio with AAC","Ganti audio dengan AAC",!work.busy){selectAudio.launch(arrayOf("audio/mp4","audio/aac"))}
+        Action("Mute export","Eksport tanpa suara",!work.busy){soundtrack=null;mute=true}
+        Action("Use original audio","Guna audio asal",!work.busy){soundtrack=null;mute=false}
+        AksaraText(when{
+            mute->uiLabel("Muted","Senyap")
+            soundtrack!=null->uiLabel("Replacement audio","Audio gantian")
+            else->uiLabel("Original audio","Audio asal")
+        })
         Action("Export MP4","Eksport MP4",!work.busy&&duration>0){save.launch("Aksara-clip.mp4")}
         if(StudioEditor.available(context))Action("Open cut in Editor","Buka klip dalam Editor",!work.busy&&duration>0){render(null)}
         if(receipt.isNotEmpty()){
             AksaraText(receipt)
             Action("Send clip details to Office","Hantar butiran klip ke Office",!work.busy){report(receipt)}
+        }
+    }
+}
+
+@Composable private fun Course(work:Work,text:String,speak:(String)->Unit,report:(String)->Unit){
+    val context=LocalContext.current
+    var pages by remember(text){mutableStateOf(emptyList<String>())}
+    var index by remember(text){mutableIntStateOf(0)}
+    var board by remember{mutableStateOf(false)}
+    var gravity by remember{mutableStateOf("9.81")}
+    var height by remember{mutableStateOf("10")}
+    DisposableEffect(text,index){onDispose{speak("")}}
+    Action("Open course","Buka kursus",!work.busy){
+        work.run{
+            val (saved,lessons)=withContext(Dispatchers.IO){
+                ExploreStore.read(context,"lesson") to OfficeFiles.lessons(text)
+            }
+            index=if(saved.substringAfter('\n',"")==text)
+                saved.substringBefore('\n').toIntOrNull()?.coerceIn(lessons.indices)?:0 else 0
+            pages=lessons
+        }
+    }
+    val lesson=pages.getOrNull(index)?:return
+    AksaraText("${index+1} / ${pages.size}",weight=600)
+    AksaraText(lesson,size=18f)
+    Action("Listen via configured voice","Dengar melalui suara pilihan"){speak(lesson)}
+    Action("Stop reading","Henti bacaan"){speak("")}
+    Action("Previous lesson","Pelajaran sebelumnya",index>0){index--}
+    Action("Next lesson","Pelajaran seterusnya",index<pages.lastIndex){index++}
+    Action("Save course and position","Simpan kursus dan kedudukan",!work.busy){
+        val snapshot="$index\n$text"
+        work.run{withContext(Dispatchers.IO){
+            ExploreStore.save(context,"lesson",snapshot)
+            ExploreStore.save(context,"learning",text)
+        }}
+    }
+    Action("Send slides to Office","Hantar slaid ke Office",!work.busy){report(pages.joinToString("\n"))}
+    Action("Whiteboard","Papan tulis"){board=!board}
+    if(board){
+        val ink=AksaraUnifiedGlass.primary
+        val lines=remember{mutableStateListOf<Pair<Offset,Offset>>()}
+        Canvas(Modifier.fillMaxWidth().height(240.dp).border(1.dp,ink.copy(alpha=.35f))
+            .pointerInput(Unit){detectDragGestures{change,_->
+                change.consume()
+                lines.add(change.previousPosition to change.position)
+            }}){
+            lines.forEach{(a,b)->drawLine(ink,a,b,2.dp.toPx())}
+        }
+        Action("Clear board","Kosongkan papan"){lines.clear()}
+    }
+    AksaraText(uiLabel("Free fall · no air resistance","Jatuh bebas · tanpa rintangan udara"),weight=600)
+    Field(height,uiLabel("Height (m)","Ketinggian (m)")){height=it}
+    Field(gravity,uiLabel("Gravity (m/s²)","Graviti (m/s²)")){gravity=it}
+    val samples=remember(height,gravity){ExploreEngines.fall(height,gravity)}
+    if(samples.isNotEmpty()){
+        AksaraText(samples.last().joinToString("  "))
+        Action("Send time, height and speed to Office","Hantar masa, ketinggian dan laju ke Office"){
+            report(ExploreEngines.table(listOf(listOf("t (s)","h (m)","v (m/s)"))+samples))
         }
     }
 }

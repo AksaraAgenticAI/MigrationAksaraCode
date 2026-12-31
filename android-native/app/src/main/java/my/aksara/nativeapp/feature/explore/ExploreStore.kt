@@ -9,7 +9,7 @@ import javax.net.ssl.HttpsURLConnection
 
 internal object ExploreStore {
     private fun file(context:Context,id:String):AtomicFile{
-        require(id in setOf("office","learning","world","video"))
+        require(id in setOf("office","learning","world","video","lesson","timeline","events"))
         return AtomicFile(File(context.noBackupFilesDir,"explore-$id.txt"))
     }
     @Synchronized fun save(context:Context,id:String,text:String){
@@ -20,7 +20,7 @@ internal object ExploreStore {
     }
     @Synchronized fun read(context:Context,id:String):String{
         val f=file(context,id)
-        return if(f.exists())f.readFully().toString(Charsets.UTF_8) else ""
+        return try{f.readFully().toString(Charsets.UTF_8)}catch(_:java.io.FileNotFoundException){""}
     }
     fun bytes(input:InputStream,limit:Int):ByteArray=input.use{
         val output=java.io.ByteArrayOutputStream()
@@ -33,14 +33,14 @@ internal object ExploreStore {
         }
         output.toByteArray()
     }
-    fun snapshot():List<ExploreEngines.Event>{
+    fun snapshot():String{
         val connection=URL("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson").openConnection() as HttpsURLConnection
         try{
             connection.instanceFollowRedirects=false
             connection.connectTimeout=10000
             connection.readTimeout=15000
             require(connection.responseCode==200)
-            return ExploreEngines.earthquakes(bytes(connection.inputStream,8_000_000).toString(Charsets.UTF_8))
+            return bytes(connection.inputStream,8_000_000).toString(Charsets.UTF_8)
         }finally{connection.disconnect()}
     }
 }

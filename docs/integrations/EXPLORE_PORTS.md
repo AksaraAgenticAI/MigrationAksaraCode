@@ -4,26 +4,26 @@ Modified Kotlin adaptations in feature/explore/ExploreEngines.kt. The original a
 
 ## Video — Augani/openreel-video (MIT)
 
-Adapted exclusive right-edge preview timing. Android handles single-clip playback and MP4 stream copying from the preceding sync sample. No multitrack timeline.
+Adapted exclusive right-edge preview timing. Android handles single-clip playback and MP4 stream copying from the preceding sync sample. Compatible clips share a video track. Choose original audio, mute or replacement AAC. Preview plays the source cut.
 
 - [apps/web/src/services/dynamic-trim.ts](https://github.com/Augani/openreel-video/blob/ed150e8900a6b75713d4fd57418ea132e1a0a888/apps/web/src/services/dynamic-trim.ts)
 
 ## Office — genspark-ai/genoffice (Apache-2.0)
 
-Adapted field quoting and formula protection to Kotlin TSV export. No enterprise code. DOCX editing is plain-text extraction and new document creation. No layout preservation, XLSX, PDF or slides.
+Adapted field quoting and formula protection to Kotlin TSV export. No enterprise code. DOCX editing is plain-text extraction and new document creation. Office also reads text from sheet1 and numbered slides and exports fresh XLSX, PPTX, PDF, Markdown and escaped HTML. Layout and formulas are discarded.
 
 - [apps/sheets/src/renderer/clipboard-tsv.ts](https://github.com/genspark-ai/genoffice/blob/67c5ccd1832138a23dad232b05c2b0bb43b492e1/apps/sheets/src/renderer/clipboard-tsv.ts)
 - [packages/xlsx-gateway/src/domain/csv-formula-guard.ts](https://github.com/genspark-ai/genoffice/blob/67c5ccd1832138a23dad232b05c2b0bb43b492e1/packages/xlsx-gateway/src/domain/csv-formula-guard.ts)
 
 ## Learning — THU-MAIC/OpenMAIC (MIT)
 
-Adapted answer comparison for offline quizzes. Local prompts use missing words or tab-separated pairs. No classroom agents.
+Adapted answer comparison for offline quizzes. Local prompts use missing words or tab-separated pairs. Course drafts pass through Chat for review. Aksara supplies speech. Whiteboard strokes are temporary.
 
 - [lib/quiz/grading.ts](https://github.com/THU-MAIC/OpenMAIC/blob/089454b647f55afc5590dab1b8c116018012674d/lib/quiz/grading.ts)
 
 ## World — bilawalsidhu/gods-eye-view (MIT)
 
-Adapted USGS feed selection and GeoJSON normalization. On-demand USGS earthquake data, 2D coordinate plot only. No globe or other live layers.
+Adapted USGS feed selection and GeoJSON normalization. On-demand USGS earthquake data, flat plot and rotatable orthographic globe. Explicit coordinate weather requests use Today and Open-Meteo.
 
 - [src/layers/earthquakes/source.js](https://github.com/bilawalsidhu/gods-eye-view/blob/c91ea58f1396f6d5e482c8ee491555e894955948/src/layers/earthquakes/source.js)
 - [src/layers/earthquakes/records.js](https://github.com/bilawalsidhu/gods-eye-view/blob/c91ea58f1396f6d5e482c8ee491555e894955948/src/layers/earthquakes/records.js)
