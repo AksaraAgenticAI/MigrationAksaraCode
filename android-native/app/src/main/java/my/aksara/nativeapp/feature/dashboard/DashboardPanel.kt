@@ -296,7 +296,8 @@ private const val LAUNCH_MS=130
         .then(touch?.observer ?: Modifier).aksaraMotionClick(hapticFeedback=false,onClick=launch.open)
         .then(touch?.tilt ?: Modifier)
         .semantics(mergeDescendants=true){contentDescription=primary}.testTag("dashboard-module-${module.id}"),
-        radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
+        radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent,
+        surfaceTint=if(AksaraThemeState.isLight) AksaraThemeState.surface else null) {
         if(touch!=null) Box(Modifier.matchParentSize().then(touch.spotlight))
         Column(Modifier.fillMaxWidth().padding(DashboardLayout.CARD_PADDING.dp)) {
             AksaraText(primary,size=16f*fit,line=20f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)
