@@ -82,6 +82,13 @@
    "source": "https://db-ip.com",
    "note": "CONDITION: DB-IP must be credited; Aksara does so in About."
   },
+  "natural-earth-world": {
+   "name": "Natural Earth World land",
+   "version": "ca96624a56bd078437bca8184e78163e5039ad19",
+   "licence": "public domain",
+   "source": "https://github.com/nvkelso/natural-earth-vector/tree/ca96624a56bd078437bca8184e78163e5039ad19",
+   "note": "1:110m land GeoJSON, https://www.naturalearthdata.com/about/terms-of-use/; attribution and SHA-256 in EXPLORE-PORTS.txt."
+  },
   "firestack": {
    "name": "firestack",
    "version": "d3d530ea3e",
@@ -254,6 +261,10 @@
   {
    "path": "^assets/geo/",
    "component": "geo"
+  },
+  {
+   "path": "^assets/world/ne_110m_land\\.geojson$",
+   "component": "natural-earth-world"
   },
   {
    "path": "libgojni",

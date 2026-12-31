@@ -43,3 +43,21 @@ test("every packaged asset and font has an owner in the licence inventory",()=>{
  const listed=read("docs/licenses/components.tsv");
  for(const c of Object.values(rules.components))assert.ok(listed.includes(`\t${c.name}\t`),c.name);
 });
+
+test("World land asset has exact independent public-domain attribution and packaged source notices",()=>{
+ const rules=JSON.parse(read("android-native/ci/license-rules.json"));
+ const asset="assets/world/ne_110m_land.geojson";
+ const entry=rules.apk.find(r=>new RegExp(r.path).test(asset));
+ assert.equal(entry.component,"natural-earth-world");
+ assert.equal(rules.components[entry.component].licence,"public domain");
+ assert.equal(rules.apk.find(r=>new RegExp(r.path).test("assets/world/unverified.geojson")),undefined);
+ const bytes=fs.readFileSync(path.join(root,"android-native/app/src/main",asset));
+ assert.equal(require("node:crypto").createHash("sha256").update(bytes).digest("hex"),"9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9");
+ assert.ok(page.includes("https://www.naturalearthdata.com/about/terms-of-use/"));
+ assert.ok(page.includes('to "EXPLORE-PORTS.txt"'));
+ for(const pin of ["ed150e8900a6b75713d4fd57418ea132e1a0a888","3f26e99824ef9054ede620b407bff3f946551d61","88d1dd039e64e31dc0c211a7acf291a6c055eb1c","28debdaf2fba6f00ca866d9ebac1ea18cbed5c73"]){
+  assert.ok(page.includes(pin),pin);
+  assert.ok(notices.includes(pin),pin);
+  assert.ok(read("android-native/app/src/main/assets/licenses/EXPLORE-PORTS.txt").includes(pin),pin);
+ }
+});
