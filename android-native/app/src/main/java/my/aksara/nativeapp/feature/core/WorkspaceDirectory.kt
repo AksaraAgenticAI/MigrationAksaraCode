@@ -19,15 +19,19 @@ import my.aksara.nativeapp.feature.dashboard.*
 import my.aksara.nativeapp.feature.writing.PersonaTypewriter
 
 /** Directory roots are lazy; module routes continue to use their existing owners. */
-@Composable internal fun WorkspaceDirectory(destination:WorkspaceDestination) {
+@Composable internal fun WorkspaceDirectory(destination:WorkspaceDestination,state:ChatState=ChatState(),onRefresh:()->Unit={},onMode:(String)->Unit={}) {
     val navigation=LocalWorkspaceNavigation.current
     val context=LocalContext.current
     val core=destination==WorkspaceDestination.CORE
     var persona by rememberSaveable{mutableStateOf(false)}
+    // Provider details are a child of Core, not a Chat overlay. Leaving Core closes the detail.
+    var modelPage by remember{mutableStateOf("")}
+    fun backFromModel(){modelPage=AdaptiveMenuRoutes.parent(modelPage)}
+    val ilmu=remember{IlmuCheck()}
     var cortex by rememberSaveable{mutableStateOf(false)}
     var category by rememberSaveable{mutableStateOf<String?>(null)}
     val coreCards=remember{listOf(
-        DashboardModule("persona","Persona.md","","file-text",route="persona"),
+        DashboardModule("persona","Persona","","heart",route="persona"),
         DashboardModule("dreaming-memory","Dreaming Memory","","dreaming-memory",route="memory")
     )}
     val aksaraModules=remember(context){availableModules(DashboardModules.all){moduleResolves(context,it)}}
@@ -37,21 +41,28 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     val aksaraScroll=rememberLazyGridState()
     val cortexScroll=rememberLazyGridState()
     BackHandler(enabled=category==null){
-        if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
+        if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally){
-        WorkspaceHeaderRow{
+        if(modelPage.isNotBlank()) {
+            AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
+                onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh))
+        }else WorkspaceHeaderRow{
             if(persona)WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
             AksaraText(if(persona)"Persona.md" else destination.label,Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
         }
         WorkspaceIslandSlot(false)
-        if(persona){
+        if(modelPage.isNotBlank()){
+            Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp)) {
+                AdaptiveAccessContent(state,onRefresh,expandedId=modelPage,onExpandedChange={modelPage=it},ilmu=ilmu,onMode=onMode)
+            }
+        }else if(persona){
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
         }else{
             if(!core)Row(Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraButton("Explore Aksara",{cortex=false;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(!cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
-                AksaraButton("Explore Cortex",{cortex=true;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+                AksaraButton("Aksara Playground",{cortex=false;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(!cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+                AksaraButton("Cortex Ubuntu LTS",{cortex=true;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
             }
             BoxWithConstraints(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
                 val columns=if(core)2 else DashboardLayout.columns(maxWidth.value,androidx.compose.ui.platform.LocalDensity.current.fontScale)
@@ -64,6 +75,9 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                             if(core){if(item.id=="persona")persona=true else navigation?.fromDirectory(destination,"settings:core-memory")}
                             else category=item.category
                         }
+                    }
+                    if(core)item(key="core-ai-models",span={GridItemSpan(maxLineSpan)}) {
+                        AdaptiveMenuContent(state,showThinking=true,onOpen={modelPage=it})
                     }
                 }
             }

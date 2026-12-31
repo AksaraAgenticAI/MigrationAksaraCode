@@ -183,15 +183,14 @@ test('A quote in the chat has no second entrance to its collection: Explore AKSA
  assert.doesNotMatch(screen,/quoteContinuation|AksaraButton\("Words of Wisdom"/);
  assert.match(read(chat.replace('feature/chat/','feature/dashboard/')+'DashboardModules.kt'),/PHILOSOPHY_ROUTE="quote-library"/);
 });
-test('Settings shares a single icon column and label baseline across account, Adaptive and regular entries',()=>{
+test('Settings shares a single icon column; Core reuses the original provider row',()=>{
  const settings=read(chat+'AksaraCustomize.kt'),account=read(chat+'AksaraLocalAccount.kt'),adaptive=read(chat+'ReactiveControls.kt');
  assert.match(settings,/fun AksaraSettingsAlignedRow/);
  assert.match(settings,/Box\(Modifier.size\(22.dp\),contentAlignment=Alignment.Center\)\{icon\(\)\}/);
  assert.match(account.slice(account.indexOf('fun AksaraAccountCard')),/LocalAccountAvatar\(Modifier\.size\(56\.dp\)\)[\s\S]*uiLabel\("Account","Akaun"\)/);
- const entry=adaptive.slice(adaptive.indexOf('fun AdaptiveEntryRow'));
- assert.match(entry,/AksaraSettingsAlignedRow\("AI Models"/);
- assert.match(entry,/AksaraIcon\("adapter",Modifier.size\(20.dp\)/);
- assert.doesNotMatch(entry,/ReactiveAdaptiveIcon/);
+ assert.doesNotMatch(adaptive,/fun AdaptiveEntryRow/);
+ const core=read(chat.replace('feature/chat/','feature/core/')+'WorkspaceDirectory.kt');
+ assert.match(core,/AdaptiveMenuContent\(state,showThinking=true,onOpen=/);
 });
 
 test('Dashboard Search migration preserves the independent prayer zone input',()=>{

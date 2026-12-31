@@ -88,7 +88,7 @@ class PortalLayoutTest {
 
     @Test fun exploreShowsOnlyModulesThatCanOpen(){
         compose.setContent { exploreDirectory() }
-        compose.onNodeWithText("Explore Aksara").assertIsDisplayed()
+        compose.onNodeWithText("Aksara Playground").assertIsDisplayed()
         val available=availableModules(DashboardModules.all){moduleResolves(compose.activity,it)}.distinctBy{it.category}
         for(module in available) {
             val card=compose.onNodeWithTag("dashboard-module-${module.id}")
@@ -205,7 +205,7 @@ class PortalLayoutTest {
         compose.setContent { CompositionLocalProvider(LocalWorkspaceNavigation provides navigation) {
             exploreDirectory()
         }}
-        compose.onNodeWithText("Explore Cortex").performClick()
+        compose.onNodeWithText("Cortex Ubuntu LTS").performClick()
         val grid=compose.onNodeWithTag("explore-grid")
         for(module in cortexDestinations){
             grid.performScrollToNode(hasTestTag("dashboard-module-${module.id}"))
