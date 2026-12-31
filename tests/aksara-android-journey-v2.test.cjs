@@ -214,6 +214,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(screen,/allowInteraction=!modalActive/);
   assert.match(island,/val ambient=LocalWorkspaceAmbient\.current[^\n]*takeIf\{allowInteraction\}/);
   assert.match(island,/if\(hideAmbientExit\)return@AnimatedVisibility/);
+  assert.match(island,/else if\(!allowInteraction&&lastPrimary\?\.label=="Ambient"\)lastPrimary=null/);
+  assert.match(island,/islandOccupiesSpace=active\|\|\(!hideAmbientExit && lastPrimary!=null/);
   assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
   assert.match(vm,/val question=rawQuestion\n/);

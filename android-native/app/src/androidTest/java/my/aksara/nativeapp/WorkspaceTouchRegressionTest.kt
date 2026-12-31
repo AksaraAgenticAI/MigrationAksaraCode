@@ -22,6 +22,7 @@ import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.LocalBackdrop
 import my.aksara.nativeapp.feature.chat.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -191,13 +192,15 @@ class WorkspaceTouchRegressionTest {
     @Test fun sharedIslandPresentationSurvivesRouteAndModalChanges(){
         var code by mutableStateOf(false)
         var modal by mutableStateOf(false)
+        var ambient by mutableStateOf<String?>("Persistent ambient fixture")
+        var reserved=false
         compose.setContent {
             val haze=remember{dev.chrisbanes.haze.HazeState()}
             CompositionLocalProvider(my.aksara.nativeapp.core.design.LocalBackdrop provides haze,
-                LocalWorkspaceAmbient provides "Persistent ambient fixture",LocalWorkspaceInlineActivity provides false){
+                LocalWorkspaceAmbient provides ambient,LocalWorkspaceInlineActivity provides false){
                 androidx.compose.foundation.layout.Column{
                     WorkspaceIslandSlot(code)
-                    WorkspaceLiveActivity(code,forceVisible=true,allowInteraction=!modal)
+                    WorkspaceLiveActivity(code,forceVisible=true,allowInteraction=!modal,onReserveSpaceChange={reserved=it})
                 }
             }
         }
@@ -207,9 +210,16 @@ class WorkspaceTouchRegressionTest {
         compose.runOnIdle{code=true}
         node.assertIsDisplayed()
         assertEquals(id,node.fetchSemanticsNode().id)
+        // Ambient is not work: a modal suppresses its frame, not its deadline.
         compose.runOnIdle{modal=true}
+        node.assertDoesNotExist()
+        compose.runOnIdle{assertFalse(reserved);modal=false}
         node.assertIsDisplayed()
-        assertEquals(id,node.fetchSemanticsNode().id)
+        // Expiry while covered must not replay the retained message on dismissal.
+        compose.runOnIdle{modal=true}
+        node.assertDoesNotExist()
+        compose.runOnIdle{ambient=null;modal=false}
+        node.assertDoesNotExist()
     }
     @Test fun liveExecutionShowsFriendlyToolsAndLastDreamingRowWithoutFakeWaiting(){
         var chat by mutableStateOf(ChatState(busy=true,mode="gelap",responsePhase="streaming",

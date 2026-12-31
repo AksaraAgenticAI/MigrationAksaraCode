@@ -394,7 +394,13 @@ private fun ThoughtState.shape()=when(this){
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
     val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","Cortex")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
-    SideEffect{if(primary!=null)lastPrimary=primary;if(!interactive)ownExpanded=false}
+    SideEffect{
+        if(primary!=null)lastPrimary=primary
+        // Suppressed ambient has no exit frame to preserve. Clear its retained
+        // presentation so dismissing the modal during an exit cannot replay it.
+        else if(!allowInteraction&&lastPrimary?.label=="Ambient")lastPrimary=null
+        if(!interactive)ownExpanded=false
+    }
     val collapse={ownExpanded=false;onCollapse()}
     val expand={if(openIsland!=null)openIsland() else ownExpanded=true}
     val activityVisibility=remember{MutableTransitionState(false)}
@@ -402,7 +408,7 @@ private fun ThoughtState.shape()=when(this){
     // Only the main workspace host owns Bisik. Preserve external overlays and media artwork.
     val showBisik=forceVisible && chat!=null && expandedByHost!=null && allowInteraction && primary?.media==null
     val hideAmbientExit=!allowInteraction && primary==null && lastPrimary?.label=="Ambient"
-    val islandOccupiesSpace=active||(!hideAmbientExit && (activityVisibility.currentState||activityVisibility.targetState))
+    val islandOccupiesSpace=active||(!hideAmbientExit && lastPrimary!=null && (activityVisibility.currentState||activityVisibility.targetState))
     SideEffect{
         onReserveSpaceChange(islandOccupiesSpace)
         onBisikChange?.invoke(if(showBisik)bisikState(primary,failure) else null)
