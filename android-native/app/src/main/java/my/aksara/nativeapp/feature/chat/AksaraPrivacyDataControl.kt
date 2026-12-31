@@ -53,7 +53,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
         }
         AksaraSettingsCluster(readable=true){
             val ask=uiLabel("Ask","Tanya")
-            AksaraSettingsLine(uiLabel("ILMU Voice Data","Data Suara ILMU"),"microphone",
+            AksaraSettingsLine(uiLabel("ILMU Voice Data","Data Suara ILMU"),"waveform",
                 uiLabel("Active voice audio and selected reading text are sent to ILMU when used.","Audio suara aktif dan teks bacaan terpilih dihantar ke ILMU apabila digunakan.")){
                 AksaraText(on,size=12f,weight=550)
             }
