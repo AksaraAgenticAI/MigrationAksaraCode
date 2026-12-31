@@ -363,7 +363,11 @@ private fun ThoughtState.shape()=when(this){
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
-    SideEffect{onReserveSpaceChange(islandOccupiesSpace)}
+    // Only the main workspace host owns Bisik. Preserve external overlays and media artwork.
+    val showBisik=forceVisible && chat!=null && expandedByHost!=null && allowInteraction && primary?.media==null
+    SideEffect{onReserveSpaceChange(islandOccupiesSpace || showBisik)}
+    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+    if(showBisik) Bisik(bisikState(primary,failure),motion)
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.TopCenter),
@@ -403,7 +407,7 @@ private fun ThoughtState.shape()=when(this){
                     display.media?.let{media->player?.let{swipeMedia(media,it,right,AksaraMonotonicClock.nowMillis())}}
                 },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
+                        if(!showBisik || display.thought==null && display.label!="Ambient") WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
                         val song=display.media
                         if(lyric!=null&&song!=null)SungLine(song,line,lyric,aksaraResolvedTextStyle(14f,14f*1.6f,550,uiExternalStatusTextColor(AksaraUnifiedGlass.primary)),1,Modifier.weight(1f).aksaraMotionChange(lyric))
                         else AksaraText(title?:display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(title?:display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)
@@ -446,6 +450,7 @@ private fun ThoughtState.shape()=when(this){
             }
         }
         if(second!=null)IslandSecondActivity(second){if(interactive)expand()}
+    }
     }
     }
     }
