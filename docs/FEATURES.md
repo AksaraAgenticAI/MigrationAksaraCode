@@ -31,13 +31,9 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Explore — Aksara
 
-- **Video** edits named projects with a dominant preview, thumbnail timeline, split, trim, reorder, undo/redo and audio controls. Actual MP4 output uses precise Media3 H.264/AAC rendering or compatible fast copy; fast copy may begin at preceding keyframes. Send a rendered copy to Editor or a report to Office; no editable multitrack transfer.
-- **Office** has Document, Sheet and Slides workspaces, contextual formatting and real document import/export. Supports multiple named XLSX worksheets, explicit safe numeric formula preview, positioned slide text boxes, seven export formats and selected study handoff. No full rich document fidelity, macro execution or automatic formula recalculation.
-- **Learning** has five activities: Lesson, Classroom, Quiz, Board and Lab, with saved named lessons, private per-lesson Notes, progress, persistent board and solver-backed free fall. Teacher, Peer and Assessment use separate explicitly dispatched real Chat turns, not concurrent agents. Notes stay local unless explicitly shared; course reports can go to Office.
-- **World** shows current or cached USGS M2.5+ data for 24h, 7d or 30d on an interactive globe or flat map. Offline place search, layers, filters, selection, zoom, explicit weather requests through Today, and optional coarse FIRMS CSV import. Locate centres a selected place or map view, not device GPS. The World summary never invents an event or freshness. Reports go to Office or Learning.
-
-Save Office explicitly; Video has named projects and Learning a private lesson library. World retains a private snapshot, Video an export receipt. These records are excluded from backup. The existing approval path permits bounded saved content reads, not automatic library access or mutation. See [native port coverage and limits](integrations/EXPLORE_PORTS.md).
-
+Twelve retained applications open from Explore. Discovery lists registered
+sources without opening their records; reading and disclosing a saved record
+still depend on availability, context settings and explicit approval.
 
 | Application | What it does |
 | --- | --- |
@@ -93,7 +89,7 @@ A provider or model appearing in a list does not mean it is online.
 
 ## More screens
 
-These earlier screenshots predate the current navigation. See the [workspace guide](WORKSPACE_GUIDE.md) for current routes, Bisik, the four native Explore workspaces and branding.
+These earlier screenshots predate the current navigation. See the [workspace guide](WORKSPACE_GUIDE.md) for current routes, Bisik and branding.
 
 **Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 

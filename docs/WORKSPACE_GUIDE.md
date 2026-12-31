@@ -29,12 +29,8 @@ Both changes below are merged in main at da91a04. Check the installed build befo
 
 | Application | Try this | Limit to check |
 | --- | --- | --- |
-| Video | Preview and edit clips through the thumbnail timeline; trim, split, reorder and export H.264/AAC MP4. Send the rendered result to Editor for advanced effects. | One sequential visual track; fast-copy cuts can start at preceding keyframes. Keep source access available. |
-| Office | Open an editable document or the latest completed Chat answer. Export DOCX, XLSX, PPTX, PDF, TSV, Markdown or HTML. | Native workspaces support named worksheets and slide text boxes; complex Office formatting and automatic formula recalculation are not supported. |
-| Learning | Use the saved learning library, five activity tabs, private Notes, quiz, board and free-fall lab. Review AI requests via Chat. | Teacher, Peer and Assessment are sequential user-triggered provider turns, not concurrent agents. |
-| World | Inspect recent USGS earthquakes on a globe or flat plot. Send a location to Learning or a report to Office. | Offline mode restores a snapshot. Locate uses the selected public point, not GPS. Weather lookup is a separate online request. |
 
-For a combined exercise, draft notes in Typewriter, save an editable DOCX, import it into Office and send study notes to Learning. Return quiz results to Office for export. Sharing a saved file with Chat requires an explicit action. Discovery lists supported sources without opening records. Reading and disclosing a saved record still depend on availability, context settings and approval.
+Draft notes in Typewriter and save an editable DOCX. Sharing a saved file with Chat requires an explicit action. Discovery lists supported sources without opening records. Reading and disclosing a saved record still depend on availability, context settings and approval.
 
 ### [#349 · Identity and visibility](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/349)
 

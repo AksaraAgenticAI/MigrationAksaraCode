@@ -220,20 +220,11 @@ test("Bisik identity is always available to the ILMU prompt without retrieval or
  assert.ok(!prompt.includes("PENGETAHUAN PRODUK RELEVAN"));
 });
 
-test("all four workspace sections state actual abilities and upstream limits",()=>{
- for(const [id,required] of Object.entries({
-  "explore-video":["thumbnail timeline","H.264/AAC","one sequential visual track","rendered copy","explicit Apply"],
-  "explore-office":["Document","Spreadsheet","Presentation","explicit safe numeric evaluation","no automatic recalculation","text boxes"],
-  "explore-learning":["whiteboard","Teacher","Peer","Assessment","free-fall","No concurrent roundtable"],
-  "explore-world":["Natural Earth","USGS M2.5+","5° thermal anomaly","not confirmed fires","No earthquake prediction"]
- })){
-  const product=section(id).text.toLowerCase();
-  for(const fact of required)assert.ok(product.includes(fact.toLowerCase()),id+" "+fact);
- }
- const cross=section("explore-workflows").text;
- assert.match(cross,/explore.read is read-only/);
- assert.match(cross,/not a dispatched AI action/);
- assert.match(cross,/never claim transfer/i);
+test("removed workspace sections are absent and retirement is accurate",()=>{
+ for(const id of ["explore-video","explore-office","explore-learning","explore-world","explore-workflows"])
+  assert.equal(B.SECTIONS.find(s=>s.id===id),undefined,id);
+ assert.match(section("retired-features").text,/Video, Office, Learning dan World workspace native telah dibuang/);
+ assert.match(section("explore-content").text,/Editor \(Concat\) handles video projects and Typewriter handles documents/);
  assert.match(section("bisik-identity").text,/launcher, splash, shortcuts dan About Aksara/);
  assert.match(section("bisik-identity").text,/64dp dalam header 72dp/);
  assert.doesNotMatch(section("bisik-identity").text,/hotfix berasingan/);

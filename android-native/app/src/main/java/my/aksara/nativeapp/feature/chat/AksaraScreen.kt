@@ -85,7 +85,7 @@ internal fun overlayNeedsImeSpace(kind:String):Boolean = kind.startsWith("settin
 )
 
 /** Overlay pages that rebuild completely from their route after process death. */
-internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather","crypto","video","office","learning","world")
+internal val RestorableOverlayRoutes=setOf("connectors","dashboard","settings","library","quote-library","gutenberg","studio","studio-video","writing","weather","crypto")
 
 /** Overlays that take the whole screen; everything else is a panel with the chat and its wallpaper still in view. */
 internal fun coversScene(kind:String):Boolean = overlayPage(kind)||kind.startsWith("settings")||
@@ -106,7 +106,7 @@ internal fun flowsAway(kind:String):Boolean = !kind.startsWith("voice")&&
 
 /** Pages that remember whether the Dashboard, Settings, Attachment or the chat opened them. */
 internal fun overlayPage(kind:String):Boolean = kind in setOf(
-    "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather","crypto","video","office","learning","world",
+    "library","quote-library","gutenberg","novel","studio","studio-video","writing","weather","crypto",
     "explorer"
 )
 
@@ -1414,29 +1414,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 else if(overlay=="gutenberg") GutenbergLibrary(onClose={dismissOverlay()})
                 else if(overlay=="weather") my.aksara.nativeapp.feature.weather.WeatherExperience(onClose={dismissOverlay()})
                 else if(overlay=="crypto") my.aksara.nativeapp.feature.crypto.CryptoExperience(onClose={dismissOverlay()})
-                else if(overlay=="video"||overlay=="office"||overlay=="learning"||overlay=="world") my.aksara.nativeapp.feature.explore.ExploreApp(
-                    overlay, { state.messages.lastOrNull { it.role=="assistant" && !it.incomplete }?.text.orEmpty() },
-                    { prompt ->
-                        // An explicitly prepared cross-app Chat draft belongs in Chat,
-                        // not behind the directory to which Back normally returns.
-                        appendSpeech(prompt)
-                        workspaceNavigation?.select(WorkspaceDestination.CHAT)
-                        dismissOverlay()
-                    },
-                    { lesson ->
-                        if(lesson.isEmpty()) {
-                            if(listen.activeId=="explore-lesson")listen.stop()
-                        } else {
-                            val locale=java.util.Locale.getDefault()
-                            listen.read("explore-lesson",SpokenText.reply(lesson,locale),0,null)
-                        }
-                    },
-                    sendClassroom={prompt->
-                        if(state.loaded&&!state.busy&&!attachmentLoading&&attachmentName.isNullOrBlank()&&draft.isBlank()&&editingId==null)submit(prompt) else false
-                    },
-                    replyFor={prompt->matchingClassroomReply(state.messages,prompt)},
-                    chatReady=state.loaded&&!state.busy&&!attachmentLoading&&attachmentName.isNullOrBlank()&&draft.isBlank()&&editingId==null
-                ){dismissOverlay()}
                 else if(overlay=="writing") my.aksara.nativeapp.feature.writing.WritingStudio(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->
                     if(onQuote(question)){closeOverlay();autoFollow=true}

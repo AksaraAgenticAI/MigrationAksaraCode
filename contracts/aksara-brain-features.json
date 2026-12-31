@@ -12,46 +12,6 @@
    "core": true
   },
   {
-   "name": "Video",
-   "section": "explore-video",
-   "source": [
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/VideoWorkspace.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/VideoProjects.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/PreciseVideoExport.kt"
-   ],
-   "core": true
-  },
-  {
-   "name": "Office",
-   "section": "explore-office",
-   "source": [
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeWorkspace.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeWorkspaceModel.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeFiles.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/OfficeCalculation.kt"
-   ],
-   "core": true
-  },
-  {
-   "name": "Learning",
-   "section": "explore-learning",
-   "source": [
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/LearningWorkspace.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/LearningLibrary.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/LearningLibraryStore.kt"
-   ],
-   "core": true
-  },
-  {
-   "name": "World",
-   "section": "explore-world",
-   "source": [
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/WorldWorkspace.kt",
-    "android-native/app/src/main/java/my/aksara/nativeapp/feature/explore/WorldNavigation.kt"
-   ],
-   "core": true
-  },
-  {
    "name": "Persona.md",
    "section": "aksara-overview",
    "source": [

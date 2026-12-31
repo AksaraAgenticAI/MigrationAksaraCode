@@ -176,15 +176,3 @@ The Crypto page requests prices from CoinGecko (credited with a link under About
 - [ ] Obtain qualified legal review of the AGPL-3.0 distribution obligations before stable/public release.
 
 No legal clearance is claimed by this file. It records available evidence and technical conclusions so unresolved items remain visible rather than being silently assigned a permissive license.
-## Explore native ports
-
-- [Video — Augani/openreel-video (MIT)](https://github.com/Augani/openreel-video/tree/ed150e8900a6b75713d4fd57418ea132e1a0a888)
-- [Office — genspark-ai/genoffice (Apache-2.0)](https://github.com/genspark-ai/genoffice/tree/67c5ccd1832138a23dad232b05c2b0bb43b492e1)
-- [Learning — THU-MAIC/OpenMAIC (MIT)](https://github.com/THU-MAIC/OpenMAIC/tree/089454b647f55afc5590dab1b8c116018012674d)
-- [World — bilawalsidhu/gods-eye-view (MIT)](https://github.com/bilawalsidhu/gods-eye-view/tree/c91ea58f1396f6d5e482c8ee491555e894955948)
-
-- Additional pinned sources: [GenOffice](https://github.com/genspark-ai/genoffice/tree/3f26e99824ef9054ede620b407bff3f946551d61), [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC/tree/88d1dd039e64e31dc0c211a7acf291a6c055eb1c), [God’s Eye View](https://github.com/bilawalsidhu/gods-eye-view/tree/28debdaf2fba6f00ca866d9ebac1ea18cbed5c73).
-- [Natural Earth 1:110m land](https://github.com/nvkelso/natural-earth-vector/blob/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_land.geojson): [public domain](https://www.naturalearthdata.com/about/terms-of-use/), packaged offline map. USGS and NASA FIRMS data are not bundled.
-- [Natural Earth offline populated places](https://github.com/bilawalsidhu/gods-eye-view/blob/28debdaf2fba6f00ca866d9ebac1ea18cbed5c73/src/data/local_data/natural_earth/populated_places.json): separately public-domain data from pinned Natural Earth, exact hash in EXPLORE-PORTS.txt. No individual tracking or private infrastructure data.
-
-See [modified sources](docs/integrations/EXPLORE_PORTS.md) and [packaged licenses and notices](android-native/app/src/main/assets/licenses/EXPLORE-PORTS.txt).

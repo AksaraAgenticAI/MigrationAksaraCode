@@ -79,10 +79,6 @@ Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (de
 | Philosophy | Words of Wisdom, with their sources |
 | Typewriter | Drafts and pages |
 | Literature | Puisi Gaya Bebas and the novel *Antara Cahaya dan Gelap* |
-| Video | Native timeline, preview and MP4 export |
-| Office | Document, spreadsheet and presentation workspaces |
-| Learning | Saved lessons, classroom, quizzes, board and lab |
-| World | Interactive globe and public geospatial data |
 
 All of them are part of Aksara. Nothing else needs installing.
 

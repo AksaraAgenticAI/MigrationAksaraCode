@@ -102,7 +102,7 @@ import kotlinx.coroutines.*
                 AksaraText("Activating a personal provider may incur charges.",size=13f,color=AksaraUnifiedGlass.secondary)
             }
         }
-        if(slot==CortexSlot.MAIN&&data.active!=null)AksaraText("Applies to the next Ubuntu shell. Programs in that shell can access the selected API key.",size=13f,color=AksaraUnifiedGlass.secondary)
+        if(slot==CortexSlot.MAIN&&data.active!=null)AksaraText("The selected API key is available only to scoped agent processes, never to the interactive Ubuntu shell.",size=13f,color=AksaraUnifiedGlass.secondary)
     }
     if(busy)AksaraText("Working…",size=13f)
     if(notice.isNotBlank())AksaraText(notice,size=13f,color=AksaraUnifiedGlass.secondary)

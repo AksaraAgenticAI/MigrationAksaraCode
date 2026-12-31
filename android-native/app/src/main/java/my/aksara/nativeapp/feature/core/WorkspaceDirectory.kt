@@ -74,8 +74,14 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
                 onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh,byok))
         }else WorkspaceHeaderRow{
-            if(persona)WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
-            AksaraText(if(persona)"Persona.md" else destination.label,Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
+            if(persona){
+                WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
+                AksaraText("Persona.md",Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
+            }else{
+                WorkspaceHeaderIcon("menu","Dashboard",{navigation?.page("dashboard")})
+                Spacer(Modifier.weight(1f))
+                WorkspaceHeaderIcon("settings","Settings",{navigation?.page("settings")})
+            }
         }
         WorkspaceIslandSlot(false)
         if(modelPage.isNotBlank()){
@@ -90,20 +96,22 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                 val columns=if(core)2 else DashboardLayout.columns(maxWidth.value,androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 val fit=dashboardTitleFit(cards,maxWidth,columns)
                 val heights=dashboardCardHeights(cards,maxWidth,columns,fit)
-                LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.fillMaxSize().testTag("explore-grid"),state=if(cortex)cortexScroll else aksaraScroll,
+                val edgeRoom=remember{EdgeRoom()}
+                val edge=rememberScrollEdge(edgeRoom,above=WorkspaceHeaderHeight,below=56.dp)
+                val beyond=remember(if(cortex)cortexScroll else aksaraScroll){(if(cortex)cortexScroll else aksaraScroll).beyond()}
+                LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.fillMaxSize().edgeRoom(edgeRoom).scrollEdge(edge,beyond).testTag("explore-grid"),state=if(cortex)cortexScroll else aksaraScroll,
                     contentPadding=PaddingValues(DashboardLayout.PADDING.dp),horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)){
                     itemsIndexed(cards,key={_,item->item.id}){index,item->
                         DashboardCard(item,heights[index],fit){
                             if(core){if(item.id=="persona")persona=true else navigation?.fromDirectory(destination,"settings:core-memory")}
-                            else if(!cortex&&item.route in DashboardModules.nativeWorkspaceRoutes){
-                                launchCard=item.id
-                                navigation?.fromDirectory(destination,requireNotNull(item.route))
-                            }
                             else category=item.category
                         }
                     }
                     if(core)item(key="core-ai-models",span={GridItemSpan(maxLineSpan)}) {
                         AdaptiveMenuContent(state,showThinking=false,onOpen={modelPage=it})
+                    }
+                    if(core)item(key="core-open-source-journal",span={GridItemSpan(maxLineSpan)}) {
+                        OpenSourceJournal()
                     }
                 }
             }

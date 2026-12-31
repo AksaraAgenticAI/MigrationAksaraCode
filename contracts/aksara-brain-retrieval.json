@@ -30,8 +30,7 @@
     "first": "aksara-overview"
    },
    "ranked": [
-    "aksara-overview",
-    "explore-workflows"
+    "aksara-overview"
    ]
   },
   {
@@ -127,8 +126,8 @@
    },
    "ranked": [
     "customization",
-    "execution-local-media",
     "retired-features",
+    "execution-local-media",
     "sara-character"
    ]
   },
@@ -191,8 +190,7 @@
    "ranked": [
     "studio-antara",
     "execution-paid-media",
-    "execution-local-media",
-    "aksara-dashboard"
+    "execution-local-media"
    ]
   },
   {
@@ -249,8 +247,7 @@
    },
    "ranked": [
     "cortex-workstation",
-    "customization",
-    "explore-video"
+    "customization"
    ]
   },
   {
@@ -313,8 +310,7 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "aksara-dashboard",
-    "feature-status"
+    "aksara-dashboard"
    ]
   },
   {
@@ -557,8 +553,7 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity",
-    "explore-learning"
+    "reverse-gravity"
    ]
   },
   {
@@ -586,8 +581,8 @@
     ]
    },
    "ranked": [
-    "reverse-gravity",
     "liquid-touch",
+    "reverse-gravity",
     "creator-philosophy",
     "linux-agent"
    ]
@@ -849,7 +844,7 @@
    "ranked": [
     "writing-studio",
     "explore-content",
-    "explore-office"
+    "settings-map"
    ]
   },
   {
@@ -938,7 +933,8 @@
     "first": "dashboard-widgets"
    },
    "ranked": [
-    "dashboard-widgets"
+    "dashboard-widgets",
+    "writing-studio"
    ]
   },
   {
@@ -1063,8 +1059,7 @@
     "first": "execution-editor-debugger"
    },
    "ranked": [
-    "execution-editor-debugger",
-    "cortex-workstation"
+    "execution-editor-debugger"
    ]
   },
   {
@@ -1116,7 +1111,7 @@
     "execution-local-media",
     "document-intelligence",
     "cortex-workstation",
-    "explore-video"
+    "studio-antara"
    ]
   },
   {
@@ -1272,7 +1267,7 @@
     "liquid-touch",
     "feature-status",
     "local-runtimes",
-    "execution-editor-debugger"
+    "cortex-agents"
    ]
   },
   {
@@ -1439,9 +1434,7 @@
    },
    "ranked": [
     "integrated-apps",
-    "aksara-dashboard",
-    "customization",
-    "explore-workflows"
+    "customization"
    ]
   },
   {
@@ -1454,7 +1447,7 @@
     "integrated-apps",
     "forge-product",
     "creator-philosophy",
-    "explore-workflows"
+    "aksara-overview"
    ]
   },
   {
@@ -1761,7 +1754,6 @@
    },
    "ranked": [
     "provider-access",
-    "explore-workflows",
     "document-intelligence"
    ]
   },
@@ -2091,20 +2083,6 @@
    ]
   },
   {
-   "id": "explore-apps",
-   "question": "How do I send the USGS earthquakes table to Office and start a quiz in Learning?",
-   "expect": {
-    "includes": [
-     "explore-workflows"
-    ]
-   },
-   "ranked": [
-    "explore-workflows",
-    "explore-world",
-    "explore-learning"
-   ]
-  },
-  {
    "id": "bisik-identity",
    "question": "Siapa Bisik, maskot fennec fox dengan telinga tegak dan terkulai?",
    "expect": {
@@ -2113,55 +2091,6 @@
    "ranked": [
     "bisik-identity",
     "sara-character"
-   ]
-  },
-  {
-   "id": "explore-video-ms",
-   "question": "Macam mana trim dan split klip dalam timeline Video, kemudian export MP4?",
-   "expect": {
-    "first": "explore-video"
-   },
-   "ranked": [
-    "explore-video",
-    "conversation-history",
-    "explore-workflows",
-    "execution-local-media"
-   ]
-  },
-  {
-   "id": "explore-office-en",
-   "question": "How do I edit a spreadsheet worksheet and formula bar in Office and export XLSX?",
-   "expect": {
-    "first": "explore-office"
-   },
-   "ranked": [
-    "explore-office",
-    "memory-control",
-    "explore-workflows",
-    "explore-video"
-   ]
-  },
-  {
-   "id": "explore-learning-ms",
-   "question": "Macam mana AI Classroom Teacher Peer Assessment dan whiteboard Learning berfungsi?",
-   "expect": {
-    "first": "explore-learning"
-   },
-   "ranked": [
-    "explore-learning",
-    "explore-workflows"
-   ]
-  },
-  {
-   "id": "explore-world-en",
-   "question": "How do World globe location search, USGS earthquakes and FIRMS thermal layers work?",
-   "expect": {
-    "first": "explore-world"
-   },
-   "ranked": [
-    "explore-world",
-    "offline-use",
-    "explore-workflows"
    ]
   },
   {
