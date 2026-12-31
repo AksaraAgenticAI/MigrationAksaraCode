@@ -74,7 +74,20 @@ internal object ExploreContent {
         try{
             my.aksara.nativeapp.feature.backup.RestoreRecovery.requireReady()
             when(module){
-                "video","office","learning","world"->{
+                "video"->{
+                    val store=my.aksara.nativeapp.feature.explore.ExploreStore
+                    val timeline=my.aksara.nativeapp.feature.explore.VideoTimeline.savedSummary(store.read(context,"timeline"))
+                    val receipt=store.read(context,"video")
+                    val body=when{
+                        selector.equals("timeline",true)->timeline
+                        selector.equals("export",true)->receipt
+                        selector.isBlank()||selector.equals(target.primary,true)->listOf(timeline,receipt).filter{it.isNotBlank()}.joinToString("\n\n")
+                        else->""
+                    }
+                    if(body.isBlank())unavailable(target.primary,"No matching saved timeline or export receipt.")
+                    else Result("Source: Video · saved local metadata only\n"+bounded(body,MAX_REFERENCE-500),true)
+                }
+                "office","learning","world"->{
                     val saved=my.aksara.nativeapp.feature.explore.ExploreStore.read(context,module)
                     if(saved.isBlank())unavailable(target.primary,"No local copy saved.")
                     else if(selector.isBlank()||selector.equals(target.primary,true))

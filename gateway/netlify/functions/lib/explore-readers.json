@@ -21,7 +21,7 @@
   "cortex-backup": "backup and restore status",
   "cortex-packages": "developer package groups",
   "cortex-storage": "storage and bounded home listing",
-  "video": "last clip export metadata",
+  "video": "saved timeline and export metadata only",
   "office": "saved document text",
   "learning": "saved study notes",
   "world": "last timestamped USGS snapshot"

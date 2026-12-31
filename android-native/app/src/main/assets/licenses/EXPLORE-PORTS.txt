@@ -1,6 +1,6 @@
 Video — Augani/openreel-video (MIT)
 https://github.com/Augani/openreel-video @ ed150e8900a6b75713d4fd57418ea132e1a0a888
-Modified for Aksara. Adapted exclusive right-edge preview timing. Android handles single-clip playback and MP4 stream copying from the preceding sync sample. Compatible clips share a video track. Choose original audio, mute or replacement AAC. Preview plays the source cut.
+Modified for Aksara. Adapted exclusive right-edge preview timing and single-track source fragments/ripple positions from apps/web/src/services/dynamic-trim.ts, packages/core/src/editing/clip-fragments.ts and packages/core/src/editing/ripple-trim-playhead.ts. Native Media3 precise rendering and fast compatible MP4 stream copy; native timeline editing and reviewed metadata-only AI proposals. No upstream web/desktop runtime, bundled GPL sidecars, assets or models.
 
 LICENSE
 MIT License

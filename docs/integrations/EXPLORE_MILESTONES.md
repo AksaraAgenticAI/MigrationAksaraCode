@@ -28,3 +28,10 @@ MIT source only, relevant blob unchanged. Existing USGS 24h M2.5+, private snaps
 ## Acceptance rules
 
 All 26 existing registered readers must remain discoverable, actual scoped authorized reads and honest availability, no new unrestricted mutations. Add real safe cross-app handoffs through existing runtime. Every claim must cite tested execution; distinguish native CI, external readers, real data, provider execution and physical device. Final report and mockups after milestones and exact head CI. No production deployment.
+
+## Video milestone implementation — candidate
+
+- Fixed baseline red documentation index (the checkpoint itself was unlisted); added docs/README link.
+- Added portable single-track source-range model from OpenReel and precise Android Media3 Transformer using existing 1.11.1 dependency, preserve fast copy, timeline selection/split/reorder/replace/undo, rendered preview, saved mode and URI grants. Existing Editor owns multitrack effects. Added correlated token and local fingerprint for metadata-only AI plan via existing Chat; exact constrained ranges and source indices only, no file paths, automatic actions or direct provider. Explicit preview and Apply, restored timeline required. Video approved `explore.read` returns sanitized saved time ranges/receipt, not raw URIs.
+- Media3 exact 1.11.1 AAR and upstream source signature inspection, local isolated Kotlin 2.2.21 compile against Android 15 + Media3 jars PASS. Real fixture: generated 2s red/blue H264 160x96 20fps, only initial keyframe. New Forge Android test renders non-keyframe blue→red 700ms each, inspects actual output duration, frames and muted audio. Pending CI; no physical PASS.
+- Remaining Video gaps: no arbitrary OpenReel effect/AI frame analysis parity, no claim all formats/physical codecs. Existing native Editor provides separate advanced editing. Actual ILMU proposal and device model verification remain pending.

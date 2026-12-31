@@ -4,8 +4,10 @@ Modified Kotlin adaptations in feature/explore/ExploreEngines.kt. The original a
 
 ## Video — Augani/openreel-video (MIT)
 
-Adapted exclusive right-edge preview timing. Android handles single-clip playback and MP4 stream copying from the preceding sync sample. Compatible clips share a video track. Choose original audio, mute or replacement AAC. Preview plays the source cut.
+Adapted exclusive right-edge preview timing and single-track source-range splitting/ripple positions. Android Media3 (already bundled via Mochy) renders selected cuts, or choose the original fast MP4 stream-copy mode starting at the previous sync sample. Native timeline supports selection, split, replace range, reorder, undo, saved grants and metadata-only Chat edit proposals requiring explicit review/application. Original, muted or replacement AAC audio. Preview plays the selected source cut; multitrack effects remain in Editor. No AI frame access or browser runtime.
 
+- [packages/core/src/editing/clip-fragments.ts](https://github.com/Augani/openreel-video/blob/ed150e8900a6b75713d4fd57418ea132e1a0a888/packages/core/src/editing/clip-fragments.ts)
+- [packages/core/src/editing/ripple-trim-playhead.ts](https://github.com/Augani/openreel-video/blob/ed150e8900a6b75713d4fd57418ea132e1a0a888/packages/core/src/editing/ripple-trim-playhead.ts)
 - [apps/web/src/services/dynamic-trim.ts](https://github.com/Augani/openreel-video/blob/ed150e8900a6b75713d4fd57418ea132e1a0a888/apps/web/src/services/dynamic-trim.ts)
 
 ## Office — genspark-ai/genoffice (Apache-2.0)

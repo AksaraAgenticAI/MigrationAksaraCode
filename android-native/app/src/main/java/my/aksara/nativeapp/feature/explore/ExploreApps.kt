@@ -95,7 +95,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
                         "office"->Office(work,office,{office=it}){send("learning",it)}
                         "learning"->Learning(work,study,{study=it},compose,speak,reply){send("office",it)}
                         "world"->World(work,{send("learning",it)}){send("office",it)}
-                        "video"->Video(work){send("office",it)}
+                        "video"->Video(work,compose,reply){send("office",it)}
                     }
                 }
             }
@@ -373,7 +373,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
 }
 
-@Composable private fun Video(work:Work,report:(String)->Unit){
+@Composable private fun Video(work:Work,compose:(String)->Unit,reply:()->String,report:(String)->Unit){
     val context=LocalContext.current
     var source by remember{mutableStateOf<Uri?>(null)}
     var player by remember{mutableStateOf<VideoView?>(null)}
@@ -385,6 +385,42 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     var cuts by remember{mutableStateOf(emptyList<ClipExport.Cut>())}
     var soundtrack by remember{mutableStateOf<Uri?>(null)}
     var mute by remember{mutableStateOf(false)}
+    var precise by remember{mutableStateOf(true)}
+    var selected by remember{mutableIntStateOf(-1)}
+    var pendingRange by remember{mutableStateOf<Pair<Long,Long>?>(null)}
+    var previous by remember{mutableStateOf<List<ClipExport.Cut>?>(null)}
+    var editGoal by remember{mutableStateOf("")}
+    var proposal by remember{mutableStateOf<List<VideoSlice>?>(null)}
+    var previewFile by remember{mutableStateOf<File?>(null)}
+    var renderedPlayer by remember{mutableStateOf<VideoView?>(null)}
+    fun slices()=cuts.map{VideoSlice(it.source.toString(),it.start,it.end)}
+    fun apply(items:List<VideoSlice>){
+        previous=cuts
+        cuts=items.map{ClipExport.Cut(Uri.parse(it.source),it.start,it.end)}
+        selected=-1;receipt="";proposal=null
+    }
+    fun selectCut(index:Int){
+        val cut=cuts[index]
+        selected=index
+        if(source==cut.source&&duration>=cut.end){
+            start=cut.start;end=cut.end;player?.pause();player?.seekTo(start.toInt())
+        }else{
+            player?.stopPlayback();duration=0;start=0;end=0
+            pendingRange=cut.start to cut.end
+            source=cut.source;player?.setVideoURI(cut.source)
+        }
+    }
+    suspend fun persistTimeline(timeline:List<ClipExport.Cut>,audio:Uri?,silent:Boolean,accurate:Boolean){
+        withContext(Dispatchers.IO){
+            val items=org.json.JSONArray()
+            timeline.forEach{c->items.put(org.json.JSONObject().put("uri",c.source.toString()).put("start",c.start).put("end",c.end))}
+            val data=org.json.JSONObject().put("items",items).put("audio",audio?.toString().orEmpty()).put("mute",silent).put("precise",accurate)
+            (timeline.map{it.source}+listOfNotNull(audio)).distinct().forEach{
+                context.contentResolver.takePersistableUriPermission(it,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            ExploreStore.save(context,"timeline",data.toString())
+        }
+    }
     val selectAudio=rememberLauncherForActivityResult(OpenDocument()){uri->
         if(uri!=null){soundtrack=uri;mute=false}
     }
@@ -392,23 +428,27 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     val pick=rememberLauncherForActivityResult(OpenDocument()){uri->
         if(uri!=null){
             player?.stopPlayback()
-            start=0;duration=0;end=0;receipt="";work.message=""
+            start=0;duration=0;end=0;receipt="";work.message="";selected=-1;pendingRange=null
             source=uri
             player?.setVideoURI(uri)
         }
     }
-    fun render(destination:Uri?){
+    fun render(destination:Uri?,preview:Boolean=false){
         val uri=source?:return
+        if(cuts.isEmpty()&&end<=start)return
         val timeline=cuts.ifEmpty{listOf(ClipExport.Cut(uri,start,end))}
         val audio=soundtrack
         val silent=mute
+        val accurate=precise
         player?.pause()
         work.run{
             val folder=File(context.cacheDir,"studio-editor")
             val temp=withContext(Dispatchers.IO){folder.mkdirs();File.createTempFile("clip-",".mp4",folder)}
+            var handedToEditor=false
             try{
-                val result=withContext(Dispatchers.IO){
-                    val output=ClipExport.write(context,timeline,audio,silent,temp)
+                val result=if(accurate)PreciseVideoExport.write(context,timeline,audio,silent,temp).report()
+                    else withContext(Dispatchers.IO){ClipExport.write(context,timeline,audio,silent,temp).report()}
+                withContext(Dispatchers.IO){
                     if(destination!=null){
                         requireNotNull(context.contentResolver.openOutputStream(destination,"wt")).use{out->
                             temp.inputStream().use{input->
@@ -422,17 +462,36 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
                             }
                         }
                     }
-                    output
                 }
-                if(destination==null)StudioEditor.open(context,temp,"video/mp4")
-                receipt=result.report()
-                withContext(Dispatchers.IO){ExploreStore.save(context,"video",result.report())}
-            }finally{if(destination!=null||receipt.isEmpty())temp.delete()}
+                if(preview){
+                    player?.stopPlayback();player=null
+                    previewFile=temp;handedToEditor=true
+                }else{
+                    if(destination==null){StudioEditor.open(context,temp,"video/mp4");handedToEditor=true}
+                    receipt=result
+                    withContext(Dispatchers.IO){ExploreStore.save(context,"video",result)}
+                }
+            }finally{if(!handedToEditor)temp.delete()}
         }
     }
     val save=rememberLauncherForActivityResult(CreateDocument("video/mp4")){if(it!=null)render(it)}
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP){player?.pause()}
-    DisposableEffect(Unit){onDispose{player?.stopPlayback()}}
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP){player?.pause();renderedPlayer?.pause()}
+    DisposableEffect(Unit){onDispose{player?.stopPlayback();renderedPlayer?.stopPlayback();previewFile?.delete()}}
+    previewFile?.let{file->
+        AksaraText(uiLabel("Rendered timeline preview","Pratonton garis masa dirender"),weight=600)
+        AndroidView(factory={ctx->VideoView(ctx).also{view->
+            renderedPlayer=view;view.setVideoPath(file.path)
+            view.setMediaController(android.widget.MediaController(ctx))
+            view.setOnErrorListener{_,_,_->work.message=bad;true}
+            view.setOnPreparedListener{view.start()}
+        }},modifier=Modifier.fillMaxWidth().height(260.dp))
+        Action("Back to timeline","Kembali ke garis masa"){
+            renderedPlayer?.stopPlayback();renderedPlayer=null
+            file.delete();previewFile=null
+            if(end>start)pendingRange=start to end
+        }
+        return
+    }
     Action("Open video","Buka video",!work.busy){pick.launch(arrayOf("video/*"))}
     Action("Restore saved timeline","Pulihkan garis masa",!work.busy){
         work.run{
@@ -449,13 +508,10 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
                     ClipExport.Cut(uri(part.getString("uri")),part.getLong("start"),part.getLong("end"))
                 }
                 require(restored.isNotEmpty())
-                Triple(restored,data.optString("audio").takeIf{it.isNotEmpty()}?.let{uri(it)},data.getBoolean("mute"))
+                Pair(Triple(restored,data.optString("audio").takeIf{it.isNotEmpty()}?.let{uri(it)},data.getBoolean("mute")),data.optBoolean("precise",true))
             }
-            cuts=saved.first;soundtrack=saved.second;mute=saved.third
-            player?.stopPlayback()
-            duration=0;start=0;end=0;receipt=""
-            source=cuts.first().source
-            player?.setVideoURI(cuts.first().source)
+            previous=cuts;cuts=saved.first.first;soundtrack=saved.first.second;mute=saved.first.third;precise=saved.second
+            receipt="";proposal=null;selectCut(0)
         }
     }
     if(source!=null){
@@ -464,9 +520,12 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
             view.setOnErrorListener{_,_,_->work.message=bad;true}
             view.setOnPreparedListener{media->
                 duration=media.duration.toLong().coerceAtLeast(0)
-                end=duration
+                val requested=pendingRange
+                pendingRange=null
+                if(requested!=null&&requested.second<=duration){start=requested.first;end=requested.second}
+                else{start=0;end=duration;if(requested!=null)work.message=bad}
                 fps=runCatching{media.trackInfo.first{it.trackType==android.media.MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO}.format!!.getInteger(android.media.MediaFormat.KEY_FRAME_RATE).toDouble()}.getOrDefault(30.0)
-                view.seekTo(0)
+                view.seekTo(start.toInt())
             }
             view.setMediaController(android.widget.MediaController(ctx))
             view.setVideoURI(requireNotNull(source))
@@ -492,33 +551,71 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
             }
         }
         Action("Reset range","Tetapkan semula julat",!work.busy){start=0;end=duration}
-        AksaraText(uiLabel("MP4 starts at the previous keyframe. Keep the original file.","MP4 bermula pada bingkai utama sebelumnya. Kekalkan fail asal."),size=12f)
+        Action(if(precise)"Render: precise cuts" else "Render: fast keyframe copy",if(precise)"Render: potongan tepat" else "Render: salin bingkai utama",!work.busy){precise=!precise}
+        AksaraText(if(precise)uiLabel("Renders selected ranges using Android codecs.","Render julat terpilih menggunakan codec Android.") else uiLabel("Fast copy starts at the previous keyframe; matching codecs required.","Salinan pantas bermula pada bingkai utama sebelumnya; codec mesti sepadan."),size=12f)
         Action("Add cut to timeline","Tambah potongan ke garis masa",!work.busy&&duration>0){
-            cuts=cuts+ClipExport.Cut(requireNotNull(source),start,end)
+            apply(slices()+VideoSlice(requireNotNull(source).toString(),start,end))
         }
         if(cuts.isNotEmpty()){
-            AksaraText(uiLabel("Only listed cuts are exported. Use matching codecs and dimensions.","Hanya potongan tersenarai dieksport. Gunakan codec dan dimensi sepadan."))
+            val timeline=slices()
+            AksaraText(uiLabel("Timeline","Garis masa")+" · ${VideoTimeline.duration(timeline)} ms",weight=600)
+            AksaraText(uiLabel("Only listed cuts are exported.","Hanya potongan tersenarai dieksport."))
             cuts.forEachIndexed{i,c->
-                AksaraText("${i+1} · ${c.start} – ${c.end} ms")
-                if(i>0)Action("Move up","Naikkan",!work.busy){
-                    cuts=cuts.toMutableList().apply{java.util.Collections.swap(this,i,i-1)}
+                val offset=VideoTimeline.startOf(timeline,i)
+                AksaraButton("${if(selected==i)"● " else ""}${i+1} · $offset ms · ${c.start}–${c.end} ms",{selectCut(i)},Modifier.fillMaxWidth(),enabled=!work.busy)
+                if(selected==i){
+                    Action("Split at playhead","Pisah pada playhead",!work.busy&&duration>0){
+                        val time=player?.currentPosition?.toLong()?:0L
+                        if(time>c.start&&time<c.end){precise=true;apply(VideoTimeline.split(slices(),i,time))}
+                        else work.message=uiLabel("Move the playhead inside this cut.","Gerakkan playhead ke dalam potongan ini.")
+                    }
+                    Action("Replace selected range","Ganti julat dipilih",!work.busy&&duration>0&&end>start&&source==c.source){
+                        apply(slices().toMutableList().apply{set(i,VideoSlice(c.source.toString(),start,end))})
+                    }
+                    if(i>0)Action("Move up","Naikkan",!work.busy){apply(VideoTimeline.move(slices(),i,i-1))}
+                    if(i<cuts.lastIndex)Action("Move down","Turunkan",!work.busy){apply(VideoTimeline.move(slices(),i,i+1))}
+                    Action("Remove cut","Buang potongan",!work.busy){apply(slices().filterIndexed{j,_->j!=i})}
                 }
-                Action("Remove cut","Buang potongan",!work.busy){cuts=cuts.filterIndexed{j,_->j!=i}}
             }
             Action("Save timeline and retain file access","Simpan garis masa dan kekalkan akses fail",!work.busy){
                 val timeline=cuts
                 val audio=soundtrack
                 val silent=mute
-                work.run{withContext(Dispatchers.IO){
-                    val items=org.json.JSONArray()
-                    timeline.forEach{c->items.put(org.json.JSONObject().put("uri",c.source.toString()).put("start",c.start).put("end",c.end))}
-                    val data=org.json.JSONObject().put("items",items).put("audio",audio?.toString().orEmpty()).put("mute",silent)
-                    (timeline.map{it.source}+listOfNotNull(audio)).distinct().forEach{
-                        context.contentResolver.takePersistableUriPermission(it,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    ExploreStore.save(context,"timeline",data.toString())
-                }}
+                val accurate=precise
+                work.run{persistTimeline(timeline,audio,silent,accurate)}
             }
+            Field(editGoal,uiLabel("AI edit goal","Matlamat suntingan AI")){editGoal=it}
+            Action("Draft AI edit in Chat","Draf suntingan AI dalam Chat",!work.busy&&editGoal.isNotBlank()){
+                val timeline=cuts;val ranges=slices();val audio=soundtrack;val silent=mute;val goal=editGoal
+                work.run{
+                    val request=VideoEditPlan.request(ranges)
+                    persistTimeline(timeline,audio,silent,true)
+                    withContext(Dispatchers.IO){ExploreStore.save(context,"video-plan",request.save())}
+                    compose(VideoEditPlan.prompt(request,ranges,goal))
+                }
+            }
+            Action("Review AI edit from Chat","Semak suntingan AI dari Chat",!work.busy){
+                val answer=reply();val ranges=slices()
+                work.run{
+                    proposal=withContext(Dispatchers.IO){
+                        VideoEditPlan.parse(answer,VideoEditPlan.restore(ExploreStore.read(context,"video-plan")),ranges)
+                    }
+                }
+            }
+            proposal?.let{plan->
+                AksaraText(uiLabel("Proposed timeline (not applied)","Cadangan garis masa (belum digunakan)"),weight=600)
+                plan.forEachIndexed{i,c->
+                    val original=timeline.indexOfFirst{it.source==c.source&&c.start>=it.start&&c.end<=it.end}+1
+                    AksaraText("${i+1} · Clip $original · ${c.start}–${c.end} ms")
+                }
+                Action("Apply proposed edit","Guna cadangan suntingan",!work.busy){
+                    work.run{withContext(Dispatchers.IO){ExploreStore.save(context,"video-plan","")};precise=true;apply(plan)}
+                }
+                Action("Discard proposal","Buang cadangan",!work.busy){proposal=null}
+            }
+        }
+        if(previous!=null)Action("Undo timeline edit","Undur suntingan",!work.busy){
+            val old=previous;previous=cuts;cuts=requireNotNull(old);selected=-1;receipt="";proposal=null
         }
         Action("Replace audio with AAC","Ganti audio dengan AAC",!work.busy){selectAudio.launch(arrayOf("audio/mp4","audio/aac"))}
         Action("Mute export","Eksport tanpa suara",!work.busy){soundtrack=null;mute=true}
@@ -528,8 +625,9 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
             soundtrack!=null->uiLabel("Replacement audio","Audio gantian")
             else->uiLabel("Original audio","Audio asal")
         })
-        Action("Export MP4","Eksport MP4",!work.busy&&duration>0){save.launch("Aksara-clip.mp4")}
-        if(StudioEditor.available(context))Action("Open cut in Editor","Buka klip dalam Editor",!work.busy&&duration>0){render(null)}
+        Action("Preview timeline","Pratonton garis masa",!work.busy&&(cuts.isNotEmpty()||end>start)){render(null,preview=true)}
+        Action("Export MP4","Eksport MP4",!work.busy&&(cuts.isNotEmpty()||end>start)){save.launch("Aksara-clip.mp4")}
+        if(StudioEditor.available(context))Action("Open cut in Editor","Buka klip dalam Editor",!work.busy&&(cuts.isNotEmpty()||end>start)){render(null)}
         if(receipt.isNotEmpty()){
             AksaraText(receipt)
             Action("Send clip details to Office","Hantar butiran klip ke Office",!work.busy){report(receipt)}
