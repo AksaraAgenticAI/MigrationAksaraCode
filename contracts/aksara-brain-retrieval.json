@@ -324,6 +324,7 @@
    "ranked": [
     "product-history",
     "linux-agent",
+    "bisik-identity",
     "aksara-dashboard"
    ]
   },
@@ -1250,8 +1251,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "aksara-dashboard",
-    "memory-control"
+    "memory-control",
+    "aksara-dashboard"
    ]
   },
   {
@@ -1508,8 +1509,8 @@
    "ranked": [
     "sara-character",
     "retired-features",
-    "customization",
-    "conversation-history"
+    "bisik-identity",
+    "customization"
    ]
   },
   {
@@ -1521,7 +1522,8 @@
    "ranked": [
     "sara-character",
     "settings-map",
-    "customization"
+    "customization",
+    "bisik-identity"
    ]
   },
   {
@@ -2052,6 +2054,17 @@
     "today-library",
     "aksara-dashboard",
     "writing-studio"
+   ]
+  },
+  {
+   "id": "bisik-identity",
+   "question": "Siapa Bisik, maskot fennec fox dengan telinga tegak dan terkulai?",
+   "expect": {
+    "first": "bisik-identity"
+   },
+   "ranked": [
+    "bisik-identity",
+    "sara-character"
    ]
   }
  ]

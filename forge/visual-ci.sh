@@ -127,7 +127,7 @@ if [[ "$part" != capture ]]; then
   [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
   sleep 2
   suites=(VisualHostLifecycleTest LiquidGlassOpticalGateTest NativeSessionPersistenceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest InteractiveMotionTest feature.chat.ChatEdgeUiTest
-    PortalLayoutTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
+    PortalLayoutTest BisikBrandingDeviceTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
     CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest AndromedaAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
     feature.backup.BackupRestoreTest RestoreRecoveryDeviceTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest)
   # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.

@@ -51,7 +51,7 @@ test("Aksara uses ILMU Voice and the shared native conversation policy",()=>{
 
 test("native Aksara replaces the renderer without removing the voice owner",()=>{
  const voice=read("feature/voice/VoiceScreen.kt"),screen=read("feature/chat/AksaraScreen.kt"),island=read("feature/chat/AksaraWorkspaceNavigation.kt");
- assert.match(voice,/R\.drawable\.aksara_icon_transparent/);
+ assert.match(voice,/R\.drawable\.bisik_brand/);
  assert.match(voice,/state\.capturingAudio/);
  assert.match(voice,/state\.playbackWriting/);
  assert.match(voice,/state\.volume/);

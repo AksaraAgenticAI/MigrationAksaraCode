@@ -209,3 +209,10 @@ test("retired features are described as retired and planned ones as not active",
  assert.match(read("android-native/engine/local-inference/src/main/cpp/aksara_local_engine.cpp"),/n_gpu_layers = 0/);
  for(const page of ["README.md","docs/FEATURES.md"])assert.doesNotMatch(read(page),/Music Player|Video Editor|#\d{3}|Reading Mode/);
 });
+
+
+test("Bisik identity is always available to the ILMU prompt without retrieval or editable persona",()=>{
+ const prompt=systemFor("Hello", {knowledgeIds:[]});
+ for(const fact of ["Bisik is Aksara's official mascot", "cream/caramel fennec fox", "one oversized upright ear and one floppy ear", "Animations reflect actual app activity", "Bisik is not an AI model or provider", "Sara is a separate optional VRM voice character"])assert.ok(prompt.includes(fact),fact);
+ assert.ok(!prompt.includes("PENGETAHUAN PRODUK RELEVAN"));
+});

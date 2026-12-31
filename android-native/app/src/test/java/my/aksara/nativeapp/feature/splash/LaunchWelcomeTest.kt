@@ -14,7 +14,4 @@ class LaunchWelcomeTest {
         assertEquals("Good evening",launchGreeting(19,"Developer",true))
         assertEquals("Still up?",launchGreeting(0,"",true))
     }
-    @Test fun theLogoIsInkOnABrightPictureAndParchmentOnADarkOne() {
-        assertEquals(listOf(true,true,false,false),listOf(launchInk(true,false,0f),launchInk(false,true,.36f),launchInk(false,true,.15f),launchInk(false,false,.9f)))
-    }
 }

@@ -81,7 +81,7 @@ private val panelRadius=28.dp
             onActions={actionsFor=it})
         AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewChat,
             Modifier.fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp,vertical=10.dp).testTag("dashboard-new-chat"),
-            icon="new-message",height=46.dp,size=13f,radius=999.dp,enabled=state.loaded&&!state.busy,contentColor=AksaraUnifiedGlass.primary,floatingSurfaceTone=true)
+            icon="new-message",height=46.dp,size=13f,radius=999.dp,enabled=state.loaded&&!state.busy,contentColor=AksaraUnifiedGlass.primary,dashboardControlSurface=true)
     }
 }
 

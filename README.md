@@ -1,5 +1,9 @@
 # Aksara
 
+<img src="android-native/app/src/main/res/drawable-nodpi/bisik_brand.webp" width="112" alt="Bisik, Aksara’s official cream and caramel fennec fox mascot">
+
+**Bisik** is Aksara’s official mascot and primary visual identity. Its header animations reflect native activity states; Sara remains the separate voice character, and Cortex retains its own identity. [Branding and runtime identity](docs/BISIK_BRANDING.md).
+
 Aksara is a native Android app that brings AI, personal memory, voice, creative tools, reading and software development into one place. **Chat** is for conversation, documents, images and research. **Code** is an Ubuntu workspace on the same phone.
 
 The app owns your conversations, memory and permissions. AI models are interchangeable engines behind it: changing the provider does not change who you are talking to or what Aksara remembers.
@@ -16,12 +20,12 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 
 | Main Chat | Explore Aksara | Cortex | Explore Cortex |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat with the Chat and Code switch above and the message bar below, over the living kitten wallpaper"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
+| <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat (historical screenshot before the Bisik identity hotfix)"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
 | Ask, attach a file or talk | Twelve applications and your chats | Ubuntu in the terminal | Tools and tutorials for the workspace |
 
 New installations start with **The Stillness of Ivory**, the owner-supplied cream artwork, with ordinary black icon and font ink. Static wallpapers and imported photos are available in Settings → Customize → Wallpaper. Android system live wallpaper remains a separate option. Valid saved static selections stay in place.
 
-The screens show the default Liquid Glass theme and The Stillness of Ivory, the owner-supplied cream static artwork. Light and Dark themes are in Settings, Customize.
+The screenshots below predate the Bisik identity hotfix; see its CI evidence for current screens. Light and Dark themes are in Settings, Customize.
 
 ## Get started
 

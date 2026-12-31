@@ -41,15 +41,14 @@ import my.aksara.nativeapp.core.design.AksaraText
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.core.design.LocalAksaraAppearance
 import my.aksara.nativeapp.core.design.aksaraAnimationsEnabled
-import my.aksara.nativeapp.core.design.liveWallpaperBase
 import my.aksara.nativeapp.core.design.uiLabel
 import my.aksara.nativeapp.feature.chat.LocalAksaraAccount
 
 /**
  * The way from Android's splash into Chat, once for each start of Aksara.
  *
- * Android's own splash can show one colour and one icon and nothing else; the quill writes the logo there while Aksara
- * loads. When the splash steps aside, the same logo stands at the same place over the living wallpaper with a welcome
+ * Android's own splash can show one colour and one icon. Bisik is the static product mark while Aksara
+ * loads. When the splash steps aside, the same mark stands in the same place with a welcome
  * below it, and then gives way to Chat. Chat is ready underneath the whole time: the first touch reaches it and ends
  * the welcome.
  */
@@ -99,21 +98,13 @@ internal object LaunchWelcome {
         }
         val name=LocalAksaraAccount.current?.name.orEmpty()
         val greeting=uiLabel(launchGreeting(LocalTime.now().hour,name,true),launchGreeting(LocalTime.now().hour,name,false))
-        val look=LocalAksaraAppearance.current?.state
-        // The kittens hold the right side of the screen, so the logo moves over to the empty wall.
-        val aside=look!=null&&look.theme=="default"&&liveWallpaperBase(look.wallpaper)=="a_parliament_of_kittens"
-        // Parchment on black is lost on a bright picture: there the ink of the light logo takes its place.
-        val ink=launchInk(AksaraThemeState.isLight,AksaraThemeState.isDefault,AksaraThemeState.wallpaperLuminance)
         BoxWithConstraints(modifier.fillMaxSize().graphicsLayer{alpha=mark.value;compositingStrategy=CompositingStrategy.ModulateAlpha}) {
-            val shift=if(aside)maxWidth*KITTENS_SHIFT else 0.dp
-            val room=if(aside)maxWidth*KITTENS_ROOM else maxWidth-56.dp
-            Box(Modifier.align(Alignment.Center).requiredSize(MARK_DP.dp).graphicsLayer{translationX=-shift.toPx()*words.value}) {
-                // The size that Android gives a splash icon, in the middle of the whole window like Android's.
-                if(!ink||!AksaraThemeState.isLight)Image(painterResource(R.drawable.aksara_mark_dark),null,Modifier.matchParentSize().graphicsLayer{alpha=if(ink)1f-words.value else 1f})
-                if(ink)Image(painterResource(R.drawable.aksara_mark_light),null,Modifier.matchParentSize().graphicsLayer{alpha=if(AksaraThemeState.isLight)1f else words.value})
+            val room=maxWidth-56.dp
+            Box(Modifier.align(Alignment.Center).requiredSize(MARK_DP.dp)) {
+                Image(painterResource(R.drawable.bisik_launcher_foreground),null,Modifier.matchParentSize())
             }
             Box(Modifier.align(Alignment.Center).width(room).padding(top=(2*WORDS_BELOW_DP).dp)
-                .graphicsLayer{alpha=words.value;translationX=-shift.toPx();translationY=(1f-words.value)*10.dp.toPx()}) {
+                .graphicsLayer{alpha=words.value;translationY=(1f-words.value)*10.dp.toPx()}) {
                 AksaraText(greeting,Modifier.fillMaxWidth(),size=24f,line=32f,weight=600,color=AksaraThemeState.foreground,
                     maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
             }
@@ -127,10 +118,8 @@ internal object LaunchWelcome {
         LaunchedEffect(light){runCatching{activity.splashScreen.setSplashScreenTheme(if(light)R.style.Theme_Aksara_Launch_Light else R.style.Theme_Aksara_Launch)}}
     }
     private const val MARK_DP=288
-    /** From the middle of the window to the middle of the words: the logo ends 59 dp below the middle. */
+    /** From the middle of the window to the middle of the words; the icon fits the shared safe mask. */
     private const val WORDS_BELOW_DP=98
-    private const val KITTENS_SHIFT=.21f
-    private const val KITTENS_ROOM=.54f
     private const val SPLASH_MS=1_500L
     private const val HOLD_MS=1_500L
     /** Until Android's splash is gone the logo below it does not move: the two are one. */
@@ -151,6 +140,3 @@ internal fun launchGreeting(hour:Int,name:String,english:Boolean):String {
     val called=name.trim().takeUnless{it.isEmpty()||it=="Developer"}
     return words+(called?.let{", $it"}?:"")+if(hour in 0..4)"?" else ""
 }
-
-/** True for the dark-ink logo: on Light Mode and on a bright wallpaper. */
-internal fun launchInk(light:Boolean,wallpaper:Boolean,luminance:Float):Boolean=light||wallpaper&&luminance>=.28f

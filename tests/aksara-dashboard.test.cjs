@@ -171,18 +171,18 @@ test("pinned chat actions use the pin icon without changing the menu action",()=
 });
 
 
-test("dashboard search and new-chat share the global Floating tone without promoting nested optics",()=>{
+test("dashboard search and new-chat use the shared inset control tone without changing Floating or optics",()=>{
  const root="android-native/app/src/main/java/my/aksara/nativeapp/";
  const design=fs.readFileSync(root+"core/design/AksaraDesign.kt","utf8");
  const search=fs.readFileSync(root+"feature/dashboard/DashboardSearch.kt","utf8");
  const panel=fs.readFileSync(root+"feature/dashboard/DashboardPanel.kt","utf8");
  const cortex=fs.readFileSync("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt","utf8");
  const directory=fs.readFileSync(root+"feature/core/WorkspaceDirectory.kt","utf8");
- assert.match(search,/floatingSurfaceTone=true/);
- assert.match(panel,/icon="new-message"[^\n]+floatingSurfaceTone=true/);
+ assert.match(search,/dashboardControlSurface=true/);
+ assert.match(panel,/icon="new-message"[^\n]+dashboardControlSurface=true/);
  assert.match(cortex,/DashboardSearchPill\(uiLabel\("Search Tutorials"/);
  assert.match(design,/LiquidGlassRole.Floating -> AksaraGlassTokens.floatingSurfaceTone/);
- assert.match(design,/val tone = if\(floatingSurfaceTone\) AksaraGlassTokens.floatingSurfaceTone/);
+ assert.match(design,/val tone = if\(dashboardControlSurface\) AksaraGlassTokens.dashboardControlTone/);
  assert.match(design,/val material = if\(nestedOptical\) LiquidGlassRole.Row else requested/);
  assert.doesNotMatch(directory,/val viewport = grid.layoutInfo.viewportSize.height/);
  assert.match(directory,/snapshotFlow \{ grid.layoutInfo.viewportSize.height \}\.first \{ it > 0 \}/);

@@ -4,6 +4,8 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ## Features
 
+**Bisik** is the official mascot and product visual identity, not another AI model. Its Chat-header animation follows native activity and interaction states. Sara is a separate voice avatar; Cortex retains its own logo. See [Bisik branding](BISIK_BRANDING.md).
+
 ### Chat and AI
 
 - **Conversation** with streamed answers. Stop, retry an incomplete answer, undo the last turn, or long-press a message for its details.
