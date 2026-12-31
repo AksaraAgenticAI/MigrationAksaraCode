@@ -169,3 +169,15 @@ test("pinned chat actions use the pin icon without changing the menu action",()=
  assert.match(panel,/DashboardMore\(uiLabel\("Chat actions","Tindakan chat"\)\+": "\+title,onActions,icon=if\(pinned\)"pin" else "more"\)/);
  assert.match(panel,/onLongClick=onActions,onClick=onOpen/);
 });
+
+test("every in-app Explore route has a real device page marker and return assertion",()=>{
+ const device=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/DashboardAppsOpenTest.kt");
+ const apps=read(main+"feature/explore/ExploreApps.kt");
+ const routeIds=[...modules.matchAll(/DashboardModule\("([a-z]+)",[^\n]*\broute=/g)].map(m=>m[1]).sort();
+ const markers=[...device.matchAll(/^\s*"([a-z]+)"->By\.(?:text|desc)\("([^"]+)"\)/gm)];
+ assert.deepEqual(markers.map(m=>m[1]).sort(),routeIds);
+ for(const m of markers.filter(m=>["video","office","learning","world"].includes(m[1])))
+  assert.ok(apps.includes('Action("'+m[2]+'"'),m[1]+" marker must be actual page content");
+ assert.match(device,/choose\(app,module,card\)\{app.find\(marker\)!=null\}/);
+ assert.match(device,/app.find\(marker\)==null&&reachable\(app,card\)/);
+});
