@@ -10,6 +10,10 @@ from pathlib import Path
 MODULES = ("music", "streaming", "editor", "browser", "firewall")
 HOST_ROUTES = ("studio", "today", "crypto", "gutenberg", "philosophy", "writing", "literature")
 PHASES = ("light", "ivory", "dark", "ivory-return", "light-return", "light-cold", "dark-cold", "swatch-restart", "swatch-restart-icon")
+FLAT_LIGHT_PHASES = ("light", "light-return", "light-cold")
+# Android Color.toArgb() writes signed Ints. Keep this independent from the
+# APK's pass flag; the parser fixture also guards parity with AksaraPalette.
+LIGHT_SURFACE_ARGB = frozenset(v - (1 << 32) for v in (0xFFF5F1EB, 0xFFFFFCF8, 0xFFE9E2D9, 0xFFD1C6B8))
 
 
 def digest(path):
@@ -58,8 +62,16 @@ def manifest(folder):
             raise ValueError("Invalid measured pixel counts: " + name)
         dark, light, warm, blue = counts
         enough = max(5, area//500)
-        valid=(blue>=enough and warm>=enough) if phase=="swatch-restart" else (light>=enough if phase in ("dark","dark-cold") else dark>=enough and warm>=enough and dark>=light)
         measured = meta.get("readablePixels")
+        if phase in FLAT_LIGHT_PHASES:
+            background = meta.get("backgroundArgb")
+            readable_dark = meta.get("readableDarkGlyphPixels")
+            valid = (type(background) is int and background in LIGHT_SURFACE_ARGB
+                     and meta.get("approvedLightSurface") is True
+                     and type(readable_dark) is int and enough <= readable_dark <= dark
+                     and type(measured) is int and readable_dark <= measured)
+        else:
+            valid=(blue>=enough and warm>=enough) if phase=="swatch-restart" else (light>=enough if phase in ("dark","dark-cold") else dark>=enough and warm>=enough and dark>=light)
         minimum = 3 if phase.endswith("-icon") else 4.5
         if (type(measured) is not int or not 0 <= measured <= area or
                 meta.get("minimumContrast") != minimum or not 0 <= meta.get("backgroundLuminance", -1) <= 1 or

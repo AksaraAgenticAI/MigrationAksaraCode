@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.StaleObjectException
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -31,16 +32,16 @@ class MochyAppearanceDeviceTest {
                 openMochyLibrary(app)
                 sample(app,theme,"library-selected-chip",app.see(By.text("All")),false)
                 sample(app,theme,"library-other-chip",app.see(By.text("Local")),false)
-                sample(app,theme,"library-nav",app.see(By.desc("Your Library")),false)
-                nav(app,"Search",By.text("Search"))
+                sampleBounds(app,theme,"library-nav",selectedNavBounds(app,2),false)
+                nav(app,"Search",1,By.text("Search"))
                 sample(app,theme,"search",app.see(By.text("Search")),false)
-                nav(app,"Settings",By.text("What you want to do?"))
+                nav(app,"Settings",3,By.text("What you want to do?"))
                 sample(app,theme,"profile-heading",app.see(By.text("What you want to do?")),false)
                 sample(app,theme,"profile-module-store",app.see(By.text("Module store")),false)
-                nav(app,"Home",By.desc("Mochy"))
+                nav(app,"Home",0,By.desc("Mochy"))
                 sample(app,theme,"home-hero-header",app.see(By.desc("Mochy")),true)
                 // Capture navigation separately from artwork: an album cover must not tint standard chrome.
-                sample(app,theme,"home-nav",app.see(By.desc("Home")),false)
+                sampleBounds(app,theme,"home-nav",selectedNavBounds(app,0),false)
             }
         } finally {
             app.main{AksaraAppearanceController(app.app).reset()}
@@ -88,23 +89,24 @@ class MochyAppearanceDeviceTest {
                 app.until("local library song collection",30_000){app.find(By.text("Songs"))!=null}
                 app.see(By.text("Songs")).click()
                 // All three modes use the same imported persistent file and the real library/playback path.
-                val track=app.device.findObjects(By.text(name)).minByOrNull{it.visibleBounds.centerY()}
-                    ?:app.see(By.text(name),30_000)
-                track.click()
-                app.until("actual local mini player",25_000){
-                    app.device.findObjects(By.text(name)).any{it.visibleBounds.centerY()>app.device.displayHeight*.70}
+                val track=awaitBounds(app,"imported track row"){titleBounds(app,name).minByOrNull{it.centerY()}}
+                app.device.click(track.centerX(),track.centerY())
+                val mini=awaitBounds(app,"actual local mini player"){
+                    titleBounds(app,name).filter{it.centerY()>app.device.displayHeight*.70}.maxByOrNull{it.centerY()}
                 }
-                val mini=app.device.findObjects(By.text(name)).maxByOrNull{it.visibleBounds.centerY()}!!
-                sample(app,theme,"mini-player",mini,false)
-                mini.click()
-                app.until("full native player title",25_000){
-                    // Require the lower mini title to disappear; a mere visible background track row is not success.
-                    app.device.findObjects(By.text(name)).let{titles->
-                        titles.isNotEmpty()&&titles.none{it.visibleBounds.centerY()>app.device.displayHeight*.85}
-                    }
+                sampleBounds(app,theme,"mini-player",mini,false)
+                // Accessibility snapshots are invalidated by dumpWindowHierarchy and moving
+                // Compose player content. Reacquire the actual mini title before tapping.
+                val tapMini=awaitBounds(app,"mini title before opening"){
+                    titleBounds(app,name).filter{it.centerY()>app.device.displayHeight*.70}.maxByOrNull{it.centerY()}
                 }
-                val full=app.device.findObjects(By.text(name)).maxByOrNull{it.visibleBounds.centerY()}!!
-                sample(app,theme,"full-player",full,true)
+                app.device.click(tapMini.centerX(),tapMini.centerY())
+                val full=awaitBounds(app,"expanded native player title"){
+                    // Expanded player hides the mini/nav chrome; never accept the background library row.
+                    if(navCells(app)!=null || app.find(By.text("All Songs"))!=null) null
+                    else titleBounds(app,name).maxByOrNull{it.centerY()}
+                }
+                sampleBounds(app,theme,"full-player",full,true)
             }
         } finally {
             app.app.contentResolver.delete(uri,null,null)
@@ -131,13 +133,45 @@ class MochyAppearanceDeviceTest {
                 }
         }
     }
-    private fun nav(app:AppOnScreen,label:String,marker:BySelector) {
-        app.tap(By.desc(label)){app.find(marker)!=null}
-        app.see(marker,30_000)
+    // Actual 4 clickable navigation cells in the same capsule. Pinned upstream draws
+    // the selected symbol using a custom Canvas with no contentDescription; other
+    // cells have their real localized icon descriptions. Hierarchy evidence from
+    // suite 3 shows siblings [Home,Search,unlabelled selected Library,Settings].
+    private fun navCells(app:AppOnScreen):List<Rect>?=try{
+        listOf("Home","Search","Your Library","Settings").firstNotNullOfOrNull{label->
+            app.device.findObjects(By.desc(label)).firstNotNullOfOrNull{node->
+                val button=node.parent
+                val peers=button?.parent?.children?.filter{it.isClickable}?.sortedBy{it.visibleBounds.centerX()}
+                if(button?.isClickable==true&&peers?.size==4)peers.map{Rect(it.visibleBounds)} else null
+            }
+        }
+    }catch(_:StaleObjectException){null}
+    private fun awaitBounds(app:AppOnScreen,label:String,probe:()->Rect?):Rect{
+        var bounds:Rect?=null
+        app.until(label,30_000){bounds=try{probe()}catch(_:StaleObjectException){null};bounds!=null}
+        return checkNotNull(bounds)
+    }
+    private fun titleBounds(app:AppOnScreen,name:String):List<Rect> =
+        app.device.findObjects(By.text(name)).map{Rect(it.visibleBounds)}
+    private fun selectedNavBounds(app:AppOnScreen,index:Int):Rect=
+        awaitBounds(app,"navigation capsule selected cell $index"){navCells(app)?.get(index)}
+    private fun nav(app:AppOnScreen,label:String,index:Int,marker:BySelector) {
+        val target=awaitBounds(app,"unselected $label tab"){navCells(app)?.get(index)}
+        app.device.click(target.centerX(),target.centerY())
+        // Selected custom icon is no longer represented by the old unselected description.
+        app.until("$label selected and actual destination visible",30_000){
+            app.find(marker)!=null && navCells(app)!=null &&
+                try{app.device.findObjects(By.desc(label)).none{node->
+                    node.visibleBounds.centerY()>app.device.displayHeight*.75
+                }}catch(_:StaleObjectException){false}
+        }
         SystemClock.sleep(700)
     }
     private fun sample(app:AppOnScreen,theme:String,name:String,node:UiObject2,media:Boolean) {
-        val bounds=Rect(node.visibleBounds)
+        sampleBounds(app,theme,name,Rect(node.visibleBounds),media)
+    }
+    private fun sampleBounds(app:AppOnScreen,theme:String,name:String,source:Rect,media:Boolean) {
+        val bounds=Rect(source)
         val folder=File(app.app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
         val png=File(folder,"mochy-$theme-$name.png")
         assertTrue("Real screenshot $name",app.device.takeScreenshot(png))
@@ -168,8 +202,18 @@ class MochyAppearanceDeviceTest {
             val counts=IntArray(4096)
             pixels.forEach{counts[bucket(it)]++}
             val backingBin=counts.indices.maxByOrNull{counts[it]}!!
-            val backingValues=pixels.filter{bucket(it)==backingBin}.map(::luminance).sorted()
+            val backingPixels=pixels.filter{bucket(it)==backingBin}
+            val backingValues=backingPixels.map(::luminance).sorted()
             val backing=backingValues[backingValues.size/2]
+            val modalPixel=backingPixels.groupingBy{it}.eachCount().maxByOrNull{it.value}!!.key
+            val canonicalLight=listOf(0xFFF5F1EB.toInt(),0xFFFFFCF8.toInt(),0xFFE9E2D9.toInt(),0xFFD1C6B8.toInt())
+            // Screen colours are quantized by compositing/readback. Allow only ±2 channel
+            // variation around a canonical flat role; plain white is NOT an accepted cream.
+            val lightBacking=canonicalLight.any{role->
+                kotlin.math.abs(android.graphics.Color.red(modalPixel)-android.graphics.Color.red(role))<=2 &&
+                kotlin.math.abs(android.graphics.Color.green(modalPixel)-android.graphics.Color.green(role))<=2 &&
+                kotlin.math.abs(android.graphics.Color.blue(modalPixel)-android.graphics.Color.blue(role))<=2
+            }
             val threshold=if(name.endsWith("-nav")||name.endsWith("-header"))3.0 else 4.5
             val contrastPixels=pixels.count{p->
                 val ink=luminance(p)
@@ -180,12 +224,13 @@ class MochyAppearanceDeviceTest {
             val paletteOk= when {
                 media || theme=="default" -> if(backing<.35)light>=min else dark>=min
                 theme=="dark" -> light>=min && dark>=min
-                else -> dark>=min && warm>=min
+                else -> dark>=min && lightBacking
             }
             val ok=paletteOk&&contrastPixels>=min
             File(folder,"mochy-$theme-$name.appearance.json").writeText(JSONObject()
                 .put("theme",theme).put("surface",name).put("media",media)
-                .put("backingLuminance",backing).put("contrastThreshold",threshold)
+                .put("backingLuminance",backing).put("modalBackingArgb",String.format("#%08X",modalPixel))
+                .put("canonicalLightBacking",lightBacking).put("contrastThreshold",threshold)
                 .put("readableGlyphPixels",contrastPixels).put("requiredPixels",min)
                 .put("darkPixels",dark).put("lightPixels",light).put("warmPixels",warm).put("passed",ok).toString())
             assertTrue("Mochy $theme/$name backing=$backing contrast=$contrastPixels threshold=$threshold dark=$dark light=$light warm=$warm min=$min",ok)
@@ -206,7 +251,7 @@ class MochyAppearanceDeviceTest {
         val pageMarkers=listOf(By.text("Library"),By.text("Search your library"),By.text("Search your local music"),
             By.text("Search offline music"),By.text("Library songs will show up here"),By.text("Your playlists will show up here"))
         app.until("actual Mochy Library navigation after local setup",120_000){
-            if(pageMarkers.any{app.find(it)!=null})return@until true
+            if(pageMarkers.any{app.find(it)!=null} && text("All")!=null && text("Local")!=null)return@until true
             when {
                 click("Tap anywhere to continue")->Unit
                 text("Terms of Use")!=null->{
@@ -240,8 +285,14 @@ class MochyAppearanceDeviceTest {
                 click("nah, skip. I'll stay offline")->Unit
                 click("Skip tutorial")->Unit
                 click("Skip")->Unit
-                else->app.find(nav)?.let{node->
-                    generateSequence(node){it.parent}.firstOrNull{it.isClickable&&it.isEnabled}?.click()
+                else->{
+                    try{
+                        val tab=app.find(nav)
+                        if(tab!=null)generateSequence(tab){it.parent}.firstOrNull{it.isClickable&&it.isEnabled}?.click()
+                        // Library sub-routes also render a selected custom icon; navigate up
+                        // via their actual visible Back action instead of waiting for its label.
+                        else if(navCells(app)!=null)app.find(By.desc("Back"))?.click()
+                    }catch(_:StaleObjectException){}
                 }
             }
             SystemClock.sleep(750)
@@ -251,3 +302,4 @@ class MochyAppearanceDeviceTest {
     }
 
 }
+

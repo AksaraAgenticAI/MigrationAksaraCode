@@ -5,10 +5,12 @@ import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiObject2
 import java.io.File
+import my.aksara.look.AksaraPalette
 import my.aksara.nativeapp.core.design.AksaraAppearanceController
 import my.aksara.nativeapp.core.design.AksaraThemeState
 import my.aksara.nativeapp.feature.dashboard.DashboardModule
@@ -291,7 +293,22 @@ class AndromedaAppearanceDeviceTest {
                 val l=android.graphics.Color.luminance(pixel)
                 (maxOf(l,backgroundLuminance)+.05f)/(minOf(l,backgroundLuminance)+.05f)>=minimumContrast
             }
-            val palettePassed=if(expectedBlueInk)blue>=enough&&warm>=enough else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
+            // A flat Light control may use the approved #FFFCF8 surface, which
+            // is both warmer than pure white and counted as near-white above.
+            // The modal background must match a shared Light surface. Count
+            // independently contrasting dark glyph cores, not background pixels.
+            val flatLight=phase=="light"||phase=="light-return"||phase=="light-cold"
+            val approvedLightSurface=background in setOf(
+                AksaraPalette.lightBackground.toArgb(),AksaraPalette.lightSurface.toArgb(),
+                AksaraPalette.lightSecondarySurface.toArgb(),AksaraPalette.lightSelectedSurface.toArgb())
+            val readableDark=pixels.count{pixel->
+                val l=android.graphics.Color.luminance(pixel)
+                maxOf(android.graphics.Color.red(pixel),android.graphics.Color.green(pixel),android.graphics.Color.blue(pixel))<80&&
+                    l<backgroundLuminance&&(backgroundLuminance+.05f)/(l+.05f)>=minimumContrast
+            }
+            val palettePassed=if(flatLight)darkInk&&approvedLightSurface&&readableDark>=enough
+                else if(expectedBlueInk)blue>=enough&&warm>=enough
+                else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
             // Only custom translucent Glass swatches retain their exact user-selected hue.
             val passed=palettePassed&&(expectedBlueInk||readable>=enough)
             File(folder,"$name.appearance.json").writeText(JSONObject()
@@ -301,6 +318,8 @@ class AndromedaAppearanceDeviceTest {
                 .put("darkGlyphPixels",dark).put("lightGlyphPixels",light).put("warmBackgroundPixels",warm)
                 .put("blueGlyphPixels",blue).put("expectedBlueInk",expectedBlueInk)
                 .put("requiredPixels",enough).put("expectedDarkInk",darkInk)
+                .put("backgroundArgb",background).put("approvedLightSurface",approvedLightSurface)
+                .put("readableDarkGlyphPixels",readableDark)
                 .put("backgroundLuminance",backgroundLuminance.toDouble()).put("minimumContrast",minimumContrast.toDouble())
                 .put("readablePixels",readable).put("passed",passed).toString())
             assertTrue("Ordinary foreground $module $phase [$label] dark=$dark light=$light warm=$warm blue=$blue readable=$readable min=$enough",passed)

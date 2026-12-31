@@ -21,7 +21,7 @@ import org.junit.Test
 
 /**
  * P0: exercise the installed upstream Editor, not a mock Compose design.
- * The offline emulator creates one temporary local project with a real recorded clip.
+ * The offline emulator creates one temporary local project with a deterministic, valid 30 fps H.264/AAC clip.
  * It never downloads a model, sends speech, generates captions, or touches an owner's files.
  */
 class ConcatAppearanceDeviceTest {
@@ -33,16 +33,21 @@ class ConcatAppearanceDeviceTest {
         val editor = app.app.concat
         val token = SystemClock.uptimeMillis()
         val projectName = "Forge appearance $token"
-        val remote = "/data/local/tmp/concat-appearance-$token.mp4"
         val clip = File(editor.mediaDir, "concat-appearance-$token.mp4")
         var project: String? = null
         try {
-            app.shell("screenrecord --time-limit 3 --size 720x1280 --bit-rate 2000000 $remote")
-            clip.writeBytes(app.shellBytes("cat $remote"))
-            assertTrue("Actual fixture video not recorded", clip.length() > 10_000)
+            // An idle emulator's screenrecord can contain unusable timing metadata.
+            // Use an actual 90-frame, 30 fps H.264 Baseline/YUV420P video with
+            // silent AAC audio, generated from FFmpeg testsrc2/anullsrc, not
+            // a mocked media record. Concat must import and decode its real bytes.
+            app.instrumentation.context.assets.open("concat-appearance-fixture.mp4").use { input ->
+                clip.outputStream().use { input.copyTo(it) }
+            }
+            assertEquals("Fixture packaged without truncation", 61_055L, clip.length())
             project = runBlocking {
                 val api = editor.api
                 val path = api.createProject(editor.projectsDir.absolutePath, projectName, 720, 1280, 30)
+                project = path // also clean up if real import or clip insertion fails
                 val imported = api.import(path, clip.absolutePath).media.first { it.path == clip.absolutePath }.id
                 assertEquals(1, api.apply(path, Commands.addClipsInSequence(listOf(imported), 0.0)).clips.size)
                 api.close(path, save = true)
@@ -112,7 +117,6 @@ class ConcatAppearanceDeviceTest {
                     file.name.contains(token.toString())) file.deleteRecursively()
             }
             clip.delete()
-            app.shell("rm -f $remote")
             val edit = prefs.edit().clear()
             before.forEach { (key, value) -> when (value) {
                 is String -> edit.putString(key, value)

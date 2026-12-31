@@ -13,7 +13,7 @@ import kotlin.math.hypot
 
 /** Real installed resources, launcher shortcuts, and actual app surfaces on the disposable emulator. */
 class BisikBrandingDeviceTest {
-    @Test fun installedAdaptiveAssetAndShortcutDestinations()=AppOnScreen().use{app->
+    @Test fun installedAdaptiveAssetAndShortcutDestinations():Unit=AppOnScreen().use{app->
         val context=app.app
         val drawable=context.packageManager.getApplicationIcon(context.packageName)
         assertTrue("Aksara launcher is adaptive",drawable is AdaptiveIconDrawable)
@@ -63,6 +63,7 @@ class BisikBrandingDeviceTest {
         app.tap(By.text("Chat Aksara")){app.find(app.composer)!=null}
         assertEquals(context.packageName,app.device.currentPackageName)
         app.device.pressBack()
+        Unit // JUnit test methods must return void, not UiDevice.pressBack()'s Boolean.
     }
 
     private fun revealAbout(app:AppOnScreen){
