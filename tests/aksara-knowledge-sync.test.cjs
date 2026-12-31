@@ -209,3 +209,13 @@ test("retired features are described as retired and planned ones as not active",
  assert.match(read("android-native/engine/local-inference/src/main/cpp/aksara_local_engine.cpp"),/n_gpu_layers = 0/);
  for(const page of ["README.md","docs/FEATURES.md"])assert.doesNotMatch(read(page),/Music Player|Video Editor|#\d{3}|Reading Mode/);
 });
+
+test("design and Customize describe the same fresh and reset theme as Android",()=>{
+ const appearance=read(app+"core/design/AksaraAppearance.kt");
+ assert.match(appearance,/defaultAppearanceTheme\s*=\s*"light"/);
+ const design=B.SECTIONS.find(s=>s.text.startsWith("REKA BENTUK:"));
+ const customize=B.SECTIONS.find(s=>s.text.startsWith("CUSTOMIZE:"));
+ assert.match(design.text,/Light Mode[^.]*tema awal dan Reset to Default/);
+ assert.match(customize.text,/Light Mode \(lalai/);
+ assert.doesNotMatch(customize.text,/Dark Mode \(lalai/);
+});

@@ -17,7 +17,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 1 | Pasang pada telefon tanpa `io.renaissance` | Nama Aksara, satu ikon, terus ke Main Chat | "App not installed", dua ikon, atau nama Preview |
 | 2 | Buka kali pertama dan tunggu 30 saat | Tiada dialog permission, tiada persetujuan provider, tiada "Allow All" | Sebarang dialog sebelum kau guna sesuatu fungsi |
 | 3 | Tanya satu soalan biasa | Jawapan sebenar mengalir masuk; nama provider ada pada mesej | "connection closed before an answer arrived", mesej kosong, atau jawapan berganda |
-| 4 | AI Models → Free Fallback | Tepat 13 provider, setiap satu dengan status sebenar | 8/13, butang activate, atau semua Offline ketika ada internet |
+| 4 | Core → Aksara Free Fallback | Tepat 13 provider, setiap satu dengan status sebenar | 8/13, butang activate, atau semua Offline ketika ada internet |
 | 5 | Minta jawapan panjang, tekan Stop | Berhenti serta-merta, teks separuh kekal, soalan berikutnya berfungsi | Teks terus bertambah, atau soalan berikutnya tersekat |
 | 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
@@ -34,11 +34,11 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 14 | Tekan lama satu jawapan → Details → Intelligence Inspector | Provider, model dan masa sebenar bagi jawapan itu | Kosong atau provider yang salah |
 | 15 | Settings → Audio: Android Speech, kemudian Sherpa dalam airplane mode | Kedua-duanya menyalin suara; Sherpa tanpa internet | Kosong, atau mikrofon kekal aktif |
 | 16 | Voice Chat | Perbualan dua hala; tamat bila ditutup | Audio atau mikrofon kekal selepas ditutup |
-| 17 | AI Models → Askesis / Dreaming Memory: muat turun (±105 MB), aktifkan, airplane mode, tanya "hai" | Status jadi Active, jawapan ringkas pada peranti. Perlahan itu biasa | Tersekat pada Validating, atau crash |
+| 17 | Core → Askesis: muat turun (±105 MB), aktifkan, airplane mode, tanya "hai" | Status jadi Active, jawapan ringkas pada peranti. Perlahan itu biasa | Tersekat pada Validating, atau crash |
 | 18 | "Ingat, projek aku bernama Angsana". Perbualan baharu: "Apa nama projek aku?" | Angsana. Berfungsi tanpa Askesis | Tidak ingat, atau meminta Askesis |
-| 19 | Skrin Askesis / Dreaming Memory | Dreaming Active, E5 On Demand atau Installed, tiada baris Hybrid atau Qwen | Status bercanggah |
-| 21 | Usap wallpaper dalam Main Chat | Air bergerak dan reda sendiri | Skrin beku, atau scroll terganggu |
-| 22 | Goncang telefon dalam Main Chat, tunggu 2 saat | Bubble jatuh, kemudian kembali ke tempat asal | Bubble hilang atau tersusun salah |
+| 19 | Core → Dreaming Memory, kemudian kembali ke Core → E5 | Kawalan memori dan status E5 berasingan, status E5 boleh dibaca | Status bercanggah |
+| 21 | Usap ruang kosong dalam Chat, kemudian tatal mesej | Wallpaper pegun dan mesej boleh ditatal | Riak air muncul atau tatal tersekat |
+| 22 | Goncang telefon semasa Chat terbuka | Mesej kekal pada kedudukan asal | Bubble jatuh atau wallpaper bergerak mengikut sensor |
 | 22a | Buka Dashboard (ikon menu), kemudian tekan bahagian kanan, leret ke kiri, dan Back | Panel 65% di kiri dengan wallpaper tajam di kanan; ketiga-tiga cara menutupnya | Wallpaper kabur, atau panel tersekat |
 | 22b | Putar telefon ketika menaip draf dengan lampiran, ketika jawapan sedang dijana, dan dalam Cortex | Draf, lampiran, jawapan dan terminal kekal; tiada kandungan di bawah notch | Kandungan hilang, terpotong atau tidak boleh ditekan |
 | 23 | Bila ada build kedua dengan sijil **sama** (Release certificate), pasang di atas | Data, tetapan dan Ubuntu kekal | "App not installed" atau data hilang |
@@ -51,7 +51,7 @@ Dua semakan ini wajib pada build terakhir. Keputusan telefon sebelum ini untuk f
 |---|---|---|---|
 | P1 | Buka Code dengan terminal hidup | Composer di bawah, separas dengan Main Chat; terminal guna semua ruang di atasnya | Composer di atas, atau menindih baris terminal |
 | P2 | Tekan composer, taip `ls`, hantar, kemudian tutup keyboard | Composer duduk di atas keyboard, output terakhir masih nampak, dan composer kembali ke tempat asal | Composer terlindung, melompat, atau ada ruang kosong |
-| P3 | Dalam Cortex, ikon menu → Explore Cortex → Keyboard, hidupkan Terminal Extra Keys | Extra keys di antara terminal dan composer | Bertindih |
+| P3 | Explore → Cortex Ubuntu LTS → Keyboard, hidupkan Terminal Extra Keys | Extra keys di antara terminal dan composer | Bertindih |
 | P4 | Settings → Customize | Tiada Visual Effects, Liquid Touch, Gravity Chat | Tetapan lama muncul |
 | P5 | Usap wallpaper dan goncang telefon ketika chat ada mesej | Artwork pegun, bubble kekal pada kedudukan asal; scroll dan tap berfungsi | Simulasi air, jatuh atau parallax |
 | P6 | Pilih wallpaper telefon melalui Phone Wallpaper | Android membuka chooser wallpaper hidup sistem; pilihan dalam app tidak berubah | Pelancar membuka renderer hidup dalam app |
@@ -76,7 +76,7 @@ Syarat: gateway dan APK dengan Claw Free, dan `ILMU_API_KEY` daripada akaun yang
 | C1 | Tanya soalan yang sama dalam Quick Thinking dan Autonomous, sekali dalam bahasa rojak; catat masa setiap jawapan | Kedua-duanya dijawab `ilmu-glm-5.3-flash`, betul dan ikut bahasa soalan; Quick Thinking tidak lebih lambat daripada Autonomous | Dijawab `ilmu-nemo-nano` sedangkan kredit masih ada, maksud soalan salah, atau bertukar ke bahasa Indonesia |
 | C2 | Dalam Quick Thinking, minta satu tindakan aplikasi (contoh: cuaca hari ini) dan satu tugasan Connector yang membaca sahaja | Tindakan dijalankan sekali dan jawapan menggunakan hasilnya; tugasan Connector dijawab `ilmu-nemo-nano` | Mengaku siap tanpa menjalankannya, dijalankan dua kali, atau teks JSON muncul dalam jawapan |
 | C3 | Dengan had harian `0`: hantar satu gambar, kemudian mulakan satu projek pendek | Kedua-duanya dijawab `ilmu-nemo-nano`; gambar dihuraikan dengan betul dan projek menghasilkan fail yang lengkap | Gambar diabaikan atau direka, fail terpotong, atau terus ke Free Fallback sedangkan Claw Free masih ada |
-| C4 | Settings → Usage, dan AI Models → ILMU | Peratus yang sama pada kedua-duanya: Today, This Week, This Month dan Claw Free (selepas jawapan Claw Free yang pertama); ikon refresh menyemak semula | Ada nilai RM, peratus berbeza, atau bar kekal selepas sumbernya habis |
+| C4 | Settings → Usage, dan Core → ILMU | Peratus yang sama pada kedua-duanya: Today, This Week, This Month dan Claw Free (selepas jawapan Claw Free yang pertama); ikon refresh menyemak semula | Ada nilai RM, peratus berbeza, atau bar kekal selepas sumbernya habis |
 
 ## D. Dashboard dan aplikasi bersepadu
 
@@ -86,7 +86,9 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 |---|---|---|---|
 | D1 | Buka Dashboard, potret dan landskap | Panel 65% di kiri, wallpaper pegun di kanan, tajuk satu baris, New Chat sentiasa di bawah | Teks kad terpotong, panel memenuhi skrin, wallpaper hilang |
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
-| D3 | Pemilih Chat dan Code di atas Main Chat, pergi dan balik; kemudian kad Browser, Literature dan Today dalam Dashboard | Setiap satu terbuka dan Back kembali | Buntu atau skrin kosong |
+| D3 | Guna bar bawah Chat → Code → Core → Explore. Buka Browser, Literature dan Today melalui kategori Aksara Playground | Setiap aplikasi terbuka dan Back kembali ke tempat asal | Destinasi tersalah atau skrin kosong |
+| D3a | Semak Bisik di empat destinasi utama. Buka Settings atau senarai chat dan kembali | Bisik di tengah header apabila kembali. Aktiviti semasa dan Stop kekal tepat | Bisik hilang selepas kembali atau menindih kawalan |
+| D3b | Pada profil ujian baharu, semak tema awal. Pilih Dark, buka semula aplikasi, kemudian cuba Reset to Default | Light krim pada mula dan selepas reset. Pilihan Dark kekal sebelum reset | Tema tersalah atau pilihan hilang tanpa reset |
 | D3a | Browser: buka laman berita, buka tab kedua, simpan bookmark, muat turun satu fail, kemudian Incognito | Iklan disekat, muat turun siap, sejarah Incognito kosong selepas ditutup | Laman putih, iklan masih penuh, browser tertutup |
 | D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |
@@ -136,7 +138,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 |---|---|---|---|
 | F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio** dan **Chat** dalam kedua-dua bahasa; tiada Cortex, Shared Workspace, System Monitor, Intelligence Inspector atau Evaluation & Benchmark | Nama lama masih ada |
 | F2 | Lihat hujung kanan setiap baris: Settings, Settings → Customize, dan Settings dalam Cortex | Ikon putih dan nama sahaja, sebaris dan sama jarak | Developer, Unverified, tema, bahasa atau status lain di hujung baris |
-| F3 | Buka Account, AI Models → Free Fallback, dan setiap halaman Customize | Nama akaun, status setiap provider dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
+| F3 | Buka Account, Core → Aksara Free Fallback, dan setiap halaman Customize | Nama akaun, status setiap provider dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
 | F6 | Buka Attachment (+) | Camera, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |

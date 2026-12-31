@@ -1,6 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+// Historical filename retained for the CI test inventory. These are removal guards.
 const main='android-native/app/src/main/java/my/aksara/nativeapp/';
 const read=file=>fs.readFileSync(main+file,'utf8');
 
@@ -26,4 +27,15 @@ test('Voice Personality selector removed without removing real voice, thinking m
  const voice=read('feature/voice/VoiceScreen.kt')+read('feature/voice/VoiceContent.kt');
  assert.doesNotMatch(voice,/restoreVoicePersonality|stylePicker|onStyle|voiceDialog=="style"|putString\("personality"/);
  for(const control of ['onVoice','onSpokenLanguage','onMode','onTalkHeld'])assert.ok(voice.includes(control));
+});
+
+test('phone QA rejects both retired Chat effects',()=>{
+ const qa=fs.readFileSync('docs/PHYSICAL-QA.md','utf8');
+ for(const [id,regression] of [[21,/riak air/i],[22,/bubble jatuh/i]]){
+  const row=qa.split('\n').find(line=>line.startsWith('| '+id+' |'));
+  assert.ok(row,'Missing physical check '+id);
+  const [, , ,expected,failure]=row.split('|');
+  assert.doesNotMatch(expected,regression);
+  assert.match(failure,regression);
+ }
 });
