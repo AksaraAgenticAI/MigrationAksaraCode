@@ -30,7 +30,8 @@
     "first": "aksara-overview"
    },
    "ranked": [
-    "aksara-overview"
+    "aksara-overview",
+    "explore-workflows"
    ]
   },
   {
@@ -42,8 +43,7 @@
    },
    "ranked": [
     "aksara-overview",
-    "product-history",
-    "linux-agent"
+    "product-history"
    ]
   },
   {
@@ -249,7 +249,8 @@
    },
    "ranked": [
     "cortex-workstation",
-    "customization"
+    "customization",
+    "explore-video"
    ]
   },
   {
@@ -324,6 +325,7 @@
    "ranked": [
     "product-history",
     "linux-agent",
+    "bisik-identity",
     "aksara-dashboard"
    ]
   },
@@ -554,7 +556,8 @@
     "first": "reverse-gravity"
    },
    "ranked": [
-    "reverse-gravity"
+    "reverse-gravity",
+    "explore-learning"
    ]
   },
   {
@@ -582,8 +585,8 @@
     ]
    },
    "ranked": [
-    "liquid-touch",
     "reverse-gravity",
+    "liquid-touch",
     "creator-philosophy",
     "linux-agent"
    ]
@@ -845,7 +848,7 @@
    "ranked": [
     "writing-studio",
     "explore-content",
-    "explore-workflows"
+    "explore-office"
    ]
   },
   {
@@ -923,7 +926,8 @@
     "first": "aksara-dashboard"
    },
    "ranked": [
-    "aksara-dashboard"
+    "aksara-dashboard",
+    "integrated-apps"
    ]
   },
   {
@@ -1058,7 +1062,8 @@
     "first": "execution-editor-debugger"
    },
    "ranked": [
-    "execution-editor-debugger"
+    "execution-editor-debugger",
+    "cortex-workstation"
    ]
   },
   {
@@ -1110,7 +1115,7 @@
     "execution-local-media",
     "document-intelligence",
     "cortex-workstation",
-    "explore-workflows"
+    "explore-video"
    ]
   },
   {
@@ -1250,8 +1255,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "memory-control",
-    "aksara-dashboard"
+    "aksara-dashboard",
+    "memory-control"
    ]
   },
   {
@@ -1433,7 +1438,8 @@
    "ranked": [
     "integrated-apps",
     "aksara-dashboard",
-    "customization"
+    "customization",
+    "explore-workflows"
    ]
   },
   {
@@ -1446,7 +1452,7 @@
     "integrated-apps",
     "forge-product",
     "creator-philosophy",
-    "aksara-overview"
+    "explore-workflows"
    ]
   },
   {
@@ -1461,7 +1467,7 @@
     "app-update",
     "product-history",
     "document-intelligence",
-    "retired-features"
+    "integrated-apps"
    ]
   },
   {
@@ -1509,8 +1515,8 @@
    "ranked": [
     "sara-character",
     "retired-features",
-    "customization",
-    "conversation-history"
+    "bisik-identity",
+    "customization"
    ]
   },
   {
@@ -1520,7 +1526,8 @@
     "first": "sara-character"
    },
    "ranked": [
-    "sara-character"
+    "sara-character",
+    "bisik-identity"
    ]
   },
   {
@@ -1752,6 +1759,7 @@
    },
    "ranked": [
     "provider-access",
+    "explore-workflows",
     "document-intelligence"
    ]
   },
@@ -2069,8 +2077,8 @@
    },
    "ranked": [
     "aksara-dashboard",
-    "feature-status",
     "experience-design",
+    "feature-status",
     "retired-features",
     "voice-audio",
     "live-translation",
@@ -2090,8 +2098,68 @@
    },
    "ranked": [
     "explore-workflows",
-    "aksara-dashboard",
-    "explore-content"
+    "explore-world",
+    "explore-learning"
+   ]
+  },
+  {
+   "id": "bisik-identity",
+   "question": "Siapa Bisik, maskot fennec fox dengan telinga tegak dan terkulai?",
+   "expect": {
+    "first": "bisik-identity"
+   },
+   "ranked": [
+    "bisik-identity",
+    "sara-character"
+   ]
+  },
+  {
+   "id": "explore-video-ms",
+   "question": "Macam mana trim dan split klip dalam timeline Video, kemudian export MP4?",
+   "expect": {
+    "first": "explore-video"
+   },
+   "ranked": [
+    "explore-video",
+    "conversation-history",
+    "explore-workflows",
+    "execution-local-media"
+   ]
+  },
+  {
+   "id": "explore-office-en",
+   "question": "How do I edit a spreadsheet worksheet and formula bar in Office and export XLSX?",
+   "expect": {
+    "first": "explore-office"
+   },
+   "ranked": [
+    "explore-office",
+    "memory-control",
+    "explore-workflows",
+    "explore-video"
+   ]
+  },
+  {
+   "id": "explore-learning-ms",
+   "question": "Macam mana AI Classroom Teacher Peer Assessment dan whiteboard Learning berfungsi?",
+   "expect": {
+    "first": "explore-learning"
+   },
+   "ranked": [
+    "explore-learning",
+    "explore-workflows"
+   ]
+  },
+  {
+   "id": "explore-world-en",
+   "question": "How do World globe location search, USGS earthquakes and FIRMS thermal layers work?",
+   "expect": {
+    "first": "explore-world"
+   },
+   "ranked": [
+    "explore-world",
+    "offline-use",
+    "explore-workflows"
    ]
   }
  ]

@@ -72,6 +72,32 @@ test("a request asks ILMU first with the documented private request, and the key
  });
 });
 
+test("the actual ILMU wire carries Bisik identity and selected Explore product knowledge",async()=>{
+ const Brain=require("../netlify/functions/aksara-shared-brain");
+ const ids=["bisik-identity","explore-workflows","explore-video","explore-office","explore-learning","explore-world"];
+ const sent=[];
+ await using({fetch:async(url,options)=>{
+  assert.equal(url,API);
+  const request=JSON.parse(options.body);sent.push(request);
+  return reply(request.model);
+ }},async()=>{
+  for(const knowledgeIds of [[],ids]){
+   const out=await post(body({question:"Explain the selected features",knowledgeIds}));
+   assert.equal(out.provider,"ilmu");
+  }
+ });
+ assert.equal(sent.length,2);
+ for(const wire of sent){
+  const system=wire.messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
+  for(const fact of ["Bisik is Aksara's official mascot","cream/caramel fennec fox","one oversized upright ear and one floppy ear","Bisik is not an AI model or provider","Sara is a separate optional VRM voice character","Video, Office, Learning, World"])
+   assert.ok(system.includes(fact),fact);
+ }
+ const a=sent[0].messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
+ const b=sent[1].messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
+ assert.ok(!a.includes("PENGETAHUAN PRODUK RELEVAN"));
+ for(const id of ids)assert.ok(b.includes(Brain.SECTIONS.find(s=>s.id===id).text),id);
+});
+
 test("provider-managed GLM output uses the documented model ceiling while explicit smaller grants stay small",async()=>{
  const sent=[];
  await using({fetch:async(url,options)=>{
