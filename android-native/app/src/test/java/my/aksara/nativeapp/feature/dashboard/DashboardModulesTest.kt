@@ -12,7 +12,7 @@ class DashboardModulesTest {
             "Warden" to "Network Protection","Gutenberg" to "Classic Books",
             "Philosophy" to "Words of Wisdom","Typewriter" to "Drafts & Pages",
             "Literature" to "Puisi Gaya Bebas",
-            "Video" to "Clip Trimmer","Office" to "Documents & Tables","Learning" to "Notes & Quizzes","World" to "Earthquakes"
+            "Video" to "Timeline & Rendering","Office" to "Documents & Tables","Learning" to "Notes & Quizzes","World" to "Earthquakes"
         ),DashboardModules.all.map{it.primary to it.secondary})
     }
     @Test fun aModuleWithoutATargetHasNoCard() {

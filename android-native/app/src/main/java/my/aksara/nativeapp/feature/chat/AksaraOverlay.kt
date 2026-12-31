@@ -55,16 +55,17 @@ import my.aksara.nativeapp.feature.library.NovelContent
     if(kind=="connection"||kind=="thinking") {
         var expandedProviderId by remember(kind){mutableStateOf("")}
         val ilmu=remember(kind){IlmuCheck()}
+        val byok=remember(kind){ByokCheck()}
         fun back(){if(expandedProviderId.isNotBlank())expandedProviderId=AdaptiveMenuRoutes.parent(expandedProviderId) else onClose()}
         val progress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
         CompositionLocalProvider(LocalFluidityBackProgress provides progress) {
             AksaraGlassModal(onClose={back()},preferredHeight=Dp.Unspecified,open=true) {
                 Column(Modifier.fillMaxWidth().padding(horizontal=10.dp)) {
                     AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedProviderId)?:"AI Models",onBack={back()},
-                        onRefresh=adaptiveRefresh(expandedProviderId,state,ilmu,onRefresh))
+                        onRefresh=adaptiveRefresh(expandedProviderId,state,ilmu,onRefresh,byok))
                     Spacer(Modifier.height(10.dp))
                     Column(Modifier.fillMaxWidth().weight(1f,fill=false)) {
-                        AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,onExpandedChange={expandedProviderId=it},overviewScrollable=true,ilmu=ilmu,onMode=onMode)
+                        AdaptiveAccessContent(state,onRefresh,expandedId=expandedProviderId,onExpandedChange={expandedProviderId=it},overviewScrollable=true,ilmu=ilmu,onMode=onMode,byok=byok)
                     }
                 }
             }

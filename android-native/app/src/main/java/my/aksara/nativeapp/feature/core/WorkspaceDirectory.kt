@@ -28,6 +28,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     var modelPage by remember{mutableStateOf("")}
     fun backFromModel(){modelPage=AdaptiveMenuRoutes.parent(modelPage)}
     val ilmu=remember{IlmuCheck()}
+    val byok=remember{ByokCheck()}
     var cortex by rememberSaveable{mutableStateOf(false)}
     var category by rememberSaveable{mutableStateOf<String?>(null)}
     val coreCards=remember{listOf(
@@ -47,7 +48,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         .padding(top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally){
         if(modelPage.isNotBlank()) {
             AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
-                onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh))
+                onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh,byok))
         }else WorkspaceHeaderRow{
             if(persona)WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
             AksaraText(if(persona)"Persona.md" else destination.label,Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
@@ -55,7 +56,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         WorkspaceIslandSlot(false)
         if(modelPage.isNotBlank()){
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp)) {
-                AdaptiveAccessContent(state,onRefresh,expandedId=modelPage,onExpandedChange={modelPage=it},ilmu=ilmu,onMode=onMode)
+                AdaptiveAccessContent(state,onRefresh,expandedId=modelPage,onExpandedChange={modelPage=it},ilmu=ilmu,onMode=onMode,byok=byok)
             }
         }else if(persona){
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
