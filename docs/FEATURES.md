@@ -89,6 +89,8 @@ A provider or model appearing in a list does not mean it is online.
 
 **Explore Cortex**: accounts, packages, health checks and storage for the workspace.
 
+**Explore discovery** — Ask Chat which Explore sources it can read. The native registry lists available destinations and the kind of information each reader supports. It does not open projects, inspect saved data or authorize sharing. A listed reader can still have no data.
+
 **Explore contents from Chat**: with Context Sharing enabled, a provider can propose a bounded read of one named module, such as a poem title in Literature or a Typewriter draft. Aksara reads the actual module source, asks which record when ambiguous, and requests exact data disclosure to the originating provider before sharing any retrieved content. The result is not replayed through another provider or harvested by Dreaming Memory. Isolated /umum, private/local and attached-file turns do not offer this read. Metadata-only sources are explicitly labelled, including media session, project, normal-browser and Warden status; unavailable content is never invented.
 
 ![The Explore Cortex menu with its ten cards and the tutorials](screenshots/explore-cortex.webp)

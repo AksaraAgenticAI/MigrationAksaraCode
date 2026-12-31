@@ -6,7 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.linux.CortexExploreContent
-import my.aksara.nativeapp.core.network.NativeActionSchema
+import my.aksara.nativeapp.core.network.ExploreReaders
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import my.aksara.nativeapp.feature.dashboard.*
 import my.aksara.nativeapp.feature.studio.StudioHistoryStore
@@ -57,8 +57,18 @@ internal object ExploreContent {
         return Result("Source: ${match.source}\nTitle: ${match.title}\n"+bounded(match.body(),MAX_REFERENCE-500),true)
     }
     internal fun modules(context:Context)=availableModules(DashboardModules.all){moduleResolves(context,it)}+CortexExploreContent.modules
+    // Discover only registered destinations. Do not start their processes or read their stores.
+    internal fun readers(modules: List<DashboardModule>) =
+        modules.distinctBy { it.id }.filter { it.id in ExploreReaders.descriptions }
+
+    internal fun describe(modules: List<DashboardModule>): String =
+        readers(modules).joinToString("\n") { module ->
+            val name = if (module.category == module.primary) module.primary else module.category + " / " + module.primary
+            "- " + module.id + " (" + name + "): " + ExploreReaders.descriptions.getValue(module.id)
+        }
+
     suspend fun read(context:Context,module:String,selector:String):Result=withContext(Dispatchers.IO){
-        val target=modules(context).firstOrNull{it.id==module&&module in NativeActionSchema.exploreModules}
+        val target=readers(modules(context)).firstOrNull{it.id==module}
             ?:return@withContext unavailable("Explore","This module is unavailable in this app build.")
         if(selector.length>200||selector.any{it.isISOControl()})return@withContext unavailable(target.primary,"Invalid item selector.")
         try{
