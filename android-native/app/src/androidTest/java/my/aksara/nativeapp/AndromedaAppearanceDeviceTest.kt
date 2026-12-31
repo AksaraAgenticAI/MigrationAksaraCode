@@ -27,7 +27,10 @@ class AndromedaAppearanceDeviceTest {
     @Test fun nativeModulesInIvoryAndAfterThemeRecreation()=AppOnScreen().use{app->
         assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
         withAppearance(app){
-            // First open: actual app's automatic palette on the owner's artwork.
+            // Light is the approved warm cream, not generic white or an isolated dark module.
+            setAppearance(app,"light")
+            modules.forEach{openModule(app,it,"light")}
+            // Actual app's automatic palette on the owner's artwork.
             setAppearance(app,"default")
             modules.forEach{openModule(app,it,"ivory")}
             // The real integrated activities are recreated while their processes
@@ -36,6 +39,8 @@ class AndromedaAppearanceDeviceTest {
             modules.forEach{openModule(app,it,"dark")}
             setAppearance(app,"default")
             modules.forEach{openModule(app,it,"ivory-return")}
+            setAppearance(app,"light")
+            modules.forEach{openModule(app,it,"light-return")}
         }
     }
 
@@ -79,12 +84,16 @@ class AndromedaAppearanceDeviceTest {
                 this.theme(theme)
             }
             assertEquals(theme,AksaraThemeState.theme)
-            assertEquals(if(theme=="dark")Color.White else Color.Black,AksaraThemeState.foreground)
+            assertEquals(when(theme){"dark"->Color.White;"light"->my.aksara.look.AksaraPalette.lightPrimary;else->Color.Black},AksaraThemeState.foreground)
         }
         // Ordinary commit barrier lets already queued owner preference writes
         // finish before the separately hosted module reads the new appearance.
         val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
         assertTrue(prefs.edit().putString("forge_appearance_receipt",theme+"-"+SystemClock.uptimeMillis()).commit())
+    }
+
+    internal fun verifyColdTheme(app:AppOnScreen,theme:String){
+        modules.forEach{openModule(app,it,"$theme-cold")}
     }
 
     internal fun verifyColdSwatches(app:AppOnScreen){
@@ -209,7 +218,7 @@ class AndromedaAppearanceDeviceTest {
         // Re-read after settling to avoid using a stale composition node.
         marker=candidates.firstNotNullOfOrNull(app::find)?:marker
         val cold=phase=="swatch-restart"
-        capture(app,module.id,phase,checkNotNull(marker),phase!="dark"&&!cold,expectedBlueInk=cold)
+        capture(app,module.id,phase,checkNotNull(marker),!phase.startsWith("dark")&&!cold,expectedBlueInk=cold)
         if(module.id=="editor"&&phase=="dark")verifyEditorDarkCaption(app)
         if(cold){
             // Shared Dashboard icon is ordinary chrome, not selection or album art.
@@ -274,15 +283,27 @@ class AndromedaAppearanceDeviceTest {
                 if(b-r>=24&&b-g>=12)blue++
             }
             val enough=maxOf(5,pixels.size/500)
-            val passed=if(expectedBlueInk)blue>=enough&&warm>=enough else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
+            val background=pixels.asIterable().groupingBy{it}.eachCount().maxByOrNull{it.value}!!.key
+            val backgroundLuminance=android.graphics.Color.luminance(background)
+            val isIcon=phase.endsWith("-icon")
+            val minimumContrast=if(isIcon)3f else 4.5f
+            val readable=pixels.count{pixel->
+                val l=android.graphics.Color.luminance(pixel)
+                (maxOf(l,backgroundLuminance)+.05f)/(minOf(l,backgroundLuminance)+.05f)>=minimumContrast
+            }
+            val palettePassed=if(expectedBlueInk)blue>=enough&&warm>=enough else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
+            // Only custom translucent Glass swatches retain their exact user-selected hue.
+            val passed=palettePassed&&(expectedBlueInk||readable>=enough)
             File(folder,"$name.appearance.json").writeText(JSONObject()
                 .put("module",module).put("phase",phase).put("label",label)
                 .put("width",bitmap.width).put("height",bitmap.height)
                 .put("left",bounds.left).put("top",bounds.top).put("right",bounds.right).put("bottom",bounds.bottom)
                 .put("darkGlyphPixels",dark).put("lightGlyphPixels",light).put("warmBackgroundPixels",warm)
                 .put("blueGlyphPixels",blue).put("expectedBlueInk",expectedBlueInk)
-                .put("requiredPixels",enough).put("expectedDarkInk",darkInk).put("passed",passed).toString())
-            assertTrue("Ordinary foreground $module $phase [$label] dark=$dark light=$light warm=$warm blue=$blue min=$enough",passed)
+                .put("requiredPixels",enough).put("expectedDarkInk",darkInk)
+                .put("backgroundLuminance",backgroundLuminance.toDouble()).put("minimumContrast",minimumContrast.toDouble())
+                .put("readablePixels",readable).put("passed",passed).toString())
+            assertTrue("Ordinary foreground $module $phase [$label] dark=$dark light=$light warm=$warm blue=$blue readable=$readable min=$enough",passed)
         }finally{bitmap.recycle()}
     }
 }
@@ -322,4 +343,42 @@ class AppearanceColdRestartVerificationTest {
             prefs.edit().remove("forge_appearance_receipt").commit()
         }
     }
+}
+
+/** Separate setup/verification instrumentations; Forge force-stops the package
+ * (including all integrated processes) without clearing data between them. */
+private fun prepareColdFlatTheme(theme:String)=AppOnScreen().use{app->
+    assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
+    app.main{AksaraAppearanceController(app.app).apply{reset();this.theme(theme)}}
+    val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
+    assertTrue(prefs.edit().putString("forge_appearance_receipt","cold-$theme").commit())
+}
+private fun verifyColdFlatTheme(theme:String)=AppOnScreen().use{app->
+    assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
+    val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
+    assertEquals("cold-$theme",prefs.getString("forge_appearance_receipt",null))
+    try{
+        val snapshot=checkNotNull(app.app.contentResolver.call(android.net.Uri.parse("content://${app.app.packageName}.appearance"),"snapshot",null,null))
+        assertEquals(theme,snapshot.getString("theme"))
+        val ink=if(theme=="light")0xFF211E1B.toInt() else 0xFFFFFFFF.toInt()
+        assertEquals(ink,snapshot.getInt("textArgb"))
+        assertEquals(ink,snapshot.getInt("iconArgb"))
+        assertFalse(snapshot.getBoolean("customFontInk"));assertFalse(snapshot.getBoolean("customIconInk"))
+        AndromedaAppearanceDeviceTest().verifyColdTheme(app,theme)
+    }finally{
+        app.main{AksaraAppearanceController(app.app).reset()}
+        prefs.edit().remove("forge_appearance_receipt").commit()
+    }
+}
+class AppearanceColdLightSetupTest {
+    @Test fun persistLight()=prepareColdFlatTheme("light")
+}
+class AppearanceColdLightVerificationTest {
+    @Test fun restoreLightAndOpenModules()=verifyColdFlatTheme("light")
+}
+class AppearanceColdDarkSetupTest {
+    @Test fun persistDark()=prepareColdFlatTheme("dark")
+}
+class AppearanceColdDarkVerificationTest {
+    @Test fun restoreDarkAndOpenModules()=verifyColdFlatTheme("dark")
 }

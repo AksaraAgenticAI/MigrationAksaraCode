@@ -127,13 +127,13 @@ if [[ "$part" != capture ]]; then
   [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
   sleep 2
   suites=(VisualHostLifecycleTest LiquidGlassOpticalGateTest NativeSessionPersistenceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest InteractiveMotionTest feature.chat.ChatEdgeUiTest
-    PortalLayoutTest BisikBrandingDeviceTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
-    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest AndromedaAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
+    PortalLayoutTest BisikBrandingDeviceTest ConcatAppearanceDeviceTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
+    CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest AndromedaAppearanceDeviceTest MochyAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdLightSetupTest AppearanceColdLightVerificationTest AppearanceColdDarkSetupTest AppearanceColdDarkVerificationTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
     feature.backup.BackupRestoreTest RestoreRecoveryDeviceTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest)
   # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
   # The water is drawn on the CPU here, so it goes after a short suite: right after boot Android itself is still busy.
   second=(MusicNotificationTest VisualEffectsTest)
-  third=(DashboardAppsOpenTest AndromedaAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest)
+  third=(DashboardAppsOpenTest AndromedaAppearanceDeviceTest MochyAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdLightSetupTest AppearanceColdLightVerificationTest AppearanceColdDarkSetupTest AppearanceColdDarkVerificationTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest)
   case "$part" in
     suites-1)
       first=()
@@ -144,7 +144,7 @@ if [[ "$part" != capture ]]; then
   esac
   for suite in "${suites[@]}"; do
     wait_transport
-    if [[ "$suite" == AppearanceColdRestartVerificationTest ]]; then
+    if [[ "$suite" == AppearanceCold*VerificationTest ]]; then
       # Previous suite committed separate owner swatches; cold-start the actual
       # disposable APK and its hosted module processes without clearing data.
       a shell am force-stop io.renaissance.dev

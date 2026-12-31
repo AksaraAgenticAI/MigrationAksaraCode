@@ -16,8 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
   (root/(name+'.xml')).write_text('<hierarchy><node text="fixture"/></hierarchy>')
  for m,p in [(m,p) for m in module['MODULES'] for p in module['PHASES']]+[('sara','ivory')]:
   name=f'andromeda-{m}-{p}'; capture(name)
-  (root/(name+'.appearance.json')).write_text(json.dumps(dict(module=m,phase=p,label='fixture',width=390,height=844,left=5,top=10,right=25,bottom=30,requiredPixels=5,darkGlyphPixels=35,lightGlyphPixels=20,warmBackgroundPixels=100,blueGlyphPixels=30,expectedDarkInk=p not in ('dark','swatch-restart'),expectedBlueInk=p=='swatch-restart',passed=True)))
- for n in ['open-'+m for m in module['MODULES']]+['page-'+m for m in module['HOST_ROUTES']]: capture(n)
+  (root/(name+'.appearance.json')).write_text(json.dumps(dict(module=m,phase=p,label='fixture',width=390,height=844,left=5,top=10,right=25,bottom=30,requiredPixels=5,darkGlyphPixels=35,lightGlyphPixels=20,warmBackgroundPixels=100,blueGlyphPixels=30,expectedDarkInk=p not in ('dark','dark-cold','swatch-restart'),expectedBlueInk=p=='swatch-restart',backgroundLuminance=.2,minimumContrast=3 if p.endswith('-icon') else 4.5,readablePixels=20,passed=True)))
+ for n in ['open-'+m for m in module['MODULES']]+['page-'+m for m in module['HOST_ROUTES']]+['page-'+m+'-'+theme for m in module['HOST_ROUTES'] for theme in ('light','dark','default')]: capture(n)
  caption=root/'andromeda-editor-dark-caption.contrast.json'
  caption_meta=dict(label='Powered By Concat',left=5,top=35,right=25,bottom=55,backgroundArgb=-15724528,backgroundLuminance=.004,minimumContrast=4.5,readablePixels=35,requiredPixels=5,passed=True)
  caption.write_text(json.dumps(caption_meta))
@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
  except ValueError as e: assert 'Editor dark caption contrast failed' in str(e)
  else: raise AssertionError('invalid caption accepted')
  caption.write_text(json.dumps(caption_meta))
- assert len(r['ordinaryForegroundProbes'])==26 and len(r['dashboardCaptures'])==12
+ assert len(r['ordinaryForegroundProbes'])==46 and len(r['dashboardCaptures'])==33
  target=root/'andromeda-music-ivory.appearance.json'; valid=json.loads(target.read_text())
  broken=dict(valid,darkGlyphPixels=1)
  target.write_text(json.dumps(broken))

@@ -1,18 +1,19 @@
 package my.aksara.nativeapp.core.design
 
 import androidx.compose.runtime.compositionLocalOf
+import my.aksara.look.AksaraPalette
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 /** Presentation-only shared policy for the existing appearance and typography systems. */
 internal object AksaraVisualPolicy {
-    val lightBackground=Color(0xFFF5F1EB)
-    val lightSurface=Color(0xFFFFFCF8)
-    val lightSecondarySurface=Color(0xFFE9E2D9)
-    val lightSelectedSurface=Color(0xFFD1C6B8)
-    val lightPrimary=Color(0xFF211E1B)
-    val lightSecondary=Color(0xFF514A43)
-    val lightMuted=Color(0xFF554E47)
+    val lightBackground=AksaraPalette.lightBackground
+    val lightSurface=AksaraPalette.lightSurface
+    val lightSecondarySurface=AksaraPalette.lightSecondarySurface
+    val lightSelectedSurface=AksaraPalette.lightSelectedSurface
+    val lightPrimary=AksaraPalette.lightPrimary
+    val lightSecondary=AksaraPalette.lightSecondary
+    val lightMuted=AksaraPalette.lightMuted
     /** Owner-approved 2026-12-24: over clear glass the white ink is one 50-unit step heavier; flat themes are not. */
     fun opticalWeight(requested:Int):Int = opticalWeight(requested,AksaraThemeState.isDefault)
     fun opticalWeight(requested:Int,glass:Boolean):Int =

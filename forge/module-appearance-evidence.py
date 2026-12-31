@@ -9,7 +9,7 @@ from pathlib import Path
 
 MODULES = ("music", "streaming", "editor", "browser", "firewall")
 HOST_ROUTES = ("studio", "today", "crypto", "gutenberg", "philosophy", "writing", "literature")
-PHASES = ("ivory", "dark", "ivory-return", "swatch-restart", "swatch-restart-icon")
+PHASES = ("light", "ivory", "dark", "ivory-return", "light-return", "light-cold", "dark-cold", "swatch-restart", "swatch-restart-icon")
 
 
 def digest(path):
@@ -37,7 +37,7 @@ def manifest(folder):
     result = {"schema": 1, "ordinaryForegroundProbes": [], "dashboardCaptures": [],
               "limitations": ["Real APK UI in disposable offline emulator, not physical device.",
                               "Probe tests selected ordinary labels only; screenshots require visual review of other icons, typography and media/semantic colors.",
-                              "Activity recreation, theme refresh and force-stopped disposable APK restart are tested; not a physical device.",
+                              "Activity recreation, navigation, theme refresh and force-stopped disposable APK restart across Light, Dark and Glass are tested; not a physical device.",
                               "All dashboard routes captured; actual network media rows are not inferred from offline capture."]}
     for module, phase in [(m, p) for m in MODULES for p in PHASES] + [("sara", "ivory")]:
         name = f"andromeda-{module}-{phase}"
@@ -47,7 +47,7 @@ def manifest(folder):
         if (meta.get("module"), meta.get("phase"), meta.get("width"), meta.get("height")) != (
                 module, phase, row["width"], row["height"]):
             raise ValueError("Mismatched probe identity: " + name)
-        if not meta.get("label") or meta.get("passed") is not True or meta.get("expectedDarkInk") != (phase not in ("dark", "swatch-restart")) or meta.get("expectedBlueInk") != (phase=="swatch-restart"):
+        if not meta.get("label") or meta.get("passed") is not True or meta.get("expectedDarkInk") != (phase not in ("dark", "dark-cold", "swatch-restart")) or meta.get("expectedBlueInk") != (phase=="swatch-restart"):
             raise ValueError("Ordinary foreground probe failed: " + name)
         left, top, right, bottom = (meta[k] for k in ("left", "top", "right", "bottom"))
         if not (0 <= left < right <= row["width"] and 0 <= top < bottom <= row["height"]):
@@ -58,7 +58,13 @@ def manifest(folder):
             raise ValueError("Invalid measured pixel counts: " + name)
         dark, light, warm, blue = counts
         enough = max(5, area//500)
-        valid=(blue>=enough and warm>=enough) if phase=="swatch-restart" else (light>=enough if phase=="dark" else dark>=enough and warm>=enough and dark>=light)
+        valid=(blue>=enough and warm>=enough) if phase=="swatch-restart" else (light>=enough if phase in ("dark","dark-cold") else dark>=enough and warm>=enough and dark>=light)
+        measured = meta.get("readablePixels")
+        minimum = 3 if phase.endswith("-icon") else 4.5
+        if (type(measured) is not int or not 0 <= measured <= area or
+                meta.get("minimumContrast") != minimum or not 0 <= meta.get("backgroundLuminance", -1) <= 1 or
+                (phase != "swatch-restart" and measured < enough)):
+            raise ValueError("Reported contrast probe does not meet defined rule: " + name)
         if meta["requiredPixels"] != enough or not valid:
             raise ValueError("Reported contrast probe does not meet defined rule: " + name)
         row.update({"probe": meta, "receiptSha256": digest(receipt)})
@@ -80,7 +86,8 @@ def manifest(folder):
         raise ValueError("Editor dark caption contrast failed")
     result["editorDarkCaption"] = {"probe": meta, "receiptSha256": digest(caption),
                                    "pngSha256": row["pngSha256"], "hierarchySha256": row["hierarchySha256"]}
-    for label in [f"open-{m}" for m in MODULES] + [f"page-{m}" for m in HOST_ROUTES]:
+    for label in [f"open-{m}" for m in MODULES] + [f"page-{m}" for m in HOST_ROUTES] + [
+            f"page-{m}-{theme}" for m in HOST_ROUTES for theme in ("light","dark","default")]:
         result["dashboardCaptures"].append(capture(folder, label))
     return result
 

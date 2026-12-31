@@ -1,0 +1,13 @@
+diff --git a/app/src/main/java/acr/browser/lightning/BrowserApp.kt b/app/src/main/java/acr/browser/lightning/BrowserApp.kt
+--- a/app/src/main/java/acr/browser/lightning/BrowserApp.kt
++++ b/app/src/main/java/acr/browser/lightning/BrowserApp.kt
+@@ -89,6 +89,9 @@
+         }
+
+         fun start(host: Application, incognito: Boolean, look: () -> AksaraLook) {
++            // The private workspace deliberately uses a neutral black surface.
++            // It has its own process, so disable the wallpaper lens there only.
++            AksaraLook.fixed = incognito
+             AksaraWindows().follow(host, look)
+             current = BrowserApp(host)
+             current.begin(incognito)

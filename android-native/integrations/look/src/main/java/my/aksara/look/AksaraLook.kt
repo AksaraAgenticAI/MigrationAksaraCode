@@ -21,6 +21,24 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import kotlin.math.max
 
+/** Canonical opaque appearance roles. Host and integrated windows consume the
+ * same locked warm-cream palette; Glass uses these only for ordinary opaque
+ * controls/fallback, never as a replacement for the shared optical renderer. */
+object AksaraPalette {
+    val lightBackground = Color(0xFFF5F1EB)
+    val lightSurface = Color(0xFFFFFCF8)
+    val lightSecondarySurface = Color(0xFFE9E2D9)
+    val lightSelectedSurface = Color(0xFFD1C6B8)
+    val lightPrimary = Color(0xFF211E1B)
+    val lightSecondary = Color(0xFF514A43)
+    val lightMuted = Color(0xFF554E47)
+    val darkBackground = Color.Black
+    val darkSecondarySurface = Color(0xFF101010)
+    val darkSelectedSurface = Color(0xFF262626)
+    val glassBrightFallback = Color(0xFFE8DCC4)
+    val glassDarkFallback = Color(0xFF080C17)
+}
+
 /**
  * What the person chose in Aksara: its theme and its wallpaper. An integrated app runs in a process of its own, so the
  * host reads it again each time one of the app's screens comes to the front. The font is a variable one, or 0 for the system's.
@@ -93,8 +111,21 @@ class AksaraLook(
         val isGlass get() = !fixed && current.theme == Theme.GLASS
         @JvmStatic val usesDarkGlassInk get() = isGlass && current.darkGlassInk
 
+        /** Opaque roles sample the same host palette. Media scenes use local
+         * contrast; actual Glass surfaces still go through aksaraGlass. */
+        private val brightSurface get() = current.theme==Theme.LIGHT ||
+            current.theme==Theme.GLASS&&current.darkGlassInk
+        val pageColor:Color get() = when(current.theme) {
+            Theme.LIGHT -> AksaraPalette.lightBackground
+            Theme.DARK -> AksaraPalette.darkBackground
+            Theme.GLASS -> if(current.darkGlassInk) AksaraPalette.glassBrightFallback else AksaraPalette.glassDarkFallback
+        }
+        val surfaceColor:Color get() = if(current.theme==Theme.LIGHT) AksaraPalette.lightSurface else pageColor
+        val secondarySurfaceColor:Color get() = if(brightSurface) AksaraPalette.lightSecondarySurface else AksaraPalette.darkSecondarySurface
+        val selectedSurfaceColor:Color get() = if(brightSurface) AksaraPalette.lightSelectedSurface else AksaraPalette.darkSelectedSurface
+
         private val automaticInk get() = when(current.theme) {
-            Theme.LIGHT -> Color(0xFF211E1B)
+            Theme.LIGHT -> AksaraPalette.lightPrimary
             Theme.DARK -> Color.White
             Theme.GLASS -> if(current.darkGlassInk) Color.Black else Color.White
         }
