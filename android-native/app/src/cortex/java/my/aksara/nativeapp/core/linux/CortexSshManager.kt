@@ -468,7 +468,9 @@ internal class CortexSshManager(
     val scroll=rememberScrollState()
     val history=manager.history(slot,automatic)
     LaunchedEffect(history.size){scroll.animateScrollTo(scroll.maxValue)}
-    Column(modifier.verticalScroll(scroll).padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    val edgeRoom=remember{EdgeRoom()}
+    val edge=rememberScrollEdge(edgeRoom,topSoft=14.dp,bottomSoft=18.dp,dissolve=52.dp)
+    Column(modifier.edgeRoom(edgeRoom).reachOut(edge.top,edge.bottom).scrollEdge(edge,remember(scroll){scroll.beyond()}).verticalScroll(scroll).padding(start=8.dp,end=8.dp,top=edge.top+8.dp,bottom=edge.bottom+8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text(target.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
         if(manager.notice.isNotBlank())Text(manager.notice,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)
         val available=manager.canSubmit(if(automatic)manager.automaticSlot()?:slot else slot)
