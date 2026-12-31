@@ -9,6 +9,15 @@ import my.aksara.nativeapp.core.linux.CortexExploreContent
 import my.aksara.nativeapp.core.network.ExploreReaders
 import my.aksara.nativeapp.core.network.NativeSensitiveInput
 import my.aksara.nativeapp.feature.dashboard.*
+import my.aksara.nativeapp.feature.explore.OfficeDraft
+import my.aksara.nativeapp.feature.explore.OfficeMode
+import my.aksara.nativeapp.feature.explore.LearningLibraryStore
+import my.aksara.nativeapp.feature.explore.LearningLesson
+import my.aksara.nativeapp.feature.explore.Classroom
+import my.aksara.nativeapp.feature.explore.Inquiry
+import my.aksara.nativeapp.feature.explore.VideoProject
+import my.aksara.nativeapp.feature.explore.VideoProjectStore
+import my.aksara.nativeapp.feature.explore.VideoTimeline
 import my.aksara.nativeapp.feature.studio.StudioHistoryStore
 import my.aksara.nativeapp.feature.today.TodayParsers
 import my.aksara.nativeapp.feature.writing.WritingDrafts
@@ -76,45 +85,81 @@ internal object ExploreContent {
             when(module){
                 "video"->{
                     val store=my.aksara.nativeapp.feature.explore.ExploreStore
-                    val timeline=my.aksara.nativeapp.feature.explore.VideoTimeline.savedSummary(store.read(context,"timeline"))
+                    val catalog=VideoProjectStore.readSaved(context)
                     val receipt=store.read(context,"video")
-                    val body=when{
-                        selector.equals("timeline",true)->timeline
-                        selector.equals("export",true)->receipt
-                        selector.isBlank()||selector.equals(target.primary,true)->listOf(timeline,receipt).filter{it.isNotBlank()}.joinToString("\n\n")
-                        else->""
+                    val projects=catalog?.projects.orEmpty().map{project->
+                        Entry(project.name,"Video · saved project metadata only"){videoSummary(project)}
                     }
-                    if(body.isBlank())unavailable(target.primary,"No matching saved timeline or export receipt.")
-                    else Result("Source: Video · saved local metadata only\n"+bounded(body,MAX_REFERENCE-500),true)
-                }
-                "office","learning","world"->{
-                    val store=my.aksara.nativeapp.feature.explore.ExploreStore
-                    val saved=when(module){
-                        "office"->my.aksara.nativeapp.feature.explore.OfficeDraft.restore(store.read(context,module)).asText()
-                        "learning"->{
-                            val notes=store.read(context,"learning")
-                            val classroom=store.read(context,"classroom").takeIf{it.isNotBlank()}?.let{my.aksara.nativeapp.feature.explore.Classroom.restore(it).summary()}.orEmpty()
-                            val inquiry=store.read(context,"inquiry").takeIf{it.isNotBlank()}?.let{my.aksara.nativeapp.feature.explore.Inquiry.restore(it).summary()}.orEmpty()
-                            when(selector.lowercase(java.util.Locale.ROOT)){
-                                "classroom"->classroom
-                                "inquiry"->inquiry
-                                else->listOf(notes,classroom,inquiry).filter{it.isNotBlank()}.joinToString("\n\n")
-                            }
-                        }
+                    when{
+                        selector.equals("projects",true)->select("Video projects",projects,"")
+                        selector.startsWith("project:",true)&&selector.substringAfter(':').isNotBlank()->select("Video projects",projects,selector.substringAfter(':'))
                         else->{
-                            val earthquakes=store.read(context,"events").takeIf{it.isNotBlank()}?.let{
-                                my.aksara.nativeapp.feature.explore.WorldSnapshot.restore(it).summary(System.currentTimeMillis())
-                            }.orEmpty()
-                            val thermal=store.read(context,"thermal").takeIf{it.isNotBlank()}?.let{
-                                my.aksara.nativeapp.feature.explore.WorldThermal.restore(it).let{snapshot->snapshot.status()+"\n"+snapshot.table(30)}
-                            }.orEmpty()
-                            if(selector.equals("thermal",true))thermal else listOf(earthquakes,thermal).filter{it.isNotBlank()}.joinToString("\n\n")
+                            val timeline=catalog?.project?.let{project->"Selected project: "+project.name+"\n"+videoSummary(project)}.orEmpty()
+                            val body=when{
+                                selector.equals("timeline",true)->timeline
+                                selector.equals("export",true)->receipt
+                                selector.isBlank()||selector.equals(target.primary,true)->listOf(timeline,receipt).filter{it.isNotBlank()}.joinToString("\n\n")
+                                else->""
+                            }
+                            if(body.isBlank())unavailable(target.primary,"No matching saved timeline or export receipt. Use projects, project:name, timeline or export.")
+                            else Result("Source: Video · saved local metadata only\n"+bounded(body,MAX_REFERENCE-500),true)
                         }
                     }
-                    val allowed=selector.isBlank()||selector.equals(target.primary,true)||(module=="learning"&&selector.lowercase(java.util.Locale.ROOT) in setOf("classroom","inquiry"))||(module=="world"&&selector.equals("thermal",true))
-                    if(!allowed)unavailable(target.primary,"This reader supports saved content only. Use an empty selector, classroom/inquiry in Learning, or thermal in World.")
+                }
+                "office"->{
+                    val raw=my.aksara.nativeapp.feature.explore.ExploreStore.read(context,module)
+                    if(raw.isBlank())unavailable(target.primary,"No local Office copy saved.")
+                    else {
+                        val draft=OfficeDraft.restore(raw)
+                        val sheets=if(draft.mode==OfficeMode.SPREADSHEET)draft.sheets().map{sheet->
+                            Entry(sheet.name,"Office · saved worksheet literal values"){sheet.body}
+                        }else emptyList()
+                        when{
+                            selector.equals("worksheets",true)->select("Office worksheets",sheets,"")
+                            selector.startsWith("sheet:",true)&&selector.substringAfter(':').isNotBlank()->select("Office worksheets",sheets,selector.substringAfter(':'))
+                            selector.isBlank()||selector.equals(target.primary,true)->{
+                                val body=draft.asText()
+                                if(body.isBlank())unavailable(target.primary,"No text saved in the current document or selected worksheet.")
+                                else Result("Source: Office · saved local copy"+(if(draft.mode==OfficeMode.SPREADSHEET)" · selected worksheet "+draft.sheets()[draft.activeSheet].name else "")+"\n"+bounded(body,MAX_REFERENCE-500),true)
+                            }
+                            else->unavailable(target.primary,"Use an empty selector, worksheets or sheet:name for a saved spreadsheet.")
+                        }
+                    }
+                }
+                "learning"->{
+                    val library=LearningLibraryStore.read(context)
+                    val lessons=library.lessons.map{lesson->Entry(lesson.title,"Learning · saved lesson"){lessonSummary(lesson)}}
+                    when{
+                        selector.equals("lessons",true)->select("Learning lessons",lessons,"")
+                        selector.startsWith("lesson:",true)&&selector.substringAfter(':').isNotBlank()->select("Learning lessons",lessons,selector.substringAfter(':'))
+                        else->{
+                            val lesson=library.active
+                            val saved=lesson?.let{
+                                when{
+                                    selector.equals("classroom",true)->classroomSummary(it)
+                                    selector.equals("inquiry",true)->inquirySummary(it)
+                                    selector.isBlank()||selector.equals(target.primary,true)->lessonSummary(it)
+                                    else->""
+                                }
+                            }.orEmpty()
+                            if(saved.isBlank())unavailable(target.primary,"No matching saved lesson. Use lessons, lesson:title, classroom or inquiry.")
+                            else Result("Source: Learning · selected saved lesson\n"+bounded(saved,MAX_REFERENCE-500),true)
+                        }
+                    }
+                }
+                "world"->{
+                    val store=my.aksara.nativeapp.feature.explore.ExploreStore
+                    val earthquakes=store.read(context,"events").takeIf{it.isNotBlank()}?.let{
+                        my.aksara.nativeapp.feature.explore.WorldSnapshot.restore(it).summary(System.currentTimeMillis())
+                    }.orEmpty()
+                    val thermal=store.read(context,"thermal").takeIf{it.isNotBlank()}?.let{
+                        my.aksara.nativeapp.feature.explore.WorldThermal.restore(it).let{snapshot->snapshot.status()+"\n"+snapshot.table(30)}
+                    }.orEmpty()
+                    val allowed=selector.isBlank()||selector.equals(target.primary,true)||selector.equals("thermal",true)
+                    val saved=if(selector.equals("thermal",true))thermal else listOf(earthquakes,thermal).filter{it.isNotBlank()}.joinToString("\n\n")
+                    if(!allowed)unavailable(target.primary,"Use an empty selector or thermal.")
                     else if(saved.isBlank())unavailable(target.primary,"No matching local copy saved.")
-                    else Result("Source: "+target.primary+" · saved local copy\n"+bounded(saved,MAX_REFERENCE-500),true)
+                    else Result("Source: World · saved local copy\n"+bounded(saved,MAX_REFERENCE-500),true)
                 }
                 "literature"->literature(context,selector)
                 "writing"->select("Typewriter drafts",drafts(context,false),selector)
@@ -129,6 +174,15 @@ internal object ExploreContent {
         }catch(e:CancellationException){throw e}
         catch(_:Exception){unavailable(target.primary,"The source could not be read; no content was guessed.")}
     }
+    private fun videoSummary(project:VideoProject)=VideoTimeline.savedSummary(project.timelineJson())+
+        "\nSaved playhead: ${project.playhead} ms; imported media count: ${project.media.size}; export effect: ${project.options.effect.name}; short edge: "+
+        (project.options.height.takeIf{it>0}?.let{"$it px"}?:"source")
+    private fun classroomSummary(lesson:LearningLesson)=lesson.classroom.takeIf{it.isNotBlank()}?.let{Classroom.restore(it).summary()}.orEmpty()
+    private fun inquirySummary(lesson:LearningLesson)=lesson.inquiry.takeIf{it.isNotBlank()}?.let{Inquiry.restore(it).summary()}.orEmpty()
+    private fun lessonSummary(lesson:LearningLesson)=listOf(
+        "Lesson: "+lesson.title+"\nProgress: "+lesson.visited.size+"/"+lesson.pages.size+" read\n"+lesson.material,
+        classroomSummary(lesson),inquirySummary(lesson)).filter{it.isNotBlank()}.joinToString("\n\n")
+
     private suspend fun drafts(context:Context,poem:Boolean):List<Entry>{
         val shelf=WritingDrafts.read(context)
         return shelf.documents.filter{it.poem==poem}.map{doc->

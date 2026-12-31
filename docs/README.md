@@ -165,6 +165,10 @@ Dated evidence and design notes. They explain why something was built or repaire
 - [Upstream registry: pinned commits, licenses and update steps](integrations/UPSTREAM_REGISTRY.md)
 - [Explore native ports and data flow](integrations/EXPLORE_PORTS.md)
 - [Explore implementation checkpoints and upstream audit](integrations/EXPLORE_MILESTONES.md)
+- [Video production workspace and parity](integrations/VIDEO_PRODUCTION_PARITY.md)
+- [Office production workspace and parity](integrations/OFFICE_WORKSPACE_PARITY.md)
+- [Learning production workspace and parity](integrations/LEARNING_PARITY.md)
+- [World production workspace and parity](integrations/WORLD_PRODUCTION_PARITY.md)
 - [Dashboard applications: feature parity](integrations/FEATURE_PARITY.md)
 
 ### Performance and earlier milestones

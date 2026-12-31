@@ -181,5 +181,6 @@ No legal clearance is claimed by this file. It records available evidence and te
 
 - Additional pinned sources: [GenOffice](https://github.com/genspark-ai/genoffice/tree/3f26e99824ef9054ede620b407bff3f946551d61), [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC/tree/88d1dd039e64e31dc0c211a7acf291a6c055eb1c), [God’s Eye View](https://github.com/bilawalsidhu/gods-eye-view/tree/28debdaf2fba6f00ca866d9ebac1ea18cbed5c73).
 - [Natural Earth 1:110m land](https://github.com/nvkelso/natural-earth-vector/blob/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_land.geojson): [public domain](https://www.naturalearthdata.com/about/terms-of-use/), packaged offline map. USGS and NASA FIRMS data are not bundled.
+- [Natural Earth offline populated places](https://github.com/bilawalsidhu/gods-eye-view/blob/28debdaf2fba6f00ca866d9ebac1ea18cbed5c73/src/data/local_data/natural_earth/populated_places.json): separately public-domain data from pinned Natural Earth, exact hash in EXPLORE-PORTS.txt. No individual tracking or private infrastructure data.
 
 See [modified sources](docs/integrations/EXPLORE_PORTS.md) and [packaged licenses and notices](android-native/app/src/main/assets/licenses/EXPLORE-PORTS.txt).

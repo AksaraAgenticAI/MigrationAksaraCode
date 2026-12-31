@@ -30,7 +30,7 @@ internal object ClipExport {
         if(video)require(first.rotation()==next.rotation())
         for(k in listOf("csd-0","csd-1","csd-2"))require(first.getByteBuffer(k)==next.getByteBuffer(k))
     }
-    suspend fun write(context:Context,cuts:List<Cut>,music:Uri?,mute:Boolean,file:File):Result {
+    suspend fun write(context:Context,cuts:List<Cut>,music:Uri?,mute:Boolean,file:File,onProgress:(Int)->Unit={}):Result {
         require(cuts.isNotEmpty())
         val mux=MediaMuxer(file.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val origins=mutableListOf<Long>()
@@ -117,6 +117,7 @@ internal object ClipExport {
                         if(!sound.advance())break
                     }
                     elapsed=until
+                    onProgress((index+1)*100/cuts.size)
                 }finally{input.release()}
             }
             mux.stop()

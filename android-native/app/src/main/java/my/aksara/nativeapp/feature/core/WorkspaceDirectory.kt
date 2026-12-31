@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.flow.first
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.cortexDestinations
 import my.aksara.nativeapp.feature.chat.*
@@ -41,6 +42,28 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     val margins=aksaraDeviceMargins()
     val aksaraScroll=rememberLazyGridState()
     val cortexScroll=rememberLazyGridState()
+    var launchCard by rememberSaveable{mutableStateOf<String?>(null)}
+    val grid=if(cortex)cortexScroll else aksaraScroll
+    val density=androidx.compose.ui.platform.LocalDensity.current
+    if(!core){
+        var returning by remember{mutableStateOf(launchCard)}
+        LaunchedEffect(returning,grid,cards){
+            val id=returning ?: return@LaunchedEffect
+            // Do not observe layoutInfo in composition: it changes on each layout pass.
+            snapshotFlow{grid.layoutInfo.viewportSize.height}.first{it>0}
+            kotlinx.coroutines.delay(160)
+            launchCard=null
+            if(grid.isScrollInProgress){returning=null;return@LaunchedEffect}
+            val index=cards.indexOfFirst{it.id==id}
+            if(index>=0){
+                val layout=grid.layoutInfo
+                val item=layout.visibleItemsInfo.firstOrNull{it.key==id}
+                val inset=with(density){32.dp.roundToPx()}
+                if(item==null||item.offset.y<layout.viewportStartOffset||item.offset.y+item.size.height/2>layout.viewportEndOffset-inset)grid.scrollToItem(index)
+            }
+            returning=null
+        }
+    }
     BackHandler(enabled=category==null){
         if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
     }
@@ -74,6 +97,10 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                     itemsIndexed(cards,key={_,item->item.id}){index,item->
                         DashboardCard(item,heights[index],fit){
                             if(core){if(item.id=="persona")persona=true else navigation?.fromDirectory(destination,"settings:core-memory")}
+                            else if(!cortex&&item.route in DashboardModules.nativeWorkspaceRoutes){
+                                launchCard=item.id
+                                navigation?.fromDirectory(destination,requireNotNull(item.route))
+                            }
                             else category=item.category
                         }
                     }
@@ -87,6 +114,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     }
     category?.let { title->
         ExploreMenu(title,modules,{category=null}){module->
+            launchCard=cards.firstOrNull{it.category==title}?.id
             if(cortex)module.route?.let{navigation?.fromDirectory(destination,it,cortex=true)}
             else openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
         }

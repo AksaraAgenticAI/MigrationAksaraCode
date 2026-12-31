@@ -844,7 +844,8 @@
    },
    "ranked": [
     "writing-studio",
-    "explore-content"
+    "explore-content",
+    "explore-workflows"
    ]
   },
   {
@@ -932,8 +933,7 @@
     "first": "dashboard-widgets"
    },
    "ranked": [
-    "dashboard-widgets",
-    "writing-studio"
+    "dashboard-widgets"
    ]
   },
   {
@@ -2090,7 +2090,8 @@
    },
    "ranked": [
     "explore-workflows",
-    "aksara-dashboard"
+    "aksara-dashboard",
+    "explore-content"
    ]
   }
  ]

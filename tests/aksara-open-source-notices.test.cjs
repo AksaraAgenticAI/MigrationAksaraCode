@@ -61,3 +61,19 @@ test("World land asset has exact independent public-domain attribution and packa
   assert.ok(read("android-native/app/src/main/assets/licenses/EXPLORE-PORTS.txt").includes(pin),pin);
  }
 });
+
+test("World offline populated places pin and exact public-domain inventory rule",()=>{
+ const asset="assets/world/populated_places.json";
+ const rules=JSON.parse(read("android-native/ci/license-rules.json"));
+ const entry=rules.apk.find(r=>new RegExp(r.path).test(asset));
+ assert.equal(entry.component,"natural-earth-world-places");
+ assert.equal(rules.components[entry.component].licence,"public domain");
+ assert.equal(rules.apk.find(r=>new RegExp(r.path).test("assets/world/foreign_places.json")),undefined);
+ const bytes=fs.readFileSync(path.join(root,"android-native/app/src/main",asset));
+ assert.equal(bytes.length,229461);
+ assert.equal(require("node:crypto").createHash("sha256").update(bytes).digest("hex"),"05c33420af47d44f9ff736393b327e3c2ca04a0aed44dc9033348187f1efc667");
+ const data=JSON.parse(bytes);
+ assert.equal(data.places.length,7342);
+ assert.equal(data.meta.commit,"ca96624a56bd078437bca8184e78163e5039ad19");
+ assert.match(data.meta.license,/Public domain/);
+});

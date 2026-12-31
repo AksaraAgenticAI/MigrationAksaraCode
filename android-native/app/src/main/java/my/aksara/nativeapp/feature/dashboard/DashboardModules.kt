@@ -39,6 +39,8 @@ internal object DashboardModules {
     const val OFFICE_ROUTE="office"
     const val LEARNING_ROUTE="learning"
     const val WORLD_ROUTE="world"
+    /** These are full native workspaces, not categories with a nested app menu. */
+    val nativeWorkspaceRoutes=setOf(VIDEO_ROUTE, OFFICE_ROUTE, LEARNING_ROUTE, WORLD_ROUTE)
 
     val all=listOf(
         DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY,artwork=R.drawable.dashboard_mochy,category="Music"),
@@ -53,10 +55,10 @@ internal object DashboardModules {
         DashboardModule("philosophy","Philosophy","Words of Wisdom","journal",route=PHILOSOPHY_ROUTE,artwork=R.drawable.dashboard_wisdom),
         DashboardModule("writing","Typewriter","Drafts & Pages","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_typewriter),
         DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature),
-        DashboardModule("video","Video","Timeline & Rendering","video",route=VIDEO_ROUTE,artwork=R.drawable.dashboard_video),
-        DashboardModule("office","Office","Documents & Tables","documents",route=OFFICE_ROUTE,artwork=R.drawable.dashboard_office),
-        DashboardModule("learning","Learning","Notes & Quizzes","brain",route=LEARNING_ROUTE,artwork=R.drawable.dashboard_learning),
-        DashboardModule("world","World","Earthquakes","globe",route=WORLD_ROUTE,artwork=R.drawable.dashboard_world)
+        DashboardModule("video","Video","Timeline & Rendering","video",route=VIDEO_ROUTE),
+        DashboardModule("office","Office","Documents & Tables","documents",route=OFFICE_ROUTE),
+        DashboardModule("learning","Learning","Notes & Quizzes","brain",route=LEARNING_ROUTE),
+        DashboardModule("world","World","Earthquakes","globe",route=WORLD_ROUTE)
     )
 }
 

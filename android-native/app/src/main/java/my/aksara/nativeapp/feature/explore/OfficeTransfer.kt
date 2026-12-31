@@ -22,11 +22,11 @@ internal object OfficeTransfer {
                 val body=draft.asText()
                 when(format){
                     "pdf"->WritingExport.write(context,WritingDocument("office",sheets=listOf(WritingSheet(body))),WritingFormat.PDF,out)
-                    "xlsx"->OfficeFiles.workbook(out,draft.switch(OfficeMode.SPREADSHEET).rows()){ensureActive()}
-                    "pptx"->OfficeFiles.slides(out,draft.switch(OfficeMode.PRESENTATION).pages()){ensureActive()}
+                    "xlsx"->OfficeFiles.workbookDraft(out,draft.switch(OfficeMode.SPREADSHEET)){ensureActive()}
+                    "pptx"->OfficeFiles.slidesDraft(out,draft.switch(OfficeMode.PRESENTATION)){ensureActive()}
                     "md"->out.write(body.toByteArray())
-                    "html"->out.write(OfficeFiles.html(body).toByteArray())
-                    "docx"->DocxWriter.writeText(out,body){ensureActive()}
+                    "html"->out.write((if(draft.mode==OfficeMode.DOCUMENT&&draft.paragraphStyles.isNotEmpty())OfficeFiles.documentHtml(draft) else OfficeFiles.html(body)).toByteArray())
+                    "docx"->if(draft.mode==OfficeMode.DOCUMENT&&draft.paragraphStyles.isNotEmpty())DocxWriter.write(out,OfficeFiles.documentXml(draft){ensureActive()}) else DocxWriter.writeText(out,body){ensureActive()}
                     "tsv"->out.write(ExploreEngines.table(draft.switch(OfficeMode.SPREADSHEET).rows()).toByteArray())
                     else->error("Unknown Office export format")
                 }

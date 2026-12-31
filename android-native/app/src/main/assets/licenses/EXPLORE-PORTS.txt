@@ -467,3 +467,23 @@ SHA-256 9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9.
 USGS real-time earthquake data: https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php
 NASA FIRMS user-provided CSV: https://firms.modaps.eosdis.nasa.gov/download/ (thermal anomalies, may have multiple causes; not confirmation of fires). No NASA dataset bundled.
 Open-Meteo weather data: https://open-meteo.com/en/license CC BY 4.0, free endpoint non-commercial use terms apply.
+
+World production refinement (31 Dec 2026)
+God's Eye View source pin 28debdaf2fba6f00ca866d9ebac1ea18cbed5c73, MIT, copyright (c) 2026 Bilawal Sidhu.
+Adapted coordinateParser.js (bbcd1f0244209b51b1f3086232fb78e303212468) decimal/DMS/2D WGS84 geo URI subset and placeBelow.js (1f1b24bb05013db2f2c015b9b453aa1b511af891) prominent-nearby-place algorithm in WorldNavigation.kt.
+Natural Earth populated places, public domain https://www.naturalearthdata.com/about/terms-of-use/.
+Exact curated data: https://github.com/bilawalsidhu/gods-eye-view/blob/28debdaf2fba6f00ca866d9ebac1ea18cbed5c73/src/data/local_data/natural_earth/populated_places.json
+Git blob f93aaef28ac688d4b733d94aa4f14daf7f32d04a; SHA256 05c33420af47d44f9ff736393b327e3c2ca04a0aed44dc9033348187f1efc667; 229461 bytes; 7342 place rows.
+Canonical Natural Earth input ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_10m_populated_places_simple.geojson, input SHA256 fd3fa867a320cbd5c5b6bb5bc550afeec2939fb2cef688e508007282a55ac42f (upstream pack metadata).
+Airport, infrastructure, surveillance, tracking, imagery providers and other restricted third-party assets are not imported.
+
+Office production refinement
+GenOffice Apache-2.0 pin 3f26e99824ef9054ede620b407bff3f946551d61; original LICENSE and NOTICE retained above, no enterprise ee/ code.
+Adapted apps/docs/src/renderer/commands/paragraph-spacing.ts (382c567215019406812c20d6ae5e8bb0934ccba1), apps/sheets/src/renderer/sheet-tab-menu.ts (7b243a6bcd833a2abc92b2c0580d21fd5a1c4073). Consulted sheet-tab actions and slide actions/arrange workflows for native controls. See OFFICE_WORKSPACE_PARITY.md.
+Learning production refinement
+OpenMAIC MIT pin 88d1dd039e64e31dc0c211a7acf291a6c055eb1c; copyright and full MIT notice above.
+Adapted lib/whiteboard/viewport.ts (15d70e4d2df3fadcaf319868c4580474e9b181ce), lib/classroom/course-end.ts (d734e4103a1386676fc347de662e6af324451aab), lib/server/courses/progress.ts (38e7c82df87c1d09b89dc8430af706d04671fbc8) and lib/store/whiteboard-history.ts (33324e51e8f2bf452467a8ff14a8e2b5f8d051d0) into native Android board geometry, explicit end-of-lesson actions, course-scoped progress and recoverable board snapshot.
+
+Video production refinement
+OpenReel Video MIT pin ed150e8900a6b75713d4fd57418ea132e1a0a888; original full MIT notice retained above.
+Adapted apps/web/src/components/editor/mobile/mobile-timeline-layout.ts (8038ddc090faba0009d2fe99794388cef20a843f), packages/core/src/editing/timeline-splice.ts (08145e3b6245492e39360e6580cff8d017a31dc2), MobilePreviewTransport.tsx (8c5c58f07c42cdf4d3d9938e585971734a3881d1), MobileEditorTools.tsx (ac6e9edd3846a8b5cefb9530bbd22e1554001417), MobileExportSheet.tsx (3a1e2da8767136c4155ab0118a27bf82ba7e1ee2) workflow and compatible algorithms using Kotlin and Media3. No desktop runtime or upstream media/assets; see VIDEO_PRODUCTION_PARITY.md.

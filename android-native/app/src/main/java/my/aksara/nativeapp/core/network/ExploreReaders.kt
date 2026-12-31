@@ -25,9 +25,9 @@ internal object ExploreReaders {
         "cortex-backup" to "backup and restore status",
         "cortex-packages" to "developer package groups",
         "cortex-storage" to "storage and bounded home listing",
-        "video" to "saved timeline and export metadata only",
-        "office" to "saved document grid or presentation text",
-        "learning" to "saved study notes classroom and inquiry record",
+        "video" to "saved project labels selected timeline and last export metadata only",
+        "office" to "saved document selected worksheet or presentation and named sheet text",
+        "learning" to "saved lesson titles selected notes classroom and inquiry record",
         "world" to "timestamped USGS snapshot and imported thermal summary",
     )
 }

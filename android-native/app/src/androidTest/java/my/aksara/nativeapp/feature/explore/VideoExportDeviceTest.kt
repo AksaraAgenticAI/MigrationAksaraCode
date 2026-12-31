@@ -46,4 +46,36 @@ class VideoExportDeviceTest {
             }finally{decoded.release()}
         }finally{source.delete();output.delete()}
     }
+    @Test fun configuredMonochromeRenderUsesActualCodecAndProgress()=runBlocking {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val context=instrumentation.targetContext
+        val folder=File(context.cacheDir,"studio-editor").apply{mkdirs()}
+        val source=File.createTempFile("video-effect-fixture-",".mp4",folder)
+        val output=File.createTempFile("video-effect-render-",".mp4",folder)
+        try{
+            instrumentation.context.assets.open("explore-video-fixture.mp4").use{input->source.outputStream().use{input.copyTo(it)}}
+            val uri=FileProvider.getUriForFile(context,context.packageName+".autonomous.files",source)
+            val observed=mutableListOf<Int>()
+            val receipt=withTimeout(120_000){PreciseVideoExport.write(context,listOf(ClipExport.Cut(uri,200,900)),null,true,output,480,
+                VideoEffect.MONOCHROME){if(it!=null)observed.add(it)}}
+            assertEquals(700L,receipt.requestedMs)
+            assertTrue(abs(receipt.actualMs-700)<=100)
+            assertTrue(receipt.bytes>0)
+            assertEquals(100,observed.last())
+            assertTrue(observed.all{it in 0..100})
+            val decoder=MediaMetadataRetriever()
+            try{
+                decoder.setDataSource(output.path)
+                val width=checkNotNull(decoder.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)).toInt()
+                val height=checkNotNull(decoder.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)).toInt()
+                assertEquals(480,minOf(width,height))
+                val frame=checkNotNull(decoder.getFrameAtTime(200_000,MediaMetadataRetriever.OPTION_CLOSEST))
+                try{
+                    val pixel=frame.getPixel(frame.width/2,frame.height/2)
+                    assertTrue(abs(Color.red(pixel)-Color.green(pixel))<=20)
+                    assertTrue(abs(Color.green(pixel)-Color.blue(pixel))<=20)
+                }finally{frame.recycle()}
+            }finally{decoder.release()}
+        }finally{source.delete();output.delete()}
+    }
 }

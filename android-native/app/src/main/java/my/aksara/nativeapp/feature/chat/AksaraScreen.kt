@@ -1411,7 +1411,13 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 else if(overlay=="crypto") my.aksara.nativeapp.feature.crypto.CryptoExperience(onClose={dismissOverlay()})
                 else if(overlay=="video"||overlay=="office"||overlay=="learning"||overlay=="world") my.aksara.nativeapp.feature.explore.ExploreApp(
                     overlay, { state.messages.lastOrNull { it.role=="assistant" && !it.incomplete }?.text.orEmpty() },
-                    { prompt -> appendSpeech(prompt); dismissOverlay() },
+                    { prompt ->
+                        // An explicitly prepared cross-app Chat draft belongs in Chat,
+                        // not behind the directory to which Back normally returns.
+                        appendSpeech(prompt)
+                        workspaceNavigation?.select(WorkspaceDestination.CHAT)
+                        dismissOverlay()
+                    },
                     { lesson ->
                         if(lesson.isEmpty()) {
                             if(listen.activeId=="explore-lesson")listen.stop()

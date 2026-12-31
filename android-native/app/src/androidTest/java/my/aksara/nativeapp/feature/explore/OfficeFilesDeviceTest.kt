@@ -57,6 +57,17 @@ class OfficeFilesDeviceTest {
             assertTrue(write(grid,"tsv").decodeToString().contains("'=1+1"))
             assertEquals(doc.body,write(doc,"md").decodeToString())
             assertTrue(write(doc,"html").decodeToString().contains("Native Office"))
+            val rich=doc.withStyle(0,OfficeParagraphStyle(OfficeParagraphKind.HEADING,OfficeAlign.CENTER,true))
+            assertTrue(DocxTextExtractor.extract(write(rich,"docx")).contains("Aksara"))
+            assertTrue(write(rich,"html").decodeToString().contains("text-align:center"))
+            val book=OfficeDraft.book(listOf(
+                OfficeSheet("Data",grid.body,mapOf("A2" to OfficeCellStyle(true,OfficeAlign.RIGHT))),
+                OfficeSheet("Summary",OfficeGrid.encode(listOf(listOf("02"))))))
+            assertEquals(book,OfficeFiles.readDraft(write(book,"xlsx")))
+            val arranged=OfficeDraft.arrangedDeck(listOf(listOf(OfficeSlideObject("Title",80,60,800,220,true),
+                OfficeSlideObject("Body",150,350,700,500))))
+            assertEquals(arranged,OfficeFiles.readDraft(write(arranged,"pptx")))
+
         }finally{
             ExploreStore.save(context,"office",prior)
             files.forEach{it.delete()}

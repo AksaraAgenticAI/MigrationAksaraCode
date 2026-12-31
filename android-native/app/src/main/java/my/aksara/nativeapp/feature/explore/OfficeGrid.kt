@@ -1,5 +1,8 @@
 package my.aksara.nativeapp.feature.explore
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 
 /**
  * Native adaptations of GenOffice (Apache-2.0), pinned 3f26e998:
@@ -141,11 +144,63 @@ internal object OfficeGrid {
 internal enum class OfficeMode { DOCUMENT, SPREADSHEET, PRESENTATION }
 
 /** One atomic stored copy retains content and exact mode; legacy plain text remains readable. */
-internal data class OfficeDraft(val mode:OfficeMode=OfficeMode.DOCUMENT,val body:String=""){
+internal data class OfficeDraft(val mode:OfficeMode=OfficeMode.DOCUMENT,val body:String="",
+    val workbook:List<OfficeSheet> = emptyList(),val activeSheet:Int=0,
+    val paragraphStyles:Map<Int,OfficeParagraphStyle> = emptyMap(),val slideObjects:List<List<OfficeSlideObject>> = emptyList()){
     private val parsed by lazy{OfficeGrid.parse(body)}
     fun rows()=parsed
     fun pages()=if(body.isEmpty())emptyList() else rows().map{require(it.size==1);it.single()}
     fun asText()=if(mode==OfficeMode.PRESENTATION)pages().joinToString("\n") else body
+    fun sheets()=workbook.ifEmpty{listOf(OfficeSheet("Aksara",body))}
+    fun paragraphs()=body.split('\n')
+    fun style(index:Int)=paragraphStyles[index]?:OfficeParagraphStyle()
+    fun withParagraph(index:Int,text:String):OfficeDraft{
+        require(mode==OfficeMode.DOCUMENT)
+        val inserted=text.split('\n')
+        val lines=paragraphs().toMutableList().apply{removeAt(index);addAll(index,inserted)}
+        val next=lines.joinToString("\n")
+        require(next.length<=OfficeGrid.MAX_CHARS&&lines.size<=OfficeGrid.MAX_ROWS)
+        val delta=inserted.size-1
+        return copy(body=next,paragraphStyles=if(delta==0)paragraphStyles else paragraphStyles.mapKeys{(at,_)->if(at>index)at+delta else at})
+    }
+    fun addParagraph(index:Int):OfficeDraft{
+        val lines=paragraphs().toMutableList().apply{add(index+1,"")}
+        require(lines.size<=OfficeGrid.MAX_ROWS)
+        return copy(body=lines.joinToString("\n"),paragraphStyles=paragraphStyles.mapKeys{(at,_)->if(at>index)at+1 else at})
+    }
+    fun withStyle(index:Int,style:OfficeParagraphStyle):OfficeDraft{
+        require(index in paragraphs().indices)
+        return copy(paragraphStyles=if(style==OfficeParagraphStyle())paragraphStyles-index else paragraphStyles+(index to style))
+    }
+    fun editRows(rows:List<List<String>>,formats:Map<String,OfficeCellStyle> = sheets()[activeSheet].formats):OfficeDraft{
+        val current=sheets()[activeSheet]
+        val next=current.copy(body=OfficeGrid.encode(rows),formats=formats)
+        return book(sheets().toMutableList().apply{set(activeSheet,next)},activeSheet)
+    }
+    fun sortedSheet(column:Int,ascending:Boolean,header:Boolean):OfficeDraft{
+        val old=rows()
+        val sorted=OfficeGrid.sort(old,column,ascending,header)
+        val indexes=old.withIndex().groupBy{it.value}.mapValues{(_,v)->java.util.ArrayDeque(v.map{it.index})}
+        val destinations=sorted.mapIndexed{i,row->indexes.getValue(row).removeFirst() to i}.toMap()
+        val formats=sheets()[activeSheet].formats.mapKeys{(key,_)->
+            val at=OfficeGrid.address(key);OfficeGrid.columnLabel(at.column)+((destinations[at.row]?:at.row)+1)
+        }
+        return editRows(sorted,formats)
+    }
+    fun selectSheet(index:Int)=book(sheets(),index)
+    fun insertSheet():OfficeDraft{
+        val list=sheets()
+        require(list.size<OfficeWorkspaceModel.MAX_SHEETS)
+        return book(list.toMutableList().apply{add(activeSheet,OfficeSheet(OfficeWorkspaceModel.nextSheetName(list)))},activeSheet)
+    }
+    fun renameSheet(name:String)=book(sheets().toMutableList().apply{set(activeSheet,get(activeSheet).copy(name=name.trim()))},activeSheet)
+    fun removeSheet():OfficeDraft{
+        require(sheets().size>1)
+        val next=sheets().toMutableList().apply{removeAt(activeSheet)}
+        return book(next,activeSheet.coerceAtMost(next.lastIndex))
+    }
+    fun moveSheet(to:Int)=book(OfficeWorkspaceModel.move(sheets(),activeSheet,to),to)
+    fun slides()=slideObjects.ifEmpty{pages().map(OfficeWorkspaceModel::objects)}
     fun switch(next:OfficeMode):OfficeDraft{
         if(mode==next)return this
         val text=asText()
@@ -155,11 +210,42 @@ internal data class OfficeDraft(val mode:OfficeMode=OfficeMode.DOCUMENT,val body
             OfficeMode.PRESENTATION->deck(text.lines().filter{it.isNotBlank()})
         }
     }
-    fun saved()="AKSARA-OFFICE-1\n"+mode.name+"\n"+body
+    fun saved():String{
+        if(workbook.isEmpty()&&paragraphStyles.isEmpty()&&slideObjects.isEmpty())return "AKSARA-OFFICE-1\n"+mode.name+"\n"+body
+        return "AKSARA-OFFICE-2\n"+JSONObject().put("mode",mode.name).put("body",body).put("active",activeSheet)
+            .put("workbook",JSONArray().also{a->workbook.forEach{a.put(it.json())}})
+            .put("paragraphs",JSONObject().also{j->paragraphStyles.forEach{(index,style)->j.put(index.toString(),style.json())}})
+            .put("slides",JSONArray().also{a->slideObjects.forEach{v->a.put(JSONArray().also{b->v.forEach{b.put(it.json())}})}}).toString()
+    }
     companion object {
         fun grid(rows:List<List<String>>)=OfficeDraft(OfficeMode.SPREADSHEET,OfficeGrid.encode(rows)).also{it.rows()}
+        fun book(sheets:List<OfficeSheet>,active:Int=0):OfficeDraft{
+            OfficeWorkspaceModel.validate(sheets);require(active in sheets.indices)
+            return if(sheets.size==1&&sheets[0].name=="Aksara"&&sheets[0].formats.isEmpty())OfficeDraft(OfficeMode.SPREADSHEET,sheets[0].body)
+                else OfficeDraft(OfficeMode.SPREADSHEET,sheets[active].body,sheets.toList(),active)
+        }
         fun deck(pages:List<String>)=OfficeDraft(OfficeMode.PRESENTATION,OfficeGrid.encode(pages.map{listOf(it)})).also{it.pages()}
+        fun arrangedDeck(objects:List<List<OfficeSlideObject>>):OfficeDraft{
+            OfficeWorkspaceModel.validateSlides(objects)
+            return deck(objects.map(OfficeWorkspaceModel::page)).copy(slideObjects=objects)
+        }
         fun restore(text:String):OfficeDraft{
+            if(text.startsWith("AKSARA-OFFICE-2\n")){
+                require(text.length<=12_000_000)
+                val j=JSONObject(text.substringAfter('\n'))
+                val mode=OfficeMode.valueOf(j.getString("mode"))
+                val body=j.getString("body")
+                require(body.length<=OfficeGrid.MAX_CHARS*2)
+                val workbook=j.getJSONArray("workbook").let{a->require(a.length()<=OfficeWorkspaceModel.MAX_SHEETS);List(a.length()){OfficeSheet.read(a.getJSONObject(it))}}
+                val active=j.getInt("active")
+                val paragraphs=j.getJSONObject("paragraphs").let{v->v.keys().asSequence().associate{key->key.toInt() to OfficeParagraphStyle.read(v.getJSONObject(key))}}
+                val slides=j.getJSONArray("slides").let{a->require(a.length()<=OfficeWorkspaceModel.MAX_SLIDES);List(a.length()){i->a.getJSONArray(i).let{v->require(v.length()<=OfficeWorkspaceModel.MAX_OBJECTS);List(v.length()){OfficeSlideObject.read(v.getJSONObject(it))}}}}
+                if(mode==OfficeMode.SPREADSHEET&&workbook.isNotEmpty()){require(book(workbook,active).body==body)}
+                else require(workbook.isEmpty()&&active==0)
+                if(mode==OfficeMode.DOCUMENT)require(paragraphs.keys.all{it in body.split('\n').indices})else require(paragraphs.isEmpty())
+                if(mode==OfficeMode.PRESENTATION&&slides.isNotEmpty())require(arrangedDeck(slides).body==body)else require(slides.isEmpty())
+                return OfficeDraft(mode,body,workbook,active,paragraphs,slides)
+            }
             if(!text.startsWith("AKSARA-OFFICE-1\n"))return OfficeDraft(body=text)
             val rest=text.substringAfter('\n')
             val draft=OfficeDraft(OfficeMode.valueOf(rest.substringBefore('\n')),rest.substringAfter('\n',""))

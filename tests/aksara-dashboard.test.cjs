@@ -174,10 +174,26 @@ test("every in-app Explore route has a real device page marker and return assert
  const device=read("android-native/app/src/androidTest/java/my/aksara/nativeapp/DashboardAppsOpenTest.kt");
  const apps=read(main+"feature/explore/ExploreApps.kt");
  const routeIds=[...modules.matchAll(/DashboardModule\("([a-z]+)",[^\n]*\broute=/g)].map(m=>m[1]).sort();
- const markers=[...device.matchAll(/^\s*"([a-z]+)"->By\.(?:text|desc)\("([^"]+)"\)/gm)];
+ const markers=[...device.matchAll(/^\s*"([a-z]+)"->By\.(?:text|desc|res)\("([^"]+)"\)/gm)];
  assert.deepEqual(markers.map(m=>m[1]).sort(),routeIds);
  for(const m of markers.filter(m=>["video","office","learning","world"].includes(m[1])))
-  assert.ok(apps.includes('Action("'+m[2]+'"'),m[1]+" marker must be actual page content");
+  {
+   const workspace=read(main+"feature/explore/"+m[1][0].toUpperCase()+m[1].slice(1)+"Workspace.kt");
+   assert.ok(workspace.includes('testTag("'+m[2]+'"'),m[1]+" marker must be actual page content");
+   assert.ok(apps.includes(m[1][0].toUpperCase()+m[1].slice(1)+"Workspace("),m[1]+" workspace must be routed");
+  }
  assert.match(device,/choose\(app,module,card\)\{app.find\(marker\)!=null\}/);
  assert.match(device,/app.find\(marker\)==null&&reachable\(app,card\)/);
+});
+
+
+test("four new native workspaces open directly with global glyphs and preserve old categories",()=>{
+ const lines=modules.split("\n").filter(l=>/DashboardModule\("(video|office|learning|world)"/.test(l));
+ assert.equal(lines.length,4);
+ for(const line of lines)assert.doesNotMatch(line,/artwork=|activity=/);
+ assert.match(modules,/nativeWorkspaceRoutes=setOf\(VIDEO_ROUTE, OFFICE_ROUTE, LEARNING_ROUTE, WORLD_ROUTE\)/);
+ assert.match(directory,/item.route in DashboardModules.nativeWorkspaceRoutes[\s\S]*navigation\?\.fromDirectory\(destination,requireNotNull\(item.route\)\)/);
+ assert.match(directory,/snapshotFlow\{grid.layoutInfo.viewportSize.height\}\.first\{it>0\}/);
+ assert.match(panel,/AksaraIcon\(module.icon,Modifier.size\(22.dp\),AksaraUnifiedGlass.primary,navigationInk=true\)/);
+ assert.match(screen,/appendSpeech\(prompt\)[\s\S]{0,100}workspaceNavigation\?\.select\(WorkspaceDestination.CHAT\)/);
 });

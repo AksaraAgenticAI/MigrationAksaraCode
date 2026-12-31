@@ -57,7 +57,7 @@ ${r.draft.asText()}"""
                     val value=cell.get("value") as? String?:error("Literal text expected")
                     changes[at]=value
                 }
-                OfficeDraft.grid(OfficeGrid.editMany(current.rows(),changes))
+                current.editRows(OfficeGrid.editMany(current.rows(),changes))
             }
             OfficeMode.PRESENTATION->{
                 require(json.keys().asSequence().toSet()==setOf("token","slides"))

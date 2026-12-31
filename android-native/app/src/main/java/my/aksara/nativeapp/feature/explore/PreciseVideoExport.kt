@@ -6,7 +6,13 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
+import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
@@ -18,6 +24,7 @@ import androidx.media3.transformer.Transformer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -46,7 +53,14 @@ internal object PreciseVideoExport {
         .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(start).setEndPositionMs(end).setStartsAtKeyFrame(false).build()).build()
 
-    suspend fun write(context:Context,cuts:List<ClipExport.Cut>,music:Uri?,mute:Boolean,file:File):Receipt {
+    fun effects(effect:VideoEffect):List<Effect> = when(effect){
+        VideoEffect.NONE->emptyList()
+        VideoEffect.MONOCHROME->listOf(RgbFilter.createGrayscaleFilter())
+        VideoEffect.ROTATE_RIGHT->listOf(ScaleAndRotateTransformation.Builder().setRotationDegrees(-90f).build())
+    }
+
+    suspend fun write(context:Context,cuts:List<ClipExport.Cut>,music:Uri?,mute:Boolean,file:File,
+        height:Int=0,effect:VideoEffect=VideoEffect.NONE,onProgress:(Int?)->Unit={}):Receipt {
         require(cuts.isNotEmpty() && !(music!=null&&mute))
         val duration=cuts.fold(0L){sum,cut->Math.addExact(sum,cut.end-cut.start)}
         val sources=withContext(Dispatchers.IO){
@@ -56,7 +70,10 @@ internal object PreciseVideoExport {
         }
         val musicLength=music?.let{withContext(Dispatchers.IO){inspect(context,it).also{require(it.audio)}.duration}}
         val useOriginal=!mute && music==null && sources.values.any{it.audio}
-        val clips=cuts.map{cut->EditedMediaItem.Builder(item(cut.source,cut.start,cut.end)).setRemoveAudio(!useOriginal).build()}
+        require(height in setOf(0,480,720,1080))
+        val videoEffects=effects(effect)+(if(height==0)emptyList() else listOf(Presentation.createForShortSide(height)))
+        val clips=cuts.map{cut->EditedMediaItem.Builder(item(cut.source,cut.start,cut.end))
+            .setRemoveAudio(!useOriginal).setEffects(Effects(emptyList(),videoEffects)).build()}
         val video=if(useOriginal)EditedMediaItemSequence.withAudioAndVideoFrom(clips) else EditedMediaItemSequence.withVideoFrom(clips)
         val sequences=mutableListOf(video)
         if(music!=null){
@@ -78,7 +95,13 @@ internal object PreciseVideoExport {
                 // Media3 writes a new file; don't retain a preceding failed export.
                 require(!file.exists()||file.delete())
                 transformer.start(composition,file.path)
+                val progress=ProgressHolder()
+                while(!completed.isCompleted){
+                    onProgress(if(transformer.getProgress(progress)==Transformer.PROGRESS_STATE_AVAILABLE)progress.progress.coerceIn(0,100) else null)
+                    delay(180)
+                }
                 completed.await()
+                onProgress(100)
                 success=true
             } finally {
                 if(!success){transformer.cancel();file.delete()}
