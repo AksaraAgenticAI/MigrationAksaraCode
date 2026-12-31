@@ -53,8 +53,9 @@ internal object AdaptiveMenuRoutes {
 }
 
 /** The one refresh control of an AI Models page, in its header. Only the pages that show a live reading have one. */
-internal fun adaptiveRefresh(page:String,state:ChatState,ilmu:IlmuCheck,onProviders:()->Unit):(()->Unit)? = when(page){
+internal fun adaptiveRefresh(page:String,state:ChatState,ilmu:IlmuCheck,onProviders:()->Unit,onByok:()->Unit):(()->Unit)? = when(page){
     AdaptiveMenuRoutes.ILMU->ilmu::again
+    AdaptiveMenuRoutes.BYOK->if(state.busy)null else onByok
     AdaptiveMenuRoutes.FREE->{{if(!state.providerRefreshing)onProviders()}}
     else->null
 }

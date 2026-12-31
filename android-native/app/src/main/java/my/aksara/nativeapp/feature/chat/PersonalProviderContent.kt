@@ -33,7 +33,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
 
 /** The AI Models pages: four rows, and behind them everything about each. */
 @Composable internal fun AdaptiveAccessContent(
-    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,ilmu:IlmuCheck=remember{IlmuCheck()},onMode:((String)->Unit)?=null
+    state:ChatState,onRefresh:()->Unit,expandedId:String,onExpandedChange:(String)->Unit,overviewScrollable:Boolean=false,byokRevision:Int=0,ilmu:IlmuCheck=remember{IlmuCheck()},onMode:((String)->Unit)?=null
 ){
     Column(Modifier.fillMaxWidth().then(if(overviewScrollable||expandedId.isNotBlank())Modifier.verticalScroll(key(expandedId){rememberScrollState()}) else Modifier),
         verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
@@ -55,8 +55,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
             AdaptiveMenuRoutes.isFreeDetail(expandedId) -> ProviderPage{ProviderHealthContent(state,onRefresh,Modifier.fillMaxWidth(),
                 expandedId=AdaptiveMenuRoutes.detailId(expandedId),onExpandedChange={})}
             expandedId==AdaptiveMenuRoutes.BYOK||AdaptiveMenuRoutes.isByokDetail(expandedId) ->
-                PersonalAccessContent(state.busy,if(expandedId==AdaptiveMenuRoutes.BYOK)"" else AdaptiveMenuRoutes.byokProvider(expandedId)){id->
-                    onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.BYOK else AdaptiveMenuRoutes.byokDetail(id))}
+                key(byokRevision) { PersonalAccessContent(state.busy,if(expandedId==AdaptiveMenuRoutes.BYOK)"" else AdaptiveMenuRoutes.byokProvider(expandedId)){id->
+                    onExpandedChange(if(id.isBlank())AdaptiveMenuRoutes.BYOK else AdaptiveMenuRoutes.byokDetail(id))} }
             else -> AdaptiveMenuContent(state,showThinking=onMode!=null,onOpen=onExpandedChange)
         }
     }
@@ -144,15 +144,6 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                     }){ProviderBrandIcon(p.id,Modifier.size(ProviderListIconSize),AksaraColors.muted,navigationInk=true)}
                 }
             }
-            AksaraSettingsCluster { AksaraSettingsLine(uiLabel("Refresh","Muat Semula"),"refresh",null,Modifier.aksaraBouncyClick(enabled=!busy){
-                working=true
-                scope.launch{
-                    try{profiles=withContext(Dispatchers.IO){vault.profiles()};readable=true;status=""}
-                    catch(e:CancellationException){throw e}
-                    catch(_:Exception){readable=false;status="Encrypted vault unavailable"}
-                    finally{working=false}
-                }
-            },!busy) }
             if(status.isNotBlank())AksaraText(status,Modifier.padding(horizontal=16.dp),size=13f,line=18f)
         }
     } else ProviderPage {
