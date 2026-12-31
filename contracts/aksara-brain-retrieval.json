@@ -127,8 +127,8 @@
    },
    "ranked": [
     "customization",
-    "retired-features",
     "execution-local-media",
+    "retired-features",
     "sara-character"
    ]
   },
@@ -288,7 +288,7 @@
     "integrated-apps",
     "product-history",
     "camera-media",
-    "aksara-dashboard"
+    "feature-status"
    ]
   },
   {
@@ -313,7 +313,8 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "aksara-dashboard"
+    "aksara-dashboard",
+    "feature-status"
    ]
   },
   {
@@ -1269,9 +1270,9 @@
    "ranked": [
     "offline-use",
     "liquid-touch",
+    "feature-status",
     "local-runtimes",
-    "cortex-agents",
-    "linux-agent"
+    "execution-editor-debugger"
    ]
   },
   {
@@ -2161,6 +2162,19 @@
     "explore-world",
     "offline-use",
     "explore-workflows"
+   ]
+  },
+  {
+   "id": "dive-deeper-status",
+   "question": "Adakah Aksara Dive Deeper fungsi aktif sekarang?",
+   "expect": {
+    "includes": [
+     "feature-status"
+    ]
+   },
+   "ranked": [
+    "feature-status",
+    "local-runtimes"
    ]
   }
  ]

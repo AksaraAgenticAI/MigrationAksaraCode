@@ -21,7 +21,7 @@ node forge/forge.cjs plan .agents/skills/replica-diff/SKILL.md docs/integrations
 node --test forge/replica.test.cjs
 ```
 
-Add the actual implementation files to the plan. Exact skill paths select existing Forge playbooks. Unregistered files still require inspection. Replica files remain optional task instructions outside the authority list. The Node test invokes the Python 3 parity suite as part of the existing Forge test glob.
+Add the actual implementation files to the plan. Exact skill paths select existing Forge playbooks. Unregistered files still require inspection. Selected Replica skills and their guide are returned as fingerprinted, optional references outside the authority list. The Node test invokes the Python 3 parity suite as part of the existing Forge test glob.
 
 ## Frontier target
 Level 7 is a target, not a certified achieved maturity. Add capabilities only with demonstrated value, compatibility, cost and evidence; use existing tools first. Runtime/device tests, independent review, external model benchmarks and continuous monitoring require real execution environments and explicit budgets. Never fabricate scores or silently close open findings.

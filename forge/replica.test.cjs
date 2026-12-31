@@ -21,6 +21,10 @@ test("Replica inventory, guide and exact routes agree", () => {
     const result = plan([p]);
     assert.deepEqual(result.unmatched, []);
     assert.ok(!result.authority.includes(p));
+    assert.ok(result.relevant.includes(p));
+    assert.ok(result.changedContracts.includes(p));
+    assert.ok(result.sources.some(s => s.path===p && /^[a-f0-9]{64}$/.test(s.sha256)));
+    assert.ok(result.relevant.includes("forge/replica/README.md"));
     const ids = result.skills.map(s => s.id);
     for (const id of ["validation", "research-product"]) assert.ok(ids.includes(id), p);
     if (["architect", "backend", "deploy"].includes(name)) assert.ok(ids.includes("runtime-security"));

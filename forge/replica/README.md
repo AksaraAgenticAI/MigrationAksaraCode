@@ -22,9 +22,9 @@ For a new port, start with recon and architecture. Pick only the remaining steps
 
 ## First run with Muse.ai, Codex or Dot
 
-If the client does not discover repository skills, give it the paths explicitly. A useful read-only trial is to open the #345 branch and send this prompt.
+If the client does not discover repository skills, give it the paths explicitly. A useful read-only trial is to open the exact candidate checkout (or merged main containing #345) and send this prompt.
 
-> Read AGENTS.md, forge/replica/README.md and the replica-recon and replica-diff SKILL.md files under .agents/skills. Report the branch and SHA. Trace Video export from Explore to a saved MP4. Identify the source pin, licence, audio choices and keyframe constraint. Return a feature matrix with file paths and one test per claim. Flag missing evidence. Do not edit, publish or send files.
+> Read AGENTS.md, forge/replica/README.md and the replica-recon and replica-diff SKILL.md files under .agents/skills. Report the branch and SHA. Trace Video export from Explore to a saved MP4. Identify the source pin, licence, audio choices and precise rendering versus keyframe-copy constraints. Return a feature matrix with file paths and one test per claim. Flag missing evidence. Do not edit, publish or send files.
 
 Check that the agent found the actual code, distinguishes file selection from a completed export and reports any missing device evidence. Finding skill names alone does not demonstrate execution. Automatic discovery in Muse.ai remains unverified.
 
@@ -46,10 +46,10 @@ python3 -B -m unittest discover -s forge/replica/tests
 python3 forge/replica/replica-diff/parity.py forge/replica/replica-recon/features.csv --markdown
 ```
 
-Must, should and could weigh 3, 2 and 1. A yes earns full credit, partial earns half and no earns zero. Cite the test or observation in notes. Use no with a pending note for unverified outcomes. Report skipped rows and additions separately because the tool excludes them. Review every missing must-have even at a high score.
+Must, should and could weigh 3, 2 and 1. A yes earns full credit, partial earns half and no earns zero. Cite the test or observation in notes. Use no with a pending note for unverified outcomes. Report skipped rows and additions separately because the tool excludes them. Review every missing must-have even at a high score. Exit status 0 means valid counted evidence and any explicitly supplied numerical threshold met, not a shipping gate. Status 1 means a valid score below the requested threshold; 2 means malformed or no-count input. Optional external visual-score JSON is a compatibility input, not Aksara visual evidence; the upstream screenshot comparison utility is deliberately not bundled. Use actual Forge/emulator screenshots for visual approval. Do not substitute visual scores for functional parity. Each input is limited to 4 MiB and visual input count to 128.
 
 ## Provenance
 
 Adapted from [Jake Schincariol’s Replica v1.0](https://github.com/Jakeschincariol/replica-skill/tree/77c9436fb3d18c3d58169efb8caf4fe906b0dc51) at `77c9436fb3d18c3d58169efb8caf4fe906b0dc51` under the [MIT licence](LICENSE). Each local skill corresponds to the same named upstream directory. The instructions were rewritten for native Android, consent, Forge and owner-managed releases.
 
-The CSV, parity.py, test_parity.py and _load.py retain their upstream paths under this directory. The scorer reads local CSV and optional JSON files and prints results. Use trusted, bounded fixtures. The other five utilities for PNG comparison, contrast, review analysis, brand scanning and listing validation are omitted. No plugin installer, external service or background hook is required. When updating, review changed sources and licences at the new pin and rerun the tests.
+The CSV, parity.py, test_parity.py and _load.py retain their upstream paths under this directory. The licence, CSV and test loader are byte-identical to the pin. The scorer and its tests were hardened for Aksara: bounded UTF-8 regular files, strict CSV shape and duplicate-outcome checks, finite visual scores in [0, 100], and nonzero status for malformed or empty/no-count evidence. The scorer reads local data and prints results; it does not run project commands, import external modules, fetch code, or authorize release. Only the reviewed vendored Python script runs in Forge. Do not run upstream installers or download executable helpers from a matrix reference. The other five utilities for PNG comparison, contrast, review analysis, brand scanning and listing validation are omitted. No plugin installer, external service or background hook is required. When updating, review changed sources and licences at the new pin and rerun the tests.

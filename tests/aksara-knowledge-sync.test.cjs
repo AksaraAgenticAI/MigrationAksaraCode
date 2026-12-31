@@ -241,10 +241,10 @@ test("all four workspace sections state actual abilities and upstream limits",()
 
 test("design and Customize describe the same fresh and reset theme as Android",()=>{
  const appearance=read(app+"core/design/AksaraAppearance.kt");
- assert.match(appearance,/defaultAppearanceTheme\s*=\s*"dark"/);
+ assert.match(appearance,/defaultAppearanceTheme\s*=\s*"light"/);
  const design=B.SECTIONS.find(s=>s.text.startsWith("REKA BENTUK:"));
  const customize=B.SECTIONS.find(s=>s.text.startsWith("CUSTOMIZE:"));
- assert.match(design.text,/Dark Mode[^.]*tema awal dan Reset to Default/);
- assert.match(customize.text,/Dark Mode \(lalai/);
- assert.doesNotMatch(customize.text,/Light Mode \(lalai/);
+ assert.match(design.text,/Light Mode[^.]*tema awal dan Reset to Default/);
+ assert.match(customize.text,/Light Mode \(lalai/);
+ assert.doesNotMatch(customize.text,/Dark Mode \(lalai/);
 });

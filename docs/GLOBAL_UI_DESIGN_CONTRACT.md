@@ -2,7 +2,7 @@
 
 Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Dashboard, plugins, Studio, settings, media and consent windows. This is a merge requirement, not a suggestion.
 
-> **Reading order for maintenance.** Apply the Andromeda and Core decisions below before using older examples. Project X, Liquid Touch, Reverse Gravity, decorative gyroscope effects and moving in-app backgrounds are historical. Their removal tests must keep passing. Preserve Liquid Glass optics, Fluidity and separate Android system wallpaper services. Fresh installs and reset use Dark; Light remains warm cream. See the [physical checks](PHYSICAL-QA.md).
+> **Reading order for maintenance.** Apply the Andromeda and Core decisions below before using older examples. Project X, Liquid Touch, Reverse Gravity, decorative gyroscope effects and moving in-app backgrounds are historical. Their removal tests must keep passing. Preserve Liquid Glass optics, Fluidity and separate Android system wallpaper services. Fresh installs and reset use warm cream Light. See the [physical checks](PHYSICAL-QA.md).
 
 ## Fluidity 3.0 interactive motion (owner direction 2026-12-29)
 
@@ -295,7 +295,7 @@ The host samples static artwork luminance once off the UI thread; integrated mod
 
 Owner-approved 2026-12-30 Explore Cortex card order supersedes earlier order: Ubuntu / OpenCode, GitHub / Projects, SSH / Keyboard, Doctor / Backup, Packages / Storage. Existing card routes, names, icons and styling remain.
 
-Dark Mode is the fresh-install and Reset to Default theme. Light Mode uses warm cream with automatic dark text and icons. Liquid Glass remains an explicit theme with the exact optical kernel/material coverage and The Stillness of Ivory as its default static artwork. Existing stored theme and explicit separate color swatches are respected across both the host and integrated processes. No new material or typography change.
+Light Mode (cream with automatic dark text and icons) is the fresh-install and Reset to Default theme. Liquid Glass remains an explicit theme with the exact optical kernel/material coverage and The Stillness of Ivory as its default static artwork. Existing stored theme and explicit separate color swatches are respected across both the host and integrated processes. No new material or typography change.
 
 ## 2026-12-31 · Core & navigation (owner-approved)
 

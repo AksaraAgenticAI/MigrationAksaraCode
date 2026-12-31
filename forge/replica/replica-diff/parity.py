@@ -31,33 +31,63 @@ reported next to the feature score, and the overall score is
 import argparse
 import csv
 import json
+import io
+import math
+from pathlib import Path
 import sys
 
 WEIGHT = {"must": 3, "should": 2, "could": 1, "p0": 3, "p1": 2, "p2": 1}
 CREDIT = {"yes": 1.0, "done": 1.0, "partial": 0.5, "no": 0.0, "": 0.0, "todo": 0.0}
 PRIORITY_NAME = {3: "must", 2: "should", 1: "could"}
+MAX_INPUT_BYTES = 4 * 1024 * 1024
+MAX_VISUALS = 128
 
 
 class MatrixError(Exception):
     pass
 
 
+def read_local(path):
+    # Bounded data only: never execute a downloaded scorer or open a device,
+    # stream or directory as an evidence file.
+    p = Path(path)
+    if not p.is_file() or p.stat().st_size > MAX_INPUT_BYTES:
+        raise MatrixError("%s is not a bounded regular file" % path)
+    with p.open("rb") as fh:
+        data = fh.read(MAX_INPUT_BYTES + 1)
+    if len(data) > MAX_INPUT_BYTES:
+        raise MatrixError("%s exceeds input limit" % path)
+    return data.decode("utf-8-sig")
+
+
 def load(path):
-    with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
+    with io.StringIO(read_local(path), newline="") as fh:
+        reader = csv.DictReader(fh, strict=True)
         if reader.fieldnames is None:
             raise MatrixError("%s is empty" % path)
         fields = [f.strip().lower() for f in reader.fieldnames]
+        if not all(fields) or len(set(fields)) != len(fields):
+            raise MatrixError("%s has empty or duplicate columns" % path)
         for need in ("feature", "priority", "clone"):
             if need not in fields:
                 raise MatrixError("%s has no '%s' column. Columns needed: "
                                   "feature, area, priority, original, clone, notes"
                                   % (path, need))
         rows = []
-        for i, raw in enumerate(reader, start=2):
-            row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items()}
+        seen = set()
+        for raw in reader:
+            i = reader.line_num
+            if None in raw or any(v is None for v in raw.values()):
+                raise MatrixError("line %d: inconsistent column count" % i)
+            row = {k.strip().lower(): v.strip() for k, v in raw.items()}
             if not row.get("feature"):
+                if any(row.values()):
+                    raise MatrixError("line %d: missing feature" % i)
                 continue
+            key = (row.get("area", "").casefold(), row["feature"].casefold())
+            if key in seen:
+                raise MatrixError("line %d: duplicate outcome" % i)
+            seen.add(key)
             row["line"] = i
             rows.append(row)
     return rows
@@ -72,18 +102,22 @@ def score(rows):
         original = row.get("original", "yes").lower() or "yes"
         clone = row.get("clone", "").lower()
         prio = row.get("priority", "").lower()
+        if original not in ("yes", "y", "true", "no", "n", "false"):
+            problems.append("line %d: original is not yes/no" % row["line"])
+        if prio not in WEIGHT:
+            problems.append("line %d: priority '%s' is not must/should/could, counted as could"
+                            % (row["line"], row.get("priority", "")))
+        if clone != "skip" and clone not in CREDIT:
+            problems.append("line %d: clone '%s' is not yes/partial/no/skip, counted as no"
+                            % (row["line"], row.get("clone", "")))
+        if clone == "skip" and not row.get("notes"):
+            problems.append("line %d: skipped outcome requires a reason" % row["line"])
         if original in ("no", "n", "false"):
             extras.append(row)
             continue
         if clone == "skip":
             skipped.append(row)
             continue
-        if prio not in WEIGHT:
-            problems.append("line %d: priority '%s' is not must/should/could, counted as could"
-                            % (row["line"], row.get("priority", "")))
-        if clone not in CREDIT:
-            problems.append("line %d: clone '%s' is not yes/partial/no/skip, counted as no"
-                            % (row["line"], row.get("clone", "")))
         w = WEIGHT.get(prio, 1)
         c = CREDIT.get(clone, 0.0)
         counted.append(dict(row, weight=w, credit=c))
@@ -129,14 +163,23 @@ def score(rows):
 
 def visual_scores(paths):
     scores = []
+    if len(paths) > MAX_VISUALS:
+        raise MatrixError("too many visual evidence files")
     for p in paths:
-        with open(p, encoding="utf-8") as fh:
-            data = json.load(fh)
-        if "score" not in data:
-            raise MatrixError("%s is not imgdiff.py --json output" % p)
-        name = data.get("files", {}).get("clone", p)
-        scores.append({"file": name, "score": float(data["score"]),
-                       "mode": data.get("mode", "layout")})
+        data = json.loads(read_local(p))
+        if not isinstance(data, dict):
+            raise MatrixError("%s is not a visual score object" % p)
+        score_value = data.get("score")
+        files = data.get("files", {})
+        mode = data.get("mode", "layout")
+        if (type(score_value) not in (int, float)
+                or not 0 <= score_value <= 100
+                or not isinstance(files, dict)
+                or not isinstance(files.get("clone", p), str)
+                or not isinstance(mode, str)):
+            raise MatrixError("%s has invalid visual score metadata" % p)
+        scores.append({"file": files.get("clone", p), "score": float(score_value),
+                       "mode": mode})
     return scores
 
 
@@ -172,7 +215,9 @@ def render(result, markdown=False):
         out.append("- %-28s %5.1f  (%d features)" % (a["area"], a["score"], a["features"]))
     out.append("")
     out.append("%sMissing, in build order" % h)
-    if not result["missing"]:
+    if not result["counted"]:
+        out.append("- No counted features; parity is unestablished.")
+    elif not result["missing"]:
         out.append("- nothing. Every counted feature is done.")
     for m in result["missing"]:
         note = ("  (%s)" % m["notes"]) if m["notes"] else ""
@@ -211,14 +256,19 @@ def main(argv=None):
     ap.add_argument("--fail-under", type=float)
     args = ap.parse_args(argv)
     try:
+        if args.fail_under is not None and (not math.isfinite(args.fail_under)
+                                             or not 0 <= args.fail_under <= 100):
+            raise MatrixError("--fail-under must be between 0 and 100")
         result = combine(score(load(args.matrix)), visual_scores(args.visual))
-    except (MatrixError, OSError, ValueError) as exc:
+    except (MatrixError, OSError, ValueError, csv.Error, RecursionError) as exc:
         print("parity: %s" % exc, file=sys.stderr)
         return 2
     if args.json:
         print(json.dumps(result, indent=2))
     else:
         print(render(result, markdown=args.markdown))
+    if result["problems"] or not result["counted"]:
+        return 2
     if args.fail_under is not None and result["overall"] < args.fail_under:
         return 1
     return 0

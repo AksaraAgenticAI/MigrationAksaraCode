@@ -18,7 +18,7 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 
 ## Screens
 
-New installs and resets use **Dark**. Choose warm cream **Light** or **Liquid Glass** in Settings → Customize. Updates preserve your selected theme. See the [workspace guide](docs/WORKSPACE_GUIDE.md) for current routes and changes by build.
+New installs and resets use warm cream **Light**. Choose **Dark** or **Liquid Glass** in Settings → Customize. Updates preserve your selected theme. See the [workspace guide](docs/WORKSPACE_GUIDE.md) for current routes and changes by build.
 
 | Main Chat | Explore Aksara | Cortex | Explore Cortex |
 | :---: | :---: | :---: | :---: |

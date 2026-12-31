@@ -95,6 +95,52 @@ class Score(unittest.TestCase):
             self.assertEqual(parity.main([self.path, "--fail-under", "80"]), 1)
             self.assertEqual(parity.main([self.path, "--fail-under", "10"]), 0)
 
+    def test_inconsistent_columns_duplicate_outcomes_and_headers_rejected(self):
+        for body in [
+            "feature,priority,clone\nRead a file,must,yes,extra\n",
+            "feature,priority,clone\nRead a file,must\n",
+            'feature,priority,clone\n"Unterminated quote,must,yes\n',
+            "feature,priority,clone, FEATURE \nRead,must,yes,Read\n",
+            "feature,area,priority,clone\nRead a file,Office,must,yes\nread a FILE,office,must,yes\n",
+        ]:
+            with self.subTest(body=body), redirect_stderr(io.StringIO()):
+                p = write(self.tmp.name, "bad.csv", body)
+                self.assertEqual(parity.main([p, "--fail-under", "0"]), 2)
+
+    def test_unverified_or_empty_denominator_cannot_pass_cli_threshold(self):
+        for body in [
+            "feature,priority,clone\n",
+            "feature,priority,clone,notes\nRead,must,skip,approved exclusion\n",
+            "feature,priority,clone,original\nRead,must,yes,no\n",
+            "feature,priority,clone,original\nRead,must,yes,maybe\n",
+            "feature,priority,clone\nRead,must,skip\nSave,must,yes\n",
+            "feature,priority,clone\nRead,must,invalid\nSave,must,yes\n",
+        ]:
+            p = write(self.tmp.name, "bad.csv", body)
+            with self.subTest(body=body), redirect_stdout(io.StringIO()):
+                self.assertEqual(parity.main([p, "--fail-under", "0"]), 2)
+
+    def test_visual_shape_and_range_cannot_forge_scores(self):
+        for raw in [
+            "[]", '{"score": NaN}', '{"score": Infinity}', '{"score": 999}',
+            '{"score": -1}', '{"score": true}', '{"score": "100"}',
+            '{"score": 100, "files": []}', '{"score": 100, "mode": {}}',
+        ]:
+            p = write(self.tmp.name, "visual.json", raw)
+            with self.subTest(raw=raw), redirect_stderr(io.StringIO()):
+                self.assertEqual(parity.main([self.path, "--visual", p]), 2)
+        for threshold in ("NaN", "Infinity", "101", "-1"):
+            with self.subTest(threshold=threshold), redirect_stderr(io.StringIO()):
+                self.assertEqual(parity.main([self.path, "--fail-under", threshold]), 2)
+
+    def test_input_bound_and_nonregular_paths(self):
+        large = os.path.join(self.tmp.name, "large.csv")
+        with open(large, "wb") as fh:
+            fh.truncate(parity.MAX_INPUT_BYTES + 1)
+        for path in (large, self.tmp.name):
+            with self.subTest(path=path), redirect_stderr(io.StringIO()):
+                self.assertEqual(parity.main([path]), 2)
+
     def test_shipped_template_parses(self):
         path = os.path.join(ROOT, "replica-recon", "features.csv")
         r = parity.score(parity.load(path))

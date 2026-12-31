@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.explore
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -10,16 +11,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -40,7 +48,12 @@ import my.aksara.nativeapp.feature.writing.WritingText
     val context=LocalContext.current
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val labels=listOf(uiLabel("Document","Dokumen"),uiLabel("Spreadsheet","Hamparan"),uiLabel("Presentation","Pembentangan"))
+    val labels=listOf(uiLabel("Document","Dokumen"),uiLabel("Sheet","Helaian"),uiLabel("Slides","Slaid"))
+    val untitled=listOf(uiLabel("Untitled document","Dokumen tanpa tajuk"),uiLabel("Untitled workbook","Buku kerja tanpa tajuk"),uiLabel("Untitled presentation","Pembentangan tanpa tajuk"))
+    val savedTitle=uiLabel("Saved copy","Salinan tersimpan")
+    val sourceNames=remember{mutableStateMapOf<OfficeMode,String>()}
+    val title=sourceNames[draft.mode]?:untitled[draft.mode.ordinal]
+    val selectedParagraph=remember{mutableIntStateOf(0)}
     var menu by remember{mutableStateOf("")}
     var drafts by remember{mutableStateOf<List<WritingDocument>>(emptyList())}
     var goal by remember{mutableStateOf("")}
@@ -51,11 +64,19 @@ import my.aksara.nativeapp.feature.writing.WritingText
     val latest by rememberUpdatedState(draft)
     fun edit(action:()->OfficeDraft){runCatching(action).onSuccess(change).onFailure{work.message=invalid}}
     fun save(){
-        val snapshot=latest.saved()
-        work.run{withContext(Dispatchers.IO){ExploreStore.save(context,"office",snapshot)}}
+        val snapshot=latest
+        work.run{withContext(Dispatchers.IO){ExploreStore.save(context,"office",snapshot.saved())};if(sourceNames[snapshot.mode].isNullOrBlank())sourceNames[snapshot.mode]=savedTitle}
     }
     val picker=rememberLauncherForActivityResult(OpenDocument()){uri->
-        if(uri!=null)work.run{change(withContext(Dispatchers.IO){readOfficeSource(context,uri)});menu=""}
+        if(uri!=null)work.run{
+            val (loaded,name)=withContext(Dispatchers.IO){
+                ExploreStore.requireDocumentUri(uri)
+                val source=officeSourceName(context,uri)
+                readOfficeSource(context,uri,source) to source.filterNot{it.isISOControl()}.take(180)
+            }
+            sourceNames[loaded.mode]=name.ifBlank{untitled[loaded.mode.ordinal]}
+            selectedParagraph.intValue=0;change(loaded);menu=""
+        }
     }
     fun export(uri:Uri?,format:String){
         if(uri==null)return
@@ -66,38 +87,51 @@ import my.aksara.nativeapp.feature.writing.WritingText
         "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation","pdf" to "application/pdf",
         "tsv" to "text/tab-separated-values","md" to "text/markdown","html" to "text/html")
     val launchers=formats.map{(ext,mime)->key(ext){rememberLauncherForActivityResult(CreateDocument(mime)){export(it,ext)}}}
-    Column(Modifier.fillMaxSize().testTag("office-workspace"),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        // Full, natural-width mode labels are horizontally scrollable, never squeezed into ellipses.
-        OfficeToolbar {
-            labels.forEachIndexed{i,label->OfficeTool(label,selected=draft.mode.ordinal==i,enabled=!work.busy){
-                if(draft.mode.ordinal!=i){focus.clearFocus();keyboard?.hide();work.run{
-                    val next=OfficeMode.entries[i]
-                    change(modeCache[next]?:OfficeDraft(mode=next));menu="";proposal=null
-                }}
-            }}
+    fun toggle(panel:String){
+        focus.clearFocus();keyboard?.hide()
+        menu=if(menu==panel)"" else panel
+    }
+    fun closePanel(){focus.clearFocus();keyboard?.hide();menu=""}
+    BackHandler(enabled=menu.isNotEmpty()&&LocalFluidPage.current?.live!=false){closePanel()}
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("office-workspace")){
+      val sheetHeight=(maxHeight-120.dp).coerceAtLeast(0.dp)*.78f
+      Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        // Equal-width segmented control, using the same selected material as Core and Explore.
+        OfficeModes(labels,draft.mode.ordinal,!work.busy){i->
+            if(draft.mode.ordinal!=i){focus.clearFocus();keyboard?.hide()
+                val next=OfficeMode.entries[i]
+                change(modeCache[next]?:OfficeDraft(mode=next));menu="";proposal=null
+            }
         }
-        OfficeToolbar {
-            OfficeTool(uiLabel("Files","Fail"),"folder",selected=menu=="file",enabled=!work.busy){focus.clearFocus();keyboard?.hide();menu=if(menu=="file")"" else "file"}
-            OfficeTool(uiLabel("Save","Simpan"),"save",enabled=!work.busy){save()}
-            OfficeTool(uiLabel("AI","AI"),"brain",selected=menu=="ai",enabled=!work.busy){focus.clearFocus();keyboard?.hide();menu=if(menu=="ai")"" else "ai"}
-            OfficeTool(uiLabel("Study","Belajar"),"book",enabled=!work.busy&&draft.asText().isNotBlank()){study(draft.asText())}
+        Box(Modifier.fillMaxWidth().weight(1f)){
+            key(draft.mode){
+                when(draft.mode){
+                    OfficeMode.DOCUMENT->OfficeDocumentCanvas(draft,work.busy,title,{save()},selectedParagraph){action->edit(action)}
+                    OfficeMode.SPREADSHEET->OfficeSheetCanvas(draft,work,title,{save()},menu,{closePanel()}){action->edit(action)}
+                    OfficeMode.PRESENTATION->OfficeSlideCanvas(draft,work.busy,title,{save()},menu=="format",{closePanel()}){action->edit(action)}
+                }
+            }
         }
-        if(menu=="file"){
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        if(menu=="format"&&draft.mode==OfficeMode.DOCUMENT){
+            OfficePanel(uiLabel("Format","Format"),sheetHeight,{closePanel()}){
+                OfficeDocumentFormat(draft,selectedParagraph,!work.busy){action->edit(action)}
+            }
+        }else if(menu=="file"){
+            OfficePanel(uiLabel("Files","Fail"),sheetHeight,{closePanel()}){
                 OfficeTool(uiLabel("Open file","Buka fail"),"folder",enabled=!work.busy){
                     picker.launch(arrayOf(DocxWriter.MIME,"text/*",formats[1].second,formats[2].second))
                 }
                 OfficeTool(uiLabel("Open saved copy","Buka salinan tersimpan"),"file-text",enabled=!work.busy){
-                    work.run{change(withContext(Dispatchers.IO){OfficeDraft.restore(ExploreStore.read(context,"office").also{require(it.isNotBlank())})});menu=""}
+                    work.run{val restored=withContext(Dispatchers.IO){OfficeDraft.restore(ExploreStore.read(context,"office").also{require(it.isNotBlank())})};sourceNames[restored.mode]=savedTitle;selectedParagraph.intValue=0;change(restored);menu=""}
                 }
                 OfficeTool(uiLabel("Import last Chat answer","Import jawapan Chat terakhir"),"copy",enabled=!work.busy){
-                    work.run{change(OfficeDraft(body=reply().also{require(it.isNotBlank())}));menu=""}
+                    work.run{val loaded=OfficeDraft(body=reply().also{require(it.isNotBlank())});sourceNames[loaded.mode]=untitled[loaded.mode.ordinal];selectedParagraph.intValue=0;change(loaded);menu=""}
                 }
                 OfficeTool(uiLabel("Typewriter drafts","Draf Typewriter"),"edit",enabled=!work.busy){work.run{drafts=WritingDrafts.read(context).documents.filterNot{it.poem}}}
-                drafts.forEach{item->OfficeTool(item.displayTitle(uiLabel("Untitled","Tanpa tajuk"))){change(OfficeDraft(body=WritingText.plain(item.sheets)));drafts=emptyList();menu=""}}
+                drafts.forEach{item->OfficeTool(item.displayTitle(uiLabel("Untitled","Tanpa tajuk"))){sourceNames[OfficeMode.DOCUMENT]=item.displayTitle(untitled[0]);selectedParagraph.intValue=0;change(OfficeDraft(body=WritingText.plain(item.sheets)));drafts=emptyList();menu=""}}
                 HorizontalDividerOffice()
                 AksaraText(uiLabel("Convert current copy","Tukar salinan semasa"),weight=600)
-                OfficeToolbar{OfficeMode.entries.filter{it!=draft.mode}.forEach{mode->OfficeTool(labels[mode.ordinal],enabled=!work.busy&&draft.body.isNotBlank()){work.run{change(withContext(Dispatchers.Default){draft.switch(mode)});menu=""}}}}
+                OfficeToolbar{OfficeMode.entries.filter{it!=draft.mode}.forEach{mode->OfficeTool(labels[mode.ordinal],enabled=!work.busy&&draft.body.isNotBlank()){work.run{val converted=withContext(Dispatchers.Default){draft.switch(mode)};sourceNames[mode]=untitled[mode.ordinal];change(converted);menu=""}}}}
                 HorizontalDividerOffice()
                 AksaraText(uiLabel("Export copy","Eksport salinan"),weight=600)
                 // Actual system CreateDocument destinations. All seven original formats are retained.
@@ -111,7 +145,7 @@ import my.aksara.nativeapp.feature.writing.WritingText
                 AksaraText(uiLabel("Text-table export uses the active sheet; XLSX includes the workbook.","Eksport jadual teks menggunakan helaian aktif; XLSX merangkumi buku kerja."),size=11f,color=AksaraUnifiedGlass.secondary)
             }
         }else if(menu=="ai"){
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            OfficePanel(uiLabel("Ask AI","Tanya AI"),sheetHeight,{closePanel()}){
                 AksaraText(uiLabel("Edit with Aksara","Sunting dengan Aksara"),weight=650)
                 OfficeInput(goal,{goal=it},uiLabel("Edit goal","Matlamat suntingan"),Modifier.fillMaxWidth().heightIn(min=64.dp),singleLine=false)
                 OfficeTool(uiLabel("Draft in Chat","Draf dalam Chat"),"send",enabled=!work.busy&&goal.isNotBlank()&&draft.body.isNotBlank()&&draft.body.length<=60_000){
@@ -136,25 +170,78 @@ import my.aksara.nativeapp.feature.writing.WritingText
                     }
                 }
             }
-        }else {
-            Box(Modifier.fillMaxWidth().weight(1f)){
-                key(draft.mode){
-                    when(draft.mode){
-                        OfficeMode.DOCUMENT->OfficeDocumentCanvas(draft,work.busy){action->edit(action)}
-                        OfficeMode.SPREADSHEET->OfficeSheetCanvas(draft,work){action->edit(action)}
-                        OfficeMode.PRESENTATION->OfficeSlideCanvas(draft,work.busy){action->edit(action)}
-                    }
+        }
+        AksaraGlassSurface(Modifier.fillMaxWidth().height(56.dp).testTag("office-actions"),radius=999.dp,role=LiquidGlassRole.Content){
+            Row(Modifier.fillMaxSize().padding(3.dp),verticalAlignment=Alignment.CenterVertically){
+                OfficeAction("files",uiLabel("Files","Fail"),"folder",menu=="file",!work.busy){toggle("file")}
+                OfficeAction("format",uiLabel("Format","Format"),"type-size",menu=="format",!work.busy){toggle("format")}
+                OfficeAction("ai",uiLabel("Ask AI","Tanya AI"),"thinking-mode",menu=="ai",!work.busy){toggle("ai")}
+                OfficeAction("study",uiLabel("Study","Belajar"),"book",false,!work.busy&&draft.asText().isNotBlank()){study(draft.asText())}
+            }
+        }
+      }
+    }
+}
+
+private fun officeSourceName(context:android.content.Context,uri:Uri):String =
+    runCatching{context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->
+        if(c.moveToFirst())c.getString(0).orEmpty() else ""
+    }.orEmpty()}.getOrDefault("")
+
+@Composable private fun OfficeModes(labels:List<String>,selected:Int,enabled:Boolean,choose:(Int)->Unit){
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(48.dp).testTag("office-modes"),radius=999.dp,role=LiquidGlassRole.Content){
+        Row(Modifier.fillMaxSize().padding(3.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically){
+            labels.forEachIndexed{i,label->
+                val active=selected==i
+                val tone=aksaraMotionColor(if(active)AksaraThemeState.selectedSurface else Color.Transparent)
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(tone)
+                    .selectable(selected=active,enabled=enabled,role=Role.Tab,onClick={choose(i)}),
+                    contentAlignment=Alignment.Center){
+                    AksaraText(label,size=13f,weight=if(active)650 else 500,maxLines=1)
                 }
             }
         }
     }
 }
-private suspend fun readOfficeSource(context:android.content.Context,uri:Uri):OfficeDraft{
+@Composable private fun RowScope.OfficeAction(id:String,label:String,icon:String,selected:Boolean,enabled:Boolean,action:()->Unit){
+    val tone=aksaraMotionColor(if(selected)AksaraThemeState.selectedSurface else Color.Transparent)
+    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(tone)
+        .alpha(if(enabled)1f else .6f).aksaraMotionClick(enabled=enabled,selected=selected,onClick=action).testTag("office-action-$id"),
+        verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+        AksaraIcon(icon,Modifier.size(19.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+        AksaraText(label,size=11f,weight=if(selected)650 else 500,maxLines=1)
+    }
+}
+@Composable private fun OfficeFileHeader(title:String,busy:Boolean,save:()->Unit){
+    Row(Modifier.fillMaxWidth().padding(start=12.dp,end=5.dp),verticalAlignment=Alignment.CenterVertically){
+        AksaraText(title,Modifier.weight(1f),size=12f,color=AksaraUnifiedGlass.secondary,weight=600,maxLines=1,overflow=TextOverflow.Ellipsis)
+        val label=uiLabel("Save local copy","Simpan salinan tempatan")
+        Box(Modifier.size(44.dp).aksaraBouncyClick(enabled=!busy,onClick=save).semantics{contentDescription=label},
+            contentAlignment=Alignment.Center){
+            AksaraIcon("save",Modifier.size(18.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+        }
+    }
+}
+@Composable private fun OfficePanel(title:String,maxHeight:androidx.compose.ui.unit.Dp,close:()->Unit,content:@Composable ColumnScope.()->Unit){
+    AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(max=maxHeight).testTag("office-bottom-sheet"),radius=20.dp,role=LiquidGlassRole.Content){
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                AksaraText(title,Modifier.weight(1f),weight=650)
+                val label=uiLabel("Close panel","Tutup panel")
+                Box(Modifier.size(44.dp).aksaraBouncyClick(onClick=close).semantics{contentDescription=label},contentAlignment=Alignment.Center){
+                    AksaraIcon("close",Modifier.size(20.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+                }
+            }
+            Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp),content=content)
+        }
+    }
+}
+private suspend fun readOfficeSource(context:android.content.Context,uri:Uri,displayName:String):OfficeDraft{
     val resolver=context.contentResolver
     val bytes=ExploreStore.bytes(requireNotNull(resolver.openInputStream(uri)),3_600_000)
     if(bytes.size>=2&&bytes[0]==80.toByte()&&bytes[1]==75.toByte())
         return OfficeFiles.readDraft(bytes)?:OfficeDraft(body=DocxTextExtractor.extract(bytes,1_000_000))
-    val name=resolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->if(c.moveToFirst())c.getString(0).orEmpty() else ""}.orEmpty().lowercase(java.util.Locale.ROOT)
+    val name=displayName.lowercase(java.util.Locale.ROOT)
     val mime=resolver.getType(uri).orEmpty()
     val text=when {
         bytes.size>=2&&bytes[0]==0xff.toByte()&&bytes[1]==0xfe.toByte()->bytes.copyOfRange(2,bytes.size).toString(Charsets.UTF_16LE)
@@ -170,6 +257,10 @@ private suspend fun readOfficeSource(context:android.content.Context,uri:Uri):Of
 }
 @Composable private fun OfficeToolbar(content:@Composable RowScope.()->Unit){
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically,content=content)
+}
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun OfficeFormatRows(content:@Composable FlowRowScope.()->Unit){
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
 }
 @Composable private fun OfficeTool(label:String,icon:String?=null,selected:Boolean=false,enabled:Boolean=true,action:()->Unit){
     // Selected ink is a global token; no color local to Office.
@@ -188,29 +279,24 @@ private suspend fun readOfficeSource(context:android.content.Context,uri:Uri):Of
 }
 private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start;OfficeAlign.CENTER->TextAlign.Center;OfficeAlign.RIGHT->TextAlign.End}
 
-@Composable private fun OfficeDocumentCanvas(draft:OfficeDraft,busy:Boolean,change:(()->OfficeDraft)->Unit){
-    var selected by remember{mutableIntStateOf(0)}
+@Composable private fun OfficeDocumentCanvas(draft:OfficeDraft,busy:Boolean,title:String,save:()->Unit,selected:MutableIntState,change:(()->OfficeDraft)->Unit){
     val paragraphs=remember(draft.body){draft.paragraphs()}
-    val index=selected.coerceIn(0,paragraphs.lastIndex)
-    val style=draft.style(index)
+    val index=selected.intValue.coerceIn(0,paragraphs.lastIndex)
     val list=rememberLazyListState()
-    val scope=rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().testTag("office-document"),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        OfficeToolbar {
-            OfficeTool(uiLabel("Paragraph","Perenggan"),selected=style.kind==OfficeParagraphKind.BODY,enabled=!busy){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.BODY))}}
-            OfficeTool(uiLabel("Heading","Tajuk"),selected=style.kind==OfficeParagraphKind.HEADING,enabled=!busy){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.HEADING))}}
-            OfficeTool(uiLabel("Bold","Tebal"),selected=style.bold,enabled=!busy){change{draft.withStyle(index,style.copy(bold=!style.bold))}}
-            OfficeTool(uiLabel("Italic","Italik"),selected=style.italic,enabled=!busy){change{draft.withStyle(index,style.copy(italic=!style.italic))}}
-            OfficeTool(uiLabel("Bullets","Bullet"),selected=style.kind==OfficeParagraphKind.BULLET,enabled=!busy){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.BULLET))}}
-            OfficeTool(uiLabel("Numbered","Nombor"),selected=style.kind==OfficeParagraphKind.NUMBERED,enabled=!busy){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.NUMBERED))}}
-        }
-        OfficeToolbar {
-            OfficeAlign.entries.forEach{align->OfficeTool(when(align){OfficeAlign.LEFT->uiLabel("Left","Kiri");OfficeAlign.CENTER->uiLabel("Center","Tengah");OfficeAlign.RIGHT->uiLabel("Right","Kanan")},selected=style.align==align,enabled=!busy){change{draft.withStyle(index,style.copy(align=align))}}}
-            OfficeTool(uiLabel("Spacing","Jarak")+" "+OfficeParagraphStyle.lineScale[style.spacing],enabled=!busy){change{draft.withStyle(index,style.copy(spacing=(style.spacing+1)%6))}}
-            OfficeTool(uiLabel("Add paragraph","Tambah perenggan"),enabled=!busy){change{draft.addParagraph(index)};selected=index+1;scope.launch{list.animateScrollToItem(selected)}}
-        }
-        AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f),radius=10.dp,role=LiquidGlassRole.Content){
-            LazyColumn(Modifier.fillMaxSize().testTag("office-document-canvas"),state=list,contentPadding=PaddingValues(18.dp)){
+    // Keep the body's scroll independent of the format sheet. Adding a new paragraph
+    // selects a real paragraph, and brings it into view after the list has updated.
+    LaunchedEffect(paragraphs.size,index){
+        if(index !in list.layoutInfo.visibleItemsInfo.map{it.index})list.scrollToItem(index)
+    }
+    val words by produceState<Int?>(null,draft.body){
+        value=null
+        value=withContext(Dispatchers.Default){WritingText.words(draft.body)}
+    }
+    AksaraGlassSurface(Modifier.fillMaxSize().testTag("office-document"),radius=20.dp,role=LiquidGlassRole.Content){
+        Column(Modifier.fillMaxSize()){
+            OfficeFileHeader(title,busy,save)
+            HorizontalDividerOffice()
+            LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("office-document-canvas"),state=list,contentPadding=PaddingValues(18.dp)){
                 itemsIndexed(paragraphs){i,value->
                     val p=draft.style(i)
                     val size=if(p.kind==OfficeParagraphKind.HEADING)23f else 16f
@@ -220,7 +306,7 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
                             AksaraText(if(p.kind==OfficeParagraphKind.BULLET)"•" else "${i+1}.",Modifier.padding(end=8.dp),size=size)
                         BasicTextField(value,{next->
                             if(!busy)change{draft.withParagraph(i,next.replace("\r\n","\n").replace('\r','\n'))}
-                        },Modifier.weight(1f).onFocusChanged{if(it.isFocused)selected=i}.testTag("office-paragraph-$i")
+                        },Modifier.weight(1f).onFocusChanged{if(it.isFocused)selected.intValue=i}.testTag("office-paragraph-$i")
                             .padding(vertical=3.dp),
                             enabled=!busy,textStyle=aksaraResolvedTextStyle(size,size*OfficeParagraphStyle.lineScale[p.spacing]*1.35f,weight,AksaraUnifiedGlass.primary,textAlign=p.align.textAlign())
                                 .copy(fontStyle=if(p.italic)FontStyle.Italic else FontStyle.Normal),
@@ -229,12 +315,37 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
                     }
                 }
             }
+
+            HorizontalDividerOffice()
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+                // This editor is continuous, not a paginated layout. Never fabricate page counts.
+                AksaraText(uiLabel("Paragraph","Perenggan")+" ${index+1} / ${paragraphs.size}",Modifier.weight(1f),size=11f,color=AksaraUnifiedGlass.secondary)
+                val count=words?.toString()?:"…"
+                AksaraText(count+" "+uiLabel("words","perkataan"),Modifier.testTag("office-word-count"),size=11f,color=AksaraUnifiedGlass.secondary)
+            }
         }
-        AksaraText(uiLabel("Paragraph","Perenggan")+" ${index+1} / ${paragraphs.size}",size=11f,color=AksaraUnifiedGlass.secondary)
     }
 }
+@Composable private fun OfficeDocumentFormat(draft:OfficeDraft,selected:MutableIntState,enabled:Boolean,change:(()->OfficeDraft)->Unit){
+    val index=selected.intValue.coerceIn(0,draft.paragraphs().lastIndex)
+    val style=draft.style(index)
+        OfficeFormatRows {
+            OfficeTool(uiLabel("Paragraph","Perenggan"),selected=style.kind==OfficeParagraphKind.BODY,enabled=enabled){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.BODY))}}
+            OfficeTool(uiLabel("Heading","Tajuk"),selected=style.kind==OfficeParagraphKind.HEADING,enabled=enabled){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.HEADING))}}
+            OfficeTool(uiLabel("Bold","Tebal"),selected=style.bold,enabled=enabled){change{draft.withStyle(index,style.copy(bold=!style.bold))}}
+            OfficeTool(uiLabel("Italic","Italik"),selected=style.italic,enabled=enabled){change{draft.withStyle(index,style.copy(italic=!style.italic))}}
+            OfficeTool(uiLabel("Bullets","Bullet"),selected=style.kind==OfficeParagraphKind.BULLET,enabled=enabled){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.BULLET))}}
+            OfficeTool(uiLabel("Numbered","Nombor"),selected=style.kind==OfficeParagraphKind.NUMBERED,enabled=enabled){change{draft.withStyle(index,style.copy(kind=OfficeParagraphKind.NUMBERED))}}
+        }
+        OfficeFormatRows {
+            OfficeAlign.entries.forEach{align->OfficeTool(when(align){OfficeAlign.LEFT->uiLabel("Left","Kiri");OfficeAlign.CENTER->uiLabel("Center","Tengah");OfficeAlign.RIGHT->uiLabel("Right","Kanan")},selected=style.align==align,enabled=enabled){change{draft.withStyle(index,style.copy(align=align))}}}
+            OfficeTool(uiLabel("Spacing","Jarak")+" "+OfficeParagraphStyle.lineScale[style.spacing],enabled=enabled){change{draft.withStyle(index,style.copy(spacing=(style.spacing+1)%6))}}
+            OfficeTool(uiLabel("Add paragraph","Tambah perenggan"),enabled=enabled){change{draft.addParagraph(index)};selected.intValue=index+1}
+        }
 
-@Composable private fun OfficeSheetCanvas(draft:OfficeDraft,work:Work,change:(()->OfficeDraft)->Unit){
+}
+
+@Composable private fun OfficeSheetCanvas(draft:OfficeDraft,work:Work,title:String,save:()->Unit,menu:String,closeFormat:()->Unit,change:(()->OfficeDraft)->Unit){
     val rows=remember(draft.body){draft.rows()}
     val sheet=draft.sheets()[draft.activeSheet]
     var address by remember(draft.activeSheet,sheet.name){mutableStateOf("A1")}
@@ -243,11 +354,13 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
     var calculation by remember(value,draft.body){mutableStateOf("")}
     var header by remember{mutableStateOf(true)}
     var managing by remember{mutableStateOf(false)}
+    val formatOpen=menu=="format"
+    LaunchedEffect(menu){if(menu.isNotEmpty())managing=false}
+    BackHandler(enabled=managing&&menu.isEmpty()&&LocalFluidPage.current?.live!=false){managing=false}
     var name by remember(sheet.name){mutableStateOf(sheet.name)}
     var confirmRemove by remember{mutableStateOf(false)}
     val list=rememberLazyListState()
     val scroll=rememberScrollState()
-    val scope=rememberCoroutineScope()
     val key=OfficeGrid.columnLabel(selected.column)+(selected.row+1)
     val format=sheet.formats[key]?:OfficeCellStyle()
     val focus=LocalFocusManager.current
@@ -267,25 +380,14 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
         change{draft.editRows(OfficeGrid.edit(rows,selected,rows.getOrNull(selected.row)?.getOrNull(selected.column).orEmpty()),
             if(next==OfficeCellStyle())sheet.formats-key else sheet.formats+(key to next))}
     }
-    Column(Modifier.fillMaxSize().testTag("office-sheet"),verticalArrangement=Arrangement.spacedBy(5.dp)){
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("office-sheet")){
+      val sheetHeight=maxHeight*.65f
+      Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        OfficeFileHeader(title,work.busy,save)
         OfficeToolbar{
             draft.sheets().forEachIndexed{i,s->OfficeTool(s.name,selected=draft.activeSheet==i,enabled=!work.busy){change{draft.selectSheet(i)}}}
             OfficeTool(uiLabel("+ Sheet","+ Helaian"),enabled=!work.busy&&draft.sheets().size<OfficeWorkspaceModel.MAX_SHEETS){change{draft.insertSheet()}}
-            OfficeTool(uiLabel("Manage","Urus"),"more",selected=managing,enabled=!work.busy){managing=!managing}
-        }
-        if(managing){
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                OfficeInput(name,{name=it},uiLabel("Sheet name","Nama helaian"),Modifier.weight(1f))
-                OfficeTool(uiLabel("Rename","Namakan")){change{draft.renameSheet(name)}}
-            }
-            OfficeToolbar{
-                OfficeTool(uiLabel("Move left","Ke kiri"),enabled=draft.activeSheet>0){change{draft.moveSheet(draft.activeSheet-1)}}
-                OfficeTool(uiLabel("Move right","Ke kanan"),enabled=draft.activeSheet<draft.sheets().lastIndex){change{draft.moveSheet(draft.activeSheet+1)}}
-                OfficeTool(if(confirmRemove)uiLabel("Confirm removal","Sahkan buang") else uiLabel("Remove sheet","Buang helaian"),enabled=draft.sheets().size>1){
-                    if(confirmRemove){change{draft.removeSheet()};confirmRemove=false;managing=false}else confirmRemove=true
-                }
-                if(confirmRemove)OfficeTool(uiLabel("Cancel","Batal")){confirmRemove=false}
-            }
+            OfficeTool(uiLabel("Manage","Urus"),"more",selected=managing,enabled=!work.busy){if(menu.isNotEmpty())closeFormat();managing=!managing}
         }
         Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
             OfficeInput(address,{address=it.uppercase().take(12)},"A1",Modifier.width(73.dp).testTag("office-cell-address"))
@@ -295,17 +397,12 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
             OfficeInput(value,{value=it},uiLabel("Formula or value","Formula atau nilai"),Modifier.weight(1f).testTag("office-formula-bar"))
             OfficeTool(uiLabel("Apply","Guna"),enabled=!work.busy){change{draft.editRows(OfficeGrid.edit(rows,selected,value))};focus.clearFocus();keyboard?.hide()}
         }
-        OfficeToolbar{
+        if(value.startsWith("=")||calculation.isNotBlank())OfficeToolbar{
             OfficeTool(uiLabel("Calculate","Kira"),enabled=!work.busy&&value.startsWith("=")){val input=value;work.run{calculation=withContext(Dispatchers.Default){OfficeCalculation.calculate(input,rows)}}}
             if(calculation.isNotBlank()){
                 AksaraText(calculation,weight=600)
                 OfficeTool(uiLabel("Use result","Guna hasil")){value=calculation}
             }
-            OfficeTool(uiLabel("Bold","Tebal"),selected=format.bold,enabled=!work.busy){setFormat(format.copy(bold=!format.bold))}
-            OfficeAlign.entries.forEach{a->OfficeTool(when(a){OfficeAlign.LEFT->uiLabel("Left","Kiri");OfficeAlign.CENTER->uiLabel("Center","Tengah");OfficeAlign.RIGHT->uiLabel("Right","Kanan")},selected=format.align==a,enabled=!work.busy){setFormat(format.copy(align=a))}}
-            OfficeTool(if(header)uiLabel("Header on","Pengepala aktif") else uiLabel("Header off","Pengepala mati"),enabled=!work.busy){header=!header}
-            OfficeTool("A–Z",enabled=!work.busy&&rows.size>1){work.run{val next=withContext(Dispatchers.Default){draft.sortedSheet(selected.column,true,header)};change{next}}}
-            OfficeTool("Z–A",enabled=!work.busy&&rows.size>1){work.run{val next=withContext(Dispatchers.Default){draft.sortedSheet(selected.column,false,header)};change{next}}}
         }
         AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f),radius=10.dp,role=LiquidGlassRole.Content){
             Box(Modifier.fillMaxSize().horizontalScroll(scroll).testTag("office-sheet-grid")){
@@ -330,6 +427,32 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
             }
         }
         AksaraText("$key   ·   ${rows.size} × ${rows.maxOfOrNull{it.size}?:0}",size=11f,color=AksaraUnifiedGlass.secondary)
+        if(managing&&menu.isEmpty())OfficePanel(uiLabel("Manage sheet","Urus helaian"),sheetHeight,{managing=false}){
+
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                OfficeInput(name,{name=it},uiLabel("Sheet name","Nama helaian"),Modifier.weight(1f))
+                OfficeTool(uiLabel("Rename","Namakan")){change{draft.renameSheet(name)}}
+            }
+            OfficeToolbar{
+                OfficeTool(uiLabel("Move left","Ke kiri"),enabled=!work.busy&&draft.activeSheet>0){change{draft.moveSheet(draft.activeSheet-1)}}
+                OfficeTool(uiLabel("Move right","Ke kanan"),enabled=!work.busy&&draft.activeSheet<draft.sheets().lastIndex){change{draft.moveSheet(draft.activeSheet+1)}}
+                OfficeTool(if(confirmRemove)uiLabel("Confirm removal","Sahkan buang") else uiLabel("Remove sheet","Buang helaian"),enabled=!work.busy&&draft.sheets().size>1){
+                    if(confirmRemove){change{draft.removeSheet()};confirmRemove=false;managing=false}else confirmRemove=true
+                }
+                if(confirmRemove)OfficeTool(uiLabel("Cancel","Batal")){confirmRemove=false}
+            }
+
+        }else if(formatOpen)OfficePanel(uiLabel("Format cells","Format sel"),sheetHeight,closeFormat){
+          OfficeFormatRows{
+            OfficeTool(uiLabel("Bold","Tebal"),selected=format.bold,enabled=!work.busy){setFormat(format.copy(bold=!format.bold))}
+            OfficeAlign.entries.forEach{a->OfficeTool(when(a){OfficeAlign.LEFT->uiLabel("Left","Kiri");OfficeAlign.CENTER->uiLabel("Center","Tengah");OfficeAlign.RIGHT->uiLabel("Right","Kanan")},selected=format.align==a,enabled=!work.busy){setFormat(format.copy(align=a))}}
+            OfficeTool(if(header)uiLabel("Header on","Pengepala aktif") else uiLabel("Header off","Pengepala mati"),enabled=!work.busy){header=!header}
+            OfficeTool("A–Z",enabled=!work.busy&&rows.size>1){work.run{val next=withContext(Dispatchers.Default){draft.sortedSheet(selected.column,true,header)};change{next}}}
+            OfficeTool("Z–A",enabled=!work.busy&&rows.size>1){work.run{val next=withContext(Dispatchers.Default){draft.sortedSheet(selected.column,false,header)};change{next}}}
+
+          }
+        }
+      }
     }
 }
 @Composable private fun OfficeGridCell(text:String,modifier:Modifier,bold:Boolean,selected:Boolean,align:TextAlign=TextAlign.Start,onClick:()->Unit){
@@ -341,7 +464,7 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
     }
 }
 
-@Composable private fun OfficeSlideCanvas(draft:OfficeDraft,busy:Boolean,change:(()->OfficeDraft)->Unit){
+@Composable private fun OfficeSlideCanvas(draft:OfficeDraft,busy:Boolean,title:String,save:()->Unit,formatOpen:Boolean,closeFormat:()->Unit,change:(()->OfficeDraft)->Unit){
     val slides=remember(draft){draft.slides()}
     var current by remember{mutableIntStateOf(0)}
     var selected by remember{mutableIntStateOf(0)}
@@ -353,7 +476,10 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
     val active=objects.getOrNull(chosen)
     fun saveObjects(next:List<OfficeSlideObject>){change{OfficeDraft.arrangedDeck(slides.toMutableList().apply{set(index,next)})}}
     fun replace(next:OfficeSlideObject){saveObjects(objects.toMutableList().apply{set(chosen,next)})}
-    Column(Modifier.fillMaxSize().testTag("office-presentation"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("office-presentation")){
+      val sheetHeight=maxHeight*.65f
+      Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        OfficeFileHeader(title,busy,save)
         OfficeToolbar{
             OfficeTool(uiLabel("+ Slide","+ Slaid"),enabled=!busy&&slides.size<OfficeWorkspaceModel.MAX_SLIDES){change{OfficeDraft.arrangedDeck(slides+listOf(OfficeWorkspaceModel.objects("")))};current=slides.size;selected=0}
             OfficeTool(if(preview)uiLabel("Edit","Sunting") else uiLabel("Preview","Pratonton"),"play",selected=preview,enabled=slides.isNotEmpty()){preview=!preview}
@@ -371,12 +497,26 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
                 AksaraText(uiLabel("Add a slide to begin","Tambah slaid untuk bermula"))
             }
         }else{
-            Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
-                OfficeSlidePreview(objects,if(preview)-1 else chosen,Modifier.fillMaxWidth().aspectRatio(16f/9f).testTag("office-slide-canvas")){if(!preview)selected=it}
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
+                val fitWidth=minOf(maxWidth,maxHeight*(16f/9f))
+                // Fixed aspect ratio also when the keyboard or a bottom sheet reduces the viewport.
+                if(fitWidth>0.dp)OfficeSlidePreview(objects,if(preview)-1 else chosen,Modifier.width(fitWidth).aspectRatio(16f/9f).testTag("office-slide-canvas")){if(!preview)selected=it}
             }
             if(!preview&&active!=null){
                 OfficeInput(active.text,{if(!busy&&it.length<=32_767)replace(active.copy(text=it))},uiLabel("Selected text box","Kotak teks dipilih"),Modifier.fillMaxWidth().heightIn(min=40.dp,max=100.dp).testTag("office-slide-object"),singleLine=false)
-                OfficeToolbar{
+            }
+            LazyRow(Modifier.fillMaxWidth().testTag("office-slide-thumbnails"),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                itemsIndexed(slides){i,p->
+                    Column(Modifier.width(106.dp).clickable{current=i;selected=0},horizontalAlignment=Alignment.CenterHorizontally){
+                        OfficeSlidePreview(p,-1,Modifier.fillMaxWidth().aspectRatio(16f/9f).border(if(index==i)1.5.dp else .5.dp,if(index==i)uiIconAccent() else AksaraUnifiedGlass.secondary.copy(alpha=.3f)),thumbnail=true){}
+                        AksaraText((i+1).toString(),size=11f)
+                    }
+                }
+            }
+        }
+        if(formatOpen)OfficePanel(uiLabel("Format slide","Format slaid"),sheetHeight,closeFormat){
+            if(!preview&&active!=null){
+                OfficeFormatRows{
                     OfficeTool(uiLabel("+ Text box","+ Kotak teks"),enabled=!busy&&objects.size<OfficeWorkspaceModel.MAX_OBJECTS){saveObjects(objects+OfficeSlideObject("",160,150,680,180));selected=objects.size}
                     OfficeTool(uiLabel("Bold","Tebal"),selected=active.bold,enabled=!busy){replace(active.copy(bold=!active.bold))}
                     OfficeTool(uiLabel("Left","Kiri"),enabled=!busy){replace(active.shift(-35,0))}
@@ -389,16 +529,10 @@ private fun OfficeAlign.textAlign()=when(this){OfficeAlign.LEFT->TextAlign.Start
                     OfficeTool(uiLabel("Shorter","Rendah"),enabled=!busy){replace(active.resize(0,-40))}
                     OfficeTool(uiLabel("Remove box","Buang kotak"),enabled=!busy&&objects.size>1){saveObjects(objects.filterIndexed{i,_->i!=chosen});selected=(chosen-1).coerceAtLeast(0)}
                 }
-            }
-            LazyRow(Modifier.fillMaxWidth().testTag("office-slide-thumbnails"),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                itemsIndexed(slides){i,p->
-                    Column(Modifier.width(106.dp).clickable{current=i;selected=0},horizontalAlignment=Alignment.CenterHorizontally){
-                        OfficeSlidePreview(p,-1,Modifier.fillMaxWidth().aspectRatio(16f/9f).border(if(index==i)1.5.dp else .5.dp,if(index==i)uiIconAccent() else AksaraUnifiedGlass.secondary.copy(alpha=.3f)),thumbnail=true){}
-                        AksaraText((i+1).toString(),size=11f)
-                    }
-                }
-            }
+
+            }else AksaraText(uiLabel("Select a text box in Edit mode.","Pilih kotak teks dalam mod Sunting."),size=12f,color=AksaraUnifiedGlass.secondary)
         }
+      }
     }
 }
 @Composable private fun OfficeSlidePreview(objects:List<OfficeSlideObject>,selected:Int,modifier:Modifier,thumbnail:Boolean=false,onSelect:(Int)->Unit){

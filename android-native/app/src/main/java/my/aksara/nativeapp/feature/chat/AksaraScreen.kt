@@ -440,7 +440,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         derivedStateOf { pagerImeInsets.getBottom(imeDensity)>0 }
     }
     // Navigation/modal eligibility controls selection, never the lifetime of a published message.
-    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&!overlayVisible&&!islandOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
+    val ambientEligible by rememberUpdatedState(ambientEpoch>0L&&state.loaded&&!state.busy&&currentPage==chatPage&&!todayOpen&&workspaceChatOverlay.value==null&&!overlayVisible&&!todayDialogVisible&&!linuxDialogVisible&&!islandOpen&&pendingMcp==null&&pendingRemoteSelection.isEmpty()&&!attachmentLoading&&!keyboardOpen&&liveActivity.all{it.background}&&!registeredFocusVisible)
     LaunchedEffect(ambientPresentation){
         val event=ambientPresentation?:return@LaunchedEffect
         kotlinx.coroutines.delay(event.remaining(android.os.SystemClock.elapsedRealtime()))

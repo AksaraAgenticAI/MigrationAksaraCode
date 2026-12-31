@@ -31,12 +31,12 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Explore — Aksara
 
-- **Video** previews the current cut. Arrange compatible cuts, choose original, muted or replacement AAC audio and export MP4 from preceding keyframes. Saving a timeline retains read access. Send output to Editor or details to Office.
-- **Office** edits text from DOCX, the first XLSX worksheet, numbered PPTX slides, plain text or Typewriter. Export a new DOCX, XLSX, PPTX, PDF, Markdown, HTML or TSV file. Formatting and formulas are discarded.
-- **Learning** drafts a course request in Chat for review. Import the last answer, listen to lessons, save progress, sketch, simulate free fall and take a quiz. Use question :: answer pairs or tabs. Quiz questions stay off lesson slides. Save one local quiz with its notes and answers, resume it, retry missed questions or draft a request for an explanation in Chat. Send slides and results to Office.
-- **World** shows USGS M2.5+ earthquakes for the previous day on a globe or flat plot. Restore the last snapshot offline, check weather at coordinates through Today (Open-Meteo), send reports to Office or study locations in Learning.
+- **Video** edits named projects with a dominant preview, thumbnail timeline, split, trim, reorder, undo/redo and audio controls. Actual MP4 output uses precise Media3 H.264/AAC rendering or compatible fast copy; fast copy may begin at preceding keyframes. Send a rendered copy to Editor or a report to Office; no editable multitrack transfer.
+- **Office** has Document, Sheet and Slides workspaces, contextual formatting and real document import/export. Supports multiple named XLSX worksheets, explicit safe numeric formula preview, positioned slide text boxes, seven export formats and selected study handoff. No full rich document fidelity, macro execution or automatic formula recalculation.
+- **Learning** has five activities: Lesson, Classroom, Quiz, Board and Lab, with saved named lessons, private per-lesson Notes, progress, persistent board and solver-backed free fall. Teacher, Peer and Assessment use separate explicitly dispatched real Chat turns, not concurrent agents. Notes stay local unless explicitly shared; course reports can go to Office.
+- **World** shows current or cached USGS M2.5+ data for 24h, 7d or 30d on an interactive globe or flat map. Offline place search, layers, filters, selection, zoom, explicit weather requests through Today, and optional coarse FIRMS CSV import. Locate centres a selected place or map view, not device GPS. The World summary never invents an event or freshness. Reports go to Office or Learning.
 
-Office and Learning each keep one explicitly saved local copy. Save replaces that copy. Export important work before leaving. The last World snapshot and Video receipt are local. These records are excluded from backup. Chat can request saved content with the existing disclosure approval.
+Save Office explicitly; Video has named projects and Learning a private lesson library. World retains a private snapshot, Video an export receipt. These records are excluded from backup. The existing approval path permits bounded saved content reads, not automatic library access or mutation. See [native port coverage and limits](integrations/EXPLORE_PORTS.md).
 
 
 | Application | What it does |
@@ -65,7 +65,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 
 ### Interface
 
-- **Dark Mode** is the fresh-install and reset theme. Warm cream Light and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
+- **Light Mode** uses warm cream and dark ink on fresh installs and reset. Dark and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
@@ -87,6 +87,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 | Depends on a provider or account | Cloud models, Voice Chat, image and video generation, quotas |
 | Experimental | OCR of scanned documents |
 | Trial | ILMU (needs its key on the gateway) |
+| Not active | Aksara Dive Deeper: cancelled design, not a deployed autonomous device-control engine |
 
 A provider or model appearing in a list does not mean it is online.
 
@@ -100,7 +101,7 @@ These earlier screenshots predate the current navigation. See the [workspace gui
 
 **Cortex Ubuntu LTS tab in Explore**: accounts, packages, health checks and storage for the workspace.
 
-**Shared Brain v47** — Questions spanning multiple features can retrieve more than six relevant sections. The local model selects complete sections that fit its context. A registration describes what can be read. Only a completed action confirms a transfer, edit or export.
+**Shared Brain** — Questions spanning multiple features can retrieve more than six relevant sections. The local model selects complete sections that fit its context. A registration describes what can be read. Only a completed action confirms a transfer, edit or export.
 
 **Explore discovery** — Ask Chat which Explore sources it can read. The native registry lists available destinations and the kind of information each reader supports. It does not open projects, inspect saved data or authorize sharing. A listed reader can still have no data.
 
@@ -110,7 +111,7 @@ These earlier screenshots predate the current navigation. See the [workspace gui
 
 ## How Aksara handles a request
 
-**Bisik and Ambient** follow workspace state. The 64 dp mascot sits in the 72 dp header. A mapped animation does not guarantee a live event for every state. [Ambient](AMBIENT_INTELLIGENCE.md) schedules ordinary messages 20–120 seconds after expiry when Chat is eligible. These messages stay outside provider requests.
+**Bisik and Ambient** follow workspace state. The 64 dp mascot sits in the 72 dp header. A mapped animation does not guarantee a live event for every state. [Ambient](AMBIENT_INTELLIGENCE.md) schedules ordinary messages 20–120 seconds after expiry when Chat is eligible. Ambient does not enter the saved transcript. Only an explicitly accepted eligible ambient reply can supply transient context; open cards hide ambient without restarting its expiry.
 
 With Context Sharing enabled and no personal or custom key, a plain Adaptive gateway answer cut by the output or time budget can ask for up to two new text segments on the same model. A mismatched join, session ceiling or uncertain disconnect leaves the answer incomplete. For eligible PDF, DOCX, report and text tasks, the selected provider chooses a plan and a total word target within the existing 40-section and 100,000-character bounds. A short draft can request additional sections on the same recorded route; explicit chapter counts and the provider's own planned length must be reached before export. Continue can start the next section from a saved boundary. A pending call is never replayed by that checkpoint. A file receipt verifies bytes, not literary quality or every aspect of the requested result.
 

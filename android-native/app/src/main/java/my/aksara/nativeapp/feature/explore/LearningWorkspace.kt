@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -23,13 +25,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
@@ -66,6 +76,7 @@ private enum class StudyPanel { LESSON, CLASSROOM, QUIZ, BOARD, LAB }
 }
 
 private fun importedStudy(context:Context,uri:Uri):String{
+    ExploreStore.requireDocumentUri(uri)
     val resolver=context.contentResolver
     val bytes=ExploreStore.bytes(requireNotNull(resolver.openInputStream(uri)),3_600_000)
     return if(bytes.size>=2&&bytes[0]==80.toByte()&&bytes[1]==75.toByte())
@@ -83,44 +94,65 @@ private fun importedStudy(context:Context,uri:Uri):String{
     speak:(String)->Unit,reply:()->String,sendClassroom:(String)->Boolean,replyFor:(String)->String,
     chatReady:Boolean,report:(String)->Unit){
     val context=LocalContext.current
+    val focus=LocalFocusManager.current
+    val workspaceScope=rememberCoroutineScope()
     var library by remember{mutableStateOf<LearningLibrary?>(null)}
     var inLesson by remember{mutableStateOf(false)}
     var panel by remember{mutableStateOf(StudyPanel.LESSON)}
     var editor by remember{mutableStateOf(false)}
     var imports by remember{mutableStateOf(false)}
     var manage by remember{mutableStateOf(false)}
+    var editingNotes by remember{mutableStateOf(false)}
+    var noteDraft by remember{mutableStateOf("")}
     var confirmRemove by remember{mutableStateOf(false)}
     var drafts by remember{mutableStateOf<List<WritingDocument>>(emptyList())}
     var title by remember{mutableStateOf("")}
     var notes by remember{mutableStateOf("")}
     val libraryFailure=uiLabel("Could not open the saved library","Pustaka tersimpan tidak dapat dibuka")
+    val projectionWarning=uiLabel("Library saved; selected copy will be repaired on reopening.","Pustaka disimpan; salinan terpilih akan dipulihkan apabila dibuka semula.")
     var loadError by remember{mutableStateOf(false)}
     val latestChange by rememberUpdatedState(change)
     val latestText by rememberUpdatedState(text)
     suspend fun persist(next:LearningLibrary){
-        withContext(Dispatchers.IO){LearningLibraryStore.save(context,next)}
-        library=next
-        latestChange(next.active?.material.orEmpty())
-        work.message=""
+        currentCoroutineContext().ensureActive()
+        var projectionReady:Boolean?=null
+        try{
+            // The disk commit itself is indivisible. Cancellation on return may
+            // prevent normal continuation but must not roll a live view back.
+            withContext(Dispatchers.IO+NonCancellable){projectionReady=LearningLibraryStore.save(context,next)}
+        }finally{
+            val committed=projectionReady
+            if(committed!=null&&workspaceScope.isActive){
+                library=next
+                // A cancelled action can outlive this page's navigation state.
+                // Never publish a stale parent draft callback after cancellation/disposal.
+                if(currentCoroutineContext().isActive)latestChange(next.active?.material.orEmpty())
+                work.message=if(committed)"" else projectionWarning
+            }
+        }
     }
     suspend fun open(next:LearningLibrary){
-        persist(next);inLesson=true;editor=false;imports=false;drafts=emptyList();panel=StudyPanel.LESSON
+        // Opening the already selected lesson changes navigation, not persisted course data.
+        if(next!=library)persist(next) else latestChange(next.active?.material.orEmpty())
+        inLesson=true;editor=false;imports=false;drafts=emptyList();panel=StudyPanel.LESSON
     }
     LaunchedEffect(context){
         try{
-            val loaded=withContext(Dispatchers.IO){LearningLibraryStore.read(context)}
+            val opened=withContext(Dispatchers.IO){LearningLibraryStore.openForWorkspace(context)}
             // A cross-app handoff is an explicit import; plain reopening lands in the library.
             val supplied=latestText
+            val loaded=opened.library
             library=loaded
+            if(!opened.projectionReady)work.message=projectionWarning
             if(supplied.isNotBlank())open(loaded.import(supplied))
-            else {library=loaded;if(loaded.active!=null)withContext(Dispatchers.IO){LearningLibraryStore.save(context,loaded)}}
         }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){loadError=true}
     }
     DisposableEffect(Unit){onDispose{speak("")}}
     val current=library
-    BackHandler(enabled=inLesson||editor||imports||manage||drafts.isNotEmpty()){
+    BackHandler(enabled=inLesson||editor||imports||manage||editingNotes||drafts.isNotEmpty()){
         if(!work.busy){speak("");when{
             confirmRemove->confirmRemove=false
+            editingNotes->editingNotes=false
             manage->manage=false
             drafts.isNotEmpty()->drafts=emptyList()
             imports->imports=false
@@ -241,39 +273,93 @@ private fun importedStudy(context:Context,uri:Uri):String{
             }
             return@Column
         }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            StudyTool("Library","Pustaka","book",!work.busy){inLesson=false;speak("")}
-            AksaraText(active.title,Modifier.weight(1f),size=18f,weight=600)
-            AksaraButton("",{title=active.title;manage=true},icon="edit",height=38.dp,enabled=!work.busy,
-                modifier=Modifier.semantics{contentDescription="Manage lesson"})
-        }
-        StudyProgress(active.visited.size,active.pages.size)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("learning-panel-nav"),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            StudyPanel.entries.forEach{tab->
-                val label=when(tab){
-                    StudyPanel.LESSON->uiLabel("Lesson","Pelajaran")
-                    StudyPanel.CLASSROOM->uiLabel("Classroom","Bilik darjah")
-                    StudyPanel.QUIZ->uiLabel("Quiz","Kuiz")
-                    StudyPanel.BOARD->uiLabel("Board","Papan")
-                    StudyPanel.LAB->uiLabel("Lab","Makmal")
-                }
-                AksaraGlassSurface(Modifier.aksaraBouncyClick(enabled=!work.busy){speak("");panel=tab},radius=14.dp,role=LiquidGlassRole.Row,
-                    surfaceTint=if(panel==tab)AksaraThemeState.selectedSurface else null,border=Color.Transparent){
-                    AksaraText(label,Modifier.padding(horizontal=12.dp,vertical=9.dp),size=13f,weight=if(panel==tab)650 else 500)
+        if(editingNotes){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                AksaraText(uiLabel("Notes","Nota"),size=20f,weight=650)
+                StudyTool("Cancel","Batal",enabled=!work.busy){focus.clearFocus();editingNotes=false}
+                StudyTool("Save","Simpan",enabled=!work.busy){
+                    focus.clearFocus()
+                    work.run{persist(current.update(active.copy(personalNotes=noteDraft)));editingNotes=false}
                 }
             }
+            AksaraText(active.title,size=14f,color=AksaraUnifiedGlass.secondary)
+            StudyInput(noteDraft,uiLabel("Personal notes","Nota peribadi"),modifier=Modifier.weight(1f),lines=8){noteDraft=it.take(120_000)}
+            StudyTool("Office","Office","file-text",!work.busy&&noteDraft.isNotBlank()){report(active.title+"\n"+noteDraft)}
+            return@Column
         }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                AksaraText(active.title,size=18f,weight=650,maxLines=2)
+                AksaraText(uiLabel("Pages completed","Halaman selesai")+" ${active.visited.size} / ${active.pages.size}",size=12f,color=AksaraUnifiedGlass.secondary)
+            }
+            AksaraButton("",{title=active.title;manage=true},icon="more",height=44.dp,enabled=!work.busy,
+                modifier=Modifier.semantics{contentDescription="Manage lesson"})
+        }
+        StudyPanelSelector(panel,!work.busy){speak("");panel=it}
+
         key(active.id,panel){
             Box(Modifier.weight(1f).fillMaxWidth()){
                 when(panel){
-                    StudyPanel.LESSON->LessonReading(active,work.busy,::update,speak,report,compose){panel=StudyPanel.QUIZ}
-                    StudyPanel.CLASSROOM->LessonClassroom(active,work,::update,{next->persist(current.update(next))},sendClassroom,replyFor,chatReady,speak,report)
+                    StudyPanel.LESSON->LessonReading(active,work.busy,::update,speak){panel=StudyPanel.QUIZ}
+                    StudyPanel.CLASSROOM->LessonClassroom(active,work,::update,{next->persist(current.update(next))},sendClassroom,replyFor,chatReady,speak)
                     StudyPanel.QUIZ->LessonQuiz(active,work,::update,{next->persist(current.update(next))},speak,compose,report)
                     StudyPanel.BOARD->LessonBoard(active,work.busy,::update)
                     StudyPanel.LAB->LessonLab(active,work.busy,::update,report)
                 }
             }
         }
+        AksaraGlassSurface(Modifier.fillMaxWidth().testTag("learning-actions"),radius=24.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+            Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+                StudyAction("Library","Pustaka","book",!work.busy){inLesson=false;speak("")}
+                StudyAction("Notes","Nota","pencil",!work.busy){speak("");noteDraft=active.personalNotes;editingNotes=true}
+                StudyAction("Ask AI","Tanya AI","brain",!work.busy){
+                    // Draft only; never attach notes or the full private library implicitly.
+                    compose("Explain this lesson with a worked example and write five distinct question :: answer pairs.\n"+active.pages[active.page])
+                }
+                StudyAction("Office","Office","file-text",!work.busy){
+                    val content=when(panel){
+                        StudyPanel.CLASSROOM->active.classroom.takeIf{it.isNotBlank()}?.let{Classroom.restore(it).summary()}
+                        StudyPanel.LAB->active.inquiry.takeIf{it.isNotBlank()}?.let{Inquiry.restore(it).summary()}
+                        else->null
+                    }
+                    report(content?:active.pages.joinToString("\n"))
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun StudyPanelSelector(panel:StudyPanel,enabled:Boolean,select:(StudyPanel)->Unit){
+    AksaraGlassSurface(Modifier.fillMaxWidth().testTag("learning-panel-nav"),radius=24.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
+        Row(Modifier.fillMaxWidth().padding(3.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically){
+            StudyPanel.entries.forEach{tab->
+                val label=when(tab){
+                    StudyPanel.LESSON->uiLabel("Lesson","Pelajaran")
+                    StudyPanel.CLASSROOM->uiLabel("Classroom","Kelas")
+                    StudyPanel.QUIZ->uiLabel("Quiz","Kuiz")
+                    StudyPanel.BOARD->uiLabel("Board","Papan")
+                    StudyPanel.LAB->uiLabel("Lab","Makmal")
+                }
+                val selectedTab=panel==tab
+                Box(Modifier.weight(if(tab==StudyPanel.CLASSROOM)1.45f else 1f)
+                    .heightIn(min=44.dp)
+                    .testTag("learning-tab-${tab.name.lowercase()}")
+                    .background(if(selectedTab)AksaraThemeState.selectedSurface else Color.Transparent,RoundedCornerShape(22.dp))
+                    .aksaraMotionClick(enabled=enabled,selected=selectedTab){select(tab)},
+                    contentAlignment=Alignment.Center){
+                    AksaraText(label,Modifier.padding(horizontal=2.dp,vertical=6.dp),size=12f,line=15f,
+                        maxLines=2,textAlign=TextAlign.Center,weight=if(selectedTab)650 else 500)
+                }
+            }
+        }
+    }
+}
+@Composable private fun RowScope.StudyAction(en:String,ms:String,icon:String,enabled:Boolean,run:()->Unit){
+    Column(Modifier.weight(1f).heightIn(min=56.dp).semantics{role=Role.Button}
+        .aksaraBouncyClick(enabled=enabled,onClick=run).padding(vertical=8.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterVertically)){
+        AksaraIcon(icon,Modifier.size(21.dp))
+        AksaraText(uiLabel(en,ms),size=11f,line=14f,maxLines=2,textAlign=TextAlign.Center)
     }
 }
 
@@ -285,7 +371,7 @@ private fun importedStudy(context:Context,uri:Uri):String{
     }
 }
 @Composable private fun LessonReading(lesson:LearningLesson,busy:Boolean,update:(LearningLesson)->Unit,speak:(String)->Unit,
-    report:(String)->Unit,compose:(String)->Unit,quiz:()->Unit){
+    quiz:()->Unit){
     var directory by remember{mutableStateOf(false)}
     val page=lesson.pages[lesson.page]
     DisposableEffect(lesson.page){onDispose{speak("")}}
@@ -294,10 +380,6 @@ private fun importedStudy(context:Context,uri:Uri):String{
             StudyTool("Contents","Kandungan","book",!busy){directory=!directory}
             StudyTool("Listen","Dengar","headphones"){speak(page)}
             StudyTool("Stop","Henti","pause"){speak("")}
-            StudyTool("Office","Office",enabled=!busy){report(lesson.pages.joinToString("\n"))}
-            StudyTool("Ask Chat","Tanya Chat","new-message",!busy){
-                compose("Explain this lesson with a worked example and write five distinct question :: answer pairs.\n"+page)
-            }
         }
         if(directory){
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -341,7 +423,7 @@ private fun importedStudy(context:Context,uri:Uri):String{
 
 @Composable private fun LessonClassroom(lesson:LearningLesson,work:Work,update:(LearningLesson)->Unit,
     persist:suspend(LearningLesson)->Unit,send:(String)->Boolean,replyFor:(String)->String,chatReady:Boolean,
-    speak:(String)->Unit,report:(String)->Unit){
+    speak:(String)->Unit){
     val active=remember(lesson.classroom){lesson.classroom.takeIf{it.isNotBlank()}?.let{Classroom.restore(it)}}
     val latestSend by rememberUpdatedState(send)
     val current=active
@@ -395,7 +477,6 @@ private fun importedStudy(context:Context,uri:Uri):String{
             }
             Classroom.Stage.COMPLETE->StudyTools{
                 StudyTool("Next lesson","Pelajaran seterusnya",enabled=!work.busy){commit(current.next())}
-                StudyTool("Office","Office",enabled=!work.busy){report(current.summary())}
             }
             else->{
                 val response=if(current.token.isEmpty())"" else replyFor(current.prompt())
@@ -417,7 +498,6 @@ private fun importedStudy(context:Context,uri:Uri):String{
         }
         StudyTools{
             StudyTool("Stop reading","Henti bacaan","pause"){speak("")}
-            if(current.stage!=Classroom.Stage.COMPLETE)StudyTool("Office","Office",enabled=!work.busy){report(current.summary())}
         }
     }
 }
@@ -559,6 +639,7 @@ private fun importedStudy(context:Context,uri:Uri):String{
 }
 
 @Composable private fun LessonLab(lesson:LearningLesson,busy:Boolean,update:(LearningLesson)->Unit,report:(String)->Unit){
+    val focus=LocalFocusManager.current
     val active=remember(lesson.inquiry){lesson.inquiry.takeIf{it.isNotBlank()}?.let{Inquiry.restore(it)}}
     var height by remember{mutableStateOf("10")}
     var gravity by remember{mutableStateOf("9.81")}
@@ -567,16 +648,34 @@ private fun importedStudy(context:Context,uri:Uri):String{
     var running by remember{mutableStateOf(false)}
     var observed by remember{mutableStateOf(false)}
     var confirmReset by remember{mutableStateOf(false)}
+    var predicting by remember{mutableStateOf(false)}
     val model=active
     fun commit(next:Inquiry){update(lesson.copy(inquiry=next.save()))}
     Column(Modifier.fillMaxSize().testTag("learning-lab"),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        AksaraText(uiLabel("Free fall","Jatuh bebas"),size=21f,weight=650)
+        Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
+            AksaraText(lesson.title+" / "+uiLabel("Lesson","Pelajaran")+" ${lesson.page+1} / ${lesson.pages.size}",size=12f,color=AksaraUnifiedGlass.secondary,maxLines=2)
+            AksaraText(uiLabel("Free fall","Jatuh bebas"),size=21f,weight=650)
+        }
         if(confirmReset){
             AksaraText(uiLabel("Replace this saved inquiry?","Gantikan penyiasatan tersimpan?"),weight=600)
             StudyTools{
                 StudyTool("Cancel","Batal"){confirmReset=false}
                 StudyTool("New inquiry","Penyiasatan baharu",enabled=!busy){
-                    running=false;index=0;observed=false;confirmReset=false;update(lesson.copy(inquiry=""))
+                    running=false;index=0;observed=false;predicting=false;confirmReset=false
+                    height="10";gravity="9.81";input=""
+                    update(lesson.copy(inquiry=""))
+                }
+            }
+            return@Column
+        }
+        if(model==null&&!predicting){
+            val initial=remember{ExploreEngines.fall("10","9.81").first()}
+            AksaraGlassSurface(Modifier.weight(1f).fillMaxWidth(),radius=18.dp,role=LiquidGlassRole.Content,border=Color.Transparent){
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    FallReadout(initial,1f)
+                    AksaraText(uiLabel("Ideal model · no air resistance","Model ideal · tiada rintangan udara"),size=12f,color=AksaraUnifiedGlass.secondary)
+                    AksaraButton(uiLabel("Run experiment","Jalankan eksperimen"),{predicting=true},Modifier.fillMaxWidth(),
+                        icon="play",height=48.dp,enabled=!busy)
                 }
             }
             return@Column
@@ -594,16 +693,25 @@ private fun importedStudy(context:Context,uri:Uri):String{
                 }
                 item{StudyInput(input,uiLabel("Which ball lands first? Why?","Bola mana sampai dahulu? Mengapa?"),lines=4){input=it.take(12_000)}}
             }
-            val valid=height.toDoubleOrNull()?.let{it.isFinite()&&it>0}==true&&gravity.toDoubleOrNull()?.let{it.isFinite()&&it>0}==true
-            StudyTool("Save prediction","Simpan ramalan",enabled=!busy&&valid&&input.isNotBlank()){
-                if(ExploreEngines.fall(height,gravity).isNotEmpty())commit(Inquiry(height,gravity).predict(input))
+            val valid=remember(height,gravity){ExploreEngines.fall(height,gravity).isNotEmpty()}
+            StudyTools{
+                StudyTool("Cancel","Batal",enabled=!busy){
+                    focus.clearFocus();height="10";gravity="9.81";input="";predicting=false
+                }
+                StudyTool("Save prediction","Simpan ramalan",enabled=!busy&&valid&&input.isNotBlank()){
+                    focus.clearFocus()
+                    commit(Inquiry(height,gravity).predict(input))
+                }
             }
             return@Column
         }
         val samples=remember(model.height,model.gravity){ExploreEngines.fall(model.height,model.gravity)}
-        val sample=samples[index.coerceIn(samples.indices)]
-        val ink=uiTextColor(AksaraUnifiedGlass.primary)
-        val fraction=(sample[1].toDouble()/model.height.toDouble()).coerceIn(0.0,1.0).toFloat()
+        val sampleIndex=index.coerceIn(samples.indices)
+        val sample=samples[sampleIndex]
+        // Equal intervals in the solver's time grid. Use the unrounded analytic trajectory
+        // so the initial height remains correct even for very small or very large inputs.
+        val elapsed=sampleIndex.toFloat()/samples.lastIndex
+        val fraction=1f-elapsed*elapsed
         LaunchedEffect(running,model.height,model.gravity){
             while(running&&index<samples.lastIndex){delay(90);index++}
             if(index==samples.lastIndex){running=false;observed=true}
@@ -611,22 +719,16 @@ private fun importedStudy(context:Context,uri:Uri):String{
         LifecycleEventEffect(Lifecycle.Event.ON_STOP){running=false}
         LazyColumn(Modifier.weight(1f).testTag("learning-lab-scroll"),verticalArrangement=Arrangement.spacedBy(10.dp)){
             item{
-                AksaraGlassSurface(Modifier.fillMaxWidth().height(220.dp),radius=18.dp,role=LiquidGlassRole.Content,border=Color.Transparent){
-                    Canvas(Modifier.fillMaxSize().testTag("learning-lab-canvas")){
-                        val ground=size.height-20.dp.toPx()
-                        val y=20.dp.toPx()+(ground-20.dp.toPx())*(1f-fraction)
-                        drawLine(ink,Offset(0f,ground+12.dp.toPx()),Offset(size.width,ground+12.dp.toPx()))
-                        drawCircle(ink,6.dp.toPx(),Offset(size.width*.32f,y))
-                        drawCircle(ink,11.dp.toPx(),Offset(size.width*.68f,y))
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=18.dp,role=LiquidGlassRole.Content,border=Color.Transparent){
+                    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                        FallReadout(sample,fraction)
+                        AksaraButton(uiLabel(if(running)"Pause" else "Run experiment",if(running)"Jeda" else "Jalankan eksperimen"),{
+                            if(index==samples.lastIndex)index=0
+                            running=!running
+                        },Modifier.fillMaxWidth(),icon=if(running)"pause" else "play",height=48.dp)
                     }
                 }
-                AksaraText("0.1 kg                           1 kg",Modifier.padding(8.dp),size=13f)
-                AksaraText("t  ${sample[0]} s    h  ${sample[1]} m    v  ${sample[2]} m/s",Modifier.padding(8.dp),size=14f,weight=550)
                 StudyTools{
-                    StudyTool(if(running)"Pause" else "Run",if(running)"Jeda" else "Jalankan",if(running)"pause" else "play"){
-                        if(index==samples.lastIndex)index=0
-                        running=!running
-                    }
                     StudyTool("Replay","Main semula","refresh"){index=0;running=true}
                     StudyTool("New inquiry","Penyiasatan baharu",enabled=!busy){running=false;confirmReset=true}
                 }
@@ -650,6 +752,41 @@ private fun importedStudy(context:Context,uri:Uri):String{
         if(model.explanation.isNotBlank())StudyTools{
             StudyTool("Office report","Laporan Office",enabled=!busy){report(model.summary())}
             StudyTool("Office data","Data Office",enabled=!busy){report(ExploreEngines.table(listOf(listOf("t (s)","h (m)","v (m/s)"))+samples))}
+        }
+    }
+}
+
+
+// Same numerical solver drives both the initial preview and the experiment; no illustrative
+// fixture or made-up readings. A responsive frame keeps tools and actual readings visible.
+@Composable private fun FallReadout(sample:List<String>,fraction:Float){
+    val ink=uiTextColor(AksaraUnifiedGlass.primary)
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(156.dp),radius=16.dp,role=LiquidGlassRole.Row,
+        surfaceTint=AksaraThemeState.secondarySurface,border=Color.Transparent){
+        Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=6.dp)){
+            Canvas(Modifier.fillMaxWidth().weight(1f).testTag("learning-lab-canvas")){
+                val ground=size.height-4.dp.toPx()
+                val top=14.dp.toPx()
+                // Both masses have identical trajectories; each stops at the surface, not through it.
+                val small=6.dp.toPx(); val large=11.dp.toPx()
+                fun y(radius:Float)=top+(ground-radius-top)*(1f-fraction)
+                drawLine(ink.copy(alpha=.45f),Offset(0f,ground),Offset(size.width,ground))
+                drawCircle(ink,small,Offset(size.width*.25f,y(small)))
+                drawCircle(ink,large,Offset(size.width*.75f,y(large)))
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                AksaraText("0.1 kg",Modifier.weight(1f),size=12f,textAlign=TextAlign.Center)
+                AksaraText("1 kg",Modifier.weight(1f),size=12f,textAlign=TextAlign.Center)
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        listOf(uiLabel("Time","Masa") to "${sample[0]} s",uiLabel("Height","Tinggi") to "${sample[1]} m",
+            uiLabel("Speed","Laju") to "${sample[2]} m/s").forEach{(label,value)->
+            Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
+                AksaraText(label,size=11f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.Center)
+                AksaraText(value,size=13f,weight=650,textAlign=TextAlign.Center,maxLines=2)
+            }
         }
     }
 }

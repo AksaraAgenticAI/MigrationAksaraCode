@@ -34,12 +34,14 @@ internal data class LearningLesson(
     val board:List<List<LessonPoint>> = emptyList(),
     val boardBackup:List<List<LessonPoint>> = emptyList(),
     val boardRatio:Float=9f/16f,
+    val personalNotes:String="",
     val pages:List<String> = LearningMaterial.pages(material)
 ){
     init{
         require(UUID.fromString(id).toString()==id)
         require(title.isNotBlank()&&title.length<=160&&material.isNotBlank()&&material.length<=1_000_000)
         require(page in pages.indices&&visited.all{it in pages.indices})
+        require(personalNotes.length<=120_000)
         require(quiz.length<=1_500_000&&classroom.length<=400_000&&inquiry.length<=40_000)
         require(listOf(board,boardBackup).all{strokes->strokes.size<=250&&strokes.all{it.isNotEmpty()&&it.size<=256}})
         require(boardRatio==learningBoardRatio(boardRatio))
@@ -62,7 +64,7 @@ internal data class LearningLesson(
     private fun json()=JSONObject().put("id",id).put("title",title).put("material",material)
         .put("page",page).put("visited",JSONArray(visited.sorted())).put("quiz",quiz)
         .put("classroom",classroom).put("inquiry",inquiry)
-        .put("board",boardJson(board)).put("boardBackup",boardJson(boardBackup)).put("boardRatio",boardRatio.toDouble())
+        .put("board",boardJson(board)).put("boardBackup",boardJson(boardBackup)).put("boardRatio",boardRatio.toDouble()).put("personalNotes",personalNotes)
     companion object {
         fun create(material:String,title:String=material.lineSequence().firstOrNull{it.isNotBlank()}
             ?.trim()?.trimStart('#')?.trim()?.take(100).orEmpty().ifBlank{"Untitled lesson"}) =
@@ -79,7 +81,7 @@ internal data class LearningLesson(
             return LearningLesson(json.getString("id"),json.getString("title"),json.getString("material"),
                 json.getInt("page"),List(marks.length()){marks.getInt(it)}.toSet(),
                 json.getString("quiz"),json.getString("classroom"),json.getString("inquiry"),readBoard(json.getJSONArray("board")),
-                readBoard(json.optJSONArray("boardBackup")?:JSONArray()),learningBoardRatio(json.optDouble("boardRatio",9.0/16.0).toFloat()))
+                readBoard(json.optJSONArray("boardBackup")?:JSONArray()),learningBoardRatio(json.optDouble("boardRatio",9.0/16.0).toFloat()),json.optString("personalNotes",""))
         }
     }
     fun saveJson()=json()

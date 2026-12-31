@@ -88,7 +88,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
 | D3 | Guna bar bawah Chat → Code → Core → Explore. Buka Browser, Literature dan Today melalui kategori Aksara Playground | Setiap aplikasi terbuka dan Back kembali ke tempat asal | Destinasi tersalah atau skrin kosong |
 | D3c | Semak Bisik di empat destinasi utama. Buka Settings atau senarai chat dan kembali | Bisik di tengah header apabila kembali. Aktiviti semasa dan Stop kekal tepat | Bisik hilang selepas kembali atau menindih kawalan |
-| D3d | Pada profil ujian baharu, semak tema awal. Pilih Light, buka semula aplikasi, kemudian cuba Reset to Default | Dark pada mula dan selepas reset. Pilihan Light krim kekal sebelum reset | Tema tersalah atau pilihan hilang tanpa reset |
+| D3d | Pada profil ujian baharu, semak tema awal. Pilih Dark, buka semula aplikasi, kemudian cuba Reset to Default | Light krim pada mula dan selepas reset. Pilihan Dark kekal sebelum reset | Tema tersalah atau pilihan hilang tanpa reset |
 | D3a | Browser: buka laman berita, buka tab kedua, simpan bookmark, muat turun satu fail, kemudian Incognito | Iklan disekat, muat turun siap, sejarah Incognito kosong selepas ditutup | Laman putih, iklan masih penuh, browser tertutup |
 | D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
 | D4 | Pusing telefon ketika jawapan mengalir, ketika menaip draf dan dalam terminal | Tiada yang hilang atau bermula semula | Jawapan terhenti, draf kosong, sesi terminal mati |

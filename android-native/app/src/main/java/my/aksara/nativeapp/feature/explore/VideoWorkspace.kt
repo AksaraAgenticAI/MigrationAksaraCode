@@ -59,7 +59,7 @@ private fun timeLabel(ms:Long):String {
     return String.format(Locale.ROOT,"%02d:%02d.%03d",seconds/60,seconds%60,ms.coerceAtLeast(0)%1000)
 }
 private fun sourceInfo(context:Context,uri:Uri):VideoMedia {
-    VideoProjectStore.persistRead(context,uri)
+    ExploreStore.requireDocumentUri(uri)
     val retriever=MediaMetadataRetriever()
     try{
         retriever.setDataSource(context,uri)
@@ -90,6 +90,7 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
     var playhead by remember{mutableLongStateOf(0)}
     var selected by remember{mutableIntStateOf(0)}
     var panel by remember{mutableStateOf("")}
+    var trimControls by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(true)}
     var progress by remember{mutableStateOf<Int?>(null)}
@@ -150,7 +151,8 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
         if(playing&&player!=null){
             while(isActive&&player.isPlaying){
                 if(player.currentMediaItemIndex in clips.indices){
-                    playhead=VideoWorkspaceTimeline.time(clips,VideoWorkspaceTimeline.Position(player.currentMediaItemIndex,player.currentPosition))
+                    selected=player.currentMediaItemIndex
+                    playhead=VideoWorkspaceTimeline.time(clips,VideoWorkspaceTimeline.Position(selected,player.currentPosition))
                 }
                 delay(100)
             }
@@ -166,9 +168,12 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
         val base=catalog?:return
         if(undo){history=(history+base.project.copy(playhead=playhead.coerceIn(0,total))).takeLast(24);future=emptyList()}
         player?.pause()
-        catalog=base.update(next)
-        playhead=next.playhead
-        selected=selected.coerceIn(0,maxOf(0,next.clips.lastIndex))
+        // Naming, media catalogue and export/audio option changes must not rewind the transport.
+        // Undo/redo restore the actual recorded position instead.
+        val restored=if(undo&&next.clips==base.project.clips)next.copy(playhead=playhead.coerceIn(0,total)) else next
+        catalog=base.update(restored)
+        playhead=restored.playhead
+        selected=VideoWorkspaceTimeline.at(restored.clips,playhead)?.clip?:0
         proposal=null;receipt="";dirty=true
     }
     fun edit(items:List<VideoSlice>,time:Long=playhead){
@@ -230,7 +235,10 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
                 val existing=(imported+current.media).distinctBy{it.uri}
                 val appended=current.clips+imported.map{VideoSlice(it.uri,0,it.duration)}
                 val at=VideoTimeline.duration(current.clips)
-                replace(current.copy(media=existing,clips=appended,playhead=at))
+                // Validate the entire batch and project limits before retaining long-lived grants.
+                val next=current.copy(media=existing,clips=appended,playhead=at)
+                withContext(Dispatchers.IO){imported.forEach{ensureActive();VideoProjectStore.persistRead(context,Uri.parse(it.uri))}}
+                replace(next)
                 selected=current.clips.size
                 panel=""
                 catalog=persist(checkNotNull(catalog));dirty=false
@@ -241,10 +249,11 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
         val p=catalog?.project
         if(uri!=null&&p!=null)work{
             withContext(Dispatchers.IO){
-                VideoProjectStore.persistRead(context,uri)
+                ExploreStore.requireDocumentUri(uri)
                 val meta=MediaMetadataRetriever()
                 try{meta.setDataSource(context,uri);require(meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")}
                 finally{meta.release()}
+                VideoProjectStore.persistRead(context,uri)
             }
             replace(p.copy(options=p.options.copy(soundtrack=uri.toString(),mute=false)))
         }
@@ -254,6 +263,7 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
         if(current.clips.isEmpty())return
         val snapshot=catalog?:return
         work{
+            destination?.let(ExploreStore::requireDocumentUri)
             catalog=persist(snapshot);dirty=false
             val timeline=current.clips.map{ClipExport.Cut(Uri.parse(it.source),it.start,it.end)}
             val audio=current.options.soundtrack?.let(Uri::parse)
@@ -287,7 +297,8 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
         renderedPlayer?.stopPlayback();renderedPlayer=null;rendered?.delete();rendered=null
     }
     BackHandler(enabled=rendered!=null&&!busy){closeRendered()}
-    fun openPanel(value:String){player?.pause();panel=value;title=project?.name.orEmpty();deleteCandidate=null}
+    fun openPanel(value:String){player?.pause();trimControls=false;panel=value;title=project?.name.orEmpty();deleteCandidate=null}
+    BackHandler(enabled=trimControls&&panel.isEmpty()&&rendered==null&&!busy){trimControls=false}
     BackHandler(enabled=panel.isNotEmpty()&&rendered==null&&!busy){panel="";deleteCandidate=null}
     val shape=RoundedCornerShape(18.dp)
     val ink=uiTextColor(AksaraUnifiedGlass.primary)
@@ -298,11 +309,10 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
     val trimAllowed=allowed&&pos!=null&&pos.clip==selected&&selected in clips.indices&&pos.offset>0&&pos.offset<clips[selected].length
     Column(Modifier.fillMaxSize().testTag("video-workspace"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            VideoTool("folder",uiLabel("Projects","Projek"),allowed){openPanel("projects")}
             AksaraText(p?.name?:untitled,Modifier.weight(1f),size=15f,weight=650,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if(dirty)AksaraText("*",size=15f,weight=650)
             VideoTool("save",uiLabel("Save","Simpan"),allowed&&p!=null){store()}
-            VideoTool("gallery",uiLabel("Media","Media"),allowed){openPanel("media")}
+            VideoTool("more",uiLabel("Project options","Pilihan projek"),allowed){openPanel("menu")}
             AksaraButton(uiLabel("Export","Eksport"),{openPanel("export")},height=36.dp,size=11f,enabled=allowed&&clips.isNotEmpty())
         }
         if(busy){
@@ -326,11 +336,20 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
             AksaraButton(uiLabel("Back to timeline","Kembali ke garis masa"),{closeRendered()},Modifier.fillMaxWidth(),height=40.dp)
         }else if(panel.isNotEmpty()){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                AksaraText(when(panel){"projects"->uiLabel("Projects","Projek");"media"->uiLabel("Media","Media");"export"->uiLabel("Export","Eksport");else->uiLabel("AI edit","Sunting AI")},Modifier.weight(1f),weight=650,size=17f)
+                AksaraText(when(panel){"projects"->uiLabel("Projects","Projek");"media"->uiLabel("Media","Media");"export"->uiLabel("Export","Eksport");"audio"->uiLabel("Audio","Audio");"menu"->uiLabel("Project options","Pilihan projek");else->uiLabel("AI edit","Sunting AI")},Modifier.weight(1f),weight=650,size=17f)
                 VideoTool("close",uiLabel("Close","Tutup"),allowed){panel=""}
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
                 when(panel){
+                    "menu"->{
+                        AksaraButton(uiLabel("Projects","Projek"),{openPanel("projects")},Modifier.fillMaxWidth(),icon="folder",enabled=allowed)
+                        AksaraButton(uiLabel("AI edit","Sunting AI"),{openPanel("ai")},Modifier.fillMaxWidth(),icon="thinking-mode",enabled=allowed&&clips.isNotEmpty())
+                        AksaraButton(uiLabel("Export settings","Tetapan eksport"),{openPanel("export")},Modifier.fillMaxWidth(),icon="settings",enabled=allowed&&clips.isNotEmpty())
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            AksaraButton(uiLabel("Previous clip","Klip sebelumnya"),{seek(if(selected>0)VideoTimeline.startOf(clips,selected-1) else 0L);panel=""},Modifier.weight(1f),icon="media-previous",enabled=allowed&&clips.isNotEmpty())
+                            AksaraButton(uiLabel("Next clip","Klip seterusnya"),{seek(if(selected<clips.lastIndex)VideoTimeline.startOf(clips,selected+1) else total);panel=""},Modifier.weight(1f),icon="media-next",enabled=allowed&&clips.isNotEmpty())
+                        }
+                    }
                     "projects"->{
                         VideoTextField(title,uiLabel("Project name","Nama projek")){title=it.take(100)}
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -414,11 +433,8 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
                         AksaraGlobalSelector(effectLabels,effectLabels[options.effect.ordinal],enabled=allowed&&options.precise,horizontalScroll=true){effect->
                             p?.let{replace(it.copy(options=options.copy(effect=effects[effectLabels.indexOf(effect)])))}
                         }
-                        val sourceAudio=uiLabel("Original","Asal");val muted=uiLabel("Mute","Senyap");val replacement=uiLabel("Replace","Ganti")
-                        AksaraText(uiLabel("Audio","Audio"),weight=600)
-                        AksaraGlobalSelector(listOf(sourceAudio,muted,replacement),when{options.mute->muted;options.soundtrack!=null->replacement;else->sourceAudio},enabled=allowed){mode->
-                            if(mode==replacement)audioPicker.launch(arrayOf("audio/*"))
-                            else p?.let{replace(it.copy(options=options.copy(mute=mode==muted,soundtrack=null)))}
+                        VideoAudioControls(options,allowed,{audioPicker.launch(arrayOf("audio/*"))}){next->
+                            p?.let{replace(it.copy(options=next))}
                         }
                         if(!options.precise)AksaraText(uiLabel("Fast copy starts at the previous keyframe.","Salinan pantas bermula pada bingkai utama sebelumnya."),size=11f,color=quiet)
                         if(options.soundtrack!=null)AksaraText(uiLabel("Render preview includes replacement audio.","Pratonton render menyertakan audio gantian."),size=11f,color=quiet)
@@ -430,6 +446,15 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
                         if(receipt.isNotEmpty()){
                             AksaraText(receipt,size=12f)
                             AksaraButton(uiLabel("Send details to Office","Hantar butiran ke Office"),{report(receipt)},height=40.dp,enabled=allowed)
+                        }
+                    }
+                    "audio"->{
+                        VideoAudioControls(options,allowed,{audioPicker.launch(arrayOf("audio/*"))},showTitle=false){next->
+                            p?.let{replace(it.copy(options=next))}
+                        }
+                        if(options.soundtrack!=null){
+                            AksaraText(uiLabel("Render preview includes replacement audio.","Pratonton render menyertakan audio gantian."),size=11f,color=quiet)
+                            AksaraButton(uiLabel("Preview","Pratonton"),{render(null,true)},Modifier.fillMaxWidth(),height=42.dp,enabled=allowed&&clips.isNotEmpty())
                         }
                     }
                     "ai"->{
@@ -473,7 +498,7 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
                         AksaraButton(uiLabel("Add media","Tambah media"),{pick.launch(arrayOf("video/*"))},icon="add",height=40.dp,enabled=allowed)
                     }
                 }else BoxWithConstraints(Modifier.fillMaxSize().then(if(frameReady)Modifier.testTag("video-preview-ready") else Modifier),contentAlignment=Alignment.Center){
-                    val viewModifier=if(maxWidth.value/maxHeight.value>videoRatio)Modifier.height(maxHeight).width(maxHeight*videoRatio)
+                    val viewModifier=if(maxHeight.value<=0f||maxWidth.value<=0f)Modifier.size(0.dp) else if(maxWidth.value/maxHeight.value>videoRatio)Modifier.height(maxHeight).width(maxHeight*videoRatio)
                         else Modifier.width(maxWidth).height(maxWidth/videoRatio)
                     key(player){AndroidView(factory={ctx->TextureView(ctx).also{player.setVideoTextureView(it)}},
                         modifier=viewModifier.testTag("video-preview-canvas"))}
@@ -481,23 +506,18 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
                 AksaraText("${timeLabel(playhead)} / ${timeLabel(total)}",Modifier.weight(1f),size=10f,weight=600,tabularNums=true)
-                VideoTool("media-previous",uiLabel("Previous clip","Klip sebelumnya"),allowed&&clips.isNotEmpty()){
-                    seek(if(selected>0)VideoTimeline.startOf(clips,selected-1) else 0L)
-                }
                 VideoTool(if(playing)"pause" else "play",if(playing)uiLabel("Pause","Jeda") else uiLabel("Play","Main"),allowed&&player!=null){
                     if(playing)player?.pause() else {if(playhead>=total)seek(0);player?.play()}
                 }
-                VideoTool("media-next",uiLabel("Next clip","Klip seterusnya"),allowed&&clips.isNotEmpty()){
-                    seek(if(selected<clips.lastIndex)VideoTimeline.startOf(clips,selected+1) else total)
-                }
+                Spacer(Modifier.weight(1f))
                 VideoTool("undo",uiLabel("Undo","Undur"),allowed&&history.isNotEmpty()){
-                    val now=catalog?.project?:return@VideoTool
+                    val now=catalog?.project?.copy(playhead=playhead.coerceIn(0,total))?:return@VideoTool
                     val old=history.last();history=history.dropLast(1);future=(future+now).takeLast(24);replace(old,false)
                 }
-                AksaraText(uiLabel("Redo","Ulang"),Modifier.clickable(enabled=allowed&&future.isNotEmpty()){
-                    val now=catalog?.project?:return@clickable
+                VideoTool("redo",uiLabel("Redo","Ulang"),allowed&&future.isNotEmpty()){
+                    val now=catalog?.project?.copy(playhead=playhead.coerceIn(0,total))?:return@VideoTool
                     val next=future.last();future=future.dropLast(1);history=(history+now).takeLast(24);replace(next,false)
-                }.padding(horizontal=4.dp,vertical=10.dp),size=11f,color=if(future.isEmpty())quiet else ink)
+                }
             }
             VideoScrub(total,playhead,allowed){player?.pause();seek(it)}
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -507,29 +527,42 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
                 AksaraText("+",Modifier.clickable(enabled=allowed){zoom=(zoom*1.5f).coerceAtMost(4f)}.padding(horizontal=12.dp,vertical=7.dp).semantics{contentDescription="Zoom in"},size=18f)
             }
             VideoTimelineLanes(clips,options,selected,pos,zoom,allowed,
-                select={i->seek(VideoTimeline.startOf(clips,i))},add={pick.launch(arrayOf("video/*"))},audio={openPanel("export")})
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
-                AksaraButton(uiLabel("Media","Media"),{openPanel("media")},icon="add",height=36.dp,size=11f,enabled=allowed)
-                AksaraButton(uiLabel("Split","Pisah"),{
-                    if(pos!=null)edit(VideoTimeline.split(clips,selected,clips[selected].start+pos.offset))
-                },height=36.dp,size=11f,enabled=trimAllowed&&clips.size<120)
-                AksaraButton(uiLabel("Trim in","Potong mula"),{
-                    if(pos!=null)edit(VideoTimeline.trim(clips,selected,clips[selected].start+pos.offset,true),VideoTimeline.startOf(clips,selected))
-                },height=36.dp,size=11f,enabled=trimAllowed)
-                AksaraButton(uiLabel("Trim out","Potong akhir"),{
-                    if(pos!=null)edit(VideoTimeline.trim(clips,selected,clips[selected].start+pos.offset,false))
-                },height=36.dp,size=11f,enabled=trimAllowed)
-                VideoTool("back",uiLabel("Move left","Alih kiri"),allowed&&selected in 1..clips.lastIndex){
-                    val moved=VideoTimeline.move(clips,selected,selected-1);selected--;edit(moved,VideoTimeline.startOf(moved,selected))
+                select={i->seek(VideoTimeline.startOf(clips,i))},add={pick.launch(arrayOf("video/*"))},audio={openPanel("audio")})
+            // Contextual trim controls keep the actual preview and scrubber visible.
+            if(trimControls){
+                AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,role=LiquidGlassRole.Row){
+                    Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+                        AksaraButton(uiLabel("Trim in","Potong mula"),{
+                            pos?.let{edit(VideoTimeline.trim(clips,selected,clips[selected].start+it.offset,true),VideoTimeline.startOf(clips,selected))}
+                        },Modifier.weight(1f),height=36.dp,size=11f,enabled=trimAllowed)
+                        AksaraButton(uiLabel("Trim out","Potong akhir"),{
+                            pos?.let{edit(VideoTimeline.trim(clips,selected,clips[selected].start+it.offset,false))}
+                        },Modifier.weight(1f),height=36.dp,size=11f,enabled=trimAllowed)
+                        VideoTool("back",uiLabel("Move left","Alih kiri"),allowed&&selected in 1..clips.lastIndex){
+                            val moved=VideoTimeline.move(clips,selected,selected-1);selected--;edit(moved,VideoTimeline.startOf(moved,selected))
+                        }
+                        VideoTool("forward",uiLabel("Move right","Alih kanan"),allowed&&selected>=0&&selected<clips.lastIndex){
+                            val moved=VideoTimeline.move(clips,selected,selected+1);selected++;edit(moved,VideoTimeline.startOf(moved,selected))
+                        }
+                        VideoTool("trash",uiLabel("Delete clip","Buang klip"),allowed&&selected in clips.indices){
+                            val start=VideoTimeline.startOf(clips,selected);edit(VideoWorkspaceTimeline.remove(clips,start,start+clips[selected].length),start)
+                        }
+                    }
                 }
-                VideoTool("forward",uiLabel("Move right","Alih kanan"),allowed&&selected>=0&&selected<clips.lastIndex){
-                    val moved=VideoTimeline.move(clips,selected,selected+1);selected++;edit(moved,VideoTimeline.startOf(moved,selected))
-                }
-                VideoTool("trash",uiLabel("Delete clip","Buang klip"),allowed&&selected in clips.indices){
-                    val start=VideoTimeline.startOf(clips,selected);edit(VideoWorkspaceTimeline.remove(clips,start,start+clips[selected].length),start)
-                }
-                AksaraButton(uiLabel("AI edit","Sunting AI"),{openPanel("ai")},height=36.dp,size=11f,enabled=allowed&&clips.isNotEmpty())
             }
+            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=28.dp,role=LiquidGlassRole.Row,dashboardControlSurface=true){
+                Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
+                    VideoToolbarAction("gallery",uiLabel("Media","Media"),Modifier.weight(1f),allowed){openPanel("media")}
+                    VideoToolbarAction("scissors",uiLabel("Split","Pisah"),Modifier.weight(1f),trimAllowed&&clips.size<120){
+                        pos?.let{edit(VideoTimeline.split(clips,selected,clips[selected].start+it.offset))}
+                    }
+                    VideoToolbarAction("trim",uiLabel("Trim","Potong"),Modifier.weight(1f),allowed&&clips.isNotEmpty(),trimControls){
+                        player?.pause();trimControls=!trimControls
+                    }
+                    VideoToolbarAction("waveform",uiLabel("Audio","Audio"),Modifier.weight(1f),allowed&&p!=null){openPanel("audio")}
+                }
+            }
+
         }
     }
 }
@@ -540,6 +573,23 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
         BasicTextField(value,change,Modifier.fillMaxWidth().padding(12.dp).semantics{contentDescription=label},singleLine=true,
             textStyle=aksaraResolvedTextStyle(14f,20f,500,uiTextColor(AksaraUnifiedGlass.primary)),
             cursorBrush=SolidColor(uiTextColor(AksaraUnifiedGlass.primary)))
+    }
+}
+@Composable private fun VideoAudioControls(options:VideoOptions,allowed:Boolean,pick:()->Unit,showTitle:Boolean=true,change:(VideoOptions)->Unit){
+    val source=uiLabel("Original","Asal");val muted=uiLabel("Mute","Senyap");val replacement=uiLabel("Replace","Ganti")
+    if(showTitle)AksaraText(uiLabel("Audio","Audio"),weight=600)
+    AksaraGlobalSelector(listOf(source,muted,replacement),when{options.mute->muted;options.soundtrack!=null->replacement;else->source},enabled=allowed){mode->
+        if(mode==replacement)pick() else change(options.copy(mute=mode==muted,soundtrack=null))
+    }
+}
+@Composable private fun VideoToolbarAction(icon:String,label:String,modifier:Modifier,enabled:Boolean,active:Boolean=false,run:()->Unit){
+    val shape=RoundedCornerShape(22.dp)
+    Column(modifier.heightIn(min=52.dp).clip(shape).then(if(active)Modifier.background(AksaraThemeState.selectedSurface) else Modifier)
+        .clickable(enabled=enabled,role=Role.Button,onClick=run).semantics{selected=active},
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+        AksaraIcon(icon,Modifier.size(19.dp),if(enabled)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+        Spacer(Modifier.height(3.dp))
+        AksaraText(label,size=11f,weight=if(active)650 else 500,maxLines=1,color=if(enabled)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
     }
 }
 @Composable private fun VideoTool(icon:String,label:String,enabled:Boolean=true,run:()->Unit){
@@ -586,7 +636,6 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            AksaraIcon("film",Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
             LazyRow(Modifier.weight(1f).height(VideoWorkspaceTimeline.VIDEO_LANE_DP.dp).testTag("video-timeline-clips"),state=list,horizontalArrangement=Arrangement.spacedBy(3.dp)){
                 itemsIndexed(clips){i,clip->
                     val width=(clip.length/1000f*48f*zoom).coerceIn(55f,540f).dp
@@ -604,7 +653,8 @@ private fun mediaItem(c:VideoSlice)=MediaItem.Builder().setUri(Uri.parse(c.sourc
                         }else VideoThumb(clip,Modifier.fillMaxSize())
                         if(position?.clip==i)Canvas(Modifier.fillMaxSize()){
                             val x=(position.offset.toDouble()/clip.length).toFloat().coerceIn(0f,1f)*size.width
-                            drawLine(ink,Offset(x,0f),Offset(x,size.height),strokeWidth=2.dp.toPx())
+                            drawLine(ink,Offset(x,3.dp.toPx()),Offset(x,size.height),strokeWidth=2.dp.toPx())
+                            drawCircle(ink,3.dp.toPx(),Offset(x,3.dp.toPx()))
                         }
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(AksaraThemeState.surface.copy(alpha=.88f)).padding(horizontal=3.dp,vertical=2.dp)){
                             AksaraText("${i+1} · ${timeLabel(clip.length)}",size=9f,maxLines=1,softWrap=false)

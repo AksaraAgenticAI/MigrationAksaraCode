@@ -19,7 +19,7 @@ The bottom bar has four destinations. Select **Chat** to return to a conversatio
 - [#343](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/343), [#346](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/346) and [#347](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/347) introduced the four destinations, moved model details into Core and separated the Askesis and E5 pages. Random Thoughts and Crazy Ideas are ordinary starter chats.
 - [#348](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/348) added Bisik, the cream and caramel fennec in the workspace header. One ear stands upright and the other folds over. Bisik reflects activity in Chat, Code, Core and Explore. Settings and the chat list can cover the header. Dynamic Island still carries progress and Stop controls. Bisik is separate from Sara and does not select a provider.
 
-Dark is the new-install and reset theme. Light uses warm cream with dark text and icons. Existing theme choices survive an update. Select Light or Liquid Glass in Settings → Customize. The Stillness of Ivory is the default static artwork for Glass.
+Light is the new-install and reset theme. It uses warm cream with dark text and icons. Existing theme choices survive an update. Select Dark or Liquid Glass in Settings → Customize. The Stillness of Ivory is the default static artwork for Glass.
 
 ## Changes by build
 
@@ -31,8 +31,8 @@ Both changes below are merged in main at da91a04. Check the installed build befo
 | --- | --- | --- |
 | Video | Preview and edit clips through the thumbnail timeline; trim, split, reorder and export H.264/AAC MP4. Send the rendered result to Editor for advanced effects. | One sequential visual track; fast-copy cuts can start at preceding keyframes. Keep source access available. |
 | Office | Open an editable document or the latest completed Chat answer. Export DOCX, XLSX, PPTX, PDF, TSV, Markdown or HTML. | Native workspaces support named worksheets and slide text boxes; complex Office formatting and automatic formula recalculation are not supported. |
-| Learning | Use the saved learning library, lesson, classroom, quiz, board and free-fall lab. Review AI requests via Chat. | Teacher, Peer and Assessment are sequential user-triggered provider turns, not concurrent agents. |
-| World | Inspect recent USGS earthquakes on a globe or flat plot. Send a location to Learning or a report to Office. | Offline mode restores a snapshot. A weather lookup is a separate online request. |
+| Learning | Use the saved learning library, five activity tabs, private Notes, quiz, board and free-fall lab. Review AI requests via Chat. | Teacher, Peer and Assessment are sequential user-triggered provider turns, not concurrent agents. |
+| World | Inspect recent USGS earthquakes on a globe or flat plot. Send a location to Learning or a report to Office. | Offline mode restores a snapshot. Locate uses the selected public point, not GPS. Weather lookup is a separate online request. |
 
 For a combined exercise, draft notes in Typewriter, save an editable DOCX, import it into Office and send study notes to Learning. Return quiz results to Office for export. Sharing a saved file with Chat requires an explicit action. Discovery lists supported sources without opening records. Reading and disclosing a saved record still depend on availability, context settings and approval.
 

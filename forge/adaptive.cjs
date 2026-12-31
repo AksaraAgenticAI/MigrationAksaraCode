@@ -111,7 +111,13 @@ function resolve(paths,r,task,files,safePath,ordered){
     for(const dep of skill.dependsOn||[])add(dep,"dependency of "+skill.id);
   const ui=reasons.has("ui-device"),skills=ordered.filter(s=>reasons.has(s.id));
   const authority=[...mandatory,...(ui?[uiContract,visual]:[])];
-  const relevant=[...new Set([...skills.map(s=>s.path),...skills.flatMap(s=>s.refs)])].filter(p=>!authority.includes(p));
+  // Explicit Replica workflow inputs are references, never mandatory authority.
+  // Fingerprint the selected skill and guide so a changed instruction invalidates
+  // a checkpoint even when the underlying Forge domain route is unchanged.
+  const replicaRefs=replica?["forge/replica/README.md",
+    ...paths.filter(p=>/^\.agents\/skills\/replica-[a-z-]+\/SKILL\.md$/.test(p)&&
+      !unmatched.includes(p))].filter(p=>files.exists(p)):[];
+  const relevant=[...new Set([...skills.map(s=>s.path),...skills.flatMap(s=>s.refs),...replicaRefs])].filter(p=>!authority.includes(p));
   const sources=[...authority,...relevant].map(p=>{
     const bytes=files.read(p);
     return {path:p,sha256:hash(bytes),bytes:bytes.length};

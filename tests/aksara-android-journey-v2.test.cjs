@@ -198,6 +198,8 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(effect,/liveActivity\.all\{it\.background\}/);
   assert.match(effect,/if\(!ambientEligible\)/);
   assert.match(effect,/keyboardOpen/);
+  assert.match(effect,/workspaceChatOverlay\.value==null/);
+  assert.match(effect,/!todayDialogVisible&&!linuxDialogVisible/);
   assert.match(ambient,/markIslandDisplayed\(epoch\)/);
   assert.match(screen,/LaunchedEffect\(ambientPresentation\)/);
   assert.match(ambient,/now\+AmbientReadingDuration\.millis\(text\)/);
