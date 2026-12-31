@@ -341,7 +341,8 @@ private fun ThoughtState.shape()=when(this){
     val operations=everything.filterNot{it.background||it.label=="Chat"&&current?.settling()==true&&!expanded}
     val openIsland=LocalWorkspaceIslandOpen.current
     val motion=aksaraMotionAllowed()
-    val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}
+    // Modal hosts keep real operations visible. Ambient has no action and must not span a card.
+    val ambient=LocalWorkspaceAmbient.current?.takeIf{operations.isEmpty()}?.takeIf{allowInteraction}
     val notice=LocalWorkspaceNotice.current?.kind
     val undo=LocalWorkspaceUndo.current
     val undoAction=LocalWorkspaceUndoAction.current
@@ -372,7 +373,8 @@ private fun ThoughtState.shape()=when(this){
     activityVisibility.targetState=active
     // Only the main workspace host owns Bisik. Preserve external overlays and media artwork.
     val showBisik=forceVisible && chat!=null && expandedByHost!=null && allowInteraction && primary?.media==null
-    val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
+    val hideAmbientExit=!allowInteraction && primary==null && lastPrimary?.label=="Ambient"
+    val islandOccupiesSpace=active||(!hideAmbientExit && (activityVisibility.currentState||activityVisibility.targetState))
     SideEffect{
         onReserveSpaceChange(islandOccupiesSpace)
         onBisikChange?.invoke(if(showBisik)bisikState(primary,failure) else null)
@@ -383,6 +385,7 @@ private fun ThoughtState.shape()=when(this){
         enter=if(motion) expandIn(expandFrom=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion) shrinkOut(shrinkTowards=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
     ){
+    if(hideAmbientExit)return@AnimatedVisibility
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     val elapsedText=workspaceElapsedTimer(display.startedAtElapsedMs,active,clockNow)
     val open=expanded&&interactive&&active
