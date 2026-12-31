@@ -83,11 +83,11 @@ A provider or model appearing in a list does not mean it is online.
 
 ## More screens
 
-**Explore**: the Aksara tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex tab opens the Cortex categories.
+**Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 
 ![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
 
-**Cortex tab in Explore**: accounts, packages, health checks and storage for the workspace.
+**Cortex Ubuntu LTS tab in Explore**: accounts, packages, health checks and storage for the workspace.
 
 **Explore contents from Chat**: with Context Sharing enabled, a provider can propose a bounded read of one named module, such as a poem title in Literature or a Typewriter draft. Aksara reads the actual module source, asks which record when ambiguous, and requests exact data disclosure to the originating provider before sharing any retrieved content. The result is not replayed through another provider or harvested by Dreaming Memory. Isolated /umum, private/local and attached-file turns do not offer this read. Metadata-only sources are explicitly labelled, including media session, project, normal-browser and Warden status; unavailable content is never invented.
 

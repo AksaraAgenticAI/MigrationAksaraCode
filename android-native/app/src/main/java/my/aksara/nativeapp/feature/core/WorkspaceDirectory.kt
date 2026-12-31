@@ -61,8 +61,8 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
         }else{
             if(!core)Row(Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraButton("Aksara",{cortex=false;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(!cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
-                AksaraButton("Cortex",{cortex=true;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+                AksaraButton("Aksara Playground",{cortex=false;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(!cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
+                AksaraButton("Cortex Ubuntu LTS",{cortex=true;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
             }
             BoxWithConstraints(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
                 val columns=if(core)2 else DashboardLayout.columns(maxWidth.value,androidx.compose.ui.platform.LocalDensity.current.fontScale)
