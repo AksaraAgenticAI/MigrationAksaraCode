@@ -583,6 +583,8 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         val shellEnv=CortexPreviewRuntime.agentEnv(app).associate{it.substringBefore("=") to it.substringAfter("=","")}.toMutableMap()
         // Provider credentials never enter the interactive shell environment;
         // only scoped agent processes receive them (CortexNativeAgentEngine).
+        // Strip defensively in case the base environment ever gains one.
+        listOf("OPENROUTER_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","GOOGLE_GENERATIVE_AI_API_KEY","MISTRAL_API_KEY","AKSARA_NATIVE_PROVIDER_ENV").forEach(shellEnv::remove)
         shellEnv["AKSARA_ANDROID_RELEASE"]=android.os.Build.VERSION.RELEASE
         if(profile!=null)shellEnv["AKSARA_MODEL"]=profile.info.model
         val next = TerminalSession(CortexPreviewRuntime.runner(app).absolutePath,

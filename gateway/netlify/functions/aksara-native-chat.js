@@ -114,22 +114,29 @@ async function handler(event){
  if(r.purpose==="health"){
   const target=p.probeProvider===undefined?"":p.probeProvider;
   if(target!==""&&(!PROVIDERS.includes(target)||p.probe!==true))return response(400,{error:"Invalid provider probe target."});
-  const catalog=Router.configured(ai).some(x=>x.id==="openrouter")?Router.freeCatalog():Promise.resolve(null);
-  const ip=String(event.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0];
   const healthIdentity=Auth.identify(event,Credentials.env());
-  let probe=p.probe===true&&flags.aiEnabled&&manualProbeAllowed(Credentials.env())&&Boolean(healthIdentity.installation);
-  const forceProbe=probe;
+  const verified=Boolean(healthIdentity.installation);
+  // Detailed diagnostics are for verified installations only. Unauthenticated
+  // callers receive a minimal cached status and cannot trigger provider work,
+  // catalogue discovery, or quota/cooldown-affecting synthetic probes.
+  const catalog=verified&&Router.configured(ai).some(x=>x.id==="openrouter")?Router.freeCatalog():Promise.resolve(null);
+  let probe=p.probe===true&&flags.aiEnabled&&manualProbeAllowed(Credentials.env())&&verified;
+  // A client request never bypasses the probe cache: installation tokens are
+  // mintable, so force-refresh would let any caller burn provider quota.
+  const forceProbe=false;
   const cached=healthProbeCacheFresh(Date.now(),forceProbe);
   if(probe&&!cached&&!(target?providerProbePending.has(target):healthProbes.pending)){
-   if(throttle(ip,"health"))probe=false;
+   if(throttle(healthIdentity.key,"health"))probe=false;
    if(probe&&GlobalGuard.active(Credentials.env())){
-    try{await GlobalGuard.reserve({ip,purpose:"health",signal:event.signal});}catch(_){probe=false;}
+    try{await GlobalGuard.reserve({ip:healthIdentity.key,purpose:"health",signal:event.signal});}catch(_){probe=false;}
    }
   }
   const [freeModels,rows,providerCatalog]=await Promise.all([catalog,probe?probeProviders(ai,{force:forceProbe,target}):Promise.resolve(freshProbeRows()),probe?Potential.discoverModels({providers:Router.configured(ai).filter(row=>!target||row.id===target),signal:event.signal}):Promise.resolve([])]);
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
-  const [rests,left]=target===Ilmu.ID&&Ilmu.ready()?await Promise.all([Ilmu.resting(),Ilmu.usage()]):[null,null];
-  return response(200,{...statusSnapshot(ai,freeModels,observations),ilmu:{...(rests?{state:"resting",reason:rests}:{state:Ilmu.state()}),...(left?{usage:left}:{})},providerCatalog,probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  const [rests,left]=verified&&target===Ilmu.ID&&Ilmu.ready()?await Promise.all([Ilmu.resting(),Ilmu.usage()]):[null,null];
+  const snapshot=statusSnapshot(ai,freeModels,observations);
+  const visible=verified?snapshot:{ok:true,checkedAt:snapshot.checkedAt,providers:snapshot.providers.map(row=>({id:row.id,status:row.status,...(row.model?{model:row.model}:{})}))};
+  return response(200,{...visible,ilmu:{...(rests?{state:"resting",reason:rests}:{state:Ilmu.state()}),...(left?{usage:left}:{})},providerCatalog:verified?providerCatalog:[],probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
  const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);

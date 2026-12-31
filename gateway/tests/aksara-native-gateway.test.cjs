@@ -583,7 +583,7 @@ test("Gemini pre-stream 503 retries once without switching credentials or bypass
  }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;}
 });
 
-test("manual provider refresh defaults enabled and retains explicit opt-out",()=>{
+test("manual provider refresh is opt-in only",()=>{
  assert.equal(G.manualProbeAllowed({}),false);
  assert.equal(G.manualProbeAllowed({AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"true"}),true);
  assert.equal(G.manualProbeAllowed({AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"false"}),false);
@@ -1029,7 +1029,7 @@ test("anonymous provider health probes use bounded default budgets",()=>{
  assert.equal(G.healthProbeBudget("nararouter"),11000);
  assert.equal(G.healthProbeBudget("groq"),11000);
  assert.equal(G.healthProbeCacheTtl(),90000);
- assert.equal(G.healthProbeCacheFresh(Date.now(),true),false,"manual probes must bypass the 90-second cache");
+ assert.equal(G.healthProbeCacheFresh(Date.now(),true),false,"force flag remains an internal cache control, never client-driven");
 });
 
 

@@ -84,13 +84,34 @@ internal object InstallationToken {
         }
     }
 
+    /** Synchronous single-flight mint, used only after a 401 so first launch
+     *  and expired-token requests can recover within the same call. */
+    private fun mintBlocking(): String? {
+        token?.let { return it }
+        synchronized(lock) {
+            token?.let { return it }
+            lastAttempt = System.currentTimeMillis()
+            return runCatching { mint() }.getOrNull()
+        }
+    }
+
     val interceptor = Interceptor { chain ->
         val request = chain.request()
         val eligible = request.header(HEADER) == null && request.url.host in gatewayHosts()
         val sent = if (eligible) current() else null
         val response: Response = chain.proceed(if (sent != null) request.newBuilder().header(HEADER, sent).build() else request)
-        // A rejected token (expired or rotated secret) is dropped so the next request mints a fresh one.
-        if (sent != null && response.code == 401) invalidate(sent)
+        // A rejected or missing token (first launch, expiry, rotated secret)
+        // mints once and retries once when the body can be replayed. This is
+        // what makes gateway enforce mode safe to enable.
+        val repeatable = request.body?.isOneShot() != true
+        if (eligible && response.code == 401 && repeatable) {
+            if (sent != null) invalidate(sent)
+            val fresh = mintBlocking()
+            if (fresh != null && fresh != sent) {
+                response.close()
+                return@Interceptor chain.proceed(request.newBuilder().header(HEADER, fresh).build())
+            }
+        }
         response
     }
 }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.design.appText
 import my.aksara.nativeapp.core.network.BackendRoutes
+import my.aksara.nativeapp.core.network.InstallationToken
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -26,6 +27,7 @@ private object AksaraReportClient {
     private val client=my.aksara.nativeapp.core.network.SharedHttp.builder()
         .connectTimeout(12,TimeUnit.SECONDS).readTimeout(18,TimeUnit.SECONDS)
         .callTimeout(22,TimeUnit.SECONDS).retryOnConnectionFailure(false)
+        .addInterceptor(InstallationToken.interceptor)
         .followRedirects(false).build()
 
     suspend fun submit(category:String,title:String,description:String):AksaraReportResponse =

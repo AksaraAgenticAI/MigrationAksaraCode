@@ -138,6 +138,7 @@ async function probeProviders(ai,{force=false,target=""}={}){
  const ids=probeIds(["gemini",...Router.configured(ai).map(p=>p.id)].filter(id=>id!=="gemini"||Pool.configured().length>0),target);
  if(target){
   if(!ids.length)return [];
+  if(!force){const fresh=freshProbeRows(now).find(row=>row.id===target);if(fresh)return [fresh];}
   const row=await probeOneProvider(ai,target);
   const previous=freshProbeRows().filter(item=>item.id!==target);
   healthProbes.rows=[...previous,...(row?[row]:[])];

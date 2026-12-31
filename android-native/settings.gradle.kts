@@ -11,8 +11,21 @@ pluginManagement {
 // Each integrated upstream is checked out at its pinned commit with the Aksara patches applied.
 // See integrations/README.md; an unchanged checkout is left as it is.
 val upstreams = rootDir.resolve("integrations")
-val prepared = providers.exec { commandLine("python3", upstreams.resolve("prepare.py").path); isIgnoreExitValue = true }
-if (prepared.result.get().exitValue != 0) error("integrations/prepare.py failed:\n" + prepared.standardError.asText.get())
+// SEC-04 phase 1: CI prepares checkouts explicitly, then skips the
+// configuration-time fetch/exec. Local/IDE behaviour is unchanged by default.
+val skipPrepare = providers.gradleProperty("aksaraSkipPrepare").orNull == "true" ||
+    providers.environmentVariable("AKSARA_SKIP_PREPARE").orNull == "1"
+if (skipPrepare) {
+    val missing = listOf("warden", "newpipe", "mochy", "concat", "browser")
+        .filter { !upstreams.resolve("checkouts/$it.recipe").isFile }
+    if (missing.isNotEmpty()) error(
+        "aksaraSkipPrepare set but integrated checkouts are not prepared: $missing. " +
+            "Run: python3 android-native/integrations/prepare.py"
+    )
+} else {
+    val prepared = providers.exec { commandLine("python3", upstreams.resolve("prepare.py").path); isIgnoreExitValue = true }
+    if (prepared.result.get().exitValue != 0) error("integrations/prepare.py failed:\n" + prepared.standardError.asText.get())
+}
 
 dependencyResolutionManagement {
     versionCatalogs {
@@ -38,7 +51,7 @@ dependencyResolutionManagement {
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         // One of Mochy's libraries only exists on JitPack, and a rate limited Maven Central would end the search before it.
         mavenCentral { content { excludeGroup("com.github.racra") } }
-        maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://jitpack.io"); content { includeGroup("com.github.racra") } }
     }
 }
 rootProject.name = "AksaraNative"
