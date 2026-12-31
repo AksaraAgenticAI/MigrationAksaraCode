@@ -11,6 +11,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import my.aksara.nativeapp.feature.today.TodayRepository
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
