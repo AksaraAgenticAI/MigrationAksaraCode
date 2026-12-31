@@ -51,19 +51,33 @@ explanation is recorded as-is; no more specific cause is claimed.
 
 | Stage | Scope | Status |
 |---|---|---|
-| 0 | Repository recovery / baseline | Implemented (this ledger) |
-| 1 | Remove Video, Office, Learning, World | In progress |
-| 2 | Engineering agents, skills, Replica | In progress |
-| 3 | Comprehensive audit + verified fixes | In progress |
-| 4 | Global colour & appearance | In progress |
-| 5 | Unified Header | In progress |
-| 6 | Open Source Journal in Core | In progress |
-| 7 | Unified Scroll Edge Effect | In progress |
-| 8 | Shared Brain & runtime awareness | In progress |
-| 9 | Verification & release governance | In progress |
+| 0 | Repository recovery / baseline | Implemented |
+| 1 | Remove Video, Office, Learning, World | Implemented in code; APK absence check added; device verification pending. Old user data left inert (no destructive migration without explicit owner approval) |
+| 2 | Engineering agents, skills, Replica | Partially implemented: 10 roles, 3 skills with Forge routes, Replica prompt retargeted to Editor/Concat; client auto-discovery unverified |
+| 3 | Comprehensive audit + verified fixes | Partially implemented: A-02/A-06 and SEC-02/03/05/06/07 code fixes; SEC-01/04/06 workflow changes local-only (see Blocked); Gradle verification metadata, production auth enforce, token scopes, key rotation not done |
+| 4 | Global colour & appearance | Partially implemented / owner decision: Customize Colors swatches and Stream's own theme setting are explicit owner-approved contract items and are retained; removing them needs an explicit owner decision superseding that contract |
+| 5 | Unified Header | Implemented in code (72dp header, 64dp Bisik, Dashboard left, Settings right, return-to-origin for Core/Explore); Code right Settings still opens Cortex Settings — placement of Cortex Settings if Code switches to Global Settings is an owner decision; device verification pending |
+| 6 | Open Source Journal in Core | Partially implemented: Journal below E5-Small, exact subtitle, View Repo row; Refresh currently re-reads the built-in verified attribution cache — remote refresh fields are an owner decision |
+| 7 | Unified Scroll Edge Effect | Implemented in code for Core, Explore Aksara/Cortex and Cortex agent/SSH panels using Dashboard parameters; device verification pending |
+| 8 | Shared Brain & runtime awareness | Implemented in code: Brain revision 61, retired workspaces only in retired-features, 22 Explore readers; gateway deployment of matching Brain is a production step requiring owner approval |
+| 9 | Verification & release governance | Partially implemented: root Node suite 645 tests, 638 pass, 0 fail, 7 skipped locally; CI/APK/device evidence pending at exact HEAD |
 
 Evidence levels follow `forge/EVIDENCE.md`. Implemented, partially
 implemented, automated tests passed, physical-device verified, blocked and
 not implemented are reported separately. Green CI alone is not production
 readiness, and physical-device verification is never claimed without
 device evidence.
+
+## Blocked operations
+
+- Writing `.github/workflows/*` through the GitHub integration returns
+  403 "Resource not accessible by integration". The SEC-01 SBOM job split,
+  SEC-04 explicit-prepare workflow changes, SEC-06 voice pip flags and
+  scheduling `tests/aksara-security-regressions.test.cjs` in source-check
+  exist only in the local clone. They are not bypassed; an owner/admin
+  must grant workflow permission or push those four files.
+- No Java/Android SDK in the Secure VM; Android compile, unit/device
+  tests and APK artifacts come from GitHub Actions at the exact HEAD.
+- Production changes (auth enforce mode, secrets, token scopes, gateway
+  deployment, key rotation) require explicit owner approval and are not
+  performed by this programme.
