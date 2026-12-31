@@ -572,7 +572,10 @@ test("pictures and PDFs use the documented content part, and long conversations 
 
 test("a connection check costs nothing and tells nobody what was spent",async()=>{
  const urls=[];
- const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}));
+ const Auth=require("../netlify/functions/lib/aksara-auth");
+ process.env.AKSARA_AUTH_SECRET="fixture-installation-secret-at-least-32-bytes";
+ const token=Auth.mint(process.env).token;
+ const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}),{headers:{"x-nf-client-connection-ip":"10.9.0.1","x-aksara-installation":token}});
  await using({fetch:async url=>{urls.push(url);return url.endsWith("/models")?Response.json({data:[{id:Ilmu.FAST}]}):assert.fail(url);}},async()=>{
   const out=await health();
   assert.equal(out.ilmu.state,"ready");assert.deepEqual([out.ilmu.usage.today.left,out.ilmu.usage.month.left,out.ilmu.usage.plan],[100,100,undefined]);assert.ok(!out.text.includes(KEY));
