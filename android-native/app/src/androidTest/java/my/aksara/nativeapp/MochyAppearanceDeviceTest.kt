@@ -84,41 +84,39 @@ class MochyAppearanceDeviceTest {
                     appearance(app,theme)
                     launch(app)
                 }
-                openMochyLibrary(app)
-                app.see(By.text("All")).click()
-                app.until("local library song collection",30_000){app.find(By.text("Songs"))!=null}
-                app.see(By.text("Songs")).click()
-                // All three modes use the same imported persistent file and the real library/playback path.
-                val track=awaitBounds(app,"imported local song row"){
-                    if(app.find(By.text("All Songs"))==null || navCells(app)==null) null
-                    else app.device.findObjects(By.text(name)).firstNotNullOfOrNull{node->
-                        // Pinned All Songs: title belongs to the real song row containing
-                        // the local-device indicator, not the mini or expanded title.
-                        val row=node.parent
-                        if(row?.isClickable==true && row.isLongClickable &&
-                            row.findObject(By.desc("On this device"))!=null) Rect(node.visibleBounds) else null
+                if(theme=="light") {
+                    openMochyLibrary(app)
+                    app.see(By.text("All")).click()
+                    app.until("local library song collection",30_000){app.find(By.text("Songs"))!=null}
+                    app.see(By.text("Songs")).click()
+                    // Start the real imported track only once, from its genuine local song row.
+                    val track=awaitBounds(app,"imported local song row"){
+                        if(app.find(By.text("All Songs"))==null || navCells(app)==null) null
+                        else app.device.findObjects(By.text(name)).firstNotNullOfOrNull{node->
+                            val row=node.parent
+                            if(row?.isClickable==true && row.isLongClickable &&
+                                row.findObject(By.desc("On this device"))!=null) Rect(node.visibleBounds) else null
+                        }
                     }
+                    app.device.click(track.centerX(),track.centerY())
                 }
-                app.device.click(track.centerX(),track.centerY())
-                val mini=awaitBounds(app,"actual local mini player"){miniBounds(app,name)}
+                // Playback is retained across appearance changes and Activity relaunches.
+                // The reopened sheet can actually be expanded (9e5a9e7 suite 3 shows
+                // the same local title, seek time and real transport buttons in Dark).
+                // Normalize that real sheet state before reading or tapping the mini;
+                // never click a library row behind the player or restart the queue.
+                val mini=collapseToMini(app,name)
                 sampleBounds(app,theme,"mini-player",mini,false)
                 // Accessibility snapshots are invalidated by dumpWindowHierarchy and moving
                 // Compose player content. Reacquire the actual mini title before tapping.
                 val tapMini=awaitBounds(app,"mini title before opening"){miniBounds(app,name)}
                 app.device.click(tapMini.centerX(),tapMini.centerY())
-                val full=awaitBounds(app,"expanded native player title"){
-                    // Expanded player hides the mini/nav chrome; never accept the background library row.
-                    if(navCells(app)!=null || app.find(By.text("All Songs"))!=null ||
-                        app.find(By.desc("Previous song"))==null || app.find(By.desc("Next song"))==null) null
-                    else titleBounds(app,name).maxByOrNull{it.centerY()}
-                }
+                val full=awaitBounds(app,"expanded native player title"){fullBounds(app,name)}
                 sampleBounds(app,theme,"full-player",full,true)
                 // BottomSheet's real BackHandler collapses the expanded player.
-                // Close and verify the mini player before changing appearance or
-                // touching the next song row; alpha-hidden library nodes can exist
-                // behind the expanded sheet and would otherwise open song details.
-                app.device.pressBack()
-                awaitBounds(app,"collapsed player after actual Back"){miniBounds(app,name)}
+                // Verify the settled mini before changing appearance. The player
+                // can restore itself expanded on relaunch; inspect it again then.
+                collapseToMini(app,name)
             }
         } finally {
             app.app.contentResolver.delete(uri,null,null)
@@ -174,6 +172,49 @@ class MochyAppearanceDeviceTest {
             // is not the title of a long-clickable library row.
             if(bounds.centerY() in (top-app.device.displayHeight/5)..top &&
                 node.parent?.isLongClickable!=true) bounds else null
+        }
+    }
+    // The full-screen transport controls and missing bottom capsule identify the
+    // actual expanded player, not the alpha-hidden Compose subtree behind a mini.
+    private fun fullBounds(app:AppOnScreen,name:String):Rect? {
+        if(navCells(app)!=null || app.find(By.text("All Songs"))!=null ||
+            app.find(By.desc("Previous song"))==null || app.find(By.desc("Next song"))==null) return null
+        return titleBounds(app,name).maxByOrNull{it.centerY()}
+    }
+    private fun collapseToMini(app:AppOnScreen,name:String):Rect {
+        var stable:Rect?=null
+        var since=0L
+        var backAt:Long?=null
+        var dragged=false
+        return awaitBounds(app,"settled retained mini player with visible bottom navigation"){
+            val now=SystemClock.uptimeMillis()
+            val expanded=fullBounds(app,name)
+            if(expanded!=null) {
+                // A relaunched activity may restore the expanded BottomSheet. Use
+                // its real BackHandler once; only if still visibly expanded, use
+                // the pinned player's supported downward handle gesture.
+                val prior=backAt
+                if(prior==null) {
+                    app.device.pressBack()
+                    backAt=now
+                } else if(!dragged && now-prior>=4000L) {
+                    val w=app.device.displayWidth
+                    val h=app.device.displayHeight
+                    app.device.swipe(w/2,h/18,w/2,h*3/5,32)
+                    dragged=true
+                }
+                stable=null
+                null
+            } else {
+                val next=miniBounds(app,name)?.takeIf{
+                    app.find(By.desc("Previous song"))==null && app.find(By.desc("Next song"))==null
+                }
+                if(next==null || next!=stable) {
+                    stable=next
+                    since=now
+                    null
+                } else next.takeIf{now-since>=700L}
+            }
         }
     }
     private fun selectedNavBounds(app:AppOnScreen,index:Int):Rect=
