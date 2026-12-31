@@ -1345,13 +1345,13 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             }
             val thinkingFocused=AksaraModalFocusLayer(scene,{thinkingFocus.value},Modifier.fillMaxSize(),takesTouch=composerThinkingOpen)
             if(composerThinkingOpen) CompositionLocalProvider(LocalBackdrop provides scene,LocalFocusedGlassBackdrop provides thinkingFocused){
-                // The composer provider sheet is a sibling of the IME-aware chat column.
+                // The composer thinking sheet is a sibling of the IME-aware chat column.
                 // Resize its own available viewport; the wallpaper and focus layer stay full-screen.
                 Box(Modifier.fillMaxSize()){
                     Box(Modifier.fillMaxSize().clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismissComposerThinking()})
                     BoxWithConstraints(Modifier.fillMaxSize().imePadding()){
                     Column(Modifier.align(Alignment.BottomCenter).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().heightIn(max=(maxHeight-margins.top-margins.bottom).coerceAtLeast(0.dp)).padding(horizontal=margins.horizontal).padding(bottom=margins.bottom),verticalArrangement=Arrangement.Bottom){
-                        ComposerThinkingPopover(state,onRefresh,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing)
+                        ComposerThinkingPopover(state,onDismiss={dismissComposerThinking()},onMode=onMode,modifier=Modifier.fillMaxWidth(),closing=composerThinkingClosing)
                     }
                     }
                 }
