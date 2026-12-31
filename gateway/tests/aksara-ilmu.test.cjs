@@ -74,7 +74,7 @@ test("a request asks ILMU first with the documented private request, and the key
 
 test("the actual ILMU wire carries Bisik identity and selected Explore product knowledge",async()=>{
  const Brain=require("../netlify/functions/aksara-shared-brain");
- const ids=["bisik-identity","explore-workflows","explore-video","explore-office","explore-learning","explore-world"];
+ const ids=["bisik-identity","explore-content","retired-features"];
  const sent=[];
  await using({fetch:async(url,options)=>{
   assert.equal(url,API);
@@ -89,7 +89,7 @@ test("the actual ILMU wire carries Bisik identity and selected Explore product k
  assert.equal(sent.length,2);
  for(const wire of sent){
   const system=wire.messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
-  for(const fact of ["Bisik is Aksara's official mascot","cream/caramel fennec fox","one oversized upright ear and one floppy ear","Bisik is not an AI model or provider","Sara is a separate optional VRM voice character","Video, Office, Learning, World"])
+  for(const fact of ["Bisik is Aksara's official mascot","cream/caramel fennec fox","one oversized upright ear and one floppy ear","Bisik is not an AI model or provider","Sara is a separate optional VRM voice character"])
    assert.ok(system.includes(fact),fact);
  }
  const a=sent[0].messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");

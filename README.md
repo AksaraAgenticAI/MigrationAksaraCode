@@ -84,7 +84,7 @@ All of them are part of Aksara. Nothing else needs installing.
 
 ### Changes by build
 
-The four native workspaces share existing file handling, approved saved-content reads and explicit cross-app handoffs. See [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build).
+Editor (Concat) handles video projects and Typewriter handles documents. The former Video, Office, Learning and World native workspaces have been removed. See [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build).
 
 ### Cortex
 

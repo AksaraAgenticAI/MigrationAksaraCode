@@ -77,7 +77,7 @@ test("Android and gateway expose the same complete Explore read vocabulary", () 
 test("registry discovery cannot authorize reading or invent unintegrated readers", () => {
   const properties = intent.unifiedDeclaration(["system.registry"]).parameters.properties;
   assert.equal(properties.module, undefined);
-  for (const module of ["unknown-module", "office.write", "world.delete", "video.run", "../private", "constructor", "__proto__"]) {
+  for (const module of ["unknown-module", "video", "office", "learning", "world", "office.write", "world.delete", "video.run", "../private", "constructor", "__proto__"]) {
     assert.notEqual(intent.parse(JSON.stringify({action:"explore.read",module,prompt:""}), "list")?.action,"explore.read");
   }
 });

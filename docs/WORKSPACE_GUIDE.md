@@ -27,9 +27,6 @@ Both changes below are merged in main at da91a04. Check the installed build befo
 
 ### [#345 · Explore workflows](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/345)
 
-| Application | Try this | Limit to check |
-| --- | --- | --- |
-
 Draft notes in Typewriter and save an editable DOCX. Sharing a saved file with Chat requires an explicit action. Discovery lists supported sources without opening records. Reading and disclosing a saved record still depend on availability, context settings and approval.
 
 ### [#349 · Identity and visibility](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/349)

@@ -224,6 +224,8 @@ test("removed workspace sections are absent and retirement is accurate",()=>{
  for(const id of ["explore-video","explore-office","explore-learning","explore-world","explore-workflows"])
   assert.equal(B.SECTIONS.find(s=>s.id===id),undefined,id);
  assert.match(section("retired-features").text,/Video, Office, Learning dan World workspace native telah dibuang/);
+ assert.doesNotMatch(section("aksara-overview").text,/Video, Office, Learning, World/);
+ assert.doesNotMatch(B.CORE,/Video, Office, Learning, World/);
  assert.match(section("explore-content").text,/Editor \(Concat\) handles video projects and Typewriter handles documents/);
  assert.match(section("bisik-identity").text,/launcher, splash, shortcuts dan About Aksara/);
  assert.match(section("bisik-identity").text,/64dp dalam header 72dp/);
