@@ -25,5 +25,9 @@ internal object ExploreReaders {
         "cortex-backup" to "backup and restore status",
         "cortex-packages" to "developer package groups",
         "cortex-storage" to "storage and bounded home listing",
+        "video" to "last clip export metadata",
+        "office" to "saved document text",
+        "learning" to "saved study notes",
+        "world" to "last timestamped USGS snapshot",
     )
 }

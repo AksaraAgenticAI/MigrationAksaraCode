@@ -172,3 +172,11 @@ The Crypto page requests prices from CoinGecko (credited with a link under About
 - [ ] Obtain qualified legal review of the AGPL-3.0 distribution obligations before stable/public release.
 
 No legal clearance is claimed by this file. It records available evidence and technical conclusions so unresolved items remain visible rather than being silently assigned a permissive license.
+## Explore native ports
+
+- [Video — Augani/openreel-video (MIT)](https://github.com/Augani/openreel-video/tree/ed150e8900a6b75713d4fd57418ea132e1a0a888)
+- [Office — genspark-ai/genoffice (Apache-2.0)](https://github.com/genspark-ai/genoffice/tree/67c5ccd1832138a23dad232b05c2b0bb43b492e1)
+- [Learning — THU-MAIC/OpenMAIC (MIT)](https://github.com/THU-MAIC/OpenMAIC/tree/089454b647f55afc5590dab1b8c116018012674d)
+- [World — bilawalsidhu/gods-eye-view (MIT)](https://github.com/bilawalsidhu/gods-eye-view/tree/c91ea58f1396f6d5e482c8ee491555e894955948)
+
+See [modified sources](docs/integrations/EXPLORE_PORTS.md) and [packaged licenses and notices](android-native/app/src/main/assets/licenses/EXPLORE-PORTS.txt).

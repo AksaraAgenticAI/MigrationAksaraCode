@@ -35,6 +35,11 @@ internal object DashboardModules {
     const val TODAY_ROUTE="today"
     const val CRYPTO_ROUTE="crypto"
 
+    const val VIDEO_ROUTE="video"
+    const val OFFICE_ROUTE="office"
+    const val LEARNING_ROUTE="learning"
+    const val WORLD_ROUTE="world"
+
     val all=listOf(
         DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY,artwork=R.drawable.dashboard_mochy,category="Music"),
         DashboardModule("streaming","Stream","Videos & Channels","film",activity=STREAMING_ACTIVITY,artwork=R.drawable.dashboard_stream),
@@ -47,7 +52,11 @@ internal object DashboardModules {
         DashboardModule("gutenberg","Gutenberg","Classic Books","book",route=GUTENBERG_ROUTE,artwork=R.drawable.dashboard_gutenberg),
         DashboardModule("philosophy","Philosophy","Words of Wisdom","journal",route=PHILOSOPHY_ROUTE,artwork=R.drawable.dashboard_wisdom),
         DashboardModule("writing","Typewriter","Drafts & Pages","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_typewriter),
-        DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature)
+        DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature),
+        DashboardModule("video","Video","Clip Trimmer","film",route=VIDEO_ROUTE,artwork=R.drawable.dashboard_video),
+        DashboardModule("office","Office","Documents & Tables","documents",route=OFFICE_ROUTE,artwork=R.drawable.dashboard_office),
+        DashboardModule("learning","Learning","Notes & Quizzes","book",route=LEARNING_ROUTE,artwork=R.drawable.dashboard_learning),
+        DashboardModule("world","World","Earthquakes","browser",route=WORLD_ROUTE,artwork=R.drawable.dashboard_world)
     )
 }
 

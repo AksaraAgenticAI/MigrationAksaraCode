@@ -127,8 +127,8 @@
    },
    "ranked": [
     "customization",
-    "execution-local-media",
     "retired-features",
+    "execution-local-media",
     "sara-character"
    ]
   },
@@ -191,7 +191,8 @@
    "ranked": [
     "studio-antara",
     "execution-paid-media",
-    "execution-local-media"
+    "execution-local-media",
+    "aksara-dashboard"
    ]
   },
   {
@@ -614,7 +615,7 @@
     "customization",
     "creator-philosophy",
     "experience-design",
-    "sara-character"
+    "settings-map"
    ]
   },
   {
@@ -843,8 +844,7 @@
    },
    "ranked": [
     "writing-studio",
-    "explore-content",
-    "settings-map"
+    "explore-content"
    ]
   },
   {
@@ -1110,7 +1110,7 @@
     "execution-local-media",
     "document-intelligence",
     "cortex-workstation",
-    "studio-antara"
+    "explore-workflows"
    ]
   },
   {
@@ -1250,8 +1250,8 @@
    "ranked": [
     "product-history",
     "camera-media",
-    "aksara-dashboard",
-    "memory-control"
+    "memory-control",
+    "aksara-dashboard"
    ]
   },
   {
@@ -2071,7 +2071,6 @@
     "aksara-dashboard",
     "feature-status",
     "experience-design",
-    "explore-content",
     "retired-features",
     "voice-audio",
     "live-translation",
@@ -2079,6 +2078,19 @@
     "dreaming-memory",
     "today-library",
     "document-intelligence"
+   ]
+  },
+  {
+   "id": "explore-apps",
+   "question": "How do I send the USGS earthquakes table to Office and start a quiz in Learning?",
+   "expect": {
+    "includes": [
+     "explore-workflows"
+    ]
+   },
+   "ranked": [
+    "explore-workflows",
+    "aksara-dashboard"
    ]
   }
  ]

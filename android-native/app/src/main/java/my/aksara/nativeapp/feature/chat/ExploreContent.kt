@@ -74,6 +74,13 @@ internal object ExploreContent {
         try{
             my.aksara.nativeapp.feature.backup.RestoreRecovery.requireReady()
             when(module){
+                "video","office","learning","world"->{
+                    val saved=my.aksara.nativeapp.feature.explore.ExploreStore.read(context,module)
+                    if(saved.isBlank())unavailable(target.primary,"No local copy saved.")
+                    else if(selector.isBlank()||selector.equals(target.primary,true))
+                        Result("Source: "+target.primary+" · saved local copy\n"+bounded(saved,MAX_REFERENCE-500),true)
+                    else unavailable(target.primary,"This reader supports the saved copy only. Use an empty selector.")
+                }
                 "literature"->literature(context,selector)
                 "writing"->select("Typewriter drafts",drafts(context,false),selector)
                 "philosophy"->philosophy(context,selector)
