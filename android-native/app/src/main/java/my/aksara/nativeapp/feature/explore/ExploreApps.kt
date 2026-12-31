@@ -564,10 +564,11 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
                 val offset=VideoTimeline.startOf(timeline,i)
                 AksaraButton("${if(selected==i)"● " else ""}${i+1} · $offset ms · ${c.start}–${c.end} ms",{selectCut(i)},Modifier.fillMaxWidth(),enabled=!work.busy)
                 if(selected==i){
+                    val movePlayheadMessage = uiLabel("Move the playhead inside this cut.","Gerakkan playhead ke dalam potongan ini.")
                     Action("Split at playhead","Pisah pada playhead",!work.busy&&duration>0){
                         val time=player?.currentPosition?.toLong()?:0L
                         if(time>c.start&&time<c.end){precise=true;apply(VideoTimeline.split(slices(),i,time))}
-                        else work.message=uiLabel("Move the playhead inside this cut.","Gerakkan playhead ke dalam potongan ini.")
+                        else work.message=movePlayheadMessage
                     }
                     Action("Replace selected range","Ganti julat dipilih",!work.busy&&duration>0&&end>start&&source==c.source){
                         apply(slices().toMutableList().apply{set(i,VideoSlice(c.source.toString(),start,end))})

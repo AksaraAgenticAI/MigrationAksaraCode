@@ -30,7 +30,9 @@ test("retired media sources, services, dependencies and permissions are gone",()
  assert.deepEqual(playback.map(line=>line.match(/android:name="([^"]+)"/)[1]).sort(),[".feature.library.BookListenService"]);
  const gradle=read("android-native/app/build.gradle.kts");
  for(const a of ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-session","media3-ui"]) assert.ok(!gradle.includes("androidx.media3:"+a+":"),a);
- assert.ok(!gradle.includes("androidx.media3"),"the integrations declare the media libraries they use");
+ // The native Explore Video renderer uses Transformer directly (no retired playback stack).
+ assert.deepEqual([...gradle.matchAll(/implementation\("androidx\.media3:([^:"]+):[^"]+"\)/g)].map(m=>m[1]),["media3-transformer"]);
+ assert.match(read(app+"java/my/aksara/nativeapp/feature/explore/PreciseVideoExport.kt"),/androidx\.media3\.transformer\.Transformer/);
  assert.doesNotMatch(read(chat+"AksaraWorkspaceNavigation.kt"),/MediaPlaybackActivity/);
 });
 
