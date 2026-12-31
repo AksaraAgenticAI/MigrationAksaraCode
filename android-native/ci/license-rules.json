@@ -370,7 +370,7 @@
    "component": "licence-texts"
   },
   {
-   "path": "^res:[a-z]+/\\$?(aksara_|dashboard_|humanistic_|live_|rose_|a_parliament|a_|phone_wallpaper|autonomous_|automotive_|adaptive_|ic_fusion_core|ic_launcher|ic_voice_notes)|^assets/(aksara-(brain|code-)|ambient/|cortex-foundation/|karya-|local-model-|novel-|philosophy-|voice-|workstation-)",
+   "path": "^res:[a-z]+/\\$?(aksara_|dashboard_|humanistic_|live_|rose_|a_parliament|a_|phone_wallpaper|autonomous_|automotive_|adaptive_|ic_fusion_core|ic_launcher|ic_voice_notes)|^assets/(aksara-(brain|code-)|ambient/|bisik/|cortex-foundation/|karya-|local-model-|novel-|philosophy-|voice-|workstation-)",
    "component": "aksara"
   }
  ],

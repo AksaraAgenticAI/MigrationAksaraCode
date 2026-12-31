@@ -40,13 +40,13 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     if(tab=="Speech"){
         AksaraSettingsCluster {
         AksaraText(uiLabel("Selecting ILMU lets active microphone audio and selected reading text reach ILMU AI.","Memilih ILMU membenarkan audio mikrofon aktif dan teks bacaan terpilih dihantar kepada ILMU AI."),size=11f,line=16f)
-        SpeechEngineSelector("ILMU AI (Cloud)",true,speechEngine==SpeechEngine.ILMU,!chatBusy){
+        SpeechEngineSelector("ILMU AI (Cloud)",true,speechEngine==SpeechEngine.ILMU,!chatBusy,"waveform"){
             BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU
         }
-        SpeechEngineSelector("Sherpa ONNX Engine",sherpaReady,speechEngine==SpeechEngine.SHERPA,!chatBusy){
+        SpeechEngineSelector("Sherpa ONNX Engine",sherpaReady,speechEngine==SpeechEngine.SHERPA,!chatBusy,"microchip"){
             BundledSpeech.select(app,SpeechEngine.SHERPA);speechEngine=SpeechEngine.SHERPA
         }
-        SpeechEngineSelector("Android Speech Engine",androidReady,speechEngine==SpeechEngine.ANDROID,!chatBusy){
+        SpeechEngineSelector("Android Speech Engine",androidReady,speechEngine==SpeechEngine.ANDROID,!chatBusy,"phone"){
             BundledSpeech.select(app,SpeechEngine.ANDROID);speechEngine=SpeechEngine.ANDROID
         }
         }
@@ -82,8 +82,8 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     }
 }
 
-@Composable private fun SpeechEngineSelector(name:String,available:Boolean,selected:Boolean,editable:Boolean,onSelect:()->Unit)=
-    AksaraSettingsChoice(name,if(name.startsWith("Android"))"phone" else "waveform",selected,available&&editable&&!selected,uiStatusLabel("Unavailable").takeUnless{available},onSelect)
+@Composable private fun SpeechEngineSelector(name:String,available:Boolean,selected:Boolean,editable:Boolean,icon:String,onSelect:()->Unit)=
+    AksaraSettingsChoice(name,icon,selected,available&&editable&&!selected,uiStatusLabel("Unavailable").takeUnless{available},onSelect)
 
 /** Read-only offline recognition diagnostics; separate from system engine selection and translation packs. */
 @Composable internal fun VoiceSpeechDiagnostics(chatBusy:Boolean){

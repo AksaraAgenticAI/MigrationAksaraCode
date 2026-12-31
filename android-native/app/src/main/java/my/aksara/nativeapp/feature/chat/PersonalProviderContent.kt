@@ -70,8 +70,8 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
     var access by remember{mutableStateOf(PersonalProviderVault.Access())}
     var readable by remember{mutableStateOf(true)}
     var changing by remember{mutableStateOf(false)}
-    LaunchedEffect(vault){
-        try{access=withContext(Dispatchers.IO){vault.access()}}
+    LaunchedEffect(vault,byok.revision){
+        try{access=withContext(Dispatchers.IO){vault.access()};readable=true}
         catch(e:CancellationException){throw e}
         catch(_:Exception){readable=false}
     }

@@ -103,7 +103,7 @@ test("BYOK refresh uses the same header and reloads the vault without a redundan
  assert.match(core,/onRefresh=adaptiveRefresh\(modelPage,state,ilmu,onRefresh,byok\)/);
  assert.match(overlay,/onRefresh=adaptiveRefresh\(expandedProviderId,state,ilmu,onRefresh,byok\)/);
  assert.match(overlay,/AdaptiveAccessContent\([^\n]+byok=byok\)/);
- assert.match(menu,/AdaptiveMenuRoutes.BYOK->\{\{if\(!state.busy\)byok.again\(\)\}\}/);
+ assert.match(menu,/AdaptiveMenuRoutes\.BYOK->if\(state\.busy\)null else byok::again/);
  assert.match(byok,/LaunchedEffect\(vault,byok.revision\)\{[\s\S]*?vault.profiles\(\)/);
  assert.doesNotMatch(byok,/AksaraSettingsLine\(uiLabel\("Refresh"/);
 });
@@ -126,4 +126,18 @@ test("Every provider sees current product facts even if the old chat claimed Ali
  assert.doesNotMatch(prompt,/Alibaba Cloud ialah provider Aksara/);
  const roster=require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS;
  assert.ok(!roster.some(x=>/alibaba|dashscope/i.test(x)));
+});
+
+test("BYOK refresh lives in both headers and reloads the local vault",()=>{
+ const overlay=read(app+"feature/chat/AksaraOverlay.kt");
+ const providers=read(app+"feature/chat/PersonalProviderContent.kt");
+ const menu=read(app+"feature/chat/AdaptiveMenuContent.kt");
+ for(const host of [core,overlay]){
+  assert.match(host,/onRefresh=adaptiveRefresh\(\w+,state,ilmu,onRefresh,byok\)/);
+  assert.match(host,/AdaptiveAccessContent\([^\n]+byok=byok\)/);
+ }
+ assert.match(menu,/AdaptiveMenuRoutes\.BYOK->if\(state\.busy\)null else byok::again/);
+ assert.match(providers,/LaunchedEffect\(vault,byok.revision\)\{[\s\S]*?vault.access\(\)/);
+ assert.doesNotMatch(providers,/AksaraSettingsLine\(uiLabel\("Refresh",/);
+ assert.match(providers,/Refresh Balance/);
 });

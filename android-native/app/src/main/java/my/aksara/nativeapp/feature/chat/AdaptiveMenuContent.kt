@@ -62,7 +62,7 @@ internal object AdaptiveMenuRoutes {
 internal fun adaptiveRefresh(page:String,state:ChatState,ilmu:IlmuCheck,onProviders:()->Unit,byok:ByokCheck):(()->Unit)? = when(page){
     AdaptiveMenuRoutes.ILMU->ilmu::again
     AdaptiveMenuRoutes.FREE->{{if(!state.providerRefreshing)onProviders()}}
-    AdaptiveMenuRoutes.BYOK->{{if(!state.busy)byok.again()}}
+    AdaptiveMenuRoutes.BYOK->if(state.busy)null else byok::again
     else->null
 }
 

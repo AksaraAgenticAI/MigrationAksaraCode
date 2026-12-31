@@ -136,13 +136,18 @@ class AppearanceSnapshotContractTest {
         val previous=prefs.all
         val provider=Uri.parse("content://${context.packageName}.appearance")
         try {
-            // Missing theme (fresh install) and reset must both select Dark; existing explicit selections survive.
+            // Missing theme (fresh install) and reset must both select Light; existing explicit selections survive.
             assertTrue(prefs.edit().remove("theme").commit())
-            assertEquals("dark",context.contentResolver.call(provider,"snapshot",null,null)?.getString("theme"))
+            assertEquals("light",context.contentResolver.call(provider,"snapshot",null,null)?.getString("theme"))
             val appearance=AksaraAppearanceController(context)
-            assertEquals("dark",appearance.state.theme)
+            assertEquals("light",appearance.state.theme)
             appearance.reset()
             AksaraLook.start{integratedLook(context)}
+            assertEquals(AksaraLook.Theme.LIGHT,AksaraLook.current.theme)
+            assertEquals(Color(0xFF211E1B),AksaraLook.textInk)
+            assertEquals(Color(0xFF211E1B),AksaraLook.iconInk)
+            appearance.theme("dark")
+            assertTrue(AksaraLook.refresh())
             assertEquals(AksaraLook.Theme.DARK,AksaraLook.current.theme)
             assertEquals(Color.White,AksaraLook.textInk)
             assertEquals(Color.White,AksaraLook.iconInk)
@@ -174,10 +179,10 @@ class AppearanceSnapshotContractTest {
             assertEquals(Color(0xFF79B9EF),AksaraLook.textInk)
             fresh.reset()
             assertTrue(AksaraLook.refresh())
-            assertEquals("dark",fresh.state.theme)
-            assertEquals(AksaraLook.Theme.DARK,AksaraLook.current.theme)
-            assertEquals(Color.White,AksaraLook.textInk)
-            assertEquals(Color.White,AksaraLook.iconInk)
+            assertEquals("light",fresh.state.theme)
+            assertEquals(AksaraLook.Theme.LIGHT,AksaraLook.current.theme)
+            assertEquals(Color(0xFF211E1B),AksaraLook.textInk)
+            assertEquals(Color(0xFF211E1B),AksaraLook.iconInk)
         } finally {
             val edit=prefs.edit().clear()
             previous.forEach{(k,v)->when(v){

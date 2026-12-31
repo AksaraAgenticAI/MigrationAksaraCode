@@ -239,7 +239,13 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
  const header=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
  assert.match(s,/WorkspaceHeaderRow \{/);
  assert.match(main,/WorkspaceHeaderRow\(Modifier\.testTagCompat\("topbar"\)\)/);
- assert.match(header,/modifier\.fillMaxWidth\(\)\.padding\(top=5\.dp\)\.height\(58\.dp\)/);
+ assert.match(header,/WorkspaceHeaderHeight=72\.dp/);
+ assert.match(header,/WorkspaceBisikSize=64\.dp/);
+ assert.match(header,/modifier\.fillMaxWidth\(\)\.height\(WorkspaceHeaderHeight\)/);
+ assert.match(header,/Bisik\(state,aksaraMotionAllowed\(\),Modifier\.align\(Alignment\.Center\)\)/);
+ assert.match(header,/modifier\.size\(40\.dp\)/);
+ assert.match(main,/else WorkspaceHeaderHeight/);
+ assert.doesNotMatch(header,/islandOccupiesSpace=[^\n]*showBisik/);
  assert.doesNotMatch(s,/Spacer\(Modifier\.height\(5\.dp\)\)\s*WorkspaceHeaderRow/);
  assert.match(cortexTop,/Spacer\(Modifier\.weight\(1f\)\)/);
  assert.doesNotMatch(cortexTop,/Spacer\(Modifier\.width\(40\.dp\)\)/);

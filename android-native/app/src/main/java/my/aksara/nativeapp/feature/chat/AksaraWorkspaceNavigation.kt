@@ -91,6 +91,10 @@ internal enum class WorkspaceDestination(val page:Int,val label:String,val icon:
 
 /** Content column of the chat on tablets, unfolded and landscape windows. */
 internal val WorkspaceContentMaxWidth=840.dp
+internal val WorkspaceHeaderHeight=72.dp
+internal val WorkspaceBisikSize=64.dp
+// The activity host supplies its existing primary state, without creating a second operation owner.
+internal val LocalWorkspaceBisik=staticCompositionLocalOf<State<String?>?>{null}
 /** A short window with the keyboard open keeps its height for messages and the composer, not for the header. */
 @Composable internal fun workspaceHeaderHidden(imeOpen:Boolean):Boolean {
     val height=with(androidx.compose.ui.platform.LocalDensity.current){androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()}
@@ -99,7 +103,11 @@ internal val WorkspaceContentMaxWidth=840.dp
 
 /** Fixed header geometry, independent of destination column spacing. */
 @Composable internal fun WorkspaceHeaderRow(modifier:Modifier=Modifier,content:@Composable RowScope.()->Unit) {
-    Row(modifier.fillMaxWidth().padding(top=5.dp).height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp),content=content)
+    Box(modifier.fillMaxWidth().height(WorkspaceHeaderHeight),contentAlignment=Alignment.Center) {
+        Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp),content=content)
+        // Independent of the width of either action, including unequal touch targets.
+        LocalWorkspaceBisik.current?.value?.let { state -> Bisik(state,aksaraMotionAllowed(),Modifier.align(Alignment.Center)) }
+    }
 }
 
 @Composable internal fun WorkspaceHeaderIcon(icon:String,label:String,onClick:()->Unit,modifier:Modifier=Modifier) {
@@ -318,7 +326,7 @@ private fun ThoughtState.shape()=when(this){
  * the space around it passes [expandedByHost]; elsewhere the island keeps that state itself.
  */
 @Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,clockNow:()->Long={AksaraMonotonicClock.nowMillis()},allowVoiceStop:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={},
-    expandedByHost:Boolean?=null,onCollapse:()->Unit={},onOpen:((WorkspaceActivity)->Unit)?=null) {
+    expandedByHost:Boolean?=null,onCollapse:()->Unit={},onOpen:((WorkspaceActivity)->Unit)?=null,onBisikChange:((String?)->Unit)?=null) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
@@ -362,11 +370,16 @@ private fun ThoughtState.shape()=when(this){
     val expand={if(openIsland!=null)openIsland() else ownExpanded=true}
     val activityVisibility=remember{MutableTransitionState(false)}
     activityVisibility.targetState=active
+    // Only the main workspace host owns Bisik. Preserve external overlays and media artwork.
+    val showBisik=forceVisible && chat!=null && expandedByHost!=null && allowInteraction && primary?.media==null
     val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
-    SideEffect{onReserveSpaceChange(islandOccupiesSpace)}
+    SideEffect{
+        onReserveSpaceChange(islandOccupiesSpace)
+        onBisikChange?.invoke(if(showBisik)bisikState(primary,failure) else null)
+    }
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
     // Last label is retained only for the exit animation; no stale operation can be clicked.
-    AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.TopCenter),
+    androidx.compose.animation.AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.TopCenter),
         enter=if(motion) expandIn(expandFrom=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion) shrinkOut(shrinkTowards=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
     ){
@@ -403,7 +416,7 @@ private fun ThoughtState.shape()=when(this){
                     display.media?.let{media->player?.let{swipeMedia(media,it,right,AksaraMonotonicClock.nowMillis())}}
                 },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
+                        if(!showBisik || display.thought==null && display.label!="Ambient") WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
                         val song=display.media
                         if(lyric!=null&&song!=null)SungLine(song,line,lyric,aksaraResolvedTextStyle(14f,14f*1.6f,550,uiExternalStatusTextColor(AksaraUnifiedGlass.primary)),1,Modifier.weight(1f).aksaraMotionChange(lyric))
                         else AksaraText(title?:display.compactDownloadStatus?.takeIf{compactDownload}?:uiStatusLabel(workspaceActivityStatus(display.status)),Modifier.weight(1f).aksaraMotionChange(title?:display.status.substringBefore(" · ")),size=14f,weight=550,softWrap=true,color=if(display.label=="Recovery"&&failure!="cancelled")AksaraSemanticColour.error else uiExternalStatusTextColor(AksaraUnifiedGlass.primary),maxLines=if(display.media!=null)1 else Int.MAX_VALUE,overflow=if(display.media!=null)androidx.compose.ui.text.style.TextOverflow.Ellipsis else androidx.compose.ui.text.style.TextOverflow.Clip,tabularNums=compactDownload)

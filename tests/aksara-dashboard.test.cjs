@@ -197,3 +197,20 @@ test("four new native workspaces open directly with global glyphs and preserve o
  assert.match(panel,/AksaraIcon\(module.icon,Modifier.size\(22.dp\),AksaraUnifiedGlass.primary,navigationInk=true\)/);
  assert.match(screen,/appendSpeech\(prompt\)[\s\S]{0,100}workspaceNavigation\?\.select\(WorkspaceDestination.CHAT\)/);
 });
+
+test("dashboard search and new-chat share the global Floating tone without promoting nested optics",()=>{
+ const root="android-native/app/src/main/java/my/aksara/nativeapp/";
+ const design=fs.readFileSync(root+"core/design/AksaraDesign.kt","utf8");
+ const search=fs.readFileSync(root+"feature/dashboard/DashboardSearch.kt","utf8");
+ const panel=fs.readFileSync(root+"feature/dashboard/DashboardPanel.kt","utf8");
+ const cortex=fs.readFileSync("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt","utf8");
+ const directory=fs.readFileSync(root+"feature/core/WorkspaceDirectory.kt","utf8");
+ assert.match(search,/floatingSurfaceTone=true/);
+ assert.match(panel,/icon="new-message"[^\n]+floatingSurfaceTone=true/);
+ assert.match(cortex,/DashboardSearchPill\(uiLabel\("Search Tutorials"/);
+ assert.match(design,/LiquidGlassRole.Floating -> AksaraGlassTokens.floatingSurfaceTone/);
+ assert.match(design,/val tone = if\(floatingSurfaceTone\) AksaraGlassTokens.floatingSurfaceTone/);
+ assert.match(design,/val material = if\(nestedOptical\) LiquidGlassRole.Row else requested/);
+ assert.doesNotMatch(directory,/val viewport = grid.layoutInfo.viewportSize.height/);
+ assert.match(directory,/snapshotFlow\s*\{\s*grid.layoutInfo.viewportSize.height\s*\}\.first\s*\{\s*it\s*>\s*0\s*\}/);
+});
