@@ -334,11 +334,11 @@ class PortalLayoutTest {
             val left=compose.onNodeWithContentDescription("Dashboard").assertHasClickAction().getUnclippedBoundsInRoot()
             val right=compose.onNodeWithContentDescription("Settings").assertHasClickAction().getUnclippedBoundsInRoot()
             val axis=(header.top+header.bottom)/2
-            assertEquals(72f,header.height.value,1f)
-            assertEquals(64f,bisik.width.value,1f);assertEquals(64f,bisik.height.value,1f)
+            assertEquals(72f,(header.bottom-header.top).value,1f)
+            assertEquals(64f,(bisik.right-bisik.left).value,1f);assertEquals(64f,(bisik.bottom-bisik.top).value,1f)
             assertEquals(((root.left+root.right)/2).value,((bisik.left+bisik.right)/2).value,1f)
             for(b in listOf(bisik,left,right))assertEquals(axis.value,((b.top+b.bottom)/2).value,1f)
-            assertEquals(40f,left.width.value,1f);assertEquals(40f,right.width.value,1f)
+            assertEquals(40f,(left.right-left.left).value,1f);assertEquals(40f,(right.right-right.left).value,1f)
             assertTrue(left.right<bisik.left&&right.left>bisik.right)
         }
         aligned()
