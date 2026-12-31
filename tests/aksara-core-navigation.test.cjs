@@ -11,10 +11,12 @@ const G=require("../gateway/netlify/functions/aksara-native-chat");
 const defaultPersona=JSON.parse(read("contracts/aksara-brain.json")).editablePersona;
 test("four root destinations reuse actual routes and Core has two cards",()=>{
  assert.deepEqual([...nav.matchAll(/(CHAT|CODE|CORE|EXPLORE)\(\d,"([^"]+)","([^"]+)"\)/g)].map(x=>[x[2],x[3]]),[["Chat","home"],["Code","terminal"],["Core","layers"],["Explore","grid"]]);
- assert.match(core,/DashboardModule\("persona","Persona.md","","heart"/);
+ assert.match(core,/DashboardModule\("persona","Persona","","heart"/);
  assert.match(read(app+"core/design/HumanisticArtwork.kt"),/"heart" to "react"/);
  assert.match(read(app+"core/design/AksaraVectorIcons.kt"),/"react" to listOf/);
  assert.match(core,/DashboardModule\("dreaming-memory","Dreaming Memory"/);
+ assert.match(core,/AksaraText\(if\(persona\)"Persona.md" else destination.label/);
+ assert.doesNotMatch(core,/Aksara(?:Text|GroupLabel|Button)\("AI Models"/);
  assert.match(core,/fromDirectory\(destination,"settings:core-memory"\)/);
  assert.match(core,/ExploreMenu\(title,modules/);
 });

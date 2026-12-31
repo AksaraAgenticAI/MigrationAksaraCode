@@ -150,7 +150,9 @@ class DreamingMemoryUiTest {
         }
         val grid=compose.onNodeWithTag("explore-grid")
         compose.onNodeWithTag("dashboard-module-persona").assertIsDisplayed()
+        compose.onNodeWithText("Persona").assertIsDisplayed()
         compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
+        compose.onNodeWithText("AI Models").assertDoesNotExist()
         for(label in listOf("ILMU","Aksara","Askesis","Thinking Mode")){
             grid.performScrollToNode(hasText(label))
             compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()

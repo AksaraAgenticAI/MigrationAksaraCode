@@ -31,7 +31,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     var cortex by rememberSaveable{mutableStateOf(false)}
     var category by rememberSaveable{mutableStateOf<String?>(null)}
     val coreCards=remember{listOf(
-        DashboardModule("persona","Persona.md","","heart",route="persona"),
+        DashboardModule("persona","Persona","","heart",route="persona"),
         DashboardModule("dreaming-memory","Dreaming Memory","","dreaming-memory",route="memory")
     )}
     val aksaraModules=remember(context){availableModules(DashboardModules.all){moduleResolves(context,it)}}
