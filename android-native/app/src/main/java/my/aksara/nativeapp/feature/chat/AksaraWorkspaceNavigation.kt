@@ -370,7 +370,7 @@ private fun ThoughtState.shape()=when(this){
     if(showBisik) Bisik(bisikState(primary,failure),motion)
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
     // Last label is retained only for the exit animation; no stale operation can be clicked.
-    AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.TopCenter),
+    androidx.compose.animation.AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.TopCenter),
         enter=if(motion) expandIn(expandFrom=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeIn(tween(AksaraMotionTokens.entranceMs)) else EnterTransition.None,
         exit=if(motion) shrinkOut(shrinkTowards=Alignment.TopCenter,animationSpec=spring(dampingRatio=.9f,stiffness=650f))+fadeOut(tween(AksaraMotionTokens.exitMs)) else ExitTransition.None
     ){

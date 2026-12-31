@@ -82,7 +82,7 @@ test("Core owns the full AI Models list and its details, Settings cannot restore
  const screen=read(app+"feature/chat/AksaraScreen.kt");
  const settings=read(app+"feature/chat/AksaraSettings.kt");
  assert.match(core,/itemsIndexed\(cards[\s\S]*?if\(core\)item\(key="core-ai-models",span=\{GridItemSpan\(maxLineSpan\)\}\)[\s\S]*?AdaptiveMenuContent\(state,showThinking=false,onOpen=\{modelPage=it\}\)/);
- assert.match(core,/AdaptiveAccessContent\(state,onRefresh,expandedId=modelPage,onExpandedChange=\{modelPage=it\},ilmu=ilmu,onMode=onMode\)/);
+ assert.match(core,/AdaptiveAccessContent\(state,onRefresh,expandedId=modelPage,onExpandedChange=\{modelPage=it\},ilmu=ilmu,onMode=onMode,byokRevision=byokReload\.intValue\)/);
  assert.match(core,/fun backFromModel\(\)\{modelPage=AdaptiveMenuRoutes.parent\(modelPage\)\}/);
  assert.match(screen,/state=workspaceChatState,onRefresh=\{vm.refreshProviders\(probe=true\)\},onMode=vm::setMode/);
  assert.doesNotMatch(settings,/AdaptiveEntryRow|onAdaptive/);
@@ -113,4 +113,18 @@ test("Every provider sees current product facts even if the old chat claimed Ali
  assert.doesNotMatch(prompt,/Alibaba Cloud ialah provider Aksara/);
  const roster=require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS;
  assert.ok(!roster.some(x=>/alibaba|dashscope/i.test(x)));
+});
+
+test("BYOK refresh lives in both headers and reloads the local vault",()=>{
+ const overlay=read(app+"feature/chat/AksaraOverlay.kt");
+ const providers=read(app+"feature/chat/PersonalProviderContent.kt");
+ const menu=read(app+"feature/chat/AdaptiveMenuContent.kt");
+ for(const host of [core,overlay]){
+  assert.match(host,/onRefresh=adaptiveRefresh\(\w+,state,ilmu,onRefresh\)\{byokReload\.intValue\+\+\}/);
+  assert.match(host,/byokRevision=byokReload\.intValue/);
+ }
+ assert.match(menu,/AdaptiveMenuRoutes\.BYOK->if\(state\.busy\)null else onByok/);
+ assert.match(providers,/key\(byokRevision\) \{ PersonalAccessContent/);
+ assert.doesNotMatch(providers,/AksaraSettingsLine\(uiLabel\("Refresh",/);
+ assert.match(providers,/Refresh Balance/);
 });
