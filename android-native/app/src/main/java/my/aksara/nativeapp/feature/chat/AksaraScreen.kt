@@ -637,7 +637,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // One stable presentation above the registered modal stack: the same surface, small or grown.
     run {
         val voicePresentation=page==chatPage && !todayOpen && workspaceChatOverlay.value in setOf("voice","voice-audio","voice-fixture")
-        val modalActive=voicePresentation||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
+        val modalActive=voicePresentation||workspaceChatOverlay.value!=null||overlayVisible||linuxDialogVisible||todayOpen||registeredFocusVisible||pendingMcp!=null||pendingRemoteSelection.isNotEmpty()
         LaunchedEffect(modalActive){if(modalActive)islandOpen=false}
         // The space kept for the island is that of its small form; growing covers the page instead of moving it.
         var presentedHeight by remember{mutableIntStateOf(0)}
