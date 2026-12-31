@@ -338,7 +338,8 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);
   assert.doesNotMatch(o,/AdaptiveEntryRow/);
   const account=u.split('AksaraAccountCard { expanded="account" }')[1].split('uiLabel("Customize"')[0];
-  assert.match(account,/AdaptiveEntryRow\(onAdaptive\)/);
+  assert.doesNotMatch(account,/AdaptiveEntryRow|AI Models/);
+  assert.match(read(main+"feature/core/WorkspaceDirectory.kt"),/AdaptiveMenuContent\(state,showThinking=true,onOpen=/);
   // Owner, 2026-12-23: the entry has no status label; the Free Fallback page shows it.
   assert.doesNotMatch(r,/ProviderConnectionStatus/);
   assert.match(read(main+"feature/chat/ProviderHealthContent.kt"),/ProviderConnectionStatus.label\(state.providers\)/);

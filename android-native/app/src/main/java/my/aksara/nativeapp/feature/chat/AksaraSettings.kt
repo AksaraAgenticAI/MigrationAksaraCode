@@ -24,7 +24,7 @@ internal fun AksaraSettings(
     onUseDraft:(String)->Unit,
     onErase:suspend()->Boolean,
     onVoice:()->Unit,
-    onAsk:(String)->Unit={},initialSection:String="",onAdaptive:()->Unit={},onSessions:()->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
+    onAsk:(String)->Unit={},initialSection:String="",onSessions:()->Unit={},onConnectors:()->Unit={},onClearMemory:()->Unit={onMemory(false,"")}
 ) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -78,7 +78,6 @@ internal fun AksaraSettings(
                         AksaraSettingsCluster { AksaraAccountCard { expanded="account" } }
                         AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Usage","Penggunaan"),"gauge",{notice="";expanded="Usage"})
-                            AdaptiveEntryRow(onAdaptive)
                             AksaraSettingsRow(uiLabel("Notification","Notifikasi"),"notification-settings",{notice="";expanded="Notification"})
                         }
                         AksaraSettingsCluster {

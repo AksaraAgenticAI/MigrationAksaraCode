@@ -43,7 +43,7 @@ test("panel content follows the approved order with Search Chats fixed above and
  assert.match(read(main+"feature/chat/ChatDerivedContextCoordinator.kt"),/fun searchMeaning\([\s\S]{0,600}searchArchive\(/);
  const order=['item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.doesNotMatch(panel,/DashboardHeading\("Explore AKSARA"\)/); assert.match(directory,/AksaraButton\("Explore Aksara"/);
+ assert.doesNotMatch(panel,/DashboardHeading\("Explore AKSARA"\)/); assert.match(directory,/AksaraButton\("Aksara"/); assert.match(directory,/AksaraButton\("Cortex"/); assert.doesNotMatch(directory,/AksaraButton\("Explore /);
  // A card answers a tap with sound, touch and its logo before the page covers it; reduced motion waits for nothing.
  assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
  assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);

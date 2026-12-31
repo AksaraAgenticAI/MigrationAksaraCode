@@ -128,5 +128,39 @@ class DreamingMemoryUiTest {
         compose.onNodeWithTag("dashboard-module-persona").assertIsDisplayed()
         compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
         for(text in listOf("Memory","About Me","Clear Memory","Session"))compose.onNodeWithText(text).assertDoesNotExist()
+        // Re-enter the real Chat destination after the directory child and its
+        // saveable state have been disposed. Opening gear must show Settings root.
+        compose.onNodeWithTag("workspace-nav-chat").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Usage").assertIsDisplayed()
+        compose.onNodeWithText("Customize").assertExists()
+        for(text in listOf("About Me","Clear Memory","Dream History","AI Models"))compose.onNodeWithText(text).assertDoesNotExist()
+    }
+
+    @Test fun coreShowsTheFourLiveModelRowsAndThinkingReturnsToCore(){
+        var mode by mutableStateOf("adaptive")
+        compose.setContent {
+            val haze=remember{HazeState()}
+            Box(Modifier.fillMaxSize()){
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
+                CompositionLocalProvider(LocalBackdrop provides haze){
+                    WorkspaceDirectory(WorkspaceDestination.CORE,ChatState(loaded=true,mode=mode),onMode={mode=it})
+                }
+            }
+        }
+        val grid=compose.onNodeWithTag("explore-grid")
+        compose.onNodeWithTag("dashboard-module-persona").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
+        for(label in listOf("ILMU","Aksara","Askesis","Thinking Mode")){
+            grid.performScrollToNode(hasText(label))
+            compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()
+        }
+        compose.onNodeWithText("Thinking Mode").performClick()
+        compose.onNodeWithText("Deep Reasoning").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals("gelap",mode)
+        grid.performScrollToNode(hasText("Thinking Mode"))
+        compose.onNodeWithText("Thinking Mode").assertIsDisplayed()
+        compose.onNodeWithText("Deep Reasoning").assertExists()
     }
 }

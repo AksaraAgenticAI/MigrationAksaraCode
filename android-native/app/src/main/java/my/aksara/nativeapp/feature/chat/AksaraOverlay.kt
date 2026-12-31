@@ -39,9 +39,13 @@ import my.aksara.nativeapp.feature.library.NovelContent
         return
     }
     if(kind=="settings" || kind.startsWith("settings:")){
-        AksaraSettings(state,composerDraft,onClose,onMemory,
-            onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
-            onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onAdaptive={onNavigate("connection")},onSessions={onNavigate("memory-session-manager")},onConnectors={onNavigate("connectors")},onClearMemory=onClearMemory)
+        // rememberSaveable inputs do not validate a restored value. Give each entry
+        // its own positional saveable identity even when FluidPages reuses a window.
+        key(kind) {
+            AksaraSettings(state,composerDraft,onClose,onMemory,
+                onExportSessions,onImportSessions,onSaveDraft,onRemoveDraft,onUseDraft,
+                onEraseLocal,onVoice={onNavigate("voice-permission-audio")},onAsk=onAsk,initialSection=kind.substringAfter("settings:",""),onSessions={onNavigate("memory-session-manager")},onConnectors={onNavigate("connectors")},onClearMemory=onClearMemory)
+        }
         return
     }
     if(kind=="explorer") {

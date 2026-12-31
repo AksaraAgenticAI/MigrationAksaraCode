@@ -93,6 +93,8 @@ internal fun coversScene(kind:String):Boolean = overlayPage(kind)||kind.startsWi
 
 /** Kinds that are one page: moving between them changes the page and does not open another. */
 internal fun overlayFamily(kind:String):String = when{
+    // Dreaming Memory is a distinct directory route; never reuse its saved Settings page.
+    kind in setOf("settings:core-memory","settings:memory-summary")->kind
     kind.startsWith("settings:")->"settings"
     kind=="studio-video"->"studio"
     kind=="thinking"->"connection"
@@ -526,7 +528,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         my.aksara.nativeapp.core.linux.CortexPreviewScreen(onBack={ navigation.chat() }, onDialogVisibilityChange={ linuxDialogVisible=it },onEraseLocal=vm::eraseLocalData,privacyEnabled=state.loaded&&!state.busy)
       } else if(page==WorkspaceDestination.CORE.page||page==WorkspaceDestination.EXPLORE.page) {
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
-            WorkspaceDirectory(if(page==WorkspaceDestination.CORE.page)WorkspaceDestination.CORE else WorkspaceDestination.EXPLORE)
+            WorkspaceDirectory(if(page==WorkspaceDestination.CORE.page)WorkspaceDestination.CORE else WorkspaceDestination.EXPLORE,
+                state=workspaceChatState,onRefresh={vm.refreshProviders(probe=true)},onMode=vm::setMode)
         }
       } else {
         AksaraScreen(workspaceChatState, growingReply=growingReply, growingReplyLength=growingReplyLength, growingReplyChunks=growingReplyChunks, onSend = { q ->

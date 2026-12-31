@@ -72,3 +72,21 @@ test("Voice and Askesis read the same persisted persona without bypassing consen
  const isolated=G.validate({...payload,contextFallback:false,nativePlan:{...plan,contextFallback:false}});
  assert.equal(isolated.personaMarkdown,"");
 });
+
+test("Core owns the full AI Models list and its details, Settings cannot restore Dreaming",()=>{
+ const overlay=read(app+"feature/chat/AksaraOverlay.kt");
+ const screen=read(app+"feature/chat/AksaraScreen.kt");
+ const settings=read(app+"feature/chat/AksaraSettings.kt");
+ assert.match(core,/itemsIndexed\(cards[\s\S]*?if\(core\)item\(key="core-ai-models",span=\{GridItemSpan\(maxLineSpan\)\}\)[\s\S]*?AdaptiveMenuContent\(state,showThinking=true,onOpen=\{modelPage=it\}\)/);
+ assert.match(core,/AdaptiveAccessContent\(state,onRefresh,expandedId=modelPage,onExpandedChange=\{modelPage=it\},ilmu=ilmu,onMode=onMode\)/);
+ assert.match(core,/fun backFromModel\(\)\{modelPage=AdaptiveMenuRoutes.parent\(modelPage\)\}/);
+ assert.match(screen,/state=workspaceChatState,onRefresh=\{vm.refreshProviders\(probe=true\)\},onMode=vm::setMode/);
+ assert.doesNotMatch(settings,/AdaptiveEntryRow|onAdaptive/);
+ assert.match(screen,/kind in setOf\("settings:core-memory","settings:memory-summary"\)->kind[\s\S]*?kind.startsWith\("settings:"\)->"settings"/);
+ assert.match(overlay,/key\(kind\) \{\s*AksaraSettings\(/);
+ assert.match(core,/AksaraButton\("Aksara"/);
+ assert.match(core,/AksaraButton\("Cortex"/);
+ assert.doesNotMatch(core,/AksaraButton\("Explore /);
+ const brain=JSON.parse(read("contracts/aksara-brain.json"));
+ assert.match(brain.knowledge.find(x=>x.id==="ai-models").text,/dipaparkan terus di Core/);
+});
