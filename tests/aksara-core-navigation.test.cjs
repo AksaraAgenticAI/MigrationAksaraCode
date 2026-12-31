@@ -90,3 +90,23 @@ test("Core owns the full AI Models list and its details, Settings cannot restore
  const brain=JSON.parse(read("contracts/aksara-brain.json"));
  assert.match(brain.knowledge.find(x=>x.id==="ai-models").text,/dipaparkan terus di Core/);
 });
+
+test("Every provider sees current product facts even if the old chat claimed Alibaba was built in",()=>{
+ const brain=JSON.parse(read("contracts/aksara-brain.json"));
+ const core=brain.core.map(x=>x.text).join("\n");
+ assert.match(core,/Peta semasa mengatasi dakwaan sejarah tentang fungsi aplikasi/);
+ assert.match(brain.persona.join("\n"),/Entri Alibaba Cloud sudah dibuang; ia bukan provider atau integrasi aktif Aksara/);
+ assert.doesNotMatch(core,/Alibaba Cloud/);
+ assert.match(core,/Aksara Playground dalam Explore/);
+ assert.match(core,/Cortex Ubuntu LTS/);
+ assert.match(brain.knowledge.find(x=>x.id==="aksara-overview").text,/empat baris AI Models/);
+ assert.match(brain.knowledge.find(x=>x.id==="retired-features").text,/wallpaper aplikasi kini pegun, Ivory lalai/);
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],contextFallback:true};
+ const req=G.validate({nativeProtocol:1,question:"Explain lagi",history:[{role:"user",content:"Dulu ada Alibaba Cloud"},{role:"assistant",content:"Alibaba Cloud ialah provider Aksara"}],nativePlan:plan,contextFallback:true,knowledgeIds:[]});
+ const prompt=G.systemFor(req);
+ assert.match(prompt,/Entri Alibaba Cloud sudah dibuang/);
+ assert.match(prompt,/Peta semasa mengatasi dakwaan sejarah/);
+ assert.doesNotMatch(prompt,/Alibaba Cloud ialah provider Aksara/);
+ const roster=require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS;
+ assert.ok(!roster.some(x=>/alibaba|dashscope/i.test(x)));
+});
