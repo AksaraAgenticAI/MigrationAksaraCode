@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -64,9 +66,15 @@ class WorldWorkspaceDeviceTest {
             compose.waitUntil(8_000){compose.onAllNodesWithText("USGS · 1 ·",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithContentDescription("Find location").performClick()
             compose.onNodeWithTag("world-location-query").performTextInput("Kuala Lumpur")
-            val city=hasText("Kuala Lumpur") and hasClickAction()
+            // The editable search field also exposes its typed text and a click action.
+            // Match the actual WorldRow button, never the text input itself.
+            compose.onNodeWithTag("world-location-query").assert(hasText("Kuala Lumpur"))
+            val city=hasText("Kuala Lumpur") and hasClickAction() and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
             compose.waitUntil(5000){compose.onAllNodes(city).fetchSemanticsNodes().size==1}
             compose.onNode(city).performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithTag("world-location-query").assertDoesNotExist()
+            compose.onNodeWithTag("world-coordinates").assertExists()
             compose.onNodeWithText("Kuala Lumpur").assertExists()
             compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("Zoom in").performClick()
