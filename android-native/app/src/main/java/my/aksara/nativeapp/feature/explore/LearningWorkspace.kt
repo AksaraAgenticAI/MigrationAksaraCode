@@ -325,7 +325,8 @@ private fun importedStudy(context:Context,uri:Uri):String{
                 val attempt by produceState<StudyAttempt?>(null,lesson.quiz){value=if(lesson.quiz.isBlank())null else withContext(Dispatchers.Default){StudyAttempt.restore(lesson.quiz).second}}
                 AksaraText(uiLabel("Reading complete","Bacaan selesai"),weight=600)
                 StudyTools{
-                    learningEndActions(attempt==null||attempt.current!=null,attempt?.let{it.current==null&&it.missed.isNotEmpty()}==true).forEach{action->
+                    val restoredAttempt=attempt
+                    learningEndActions(restoredAttempt==null||restoredAttempt.current!=null,restoredAttempt?.let{it.current==null&&it.missed.isNotEmpty()}==true).forEach{action->
                         when(action){
                             LearningEndAction.QUIZ->StudyTool("Take quiz","Ambil kuiz"){quiz()}
                             LearningEndAction.REVIEW->StudyTool("Review mistakes","Semak kesilapan"){quiz()}
