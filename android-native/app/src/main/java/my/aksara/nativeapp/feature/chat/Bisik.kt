@@ -2,8 +2,6 @@ package my.aksara.nativeapp.feature.chat
 
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.Animatable2
-import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
@@ -17,7 +15,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import org.json.JSONObject
-import kotlin.coroutines.resume
 
 // Stable operation identities take precedence over translated text.
 internal fun bisikState(a: WorkspaceActivity?, failure: String?): String = when {
@@ -55,20 +52,17 @@ private suspend fun ImageView.playBisik(clip: String, loop: Boolean, motion: Boo
     setImageDrawable(drawable)
     if (drawable !is AnimatedImageDrawable) return
     drawable.repeatCount = if (loop) AnimatedImageDrawable.REPEAT_INFINITE else 0
+    // No framework animation callbacks: queued callbacks can outlive a disposed view.
+    // Timings from the 16 fps Blender timeline, in milliseconds.
     try {
-        if (loop) {
-            drawable.start()
-            awaitCancellation()
-        } else suspendCancellableCoroutine<Unit> { done ->
-            drawable.registerAnimationCallback(object : Animatable2.AnimationCallback() {
-                override fun onAnimationEnd(d: Drawable) {
-                    if (done.isActive) done.resume(Unit)
-                }
-            })
-            drawable.start()
-        }
+        drawable.start()
+        if (loop) awaitCancellation()
+        delay(when (clip) {
+            "Open" -> 1125L
+            "Close" -> 875L
+            else -> 2000L
+        })
     } finally {
-        drawable.clearAnimationCallbacks()
         drawable.stop()
     }
 }
@@ -84,6 +78,7 @@ internal fun Bisik(state: String, motion: Boolean) {
     var greeted by remember { mutableStateOf(false) }
     LaunchedEffect(view, lifecycle, motion) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            withContext(Dispatchers.Main.immediate) {
             try {
                 if (routes.isEmpty()) withContext(Dispatchers.IO) {
                     val json = JSONObject(context.assets.open("bisik/states.json").bufferedReader().use { it.readText() })
@@ -114,6 +109,7 @@ internal fun Bisik(state: String, motion: Boolean) {
                 android.util.Log.w("Bisik", "Unable to decode island asset", error)
             } finally {
                 view.setImageDrawable(null)
+            }
             }
         }
     }
