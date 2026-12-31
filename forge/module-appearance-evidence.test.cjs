@@ -16,8 +16,13 @@ with tempfile.TemporaryDirectory() as tmp:
   (root/(name+'.xml')).write_text('<hierarchy><node text="fixture"/></hierarchy>')
  for m,p in [(m,p) for m in module['MODULES'] for p in module['PHASES']]+[('sara','ivory')]:
   name=f'andromeda-{m}-{p}'; capture(name)
-  (root/(name+'.appearance.json')).write_text(json.dumps(dict(module=m,phase=p,label='fixture',width=390,height=844,left=5,top=10,right=25,bottom=30,requiredPixels=5,darkGlyphPixels=35,lightGlyphPixels=20,warmBackgroundPixels=100,blueGlyphPixels=30,expectedDarkInk=p not in ('dark','swatch-restart'),expectedBlueInk=p=='swatch-restart',passed=True)))
- for n in ['open-'+m for m in module['MODULES']]+['page-'+m for m in module['HOST_ROUTES']]: capture(n)
+  meta=dict(module=m,phase=p,label='fixture',width=390,height=844,left=5,top=10,right=25,bottom=30,requiredPixels=5,darkGlyphPixels=35,lightGlyphPixels=20,warmBackgroundPixels=100,blueGlyphPixels=30,expectedDarkInk=p not in ('dark','dark-cold','swatch-restart'),expectedBlueInk=p=='swatch-restart',backgroundLuminance=.2,minimumContrast=3 if p.endswith('-icon') else 4.5,readablePixels=20,passed=True)
+  if p in module['FLAT_LIGHT_PHASES']:
+   # Real Stream failure: approved near-white backing counts as a light pixel
+   # and has too little chromatic spread for the old warm threshold.
+   meta.update(backgroundArgb=0xFFFFFCF8-(1<<32),approvedLightSurface=True,readableDarkGlyphPixels=15,lightGlyphPixels=300,warmBackgroundPixels=0,backgroundLuminance=.976581156)
+  (root/(name+'.appearance.json')).write_text(json.dumps(meta))
+ for n in ['open-'+m for m in module['MODULES']]+['page-'+m for m in module['HOST_ROUTES']]+['page-'+m+'-'+theme for m in module['HOST_ROUTES'] for theme in ('light','dark','default')]: capture(n)
  caption=root/'andromeda-editor-dark-caption.contrast.json'
  caption_meta=dict(label='Powered By Concat',left=5,top=35,right=25,bottom=55,backgroundArgb=-15724528,backgroundLuminance=.004,minimumContrast=4.5,readablePixels=35,requiredPixels=5,passed=True)
  caption.write_text(json.dumps(caption_meta))
@@ -28,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
  except ValueError as e: assert 'Editor dark caption contrast failed' in str(e)
  else: raise AssertionError('invalid caption accepted')
  caption.write_text(json.dumps(caption_meta))
- assert len(r['ordinaryForegroundProbes'])==26 and len(r['dashboardCaptures'])==12
+ assert len(r['ordinaryForegroundProbes'])==46 and len(r['dashboardCaptures'])==33
  target=root/'andromeda-music-ivory.appearance.json'; valid=json.loads(target.read_text())
  broken=dict(valid,darkGlyphPixels=1)
  target.write_text(json.dumps(broken))
@@ -36,6 +41,16 @@ with tempfile.TemporaryDirectory() as tmp:
  except ValueError as e: assert 'defined rule' in str(e)
  else: raise AssertionError('invalid pixel receipt accepted')
  target.write_text(json.dumps(valid))
+ # Verify each flat Light phase enforces independent signed palette membership
+ # and independently contrasting dark glyphs, not merely the receipt's PASS.
+ for phase in module['FLAT_LIGHT_PHASES']:
+  target=root/f'andromeda-streaming-{phase}.appearance.json'; valid=json.loads(target.read_text())
+  for mutation in (dict(backgroundArgb=-1),dict(backgroundArgb=0xFFFFFCF8),dict(approvedLightSurface=False),dict(readableDarkGlyphPixels=1),dict(readableDarkGlyphPixels=21),dict(readablePixels=1)):
+   target.write_text(json.dumps(dict(valid,**mutation)))
+   try: manifest(root)
+   except ValueError as e: assert 'defined rule' in str(e)
+   else: raise AssertionError(f'invalid flat light receipt accepted: {phase} {mutation}')
+  target.write_text(json.dumps(valid))
  (root/'page-crypto.png').unlink()
  try: manifest(root)
  except FileNotFoundError: pass
@@ -43,4 +58,13 @@ with tempfile.TemporaryDirectory() as tmp:
 `;
   const r=spawnSync("python3",["-c",code,path.join(__dirname,"module-appearance-evidence.py")],{encoding:"utf8"});
   assert.equal(r.status,0,r.stderr);
+});
+
+test("signed flat Light parser palette mirrors canonical Aksara roles",()=>{
+  const host=fs.readFileSync(path.join(__dirname,"../android-native/integrations/look/src/main/java/my/aksara/look/AksaraLook.kt"),"utf8");
+  const roles=["lightBackground","lightSurface","lightSecondarySurface","lightSelectedSurface"];
+  const expected=roles.map(role=>Number.parseInt(host.match(new RegExp("val "+role+" = Color\\(0x([0-9A-Fa-f]{8})\\)"))[1],16)|0).sort((a,b)=>a-b);
+  const r=spawnSync("python3",["-c","import json,runpy,sys; print(json.dumps(sorted(runpy.run_path(sys.argv[1])['LIGHT_SURFACE_ARGB'])))",path.join(__dirname,"module-appearance-evidence.py")],{encoding:"utf8"});
+  assert.equal(r.status,0,r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout),expected);
 });

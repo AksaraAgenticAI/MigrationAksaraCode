@@ -71,7 +71,7 @@ private val UpdateState.running get()=this is UpdateState.Downloading||this is U
 @Composable private fun Hero(title:String,line:String,progress:(@Composable ()->Unit)?=null){
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=30.dp,border=Color.Transparent,refractionScale=.7f,readable=true){
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=26.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Image(painterResource(if(AksaraThemeState.theme=="dark")R.drawable.aksara_logo_dark else R.drawable.aksara_icon_transparent),
+            Image(painterResource(R.drawable.bisik_brand),
                 contentDescription=ReleaseIdentity.wordmark,modifier=Modifier.size(84.dp),contentScale=ContentScale.Fit)
             Spacer(Modifier.height(8.dp))
             AksaraText(title,size=24f,line=30f,weight=700,color=AksaraColors.foregroundInk,textAlign=TextAlign.Center)

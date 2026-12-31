@@ -189,7 +189,12 @@ test("Global visual policy reaches real workspace backing, native text and metri
   const wallpaper=read(main+"feature/chat/ChatWallpaper.kt");
   const markdown=read(main+"core/design/FluidityMarkdown.kt");
   const notification=read(main+"feature/chat/AksaraNotificationSettings.kt");
-  for(const color of ["FFF5F1EB","FFFFFCF8","FFE9E2D9","FFD1C6B8","FF211E1B","FF514A43","FF554E47"])assert.ok(policy.includes("0x"+color),color);
+  const palette=read("android-native/integrations/look/src/main/java/my/aksara/look/AksaraLook.kt");
+  for(const [role,color] of Object.entries({lightBackground:"FFF5F1EB",lightSurface:"FFFFFCF8",lightSecondarySurface:"FFE9E2D9",lightSelectedSurface:"FFD1C6B8",lightPrimary:"FF211E1B",lightSecondary:"FF514A43",lightMuted:"FF554E47"})){
+    assert.match(palette,new RegExp("val "+role+" = Color\\(0x"+color+"\\)"));
+    assert.ok(policy.includes("val "+role+"=AksaraPalette."+role),role);
+  }
+  for(const role of ["pageColor","surfaceColor","secondarySurfaceColor","selectedSurfaceColor"])assert.ok(palette.includes("val "+role+":Color"),role);
   assert.match(wallpaper,/if\(theme=="light"\)AksaraVisualPolicy\.lightBackground else Color\.Black/);
   assert.match(design,/LocalAksaraSurfaceColor provides textSurface/);
   assert.match(design,/tabularNums:Boolean=role==AksaraTypeRole\.METRIC/);

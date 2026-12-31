@@ -1,5 +1,7 @@
 # Unified Brain and gateway installation identity
 
+Bisik is part of the always-on Shared Brain identity and a retrievable product section, not an independent model/provider. Sara remains a separate voice character; Cortex retains its Linux identity. [Branding contract](BISIK_BRANDING.md).
+
 ## Canonical Brain
 - Source of truth: `contracts/aksara-brain.json` (revision, product identity, always-on `core`, `persona`, retrievable `knowledge` sections).
 - `node scripts/sync-aksara-brain.cjs` writes the byte-identical generated copies used at runtime:

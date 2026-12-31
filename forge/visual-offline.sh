@@ -64,6 +64,19 @@ a shell settings put global window_animation_scale 0
 a shell settings put global transition_animation_scale 0
 a shell settings put global animator_duration_scale 0
 a shell settings put secure immersive_mode_confirmations confirmed
+# Capture the operating system's starting window and the real welcome transition.
+# Keep multiple actual frames because splash duration depends on startup speed.
+mkdir -p "$out/branding-cold-start"
+a shell am force-stop io.renaissance.dev
+a shell input keyevent 3
+a shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n io.renaissance.dev/my.aksara.nativeapp.MainActivity > "$out/branding-cold-start/start.txt" &
+launch_pid=$!
+for index in 0 1 2 3 4 5 6 7; do
+  a exec-out screencap -p > "$out/branding-cold-start/frame-$index.png"
+  sleep 0.12
+done
+wait "$launch_pid"
+a shell am force-stop io.renaissance.dev
 remote=/sdcard/Android/data/io.renaissance.dev/files/visual
 # 393 dp is drawn at twice the density: rotating an odd pixel width crashed the emulator (SIGSEGV) on CI, and
 # phones of this width have an even number of pixels. The third value is that scale; visual-evidence.py has the same.

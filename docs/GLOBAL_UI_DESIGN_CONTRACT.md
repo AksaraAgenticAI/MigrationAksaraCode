@@ -213,8 +213,10 @@ Owner-approved 2026-12-26 (Sara sings, mockup approved):
 
 Owner-requested 2026-12-26 (launch and welcome). This supersedes the earlier launch picture:
 
-- Android's own splash shows one colour and one icon. There the quill writes the approved logo in 0.9 seconds: the crossbar, the legs of the A, the red stroke, then the seal. The logo is a vector traced from the approved artwork, on black, or as dark ink on paper with Light Mode.
-- The chosen wallpaper, live as always, is read while that splash is up. The splash dissolves over the same logo at the same place, a welcome with the time of day and the account's name comes up below it, and Chat follows. Over a bright picture the A turns to ink, and beside the kittens the logo moves over to the empty wall.
+- Android's own splash displays the approved Bisik static mark, in its original cream/caramel palette, on the existing theme launch background. The same mark continues into the welcome, centred on the full screen, with time-of-day greeting and then Chat; no change to the welcome lifecycle.
+- The previous Aksara calligraphy artwork is retained as legacy branding. Bisik is the primary Aksara mark (launcher, adaptive/themed icons, shortcuts, splash and About); Cortex's own visual identity is unchanged. See [Bisik branding](BISIK_BRANDING.md).
+- Dashboard Search Chats, Search Tutorials and New Chat use the shared inset control tone so each pill remains visibly separate from its panel in every appearance mode. Standalone composer/navigation floating tone and the optical kernel are unchanged.
+- Explore category selectors use the existing Core DashboardCard title-above-icon layout, shared title measurement and card radius, with one selected surface from the actual displayed category. Bottom navigation keeps its four existing icons, fixed 56 dp minimum hit targets, radius and floating outer surface; a single inset pill follows the committed workspace destination using Fluidity selection timing (snap when reduced motion is requested). Selection does not change the optical kernel or Bisik header geometry.
 - It happens once for each start of Aksara, never holds the first frame, and the first touch ends it and already reaches Chat. A launch with something to do (a shared file, a shortcut, a widget), a locked Vault and Remove animations go straight on.
 - Studio offers Edit in Editor for a finished image or video, only where Editor is part of the build.
 

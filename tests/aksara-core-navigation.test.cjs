@@ -88,8 +88,8 @@ test("Core owns the full AI Models list and its details, Settings cannot restore
  assert.doesNotMatch(settings,/AdaptiveEntryRow|onAdaptive/);
  assert.match(screen,/kind in setOf\("settings:core-memory","settings:memory-summary"\)->kind[\s\S]*?kind.startsWith\("settings:"\)->"settings"/);
  assert.match(overlay,/key\(kind\) \{\s*AksaraSettings\(/);
- assert.match(core,/AksaraButton\("Aksara Playground"/);
- assert.match(core,/AksaraButton\("Cortex Ubuntu LTS"/);
+ assert.match(core,/DashboardModule\("category-aksara","Aksara Playground"/);
+ assert.match(core,/DashboardModule\("category-cortex","Cortex Ubuntu LTS"/);
  assert.doesNotMatch(core,/AksaraButton\("Explore /);
  const brain=JSON.parse(read("contracts/aksara-brain.json"));
  assert.match(brain.knowledge.find(x=>x.id==="ai-models").text,/dipaparkan terus di Core/);

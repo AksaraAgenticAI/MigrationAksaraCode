@@ -1,0 +1,920 @@
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+index 2b7583a..59b389a 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+@@ -562,10 +562,6 @@ class MainActivity : ComponentActivity() {
+         val useDarkTheme = if(followsHost) hostLook.theme==my.aksara.look.AksaraLook.Theme.DARK ||
+             (hostLook.theme==my.aksara.look.AksaraLook.Theme.GLASS && !hostLook.darkGlassInk) else ForceDarkTheme
+
+-        LaunchedEffect(useDarkTheme) {
+-            setSystemBarAppearance(useDarkTheme)
+-        }
+-
+         val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
+         // pure black only makes sense on the dark scheme, in light mode it paints black under light colours and the app looks dark on a phone set to light
+         val pureBlack = pureBlackEnabled && useDarkTheme
+@@ -625,7 +621,7 @@ class MainActivity : ComponentActivity() {
+                 modifier = Modifier
+                     .fillMaxSize()
+                     .lookScreen()
+-                    .background(lookPaper ?: if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
++                    .background(lookPaper ?: com.mochyy.mochymusic.ui.theme.LookTheme.pageSurface)
+             ) {
+                 val glassState = remember { GlassState().also { rootGlassState = it } }
+                 val hideAppChrome = remember { mutableStateOf(false) }
+@@ -727,7 +723,9 @@ class MainActivity : ComponentActivity() {
+                     expandedBound = rootMaxHeight,
+                 )
+
+-                PlayerSystemBarsSync(playerBottomSheetState)
++                val homeMediaHeader = remember { mutableStateOf(true) }
++                val profileMediaHeader = remember { mutableStateOf(false) }
++                PlayerSystemBarsSync(playerBottomSheetState, navController, useDarkTheme, homeMediaHeader, profileMediaHeader)
+
+                 // stop blurring the capsule once the bar is invisible
+                 val chromeHidden = remember(playerBottomSheetState) {
+@@ -886,8 +884,9 @@ class MainActivity : ComponentActivity() {
+                     com.mochyy.mochymusic.ui.component.LocalMochyHaptics provides mochyHaptics,
+                     com.mochyy.mochymusic.ui.component.LocalSongSelection provides selection,
+                     LocalDatabase provides database,
+-                    LocalContentColor provides (com.mochyy.mochymusic.modules.skin.ActiveSkin.theme?.color { ink }
+-                        ?: if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface)),
++                    LocalContentColor provides MaterialTheme.colorScheme.onBackground,
++                    LocalHomeMediaHeader provides homeMediaHeader,
++                    LocalProfileMediaHeader provides profileMediaHeader,
+                     com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState provides playerBottomSheetState,
+                     com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse provides chromeScrollCollapse,
+
+@@ -964,6 +963,8 @@ class MainActivity : ComponentActivity() {
+                             }
+                         ) {
+                             Scaffold(
++                            containerColor = com.mochyy.mochymusic.ui.theme.LookTheme.page,
++                            contentColor = MaterialTheme.colorScheme.onBackground,
+                             snackbarHost = { my.aksara.look.AksaraSnackbarHost(snackbarHostState) },
+                             topBar = {
+                                 // read the current route only inside the top bar so route changes skip the root scaffold
+@@ -1096,7 +1097,7 @@ class MainActivity : ComponentActivity() {
+                                                             drawRect(
+                                                                 brush = mask,
+                                                                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+-                                                                    detailAccent.scrimColor(baseTint),
++                                                                    if (com.mochyy.mochymusic.ui.theme.LookTheme.hostFlat) baseTint else detailAccent.scrimColor(baseTint),
+                                                                     androidx.compose.ui.graphics.BlendMode.Modulate,
+                                                                 ),
+                                                             )
+@@ -1554,7 +1555,23 @@ class MainActivity : ComponentActivity() {
+     // reads the sheet state here, so its flips don't recompose the whole app root
+     @OptIn(ExperimentalLayoutApi::class)
+     @Composable
+-    private fun PlayerSystemBarsSync(state: BottomSheetState) {
++    private fun PlayerSystemBarsSync(
++        state: BottomSheetState,
++        navController: NavHostController,
++        hostDark: Boolean,
++        homeMediaHeader: androidx.compose.runtime.State<Boolean>,
++        profileMediaHeader: androidx.compose.runtime.State<Boolean>,
++    ) {
++        val entry by navController.currentBackStackEntryAsState()
++        val fullPlayer by remember(state) { derivedStateOf { state.progress >= .65f } }
++        val mediaStatus = fullPlayer || (entry?.destination?.route == Screens.Home.route && homeMediaHeader.value) ||
++            (entry?.destination?.route == Screens.Settings.route && profileMediaHeader.value)
++        val statusDark = hostDark || mediaStatus
++        val navDark = hostDark || fullPlayer
++        val barsFocused = LocalWindowInfo.current.isWindowFocused
++        LaunchedEffect(statusDark, navDark, barsFocused) {
++            if (barsFocused) setSystemBarAppearance(statusDark, navDark)
++        }
+         // the status bar goes too when customize's top bar is off, on every player style
+         val (statusBarShown) = rememberPreference(com.mochyy.mochymusic.constants.PlayerStatusBarKey, defaultValue = com.mochyy.mochymusic.constants.PlayerStatusBarDefault)
+         // the full video mode fills the screen sideways, a status bar down one side of it would cut into the picture
+@@ -1838,20 +1855,23 @@ class MainActivity : ComponentActivity() {
+     }
+
+     @SuppressLint("ObsoleteSdkInt")
+-    private fun setSystemBarAppearance(isDark: Boolean) {
++    private fun setSystemBarAppearance(isDark: Boolean, navigationDark: Boolean) {
+         WindowCompat.getInsetsController(window, window.decorView.rootView).apply {
+             isAppearanceLightStatusBars = !isDark
+-            isAppearanceLightNavigationBars = !isDark
++            isAppearanceLightNavigationBars = !navigationDark
+         }
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+             window.statusBarColor = (if (isDark) Color.Transparent else Color.Black.copy(alpha = 0.2f)).toArgb()
+         }
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+-            window.navigationBarColor = (if (isDark) Color.Transparent else Color.Black.copy(alpha = 0.2f)).toArgb()
++            window.navigationBarColor = (if (navigationDark) Color.Transparent else Color.Black.copy(alpha = 0.2f)).toArgb()
+         }
+     }
+ }
+
++internal val LocalHomeMediaHeader = staticCompositionLocalOf<androidx.compose.runtime.MutableState<Boolean>> { mutableStateOf(true) }
++internal val LocalProfileMediaHeader = staticCompositionLocalOf<androidx.compose.runtime.MutableState<Boolean>> { mutableStateOf(false) }
++
+ val LocalDatabase = staticCompositionLocalOf<MusicDatabase> { error("No database provided") }
+ val LocalPlayerConnection = androidx.compose.runtime.compositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
+ val LocalGlassState = staticCompositionLocalOf<GlassState?> { null }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AlbumGradient.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AlbumGradient.kt
+index 7231509..f2db331 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AlbumGradient.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AlbumGradient.kt
+@@ -45,7 +45,7 @@ fun AlbumGradient(
+         Box(modifier = modifier.drawBehind { drawRect(LookTheme.background ?: surfaceColor) })
+         return
+     }
+-    val fallbackColorInt = MaterialTheme.colorScheme.primaryContainer.toArgb()
++    val fallbackColorInt = Color(0xFF131313).toArgb()
+
+     val known = remember(thumbnailUrl) { thumbnailUrl?.let { readGradients[it] } }
+     var extractedColors by remember(thumbnailUrl) { mutableStateOf(known.orEmpty()) }
+@@ -67,8 +67,9 @@ fun AlbumGradient(
+     Box(
+         modifier = modifier.drawBehind {
+             val t = fade.value
+-            val top = extractedColors.getOrNull(0)?.copy(alpha = 0.5f) ?: surfaceColor
+-            val middle = extractedColors.getOrNull(1)?.copy(alpha = 0.3f) ?: surfaceColor
++            val strength = if (LookTheme.hostFlat) .20f else .50f
++            val top = extractedColors.getOrNull(0)?.copy(alpha = strength) ?: surfaceColor
++            val middle = extractedColors.getOrNull(1)?.copy(alpha = strength * .6f) ?: surfaceColor
+             drawRect(brushCache.get(lerp(surfaceColor, top, t), lerp(surfaceColor, middle, t), surfaceColor))
+         }
+     )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt
+index 14f4e4f..d96d46b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/AppNavigation.kt
+@@ -171,7 +171,7 @@ internal val NavBarShape by squarable { RoundedCornerShape(50) }
+
+ /** How bright an unlit tab's icon is. */
+ // on aksara's glass every icon is white; the lit tab has its pill and its filled icon
+-private val UnlitIconAlpha: Float get() = if (LookTheme.glass) 1f else 0.7f
++private val UnlitIconAlpha: Float get() = if (LookTheme.hosted) 1f else 0.7f
+
+ @Composable
+ fun AppNavigationBar(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
+index 2e6293e..5692bf0 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
+@@ -46,7 +46,7 @@ private val ChromeOutlineColor = Color.White.copy(alpha = 0.05f)
+ private val ChromeOutlineStroke = Stroke(ChromeOutlineWidthPx)
+
+ /** Lifts the chrome off a light page without looking like a dark halo on a black one. */
+-val ChromeShadow: Shadow get() = if (aksaraChrome) NoShadow else FrostShadow
++val ChromeShadow: Shadow get() = if (aksaraChrome || LookTheme.hostFlat) NoShadow else FrostShadow
+ private val FrostShadow = Shadow(radius = 6.3.dp, color = Color.Black.copy(alpha = 0.12f), spread = 2.dp)
+ private val NoShadow = Shadow(radius = 0.dp, color = Color.Transparent)
+
+@@ -54,7 +54,7 @@ private val NoShadow = Shadow(radius = 0.dp, color = Color.Transparent)
+ internal val aksaraChrome: Boolean get() = LookTheme.glass && com.mochyy.mochymusic.modules.skin.ActiveSkin.glass == null
+
+ /** The lit tab's pill in the nav bar, and the round press behind the mini player's buttons. */
+-val ChromeHighlightColor: Color get() = if (LookTheme.pureOutline || LookTheme.noGrey) Color.Transparent else Color.White.copy(alpha = 0.1f)
++val ChromeHighlightColor: Color get() = if (LookTheme.pureOutline || LookTheme.noGrey) Color.Transparent else if (LookTheme.hosted) LookTheme.selectedSurface else Color.White.copy(alpha = 0.1f)
+
+ // a faint grain over the glass, a dark blur only has a few shades to work with so without it the glass shows bands, this breaks them up and is too faint to see as grain
+ private const val FrostGrainAlpha = 0.035f
+@@ -91,9 +91,14 @@ fun FrostedChromeGlass(
+     // lets chrome bars outside LocalAppContentObscured pause fallback captures behind the open player
+     obscured: (() -> Boolean)? = null,
+ ) {
++    if (LookTheme.hostFlat) {
++        // Neither a captured album nor Mochy's legacy black frost may tint the host's flat nav/mini chrome.
++        Box(modifier.fillMaxSize().background(LookTheme.chromeSurface))
++        return
++    }
+     if (aksaraChrome) {
+         // a lens over the wallpaper: nothing behind it is captured or blurred, so it costs less than the frost
+-        Box(modifier.fillMaxSize().aksaraGlass(corner, GlassChromeColor))
++        Box(modifier.fillMaxSize().aksaraGlass(corner, LookTheme.chromeSurface))
+         return
+     }
+     if (LookTheme.noBlur) {
+@@ -189,7 +194,7 @@ fun DrawScope.drawChromeOutline(
+     cornerRadius: Float,
+     alpha: Float = 1f,
+ ) {
+-    if (aksaraChrome) return
++    if (aksaraChrome || LookTheme.hostFlat) return
+     // a theme that draws things as lines puts its own line round the bars, square when its corners are
+     val line = LookTheme.line?.takeIf { LookTheme.outline > 0.dp }
+     val width = if (line != null) LookTheme.outline.toPx() else ChromeOutlineWidthPx
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
+index 4dd9c7d..cb4b42e 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
+@@ -1167,6 +1167,9 @@ internal fun BoxScope.HeroScrims() {
+             }
+     )
+     if (LookTheme.glass) Box(Modifier.matchParentSize().aksaraWallpaperFade(HeroIntoWallpaper))
++    else if (LookTheme.hostFlat) Box(Modifier.matchParentSize().background(
++        Brush.verticalGradient(.97f to Color.Transparent, 1f to LookTheme.pageSurface)
++    ))
+ }
+
+ private val HeroIntoWallpaper = Brush.verticalGradient(0.7f to Color.Transparent, 1f to Color.Black)
+@@ -1406,7 +1409,7 @@ fun HeroCarouselBones(modifier: Modifier = Modifier) {
+ private fun QuietHero(modifier: Modifier = Modifier) {
+     Box(
+         modifier = modifier.background(
+-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent))
++            Brush.verticalGradient(0f to LookTheme.mediaSurface, .97f to LookTheme.mediaSurface, 1f to LookTheme.pageSurface)
+         )
+     ) {
+         Column(
+@@ -1429,7 +1432,7 @@ private fun QuietHero(modifier: Modifier = Modifier) {
+ /** what the hero looks like while the first load is still out */
+ @Composable
+ private fun HeroBones() {
+-    BonesHost(modifier = Modifier.fillMaxSize()) {
++    BonesHost(modifier = Modifier.fillMaxSize().background(LookTheme.mediaSurface)) {
+         Box(
+             modifier = Modifier
+                 .fillMaxWidth()
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt
+index 7ff7c4e..43d0b86 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PlaylistSheetKit.kt
+@@ -73,7 +73,7 @@ internal fun SheetLabel(text: String, modifier: Modifier = Modifier) {
+         text = text,
+         fontSize = 17.sp,
+         fontWeight = FontWeight.Bold,
+-        color = Color.White,
++        color = LookTheme.ordinaryText(Color.White),
+         modifier = modifier,
+     )
+ }
+@@ -101,7 +101,7 @@ internal fun SheetTextField(
+         keyboardActions = keyboardActions,
+         visualTransformation = visualTransformation,
+         textStyle = sheetFieldTextStyle(),
+-        cursorBrush = SolidColor(Color.White),
++        cursorBrush = SolidColor(LookTheme.ordinaryText(Color.White)),
+         modifier = modifier.fillMaxWidth(),
+         decorationBox = { inner -> SheetFieldBox(value.isEmpty(), placeholder, leading, inner) },
+     )
+@@ -124,7 +124,7 @@ internal fun SheetTextField(
+         keyboardOptions = keyboardOptions,
+         keyboardActions = keyboardActions,
+         textStyle = sheetFieldTextStyle(),
+-        cursorBrush = SolidColor(Color.White),
++        cursorBrush = SolidColor(LookTheme.ordinaryText(Color.White)),
+         modifier = modifier.fillMaxWidth(),
+         decorationBox = { inner -> SheetFieldBox(value.text.isEmpty(), placeholder, null, inner) },
+     )
+@@ -132,7 +132,7 @@ internal fun SheetTextField(
+
+ // built each time, the app's font can change under it
+ private fun sheetFieldTextStyle() = TextStyle(
+-    color = Color.White,
++    color = LookTheme.ordinaryText(Color.White),
+     fontFamily = InterFontFamily,
+     fontSize = 15.sp,
+     fontWeight = FontWeight.Medium,
+@@ -211,7 +211,7 @@ internal fun SheetPillButton(
+             .heightIn(min = ControlMinHeight)
+             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+             .clip(RoundedCornerShape(percent = 50))
+-            .background(lerp(MenuRowSurface, Color.White, 0.22f))
++            .background(if (LookTheme.hostFlat) LookTheme.selectedSurface else lerp(MenuRowSurface, Color.White, 0.22f))
+             .clickable(
+                 enabled = enabled,
+                 interactionSource = remember { MutableInteractionSource() },
+@@ -227,7 +227,7 @@ internal fun SheetPillButton(
+             text = text,
+             fontSize = 15.sp,
+             fontWeight = FontWeight.SemiBold,
+-            color = Color.White,
++            color = LookTheme.ordinaryText(Color.White),
+             maxLines = 1,
+             overflow = TextOverflow.Ellipsis,
+         )
+@@ -273,7 +273,7 @@ internal fun SheetOptionRow(
+         Column(modifier = Modifier.weight(1f)) {
+             Text(
+                 text = title,
+-                color = Color.White,
++                color = LookTheme.ordinaryText(Color.White),
+                 fontSize = 14.sp,
+                 fontWeight = FontWeight.SemiBold,
+                 maxLines = 1,
+@@ -302,7 +302,7 @@ internal fun SheetIcon(
+     icon: Int,
+     modifier: Modifier = Modifier,
+     size: Dp = SheetIconSize,
+-    tint: Color = Color.White,
++    tint: Color = LookTheme.ordinaryIcon(Color.White),
+ ) {
+     Icon(
+         painter = painterResource(icon),
+@@ -386,7 +386,7 @@ private fun SheetHeaderRow(
+         Column(modifier = Modifier.weight(1f)) {
+             Text(
+                 text = title,
+-                color = Color.White,
++                color = LookTheme.ordinaryText(Color.White),
+                 fontSize = 16.sp,
+                 fontWeight = FontWeight.Bold,
+                 maxLines = 1,
+@@ -415,7 +415,7 @@ internal fun SheetHeaderButton(
+     icon: Int,
+     onClick: () -> Unit,
+     modifier: Modifier = Modifier,
+-    tint: Color = Color.White,
++    tint: Color = LookTheme.ordinaryIcon(Color.White),
+ ) {
+     Box(
+         contentAlignment = Alignment.Center,
+@@ -532,7 +532,7 @@ internal fun SheetDownloadCard(
+         Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> SheetActionCard(
+             icon = {
+                 CircularProgressIndicator(
+-                    color = Color.White,
++                    color = LookTheme.ordinaryText(Color.White),
+                     strokeWidth = 2.dp,
+                     modifier = Modifier.size(24.dp),
+                 )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
+index 1bf2669..acf158b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
+@@ -2193,7 +2193,7 @@ private fun SheetBackdrop(
+         }
+     }
+     if (!composed) return
+-    val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
++    val containerColor = if (pureBlack) Color.Black else com.mochyy.mochymusic.ui.theme.LookTheme.mediaSurface
+     // the sheet only shows its top strip during the fade, keep the picture full size but blend just that strip
+     val currentProgress by androidx.compose.runtime.rememberUpdatedState(progressProvider)
+     val blending = remember { derivedStateOf { currentProgress() < BackdropSolidAt } }
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
+index af1a905..ead5353 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/menu/MenuSheet.kt
+@@ -73,7 +73,7 @@ import com.mochyy.mochymusic.ui.component.underSheetHandle
+ import com.mochyy.mochymusic.modules.skin.ActiveSkin
+ import my.aksara.look.aksaraGlass
+
+-val MenuSurface: Color get() = com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(Color(0xFF0B0B0C))
++val MenuSurface: Color get() = if (com.mochyy.mochymusic.ui.theme.LookTheme.hostFlat) com.mochyy.mochymusic.ui.theme.LookTheme.chromeSurface else com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(Color(0xFF0B0B0C))
+ val MenuRowSurface: Color get() = com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(Color(0xFF161619))
+
+ /** resolved sheet surface/row/dim/corner colours from an active look module, clamped so sheets always stay readable */
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
+index 614988d..3c39da3 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/HomeScreen.kt
+@@ -787,6 +787,11 @@ fun HomeScreen(
+
+     // key derived providers on scroll progress state so rotation or home style changes never capture stale delegates
+     val heroScrollProgressProvider = remember(heroScrollProgressState) { { heroScrollProgressState.value } }
++    val homeMediaHeader = com.mochyy.mochymusic.LocalHomeMediaHeader.current
++    val mediaHeader by remember(usesHero, heroScrollProgressState) {
++        derivedStateOf { usesHero && heroScrollProgressState.value < .5f }
++    }
++    androidx.compose.runtime.SideEffect { homeMediaHeader.value = mediaHeader }
+     val topGlowVisibility = remember(heroScrollProgressState) { { 1f - heroScrollProgressState.value } }
+     val disableBlurState = rememberPreference(com.mochyy.mochymusic.constants.DisableBlurKey, defaultValue = false)
+     val obscuredState = com.mochyy.mochymusic.LocalAppContentObscured.current
+@@ -1350,7 +1355,7 @@ fun HomeScreen(
+                 modifier = Modifier
+                     .fillMaxSize()
+             ) {
+-                val backgroundColor = Color.Black
++                val backgroundColor = if (mediaHeader) LookTheme.mediaSurface else LookTheme.pageSurface
+                 CompositionLocalProvider(
+                     com.mochyy.mochymusic.ui.component.LocalGridItemPadding provides 0.dp
+                 ) {
+@@ -1912,16 +1917,16 @@ fun HomeScreen(
+                                 // every stop is black, so the fade is built once and only its alpha follows the scroll
+                                 val fade = if (progressiveBar) {
+                                     Brush.verticalGradient(
+-                                        0f to Color.Black.copy(alpha = 0.9f),
+-                                        0.3f to Color.Black.copy(alpha = 0.6f),
+-                                        0.6f to Color.Black.copy(alpha = 0.3f),
++                                        0f to backgroundColor,
++                                        0.3f to backgroundColor.copy(alpha = 0.88f),
++                                        0.6f to backgroundColor.copy(alpha = 0.55f),
+                                         1f to Color.Transparent
+                                     )
+                                 } else {
+-                                    androidx.compose.ui.graphics.SolidColor(Color.Black.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
++                                    androidx.compose.ui.graphics.SolidColor(backgroundColor.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
+                                 }
+                                 onDrawBehind {
+-                                    if (!com.mochyy.mochymusic.ui.theme.LookTheme.glass) drawRect(brush = fade, alpha = heroScrollProgressProvider().coerceIn(0f, 1f))
++                                    if (!LookTheme.glass) drawRect(brush = fade, alpha = if (mediaHeader) heroScrollProgressProvider().coerceIn(0f, 1f) else 1f)
+                                 }
+                             }
+                     )
+@@ -1953,7 +1958,7 @@ fun HomeScreen(
+                         Icon(
+                             painter = painterResource(R.drawable.ic_mochy_mark),
+                             contentDescription = stringResource(R.string.app_name),
+-                            tint = LookTheme.ordinaryIcon(LookTheme.ink ?: Color.White),
++                            tint = if (mediaHeader) LookTheme.mediaIcon() else LookTheme.ordinaryIcon(Color.White),
+                             modifier = Modifier
+                                 .launchMarkTarget()
+                                 .size(HomeMarkWidth, HomeMarkHeight)
+@@ -1979,7 +1984,7 @@ fun HomeScreen(
+                                 fontSize = 32.sp,
+                                 letterSpacing = (-0.06).em,
+                             ),
+-                            color = LookTheme.ordinaryText(LookTheme.ink ?: Color.White),
++                            color = if (mediaHeader) LookTheme.mediaText() else LookTheme.ordinaryText(Color.White),
+                             maxLines = 1,
+                             modifier = Modifier.graphicsLayer {
+                                 val p = topBarProgressState.value
+@@ -1992,7 +1997,7 @@ fun HomeScreen(
+                     }
+
+                     Spacer(Modifier.weight(1f))
+-                    my.aksara.look.DashboardButton(Modifier.launchRise(order = 0, distance = HomeTopBarRise), tint = LookTheme.ordinaryIcon(Color.White))
++                    my.aksara.look.DashboardButton(Modifier.launchRise(order = 0, distance = HomeTopBarRise), tint = if (mediaHeader) LookTheme.mediaIcon() else LookTheme.ordinaryIcon(Color.White))
+                     val (profileAnchorMod, openProfilePopup) = rememberProfilePopupAnchor(
+                         anchorId = "home",
+                         navController = navController,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt
+index 66324cb..ec5506b 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/gesture/GestureScreen.kt
+@@ -200,7 +200,7 @@ fun CustomisationScreen(navController: NavController) {
+             contentAlignment = Alignment.TopCenter,
+             modifier = Modifier
+                 .fillMaxSize()
+-                .aksaraWallpaper(Color.Black),
++                .aksaraWallpaper(com.mochyy.mochymusic.ui.theme.LookTheme.pageSurface),
+         ) {
+             LazyColumn(
+                 state = listState,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt
+index 8c2fb7e..967b427 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryCollection.kt
+@@ -391,7 +391,7 @@ internal fun listeningTime(totalSeconds: Int): String {
+ private fun ViewSwitch(grid: Boolean, onChange: (Boolean) -> Unit) {
+     Row(
+         horizontalArrangement = Arrangement.spacedBy(4.dp),
+-        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f)).padding(3.dp),
++        modifier = Modifier.clip(RoundedCornerShape(50)).background(LookTheme.cardFill(Color(0xFF161618))).padding(3.dp),
+     ) {
+         ViewSwitchButton(R.drawable.grid_view, stringResource(R.string.lib_view_grid), selected = grid) { onChange(true) }
+         ViewSwitchButton(R.drawable.list, stringResource(R.string.lib_view_list), selected = !grid) { onChange(false) }
+@@ -406,7 +406,7 @@ private fun ViewSwitchButton(icon: Int, description: String, selected: Boolean,
+         modifier = Modifier
+             .size(26.dp)
+             .clip(CircleShape)
+-            .background(Color.White.copy(alpha = if (selected) 0.22f else 0f))
++            .background(if (selected) LookTheme.selectedSurface else Color.Transparent)
+             .combinedClickable(onClick = onClick),
+     ) {
+         Icon(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
+index da8f42e..8c61ebe 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/library/LibraryTabs.kt
+@@ -50,9 +50,9 @@ enum class LibraryTab(val labelRes: Int, val shelf: LibraryShelfKind? = null) {
+     Imported(R.string.library_tab_imported),
+ }
+
+-internal val ChipTrack get() = LookTheme.cardFill(Color(0xFF161618))
+-internal val Chip get() = if (LookTheme.glass) Color.Transparent else Color(0xFF232326)
+-internal val ChipSelected get() = if (LookTheme.glass) Color(0x4DFFFFFF) else Color(0xFF3D3D41)
++internal val ChipTrack get() = if (LookTheme.hostFlat) LookTheme.chromeSurface else LookTheme.cardFill(Color(0xFF161618))
++internal val Chip get() = if (LookTheme.glass) Color.Transparent else if (LookTheme.hostFlat) LookTheme.secondarySurface else Color(0xFF232326)
++internal val ChipSelected get() = if (LookTheme.hosted) LookTheme.selectedSurface else Color(0xFF3D3D41)
+
+ private val ChipTrackPadding = 3.dp
+ private val ChipGap = 4.dp
+@@ -145,7 +145,7 @@ private fun LibraryTabChip(tab: LibraryTab, isSelected: Boolean, onSelect: (Libr
+     ) {
+         Text(
+             text = stringResource(tab.labelRes),
+-            color = if (isSelected) SearchColors.Primary else LookTheme.ink(SearchColors.Primary.copy(alpha = 0.72f)),
++            color = if (LookTheme.hostFlat) my.aksara.look.AksaraLook.textInkFor(background) else SearchColors.Primary,
+             fontSize = 13.sp,
+             fontWeight = FontWeight.SemiBold,
+         )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/ProfileMorph.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/ProfileMorph.kt
+index 47c8838..31d35ff 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/ProfileMorph.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/ProfileMorph.kt
+@@ -347,7 +347,7 @@ private fun ProfileBackdrop(state: ProfileMorphState, dots: Boolean) {
+     Box(
+         modifier = Modifier
+             .fillMaxSize()
+-            .drawBehind { drawRect(Color.Black, alpha = state.backdrop.value) }
++            .drawBehind { drawRect(com.mochyy.mochymusic.ui.theme.LookTheme.pageSurface, alpha = state.backdrop.value) }
+             .then(
+                 if (dots) Modifier.recapDots(color = { ProfileDots }, alpha = { state.backdrop.value * state.backdrop.value })
+                 else Modifier,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
+index 30628c0..fa17415 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profile/UserProfilePage.kt
+@@ -91,11 +91,11 @@ internal val ProfilePhotoGrey = Color(0xFF4F4F4F)
+
+ // both match the id card's name and number in weight and tracking so the copies flying between them are the same text at both ends only bigger or smaller
+ private val ProfileNameStyleCache = com.mochyy.mochymusic.ui.theme.headingTextStyle(
+-    TextStyle(fontWeight = FontWeight.Bold, fontSize = 60.sp, lineHeight = 1.1.em, letterSpacing = (-0.05).em, color = Color.White),
++    TextStyle(fontWeight = FontWeight.Bold, fontSize = 60.sp, lineHeight = 1.1.em, letterSpacing = (-0.05).em),
+ )
+-internal val ProfileNameStyle: TextStyle get() = ProfileNameStyleCache.current()
++internal val ProfileNameStyle: TextStyle get() = ProfileNameStyleCache.current().copy(color = LookTheme.ordinaryText(Color.White))
+
+-internal val ProfileTagStyle = TextStyle(
++internal val ProfileTagStyle get() = TextStyle(
+     fontFamily = FontFamily.Monospace,
+     fontWeight = FontWeight.SemiBold,
+     fontSize = 11.sp,
+@@ -113,9 +113,9 @@ private val ListensCardGrey = Color(0xFF111111)
+ private val FigureGrey: Color get() = LookTheme.ink(Color(0xFF707070))
+
+ private val EmptyStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
+-    TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp, color = LookTheme.ink(Color.White.copy(alpha = 0.45f))),
++    TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp),
+ )
+-private val EmptyStyle: TextStyle get() = EmptyStyleCache.current()
++private val EmptyStyle: TextStyle get() = EmptyStyleCache.current().copy(color = LookTheme.faintInk(Color.White))
+
+ @Composable
+ internal fun UserProfilePage(
+@@ -163,7 +163,7 @@ internal fun UserProfilePage(
+             name = {
+                 Text(
+                     text = name,
+-                    style = nameStyle,
++                    style = nameStyle.copy(color = LookTheme.ordinaryText(Color.White)),
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis,
+                     onTextLayout = { state.target.nameLayout = it },
+@@ -255,7 +255,7 @@ private fun EditProfilePill(onClick: () -> Unit, modifier: Modifier = Modifier)
+             fontWeight = FontWeight.SemiBold,
+             fontSize = 12.5.sp,
+             letterSpacing = (-0.03).em,
+-            color = Color.White,
++            color = LookTheme.ordinaryText(Color.White),
+         ),
+         modifier = modifier
+             .clip(CircleShape)
+@@ -305,7 +305,7 @@ private fun ListensCard(total: ListenTotal, width: Dp, onClick: () -> Unit, modi
+         Row {
+             Text(
+                 text = stringResource(R.string.profile_total_listens),
+-                style = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = (-0.04).em, color = Color.White),
++                style = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = (-0.04).em, color = LookTheme.ordinaryText(Color.White)),
+                 modifier = Modifier.alignByBaseline(),
+             )
+             Spacer(Modifier.width(6.dp))
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt
+index 820858f..a49d607 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/profiles/WhosListening.kt
+@@ -211,7 +211,7 @@ fun WhosListening(onDone: () -> Unit) {
+                         else -> 1f
+                     }
+                 }
+-                .aksaraWallpaper(Color.Black)
++                .aksaraWallpaper(com.mochyy.mochymusic.ui.theme.LookTheme.pageSurface)
+                 // nothing under it takes a touch while someone's being picked
+                 .pointerInput(Unit) { detectTapGestures { } },
+         )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+index e6a0474..7c75244 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/search/SearchDesign.kt
+@@ -127,7 +127,7 @@ object SearchColors {
+     val Secondary: Color get() = LookTheme.ordinaryText(Color(0xFF9A9AA0))
+     val Placeholder: Color get() = LookTheme.ordinaryText(Color(0xFF77777D))
+
+-    fun page(pureBlack: Boolean): Color = LookTheme.background ?: Color.Black
++    fun page(pureBlack: Boolean): Color = LookTheme.pageSurface
+ }
+
+ val SearchCollapseEasing = CubicBezierEasing(0.57f, 0.53f, 0f, 1f)
+@@ -619,8 +619,9 @@ fun MoodTile(
+
+     // on the glass a tile has no colour of its own
+     val glass = LookTheme.glass
+-    val tileStart = remember(tint, glass) { if (glass) SearchColors.Tile else blendOver(tint.copy(alpha = 0.55f), SearchColors.Tile) }
+-    val tileEnd = remember(tint, glass) { if (glass) SearchColors.Tile else blendOver(tint.copy(alpha = 0.16f), SearchColors.Tile) }
++    val tile = SearchColors.Tile
++    val tileStart = remember(tint, glass, tile) { if (glass) tile else blendOver(tint.copy(alpha = 0.18f), tile) }
++    val tileEnd = remember(tint, glass, tile) { if (glass) tile else blendOver(tint.copy(alpha = 0.08f), tile) }
+     val tileBrush = remember(tileStart, tileEnd) {
+         Brush.horizontalGradient(colors = listOf(tileStart, tileEnd))
+     }
+@@ -827,7 +828,7 @@ fun SearchCategoryRow(
+                 val w = pillW.value
+                 if (w > 1f) {
+                     drawRoundRect(
+-                        color = Color.White,
++                        color = if (LookTheme.hosted) LookTheme.selectedSurface else Color.White,
+                         topLeft = Offset(pillX.value, 0f),
+                         size = Size(w, size.height),
+                         cornerRadius = radius,
+@@ -840,7 +841,7 @@ fun SearchCategoryRow(
+         categories.forEachIndexed { index, label ->
+             val selected = index == selectedIndex
+             val labelColor by animateColorAsState(
+-                targetValue = if (selected) Color.Black else SearchColors.Primary,
++                targetValue = if (selected && !LookTheme.hosted) Color.Black else if (LookTheme.hostFlat && selected) my.aksara.look.AksaraLook.textInkFor(LookTheme.selectedSurface) else SearchColors.Primary,
+                 animationSpec = tween(220),
+                 label = "categoryLabelColor_$index",
+             )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
+index d1ad8a7..14ddc99 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/ProfileScreen.kt
+@@ -193,6 +193,7 @@ import com.mochyy.mochymusic.utils.rememberPreference
+ import com.mochyy.mochymusic.viewmodels.UserProfileViewModel
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.filterNotNull
+ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.launch
+@@ -240,9 +241,9 @@ private object MochyGreeting {
+ private enum class HeaderStage { Collapsed, Pulling, Expanding, Expanded, Scanning, Invalid, Story }
+
+ private val PageCard = Color(0xFF131313)
+-private val HeaderSurfaceDark = Color(0xFF0A0A0A)
+-private val HeaderSurfaceDots = Color(0xFF161616)
+-private val HeaderSurfaceText = Color(0xFF121212)
++private val HeaderSurfaceDark get() = LookTheme.pageSurface
++private val HeaderSurfaceDots get() = LookTheme.ordinaryIcon(Color.White).copy(alpha = .07f)
++private val HeaderSurfaceText get() = LookTheme.ordinaryText(Color.White).copy(alpha = .06f)
+ private val CardDateShort: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd/yy")
+
+ @Composable
+@@ -305,6 +306,10 @@ fun ProfileScreen(navController: NavController) {
+     // ---- header state -------------------------------------------------------------------------
+     var stage by remember { mutableStateOf(HeaderStage.Collapsed) }
+     var expand by remember { mutableFloatStateOf(0f) }
++    val profileMediaHeader = com.mochyy.mochymusic.LocalProfileMediaHeader.current
++    LaunchedEffect(profileMediaHeader) {
++        snapshotFlow { expand > .5f }.distinctUntilChanged().collect { profileMediaHeader.value = it }
++    }
+     var expandJob by remember { mutableStateOf<Job?>(null) }
+     var pullPx by remember { mutableFloatStateOf(0f) }
+     var downInHeader by remember { mutableStateOf(false) }
+@@ -482,11 +487,11 @@ fun ProfileScreen(navController: NavController) {
+     val bottomBarInset = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+
+     // the Mochy page, and over it the profile page when the card has been tapped
+-    Box(modifier = Modifier.fillMaxSize().aksaraWallpaper(Color.Black)) {
++    Box(modifier = Modifier.fillMaxSize().aksaraWallpaper(LookTheme.pageSurface)) {
+         BoxWithConstraints(
+             modifier = Modifier
+                 .fillMaxSize()
+-                .aksaraWallpaper(Color.Black)
++                .aksaraWallpaper(LookTheme.pageSurface)
+                 .onGloballyPositioned { coords ->
+                     val p = coords.positionOnScreen()
+                     if (kotlin.math.abs(p.x - rootOnScreen.x) > 0.5f || kotlin.math.abs(p.y - rootOnScreen.y) > 0.5f) {
+@@ -835,18 +840,18 @@ fun ProfileScreen(navController: NavController) {
+                                 text = if (invalid) stringResource(
+                                             R.string.profile_come_back_later,
+                                         ) else stringResource(R.string.profile_scratch_hint),
+-                                style = PageTitle.copy(fontSize = 20.sp, textAlign = TextAlign.Center),
++                                style = PageTitle.copy(fontSize = 20.sp, textAlign = TextAlign.Center, color = LookTheme.mediaText()),
+                                 modifier = Modifier.graphicsLayer { alpha = if (invalid) 1f else 1f - scratch.dissolve.value },
+                             )
+                             if (invalid) {
+                                 Text(
+                                     text = (recap as? RecapAvailability.NotYet)?.comeBackText?.invoke(context).orEmpty(),
+-                                    style = PageTitle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = LookTheme.ink(Color.White.copy(alpha = 0.6f))),
++                                    style = PageTitle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = LookTheme.mediaText()),
+                                     modifier = Modifier.padding(top = 6.dp),
+                                 )
+                                 Text(
+                                     text = stringResource(R.string.profile_swipe_up_to_close),
+-                                    style = MonoSmall.copy(color = Color.White.copy(alpha = 0.35f)),
++                                    style = MonoSmall.copy(color = LookTheme.mediaText()),
+                                     modifier = Modifier.padding(top = 26.dp),
+                                 )
+                             }
+@@ -859,12 +864,12 @@ fun ProfileScreen(navController: NavController) {
+                     val sheetModifier = if (landscape) {
+                         Modifier
+                             .fillMaxWidth()
+-                            .aksaraWallpaper(Color.Black)
++                            .aksaraWallpaper(LookTheme.pageSurface)
+                     } else {
+                         Modifier
+                             .fillMaxWidth()
+                             .clip(RoundedCornerShape(topStart = SheetCornerDp, topEnd = SheetCornerDp))
+-                            .aksaraWallpaper(Color.Black)
++                            .aksaraWallpaper(LookTheme.pageSurface)
+                     }
+                     Column(
+                         modifier = sheetModifier
+@@ -984,7 +989,7 @@ fun ProfileScreen(navController: NavController) {
+                         state = glassState,
+                         onWallpaper = true,
+                         maxBlurRadius = { 55f },
+-                        foundationColor = Color.Black.copy(alpha = 0.55f),
++                        foundationColor = LookTheme.pageSurface.copy(alpha = 0.55f),
+                         direction = BlurDirection.BottomToTop,
+                         steps = 3,
+                         obscured = { obscured.value },
+@@ -999,10 +1004,10 @@ fun ProfileScreen(navController: NavController) {
+                             .drawWithCache {
+                                 val fade = if (progressiveBar) {
+                                     Brush.verticalGradient(
+-                                        listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent),
++                                        listOf(LookTheme.pageSurface, LookTheme.pageSurface.copy(alpha = 0.85f), Color.Transparent),
+                                     )
+                                 } else {
+-                                    androidx.compose.ui.graphics.SolidColor(Color.Black.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
++                                    androidx.compose.ui.graphics.SolidColor(LookTheme.pageSurface.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
+                                 }
+                                 onDrawBehind {
+                                     if (!LookTheme.glass) drawRect(brush = fade, alpha = collapseProgress.value)
+@@ -1025,7 +1030,7 @@ fun ProfileScreen(navController: NavController) {
+                     Icon(
+                         painter = painterResource(R.drawable.ic_mochy_mark),
+                         contentDescription = stringResource(R.string.app_name),
+-                        tint = Color.White,
++                        tint = LookTheme.ordinaryIcon(Color.White),
+                         modifier = Modifier
+                             .size(width = 31.dp, height = 34.dp)
+                             .graphicsLayer {
+@@ -1176,9 +1181,9 @@ private val TopBarLogoTop = 32.dp
+ private fun collapsedHeaderPx(top: Float, cardH: Float, density: Float): Float = top + CardTopDp * density + cardH + 58f * density
+
+ private val PageTitleCache = com.mochyy.mochymusic.ui.theme.headingTextStyle(
+-    TextStyle(fontWeight = FontWeight.Bold, fontSize = 23.sp, letterSpacing = (-0.6).sp, color = Color.White),
++    TextStyle(fontWeight = FontWeight.Bold, fontSize = 23.sp, letterSpacing = (-0.6).sp),
+ )
+-private val PageTitle: TextStyle get() = PageTitleCache.current()
++private val PageTitle: TextStyle get() = PageTitleCache.current().copy(color = LookTheme.ordinaryText(Color.White))
+
+ private val MonoSmall = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+
+@@ -1319,7 +1324,7 @@ private fun MascotBannerCard(
+                     fontSize = 22.sp,
+                     lineHeight = 25.sp,
+                     letterSpacing = (-0.6).sp,
+-                    color = Color.White,
++                    color = LookTheme.ordinaryText(Color.White),
+                 ),
+                 maxLines = 1,
+                 overflow = TextOverflow.Ellipsis,
+@@ -1429,7 +1434,7 @@ private fun VersionCard(
+                             fontSize = figureSp(44f * k),
+                             lineHeight = figureSp(44f * k),
+                             letterSpacing = (-1.9).sp,
+-                            color = Color.White,
++                            color = LookTheme.ordinaryText(Color.White),
+                             platformStyle = PlatformTextStyle(includeFontPadding = false),
+                         ),
+                         maxLines = 1,
+@@ -1498,7 +1503,7 @@ private fun DeveloperCard(onClick: () -> Unit) {
+                 fontWeight = FontWeight.Bold,
+                 fontSize = 15.sp,
+                 letterSpacing = (-0.4).sp,
+-                color = Color.White,
++                color = LookTheme.ordinaryText(Color.White),
+             ),
+             maxLines = 1,
+             overflow = TextOverflow.Ellipsis,
+@@ -1562,7 +1567,7 @@ private fun SocialsTile(onClick: () -> Unit) {
+                     fontSize = 24.sp,
+                     lineHeight = 27.sp,
+                     letterSpacing = (-0.6).sp,
+-                    color = Color.White,
++                    color = LookTheme.ordinaryText(Color.White),
+                 ),
+                 maxLines = 1,
+                 overflow = TextOverflow.Ellipsis,
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
+index e82772d..3946a0f 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/settings/modules/ModuleTakeover.kt
+@@ -108,7 +108,7 @@ private fun TakeoverPage(
+     val subject = rememberPageSubject(name, entry)
+     if (name == "mochy_settings") {
+         // settings takeover always pins a native escape bar above the module page so Modules and native Settings can never be hidden
+-        Column(Modifier.fillMaxSize().aksaraWallpaper(Color.Black)) {
++        Column(Modifier.fillMaxSize().aksaraWallpaper(com.mochyy.mochymusic.ui.theme.LookTheme.pageSurface)) {
+             ModuleSafetyBanner(
+                 moduleName = module.module.info.name,
+                 onOpenModules = { navController.navigate("modules") },
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
+index 248c817..26b1d12 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/LookTheme.kt
+@@ -28,30 +28,39 @@ object LookTheme {
+     /** Aksara's glass over Aksara's wallpaper. A look or a background picked inside Mochy takes its place. */
+     val glass: Boolean get() = AksaraLook.isGlass
+
+-    /** what a page paints behind itself: nothing while the wallpaper is to be seen */
+-    val page: Color get() = if (glass) Color.Transparent else background ?: if(!AksaraLook.fixed && AksaraLook.current.theme==AksaraLook.Theme.LIGHT) Color(0xFFF5F1EB) else Color.Black
+-
+-    /** a dark card or button as a soft fill on the glass, every other colour as it is */
++    /** The default UI is hosted. An explicitly installed skin can own its artwork, not global typography. */
++    val hosted: Boolean get() = !AksaraLook.fixed
++    val hostFlat: Boolean get() = hosted && !glass
++    val pageSurface: Color get() = if (hosted) AksaraLook.pageColor else background ?: Color.Black
++    val chromeSurface: Color get() = if (hosted) AksaraLook.surfaceColor else surface ?: pageSurface
++    val secondarySurface: Color get() = if (hosted) AksaraLook.secondarySurfaceColor else surface ?: pageSurface
++    val selectedSurface: Color get() = if (glass) AksaraLook.textInk.copy(alpha = .16f)
++        else if (hosted) AksaraLook.selectedSurfaceColor else surface ?: pageSurface
++    /** Wallpaper is painted by its existing native optical layer; do not replace it with opaque chrome. */
++    val page: Color get() = if (glass) Color.Transparent else pageSurface
++
++    /** Neutral ordinary card/pill backgrounds resolve as a pair with host foreground.
++     * Album, player and other intentionally coloured artwork use their own contextual fills. */
+     fun glassFill(color: Color): Color = when {
+-        !AksaraLook.fixed && AksaraLook.current.theme==AksaraLook.Theme.LIGHT && isPlain(color) && color!=Color.Black -> Color(0xFFE9E2D9)
+-        !glass || !isPlain(color) || color == Color.Black -> color
+-        color.red < 0.1f -> Color(0x1FFFFFFF)
+-        else -> Color(0x29FFFFFF)
++        hostFlat && isGrey(color) && color.red < .3f -> secondarySurface.copy(alpha = color.alpha)
++        !glass || !isPlain(color) -> color
++        else -> AksaraLook.textInk.copy(alpha = if (color.red < .1f) .12f else .16f)
+     }
+
+-    /** Exposed app chrome follows the host. Artwork/album/player tones do not use these roles. */
+-    private val ordinarySurface: Color get() = surface ?: background ?: Color.Black
+-    fun ordinaryText(fallback:Color):Color = if(glass || !AksaraLook.fixed) AksaraLook.textInk else AksaraLook.textInkFor(ordinarySurface)
+-    fun ordinaryIcon(fallback:Color):Color = if(glass || !AksaraLook.fixed) AksaraLook.iconInk else AksaraLook.iconInkFor(ordinarySurface)
++    private val ordinarySurface: Color get() = chromeSurface
++    fun ordinaryText(fallback: Color): Color = if (glass) AksaraLook.textInk else AksaraLook.textInkFor(ordinarySurface)
++    fun ordinaryIcon(fallback: Color): Color = if (glass) AksaraLook.iconInk else AksaraLook.iconInkFor(ordinarySurface)
++    fun ink(color: Color): Color = if (color.red > .27f && isGrey(color)) ordinaryText(color) else color
++    fun iconInk(color: Color): Color = if (color.red > .27f && isGrey(color)) ordinaryIcon(color) else color
++    fun faintInk(color: Color): Color = ordinaryText(color)
++    fun divider(color: Color): Color = ordinaryIcon(color).copy(alpha = .28f)
+
+-    /** Neutral (non-semantic) text/icon helpers for existing ordinary UI sites. */
+-    fun ink(color: Color): Color = if (color.red > 0.27f && isGrey(color)) ordinaryText(color) else color
+-    fun iconInk(color: Color): Color = if (color.red > 0.27f && isGrey(color)) ordinaryIcon(color) else color
+-    fun faintInk(color: Color): Color = ordinaryText(color).copy(alpha=.70f)
+-    fun divider(color: Color): Color = ordinaryIcon(color).copy(alpha=.28f)
++    fun decoration(color: Color): Color = if (glass || hostFlat) ordinaryIcon(color).copy(alpha = .12f) else color
+
+-    /** a shape that only decorates a card, dark on mochy's black and light on the glass */
+-    fun decoration(color: Color): Color = if (glass) Color(0x29FFFFFF) else color
++    /** Contextual media contrast is against the actual media foundation, not the global page. */
++    val mediaSurface: Color get() = Color(0xFF131313)
++    fun mediaText(): Color = AksaraLook.textInkFor(mediaSurface)
++    fun mediaIcon(): Color = AksaraLook.iconInkFor(mediaSurface)
+
+     private fun isGrey(color: Color): Boolean =
+         maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue) < 0.06f
+@@ -145,7 +154,7 @@ object LookTheme {
+     fun cardFill(color: Color): Color = if (border != null || noGrey) surface ?: background ?: color else glassFill(color)
+
+     /** image or box placeholder without grey when a look theme is active */
+-    fun placeholderFill(fallback: Color): Color = if (noGrey) surface ?: background ?: Color.Black else fallback
++    fun placeholderFill(fallback: Color): Color = if (hosted) secondarySurface else if (noGrey) surface ?: background ?: Color.Black else fallback
+ }
+
+ // a pill or a button's fill, or just its outline in the theme's line colour when the theme draws things as lines
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+index 1f1eb65..c3c592d 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+@@ -93,18 +93,31 @@ fun MochyTheme(
+     val baseColorScheme = if(dark) DarkBaseColorScheme else LightBaseColorScheme
+     val textInk=AksaraLook.textInk
+     val iconInk=AksaraLook.iconInk
+-    val colorScheme=remember(baseColorScheme,pureBlack,dark,look,follows,textInk,iconInk) {
+-        val base=(if(dark&&pureBlack)baseColorScheme.pureBlack(true) else baseColorScheme).withLook(look)
++    val paper = AksaraLook.pageColor
++    val sheet = AksaraLook.surfaceColor
++    val raised = AksaraLook.secondarySurfaceColor
++    val selected = AksaraLook.selectedSurfaceColor
++    val colorScheme=remember(baseColorScheme,pureBlack,dark,look,follows,textInk,iconInk,paper,sheet,raised,selected) {
++        val original=(if(dark&&pureBlack)baseColorScheme.pureBlack(true) else baseColorScheme).withLook(look)
++        val base = if (follows) original.copy(
++            background=paper, surface=sheet, surfaceVariant=raised, surfaceTint=sheet,
++            surfaceDim=paper, surfaceBright=sheet, surfaceContainerLowest=paper,
++            surfaceContainerLow=sheet, surfaceContainer=sheet, surfaceContainerHigh=raised,
++            surfaceContainerHighest=raised, primaryContainer=selected, secondaryContainer=raised,
++            tertiaryContainer=raised, inverseSurface=textInk, inverseOnSurface=AksaraLook.textInkFor(textInk),
++            outline=iconInk.copy(alpha=.38f), outlineVariant=iconInk.copy(alpha=.22f)
++        ) else original
+         // A locally chosen background never takes ownership of ordinary Settings ink.
+-        val pageText=if(follows) textInk else AksaraLook.textInkFor(base.background)
+-        val sheetText=if(follows) textInk else AksaraLook.textInkFor(base.surface)
+-        val glyph=if(follows) iconInk else AksaraLook.iconInkFor(base.surface)
+-        val onIcon=if(glyph.luminance()>.35f) Color.Black else Color.White
++        val pageText=AksaraLook.textInkFor(base.background)
++        val sheetText=AksaraLook.textInkFor(base.surface)
++        val glyph=AksaraLook.iconInkFor(base.surface)
++        val onIcon=AksaraLook.textInkFor(glyph)
+         base.copy(primary=glyph,onPrimary=onIcon,secondary=glyph,onSecondary=onIcon,
+             tertiary=glyph,onTertiary=onIcon,onBackground=pageText,onSurface=sheetText,
+-            onSurfaceVariant=if(follows) textInk else AksaraLook.textInkFor(base.surfaceVariant),
++            onSurfaceVariant=AksaraLook.textInkFor(base.surfaceVariant),
+             onPrimaryContainer=AksaraLook.textInkFor(base.primaryContainer),
+-            onSecondaryContainer=AksaraLook.textInkFor(base.secondaryContainer))
++            onSecondaryContainer=AksaraLook.textInkFor(base.secondaryContainer),
++            onTertiaryContainer=AksaraLook.textInkFor(base.tertiaryContainer))
+     }
+
+     val resolvedFonts = AppFonts.resolvedFonts()

@@ -494,7 +494,10 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     // The spring runs a little past its target. Past zero that is a negative height, which layout refuses with a crash.
     val islandSlotHeight=islandSlotSpring.coerceAtLeast(0.dp)
     val headerBisik=remember{mutableStateOf<String?>(null)}
-    CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
+    // Selection follows currentPage after routing commits, never the requested tap.
+    val activeDestination=WorkspaceDestination.entries.firstOrNull{it.page==currentPage}?:WorkspaceDestination.CHAT
+    val navigationIndicator=workspaceIndicatorProgress(activeDestination,motionBudget&&aksaraAnimationsEnabled())
+    CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry,LocalWorkspaceNavigationIndicator provides navigationIndicator) {
     CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceActionError provides attachmentError,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceBisik provides headerBisik,LocalWorkspaceIslandOpen provides {islandOpen=true}){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalWorkspaceVisibleFocus provides pageFocusForIsland) {

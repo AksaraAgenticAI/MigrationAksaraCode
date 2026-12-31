@@ -234,5 +234,7 @@ test("all four workspace sections state actual abilities and upstream limits",()
  assert.match(cross,/explore.read is read-only/);
  assert.match(cross,/not a dispatched AI action/);
  assert.match(cross,/never claim transfer/i);
- assert.match(section("bisik-identity").text,/hotfix berasingan/);
+ assert.match(section("bisik-identity").text,/launcher, splash, shortcuts dan About Aksara/);
+ assert.match(section("bisik-identity").text,/64dp dalam header 72dp/);
+ assert.doesNotMatch(section("bisik-identity").text,/hotfix berasingan/);
 });

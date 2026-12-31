@@ -132,7 +132,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                 }
             } else Column(stage.padding(horizontal=if(peeking)20.dp else 26.dp),horizontalAlignment=if(peeking)Alignment.Start else Alignment.CenterHorizontally){
                 Spacer(Modifier.weight(1f))
-                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.aksara_icon_transparent),"Aksara",Modifier.size(if(wide)64.dp else 96.dp).graphicsLayer{ scaleX=1f+measuredLevel*.1f;scaleY=scaleX })
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(my.aksara.nativeapp.R.drawable.bisik_brand),"Aksara",Modifier.size(if(wide)64.dp else 96.dp).graphicsLayer{ scaleX=1f+measuredLevel*.1f;scaleY=scaleX })
                 Spacer(Modifier.height(8.dp))
                 VoiceInk({measuredLevel},audioMotion,if(flatTheme)AksaraColors.text else VoiceInkColour,if(flatTheme)Color.Transparent else VoiceInkHalo,
                     Modifier.fillMaxWidth(if(peeking).68f else .86f).height(if(wide)56.dp else 96.dp).semantics{testTag="voice-ink"})

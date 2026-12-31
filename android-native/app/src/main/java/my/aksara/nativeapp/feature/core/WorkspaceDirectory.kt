@@ -2,6 +2,7 @@ package my.aksara.nativeapp.feature.core
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -84,10 +85,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         }else if(persona){
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
         }else{
-            if(!core)Row(Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                AksaraButton("Aksara Playground",{cortex=false;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(!cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
-                AksaraButton("Cortex Ubuntu LTS",{cortex=true;category=null},Modifier.weight(1f),height=42.dp,contentColor=if(cortex)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
-            }
+            if(!core)ExploreCategorySelector(cortex){next->cortex=next;category=null}
             BoxWithConstraints(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
                 val columns=if(core)2 else DashboardLayout.columns(maxWidth.value,androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 val fit=dashboardTitleFit(cards,maxWidth,columns)
@@ -117,6 +115,26 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             launchCard=cards.firstOrNull{it.category==title}?.id
             if(cortex)module.route?.let{navigation?.fromDirectory(destination,it,cortex=true)}
             else openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
+        }
+    }
+}
+
+/** Same measured title, icon slot, shape, height and padding as Core's cards. */
+@Composable private fun ExploreCategorySelector(cortex:Boolean,onCategory:(Boolean)->Unit){
+    val selectors=remember{listOf(
+        DashboardModule("category-aksara","Aksara Playground","","grid"),
+        DashboardModule("category-cortex","Cortex Ubuntu LTS","","terminal")
+    )}
+    BoxWithConstraints(Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
+        val fit=dashboardTitleFit(selectors,maxWidth,2)
+        val heights=dashboardCardHeights(selectors,maxWidth,2,fit)
+        Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal=DashboardLayout.PADDING.dp,vertical=8.dp),
+            horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)){
+            selectors.forEachIndexed{index,module->
+                Box(Modifier.weight(1f)){
+                    DashboardCard(module,heights[index],fit,selected=(index==1)==cortex){onCategory(index==1)}
+                }
+            }
         }
     }
 }

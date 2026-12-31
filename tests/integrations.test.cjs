@@ -134,3 +134,62 @@ test('a song is followed on the clock its player uses, with the time of every wo
     assert.ok(mochy.includes(`"${key}"`) && bridge.includes(`"${key}"`), key);
   }
 });
+
+
+// These regressions came from independently themed integrated screens. Keep the
+// source contracts executable even when the CI source-check has not prepared
+// Gradle checkouts yet.
+test('Browser incognito disables the shared glass only in its private process', () => {
+  const patch = read('android-native/integrations/browser/patches/0004-private-window-appearance.patch');
+  const layout = read('android-native/integrations/browser/overlay/app/src/main/java/acr/browser/lightning/aksara/BrowserLook.kt');
+  const original = read('android-native/integrations/browser/patches/0001-run-inside-aksara.patch');
+  assert.match(original, /android:process=":browser_incognito"/);
+  assert.match(layout, /Theme\.GLASS -> if \(incognito\) AppTheme\.BLACK else AppTheme\.DARK/);
+  assert.match(patch, /AksaraLook\.fixed = incognito[\s\S]*AksaraWindows\(\)\.follow/);
+  assert.match(layout, /AksaraLook\.textInkFor\(baseColors\(\)\.surface\)/);
+  assert.match(layout, /AksaraLook\.iconInkFor\(baseColors\(\)\.surface\)/);
+});
+
+test('Stream fixed and automatic modes share the cream and neutral Material palette', () => {
+  const patch = read('android-native/integrations/newpipe/patches/0007-shared-material-appearance.patch');
+  const palette = read('android-native/integrations/newpipe/overlay/shared/src/commonMain/kotlin/net/newpipe/app/aksara/Aksara.kt');
+  const bridge = read('android-native/integrations/newpipe/overlay/shared/src/androidMain/kotlin/net/newpipe/app/aksara/Aksara.android.kt');
+  assert.match(patch, /^\+\s*AppearancePreferences\.THEME_LIGHT -> aksaraLightScheme$/m);
+  assert.match(patch, /^\+\s*AppearancePreferences\.THEME_DARK -> aksaraDarkScheme$/m);
+  assert.match(patch, /^\+\s*AppearancePreferences\.THEME_BLACK -> aksaraBlackScheme$/m);
+  assert.match(patch, /^\+\s*AksaraLook\.fixed = theme != AppearancePreferences\.THEME_AUTO_DEVICE$/m);
+  assert.match(patch, /^\+\s*else -> if \(AksaraLook\.current\.theme == AksaraLook\.Theme\.LIGHT\)/m);
+  assert.doesNotMatch(patch, /^\+.*MODE_NIGHT_FOLLOW_SYSTEM/m);
+  assert.match(bridge, /wallpaper\(MaterialTheme\.colorScheme\.background\)/);
+  assert.match(palette, /background = HostPalette\.lightBackground/);
+  assert.match(palette, /aksaraBlackScheme = aksaraDarkScheme\.copy\([\s\S]*surfaceContainerHigh = Color\(0xFF0B0B0B\)/);
+  assert.match(palette, /surfaceTint = Color\.Transparent/);
+});
+
+test('Warden Material modals inherit the actual palette not stock M3 colors', () => {
+  const patch = read('android-native/integrations/warden/patches/0006-global-material-containers.patch');
+  for (const mapping of ['primaryContainer = surfaceVariant','secondaryContainer = surfaceVariant','tertiaryContainer = surfaceVariant','surfaceContainerLowest = flatPage','surfaceContainerLow = surface','surfaceContainer = surface','surfaceContainerHigh = surface','surfaceContainerHighest = surfaceVariant']) {
+    assert.ok(patch.split('\n').some(line => line.startsWith('+') && line.includes(mapping)), mapping);
+  }
+  assert.match(patch, /isDark && !AksaraLook\.usesDarkGlassInk/);
+  assert.match(patch, /surfaceTint = androidx\.compose\.ui\.graphics\.Color\.Transparent/);
+  const artwork=read('android-native/integrations/warden/patches/0007-report-artwork-ink.patch');
+  assert.match(artwork, /^\+.*MaterialIcon\(.*Color\(0xFFF4F7FB\)/m);
+});
+
+test('Stream XML bridge and Android Compose use the canonical shared palette', () => {
+  const host=read('android-native/integrations/look/src/main/java/my/aksara/look/AksaraLook.kt');
+  const xml=read('android-native/integrations/newpipe/patches/0004-aksara-look.patch');
+  const bridge=read('android-native/integrations/newpipe/overlay/shared/src/androidMain/kotlin/net/newpipe/app/aksara/Aksara.android.kt');
+  const warden=read('android-native/integrations/warden/patches/0008-shared-palette.patch');
+  const roles={light_background_color:'lightBackground',light_dialog_background_color:'lightSurface',light_card_item_background_color:'lightSurface',light_card_item_contrast_color:'lightSecondarySurface',dark_dialog_background_color:'darkSecondarySurface',dark_card_item_background_color:'darkSecondarySurface',dark_card_item_contrast_color:'darkSelectedSurface'};
+  for(const [name,role] of Object.entries(roles)) {
+    const rgb=host.match(new RegExp('val '+role+' = Color\\(0xFF([0-9A-Fa-f]{6})\\)'))?.[1];
+    assert.ok(rgb, role);
+    assert.ok(xml.includes('name="'+name+'">#'+rgb+'</color>'), name);
+    assert.ok(bridge.includes('= AksaraPalette.'+role), role);
+    assert.ok(warden.includes('= AksaraPalette.'+role), role);
+  }
+  assert.match(bridge, /actual val darkBackground: Color get\(\) = AksaraPalette.darkBackground/);
+  assert.match(warden, /background = AksaraPalette.darkBackground/);
+});

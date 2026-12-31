@@ -1,0 +1,20 @@
+diff --git a/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt b/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
+--- a/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
++++ b/feature-apps/src/main/java/dev/warden/apps/ReportCard.kt
+@@ -23,6 +23,7 @@
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.HorizontalDivider
+ import dev.warden.design.Icon
++import androidx.compose.material3.Icon as MaterialIcon
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.rememberModalBottomSheetState
+ import androidx.compose.runtime.Composable
+@@ -188,7 +189,7 @@
+             Text(r.companies.take(MAX_LISTED).joinToString("  ·  "), style = Warden.type.body, color = paper)
+         }
+         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+-            Icon(painterResource(DesignR.drawable.ph_shield_check), null, Modifier.size(16.dp), tint = Color(0xFFF4F7FB))
++            MaterialIcon(painterResource(DesignR.drawable.ph_shield_check), null, Modifier.size(16.dp), tint = Color(0xFFF4F7FB))
+             Text(stringResource(R.string.report_footer, g.score), style = Warden.type.caption, color = muted)
+         }
+     }

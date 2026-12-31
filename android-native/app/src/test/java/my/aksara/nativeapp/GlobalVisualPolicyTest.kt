@@ -2,6 +2,7 @@ package my.aksara.nativeapp
 import androidx.compose.ui.graphics.Color
 import my.aksara.nativeapp.core.design.*
 import org.junit.Assert.*
+import my.aksara.look.AksaraLook
 import org.junit.Test
 class GlobalVisualPolicyTest {
     @Test fun weightsRetainHierarchy(){
@@ -54,6 +55,26 @@ class GlobalVisualPolicyTest {
         assertEquals(p.lightMuted,p.readableNeutralInk(p.lightMuted,p.lightSurface))
         val semantic=Color(0xFFA52D32)
         assertEquals(semantic,p.readableNeutralInk(semantic,p.lightBackground))
+    }
+    @Test fun integratedOpaqueRolesFollowGlobalAndContrastMediaLocally(){
+        val before=AksaraLook.current
+        val p=AksaraVisualPolicy
+        try{
+            for(theme in AksaraLook.Theme.entries){
+                for(bright in listOf(false,true)){
+                    AksaraLook.start{AksaraLook(theme,"",0,darkGlassInk=bright){null}}
+                    val surfaces=listOf(AksaraLook.pageColor,AksaraLook.surfaceColor,AksaraLook.secondarySurfaceColor,AksaraLook.selectedSurfaceColor)
+                    assertTrue(surfaces.all{it.alpha==1f})
+                    if(theme==AksaraLook.Theme.LIGHT)
+                        assertEquals(listOf(p.lightBackground,p.lightSurface,p.lightSecondarySurface,p.lightSelectedSurface),surfaces)
+                    if(theme==AksaraLook.Theme.DARK)assertEquals(Color.Black,surfaces.first())
+                    for(surface in surfaces+listOf(Color.Black,Color.White)){
+                        assertTrue(p.contrastRatio(AksaraLook.textInkFor(surface),surface)>=4.5f)
+                        assertTrue(p.contrastRatio(AksaraLook.iconInkFor(surface),surface)>=3f)
+                    }
+                }
+            }
+        }finally{AksaraLook.start{before}}
     }
     @Test fun shadowOnlyAtHighRisk(){
         val p=AksaraVisualPolicy
