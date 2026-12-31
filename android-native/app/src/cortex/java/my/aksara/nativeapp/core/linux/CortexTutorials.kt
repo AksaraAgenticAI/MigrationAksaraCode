@@ -2,6 +2,8 @@ package my.aksara.nativeapp.core.linux
 
 /** One text in both languages. */
 internal data class Bilingual(val en:String,val ms:String) { fun text(english:Boolean)=if(english)en else ms }
+internal data class CortexTutorialIndexLink(val subject:Bilingual,val label:Bilingual=subject)
+internal data class CortexTutorialIndexGroup(val heading:Bilingual,val links:List<CortexTutorialIndexLink>)
 internal data class CortexTutorialStep(val text:Bilingual,val command:String="")
 /** A place a tutorial opens: [route] is a workspace page, or the terminal itself. */
 internal enum class CortexTutorialPlace(val label:String,val route:String) {
@@ -39,6 +41,16 @@ internal object CortexTutorials {
     private val projects=b("Projects","Projek")
     private val storage=b("Storage","Storan")
     private val repair=b("When Something Fails","Bila Ada Masalah")
+
+    /** Documentation order is presentation only: the original subject names still resolve every lesson. */
+    val index=listOf(
+        CortexTutorialIndexGroup(b("Getting Started","Mula Di Sini"),listOf(
+            CortexTutorialIndexLink(start,b("Introduction","Pengenalan")),CortexTutorialIndexLink(terminal))),
+        CortexTutorialIndexGroup(b("Development","Pembangunan"),listOf(
+            CortexTutorialIndexLink(github),CortexTutorialIndexLink(ssh),CortexTutorialIndexLink(opencode),CortexTutorialIndexLink(projects))),
+        CortexTutorialIndexGroup(b("System","Sistem"),listOf(
+            CortexTutorialIndexLink(packages),CortexTutorialIndexLink(storage),CortexTutorialIndexLink(repair,b("Troubleshooting","Penyelesaian Masalah"))))
+    )
 
     val all=listOf(
         CortexTutorial("install-ubuntu",start,b("Install Ubuntu","Pasang Ubuntu"),
@@ -246,6 +258,11 @@ internal object CortexTutorials {
             b("Chats, writings and settings of Aksara are outside Ubuntu and stay.","Chat, tulisan dan tetapan Aksara berada di luar Ubuntu dan kekal."),CortexTutorialPlace.UBUNTU)
     )
 
-    fun search(query:String,english:Boolean):List<CortexTutorial> = all.filter{it.matches(query,english)}
+    fun search(query:String,english:Boolean):List<CortexTutorial> = all.filter{tutorial->
+        tutorial.matches(query,english)||index.any{group->
+            group.links.any{link->link.subject==tutorial.category&&
+                (link.label.text(english).contains(query.trim(),ignoreCase=true)||group.heading.text(english).contains(query.trim(),ignoreCase=true))}
+        }
+    }
     fun find(id:String):CortexTutorial? = all.firstOrNull{it.id==id}
 }

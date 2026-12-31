@@ -192,7 +192,7 @@ private val panelRadius=28.dp
         if(pinned.isNotEmpty()) {
             item("pinned",span=fullRow){DashboardSection(uiLabel("Pinned","Disemat"))}
             items(pinned,key={"pinned-"+it.startId},span={GridItemSpan(maxLineSpan)},contentType={"chat"}){session->
-                DashboardChatRow(conversationTitle(session,marks),session.messages.any{it.id==currentId},enabled,{onRestore(session.startId)}){onActions(session.startId)}
+                DashboardChatRow(conversationTitle(session,marks),session.messages.any{it.id==currentId},enabled,{onRestore(session.startId)},pinned=true){onActions(session.startId)}
             }
         }
         item("chats",span=fullRow){
@@ -340,19 +340,19 @@ private const val LAUNCH_MS=130
     }
 }
 
-@Composable private fun DashboardChatRow(title:String,current:Boolean,enabled:Boolean,onOpen:()->Unit,onActions:()->Unit) {
+@Composable private fun DashboardChatRow(title:String,current:Boolean,enabled:Boolean,onOpen:()->Unit,pinned:Boolean=false,onActions:()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically) {
         AksaraText(title,Modifier.weight(1f)
             .aksaraMotionCombinedClick(enabled=enabled,onLongClickLabel=uiLabel("Chat actions","Tindakan chat"),onLongClick=onActions,onClick=onOpen)
             .padding(horizontal=4.dp,vertical=11.dp),size=13.5f,line=18f,weight=if(current)650 else 500,
             color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)
-        DashboardMore(uiLabel("Chat actions","Tindakan chat")+": "+title,onActions)
+        DashboardMore(uiLabel("Chat actions","Tindakan chat")+": "+title,onActions,icon=if(pinned)"pin" else "more")
     }
 }
 
-@Composable private fun DashboardMore(description:String,onClick:()->Unit) {
+@Composable private fun DashboardMore(description:String,onClick:()->Unit,icon:String="more") {
     Box(Modifier.size(40.dp).aksaraBouncyClick(onClick=onClick).semantics{contentDescription=description},contentAlignment=Alignment.Center) {
-        AksaraIcon("more",Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
+        AksaraIcon(icon,Modifier.size(18.dp),AksaraUnifiedGlass.secondary)
     }
 }
 

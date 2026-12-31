@@ -331,15 +331,16 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{\s*if\(composerThinkingOpen\|\|composerThinkingPending\)\{composerThinkingPending=false;dismissComposerThinking\(\)\}\s*else \{focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true\}/);
   assert.match(s,/LaunchedEffect\(imeOpen,composerThinkingPending,screenActive,overlay\)\{\s*if\(!screenActive\|\|overlay!=null\)composerThinkingPending=false\s*else if\(composerThinkingPending&&!imeOpen\)\{\s*androidx\.compose\.runtime\.withFrameNanos \{ \}\s*composerThinkingOpen=true;composerThinkingPending=false/);
   assert.match(s,/\.onFocusChanged\{composerFocused=it\.isFocused;if\(it\.isFocused\)\{autoFollow=true;composerThinkingPending=false;composerThinkingOpen=false;composerThinkingClosing=false\}\}/);
-  assert.match(s,/ComposerThinkingPopover\(state,onRefresh,onDismiss=/);
+  assert.match(s,/ComposerThinkingPopover\(state,onDismiss=/);
  assert.match(thinking,/aksaraAttachmentEntrance\(/);
+ assert.doesNotMatch(thinking.slice(thinking.indexOf("fun ComposerThinkingPopover")),/AdaptiveAccessContent|AdaptiveMenuRoutes|AI Models/);
   assert.match(s,/"connection"->connectionParent.also/);
   assert.match(o,/AdaptiveAccessContent\(state,onRefresh[\s\S]*?onMode=onMode/);
   assert.doesNotMatch(o,/NativeThinkingContent\(state,onMode\)/);
   assert.doesNotMatch(o,/AdaptiveEntryRow/);
   const account=u.split('AksaraAccountCard { expanded="account" }')[1].split('uiLabel("Customize"')[0];
   assert.doesNotMatch(account,/AdaptiveEntryRow|AI Models/);
-  assert.match(read(main+"feature/core/WorkspaceDirectory.kt"),/AdaptiveMenuContent\(state,showThinking=true,onOpen=/);
+  assert.match(read(main+"feature/core/WorkspaceDirectory.kt"),/AdaptiveMenuContent\(state,showThinking=false,onOpen=/);
   // Owner, 2026-12-23: the entry has no status label; the Free Fallback page shows it.
   assert.doesNotMatch(r,/ProviderConnectionStatus/);
   assert.match(read(main+"feature/chat/ProviderHealthContent.kt"),/ProviderConnectionStatus.label\(state.providers\)/);

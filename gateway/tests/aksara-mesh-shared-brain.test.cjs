@@ -65,7 +65,7 @@ test("post-Forge shared identity is consistent with product boundaries",()=>{
 
 test("current merged knowledge distinguishes connectors, fallback and provider receipts",()=>{for(const value of ["Unified Memory","Connectors","host-key pinning","Change API Key","Intelligence Inspector","Askesis"])assert.ok(ALL.includes(value),value);assert.match(ALL,/Nama vendor dalam mesej pengguna tidak menukar provider/);});
 
-test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(ALL,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(ALL,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","E5-Small ialah laluan lalai","Askesis Dreaming Memory","Context Sharing"])assert.ok(ALL.includes(fact),fact);});
+test("Aksara product name and current knowledge remain provider-neutral",()=>{assert.match(ALL,/Identiti tunggal aplikasi ialah Aksara,/);assert.doesNotMatch(ALL,/Aksara A\.I/i);for(const fact of ["Connector","Web Search sentiasa tersedia","E5-Small ialah laluan lalai","Askesis (On-Device LLM)","Context Sharing"])assert.ok(ALL.includes(fact),fact);});
 
 test("the same product identity leads system context without matching the user's wording",()=>{
  const fs=require("node:fs"),path=require("node:path");

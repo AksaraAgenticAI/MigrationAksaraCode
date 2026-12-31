@@ -144,7 +144,7 @@ test('Cortex header holds the Dashboard, the selector and Settings',()=>{
  assert.doesNotMatch(s,/CortexAction\(item,icon/);
 });
 
-test('The Cortex Dashboard holds the Hub cards in the owner order, then the tutorials',()=>{
+test('Explore keeps Cortex cards in owner order; Dashboard uses documentation index',()=>{
  const dashboard=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
  const cards=[...dashboard.matchAll(/DashboardModule\("[a-z-]+","([^"]+)","([^"]+)","[^"]+",route="([^"]+)",artwork=R\.drawable\.(\w+)\)/g)].map(m=>m.slice(1));
  assert.deepEqual(cards.map(c=>c[0]),["Ubuntu","OpenCode","GitHub","Projects","SSH","Keyboard","Doctor","Backup","Packages","Storage"]);
@@ -152,9 +152,15 @@ test('The Cortex Dashboard holds the Hub cards in the owner order, then the tuto
   assert.match(s,new RegExp('"'+route.replace("Settings:","")+'"(,"[^"]+")* -> '),label+" opens a page");
   assert.ok(fs.existsSync("android-native/app/src/main/res/drawable/"+artwork+".xml"),artwork);
  }
- const order=['"cortex-dashboard-search"','TutorialResults(','DashboardSection("Tutorial")','items(subjects'].map(x=>dashboard.indexOf(x));
+ const order=['"cortex-dashboard-search"','TutorialResults(','CortexTutorials.index.forEach','items(group.links'].map(x=>dashboard.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
  assert.match(dashboard,/DashboardFrame\(active=true,onClose=onClose\)/);
+ assert.match(dashboard,/TutorialIndexHeading\(group.heading.text\(english\)\)/);
+ assert.match(dashboard,/onTutorials\(link.subject.text\(english\)\)/);
+ const doc=require("./lib/ui-source.cjs").cortexPart("CortexTutorialLibrary");
+ const row=doc.slice(doc.indexOf("fun TutorialIndexRow"),doc.indexOf("private fun CortexTutorialPage"));
+ assert.match(row,/padding\(start=16.dp,end=4.dp\)/);
+ assert.doesNotMatch(row,/AksaraGlassSurface|AksaraIcon|chevron|AksaraButton/);
  assert.doesNotMatch(dashboard,/ExploreMenu\(/); assert.match(fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt","utf8"),/if\(cortex\)cortexDestinations/);
  assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
  for(const title of ["Ubuntu","OpenCode"])assert.match(s,new RegExp('AksaraSettingsRow\\("'+title+'"'),title+" stays in Settings");

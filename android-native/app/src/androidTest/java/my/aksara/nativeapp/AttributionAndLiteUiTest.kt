@@ -196,27 +196,22 @@ class AttributionAndLiteUiTest {
         val editor=compose.onNodeWithTag("input")
         editor.performClick().performTextInput("Draft retained")
         compose.onNodeWithTag("thinking-glass-button").performClick()
-        compose.onNodeWithTag("thinking-provider-panel").assertIsDisplayed()
-        compose.onNodeWithText("Adaptive").performClick()
-        compose.onNode(hasText("Thinking Mode") or hasText("Mod Pemikiran")).performClick()
+        compose.onNodeWithTag("thinking-mode-panel").assertIsDisplayed()
         compose.onNodeWithText("Deep Reasoning",substring=false).performClick()
         compose.runOnIdle { assertEquals("gelap",selected.value) }
-        compose.onNode(hasContentDescription("Back") or hasContentDescription("Kembali")).performClick()
+        compose.waitUntil(5_000L){compose.onAllNodesWithTag("thinking-mode-panel").fetchSemanticsNodes().isEmpty()}
         editor.assertTextContains("Draft retained")
         compose.onNodeWithTag("send-glass-button").assertIsEnabled()
     }
 
-    @Test fun oneProviderPanelOwnsThinkingNavigation() {
+    @Test fun composerHasNoModelDirectory() {
         compose.setContent {
             AksaraScreen(ChatState(loaded=true,mode="adaptive"),attachmentName="fixture.txt")
         }
         compose.onNodeWithTag("thinking-glass-button").performClick()
-        compose.onNodeWithTag("thinking-provider-panel").assertIsDisplayed()
-        compose.onNodeWithTag("thinking-mode-panel").assertDoesNotExist()
-        compose.onNodeWithText("BYOK").assertExists()
-        compose.onNodeWithText("Hybrid").assertDoesNotExist()
-        compose.onNodeWithText("Adaptive").performClick()
-        compose.onNode(hasText("Thinking Mode") or hasText("Mod Pemikiran")).performClick()
+        compose.onNodeWithTag("thinking-mode-panel").assertIsDisplayed()
+        compose.onNodeWithTag("thinking-provider-panel").assertDoesNotExist()
+        for(label in listOf("AI Models","ILMU","Aksara","Askesis","E5-Small","BYOK","Hybrid"))compose.onNodeWithText(label).assertDoesNotExist()
         listOf("Quick Thinking","Autonomous","Deep Reasoning").forEach {
             compose.onNodeWithText(it).assertExists()
         }

@@ -136,16 +136,17 @@ test('Global Search UI law enforces one fixed New Chat geometry and centered Sea
  audit('android-native/app/src/main/java');
  audit('android-native/app/src/cortex/java');
 });
-test('Thinking uses one shared provider panel, nested mode selection and wallpaper focus',()=>{
+test('Thinking uses one direct strategy panel and wallpaper focus',()=>{
  const thinking=read(chat+'NativeThinkingContent.kt'),screen=read(chat+'AksaraScreen.kt');
  const popup=thinking.slice(thinking.indexOf('fun ComposerThinkingPopover'));
  assert.equal((popup.match(/AksaraGlassSurface\(/g)||[]).length,1);
- assert.match(popup,/AksaraDialogHeader\(AdaptiveMenuRoutes\.title\(expandedId\)\?:"AI Models",onBack=/);
+ assert.match(popup,/AksaraDialogHeader\(uiLabel\("Thinking Mode","Mod Pemikiran"\),onBack=onDismiss/);
  const access=read(chat+"PersonalProviderContent.kt");
  assert.match(access,/expandedId==AdaptiveMenuRoutes.THINKING/);
  assert.match(access,/ThinkingModeSelector\(state.mode,!state.busy\)/);
  assert.match(access,/onMode\(id\)\s*onExpandedChange\(""\)/);
- assert.match(popup,/AdaptiveAccessContent\(state,onRefresh,expandedId/);
+ assert.doesNotMatch(popup,/AdaptiveAccessContent|AdaptiveMenuRoutes|AI Models|IlmuCheck/);
+ assert.match(popup,/ThinkingModeSelector\(state.mode,!state.busy&&!closing\)\{id->[\s\S]*?onMode\(id\)[\s\S]*?onDismiss\(\)/);
  assert.match(thinking,/AksaraSettingsLine\(thinkingModeLabel\(id\),null,thinkingModeDescription\(id\),/);
  assert.match(thinking,/\{AksaraChoiceMark\(active==index\)\}/);
  assert.match(thinking,/@Composable internal fun thinkingModeDescription/);
@@ -159,7 +160,7 @@ test('Thinking uses one shared provider panel, nested mode selection and wallpap
  assert.doesNotMatch(screen,/thinkingAnchorBottom|thinkingRootTop/);
  assert.match(screen,/BoxWithConstraints\(Modifier.fillMaxSize\(\).imePadding\(\)\)/);
  assert.match(screen,/Column\(Modifier\.align\(Alignment\.BottomCenter\)\.widthIn\(max=WorkspaceContentMaxWidth\)\.fillMaxWidth\(\)\.heightIn\(max=\(maxHeight-margins\.top-margins\.bottom\)/);
- assert.match(screen,/ComposerThinkingPopover\(state,onRefresh/);
+ assert.match(screen,/ComposerThinkingPopover\(state,onDismiss/);
 });
 test('Approved UI label removals and compact voice selectors remain enforced',()=>{
  const quote=read(chat+'QuoteFilsafatLibrary.kt'),settings=read(chat+'AksaraSettings.kt');
@@ -190,7 +191,7 @@ test('Settings shares a single icon column; Core reuses the original provider ro
  assert.match(account.slice(account.indexOf('fun AksaraAccountCard')),/LocalAccountAvatar\(Modifier\.size\(56\.dp\)\)[\s\S]*uiLabel\("Account","Akaun"\)/);
  assert.doesNotMatch(adaptive,/fun AdaptiveEntryRow/);
  const core=read(chat.replace('feature/chat/','feature/core/')+'WorkspaceDirectory.kt');
- assert.match(core,/AdaptiveMenuContent\(state,showThinking=true,onOpen=/);
+ assert.match(core,/AdaptiveMenuContent\(state,showThinking=false,onOpen=/);
 });
 
 test('Dashboard Search migration preserves the independent prayer zone input',()=>{

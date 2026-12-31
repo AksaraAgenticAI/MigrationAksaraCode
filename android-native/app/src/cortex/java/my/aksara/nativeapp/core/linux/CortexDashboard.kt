@@ -6,10 +6,8 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
@@ -34,12 +32,11 @@ internal fun isCortexHubPage(dialog:String)=
     dialog=="Tutorial Library"||cortexDestinations.any{it.route==dialog}
 
 /**
- * The Dashboard of the Cortex workspace: the Hub where Main Chat has its apps, tutorials where it has its chats.
+ * The Cortex Dashboard is a documentation index; app launch cards live in Explore.
  * [onTutorials] receives a subject, or the id of one tutorial; [search] is null while the search pill rests.
  */
 @Composable internal fun CortexDashboard(scroll:LazyGridState,search:String?,onSearch:(String?)->Unit,onClose:()->Unit,onOpen:(String)->Unit,onTutorials:(String)->Unit) {
     val english=uiLabel("en","ms")=="en"
-    val subjects=remember(english){CortexTutorials.all.map{it.category.text(english)}.distinct()}
     DashboardFrame(active=true,onClose=onClose) { columns,_->
         DashboardSearchPill(uiLabel("Search Tutorials","Cari Tutorial"),search,onSearch,"cortex-dashboard-search",
             Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
@@ -50,15 +47,15 @@ internal fun isCortexHubPage(dialog:String)=
             val fullRow:LazyGridItemSpanScope.()->GridItemSpan={GridItemSpan(maxLineSpan)}
             LazyVerticalGrid(GridCells.Fixed(columns),Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("cortex-dashboard-grid"),state=scroll,
                 contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+14.dp,bottom=edge.bottom+12.dp),
-                horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
-                item("tutorials",span=fullRow){
-                    Column(Modifier.fillMaxWidth()) {
-                        DashboardSection("Tutorial")
+                horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                CortexTutorials.index.forEach{group->
+                    item("tutorial-group-"+group.heading.en,span=fullRow){
+                        TutorialIndexHeading(group.heading.text(english))
                     }
-                }
-                items(subjects,key={"tutorial-"+it},span={GridItemSpan(maxLineSpan)},contentType={"tutorial"}){subject->
-                    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick{onTutorials(subject)}.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                        AksaraText(subject,Modifier.weight(1f),size=13.5f,line=18f,weight=500,color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    items(group.links,key={"tutorial-subject-"+it.subject.en},span={GridItemSpan(maxLineSpan)},contentType={"tutorial"}){link->
+                        TutorialIndexRow(link.label.text(english),Modifier.testTag("tutorial-subject-"+link.subject.en)){
+                            onTutorials(link.subject.text(english))
+                        }
                     }
                 }
             }
@@ -71,8 +68,11 @@ internal fun isCortexHubPage(dialog:String)=
     val list=rememberLazyListState()
     val beyond=remember(list){list.beyond()}
     DashboardScroll{edge->LazyColumn(Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("tutorial-search-results"),list,contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+8.dp,bottom=edge.bottom+12.dp),
-        verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        items(matches,key={it.id}){CortexTutorialRow(it,english){onTutorials(it.id)}}
+        verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        matches.groupBy{it.category}.forEach{(subject,lessons)->
+            item("tutorial-search-group-"+subject.en){TutorialIndexHeading(subject.text(english))}
+            items(lessons,key={it.id}){CortexTutorialRow(it,english){onTutorials(it.id)}}
+        }
         if(matches.isEmpty())item("none"){AksaraText(uiLabel("No matching tutorials.","Tiada tutorial sepadan."),Modifier.padding(4.dp),size=12f,color=AksaraUnifiedGlass.secondary)}
     }}
 }

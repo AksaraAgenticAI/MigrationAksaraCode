@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -29,23 +32,32 @@ internal fun CortexTutorialLibrary(initial:String="",onOpen:(CortexTutorialPlace
     if(tutorial!=null)CortexTutorialPage(tutorial,english,onOpen)
     else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         CortexSearchField(query,{query=it})
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            items(matches,key={it.id}){CortexTutorialRow(it,english){selected=it.id}}
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            matches.groupBy{it.category}.forEach{(subject,lessons)->
+                item("tutorial-library-group-"+subject.en){TutorialIndexHeading(subject.text(english))}
+                items(lessons,key={it.id}){CortexTutorialRow(it,english){selected=it.id}}
+            }
             if(matches.isEmpty()) item { AksaraText(uiLabel("No matching tutorials.","Tiada tutorial sepadan."),Modifier.padding(12.dp),size=12f,color=AksaraUnifiedGlass.secondary) }
         }
     }
 }
 
-@Composable
-internal fun CortexTutorialRow(tutorial:CortexTutorial,english:Boolean,onClick:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(onClick=onClick).testTag("tutorial-"+tutorial.id),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent) {
-        Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            AksaraText(tutorial.category.text(english),size=10.5f,line=14f,weight=600,color=uiTextColor(AksaraUnifiedGlass.primary))
-            AksaraText(tutorial.title.text(english),size=13.5f,line=18f,weight=600,color=AksaraUnifiedGlass.primary)
-            AksaraText(tutorial.introduction.text(english),size=11.5f,line=16f,weight=500,color=AksaraUnifiedGlass.secondary,maxLines=2,overflow=TextOverflow.Ellipsis)
-        }
+/** A documentation index: muted headings and indented, plain text links. */
+@Composable internal fun TutorialIndexHeading(label:String){
+    AksaraText(label,Modifier.fillMaxWidth().padding(start=4.dp,top=12.dp,bottom=3.dp).semantics{heading()},
+        size=12f,line=16f,weight=600,color=uiTextColor(AksaraUnifiedGlass.primary).copy(alpha=.65f))
+}
+
+@Composable internal fun TutorialIndexRow(label:String,modifier:Modifier=Modifier,onClick:()->Unit){
+    Row(modifier.fillMaxWidth().heightIn(min=44.dp).aksaraBouncyClick(onClick=onClick).padding(start=16.dp,end=4.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        AksaraText(label,Modifier.weight(1f).padding(vertical=9.dp),size=14f,line=19f,weight=600,
+            color=AksaraUnifiedGlass.primary,maxLines=2,overflow=TextOverflow.Ellipsis)
     }
 }
+
+@Composable internal fun CortexTutorialRow(tutorial:CortexTutorial,english:Boolean,onClick:()->Unit) =
+    TutorialIndexRow(tutorial.title.text(english),Modifier.testTag("tutorial-"+tutorial.id),onClick)
 
 @Composable
 private fun CortexTutorialPage(tutorial:CortexTutorial,english:Boolean,onOpen:(CortexTutorialPlace)->Unit) {

@@ -25,14 +25,16 @@ internal object AdaptiveMenuRoutes {
     fun isByokDetail(id:String)=id.startsWith(BYOK_DETAIL)
     fun byokProvider(id:String)=id.removePrefix(BYOK_DETAIL)
     private const val DETAIL="adaptive-free:"
-    const val DREAMING="adaptive-dreaming"
+    const val ASKESIS="adaptive-askesis"
+    const val E5="adaptive-e5"
     /** Visual order only. Routing precedence is decided per request, never by this list. */
-    val groups=listOf(ILMU,FREE,DREAMING,THINKING)
+    val groups=listOf(ILMU,FREE,ASKESIS,E5)
     /** A row's name and the smaller grey words after it on the same line. Thinking Mode shows the chosen mode there. */
     fun identity(id:String):Pair<String,String> = when(id){
         ILMU->"ILMU" to "YTL AI Labs"
         FREE->"Aksara" to "Free Fallback"
-        DREAMING->"Askesis" to "Dreaming Memory"
+        ASKESIS->"Askesis" to "On-Device LLM"
+        E5->"E5-Small" to "Semantic Retrieval"
         else->requireNotNull(title(id)) to ""
     }
     fun freeDetail(id:String)=DETAIL+id
@@ -42,7 +44,8 @@ internal object AdaptiveMenuRoutes {
     fun title(id:String):String?=when(id){
         ILMU->"ILMU"
         BYOK->"BYOK"
-        DREAMING->"Askesis Dreaming Memory"
+        ASKESIS->"Askesis"
+        E5->"E5-Small"
         THINKING->"Thinking Mode"
         FREE->"Aksara Free Fallback"
         else->if(isByokDetail(id))my.aksara.nativeapp.core.network.PersonalProviderCatalog.providers.firstOrNull{it.id==byokProvider(id)}?.name?:"AI Models" else if(isFreeDetail(id))ProviderIdentity.of(detailId(id))?.name?:detailId(id) else null
@@ -89,11 +92,12 @@ internal fun aiModelStatusInk(label:String):androidx.compose.ui.graphics.Color =
 /** Four rows of one line each: a name and smaller grey words after it. How each one stands is on its own page. */
 @Composable internal fun AdaptiveMenuContent(state:ChatState,showThinking:Boolean,onOpen:(String)->Unit){
     AksaraSettingsCluster {
-        AdaptiveMenuRoutes.groups.filter{showThinking||it!=AdaptiveMenuRoutes.THINKING}.forEach{id->
+        (AdaptiveMenuRoutes.groups+listOfNotNull(AdaptiveMenuRoutes.THINKING.takeIf{showThinking})).forEach{id->
             val icon=when(id){
                 AdaptiveMenuRoutes.ILMU->"ilmu"
                 AdaptiveMenuRoutes.FREE->"free-fallback"
-                AdaptiveMenuRoutes.DREAMING->"dreaming-memory"
+                AdaptiveMenuRoutes.ASKESIS->"askesis"
+                AdaptiveMenuRoutes.E5->"memory"
                 else->"thinking-mode"
             }
             val (name,detail)=AdaptiveMenuRoutes.identity(id)
@@ -216,18 +220,12 @@ internal object LocalModelOperationOwner {
     suspend fun cancelAndJoin(){job?.cancelAndJoin()}
 }
 
-/** One dialog for Askesis and Dreaming Memory. Each row reports its own runtime owner,
- * so an absent Askesis never reads as disabled memory and active memory never reads as an installed model. */
-@Composable internal fun AskesisMemoryContent(state:ChatState){
+/** Askesis has its own model-management page. Dreaming Memory and E5 keep their existing runtime owners. */
+@Composable internal fun AskesisContent(state:ChatState){
     val app=LocalContext.current.applicationContext as Application
     val owner=LocalModelOperationOwner
     LaunchedEffect(app){owner.refresh(app)}
     val progress by owner.progress.collectAsState()
-    var e5Status by remember{mutableStateOf("Checking")}
-    LaunchedEffect(app,owner.workingId){
-        e5Status=withContext(Dispatchers.IO){e5DisplayStatus(android.os.Build.SUPPORTED_ABIS.any{it=="arm64-v8a"},
-            my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app))}
-    }
     val model=owner.rows.firstOrNull{it.candidate.id==LocalModelUiCatalog.ASKESIS_ID}
     val working=owner.workingId==LocalModelUiCatalog.ASKESIS_ID
     val idle=!state.busy&&owner.workingId.isBlank()
@@ -237,8 +235,6 @@ internal object LocalModelOperationOwner {
     var expanded by remember{mutableStateOf(false)}
     LaunchedEffect(idle){if(!idle)expanded=false}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        AskesisStateRow("dreaming-memory","Dreaming Memory",dreamingDisplayStatus(state.memoryEnabled))
-        AskesisStateRow("memory","E5-Small Retrieval",e5Status)
         AskesisStateRow("askesis",ON_DEVICE_MODEL_NAME,
             askesisRowStatus(askesisDisplayStatus(model,if(working)owner.operation else "",progress,owner.networkWaiting))){
             if(working&&owner.operation=="Download")AksaraCompactControl(uiLabel("Cancel","Batal"),true){owner.cancel()}
@@ -272,4 +268,17 @@ internal object LocalModelOperationOwner {
 }
 
 @Composable private fun AskesisStateRow(icon:String,label:String,status:String,control:(@Composable ()->Unit)?=null)=
-    ProviderRow(label,if(status.isEmpty())"" else uiStatusLabel(status),aiModelStatusInk(status),trailing=control){AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)}
+    ProviderRow(label,if(status.isEmpty())"135M Instruct" else "135M Instruct · "+uiStatusLabel(status),aiModelStatusInk(status),trailing=control){AksaraIcon(icon,Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)}
+
+/** Read-only status exactly as before; opening the page does not load or modify E5. */
+@Composable internal fun E5RetrievalContent(){
+    val app=LocalContext.current.applicationContext as Application
+    var status by remember(app){mutableStateOf("Checking")}
+    LaunchedEffect(app){
+        status=withContext(Dispatchers.IO){e5DisplayStatus(android.os.Build.SUPPORTED_ABIS.any{it=="arm64-v8a"},
+            my.aksara.nativeapp.core.embedding.E5SmallEmbeddingRuntimeFactory.installed(app))}
+    }
+    ProviderRow("E5-Small Retrieval","",trailing={
+        AksaraText(uiStatusLabel(status),size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,color=aiModelStatusInk(status))
+    }){AksaraIcon("memory",Modifier.size(ProviderListIconSize),directAsset=true,navigationInk=true)}
+}
