@@ -13,7 +13,9 @@ test('Fluidity 3 observers leave input and accessibility activation to the origi
   assert.match(motion,/change.isConsumed[\s\S]*finally \{ press\(false,releaseSpeed\) \}/);
   assert.doesNotMatch(motion,/\.consume\(|\.clickable\(|detectTapGestures|rememberInfiniteTransition/);
   const deck=read(main+'feature/dashboard/DashboardPanel.kt');
-  assert.match(deck,/touch\?\.observer[\s\S]*onClick=launch.open[\s\S]*touch\?\.tilt[\s\S]*touch.spotlight/);
+  // Regular app cards still use the original launch; category selection switches the grid directly.
+  assert.match(deck,/val activate:\(\)->Unit=if\(selected==null\)launch\.open else \{\s*\{ if\(selected==false\)\{AksaraFeedback\.play\(context,AksaraSound\.SWITCH\);onClick\(\)\} \}/);
+  assert.match(deck,/touch\?\.observer[\s\S]*\.aksaraMotionClick\(hapticFeedback=selected!=null,selected=selected,onClick=activate\)[\s\S]*touch\?\.tilt[\s\S]*touch\.spotlight/);
   const controls=read(main+'feature/chat/ReactiveControls.kt');
   assert.match(controls,/rememberTouchMotion\(enabled\)[\s\S]*AksaraSendGlyph\(enabled,sendTouch\?\.magnet/);
   assert.match(controls,/micTouch\?\.observer[\s\S]*VoiceHoldGesture[\s\S]*micTouch\?\.magnet/);
