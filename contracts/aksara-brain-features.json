@@ -1,6 +1,7 @@
 {
  "note":"What the Shared Brain must be able to explain. Each feature names the section that owns it, the source that implements it, and whether the always-on core must name it too. Retired names are described only as gone. Checked by tests/aksara-knowledge-sync.test.cjs; how to change it: docs/UNIFIED_BRAIN_AND_GATEWAY_AUTH.md.",
  "features":[
+  {"name":"Bisik","section":"bisik-identity","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/Bisik.kt","android-native/app/src/main/res/drawable-nodpi/bisik_brand.webp"],"core":true},
   {"name":"Persona.md","section":"aksara-overview","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/core/PersonaProfile.kt","android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt"],"core":true},
   {"name":"Report a Problem","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraReportIssue.kt"]},
   {"name":"Notification","section":"settings-map","source":["android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraNotificationSettings.kt"]},

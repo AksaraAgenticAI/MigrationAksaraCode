@@ -1,0 +1,48 @@
+diff --git a/core-design/src/main/java/dev/warden/design/Theme.kt b/core-design/src/main/java/dev/warden/design/Theme.kt
+--- a/core-design/src/main/java/dev/warden/design/Theme.kt
++++ b/core-design/src/main/java/dev/warden/design/Theme.kt
+@@ -110,16 +110,43 @@
+ }
+
+ private fun WardenColors.toMaterial(): ColorScheme {
+-    val scheme = if (isDark) darkColorScheme() else lightColorScheme()
++    // Glass over Ivory has dark ink and a cream fallback, even while its
++    // categorical artwork uses the dark chart palette. Do not inherit M3 dark
++    // containers for a light window.
++    val scheme = if (isDark && !AksaraLook.usesDarkGlassInk) darkColorScheme() else lightColorScheme()
++    val flatPage = if (background == androidx.compose.ui.graphics.Color.Transparent) surface else background
+     return scheme.copy(
+         primary = primary,
+         onPrimary = onPrimary,
++        primaryContainer = surfaceVariant,
++        onPrimaryContainer = text,
++        secondary = primary,
++        onSecondary = onPrimary,
++        secondaryContainer = surfaceVariant,
++        onSecondaryContainer = text,
++        tertiary = primary,
++        onTertiary = onPrimary,
++        tertiaryContainer = surfaceVariant,
++        onTertiaryContainer = text,
+         background = background,
+         onBackground = text,
+         surface = surface,
+         onSurface = text,
+         surfaceVariant = surfaceVariant,
+         onSurfaceVariant = muted,
++        // AksaraAlertDialog and snackbar default to surfaceContainerHigh;
++        // all modal fallback and control surfaces must be from this palette.
++        surfaceDim = flatPage,
++        surfaceBright = surface,
++        surfaceContainerLowest = flatPage,
++        surfaceContainerLow = surface,
++        surfaceContainer = surface,
++        surfaceContainerHigh = surface,
++        surfaceContainerHighest = surfaceVariant,
++        surfaceTint = androidx.compose.ui.graphics.Color.Transparent,
++        inverseSurface = text,
++        inverseOnSurface = flatPage,
++        inversePrimary = accentInk,
+         outline = outline,
+         outlineVariant = outline,
+         error = blocked,

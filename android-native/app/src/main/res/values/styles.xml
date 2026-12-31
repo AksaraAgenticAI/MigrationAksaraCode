@@ -13,10 +13,10 @@
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
-    <!-- Android draws this before any code of Aksara runs: one colour and one icon. The quill writes the logo there. -->
+    <!-- Android draws this before any code of Aksara runs: one colour and one icon. Bisik is the static product mark. -->
     <style name="Theme.Aksara.Launch" parent="Theme.Aksara">
         <item name="android:windowSplashScreenBackground">@color/aksara_launch_midnight</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/aksara_launch_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/bisik_launcher_foreground</item>
         <item name="android:windowSplashScreenAnimationDuration">900</item>
         <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
         <item name="android:windowBackground">@color/aksara_launch_midnight</item>
@@ -24,7 +24,7 @@
     <!-- The same with Light Mode. MainActivity tells Android which of the two comes next time. -->
     <style name="Theme.Aksara.Launch.Light">
         <item name="android:windowSplashScreenBackground">@color/aksara_launch_paper</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/aksara_launch_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/bisik_launcher_foreground</item>
         <item name="android:windowBackground">@color/aksara_launch_paper</item>
     </style>
     <!-- Stream's own versions of these two have no font. These take their place and give it Aksara's. -->

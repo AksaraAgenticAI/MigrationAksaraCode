@@ -61,7 +61,7 @@ import my.aksara.nativeapp.feature.chat.*
     val ink=AksaraUnifiedGlass.primary
     AksaraGlassSurface(modifier.fillMaxWidth().height(46.dp).clip(shape)
         .then(if(open)Modifier else Modifier.aksaraBouncyClick{onQuery("")}).testTag(tag),
-        radius=999.dp,blur=AksaraGlassTokens.capsuleBlur,border=Color.Transparent,shape=shape,floatingSurfaceTone=true) {
+        radius=999.dp,blur=AksaraGlassTokens.capsuleBlur,border=Color.Transparent,shape=shape,dashboardControlSurface=true) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=14.dp)) {
             val middle=((constraints.maxWidth-labelWidth)/2).coerceAtLeast(0)
             Row(Modifier.align(Alignment.CenterStart).offset{IntOffset((middle*(1f-moved)).roundToInt(),0)}.onSizeChanged{labelWidth=it.width},

@@ -23,7 +23,7 @@ def limit(text, name): return int(re.search(rf"{name}=([\d_]+)", text)[1].replac
 check("no extra startup delay", "setKeepOnScreenCondition" not in activity and "AksaraApp(" not in welcome
     and limit(activity, "SPLASH_WAIT_MS") <= 600 and limit(welcome, "HOLD_MS") <= 1500 and limit(welcome, "LEAVE_MS") <= 320)
 check("the welcome gives way to the first touch", "awaitPointerEvent(PointerEventPass.Initial);end()" in welcome and ".consume()" not in welcome)
-check("branded OS splash icon", "@drawable/aksara_launch_dark" in style and "@drawable/aksara_launch_light" in style and "@drawable/aksara_launch_empty" not in style)
+check("branded OS splash icon", style.count("@drawable/bisik_launcher_foreground") == 2 and "@drawable/aksara_launch_empty" not in style)
 check("IME on content not wallpaper", "Modifier.fillMaxSize().imePadding().safeDrawingPadding()" in chat)
 check("stable chat content type", "contentType={it.role}" in chat)
 check("spring animations retained", "aksaraBouncyClick" in read("app/src/main/java/my/aksara/nativeapp/feature/chat/ReactiveControls.kt") and "aksaraBouncyClick" in today and (root / "app/src/main/java/my/aksara/nativeapp/core/design/AksaraMotion.kt").exists())

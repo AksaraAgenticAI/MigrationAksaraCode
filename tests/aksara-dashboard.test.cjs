@@ -43,7 +43,7 @@ test("panel content follows the approved order with Search Chats fixed above and
  assert.match(read(main+"feature/chat/ChatDerivedContextCoordinator.kt"),/fun searchMeaning\([\s\S]{0,600}searchArchive\(/);
  const order=['item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.doesNotMatch(panel,/DashboardHeading\("Explore AKSARA"\)/); assert.match(directory,/AksaraButton\("Aksara Playground"/); assert.match(directory,/AksaraButton\("Cortex Ubuntu LTS"/); assert.doesNotMatch(directory,/AksaraButton\("Explore /);
+ assert.doesNotMatch(panel,/DashboardHeading\("Explore AKSARA"\)/); assert.match(directory,/DashboardModule\("category-aksara","Aksara Playground"/); assert.match(directory,/DashboardModule\("category-cortex","Cortex Ubuntu LTS"/); assert.doesNotMatch(directory,/AksaraButton\("Explore /);
  // A card answers a tap with sound, touch and its logo before the page covers it; reduced motion waits for nothing.
  assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
  assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
@@ -171,19 +171,39 @@ test("pinned chat actions use the pin icon without changing the menu action",()=
 });
 
 
-test("dashboard search and new-chat share the global Floating tone without promoting nested optics",()=>{
+test("dashboard search and new-chat use the shared inset control tone without changing Floating or optics",()=>{
  const root="android-native/app/src/main/java/my/aksara/nativeapp/";
  const design=fs.readFileSync(root+"core/design/AksaraDesign.kt","utf8");
  const search=fs.readFileSync(root+"feature/dashboard/DashboardSearch.kt","utf8");
  const panel=fs.readFileSync(root+"feature/dashboard/DashboardPanel.kt","utf8");
  const cortex=fs.readFileSync("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt","utf8");
  const directory=fs.readFileSync(root+"feature/core/WorkspaceDirectory.kt","utf8");
- assert.match(search,/floatingSurfaceTone=true/);
- assert.match(panel,/icon="new-message"[^\n]+floatingSurfaceTone=true/);
+ assert.match(search,/dashboardControlSurface=true/);
+ assert.match(panel,/icon="new-message"[^\n]+dashboardControlSurface=true/);
  assert.match(cortex,/DashboardSearchPill\(uiLabel\("Search Tutorials"/);
  assert.match(design,/LiquidGlassRole.Floating -> AksaraGlassTokens.floatingSurfaceTone/);
- assert.match(design,/val tone = if\(floatingSurfaceTone\) AksaraGlassTokens.floatingSurfaceTone/);
+ assert.match(design,/val tone = if\(dashboardControlSurface\) AksaraGlassTokens.dashboardControlTone/);
  assert.match(design,/val material = if\(nestedOptical\) LiquidGlassRole.Row else requested/);
  assert.doesNotMatch(directory,/val viewport = grid.layoutInfo.viewportSize.height/);
  assert.match(directory,/snapshotFlow \{ grid.layoutInfo.viewportSize.height \}\.first \{ it > 0 \}/);
+});
+
+
+test("workspace selection surfaces follow the actual committed route and reuse Core card geometry",()=>{
+ const nav=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt","utf8");
+ const root=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt","utf8");
+ assert.match(directory,/ExploreCategorySelector\(cortex\)\{next->cortex=next;category=null\}/);
+ assert.match(directory,/dashboardTitleFit\(selectors,maxWidth,2\)/);
+ assert.match(directory,/dashboardCardHeights\(selectors,maxWidth,2,fit\)/);
+ assert.match(directory,/DashboardCard\(module,heights\[index\],fit,selected=\(index==1\)==cortex\)/);
+ assert.match(panel,/aksaraMotionClick\(hapticFeedback=selected!=null,selected=selected,onClick=activate\)/);
+ assert.match(panel,/aksaraMotionColor\(if\(selected\)AksaraThemeState.selectedSurface else Color.Transparent\)/);
+ assert.match(root,/activeDestination=WorkspaceDestination.entries.firstOrNull\{it.page==currentPage\}/);
+ assert.match(root,/LocalWorkspaceNavigationIndicator provides navigationIndicator/);
+ assert.match(nav,/workspaceIndicatorProgress[\s\S]*animateFloatAsState\(selected.ordinal.toFloat\(\),[\s\S]*tween\(AksaraMotionTokens.selectionMs\) else snap\(\)/);
+ assert.match(nav,/heightIn\(min=56.dp\),[\s\S]*radius=24.dp,role=LiquidGlassRole.Floating/);
+ assert.match(nav,/drawRoundRect\(selectionTone,[\s\S]*cornerRadius=CornerRadius\(h\/2f\)\)/);
+ assert.match(nav,/aksaraMotionClick\(selected=current,onClick=/);
+ assert.match(nav,/AksaraIcon\(item.icon,Modifier.size\(22.dp\),ink,navigationInk=true\)/);
+ assert.match(nav,/WorkspaceHeaderHeight=72.dp/);assert.match(nav,/WorkspaceBisikSize=64.dp/);
 });
