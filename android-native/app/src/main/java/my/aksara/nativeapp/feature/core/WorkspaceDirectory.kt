@@ -41,6 +41,33 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     val margins=aksaraDeviceMargins()
     val aksaraScroll=rememberLazyGridState()
     val cortexScroll=rememberLazyGridState()
+    // Remember the actual launch card across the directory's SaveableStateProvider.
+    // The grid can be clamped while the island is still measuring on return.
+    var launchCard by rememberSaveable { mutableStateOf<String?>(null) }
+    val grid = if(cortex) cortexScroll else aksaraScroll
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    if(!core) {
+        var returning by remember { mutableStateOf(launchCard) }
+        val viewport = grid.layoutInfo.viewportSize.height
+        LaunchedEffect(returning, viewport, grid, cards) {
+            val id = returning ?: return@LaunchedEffect
+            if (viewport <= 0) return@LaunchedEffect
+            // Wait for a stable viewport and yield to manual scrolling.
+            kotlinx.coroutines.delay(160)
+            launchCard = null
+            if (grid.isScrollInProgress) { returning = null; return@LaunchedEffect }
+            val index = cards.indexOfFirst { it.id == id }
+            if (index < 0) return@LaunchedEffect
+            val layout = grid.layoutInfo
+            val item = layout.visibleItemsInfo.firstOrNull { it.key == id }
+            val inset = with(density) { 32.dp.roundToPx() }
+            if (item == null || item.offset.y < layout.viewportStartOffset ||
+                item.offset.y + item.size.height / 2 > layout.viewportEndOffset - inset) {
+                grid.scrollToItem(index)
+            }
+            returning = null
+        }
+    }
     BackHandler(enabled=category==null){
         if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
     }
@@ -87,6 +114,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     }
     category?.let { title->
         ExploreMenu(title,modules,{category=null}){module->
+            launchCard = cards.firstOrNull { it.category == title }?.id
             if(cortex)module.route?.let{navigation?.fromDirectory(destination,it,cortex=true)}
             else openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
         }
