@@ -451,3 +451,19 @@ remove any dataset whose terms don't fit your use.
 The 3D models under public/models/ are the project's procedural fleet
 models, generated from code by the project maintainers, and are covered by
 the MIT license above like the source code. See public/models/README.md.
+
+Additional native source adaptations (no upstream runtime/third-party code):
+OpenMAIC https://github.com/THU-MAIC/OpenMAIC @ 88d1dd039e64e31dc0c211a7acf291a6c055eb1c
+MIT copyright (c) 2026 THU-MAIC; full MIT notice above remains applicable.
+lib/pbl/v3/domain/orchestration/transition.ts (51843392c4cf22c25937ae496b2484db497b3e06)
+lib/orchestration/summarizers/peer-context.ts (159cc23f2c835736034e904178aa97a211eed066)
+skills/agent-runtime/predict-observe-explain/references/inquiry-lesson.md (edd63979c7dd637bca17dacff22e3fb655a4452e)
+God's Eye View https://github.com/bilawalsidhu/gods-eye-view @ 28debdaf2fba6f00ca866d9ebac1ea18cbed5c73
+MIT copyright (c) 2026 Bilawal Sidhu; full MIT notice above remains applicable.
+src/layers/earthquakes/source.js, records.js, model.js; src/geoDistance.js; src/data/firmsCsv.js.
+Natural Earth 1:110m land GeoJSON, public domain, https://www.naturalearthdata.com/about/terms-of-use/
+Source: https://github.com/nvkelso/natural-earth-vector/blob/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_land.geojson
+SHA-256 9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9.
+USGS real-time earthquake data: https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php
+NASA FIRMS user-provided CSV: https://firms.modaps.eosdis.nasa.gov/download/ (thermal anomalies, may have multiple causes; not confirmation of fires). No NASA dataset bundled.
+Open-Meteo weather data: https://open-meteo.com/en/license CC BY 4.0, free endpoint non-commercial use terms apply.

@@ -67,7 +67,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
 }
 
-@Composable internal fun ExploreApp(initial:String,reply:()->String,compose:(String)->Unit,speak:(String)->Unit,onClose:()->Unit){
+@Composable internal fun ExploreApp(initial:String,reply:()->String,compose:(String)->Unit,speak:(String)->Unit,sendClassroom:(String)->Boolean,replyFor:(String)->String,chatReady:Boolean,onClose:()->Unit){
     val scope=rememberCoroutineScope()
     val failure=uiLabel("Could not complete this action. Check the source and try again.","Tindakan gagal. Semak sumber dan cuba lagi.")
     val done=uiLabel("Done","Selesai")
@@ -97,8 +97,8 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
                     }
                     when(page){
                         "office"->Office(work,office,{office=it},compose,reply){send("learning",it)}
-                        "learning"->Learning(work,study,{study=it},compose,speak,reply){send("office",it)}
-                        "world"->World(work,{send("learning",it)}){send("office",it)}
+                        "learning"->Learning(work,study,{study=it},compose,speak,reply,sendClassroom,replyFor,chatReady){send("office",it)}
+                        "world"->World(work,compose,{send("learning",it)}){send("office",it)}
                         "video"->Video(work,compose,reply){send("office",it)}
                     }
                 }
@@ -267,6 +267,14 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         work.run{val cell=OfficeGrid.address(address);value=rows.getOrNull(cell.row)?.getOrNull(cell.column).orEmpty();startRow=cell.row/8*8;startCol=cell.column/4*4}
     }
     Field(value,uiLabel("Cell value","Nilai sel"),3){value=it}
+    var calculation by remember(value,draft){mutableStateOf("")}
+    Action("Calculate numeric preview","Kira pratonton nombor",!work.busy&&value.startsWith("=")){
+        work.run{calculation=withContext(Dispatchers.Default){OfficeCalculation.calculate(value,rows)}}
+    }
+    if(calculation.isNotBlank()){
+        AksaraText(calculation,weight=600)
+        Action("Use result as literal value","Guna hasil sebagai nilai literal",!work.busy){value=calculation}
+    }
     Action("Apply cell","Guna sel",!work.busy){
         work.run{val cell=OfficeGrid.address(address);val input=value;change(withContext(Dispatchers.Default){OfficeDraft.grid(OfficeGrid.edit(rows,cell,input))});startRow=cell.row/8*8;startCol=cell.column/4*4}
     }
@@ -285,6 +293,15 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     val index=current.coerceIn(0,maxOf(0,pages.lastIndex))
     AksaraText(uiLabel("Slide","Slaid")+" ${if(pages.isEmpty())0 else index+1} / ${pages.size}",weight=600)
     val limit=uiLabel("Slide or deck exceeds the editable size.","Slaid atau dek melebihi saiz suntingan.")
+    if(pages.isNotEmpty()){
+        AksaraGlassSurface(Modifier.fillMaxWidth().aspectRatio(16f/9f),radius=12.dp){
+            Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.Center){
+                AksaraText(pages[index].substringBefore('\n'),size=18f,weight=600)
+                val body=pages[index].substringAfter('\n',"")
+                if(body.isNotBlank())AksaraText(body,size=14f)
+            }
+        }
+    }
     Field(pages.getOrNull(index).orEmpty(),uiLabel("Slide text","Teks slaid"),6){value->
         runCatching{OfficeDraft.deck(if(pages.isEmpty())listOf(value)else pages.toMutableList().apply{set(index,value)})}.onSuccess(change).onFailure{work.message=limit}
     }
@@ -297,7 +314,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
 }
 
 @Composable private fun Learning(work:Work,text:String,change:(String)->Unit,compose:(String)->Unit,
-    speak:(String)->Unit,reply:()->String,report:(String)->Unit){
+    speak:(String)->Unit,reply:()->String,sendClassroom:(String)->Boolean,replyFor:(String)->String,chatReady:Boolean,report:(String)->Unit){
     var attempt by remember{mutableStateOf<StudyAttempt?>(null)}
     val context=LocalContext.current
     val active=attempt
@@ -327,6 +344,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         Action("Draft course request in Chat","Draf permintaan kursus dalam Chat",!work.busy&&text.isNotBlank()){
             compose(request+"\n"+text)
         }
+        ClassroomPanel(work,text,sendClassroom,replyFor,chatReady,speak,report)
         if(text.isNotBlank())Course(work,text,speak,report)
         val hint=uiLabel("Use two different note lines or unique questions with at least two different answers.",
             "Guna dua baris nota berbeza atau soalan unik dengan sekurang-kurangnya dua jawapan berbeza.")
@@ -385,74 +403,190 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     }
 }
 
-@Composable private fun World(work:Work,learn:(String)->Unit,report:(String)->Unit){
+@Composable private fun ClassroomPanel(work:Work,topic:String,send:(String)->Boolean,replyFor:(String)->String,
+    chatReady:Boolean,speak:(String)->Unit,report:(String)->Unit){
     val context=LocalContext.current
-    var events by remember{mutableStateOf<List<ExploreEngines.Event>>(emptyList())}
+    val currentSend by rememberUpdatedState(send)
+    var classroom by remember{mutableStateOf<Classroom?>(null)}
+    var shown by remember{mutableStateOf(false)}
+    Action("AI classroom","Bilik darjah AI"){shown=!shown}
+    if(!shown)return
+    val active=classroom
+    suspend fun persist(next:Classroom){
+        withContext(Dispatchers.IO){ExploreStore.save(context,"classroom",next.save())}
+        classroom=next
+    }
+    if(active==null){
+        Action("Resume classroom","Sambung bilik darjah",!work.busy){
+            work.run{classroom=withContext(Dispatchers.IO){Classroom.restore(ExploreStore.read(context,"classroom"))}}
+        }
+        Action("Start or replace classroom","Mula atau ganti bilik darjah",!work.busy&&topic.isNotBlank()){
+            work.run{persist(Classroom(topic))}
+        }
+        return
+    }
+    AksaraText(uiLabel("Round","Pusingan")+" "+active.round+" · "+active.stage.name,weight=600)
+    AksaraText(active.topic)
+    if(active.teacher.isNotBlank()){
+        AksaraText(uiLabel("AI Teacher","Guru AI"),weight=600)
+        AksaraText(active.teacher)
+        Action("Listen to teacher","Dengar guru"){speak(active.teacher)}
+        AksaraText(active.question,weight=600)
+    }
+    if(active.learner.isNotBlank()){
+        AksaraText(uiLabel("Your response","Jawapan kau"),weight=600)
+        AksaraText(active.learner)
+    }
+    if(active.peer.isNotBlank()){
+        AksaraText(uiLabel("AI Peer","Rakan AI"),weight=600)
+        AksaraText(active.peer)
+        Action("Listen to peer","Dengar rakan"){speak(active.peer)}
+    }
+    if(active.recap.isNotBlank()){
+        AksaraText(uiLabel("AI Assessment","Penilaian AI"),weight=600)
+        AksaraText(active.recap)
+        AksaraText(uiLabel("Next lesson","Pelajaran berikutnya")+": "+active.nextTopic)
+        Action("Listen to assessment","Dengar penilaian"){speak(active.recap)}
+    }
+    DisposableEffect(Unit){onDispose{speak("")}}
+    when(active.stage){
+        Classroom.Stage.LEARNER->{
+            var answer by remember(active.round){mutableStateOf("")}
+            Field(answer,uiLabel("Your reasoning","Alasan kau"),4){answer=it}
+            Action("Submit your response","Hantar jawapan kau",!work.busy&&answer.isNotBlank()){
+                work.run{persist(active.submit(answer))}
+            }
+        }
+        Classroom.Stage.COMPLETE->Action("Start next adaptive lesson","Mulakan pelajaran adaptif berikutnya",!work.busy){
+            work.run{persist(active.next())}
+        }
+        else->{
+            val response=if(active.token.isEmpty())"" else replyFor(active.prompt())
+            AksaraText(uiLabel("Each role sends the current topic and completed classroom turns through Chat. No automatic submission.",
+                "Setiap peranan menghantar topik dan respons kelas melalui Chat. Tiada penghantaran automatik."),size=12f)
+            if(active.token.isNotEmpty()&&response.isNotBlank()){
+                Action("Accept completed role response","Terima respons peranan lengkap",!work.busy){
+                    work.run{persist(active.receive(response))}
+                }
+            }else{
+                Action(if(active.token.isEmpty())"Send role to Chat" else "Retry role in Chat",
+                    if(active.token.isEmpty())"Hantar peranan ke Chat" else "Cuba semula peranan dalam Chat",
+                    !work.busy&&chatReady){
+                    work.run{
+                        val next=active.request()
+                        persist(next)
+                        require(currentSend(next.prompt()))
+                    }
+                }
+                if(active.token.isNotEmpty())AksaraText(uiLabel("Waiting for a matching completed Chat response","Menunggu respons Chat lengkap yang sepadan"))
+                if(!chatReady)AksaraText(uiLabel("Wait for Chat or clear an unsent draft and attachments.","Tunggu Chat atau kosongkan draf dan lampiran belum dihantar."),size=12f)
+            }
+        }
+    }
+    Action("Send classroom record to Office","Hantar rekod kelas ke Office",!work.busy){report(active.summary())}
+    Action("Close classroom","Tutup bilik darjah",!work.busy){classroom=null;speak("")}
+}
+
+@Composable private fun World(work:Work,compose:(String)->Unit,learn:(String)->Unit,report:(String)->Unit){
+    val context=LocalContext.current
+    var snapshot by remember{mutableStateOf<WorldSnapshot?>(null)}
+    var days by remember{mutableIntStateOf(1)}
     var filter by remember{mutableStateOf("")}
-    var visible by remember(filter,events){mutableIntStateOf(12)}
-    var loaded by remember{mutableStateOf("")}
-    val rows=remember(events,filter){events.filter{it.place.contains(filter.trim(),true)}}
-    val header=listOf("UTC","Place","Magnitude","Latitude","Longitude")
-    AksaraText(uiLabel("USGS earthquakes · past 24 hours · M2.5+","Gempa USGS · 24 jam lalu · M2.5+"),weight=600)
+    var threshold by remember{mutableStateOf("2.5")}
+    var depth by remember{mutableStateOf("All")}
+    var radius by remember{mutableStateOf("")}
     var globe by remember{mutableStateOf(true)}
     var lat by remember{mutableStateOf("3.139")}
     var lon by remember{mutableStateOf("101.687")}
     var weather by remember(lat,lon){mutableStateOf("")}
+    var land by remember{mutableStateOf<List<List<WorldLand.Point>>>(emptyList())}
+    LaunchedEffect(Unit){
+        land=withContext(Dispatchers.IO){context.assets.open("world/ne_110m_land.geojson").bufferedReader().use{WorldLand.rings(it.readText())}}
+    }
+    val active=snapshot
+    val validThreshold=threshold.toDoubleOrNull()?.takeIf{it in 2.5..10.0}
+    val validRadius=radius.toDoubleOrNull()?.takeIf{it in 1.0..20_050.0}
+    val centerLat=lat.toDoubleOrNull()?.takeIf{it in -90.0..90.0}
+    val centerLon=lon.toDoubleOrNull()?.takeIf{it in -180.0..180.0}
+    val filterValid=validThreshold!=null&&(radius.isBlank()||(validRadius!=null&&centerLat!=null&&centerLon!=null))
+    val rows=remember(active,filter,threshold,depth,radius,lat,lon){
+        if(active==null||!filterValid)emptyList() else WorldSnapshot.select(active.events,filter,requireNotNull(validThreshold),depth,centerLat,centerLon,validRadius)
+    }
+    var visible by remember(rows){mutableIntStateOf(12)}
+    AksaraText(uiLabel("USGS earthquakes · M2.5+","Gempa USGS · M2.5+"),weight=600)
+    val dayLabels=listOf(uiLabel("24 hours","24 jam"),uiLabel("7 days","7 hari"),uiLabel("30 days","30 hari"))
+    val coverage=listOf(1,7,30)
+    AksaraGlobalSelector(dayLabels,dayLabels[coverage.indexOf(days)],enabled=!work.busy){days=coverage[dayLabels.indexOf(it)]}
     Action("Open offline snapshot","Buka rekod luar talian",!work.busy){
         work.run{
-            val snapshot=withContext(Dispatchers.IO){
-                val saved=ExploreStore.read(context,"events")
-                saved.substringBefore('\n') to ExploreEngines.earthquakes(saved.substringAfter('\n'))
+            val saved=withContext(Dispatchers.IO){
+                WorldSnapshot.restore(ExploreStore.read(context,"events")).also{it.events}
             }
-            loaded=snapshot.first
-            events=snapshot.second
+            snapshot=saved
+            if(saved.days in coverage)days=saved.days
         }
     }
     Action("Refresh from USGS","Muat semula daripada USGS",!work.busy){
+        val selectedDays=days
         work.run{
-            val (raw,next)=withContext(Dispatchers.IO){
-                val data=ExploreStore.snapshot()
-                data to ExploreEngines.earthquakes(data)
+            val next=withContext(Dispatchers.IO){
+                val data=ExploreStore.snapshot(selectedDays)
+                ensureActive()
+                WorldSnapshot(System.currentTimeMillis(),selectedDays,data).also{
+                    it.events
+                    ensureActive()
+                    ExploreStore.save(context,"events",it.save())
+                }
             }
-            val at=java.time.Instant.now().toString()
-            withContext(Dispatchers.IO){
-                ExploreStore.save(context,"events",at+"\n"+raw)
-                ExploreStore.save(context,"world","USGS · "+at+"\n"+ExploreEngines.table(listOf(header)+next.map{it.row()}))
-            }
-            events=next
-            loaded=at
+            snapshot=next
         }
     }
-    if(loaded.isNotEmpty()){
-        AksaraText("$loaded · ${rows.size}")
+    Field(lat,uiLabel("Latitude","Latitud")){lat=it}
+    Field(lon,uiLabel("Longitude","Longitud")){lon=it}
+    if(active==null&&land.isNotEmpty())Globe(emptyList(),centerLat,centerLon,land)
+    if(active!=null){
+        AksaraText(active.status(System.currentTimeMillis())+" · ${rows.size} / ${active.events.size}")
         Field(filter,uiLabel("Filter by place","Tapis lokasi")){filter=it}
-        val ink=AksaraUnifiedGlass.primary
+        Field(threshold,uiLabel("Minimum magnitude","Magnitud minimum")){threshold=it}
+        Field(radius,uiLabel("Radius km (blank = worldwide)","Radius km (kosong = seluruh dunia)")){radius=it}
+        val depthOptions=listOf("All","Shallow","Intermediate","Deep","Unknown")
+        AksaraGlobalSelector(depthOptions,depth,enabled=!work.busy,horizontalScroll=true){depth=it}
+        if(!filterValid)AksaraText(uiLabel("Enter valid magnitude, radius and coordinates.","Masukkan magnitud, radius dan koordinat sah."))
+        val ink=uiTextColor(AksaraUnifiedGlass.primary)
         Action("Globe / flat map","Glob / peta rata"){globe=!globe}
-        if(globe)Globe(rows,lat.toDoubleOrNull(),lon.toDoubleOrNull())
+        if(globe)Globe(rows,centerLat,centerLon,land)
         else Canvas(Modifier.fillMaxWidth().aspectRatio(2f)){
+            fun point(a:Double,b:Double)=Offset(((b+180)*size.width/360).toFloat(),((90-a)*size.height/180).toFloat())
             for(i in 0..12)drawLine(ink.copy(alpha=.2f),Offset(size.width*i/12,0f),Offset(size.width*i/12,size.height))
             for(i in 0..6)drawLine(ink.copy(alpha=.2f),Offset(0f,size.height*i/6),Offset(size.width,size.height*i/6))
-            rows.forEach{e->drawCircle(ink,e.mag.toFloat().dp.toPx(),Offset(((e.lon+180)*size.width/360).toFloat(),((90-e.lat)*size.height/180).toFloat()))}
+            land.forEach{ring->ring.zipWithNext().forEach{(a,b)->
+                if(kotlin.math.abs(a.lon-b.lon)<=180)drawLine(ink.copy(alpha=.4f),point(a.lat,a.lon),point(b.lat,b.lon),1.dp.toPx())
+            }}
+            rows.forEach{e->drawCircle(ink,e.mag.toFloat().dp.toPx(),point(e.lat,e.lon))}
         }
-        Action("Send table to Office","Hantar jadual ke Office",!work.busy&&rows.isNotEmpty()){
-            report(ExploreEngines.table(listOf(header)+rows.map{it.row()}))
+        AksaraText("Natural Earth 1:110m · USGS",size=12f)
+        Action("Send table to Office","Hantar jadual ke Office",!work.busy&&filterValid){
+            work.run{val table=withContext(Dispatchers.Default){active.table(rows,System.currentTimeMillis())};report(table)}
         }
         Action("Study locations in Learning","Belajar lokasi dalam Learning",!work.busy&&rows.size>=2){
-            learn(rows.joinToString("\n"){it.place+" ("+it.row().first()+")\t"+it.lat+", "+it.lon})
+            learn(active.status(System.currentTimeMillis())+"\n"+rows.take(150).joinToString("\n"){it.place+" ("+it.row().first()+")\t"+it.lat+", "+it.lon})
         }
+        val analyze=uiLabel("Analyze the selected USGS earthquake observations. Distinguish observations from inference; do not predict future earthquakes. Explain geography, depth and magnitude and identify missing or stale data.",
+            "Analisis pemerhatian gempa USGS terpilih. Bezakan pemerhatian dan inferens; jangan ramal gempa akan datang. Huraikan geografi, kedalaman dan magnitud, serta data hilang atau lapuk.")
+        Action("Analyze selected data in Chat","Analisis data terpilih dalam Chat",!work.busy&&filterValid){
+            compose(analyze+"\n"+active.status(System.currentTimeMillis())+"\n"+active.table(rows.take(150),System.currentTimeMillis()))
+        }
+        if(rows.isEmpty())AksaraText(uiLabel("No matching records in this snapshot","Tiada rekod sepadan dalam rekod ini"))
         rows.take(visible).forEach{e->
             AksaraText("M${e.mag}  ·  ${e.place}",Modifier.fillMaxWidth().aksaraBouncyClick{
                 lat=e.lat.toString();lon=e.lon.toString()
             }.padding(vertical=10.dp),weight=600)
-            AksaraText("${e.row().first()}  ·  ${e.lat}, ${e.lon}",size=12f)
+            AksaraText("${e.row().first()}  ·  ${e.lat}, ${e.lon} · "+(e.depth?.let{"$it km"}?:"—")+" · "+WorldSnapshot.depthBand(e.depth),size=12f)
         }
         if(visible<rows.size)Action("More","Lagi"){visible+=12}
     }
-    Field(lat,uiLabel("Latitude","Latitud")){lat=it}
-    Field(lon,uiLabel("Longitude","Longitud")){lon=it}
-    Action("Check weather via Open-Meteo","Semak cuaca melalui Open-Meteo",!work.busy){
-        val a=lat
-        val b=lon
+    Action("Check weather via Open-Meteo","Semak cuaca melalui Open-Meteo",!work.busy&&centerLat!=null&&centerLon!=null){
+        val a=lat;val b=lon
         work.run{
             val location=android.location.Location("World").apply{
                 latitude=a.toDouble().also{require(it in -90.0..90.0)}
@@ -468,10 +602,54 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         AksaraText(weather)
         Action("Send weather to Office","Hantar cuaca ke Office"){report(weather)}
     }
+    ThermalLayer(work,land,compose,report)
 }
 
-@Composable private fun Globe(events:List<ExploreEngines.Event>,lat:Double?,lon:Double?){
-    val ink=AksaraUnifiedGlass.primary
+@Composable private fun ThermalLayer(work:Work,land:List<List<WorldLand.Point>>,compose:(String)->Unit,report:(String)->Unit){
+    val context=LocalContext.current
+    var thermal by remember{mutableStateOf<WorldThermal?>(null)}
+    val picker=rememberLauncherForActivityResult(OpenDocument()){uri->
+        if(uri!=null)work.run{
+            val imported=withContext(Dispatchers.IO){
+                val bytes=ExploreStore.bytes(requireNotNull(context.contentResolver.openInputStream(uri)),8_000_000)
+                val next=WorldThermal.parse(bytes.decodeToString(throwOnInvalidSequence=true),System.currentTimeMillis()){ensureActive()}
+                ensureActive()
+                ExploreStore.save(context,"thermal",next.save())
+                next
+            }
+            thermal=imported
+        }
+    }
+    AksaraText(uiLabel("NASA FIRMS · thermal anomalies","NASA FIRMS · anomali haba"),weight=600)
+    Action("Import FIRMS CSV","Import CSV FIRMS",!work.busy){picker.launch(arrayOf("text/csv","text/plain","application/octet-stream"))}
+    Action("Open saved thermal layer","Buka lapisan haba tersimpan",!work.busy){
+        work.run{thermal=withContext(Dispatchers.IO){WorldThermal.restore(ExploreStore.read(context,"thermal"))}}
+    }
+    val active=thermal?:return
+    AksaraText(active.status(),size=12f)
+    val ink=uiTextColor(AksaraUnifiedGlass.primary)
+    Canvas(Modifier.fillMaxWidth().aspectRatio(2f)){
+        fun point(a:Double,b:Double)=Offset(((b+180)*size.width/360).toFloat(),((90-a)*size.height/180).toFloat())
+        land.forEach{ring->for(i in 1 until ring.size){
+            val a=ring[i-1];val b=ring[i]
+            if(kotlin.math.abs(a.lon-b.lon)<=180)drawLine(ink.copy(alpha=.4f),point(a.lat,a.lon),point(b.lat,b.lon),1.dp.toPx())
+        }}
+        val max=active.bins.maxOfOrNull{it.count}?.coerceAtLeast(1)?:1
+        active.bins.forEach{bin->
+            val opacity=(.2f+.65f*kotlin.math.sqrt(bin.count.toFloat()/max)).coerceIn(0f,1f)
+            drawRect(ink.copy(alpha=opacity),point(bin.lat+5.0,bin.lon.toDouble()),androidx.compose.ui.geometry.Size(size.width*5/360,size.height*5/180))
+        }
+    }
+    Action("Send thermal summary to Office","Hantar ringkasan haba ke Office",!work.busy){
+        work.run{report(withContext(Dispatchers.Default){active.table()})}
+    }
+    val prompt=uiLabel("Explain this user-imported NASA FIRMS aggregated thermal anomaly dataset. Clearly distinguish anomalies from confirmed fires and note limitations.",
+        "Terangkan set anomali haba agregat NASA FIRMS yang diimport pengguna. Bezakan anomali dan kebakaran disahkan serta keterbatasannya.")
+    Action("Analyze thermal summary in Chat","Analisis ringkasan haba dalam Chat",!work.busy){compose(prompt+"\n"+active.status()+"\n"+active.table(50))}
+}
+
+@Composable private fun Globe(events:List<ExploreEngines.Event>,lat:Double?,lon:Double?,land:List<List<WorldLand.Point>>){
+    val ink=uiTextColor(AksaraUnifiedGlass.primary)
     var meridian by remember(lon){mutableDoubleStateOf(lon?.takeIf{it in -180.0..180.0}?:0.0)}
     var tilt by remember(lat){mutableDoubleStateOf(lat?.takeIf{it in -90.0..90.0}?:0.0)}
     Canvas(Modifier.fillMaxWidth().aspectRatio(1f).pointerInput(Unit){
@@ -494,6 +672,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         }
         for(i in -75..75 step 15)grid((-180..180 step 4).map{point(i.toDouble(),it.toDouble())})
         for(i in -180 until 180 step 15)grid((-90..90 step 3).map{point(it.toDouble(),i.toDouble())})
+        land.forEach{ring->grid(ring.map{point(it.lat,it.lon)})}
         events.forEach{e->point(e.lat,e.lon)?.let{drawCircle(ink,e.mag.toFloat().dp.toPx(),it)}}
         if(lat!=null&&lon!=null)point(lat,lon)?.let{drawCircle(ink,9.dp.toPx(),it,style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))}
     }
@@ -767,8 +946,6 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     var pages by remember(text){mutableStateOf(emptyList<String>())}
     var index by remember(text){mutableIntStateOf(0)}
     var board by remember{mutableStateOf(false)}
-    var gravity by remember{mutableStateOf("9.81")}
-    var height by remember{mutableStateOf("10")}
     DisposableEffect(text,index){onDispose{speak("")}}
     Action("Open course","Buka kursus",!work.busy){
         work.run{
@@ -808,14 +985,85 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
         }
         Action("Clear board","Kosongkan papan"){lines.clear()}
     }
-    AksaraText(uiLabel("Free fall · no air resistance","Jatuh bebas · tanpa rintangan udara"),weight=600)
-    Field(height,uiLabel("Height (m)","Ketinggian (m)")){height=it}
-    Field(gravity,uiLabel("Gravity (m/s²)","Graviti (m/s²)")){gravity=it}
-    val samples=remember(height,gravity){ExploreEngines.fall(height,gravity)}
-    if(samples.isNotEmpty()){
-        AksaraText(samples.last().joinToString("  "))
-        Action("Send time, height and speed to Office","Hantar masa, ketinggian dan laju ke Office"){
-            report(ExploreEngines.table(listOf(listOf("t (s)","h (m)","v (m/s)"))+samples))
+    FreeFallInquiry(work,report)
+}
+
+@Composable private fun FreeFallInquiry(work:Work,report:(String)->Unit){
+    val context=LocalContext.current
+    var inquiry by remember{mutableStateOf<Inquiry?>(null)}
+    var height by remember{mutableStateOf("10")}
+    var gravity by remember{mutableStateOf("9.81")}
+    var input by remember{mutableStateOf("")}
+    var index by remember{mutableIntStateOf(0)}
+    var running by remember{mutableStateOf(false)}
+    var viewed by remember{mutableStateOf(false)}
+    val active=inquiry
+    suspend fun persist(next:Inquiry){
+        withContext(Dispatchers.IO){ExploreStore.save(context,"inquiry",next.save())}
+        inquiry=next
+        input=""
+    }
+    AksaraText(uiLabel("Free fall · Predict, Observe, Explain","Jatuh bebas · Ramal, Perhati, Terangkan"),weight=600)
+    AksaraText(uiLabel("Ideal model: no air resistance; equal starting height and zero initial velocity.",
+        "Model ideal: tiada rintangan udara; ketinggian sama dan halaju awal sifar."),size=12f)
+    if(active==null){
+        Action("Resume inquiry","Sambung penyiasatan",!work.busy){
+            work.run{
+                inquiry=withContext(Dispatchers.IO){Inquiry.restore(ExploreStore.read(context,"inquiry"))}
+                index=0;running=false;viewed=false
+            }
+        }
+        Field(height,uiLabel("Height (m)","Ketinggian (m)")){height=it}
+        Field(gravity,uiLabel("Gravity (m/s²)","Graviti (m/s²)")){gravity=it}
+        Field(input,uiLabel("Predict and explain which ball lands first","Ramal dan terangkan bola mana sampai dahulu"),3){input=it}
+        Action("Save prediction","Simpan ramalan",!work.busy&&input.isNotBlank()){
+            work.run{persist(Inquiry(height,gravity).predict(input))}
+        }
+        return
+    }
+    AksaraText(uiLabel("Saved prediction","Ramalan tersimpan")+": "+active.prediction)
+    val samples=remember(active.height,active.gravity){ExploreEngines.fall(active.height,active.gravity)}
+    if(active.prediction.isNotBlank()){
+        LaunchedEffect(running,active.height,active.gravity){
+            while(running&&index<samples.lastIndex){delay(90);index++}
+            if(index==samples.lastIndex){running=false;viewed=true}
+        }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP){running=false}
+        val ink=uiTextColor(AksaraUnifiedGlass.primary)
+        val fraction=(samples[index][1].toDouble()/active.height.toDouble()).coerceIn(0.0,1.0).toFloat()
+        Canvas(Modifier.fillMaxWidth().height(160.dp)){
+            val floor=size.height-20.dp.toPx()
+            val y=20.dp.toPx()+(floor-20.dp.toPx())*(1f-fraction)
+            drawLine(ink,Offset(0f,floor+12.dp.toPx()),Offset(size.width,floor+12.dp.toPx()))
+            drawCircle(ink,6.dp.toPx(),Offset(size.width*.32f,y))
+            drawCircle(ink,11.dp.toPx(),Offset(size.width*.68f,y))
+        }
+        AksaraText("0.1 kg / 1 kg · "+samples[index].joinToString(" / "))
+        Action(if(running)"Pause model" else "Run model",if(running)"Jeda model" else "Jalankan model"){
+            if(index==samples.lastIndex)index=0
+            running=!running
+        }
+        Action("Replay","Main semula"){index=0;running=true}
+        if(active.observed.isBlank()){
+            Field(input,uiLabel("Record an observation using the readings","Rekod pemerhatian menggunakan bacaan"),3){input=it}
+            Action("Save observation","Simpan pemerhatian",!work.busy&&viewed&&input.isNotBlank()){
+                work.run{persist(active.observe(input))}
+            }
+        }else{
+            AksaraText(uiLabel("Observation","Pemerhatian")+": "+active.observed)
+            if(active.explanation.isBlank()){
+                Field(input,uiLabel("Explain using your prediction and observation","Terangkan berdasarkan ramalan dan pemerhatian"),3){input=it}
+                Action("Save explanation","Simpan penerangan",!work.busy&&input.isNotBlank()){work.run{persist(active.explain(input))}}
+            }else{
+                AksaraText(active.explanation)
+                AksaraText(uiLabel("In the ideal model both masses have the same acceleration; h = max(0, h₀ − ½gt²). This is computed model data, not a physical experiment.",
+                    "Dalam model ideal kedua-dua jisim mempunyai pecutan sama; h = max(0, h₀ − ½gt²). Ini data model pengiraan, bukan eksperimen fizikal."))
+                Action("Send inquiry to Office","Hantar penyiasatan ke Office"){report(active.summary())}
+                Action("Send time, height and speed to Office","Hantar masa, ketinggian dan laju ke Office"){
+                    report(ExploreEngines.table(listOf(listOf("t (s)","h (m)","v (m/s)"))+samples))
+                }
+            }
         }
     }
+    Action("Close inquiry","Tutup penyiasatan",!work.busy){running=false;inquiry=null;input="";index=0;viewed=false}
 }

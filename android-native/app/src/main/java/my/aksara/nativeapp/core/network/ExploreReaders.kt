@@ -27,7 +27,7 @@ internal object ExploreReaders {
         "cortex-storage" to "storage and bounded home listing",
         "video" to "saved timeline and export metadata only",
         "office" to "saved document grid or presentation text",
-        "learning" to "saved study notes",
-        "world" to "last timestamped USGS snapshot",
+        "learning" to "saved study notes classroom and inquiry record",
+        "world" to "timestamped USGS snapshot and imported thermal summary",
     )
 }

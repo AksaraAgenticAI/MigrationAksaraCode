@@ -9,7 +9,7 @@ import javax.net.ssl.HttpsURLConnection
 
 internal object ExploreStore {
     private fun file(context:Context,id:String):AtomicFile{
-        require(id in setOf("office","learning","world","video","lesson","timeline","events","attempt","video-plan","office-plan"))
+        require(id in setOf("office","learning","world","video","lesson","timeline","events","attempt","video-plan","office-plan","classroom","inquiry","thermal"))
         return AtomicFile(File(context.noBackupFilesDir,"explore-$id.txt"))
     }
     @Synchronized fun save(context:Context,id:String,text:String){
@@ -33,8 +33,8 @@ internal object ExploreStore {
         }
         output.toByteArray()
     }
-    fun snapshot():String{
-        val connection=URL("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson").openConnection() as HttpsURLConnection
+    fun snapshot(days:Int=1):String{
+        val connection=URL("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/"+WorldSnapshot.feed(days)).openConnection() as HttpsURLConnection
         try{
             connection.instanceFollowRedirects=false
             connection.connectTimeout=10000

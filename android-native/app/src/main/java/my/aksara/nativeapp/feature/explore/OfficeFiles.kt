@@ -1,5 +1,6 @@
 package my.aksara.nativeapp.feature.explore
 
+import my.aksara.nativeapp.core.platform.SafeOfficeXml
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -127,16 +128,7 @@ internal object OfficeFiles {
                 if(out!=null)require(files.put(entry.name,out.toByteArray())==null)
             }
         }
-        fun parse(data:ByteArray):org.w3c.dom.Document{
-            val raw=data.decodeToString(throwOnInvalidSequence=true)
-            require('\u0000' !in raw&&"<!DOCTYPE" !in raw&&"<!ENTITY" !in raw)
-            val parser=javax.xml.parsers.DocumentBuilderFactory.newInstance().apply{
-                isNamespaceAware=true
-                isExpandEntityReferences=false
-            }.newDocumentBuilder()
-            parser.setEntityResolver{_,_->throw org.xml.sax.SAXException("External entities denied")}
-            return parser.parse(org.xml.sax.InputSource(raw.reader()))
-        }
+        fun parse(data:ByteArray)=SafeOfficeXml.parse(data)
         fun org.w3c.dom.Element.elements(ns:String,name:String):List<org.w3c.dom.Element>{
             val nodes=getElementsByTagNameNS(ns,name)
             return List(nodes.length){nodes.item(it) as org.w3c.dom.Element}

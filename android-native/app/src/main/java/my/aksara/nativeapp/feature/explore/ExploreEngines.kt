@@ -57,32 +57,36 @@ internal object ExploreEngines {
     }
 
     // God's Eye View USGS source and records: validate the complete replacement before publication.
-    data class Event(val place:String,val lat:Double,val lon:Double,val mag:Double,val time:Long){
-        fun row()=listOf(Instant.ofEpochMilli(time).toString(),place,mag.toString(),lat.toString(),lon.toString())
+    data class Event(val place:String,val lat:Double,val lon:Double,val mag:Double,val time:Long?,val depth:Double?=null,val id:String=""){
+        fun row()=listOf(time?.let{Instant.ofEpochMilli(it).toString()}.orEmpty(),place,mag.toString(),lat.toString(),lon.toString(),depth?.toString().orEmpty(),WorldSnapshot.depthBand(depth))
     }
     fun earthquakes(raw:String):List<Event>{
         val rows=JSONObject(raw).getJSONArray("features")
+        require(rows.length()<=50_000)
         val ids=hashSetOf<String>()
         return buildList<Event>{
             for(i in 0 until rows.length()){
                 val f=rows.getJSONObject(i)
                 val geom=f.getJSONObject("geometry")
-                require(geom.getString("type")=="Point")
+                require(geom.optString("type","Point")=="Point")
                 val c=geom.getJSONArray("coordinates")
                 val lon=(c.get(0) as Number).toDouble()
                 val lat=(c.get(1) as Number).toDouble()
                 require(lon in -180.0..180.0&&lat in -90.0..90.0)
-                if(!c.isNull(2))require((c.get(2) as Number).toDouble().isFinite())
+                val depth=if(c.isNull(2))null else (c.get(2) as Number).toDouble().also{require(it.isFinite())}
                 val p=f.getJSONObject("properties")
                 if(p.isNull("mag"))continue
                 val mag=(p.get("mag") as Number).toDouble()
                 require(mag.isFinite()&&mag<=10)
                 if(mag<2.5||p.optString("type","earthquake")!="earthquake")continue
-                val time=(p.get("time") as Number).toLong()
-                require(ids.add(f.optString("id").ifBlank{"$time/$lat/$lon/$i"}))
-                add(Event(p.optString("place").ifBlank{"$lat, $lon"},lat,lon,mag,time))
+                val time=if(p.isNull("time"))null else (p.get("time") as Number).toDouble().takeIf{it.isFinite()&&it>=0&&it<=253402300799999.0}?.toLong()
+                val usgsId=if(f.isNull("id"))"" else f.getString("id")
+                val base=usgsId.ifBlank{"event-$time:$lon:$lat:$depth:$mag"}
+                val id=if(usgsId.isBlank()&&base in ids)"$base:${i+1}" else base
+                require(ids.add(id))
+                add(Event(p.optString("place").ifBlank{"$lat, $lon"},lat,lon,mag,time,depth,id))
             }
-        }.sortedByDescending{it.time}
+        }.sortedWith(compareByDescending<Event>{it.time?:Long.MIN_VALUE}.thenBy{it.id})
     }
 
     fun fall(height:String,gravity:String):List<List<String>>{

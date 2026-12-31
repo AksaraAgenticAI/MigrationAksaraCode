@@ -88,12 +88,33 @@ internal object ExploreContent {
                     else Result("Source: Video · saved local metadata only\n"+bounded(body,MAX_REFERENCE-500),true)
                 }
                 "office","learning","world"->{
-                    val raw=my.aksara.nativeapp.feature.explore.ExploreStore.read(context,module)
-                    val saved=if(module=="office")my.aksara.nativeapp.feature.explore.OfficeDraft.restore(raw).asText() else raw
-                    if(saved.isBlank())unavailable(target.primary,"No local copy saved.")
-                    else if(selector.isBlank()||selector.equals(target.primary,true))
-                        Result("Source: "+target.primary+" · saved local copy\n"+bounded(saved,MAX_REFERENCE-500),true)
-                    else unavailable(target.primary,"This reader supports the saved copy only. Use an empty selector.")
+                    val store=my.aksara.nativeapp.feature.explore.ExploreStore
+                    val saved=when(module){
+                        "office"->my.aksara.nativeapp.feature.explore.OfficeDraft.restore(store.read(context,module)).asText()
+                        "learning"->{
+                            val notes=store.read(context,"learning")
+                            val classroom=store.read(context,"classroom").takeIf{it.isNotBlank()}?.let{my.aksara.nativeapp.feature.explore.Classroom.restore(it).summary()}.orEmpty()
+                            val inquiry=store.read(context,"inquiry").takeIf{it.isNotBlank()}?.let{my.aksara.nativeapp.feature.explore.Inquiry.restore(it).summary()}.orEmpty()
+                            when(selector.lowercase(java.util.Locale.ROOT)){
+                                "classroom"->classroom
+                                "inquiry"->inquiry
+                                else->listOf(notes,classroom,inquiry).filter{it.isNotBlank()}.joinToString("\n\n")
+                            }
+                        }
+                        else->{
+                            val earthquakes=store.read(context,"events").takeIf{it.isNotBlank()}?.let{
+                                my.aksara.nativeapp.feature.explore.WorldSnapshot.restore(it).summary(System.currentTimeMillis())
+                            }.orEmpty()
+                            val thermal=store.read(context,"thermal").takeIf{it.isNotBlank()}?.let{
+                                my.aksara.nativeapp.feature.explore.WorldThermal.restore(it).let{snapshot->snapshot.status()+"\n"+snapshot.table(30)}
+                            }.orEmpty()
+                            if(selector.equals("thermal",true))thermal else listOf(earthquakes,thermal).filter{it.isNotBlank()}.joinToString("\n\n")
+                        }
+                    }
+                    val allowed=selector.isBlank()||selector.equals(target.primary,true)||(module=="learning"&&selector.lowercase(java.util.Locale.ROOT) in setOf("classroom","inquiry"))||(module=="world"&&selector.equals("thermal",true))
+                    if(!allowed)unavailable(target.primary,"This reader supports saved content only. Use an empty selector, classroom/inquiry in Learning, or thermal in World.")
+                    else if(saved.isBlank())unavailable(target.primary,"No matching local copy saved.")
+                    else Result("Source: "+target.primary+" · saved local copy\n"+bounded(saved,MAX_REFERENCE-500),true)
                 }
                 "literature"->literature(context,selector)
                 "writing"->select("Typewriter drafts",drafts(context,false),selector)

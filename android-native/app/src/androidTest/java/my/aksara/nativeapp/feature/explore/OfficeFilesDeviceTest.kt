@@ -9,11 +9,30 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** Actual production ContentResolver export/import and atomic local copy.
  * Temporary test destinations are private FileProvider grants, not a mock stream. */
 @RunWith(AndroidJUnit4::class)
 class OfficeFilesDeviceTest {
+    @Test fun docxParserAcceptsUnicodeAndRejectsExternalXmlOnAndroid(){
+        fun archive(body:ByteArray):ByteArray=ByteArrayOutputStream().let{out->
+            ZipOutputStream(out).use{it.putNextEntry(ZipEntry("word/document.xml"));it.write(body);it.closeEntry()}
+            out.toByteArray()
+        }
+        val opening="""<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>"""
+        val closing="</w:t></w:r></w:p></w:body></w:document>"
+        val body=opening+"Aksara &amp; 中文"+closing
+        for(encoding in listOf(Charsets.UTF_8,Charsets.UTF_16,Charsets.UTF_16LE,Charsets.UTF_16BE)){
+            assertEquals("Aksara & 中文",DocxTextExtractor.extract(archive(body.toByteArray(encoding))))
+            val hostile="""<!DOCTYPE w:document [<!ENTITY external SYSTEM "file:///etc/passwd">]>"""+opening+"&external;"+closing
+            assertThrows(IllegalArgumentException::class.java){DocxTextExtractor.extract(archive(hostile.toByteArray(encoding)))}
+        }
+        val include=opening+"ok"+closing.replace("</w:p>","""<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="file:///etc/passwd"/></w:p>""")
+        assertThrows(IllegalArgumentException::class.java){DocxTextExtractor.extract(archive(include.toByteArray()))}
+    }
     @Test fun exportsRealDocumentsAndRestoresExactOfficeModes()=runBlocking{
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val folder=File(context.cacheDir,"writing-share").apply{mkdirs()}

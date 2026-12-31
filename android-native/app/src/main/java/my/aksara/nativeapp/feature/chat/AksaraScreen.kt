@@ -1419,7 +1419,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                             val locale=java.util.Locale.getDefault()
                             listen.read("explore-lesson",SpokenText.reply(lesson,locale),0,null)
                         }
-                    }
+                    },
+                    sendClassroom={prompt->
+                        if(state.loaded&&!state.busy&&!attachmentLoading&&attachmentName.isNullOrBlank()&&draft.isBlank()&&editingId==null)submit(prompt) else false
+                    },
+                    replyFor={prompt->matchingClassroomReply(state.messages,prompt)},
+                    chatReady=state.loaded&&!state.busy&&!attachmentLoading&&attachmentName.isNullOrBlank()&&draft.isBlank()&&editingId==null
                 ){dismissOverlay()}
                 else if(overlay=="writing") my.aksara.nativeapp.feature.writing.WritingStudio(onClose={dismissOverlay()})
                 else if(overlay=="quote-library") QuoteFilsafatLibrary(onClose={dismissOverlay()},enabled=state.loaded&&!state.busy,onSelect={question->

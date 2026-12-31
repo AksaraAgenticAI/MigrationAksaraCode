@@ -23,6 +23,6 @@
   "cortex-storage": "storage and bounded home listing",
   "video": "saved timeline and export metadata only",
   "office": "saved document grid or presentation text",
-  "learning": "saved study notes",
-  "world": "last timestamped USGS snapshot"
+  "learning": "saved study notes classroom and inquiry record",
+  "world": "timestamped USGS snapshot and imported thermal summary"
 }
