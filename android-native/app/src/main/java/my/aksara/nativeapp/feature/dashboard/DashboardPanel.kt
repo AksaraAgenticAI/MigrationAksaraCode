@@ -288,16 +288,23 @@ private class DashboardLaunch(val logo:Animatable<Float,AnimationVector1D>,val o
 }
 private const val LAUNCH_MS=130
 
-@Composable internal fun DashboardCard(module:DashboardModule,height:Dp,fit:Float,onClick:()->Unit) {
+@Composable internal fun DashboardCard(module:DashboardModule,height:Dp,fit:Float,selected:Boolean?=null,onClick:()->Unit) {
     val primary=module.category
     val launch=rememberDashboardLaunch(onClick)
     val touch=rememberTouchMotion()
+    val context=LocalContext.current
+    // A category changes the visible grid in place; it does not launch an app.
+    val activate:()->Unit=if(selected==null)launch.open else {
+        { if(selected==false){AksaraFeedback.play(context,AksaraSound.SWITCH);onClick()} }
+    }
+    val selectionTone=if(selected!=null)aksaraMotionColor(if(selected)AksaraThemeState.selectedSurface else Color.Transparent) else Color.Transparent
     AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=height)
-        .then(touch?.observer ?: Modifier).aksaraMotionClick(hapticFeedback=false,onClick=launch.open)
+        .then(touch?.observer ?: Modifier).aksaraMotionClick(hapticFeedback=selected!=null,selected=selected,onClick=activate)
         .then(touch?.tilt ?: Modifier)
         .semantics(mergeDescendants=true){contentDescription=primary}.testTag("dashboard-module-${module.id}"),
         radius=18.dp,role=LiquidGlassRole.Row,border=Color.Transparent,
         surfaceTint=if(AksaraThemeState.isLight) AksaraThemeState.surface else null) {
+        if(selected!=null)Box(Modifier.matchParentSize().background(selectionTone).testTag("dashboard-selection-${module.id}"))
         if(touch!=null) Box(Modifier.matchParentSize().then(touch.spotlight))
         Column(Modifier.fillMaxWidth().padding(DashboardLayout.CARD_PADDING.dp)) {
             AksaraText(primary,size=16f*fit,line=20f,weight=600,color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)

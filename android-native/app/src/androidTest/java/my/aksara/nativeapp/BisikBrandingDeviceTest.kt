@@ -94,6 +94,7 @@ class BisikBrandingDeviceTest {
                 app.see(By.text("AKSARA"));app.shot("bisik-about-aksara-$theme")
                 app.device.pressBack();app.device.pressBack()
                 app.tap(By.desc("Code")){app.find(dashboard)!=null&&app.find(app.composer)==null}
+                assertTrue(app.see(By.res("workspace-nav-code")).isSelected)
                 app.tap(dashboard){app.find(By.res("cortex-dashboard-search"))!=null}
                 app.see(By.text("Search Tutorials"))
                 app.shot("bisik-tutorial-dashboard-$theme")
@@ -103,6 +104,21 @@ class BisikBrandingDeviceTest {
                 app.tap(By.text("About")){app.find(By.text("AKSARA CORTEX"))!=null}
                 app.shot("bisik-about-cortex-$theme")
                 app.device.pressBack();app.device.pressBack()
+                app.shot("navigation-actual-$theme-code")
+                app.tap(By.desc("Chat")){app.find(app.composer)!=null}
+                assertTrue(app.see(By.res("workspace-nav-chat")).isSelected)
+                app.shot("navigation-actual-$theme-chat")
+                app.tap(By.desc("Core")){app.find(By.text("Persona"))!=null}
+                assertTrue(app.see(By.res("workspace-nav-core")).isSelected)
+                app.shot("navigation-actual-$theme-core")
+                app.tap(By.desc("Explore")){app.find(By.res("dashboard-module-category-aksara"))!=null}
+                assertTrue(app.see(By.res("workspace-nav-explore")).isSelected)
+                app.tap(By.res("dashboard-module-category-aksara")){app.find(By.res("dashboard-module-music"))!=null}
+                assertTrue(app.see(By.res("dashboard-module-category-aksara")).isSelected)
+                app.shot("navigation-actual-$theme-playground")
+                app.tap(By.res("dashboard-module-category-cortex")){app.find(By.res("dashboard-module-music"))==null}
+                assertTrue(app.see(By.res("dashboard-module-category-cortex")).isSelected)
+                app.shot("navigation-actual-$theme-cortex")
                 app.tap(By.desc("Chat")){app.find(app.composer)!=null}
             }
         }finally{app.main{AksaraAppearanceController(app.app).theme(original)}}

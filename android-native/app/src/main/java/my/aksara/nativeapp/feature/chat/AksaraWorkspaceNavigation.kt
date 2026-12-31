@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
@@ -22,6 +23,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.animation.core.snap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -65,14 +71,36 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 internal enum class WorkspaceDestination(val page:Int,val label:String,val icon:String) {
     CHAT(1,"Chat","home"), CODE(2,"Code","terminal"), CORE(3,"Core","layers"), EXPLORE(4,"Explore","grid")
 }
+/** Visual progress of the committed root destination, kept above its saveable
+ * content so the indicator continues across the view-tree swap. */
+internal val LocalWorkspaceNavigationIndicator=staticCompositionLocalOf<State<Float>?>{null}
+
+@Composable internal fun workspaceIndicatorProgress(selected:WorkspaceDestination,animated:Boolean):State<Float> =
+    animateFloatAsState(selected.ordinal.toFloat(),
+        animationSpec=if(animated)tween(AksaraMotionTokens.selectionMs) else snap(),label="workspace-selection")
+
 @Composable internal fun WorkspaceBottomNavigation(selected:WorkspaceDestination,modifier:Modifier=Modifier) {
     val navigation=LocalWorkspaceNavigation.current
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val context=LocalContext.current
+    val fallbackProgress=workspaceIndicatorProgress(selected,aksaraMotionAllowed())
+    val progress=LocalWorkspaceNavigationIndicator.current?:fallbackProgress
+    val selectionTone=AksaraThemeState.selectedSurface
     AksaraGlassSurface(modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().heightIn(min=56.dp),
         radius=24.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        // One draw-only pill, behind the existing four equal touch targets.
+        // Read progress in draw, not layout; never resample or tint the optical kernel.
+        Box(Modifier.matchParentSize().drawBehind{
+            val slot=size.width/WorkspaceDestination.entries.size
+            val inset=3.dp.toPx()
+            val w=(slot-2*inset).coerceAtLeast(0f)
+            val h=(size.height-2*inset).coerceAtLeast(0f)
+            val x=slot*progress.value.coerceIn(0f,WorkspaceDestination.entries.lastIndex.toFloat())+inset
+            drawRoundRect(selectionTone,topLeft=Offset(x,inset),size=Size(w,h),
+                cornerRadius=CornerRadius(h/2f))
+        }.semantics{testTag="workspace-selected-pill"})
+        Row(Modifier.fillMaxWidth().selectableGroup(),verticalAlignment=Alignment.CenterVertically) {
             WorkspaceDestination.entries.forEach { item ->
                 val current=item==selected
                 Column(Modifier.weight(1f).heightIn(min=56.dp)

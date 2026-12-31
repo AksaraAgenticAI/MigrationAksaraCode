@@ -418,6 +418,67 @@ class PortalLayoutTest {
         }finally{compose.runOnUiThread{AksaraThemeState.set(original)}}
     }
 
+    /** Real category state controls the grid and each card exposes selected semantics.
+     * The bottom pill follows WorkspaceNavigation without changing any target dimensions. */
+    @Test fun navigationSelectionSurfacesInEveryAppearance(){
+        val original=compose.runOnUiThread{AksaraThemeState.theme}
+        try{
+            val destination=mutableStateOf(WorkspaceDestination.EXPLORE)
+            compose.setContent{
+                val scene=remember{HazeState()}
+                val navigation=remember{WorkspaceNavigation{page->destination.value=WorkspaceDestination.entries.first{it.page==page}}}
+                Box(Modifier.fillMaxSize()){
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
+                    CompositionLocalProvider(LocalBackdrop provides scene,LocalWorkspaceNavigation provides navigation,
+                        LocalAksaraMotionBudget provides false){
+                        if(destination.value==WorkspaceDestination.EXPLORE||destination.value==WorkspaceDestination.CORE)
+                            WorkspaceDirectory(destination.value)
+                        else Column(Modifier.fillMaxSize()){
+                            Spacer(Modifier.weight(1f))
+                            WorkspaceBottomNavigation(destination.value)
+                        }
+                    }
+                }
+            }
+            fun card(id:String)=compose.onNodeWithTag("dashboard-module-category-$id")
+            fun nav(id:WorkspaceDestination)=compose.onNodeWithTag("workspace-nav-"+id.label.lowercase())
+            fun pixel(tag:String,x:Float,y:Float,unmerged:Boolean=false):Int {
+                val bitmap=compose.onNodeWithTag(tag,useUnmergedTree=unmerged).captureToImage().asAndroidBitmap()
+                return bitmap.getPixel((bitmap.width*x).toInt().coerceIn(0,bitmap.width-1),(bitmap.height*y).toInt().coerceIn(0,bitmap.height-1))
+            }
+            fun delta(a:Int,b:Int)=listOf(0,8,16).maxOf{shift->kotlin.math.abs(((a shr shift) and 255)-((b shr shift) and 255))}
+            for(theme in listOf("light","dark","default")){
+                compose.runOnUiThread{AksaraThemeState.set(theme);destination.value=WorkspaceDestination.EXPLORE}
+                card("aksara").assertIsSelected();card("cortex").assertIsNotSelected()
+                val before=pixel("dashboard-module-category-aksara",.83f,.53f)
+                compose.onNodeWithTag("dashboard-module-music").assertExists()
+                shot("navigation-$theme-playground")
+                card("cortex").performClick().assertIsSelected();card("aksara").assertIsNotSelected()
+                assertTrue("$theme category has no visible selection",delta(before,pixel("dashboard-module-category-aksara",.83f,.53f))>=6)
+                compose.onNodeWithTag("dashboard-module-${cortexDestinations.first().id}").assertExists()
+                shot("navigation-$theme-cortex")
+                card("aksara").performClick().assertIsSelected()
+                // Tap the actual navigation callback; the indicator is drawn inside the fixed nav surface.
+                var chatPillPixel:Int?=null
+                for(item in listOf(WorkspaceDestination.CHAT,WorkspaceDestination.CODE,WorkspaceDestination.CORE,WorkspaceDestination.EXPLORE)){
+                    nav(item).performClick()
+                    for(other in WorkspaceDestination.entries)
+                        if(other==item)nav(other).assertIsSelected() else nav(other).assertIsNotSelected()
+                    compose.onNodeWithTag("workspace-selected-pill",useUnmergedTree=true).assertExists()
+                    if(item==WorkspaceDestination.CHAT)
+                        chatPillPixel=pixel("workspace-selected-pill",.06f,.5f,true)
+                    if(item==WorkspaceDestination.CODE)
+                        assertTrue("$theme bottom pill not visually distinct after navigation",delta(checkNotNull(chatPillPixel),pixel("workspace-selected-pill",.06f,.5f,true))>=6)
+                    val bounds=WorkspaceDestination.entries.map{nav(it).getUnclippedBoundsInRoot()}
+                    assertTrue(bounds.all{(it.bottom-it.top).value>=56f})
+                    // Every destination has equal-sized hit targets. Insets/parent page layout are preserved.
+                    assertTrue(bounds.all{kotlin.math.abs(((it.right-it.left)-(bounds.first().right-bounds.first().left)).value)<=1f})
+                    shot("navigation-$theme-${item.label.lowercase()}")
+                }
+            }
+        }finally{compose.runOnUiThread{AksaraThemeState.set(original)}}
+    }
+
     /** Every shortcut stays reachable and New Chat stays fixed in a short or enlarged window. */
     private fun reachable(height:Int,fontScale:Float){
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,fontScale)) {
