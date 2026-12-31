@@ -8,6 +8,10 @@ Proprietary Google SDKs (ML Kit, Play Services, ARCore) are not compatible with 
 
 This file supplements, and does not replace, each upstream license or agreement. The repository root MIT license covers original Aksara-authored code only. It does not relicense bundled dependencies, SDKs, models, root filesystems, fonts, images, native libraries or other upstream materials.
 
+## Development tools
+
+[Replica](https://github.com/Jakeschincariol/replica-skill/tree/77c9436fb3d18c3d58169efb8caf4fe906b0dc51) © 2026 Jake Schincariol, [MIT](forge/replica/LICENSE). The eleven adapted skill instructions, parity utility, CSV fixture and accompanying tests are repository tooling only. See the [source inventory](forge/replica/README.md#provenance).
+
 ## Dashboard applications
 
 Pinned commits, name rules and status are in `docs/integrations/UPSTREAM_REGISTRY.md`. `android-native/integrations/<name>/` holds every change made to them; the build applies it to the pinned source.

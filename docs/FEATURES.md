@@ -55,11 +55,10 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 
 ### Interface
 
-- **Dark Mode** is the initial and reset theme. Light and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
+- **Light Mode** uses warm cream and dark ink on fresh installs and reset. Dark and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
 - **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
-- The Stillness of Ivory is the cream static default in Aksara. Older still artworks remain optional; no in-app living or video wallpaper route exists.
 - Static built-in and imported photo wallpapers, with The Stillness of Ivory as the default and black default icon/font ink on cream. No in-app Living or Video wallpaper choices. Android system live wallpapers remain a separate choice.
 - English or Malay, and layouts for portrait, landscape, tablets, foldables and split screen.
 
@@ -83,6 +82,8 @@ A provider or model appearing in a list does not mean it is online.
 
 ## More screens
 
+These earlier screenshots predate the current navigation. See the [workspace guide](WORKSPACE_GUIDE.md) for current routes, Bisik, the four Explore additions in #345 and the #349 hotfix scope.
+
 **Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 
 ![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
@@ -94,6 +95,8 @@ A provider or model appearing in a list does not mean it is online.
 ![The Explore Cortex menu with its ten cards and the tutorials](screenshots/explore-cortex.webp)
 
 ## How Aksara handles a request
+
+**Bisik and Ambient** follow workspace state. The 64 dp mascot sits in the 72 dp header. A mapped animation does not guarantee a live event for every state. [Ambient](AMBIENT_INTELLIGENCE.md) schedules ordinary messages 20–120 seconds after expiry when Chat is eligible. These messages stay outside provider requests.
 
 With Context Sharing enabled and no personal or custom key, a plain Adaptive gateway answer cut by the output or time budget can ask for up to two new text segments on the same model. A mismatched join, session ceiling or uncertain disconnect leaves the answer incomplete. For eligible PDF, DOCX, report and text tasks, the selected provider chooses a plan and a total word target within the existing 40-section and 100,000-character bounds. A short draft can request additional sections on the same recorded route; explicit chapter counts and the provider's own planned length must be reached before export. Continue can start the next section from a saved boundary. A pending call is never replayed by that checkpoint. A file receipt verifies bytes, not literary quality or every aspect of the requested result.
 
@@ -141,6 +144,6 @@ node --test tests/*.test.cjs forge/*.test.cjs
 
 For the workstation build, see the [Cortex workflow](../.github/workflows/aksara-cortex-preview.yml).
 
-### Core and navigation
+## Core and navigation
 
 Bottom navigation: Chat, Code, Core, Explore. Chat Dashboard contains only conversations and Cortex Dashboard contains tutorials; Explore contains both original app/tool directories and their menus. Core contains Persona.md and the existing Dreaming Memory controls. Persona.md can be read, edited, saved or reset using Typewriter paper and shared sound/haptic preferences. Markdown is stored independently from creative drafts, included in Settings backup and reset by local erasure. The default adapts to the user's conversation language; custom text is a preference, not tool authorization. Chat and Voice Chat share the profile when their existing context consent allows it; Askesis uses the same local profile within its real context window, without cloud disclosure. Isolated and context-sharing-off Adaptive or Voice requests retain the default; an explicitly selected BYOK route follows its existing personal-provider scope. An undamaged empty archive (new or updated installation, or after the last normal conversation is deleted) receives Random Thoughts and Crazy Ideas as local starter conversations without inference. Existing nonempty archives, pins and titles are not overwritten. Full local-data erasure still wipes everything immediately; stock starters can return at next launch.

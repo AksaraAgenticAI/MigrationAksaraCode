@@ -14,6 +14,8 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 
 ## Screens
 
+New installs and resets use warm cream **Light**. Choose **Dark** or **Liquid Glass** in Settings → Customize. Updates preserve your selected theme. See the [workspace guide](docs/WORKSPACE_GUIDE.md) for current routes and changes by build.
+
 | Main Chat | Explore Aksara | Cortex | Explore Cortex |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/main-chat.webp" width="200" alt="Main Chat with the Chat and Code switch above and the message bar below, over the living kitten wallpaper"> | <img src="docs/screenshots/explore-aksara.webp" width="200" alt="Explore Aksara with twelve applications, pinned chats and New Chat"> | <img src="docs/screenshots/cortex.webp" width="200" alt="The Cortex terminal running Ubuntu 26.04 on aarch64 through the Native ELF Loader"> | <img src="docs/screenshots/explore-cortex.webp" width="200" alt="Explore Cortex with ten cards for the workspace and the tutorials below"> |
@@ -21,17 +23,21 @@ Aksara is designed and directed by **Shaiful Ridhwan** and **李珍娜**, and bu
 
 New installations start with **The Stillness of Ivory**, the owner-supplied cream artwork, with ordinary black icon and font ink. Static wallpapers and imported photos are available in Settings → Customize → Wallpaper. Android system live wallpaper remains a separate option. Valid saved static selections stay in place.
 
-The screens show the default Liquid Glass theme and The Stillness of Ivory, the owner-supplied cream static artwork. Light and Dark themes are in Settings, Customize.
+The screenshots below predate the Bisik identity hotfix; see its CI evidence for current screens. Light and Dark themes are in Settings, Customize.
 
 ## Get started
 
 1. Install `Aksara-Basic-arm64.apk` from [Releases](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) on an ARM64 phone with Android 12 or later.
 2. Open **Chat** and ask something. No account or API key is needed.
-3. If you want Linux, choose **Code** at the top of the screen and tap **Install Ubuntu**. Use Wi-Fi: the download is about 1.8 GB and needs about 10 GB of free space. Chat works without it.
+3. If you want Linux, choose **Code** in the bottom bar and tap **Install Ubuntu**. Use Wi-Fi: the download is about 1.8 GB and needs about 10 GB of free space. Chat works without it.
 
 Later versions install from **Settings**, **Update**. Aksara looks for one only when you ask.
 
 ## Features
+
+**Chat | Code | Core | Explore**
+
+Open **Core** for Persona.md, Dreaming Memory, ILMU, Aksara Free Fallback, Askesis and E5. Change Thinking Mode in the Chat composer. Open **Explore** for Aksara Playground and Cortex Ubuntu LTS. The Chat dashboard holds conversations and the Code dashboard holds tutorials.
 
 ### Chat and AI
 
@@ -72,6 +78,10 @@ Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (de
 
 All of them are part of Aksara. Nothing else needs installing.
 
+### Changes by build
+
+[Explore #345](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/345) adds **Video** for MP4 cuts, **Office** for document conversion, **Learning** for lessons and quizzes, and **World** for earthquake maps. It also connects Typewriter DOCX export and approved saved-content reads. [Hotfix #349](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/349) extends Bisik branding and addresses control visibility. Check [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build) against your build.
+
 ### Cortex
 
 Ubuntu 26.04 ARM64 runs inside the app's own sandbox, without root or a virtual machine. One terminal takes Bash commands, and **OpenCode** takes engineering tasks in everyday language after you approve them. It comes with C/C++, Rust, Go, Java, Python, Node.js, Git and FFmpeg, and has pages for SSH, GitHub, Projects, Backup, Packages, Doctor, Keyboard and Storage.
@@ -80,7 +90,7 @@ Android still sets the limits: there is no systemd or full container support, an
 
 ### Interface
 
-Liquid Glass panels that bend the wallpaper behind them, **Dynamic Island** for running work and media, static in-app wallpapers, and home-screen widgets. The app is in English or Malay and adapts to landscape, tablets and split screen. Separate Android system live wallpapers and the full glass effect need Android 13 or later.
+**Bisik**, the fennec mascot, reflects activity in the workspace header. **Dynamic Island** shows progress and controls. Aksara includes Liquid Glass panels that bend the wallpaper behind them, static in-app wallpapers, and home-screen widgets. The app is in English or Malay and adapts to landscape, tablets and split screen. Separate Android system live wallpapers and the full glass effect need Android 13 or later.
 
 Every feature, its limits and the way a request is handled are in [Features and how they work](docs/FEATURES.md).
 
@@ -109,6 +119,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The gat
 | [android-native/](android-native/) | Android app, Compose interface and runtime modules |
 | [gateway/](gateway/) | Native Gateway: provider routing, ILMU and web search |
 | [contracts/](contracts/) | Shared Brain, provider list and release definitions |
+| [Replica skills](forge/replica/README.md) | Eleven development skills for evaluating and porting Explore apps, including a read-only Muse.ai trial |
 | [forge/](forge/) | Development and verification tools kept outside the APK |
 | [scripts/](scripts/) | Generators and source checks |
 | [tests/](tests/) | Contract tests across the app and the gateway |

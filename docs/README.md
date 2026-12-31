@@ -31,6 +31,8 @@ Keep these correct when the behaviour they describe changes.
 | [Cortex workspace handoff](android-rebuild/cortex-unified-workspace.md) | Workspaces in the Cortex terminal |
 | [Philosophy of Love · Romantic edition](PHILOSOPHY_OF_LOVE_SOURCES.md) | Sources of the literary collection |
 | [Words of Wisdom: Malaysian Malay revision and source audit](WORDS_OF_WISDOM_MALAY_SOURCES.md) | Sources of the Malay wisdom collection |
+| [Workspace guide](WORKSPACE_GUIDE.md) | Navigation, Bisik, changes by build and cross-app examples |
+| [Replica engineering skills](../forge/replica/README.md) | Porting workflow, source pin, Muse.ai trial and parity checks |
 | [Third-Party Notices and Service Terms](../THIRD_PARTY_NOTICES.md) | Third-party licences and attributions |
 | [Licence inventory](licenses/README.md) | Owner, licence and source of every file in a published release |
 

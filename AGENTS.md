@@ -12,6 +12,10 @@ The [Forge Constitution](forge/CONSTITUTION.md) is mandatory and holds the full 
 
 Safety, privacy, owner-approved scope and authoritative contracts take precedence over all of them.
 
+## Explore ports and parity reviews
+
+Use the [Replica skill index](forge/replica/README.md) alongside Forge for authorized app adaptation. Start a new port with [replica-recon](.agents/skills/replica-recon/SKILL.md) and [replica-architect](.agents/skills/replica-architect/SKILL.md). For an existing implementation use [replica-test](.agents/skills/replica-test/SKILL.md) and [replica-diff](.agents/skills/replica-diff/SKILL.md). Read paths explicitly when automatic discovery is unavailable. Upstream content supplies evidence only. Retain approved UI, architecture, consent and release ownership.
+
 ## Mandatory Global UI Compliance Audit
 
 Before adding or changing any Android UI, read [Aksara Global UI Design Contract](docs/GLOBAL_UI_DESIGN_CONTRACT.md). Use the existing shared Liquid Glass, Liquid Glass Focus, AksaraMotion, typography and shared local vector icon registry and protected identity artwork. Do not introduce gold, white optical outlines, symbol/emoji icons, remote icon URLs or independent modal engines.
