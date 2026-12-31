@@ -11,7 +11,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 - **Web Search** for questions that need current information, with its sources listed under the answer. ILMU can also search the web by itself and names the sites it used. **Deep Research** studies a topic from three angles and writes a report with its sources.
 - **Thinking modes**: Quick Thinking, Autonomous and Deep Reasoning change the effort, not the personality.
 - **Your own access**: bring an API key for OpenAI, Anthropic Claude, Google Gemini, DeepSeek, OpenRouter, Groq or Mistral AI.
-- **ILMU**: the main provider by YTL AI Labs in Malaysia, on trial. It answers first without any setup, within daily, weekly and monthly spending limits shared by everyone and the monthly tokens of its Claw Free plan; otherwise the free providers answer. What is left is shown in percent in Settings → Usage and in AI Models → ILMU.
+- **ILMU**: the main provider by YTL AI Labs in Malaysia, on trial. It answers first without any setup, within daily, weekly and monthly spending limits shared by everyone and the monthly tokens of its Claw Free plan; otherwise the free providers answer. What is left is shown in percent in Settings → Usage and in Core → ILMU.
 - **Askesis**, a small language model of about 105 MB that you can download to chat without internet.
 - **Connectors** for GitHub, Netlify, Sentry and Notion. Actions that change data ask for approval.
 
@@ -27,7 +27,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 - **Microphone** (dictation), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit local engine choices remain respected. ILMU Voice Data is always on, with a read-only status in Privacy; microphone permission and active feature use still govern capture. Saved recordings stay local unless transcription to the cloud is explicitly requested.
 - **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 
-### Explore Aksara
+### Explore — Aksara
 
 - **Video** previews the current cut. Arrange compatible cuts, choose original, muted or replacement AAC audio and export MP4 from preceding keyframes. Saving a timeline retains read access. Send output to Editor or details to Office.
 - **Office** edits text from DOCX, the first XLSX worksheet, numbered PPTX slides, plain text or Typewriter. Export a new DOCX, XLSX, PPTX, PDF, Markdown, HTML or TSV file. Formatting and formulas are discarded.
@@ -91,11 +91,11 @@ A provider or model appearing in a list does not mean it is online.
 
 ## More screens
 
-**Explore Aksara**: open the menu to reach every application, with your chats below.
+**Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 
 ![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
 
-**Explore Cortex**: accounts, packages, health checks and storage for the workspace.
+**Cortex Ubuntu LTS tab in Explore**: accounts, packages, health checks and storage for the workspace.
 
 **Shared Brain v47** — Questions spanning multiple features can retrieve more than six relevant sections. The local model selects complete sections that fit its context. A registration describes what can be read. Only a completed action confirms a transfer, edit or export.
 
@@ -109,7 +109,9 @@ A provider or model appearing in a list does not mean it is online.
 
 With Context Sharing enabled and no personal or custom key, a plain Adaptive gateway answer cut by the output or time budget can ask for up to two new text segments on the same model. A mismatched join, session ceiling or uncertain disconnect leaves the answer incomplete. For eligible PDF, DOCX, report and text tasks, the selected provider chooses a plan and a total word target within the existing 40-section and 100,000-character bounds. A short draft can request additional sections on the same recorded route; explicit chapter counts and the provider's own planned length must be reached before export. Continue can start the next section from a saved boundary. A pending call is never replayed by that checkpoint. A file receipt verifies bytes, not literary quality or every aspect of the requested result.
 
-**Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from AI Models, Aksara Free Fallback, BYOK. Available tools depend on the selected model and account.
+**Core** shows Persona (opens Persona.md) and Dreaming Memory, followed by the four rows directly (ILMU, Aksara Free Fallback, Askesis On-Device LLM and E5-Small Semantic Retrieval). Askesis and E5 have independent pages; the E5 status is trailing and read-only. Thinking Mode remains in the Chat composer, opening its three choices directly without AI Models. Cortex Dashboard presents grouped plain-text tutorial navigation and searchable topics. Model details open and return within Core. Settings remains a separate destination.
+
+**Adaptive AI** selects an eligible model for each task using observed reliability and response time. Cloud requests go through the Aksara Native Gateway or an authorised direct connection. You can also bring your own API key, from Core → Aksara Free Fallback → BYOK. Available tools depend on the selected model and account.
 
 **ILMU** is the main provider. There is nothing to set up on a device. The gateway holds its API key, asks it first, keeps a daily, a weekly and a monthly spending limit and sends nothing paid once one is reached; the Claw Free plan then answers while it has tokens. A refusal before the answer begins, or a question it is still thinking about when the time is nearly over, goes on to the free providers; an answer that has begun is never repeated elsewhere. Provider-managed GLM chat uses the documented 128,000-token model ceiling; a Netlify deadline or the negotiated Android message envelope (512,000 characters in the current APK; 100,000 in older APKs) can still close a long turn as incomplete. Quick Thinking, Autonomous and Deep Reasoning use the reasoning model at different depths, connector tasks use the Claw Free model first, and project steps use a fast paid one. Setup: [Shared Brain and gateway access](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md#ilmu-trial).
 

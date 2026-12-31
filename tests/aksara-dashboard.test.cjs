@@ -43,7 +43,7 @@ test("panel content follows the approved order with Search Chats fixed above and
  assert.match(read(main+"feature/chat/ChatDerivedContextCoordinator.kt"),/fun searchMeaning\([\s\S]{0,600}searchArchive\(/);
  const order=['item("pinned"','item("chats"'].map(x=>panel.indexOf(x));
  assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),order.join());
- assert.doesNotMatch(panel,/DashboardHeading\("Explore AKSARA"\)/); assert.match(directory,/AksaraButton\("Explore Aksara"/);
+ assert.doesNotMatch(panel,/DashboardHeading\("Explore AKSARA"\)/); assert.match(directory,/AksaraButton\("Aksara Playground"/); assert.match(directory,/AksaraButton\("Cortex Ubuntu LTS"/); assert.doesNotMatch(directory,/AksaraButton\("Explore /);
  // A card answers a tap with sound, touch and its logo before the page covers it; reduced motion waits for nothing.
  assert.match(panel,/AksaraFeedback\.play\(context,AksaraSound\.SWITCH\)[\s\S]{0,120}AksaraHapticEvent\.CONFIRM[\s\S]{0,60}if\(!motion\)latest\(\) else/);
  assert.match(panel,/AksaraText\(primary,size=16f\*fit,line=20f,weight=600/);
@@ -159,4 +159,13 @@ test("Explore cards show a single category line above the original logo and defe
  assert.match(directory,/DashboardCard\(item,heights\[index\],fit\)[\s\S]*category=item.category/);
  assert.match(directory,/ExploreMenu\(title,modules,[\s\S]*openModule\(context,module\)/);
  assert.match(panel,/modules.filter\{it.category==title\}/);
+});
+
+test("pinned chat actions use the pin icon without changing the menu action",()=>{
+ const pinned=panel.slice(panel.indexOf('items(pinned'),panel.indexOf('item("chats"'));
+ const recent=panel.slice(panel.indexOf('items(recent'),panel.indexOf('fun primaryStyle'));
+ assert.match(pinned,/pinned=true\)\{onActions\(session.startId\)\}/);
+ assert.doesNotMatch(recent,/pinned=true/);
+ assert.match(panel,/DashboardMore\(uiLabel\("Chat actions","Tindakan chat"\)\+": "\+title,onActions,icon=if\(pinned\)"pin" else "more"\)/);
+ assert.match(panel,/onLongClick=onActions,onClick=onOpen/);
 });

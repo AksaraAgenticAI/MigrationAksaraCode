@@ -53,10 +53,10 @@ internal object DashboardModules {
         DashboardModule("philosophy","Philosophy","Words of Wisdom","journal",route=PHILOSOPHY_ROUTE,artwork=R.drawable.dashboard_wisdom),
         DashboardModule("writing","Typewriter","Drafts & Pages","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_typewriter),
         DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature),
-        DashboardModule("video","Video","Clip Trimmer","film",route=VIDEO_ROUTE,artwork=R.drawable.dashboard_video),
+        DashboardModule("video","Video","Clip Trimmer","video",route=VIDEO_ROUTE,artwork=R.drawable.dashboard_video),
         DashboardModule("office","Office","Documents & Tables","documents",route=OFFICE_ROUTE,artwork=R.drawable.dashboard_office),
-        DashboardModule("learning","Learning","Notes & Quizzes","book",route=LEARNING_ROUTE,artwork=R.drawable.dashboard_learning),
-        DashboardModule("world","World","Earthquakes","browser",route=WORLD_ROUTE,artwork=R.drawable.dashboard_world)
+        DashboardModule("learning","Learning","Notes & Quizzes","brain",route=LEARNING_ROUTE,artwork=R.drawable.dashboard_learning),
+        DashboardModule("world","World","Earthquakes","globe",route=WORLD_ROUTE,artwork=R.drawable.dashboard_world)
     )
 }
 

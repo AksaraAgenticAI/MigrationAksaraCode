@@ -63,7 +63,7 @@ internal val LocalWorkspaceNavigation=staticCompositionLocalOf<WorkspaceNavigati
 
 /** Four root destinations; child modules reuse the original workspace routes. */
 internal enum class WorkspaceDestination(val page:Int,val label:String,val icon:String) {
-    CHAT(1,"Chat","chat-module"), CODE(2,"Code","terminal"), CORE(3,"Core","layers"), EXPLORE(4,"Explore","grid")
+    CHAT(1,"Chat","home"), CODE(2,"Code","terminal"), CORE(3,"Core","layers"), EXPLORE(4,"Explore","grid")
 }
 @Composable internal fun WorkspaceBottomNavigation(selected:WorkspaceDestination,modifier:Modifier=Modifier) {
     val navigation=LocalWorkspaceNavigation.current

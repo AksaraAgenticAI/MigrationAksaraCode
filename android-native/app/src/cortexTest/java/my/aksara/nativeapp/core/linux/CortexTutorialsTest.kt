@@ -44,6 +44,17 @@ class CortexTutorialsTest {
         for(verb in lines.flatMap{Regex("\\bpkg ([a-z-]+)").findAll(it).map{m->m.groupValues[1]}}.toSet()-"is")
             assertTrue(verb,pkg.contains("pkg $verb "))
     }
+    @Test fun documentationIndexKeepsEverySubjectInOwnerOrder() {
+        val groups=CortexTutorials.index
+        assertEquals(listOf("Getting Started","Development","System"),groups.map{it.heading.en})
+        val links=groups.flatMap{it.links}
+        assertEquals(listOf("Introduction","Terminal","GitHub","SSH","OpenCode","Projects","Packages","Storage","Troubleshooting"),links.map{it.label.en})
+        assertEquals(CortexTutorials.all.map{it.category}.toSet(),links.map{it.subject}.toSet())
+        assertEquals(links.size,links.map{it.subject}.distinct().size)
+        assertTrue(links.all{it.label.ms.isNotBlank()})
+        assertTrue(CortexTutorials.search("Introduction",true).any{it.id=="install-ubuntu"})
+        assertTrue(CortexTutorials.search("Troubleshooting",true).any{it.id=="doctor"})
+    }
     @Test fun searchReadsTitlesStepsAndCommands() {
         assertEquals("edit-file",CortexTutorials.search("nano ctrl",true).first().id)
         assertTrue(CortexTutorials.search("kata laluan",false).isNotEmpty())

@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,22 +52,23 @@ internal fun thinkingModeLabel(mode:String)=when(mode){"cahaya"->"Quick Thinking
     }
 }
 
-/** One glass panel, sharing provider configuration and global thinking selection. */
+/** One composer panel for thinking strategy only. Model management belongs to Core. */
 @Composable internal fun ComposerThinkingPopover(
-    state:ChatState,onRefresh:()->Unit,onDismiss:()->Unit,onMode:(String)->Unit,
+    state:ChatState,onDismiss:()->Unit,onMode:(String)->Unit,
     modifier:Modifier=Modifier,closing:Boolean=false
 ){
-    var expandedId by remember { mutableStateOf("") }
-    val ilmu=remember { IlmuCheck() }
-    fun back(){if(expandedId.isNotBlank())expandedId=AdaptiveMenuRoutes.parent(expandedId) else onDismiss()}
-    androidx.activity.compose.BackHandler { if(!closing)back() }
+    androidx.activity.compose.BackHandler { if(!closing)onDismiss() }
     Column(modifier.aksaraAttachmentEntrance(closing,.5f),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-provider-panel"),radius=20.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
+        AksaraGlassSurface(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("thinking-mode-panel"),radius=20.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
             Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                AksaraDialogHeader(AdaptiveMenuRoutes.title(expandedId)?:"AI Models",onBack={back()},
-                    onRefresh=adaptiveRefresh(expandedId,state,ilmu,onRefresh))
-                AdaptiveAccessContent(state,onRefresh,expandedId,{expandedId=it},overviewScrollable=true,ilmu=ilmu,onMode=onMode)
+                AksaraDialogHeader(uiLabel("Thinking Mode","Mod Pemikiran"),onBack=onDismiss)
+                Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())){
+                    ThinkingModeSelector(state.mode,!state.busy&&!closing){id->
+                        onMode(id)
+                        onDismiss()
+                    }
+                }
             }
         }
     }

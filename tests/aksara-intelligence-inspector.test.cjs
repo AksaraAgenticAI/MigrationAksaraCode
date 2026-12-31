@@ -74,7 +74,9 @@ test("Audio and Chat are the names in both languages while stored section ids st
 test("Settings navigation rows carry no status and the detail pages do",()=>{
  const row=read(chat+"ReactiveControls.kt"),account=read(chat+"AksaraLocalAccount.kt"),customize=read(chat+"AksaraCustomize.kt");
  assert.doesNotMatch(directory,/value=|uiStatusLabel|showStatus/);
- assert.doesNotMatch(row.slice(row.indexOf("fun AdaptiveEntryRow")),/value=|ProviderConnectionStatus|stateDescription/);
+ assert.doesNotMatch(row,/fun AdaptiveEntryRow/);
+ const models=read(chat+"AdaptiveMenuContent.kt");
+ assert.doesNotMatch(models.slice(models.indexOf("fun AdaptiveMenuContent"),models.indexOf("internal fun ProviderRow")),/ProviderConnectionStatus|stateDescription/);
  // Owner, 26 December: the first card of Settings shows whose Aksara it is, and nothing else about the account.
  assert.doesNotMatch(account.slice(account.indexOf("fun AksaraAccountCard")),/value=|Status/);
  assert.match(between(account,"fun LocalAccountSettings","fun AksaraAccountCard"),/AksaraText\(account\.name/);

@@ -128,5 +128,44 @@ class DreamingMemoryUiTest {
         compose.onNodeWithTag("dashboard-module-persona").assertIsDisplayed()
         compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
         for(text in listOf("Memory","About Me","Clear Memory","Session"))compose.onNodeWithText(text).assertDoesNotExist()
+        // Re-enter the real Chat destination after the directory child and its
+        // saveable state have been disposed. Opening gear must show Settings root.
+        compose.onNodeWithTag("workspace-nav-chat").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Usage").assertIsDisplayed()
+        compose.onNodeWithText("Customize").assertExists()
+        for(text in listOf("About Me","Clear Memory","Dream History","AI Models"))compose.onNodeWithText(text).assertDoesNotExist()
+    }
+
+    @Test fun coreShowsFourStandaloneModelRowsAndE5ReturnsToCore(){
+        var mode by mutableStateOf("adaptive")
+        compose.setContent {
+            val haze=remember{HazeState()}
+            Box(Modifier.fillMaxSize()){
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(haze))
+                CompositionLocalProvider(LocalBackdrop provides haze){
+                    WorkspaceDirectory(WorkspaceDestination.CORE,ChatState(loaded=true,mode=mode),onMode={mode=it})
+                }
+            }
+        }
+        val grid=compose.onNodeWithTag("explore-grid")
+        compose.onNodeWithTag("dashboard-module-persona").assertIsDisplayed()
+        compose.onNodeWithText("Persona").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
+        compose.onNodeWithText("AI Models").assertDoesNotExist()
+        for(label in listOf("ILMU","Aksara","Askesis","E5-Small")){
+            grid.performScrollToNode(hasText(label))
+            compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction()
+        }
+        compose.onNodeWithText("Thinking Mode").assertDoesNotExist()
+        compose.onNodeWithText("E5-Small").performClick()
+        compose.onNodeWithText("E5-Small Retrieval").assertIsDisplayed()
+        compose.onNodeWithText("Askesis").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+        assertEquals("adaptive",mode)
+        grid.performScrollToNode(hasText("E5-Small"))
+        compose.onNodeWithText("E5-Small").assertIsDisplayed()
+        compose.onNodeWithText("Thinking Mode").assertDoesNotExist()
     }
 }

@@ -145,10 +145,3 @@ internal fun iconPhase(enabled: Boolean, duration: Int): State<Float> {
         AksaraIcon("mic",Modifier.size(21.dp).then(micTouch?.magnet ?: Modifier),AksaraUnifiedGlass.primary)
     }
 }
-
-/** The live provider status is shown on the AI Models pages, not on this entry. */
-@Composable internal fun AdaptiveEntryRow(onClick:()->Unit){
-    AksaraSettingsAlignedRow("AI Models",onClick,modifier=Modifier.semantics{contentDescription="AI Models";testTag="adaptive-ai-entry"}){
-        AksaraIcon("adapter",Modifier.size(20.dp),AksaraUnifiedGlass.primary)
-    }
-}

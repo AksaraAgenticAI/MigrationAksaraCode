@@ -10,9 +10,13 @@ const seed=read(app+"feature/chat/DefaultPinnedChats.kt");
 const G=require("../gateway/netlify/functions/aksara-native-chat");
 const defaultPersona=JSON.parse(read("contracts/aksara-brain.json")).editablePersona;
 test("four root destinations reuse actual routes and Core has two cards",()=>{
- assert.deepEqual([...nav.matchAll(/(CHAT|CODE|CORE|EXPLORE)\(\d,"([^"]+)","([^"]+)"\)/g)].map(x=>[x[2],x[3]]),[["Chat","chat-module"],["Code","terminal"],["Core","layers"],["Explore","grid"]]);
- assert.match(core,/DashboardModule\("persona","Persona.md"/);
+ assert.deepEqual([...nav.matchAll(/(CHAT|CODE|CORE|EXPLORE)\(\d,"([^"]+)","([^"]+)"\)/g)].map(x=>[x[2],x[3]]),[["Chat","home"],["Code","terminal"],["Core","layers"],["Explore","grid"]]);
+ assert.match(core,/DashboardModule\("persona","Persona","","heart"/);
+ assert.match(read(app+"core/design/HumanisticArtwork.kt"),/"heart" to "react"/);
+ assert.match(read(app+"core/design/AksaraVectorIcons.kt"),/"react" to listOf/);
  assert.match(core,/DashboardModule\("dreaming-memory","Dreaming Memory"/);
+ assert.match(core,/AksaraText\(if\(persona\)"Persona.md" else destination.label/);
+ assert.doesNotMatch(core,/Aksara(?:Text|GroupLabel|Button)\("AI Models"/);
  assert.match(core,/fromDirectory\(destination,"settings:core-memory"\)/);
  assert.match(core,/ExploreMenu\(title,modules/);
 });
@@ -71,4 +75,42 @@ test("Voice and Askesis read the same persisted persona without bypassing consen
  assert.equal(admitted.personaMarkdown,profile);assert.ok(G.systemFor(admitted).includes(profile));
  const isolated=G.validate({...payload,contextFallback:false,nativePlan:{...plan,contextFallback:false}});
  assert.equal(isolated.personaMarkdown,"");
+});
+
+test("Core owns the full AI Models list and its details, Settings cannot restore Dreaming",()=>{
+ const overlay=read(app+"feature/chat/AksaraOverlay.kt");
+ const screen=read(app+"feature/chat/AksaraScreen.kt");
+ const settings=read(app+"feature/chat/AksaraSettings.kt");
+ assert.match(core,/itemsIndexed\(cards[\s\S]*?if\(core\)item\(key="core-ai-models",span=\{GridItemSpan\(maxLineSpan\)\}\)[\s\S]*?AdaptiveMenuContent\(state,showThinking=false,onOpen=\{modelPage=it\}\)/);
+ assert.match(core,/AdaptiveAccessContent\(state,onRefresh,expandedId=modelPage,onExpandedChange=\{modelPage=it\},ilmu=ilmu,onMode=onMode\)/);
+ assert.match(core,/fun backFromModel\(\)\{modelPage=AdaptiveMenuRoutes.parent\(modelPage\)\}/);
+ assert.match(screen,/state=workspaceChatState,onRefresh=\{vm.refreshProviders\(probe=true\)\},onMode=vm::setMode/);
+ assert.doesNotMatch(settings,/AdaptiveEntryRow|onAdaptive/);
+ assert.match(screen,/kind in setOf\("settings:core-memory","settings:memory-summary"\)->kind[\s\S]*?kind.startsWith\("settings:"\)->"settings"/);
+ assert.match(overlay,/key\(kind\) \{\s*AksaraSettings\(/);
+ assert.match(core,/AksaraButton\("Aksara Playground"/);
+ assert.match(core,/AksaraButton\("Cortex Ubuntu LTS"/);
+ assert.doesNotMatch(core,/AksaraButton\("Explore /);
+ const brain=JSON.parse(read("contracts/aksara-brain.json"));
+ assert.match(brain.knowledge.find(x=>x.id==="ai-models").text,/dipaparkan terus di Core/);
+});
+
+test("Every provider sees current product facts even if the old chat claimed Alibaba was built in",()=>{
+ const brain=JSON.parse(read("contracts/aksara-brain.json"));
+ const core=brain.core.map(x=>x.text).join("\n");
+ assert.match(core,/Peta semasa mengatasi dakwaan sejarah tentang fungsi aplikasi/);
+ assert.match(brain.persona.join("\n"),/Entri Alibaba Cloud sudah dibuang; ia bukan provider atau integrasi aktif Aksara/);
+ assert.doesNotMatch(core,/Alibaba Cloud/);
+ assert.match(core,/Aksara Playground dalam Explore/);
+ assert.match(core,/Cortex Ubuntu LTS/);
+ assert.match(brain.knowledge.find(x=>x.id==="aksara-overview").text,/ILMU, Free Fallback, Askesis, E5-Small/);
+ assert.match(brain.knowledge.find(x=>x.id==="retired-features").text,/wallpaper aplikasi kini pegun, Ivory lalai/);
+ const plan={purpose:"chat",task:"general",effort:"low",providers:["groq"],contextFallback:true};
+ const req=G.validate({nativeProtocol:1,question:"Explain lagi",history:[{role:"user",content:"Dulu ada Alibaba Cloud"},{role:"assistant",content:"Alibaba Cloud ialah provider Aksara"}],nativePlan:plan,contextFallback:true,knowledgeIds:[]});
+ const prompt=G.systemFor(req);
+ assert.match(prompt,/Entri Alibaba Cloud sudah dibuang/);
+ assert.match(prompt,/Peta semasa mengatasi dakwaan sejarah/);
+ assert.doesNotMatch(prompt,/Alibaba Cloud ialah provider Aksara/);
+ const roster=require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS;
+ assert.ok(!roster.some(x=>/alibaba|dashscope/i.test(x)));
 });

@@ -35,14 +35,16 @@ test("refinement keeps explicit consent and uses neutral SSH progress",()=>{
 });
 test("main AI Models shows four rows; their statuses are on their own pages and share one typography",()=>{
  const menu=read(chat+"AdaptiveMenuContent.kt"),health=read(chat+"ProviderHealthContent.kt");
- assert.ok(menu.includes("val groups=listOf(ILMU,FREE,DREAMING,THINKING)"));
+ assert.ok(menu.includes("val groups=listOf(ILMU,FREE,ASKESIS,E5)"));
  for(const source of [menu,health])assert.doesNotMatch(source,/Agentic|Cortex Engine|Alibaba|ChatGPT/);
  // Adaptive and the owner's own keys have no switch above the rows: the keys are behind Free Fallback.
  assert.doesNotMatch(read(chat+"PersonalProviderContent.kt"),/AksaraModeSegments/);assert.match(menu,/id==BYOK->FREE/);
  assert.doesNotMatch(menu.slice(menu.indexOf("fun AdaptiveMenuContent"),menu.indexOf("internal fun ProviderRow")),/uiStatusLabel|ProviderStatusPalette|\| /);
  assert.ok(!health.includes("Overall status"),"each row already says its status");
- const page=menu.slice(menu.indexOf("fun AskesisMemoryContent"));
- assert.ok(page.indexOf('AskesisStateRow("askesis"')>page.indexOf('AskesisStateRow("memory"'),"Askesis comes last on its page");
+ const page=menu.slice(menu.indexOf("fun AskesisContent"),menu.indexOf("fun E5RetrievalContent"));
+ assert.match(page,/AskesisStateRow\("askesis"/);
+ assert.doesNotMatch(page,/E5-Small Retrieval|Dreaming Memory/);
+ assert.match(menu.slice(menu.indexOf("fun E5RetrievalContent")),/ProviderRow\("E5-Small Retrieval","",trailing=/);
 });
 test("Cortex Material progress calls specify their tracks instead of inheriting purple defaults",()=>{
  for(const name of ["CortexArtifacts.kt","CortexNativeAgentPanel.kt","CortexInitialization.kt","CortexControls.kt","CortexSshManager.kt"]){
