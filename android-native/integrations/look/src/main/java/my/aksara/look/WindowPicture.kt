@@ -43,7 +43,7 @@ abstract class WindowPicture : Drawable() {
         val view = view()
         if (view == null) return null
         // Also before there is a picture: it is drawn again when the wallpaper has been read.
-        live += this
+        synchronized(live) { live.add(this) }
         if (picture == null) return null
         view.getLocationOnScreen(here)
         here.copyInto(drawnAt)
@@ -94,11 +94,22 @@ abstract class WindowPicture : Drawable() {
 
         private val live: MutableSet<WindowPicture> = Collections.newSetFromMap(WeakHashMap())
 
-        fun redrawAll() = live.toList().forEach { it.invalidateSelf() }
+        // WeakHashMap keys may disappear after size is read. Kotlin Collection.toList()
+        // uses a size==1 fast path that calls next() without hasNext(), and can crash
+        // a foreground window during GC. Snapshot with the iterator contract, under
+        // the same lock as registration, then release the lock before callbacks.
+        private fun snapshotLive(): List<WindowPicture> = synchronized(live) {
+            val snapshot = ArrayList<WindowPicture>()
+            val iterator = live.iterator()
+            while (iterator.hasNext()) snapshot.add(iterator.next())
+            snapshot
+        }
+
+        fun redrawAll() = snapshotLive().forEach { it.invalidateSelf() }
 
         /** Before each frame of this window, what has moved is drawn again at its new place. */
         fun followMovement(root: View) = root.viewTreeObserver.addOnPreDrawListener {
-            live.toList().forEach { it.follow() }
+            snapshotLive().forEach { it.follow() }
             true
         }
     }
