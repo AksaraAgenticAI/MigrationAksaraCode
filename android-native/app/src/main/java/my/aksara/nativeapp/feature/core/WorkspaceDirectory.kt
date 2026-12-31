@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.flow.first
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.cortexDestinations
 import my.aksara.nativeapp.feature.chat.*
@@ -48,10 +49,11 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     val density = androidx.compose.ui.platform.LocalDensity.current
     if(!core) {
         var returning by remember { mutableStateOf(launchCard) }
-        val viewport = grid.layoutInfo.viewportSize.height
-        LaunchedEffect(returning, viewport, grid, cards) {
+        LaunchedEffect(returning, grid, cards) {
             val id = returning ?: return@LaunchedEffect
-            if (viewport <= 0) return@LaunchedEffect
+            // layoutInfo is published after every layout, even if its viewport has not changed.
+            // Observe it only while restoring a card, never from composition (which remeasures the grid).
+            snapshotFlow { grid.layoutInfo.viewportSize.height }.first { it > 0 }
             // Wait for a stable viewport and yield to manual scrolling.
             kotlinx.coroutines.delay(160)
             launchCard = null

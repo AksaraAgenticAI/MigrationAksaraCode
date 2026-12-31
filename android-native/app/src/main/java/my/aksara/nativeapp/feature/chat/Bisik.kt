@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -68,11 +69,13 @@ private suspend fun ImageView.playBisik(clip: String, loop: Boolean, motion: Boo
 }
 
 @Composable
-internal fun Bisik(state: String, motion: Boolean) {
+internal fun Bisik(state: String, motion: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val view = remember(context) { ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER } }
-    AndroidView(factory = { view }, modifier = Modifier.size(52.dp))
+    // All clips use the same 192×192 canvas; use FIT_CENTER so the entire animated silhouette
+    // (including gestures and props that reach the asset edges) is visible without clipping.
+    AndroidView(factory = { view }, modifier = modifier.size(WorkspaceBisikSize).testTag("bisik-header"))
     val latest by rememberUpdatedState(state)
     val routes = remember(context) { mutableMapOf<String, String>() }
     var greeted by remember { mutableStateOf(false) }

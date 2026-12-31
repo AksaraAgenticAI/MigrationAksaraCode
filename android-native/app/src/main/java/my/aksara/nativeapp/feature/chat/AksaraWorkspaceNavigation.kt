@@ -91,6 +91,10 @@ internal enum class WorkspaceDestination(val page:Int,val label:String,val icon:
 
 /** Content column of the chat on tablets, unfolded and landscape windows. */
 internal val WorkspaceContentMaxWidth=840.dp
+internal val WorkspaceHeaderHeight=72.dp
+internal val WorkspaceBisikSize=64.dp
+// The activity host supplies its existing primary state, without creating a second operation owner.
+internal val LocalWorkspaceBisik=staticCompositionLocalOf<State<String?>?>{null}
 /** A short window with the keyboard open keeps its height for messages and the composer, not for the header. */
 @Composable internal fun workspaceHeaderHidden(imeOpen:Boolean):Boolean {
     val height=with(androidx.compose.ui.platform.LocalDensity.current){androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()}
@@ -99,7 +103,11 @@ internal val WorkspaceContentMaxWidth=840.dp
 
 /** Fixed header geometry, independent of destination column spacing. */
 @Composable internal fun WorkspaceHeaderRow(modifier:Modifier=Modifier,content:@Composable RowScope.()->Unit) {
-    Row(modifier.fillMaxWidth().padding(top=5.dp).height(58.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp),content=content)
+    Box(modifier.fillMaxWidth().height(WorkspaceHeaderHeight),contentAlignment=Alignment.Center) {
+        Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp),content=content)
+        // Independent of the width of either action, including unequal touch targets.
+        LocalWorkspaceBisik.current?.value?.let { state -> Bisik(state,aksaraMotionAllowed(),Modifier.align(Alignment.Center)) }
+    }
 }
 
 @Composable internal fun WorkspaceHeaderIcon(icon:String,label:String,onClick:()->Unit,modifier:Modifier=Modifier) {
@@ -318,7 +326,7 @@ private fun ThoughtState.shape()=when(this){
  * the space around it passes [expandedByHost]; elsewhere the island keeps that state itself.
  */
 @Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,clockNow:()->Long={AksaraMonotonicClock.nowMillis()},allowVoiceStop:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={},
-    expandedByHost:Boolean?=null,onCollapse:()->Unit={},onOpen:((WorkspaceActivity)->Unit)?=null) {
+    expandedByHost:Boolean?=null,onCollapse:()->Unit={},onOpen:((WorkspaceActivity)->Unit)?=null,onBisikChange:((String?)->Unit)?=null) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
     val stop=onStop?:LocalWorkspaceStop.current
@@ -364,10 +372,11 @@ private fun ThoughtState.shape()=when(this){
     activityVisibility.targetState=active
     // Only the main workspace host owns Bisik. Preserve external overlays and media artwork.
     val showBisik=forceVisible && chat!=null && expandedByHost!=null && allowInteraction && primary?.media==null
-    val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState||showBisik
-    SideEffect{onReserveSpaceChange(islandOccupiesSpace)}
-    Column(horizontalAlignment=Alignment.CenterHorizontally) {
-    if(showBisik) Bisik(bisikState(primary,failure),motion)
+    val islandOccupiesSpace=active||activityVisibility.currentState||activityVisibility.targetState
+    SideEffect{
+        onReserveSpaceChange(islandOccupiesSpace)
+        onBisikChange?.invoke(if(showBisik)bisikState(primary,failure) else null)
+    }
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
     // Last label is retained only for the exit animation; no stale operation can be clicked.
     androidx.compose.animation.AnimatedVisibility(visibleState=activityVisibility,modifier=Modifier.align(Alignment.TopCenter),
@@ -450,7 +459,6 @@ private fun ThoughtState.shape()=when(this){
             }
         }
         if(second!=null)IslandSecondActivity(second){if(interactive)expand()}
-    }
     }
     }
     }
