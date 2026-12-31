@@ -29,7 +29,7 @@ internal class PersonalInferenceSession(
     private val credential:PersonalProviderVault.Credential
 ){
     private val brain=AksaraBrain.load(context).also{ProviderCompatibility.init(context)}
-    internal val brainChars get()=brain.maxChars
+    internal fun brainChars(ids:List<String>)=brain.promptChars(ids)
     private val attempts=AtomicInteger()
     val providerId="byok_"+credential.profile.provider
     val modelId=credential.profile.model

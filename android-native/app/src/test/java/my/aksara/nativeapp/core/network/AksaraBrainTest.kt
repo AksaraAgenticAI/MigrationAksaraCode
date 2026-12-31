@@ -22,10 +22,10 @@ class AksaraBrainTest {
         assertEquals("",brain.knowledge(emptyList()))
     }
 
-    @Test fun unknownAndDuplicateIdsAreIgnoredAndSelectionIsCapped() {
+    @Test fun unknownAndDuplicateIdsAreIgnoredAndCatalogueIsComplete() {
         val first=brain.sections.first().id
         assertEquals(listOf(first),brain.validIds(listOf("missing",first,first)))
-        assertEquals(AksaraBrain.MAX_SECTIONS,brain.validIds(brain.sections.map{it.id}).size)
+        assertEquals(brain.sections.size,brain.validIds(brain.sections.map{it.id}).size)
     }
 
     @Test fun renderedKnowledgeIsBoundedAndMatchesGatewayHeading() {
@@ -99,7 +99,21 @@ class AksaraBrainTest {
         val picked=brain.select("Apa itu Cortex?",semantic=listOf("missing","cortex-agents","linux-agent"))
         assertTrue(picked.containsAll(listOf("linux-agent","cortex-agents")))
         assertFalse("missing" in picked)
-        assertTrue(picked.size<=AksaraBrain.MAX_SECTIONS)
+        assertTrue(picked.size<=brain.sections.size)
+    }
+
+    @Test fun completeSelectionAndActualTurnCostAgree() {
+        val ids=brain.sections.map{it.id}
+        val rendered=brain.knowledge(ids+ids+"unknown")
+        assertEquals(AksaraBrain.HEADING+"\n"+brain.sections.joinToString("\n"){it.text},rendered)
+        assertEquals(brain.identity.length,brain.promptChars(emptyList()))
+        assertEquals(brain.identity.length+1+rendered.length,brain.promptChars(ids+ids))
+        val large=brain.sections.first{it.id=="explore-content"}
+        assertTrue(large.text.length>1300)
+        assertEquals(large.text,brain.localExcerpt(listOf(large.id),large.text.toByteArray().size))
+        assertEquals("",brain.localExcerpt(listOf(large.id),large.text.toByteArray().size-1))
+        val small=brain.sections.minBy{it.text.length}
+        assertEquals(small.text,brain.localExcerpt(listOf(large.id,small.id),small.text.toByteArray().size))
     }
 
     @Test fun excerptKeepsWholeSectionsWithinItsBudget() {

@@ -1,6 +1,10 @@
 package my.aksara.nativeapp
 
 import my.aksara.nativeapp.core.platform.DocxTextExtractor
+import my.aksara.nativeapp.core.platform.DocxWriter
+import my.aksara.nativeapp.feature.writing.WritingText
+import my.aksara.nativeapp.feature.writing.WritingSheet
+import my.aksara.nativeapp.feature.writing.Strike
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.mergeSessionArchive
 import org.junit.Assert.*
@@ -22,6 +26,16 @@ class NativeIntegrationContractTest {
     @Test fun extractsRealDocxParagraphsAndEntities() {
         val xml="""<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Aksara &amp; Kod</w:t></w:r></w:p><w:p><w:r><w:t>Baris kedua</w:t></w:r></w:p></w:body></w:document>"""
         assertEquals("Aksara & Kod\nBaris kedua",DocxTextExtractor.extract(docx(xml)))
+    }
+    @Test fun typewriterAndChatDocxRoundTripThroughTheAttachmentReader() {
+        val text=WritingText.plain(listOf(WritingSheet("AdaX",listOf(Strike(3,4)),flows=true),
+            WritingSheet(" & <seni>"),WritingSheet("Puisi\t世界 🌊")))
+        assertEquals("Ada & <seni>\nPuisi\t世界 🌊",text)
+        val draft=ByteArrayOutputStream()
+        DocxWriter.writeText(draft,text)
+        val chat=ByteArrayOutputStream()
+        DocxWriter.write(chat,DocxWriter.documentXml(text))
+        for(output in listOf(draft,chat))assertEquals(text,DocxTextExtractor.extract(output.toByteArray()))
     }
     @Test fun rejectsXmlExternalEntityDeclaration() {
         val xml="""<!DOCTYPE w:document [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>&xxe;</w:t></w:r></w:p></w:document>"""

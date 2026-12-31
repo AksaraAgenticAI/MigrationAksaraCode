@@ -41,7 +41,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 | Warden | Blocks network access per app and filters domains. It starts only after you allow Android's VPN request. |
 | Gutenberg | Classic public-domain books, downloaded for reading offline. |
 | Philosophy | Words of Wisdom: sourced quotations in eight categories, from Stoicism to Islamic Philosophy. |
-| Typewriter | A quiet page with a moving carriage, a bell and strike-over. Exports text and PDF. |
+| Typewriter | A quiet page with a moving carriage, a bell and strike-over. Save or share editable DOCX and plain text without struck characters, or PDF with the paper appearance. Attach a DOCX to Chat to read its text. |
 | Literature | Puisi Gaya Bebas, free-verse poetry by Shaiful Ridhwan, and the novel *Antara Cahaya dan Gelap*. |
 
 These applications are part of Aksara; nothing else needs installing. Mochy, Stream, Editor, Browser and Warden are built from open-source projects, listed with their exact versions in the [upstream registry](integrations/UPSTREAM_REGISTRY.md). What is present, limited or left out is in the [feature parity list](integrations/FEATURE_PARITY.md).
@@ -88,6 +88,8 @@ A provider or model appearing in a list does not mean it is online.
 ![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
 
 **Explore Cortex**: accounts, packages, health checks and storage for the workspace.
+
+**Shared Brain v47** — Questions spanning multiple features can retrieve more than six relevant sections. The local model selects complete sections that fit its context. A registration describes what can be read. Only a completed action confirms a transfer, edit or export.
 
 **Explore discovery** — Ask Chat which Explore sources it can read. The native registry lists available destinations and the kind of information each reader supports. It does not open projects, inspect saved data or authorize sharing. A listed reader can still have no data.
 

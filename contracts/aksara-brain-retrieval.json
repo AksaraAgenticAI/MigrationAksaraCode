@@ -43,8 +43,7 @@
    "ranked": [
     "aksara-overview",
     "product-history",
-    "linux-agent",
-    "feature-status"
+    "linux-agent"
    ]
   },
   {
@@ -986,7 +985,8 @@
     "first": "document-intelligence"
    },
    "ranked": [
-    "document-intelligence"
+    "document-intelligence",
+    "explore-content"
    ]
   },
   {
@@ -1264,7 +1264,8 @@
     "offline-use",
     "liquid-touch",
     "local-runtimes",
-    "cortex-agents"
+    "cortex-agents",
+    "linux-agent"
    ]
   },
   {
@@ -1519,9 +1520,7 @@
     "first": "sara-character"
    },
    "ranked": [
-    "sara-character",
-    "settings-map",
-    "customization"
+    "sara-character"
    ]
   },
   {
@@ -2052,6 +2051,34 @@
     "today-library",
     "aksara-dashboard",
     "writing-studio"
+   ]
+  },
+  {
+   "id": "cross-module-expansion",
+   "question": "Compare Gutenberg, Warden, Mochy, Typewriter, E5, OpenCode, SSH, ILMU, OCR, Dreaming Memory, Sara, Live Translation, Dynamic Island and Studio Antara",
+   "expect": {
+    "includes": [
+     "aksara-dashboard",
+     "voice-audio",
+     "live-translation",
+     "integrated-apps",
+     "dreaming-memory",
+     "today-library",
+     "document-intelligence"
+    ]
+   },
+   "ranked": [
+    "aksara-dashboard",
+    "feature-status",
+    "experience-design",
+    "explore-content",
+    "retired-features",
+    "voice-audio",
+    "live-translation",
+    "integrated-apps",
+    "dreaming-memory",
+    "today-library",
+    "document-intelligence"
    ]
   }
  ]

@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -212,14 +214,19 @@ internal fun DrawScope.drawPaper(style:PaperStyle,step:Float,offset:Float=0f) {
     fun save(format:WritingFormat,target:Uri?){if(target!=null)run{WritingExport.save(context,document,format,target)}}
     val saveText=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WritingFormat.TEXT.mime)){save(WritingFormat.TEXT,it)}
     val savePdf=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WritingFormat.PDF.mime)){save(WritingFormat.PDF,it)}
+    val saveDocx=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WritingFormat.DOCX.mime)){save(WritingFormat.DOCX,it)}
     fun share(format:WritingFormat)=run{context.startActivity(WritingExport.share(context,document,format,title))}
     AksaraNativeGlassDialog(onDone){MenuSurface(uiLabel("Share and export","Kongsi dan eksport"),onDone){
-        MenuRow("share",uiLabel("Share as text","Kongsi sebagai teks"),enabled=!busy){share(WritingFormat.TEXT)}
-        MenuRow("share",uiLabel("Share as PDF","Kongsi sebagai PDF"),enabled=!busy){share(WritingFormat.PDF)}
-        MenuRow("image",uiLabel("Make a picture card","Buat kad gambar"),enabled=!busy&&WritingText.plain(document.sheets).isNotBlank(),onClick=onCard)
-        MenuRow("file-text",uiLabel("Save a text file","Simpan fail teks"),enabled=!busy){runCatching{saveText.launch(exportFileName(title,WritingFormat.TEXT))}.onFailure{model.problem=WritingProblem.EXPORT}}
-        MenuRow("documents",uiLabel("Save a PDF","Simpan PDF"),enabled=!busy){runCatching{savePdf.launch(exportFileName(title,WritingFormat.PDF))}.onFailure{model.problem=WritingProblem.EXPORT}}
-        if(document.sheets.any{it.strikes.isNotEmpty()})AksaraText(uiLabel("Text leaves out what you struck over. The PDF keeps it, as on paper.","Fail teks tidak memasukkan huruf yang ditindih. PDF mengekalkannya seperti di atas kertas."),
-            Modifier.padding(horizontal=10.dp,vertical=6.dp),size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
+        Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            MenuRow("share",uiLabel("Share as text","Kongsi sebagai teks"),enabled=!busy){share(WritingFormat.TEXT)}
+            MenuRow("share",uiLabel("Share as PDF","Kongsi sebagai PDF"),enabled=!busy){share(WritingFormat.PDF)}
+            MenuRow("share",uiLabel("Share as DOCX","Kongsi sebagai DOCX"),enabled=!busy){share(WritingFormat.DOCX)}
+            MenuRow("image",uiLabel("Make a picture card","Buat kad gambar"),enabled=!busy&&WritingText.plain(document.sheets).isNotBlank(),onClick=onCard)
+            MenuRow("file-text",uiLabel("Save a text file","Simpan fail teks"),enabled=!busy){runCatching{saveText.launch(exportFileName(title,WritingFormat.TEXT))}.onFailure{model.problem=WritingProblem.EXPORT}}
+            MenuRow("documents",uiLabel("Save a PDF","Simpan PDF"),enabled=!busy){runCatching{savePdf.launch(exportFileName(title,WritingFormat.PDF))}.onFailure{model.problem=WritingProblem.EXPORT}}
+            MenuRow("documents",uiLabel("Save a DOCX","Simpan DOCX"),enabled=!busy){runCatching{saveDocx.launch(exportFileName(title,WritingFormat.DOCX))}.onFailure{model.problem=WritingProblem.EXPORT}}
+            if(document.sheets.any{it.strikes.isNotEmpty()})AksaraText(uiLabel("Text and DOCX leave out what you struck over. The PDF keeps it, as on paper.","Fail teks dan DOCX tidak memasukkan huruf yang ditindih. PDF mengekalkannya seperti di atas kertas."),
+                Modifier.padding(horizontal=10.dp,vertical=6.dp),size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
+        }
     }}
 }

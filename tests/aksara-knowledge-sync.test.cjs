@@ -102,7 +102,10 @@ test("ids from another Brain revision fall back to ranking while an explicit emp
 test("knowledge stays bounded: an unrelated question carries no product section",()=>{
  const plain=systemFor("Apakah maksud fotosintesis?");
  assert.ok(!plain.includes("PENGETAHUAN PRODUK RELEVAN"));
- for(const s of B.SECTIONS)assert.ok(s.text.length<=1300,s.id+" "+s.text.length);
+ for(const s of B.SECTIONS){
+  assert.ok(s.text.trim().length>0,s.id);
+  assert.equal(B.knowledgeFor({knowledgeIds:[s.id]}).split("\n").slice(1).join("\n"),s.text,s.id);
+ }
  // The gist exists for retrieval and is never sent to a model.
  assert.ok(!systemFor("Terangkan seni bina lengkap Aksara").includes(section("aksara-overview").gist));
 });

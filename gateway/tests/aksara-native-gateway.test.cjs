@@ -1195,7 +1195,10 @@ test("native brain sends compact identity and only relevant product knowledge",(
  const followUp=B.knowledgeFor(G.validate(req({question:"Boleh terangkan lagi?",history:[{role:"user",content:"Apa itu Dreaming E5 dan Knowledge Graph?"},{role:"assistant",content:"..."}]})));
  assert.match(followUp,/E5-Small/);
  for(const request of [{question:"x".repeat(10),knowledgeIds:Array.from({length:50},(_,i)=>B.SECTIONS[i%B.SECTIONS.length].id)}])
-  assert.ok(G.validate(req(request)).knowledgeIds.length<=6);
+  assert.deepEqual(G.validate(req(request)).knowledgeIds,[...new Set(request.knowledgeIds)]);
+ const ids=B.SECTIONS.map(s=>s.id);
+ const all=B.knowledgeFor(G.validate(req({question:"list registered features",knowledgeIds:[...ids,...ids,"invalid"]})));
+ assert.equal(all.split("\n").slice(1).join("\n"),B.SECTIONS.map(s=>s.text).join("\n"));
 });
 
 test("named health probes select only the requested eligible provider",()=>{
