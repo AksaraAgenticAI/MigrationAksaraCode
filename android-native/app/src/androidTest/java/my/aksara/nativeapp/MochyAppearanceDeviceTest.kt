@@ -89,24 +89,36 @@ class MochyAppearanceDeviceTest {
                 app.until("local library song collection",30_000){app.find(By.text("Songs"))!=null}
                 app.see(By.text("Songs")).click()
                 // All three modes use the same imported persistent file and the real library/playback path.
-                val track=awaitBounds(app,"imported track row"){titleBounds(app,name).minByOrNull{it.centerY()}}
-                app.device.click(track.centerX(),track.centerY())
-                val mini=awaitBounds(app,"actual local mini player"){
-                    titleBounds(app,name).filter{it.centerY()>app.device.displayHeight*.70}.maxByOrNull{it.centerY()}
+                val track=awaitBounds(app,"imported local song row"){
+                    if(app.find(By.text("All Songs"))==null || navCells(app)==null) null
+                    else app.device.findObjects(By.text(name)).firstNotNullOfOrNull{node->
+                        // Pinned All Songs: title belongs to the real song row containing
+                        // the local-device indicator, not the mini or expanded title.
+                        val row=node.parent
+                        if(row?.isClickable==true && row.isLongClickable &&
+                            row.findObject(By.desc("On this device"))!=null) Rect(node.visibleBounds) else null
+                    }
                 }
+                app.device.click(track.centerX(),track.centerY())
+                val mini=awaitBounds(app,"actual local mini player"){miniBounds(app,name)}
                 sampleBounds(app,theme,"mini-player",mini,false)
                 // Accessibility snapshots are invalidated by dumpWindowHierarchy and moving
                 // Compose player content. Reacquire the actual mini title before tapping.
-                val tapMini=awaitBounds(app,"mini title before opening"){
-                    titleBounds(app,name).filter{it.centerY()>app.device.displayHeight*.70}.maxByOrNull{it.centerY()}
-                }
+                val tapMini=awaitBounds(app,"mini title before opening"){miniBounds(app,name)}
                 app.device.click(tapMini.centerX(),tapMini.centerY())
                 val full=awaitBounds(app,"expanded native player title"){
                     // Expanded player hides the mini/nav chrome; never accept the background library row.
-                    if(navCells(app)!=null || app.find(By.text("All Songs"))!=null) null
+                    if(navCells(app)!=null || app.find(By.text("All Songs"))!=null ||
+                        app.find(By.desc("Previous song"))==null || app.find(By.desc("Next song"))==null) null
                     else titleBounds(app,name).maxByOrNull{it.centerY()}
                 }
                 sampleBounds(app,theme,"full-player",full,true)
+                // BottomSheet's real BackHandler collapses the expanded player.
+                // Close and verify the mini player before changing appearance or
+                // touching the next song row; alpha-hidden library nodes can exist
+                // behind the expanded sheet and would otherwise open song details.
+                app.device.pressBack()
+                awaitBounds(app,"collapsed player after actual Back"){miniBounds(app,name)}
             }
         } finally {
             app.app.contentResolver.delete(uri,null,null)
@@ -153,6 +165,17 @@ class MochyAppearanceDeviceTest {
     }
     private fun titleBounds(app:AppOnScreen,name:String):List<Rect> =
         app.device.findObjects(By.text(name)).map{Rect(it.visibleBounds)}
+    private fun miniBounds(app:AppOnScreen,name:String):Rect?{
+        val nav=navCells(app)?:return null
+        val top=nav.minOf{it.top}
+        return app.device.findObjects(By.text(name)).firstNotNullOfOrNull{node->
+            val bounds=Rect(node.visibleBounds)
+            // The real mini pill sits directly above bottom tabs, and its title
+            // is not the title of a long-clickable library row.
+            if(bounds.centerY() in (top-app.device.displayHeight/5)..top &&
+                node.parent?.isLongClickable!=true) bounds else null
+        }
+    }
     private fun selectedNavBounds(app:AppOnScreen,index:Int):Rect=
         awaitBounds(app,"navigation capsule selected cell $index"){navCells(app)?.get(index)}
     private fun nav(app:AppOnScreen,label:String,index:Int,marker:BySelector) {
@@ -215,14 +238,20 @@ class MochyAppearanceDeviceTest {
                 kotlin.math.abs(android.graphics.Color.blue(modalPixel)-android.graphics.Color.blue(role))<=2
             }
             val threshold=if(name.endsWith("-nav")||name.endsWith("-header"))3.0 else 4.5
-            val contrastPixels=pixels.count{p->
+            fun hasContrast(ink:Double)=(maxOf(ink,backing)+.05)/(minOf(ink,backing)+.05)>=threshold
+            val contrastPixels=pixels.count{hasContrast(luminance(it))}
+            // Contextual ink is the user's selected ink adjusted only as much
+            // as needed for WCAG. A gray icon on #131313 can meet 3:1; demanding
+            // an unrelated pure-white pixel rejects that real glyph. Measure
+            // the same directional glyph pixels against the actual modal backing.
+            val directionalContrastPixels=pixels.count{p->
                 val ink=luminance(p)
-                (maxOf(ink,backing)+.05)/(minOf(ink,backing)+.05)>=threshold
+                (if(backing<.35)ink>backing else ink<backing)&&hasContrast(ink)
             }
             // Media can be light or dark. Flat ordinary surfaces must still be in the host palette.
             // Glass keeps its real optical backing rather than pretending it is opaque.
             val paletteOk= when {
-                media || theme=="default" -> if(backing<.35)light>=min else dark>=min
+                media || theme=="default" -> directionalContrastPixels>=min
                 theme=="dark" -> light>=min && dark>=min
                 else -> dark>=min && lightBacking
             }
@@ -231,7 +260,8 @@ class MochyAppearanceDeviceTest {
                 .put("theme",theme).put("surface",name).put("media",media)
                 .put("backingLuminance",backing).put("modalBackingArgb",String.format("#%08X",modalPixel))
                 .put("canonicalLightBacking",lightBacking).put("contrastThreshold",threshold)
-                .put("readableGlyphPixels",contrastPixels).put("requiredPixels",min)
+                .put("readableGlyphPixels",contrastPixels).put("readableDirectionalGlyphPixels",directionalContrastPixels)
+                .put("requiredPixels",min)
                 .put("darkPixels",dark).put("lightPixels",light).put("warmPixels",warm).put("passed",ok).toString())
             assertTrue("Mochy $theme/$name backing=$backing contrast=$contrastPixels threshold=$threshold dark=$dark light=$light warm=$warm min=$min",ok)
         } finally {bitmap.recycle()}

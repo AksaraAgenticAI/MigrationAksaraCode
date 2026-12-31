@@ -6,7 +6,8 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.os.SystemClock
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import app.concat.editor.api.Commands
 import app.concat.editor.concat
 import java.io.File
@@ -65,7 +66,7 @@ class ConcatAppearanceDeviceTest {
                     app.app.startActivity(intent)
                 }
                 fun home() = app.see(By.text("Powered By Concat"), 30_000)
-                fun marker(text: String) = app.see(By.text(text), 30_000)
+                fun marker(text: String): BySelector = By.text(text)
                 fun saveAndClose() {
                     app.tap(By.desc("Save and close")) { app.find(By.text("Powered By Concat")) != null }
                     home()
@@ -82,7 +83,7 @@ class ConcatAppearanceDeviceTest {
                 home()
 
                 app.tap(By.text("Templates")) { app.find(By.textStartsWith("No templates yet")) != null }
-                val templateText = app.see(By.textStartsWith("No templates yet"), 30_000)
+                val templateText = By.textStartsWith("No templates yet")
                 capture(app, theme, "templates", listOf(marker("Templates"), templateText))
                 app.device.pressBack()
                 home()
@@ -134,20 +135,49 @@ class ConcatAppearanceDeviceTest {
      * The most common colour in each text node is its actual rendered background;
      * ignore anti-aliased edges rather than accepting near-matching ghost text.
      */
-    private fun capture(app: AppOnScreen, theme: String, screen: String, labels: List<UiObject2>, checkPage: Boolean = false) {
+    private data class LabelSnapshot(val bounds: Rect, val text: String)
+
+    // UiAutomator objects are cached accessibility handles. Compose can replace them
+    // during an animation or hierarchy dump, so never retain a UiObject2 across either.
+    private fun snapshot(app: AppOnScreen, selectors: List<BySelector>): List<LabelSnapshot>? {
+        return try {
+            val result = mutableListOf<LabelSnapshot>()
+            for ((index, selector) in selectors.withIndex()) {
+                val node = app.find(selector) ?: return null
+                val bounds = Rect(node.visibleBounds)
+                if (bounds.isEmpty) return null
+                result.add(LabelSnapshot(bounds, node.text ?: node.contentDescription ?: "label $index"))
+            }
+            result
+        } catch (_: StaleObjectException) {
+            null // a replacement frame is required, never treat stale/missing geometry as a pass
+        }
+    }
+
+    private fun capture(app: AppOnScreen, theme: String, screen: String, labels: List<BySelector>, checkPage: Boolean = false) {
         SystemClock.sleep(650)
         val folder = File(app.app.getExternalFilesDir(null), "evidence").apply { mkdirs() }
         val name = "concat-global-$theme-$screen"
         val png = File(folder, "$name.png")
-        assertTrue("$name screenshot missing", app.device.takeScreenshot(png))
         val hierarchy = File(folder, "$name.xml")
-        hierarchy.outputStream().use { app.device.dumpWindowHierarchy(it) }
-        assertTrue("$name real UI hierarchy missing", hierarchy.length() > 0)
+        var capturedLabels: List<LabelSnapshot>? = null
+        app.until("$name stable screenshot and label geometry", 30_000) {
+            val before = snapshot(app, labels)
+            if (before == null) false else {
+                assertTrue("$name screenshot missing", app.device.takeScreenshot(png))
+                hierarchy.outputStream().use { app.device.dumpWindowHierarchy(it) }
+                assertTrue("$name real UI hierarchy missing", hierarchy.length() > 0)
+                val after = snapshot(app, labels)
+                // The exact labels and their screen rectangles must agree on both
+                // sides of capture; otherwise retry the entire real frame.
+                if (before == after) { capturedLabels = before; true } else false
+            }
+        }
         val bitmap = checkNotNull(BitmapFactory.decodeFile(png.absolutePath))
         try {
             val result = JSONObject()
-            labels.forEachIndexed { index, label ->
-                val bounds = Rect(label.visibleBounds)
+            checkNotNull(capturedLabels).forEachIndexed { index, label ->
+                val bounds = Rect(label.bounds)
                 assertTrue("$name label bounds are empty", bounds.intersect(0, 0, bitmap.width, bitmap.height) && bounds.width() > 0 && bounds.height() > 0)
                 val pixels = IntArray(bounds.width() * bounds.height())
                 bitmap.getPixels(pixels, 0, bounds.width(), bounds.left, bounds.top, bounds.width(), bounds.height())
@@ -158,7 +188,7 @@ class ConcatAppearanceDeviceTest {
                     val ink = Color.luminance(pixel)
                     (maxOf(lum, ink) + .05f) / (minOf(lum, ink) + .05f) >= 4.5f
                 }
-                val text = label.text ?: label.contentDescription ?: "label $index"
+                val text = label.text
                 result.put(text, JSONObject().put("backgroundArgb", background)
                     .put("backgroundLuminance", lum.toDouble()).put("readablePixels", visible)
                     .put("requiredPixels", enough).put("minimumContrast", 4.5))

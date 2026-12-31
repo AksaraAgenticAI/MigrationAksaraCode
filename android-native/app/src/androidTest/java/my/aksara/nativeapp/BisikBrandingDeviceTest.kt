@@ -4,6 +4,12 @@ import android.content.pm.ShortcutManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.core.view.children
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.By
 import my.aksara.nativeapp.core.design.AksaraAppearanceController
 import my.aksara.nativeapp.core.design.AksaraThemeState
@@ -46,14 +52,19 @@ class BisikBrandingDeviceTest {
         app.device.pressHome()
         val launcher=app.device.launcherPackageName
         app.until("Android launcher foreground",15_000){app.device.currentPackageName==launcher}
-        val label=By.text("Aksara")
-        if(app.find(label)==null){
+        // Pixel Launcher can put a *predicted* Aksara item in the hotseat.
+        // Its long press is a prediction action, not the installed app shortcut menu.
+        // Open All Apps and use the exact non-predicted installed application icon.
+        val label=context.packageManager.getApplicationLabel(context.applicationInfo).toString()
+        val installed=By.text(label).desc(label)
+        if(app.find(installed)==null){
             val w=app.device.displayWidth;val h=app.device.displayHeight
             app.device.swipe(w/2,h*9/10,w/2,h/5,30)
         }
-        val icon=app.see(label,30_000)
+        app.see(installed,30_000)
         app.shot("bisik-launcher-icon")
-        icon.longClick()
+        // A hierarchy dump invalidates UiObject2 snapshots; look it up again.
+        app.see(installed,30_000).longClick()
         app.see(By.text("Chat Aksara"),30_000)
         expected.forEach{target->
             val title=mapOf("chat" to "Chat Aksara","voice" to "Voice Live","linux" to "Aksara Linux","today" to "Aksara Today").getValue(target)
@@ -64,6 +75,53 @@ class BisikBrandingDeviceTest {
         assertEquals(context.packageName,app.device.currentPackageName)
         app.device.pressBack()
         Unit // JUnit test methods must return void, not UiDevice.pressBack()'s Boolean.
+    }
+
+    /** Actual AndroidView, not an inaccessible Compose testTag in UiAutomator. */
+    private fun verifyHeader(app:AppOnScreen) {
+        val left=app.see(By.desc("Dashboard")).visibleBounds
+        val right=app.see(By.desc("Settings")).visibleBounds
+        val expected=(64*app.dp).toInt()
+        val screenCentre=app.device.displayWidth/2
+        app.until("decoded 64dp Bisik centered in the actual header",30_000){
+            var found=false
+            app.screen.onActivity{activity->
+                fun search(v:View) {
+                    if(v is ImageView && v.isShown && v.drawable!=null &&
+                        kotlin.math.abs(v.width-expected)<=1 && kotlin.math.abs(v.height-expected)<=1){
+                        val xy=IntArray(2);v.getLocationOnScreen(xy)
+                        val cx=xy[0]+v.width/2;val cy=xy[1]+v.height/2
+                        if(kotlin.math.abs(cx-screenCentre)<=2 &&
+                            kotlin.math.abs(cy-left.centerY())<=2 &&
+                            kotlin.math.abs(cy-right.centerY())<=2)found=true
+                    }
+                    (v as? ViewGroup)?.children?.forEach{search(it)}
+                }
+                search(activity.window.decorView)
+            }
+            found
+        }
+    }
+
+    /** The Compose geometry/selection test independently checks selected semantics
+     * and all palette modes. Here we also sample the real root's visible active pill.
+     * Android's accessibility bridge does not export Tab selected to UiObject2. */
+    private fun verifyActivePill(app:AppOnScreen,label:String){
+        val destinations=listOf("Chat","Code","Core","Explore")
+        app.until("visible active navigation pill for $label",15_000){
+            try {
+                val cells=destinations.associateWith{Rect(app.find(By.desc(it))?.visibleBounds?:return@until false)}
+                val frame=app.instrumentation.uiAutomation.takeScreenshot()?:return@until false
+                try {
+                    fun sample(b:Rect)=frame.getPixel(b.left+(b.width()*.16).toInt(),b.centerY())
+                    val selected=sample(cells.getValue(label))
+                    val neighbor=sample(cells.getValue(destinations.first{it!=label}))
+                    kotlin.math.abs(Color.red(selected)-Color.red(neighbor))+
+                        kotlin.math.abs(Color.green(selected)-Color.green(neighbor))+
+                        kotlin.math.abs(Color.blue(selected)-Color.blue(neighbor))>=6
+                }finally{frame.recycle()}
+            }catch(_:StaleObjectException){false}
+        }
     }
 
     private fun revealAbout(app:AppOnScreen){
@@ -81,10 +139,10 @@ class BisikBrandingDeviceTest {
                 app.main{AksaraAppearanceController(app.app).theme(theme)}
                 app.show()
                 app.see(app.composer)
-                app.see(By.res("bisik-header"))
+                verifyHeader(app)
                 app.shot("bisik-main-chat-$theme")
                 val dashboard=By.desc("Dashboard")
-                app.tap(dashboard){app.find(By.res("dashboard-search"))!=null}
+                app.tap(dashboard){app.find(By.text("Search Chats"))!=null}
                 app.see(By.text("Search Chats"));app.see(By.text("New Chat"))
                 app.shot("bisik-chat-dashboard-$theme")
                 app.device.pressBack()
@@ -95,8 +153,8 @@ class BisikBrandingDeviceTest {
                 app.see(By.text("AKSARA"));app.shot("bisik-about-aksara-$theme")
                 app.device.pressBack();app.device.pressBack()
                 app.tap(By.desc("Code")){app.find(dashboard)!=null&&app.find(app.composer)==null}
-                assertTrue(app.see(By.res("workspace-nav-code")).isSelected)
-                app.tap(dashboard){app.find(By.res("cortex-dashboard-search"))!=null}
+                verifyActivePill(app,"Code")
+                app.tap(dashboard){app.find(By.text("Search Tutorials"))!=null}
                 app.see(By.text("Search Tutorials"))
                 app.shot("bisik-tutorial-dashboard-$theme")
                 app.device.pressBack()
@@ -107,18 +165,18 @@ class BisikBrandingDeviceTest {
                 app.device.pressBack();app.device.pressBack()
                 app.shot("navigation-actual-$theme-code")
                 app.tap(By.desc("Chat")){app.find(app.composer)!=null}
-                assertTrue(app.see(By.res("workspace-nav-chat")).isSelected)
+                verifyActivePill(app,"Chat")
                 app.shot("navigation-actual-$theme-chat")
                 app.tap(By.desc("Core")){app.find(By.text("Persona"))!=null}
-                assertTrue(app.see(By.res("workspace-nav-core")).isSelected)
+                verifyActivePill(app,"Core")
                 app.shot("navigation-actual-$theme-core")
-                app.tap(By.desc("Explore")){app.find(By.res("dashboard-module-category-aksara"))!=null}
-                assertTrue(app.see(By.res("workspace-nav-explore")).isSelected)
-                app.tap(By.res("dashboard-module-category-aksara")){app.find(By.res("dashboard-module-music"))!=null}
-                assertTrue(app.see(By.res("dashboard-module-category-aksara")).isSelected)
+                app.tap(By.desc("Explore")){app.find(By.desc("Aksara Playground"))!=null}
+                verifyActivePill(app,"Explore")
+                app.tap(By.desc("Aksara Playground")){app.find(By.desc("Music"))!=null}
+                app.see(By.desc("Music")) // actual Aksara grid, not accessibility bridge selection flag
                 app.shot("navigation-actual-$theme-playground")
-                app.tap(By.res("dashboard-module-category-cortex")){app.find(By.res("dashboard-module-music"))==null}
-                assertTrue(app.see(By.res("dashboard-module-category-cortex")).isSelected)
+                app.tap(By.desc("Cortex Ubuntu LTS")){app.find(By.desc("Music"))==null}
+                app.see(By.desc("Ubuntu")) // actual Cortex grid
                 app.shot("navigation-actual-$theme-cortex")
                 app.tap(By.desc("Chat")){app.find(app.composer)!=null}
             }
