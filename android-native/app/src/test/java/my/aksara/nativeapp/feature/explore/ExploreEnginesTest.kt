@@ -88,4 +88,38 @@ class ExploreEnginesTest {
         }
         assertThrows(IllegalArgumentException::class.java){OfficeFiles.readTableOrDeck(out.toByteArray())}
     }
+    @Test fun courseAndQuizStaySeparate(){
+        val notes="First lesson\nNext lesson\nA :: One\nB\tTwo\nC :: Three"
+        assertEquals(listOf("First lesson","Next lesson"),LearningMaterial.pages(notes))
+        assertEquals(listOf("A","B"),LearningMaterial.pages("A :: One\nB :: Two"))
+        val start=StudyAttempt(LearningMaterial.questions(notes))
+        assertEquals(3,start.order.size)
+        val q=start.current!!
+        val partial=start.answer(q.options.keys.first{it !in q.key})
+        val (source,resumed)=StudyAttempt.restore(partial.save(notes))
+        assertEquals(notes,source)
+        assertEquals(partial,resumed)
+        val second=resumed.answer(resumed.current!!.key.single())
+        val complete=second.answer(second.current!!.key.single())
+        assertNull(complete.current)
+        assertEquals(listOf(0),complete.missed)
+        val retry=complete.retry()
+        assertEquals(2,retry.round)
+        assertEquals(q,retry.current)
+        val restored=StudyAttempt.restore(retry.save(notes)).second
+        assertEquals(retry,restored)
+        val result=restored.answer(q.key.single())
+        assertTrue(result.missed.isEmpty())
+        assertEquals(listOf("A","One","One"),result.result(0))
+        assertThrows(IllegalArgumentException::class.java){result.retry()}
+    }
+    @Test fun invalidQuestionsAndProgressFailClosed(){
+        assertThrows(IllegalArgumentException::class.java){LearningMaterial.questions("Q :: foo\nQ :: bar")}
+        assertThrows(IllegalArgumentException::class.java){LearningMaterial.questions("A :: foo\nB :: foo")}
+        val input="Q :: A\nR :: B"
+        val start=StudyAttempt(LearningMaterial.questions(input))
+        assertThrows(IllegalArgumentException::class.java){start.answer("Z")}
+        val raw=org.json.JSONObject(start.save(input)).put("order",org.json.JSONArray(listOf(0,0)))
+        assertThrows(IllegalArgumentException::class.java){StudyAttempt.restore(raw.toString())}
+    }
 }

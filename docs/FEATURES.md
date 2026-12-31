@@ -31,7 +31,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 - **Video** previews the current cut. Arrange compatible cuts, choose original, muted or replacement AAC audio and export MP4 from preceding keyframes. Saving a timeline retains read access. Send output to Editor or details to Office.
 - **Office** edits text from DOCX, the first XLSX worksheet, numbered PPTX slides, plain text or Typewriter. Export a new DOCX, XLSX, PPTX, PDF, Markdown, HTML or TSV file. Formatting and formulas are discarded.
-- **Learning** drafts a course request in Chat for review. Import the last answer, listen to lessons, save progress, sketch, simulate free fall and take a quiz. Send slides and results to Office.
+- **Learning** drafts a course request in Chat for review. Import the last answer, listen to lessons, save progress, sketch, simulate free fall and take a quiz. Use question :: answer pairs or tabs. Quiz questions stay off lesson slides. Save one local quiz with its notes and answers, resume it, retry missed questions or draft a request for an explanation in Chat. Send slides and results to Office.
 - **World** shows USGS M2.5+ earthquakes for the previous day on a globe or flat plot. Restore the last snapshot offline, check weather at coordinates through Today (Open-Meteo), send reports to Office or study locations in Learning.
 
 Office and Learning each keep one explicitly saved local copy. Save replaces that copy. Export important work before leaving. The last World snapshot and Video receipt are local. These records are excluded from backup. Chat can request saved content with the existing disclosure approval.

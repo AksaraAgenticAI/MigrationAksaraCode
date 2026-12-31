@@ -86,14 +86,14 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
             key(page){
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    if(page=="office"||page=="learning"){
+                    if(page=="office"){
                         Action("Import last Chat answer","Import jawapan Chat terakhir",!work.busy){
                             work.run{send(page,reply().also{require(it.isNotBlank())})}
                         }
                     }
                     when(page){
                         "office"->Office(work,office,{office=it}){send("learning",it)}
-                        "learning"->Learning(work,study,{study=it},compose,speak){send("office",it)}
+                        "learning"->Learning(work,study,{study=it},compose,speak,reply){send("office",it)}
                         "world"->World(work,{send("learning",it)}){send("office",it)}
                         "video"->Video(work){send("office",it)}
                     }
@@ -170,43 +170,92 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     Action("Study in Learning","Belajar dalam Learning",!work.busy&&text.isNotBlank()){study(text)}
 }
 
-@Composable private fun Learning(work:Work,text:String,change:(String)->Unit,compose:(String)->Unit,speak:(String)->Unit,report:(String)->Unit){
-    var quiz by remember(text){mutableStateOf<List<ExploreEngines.Question>>(emptyList())}
-    var answers by remember(text){mutableStateOf<List<String>>(emptyList())}
+@Composable private fun Learning(work:Work,text:String,change:(String)->Unit,compose:(String)->Unit,
+    speak:(String)->Unit,reply:()->String,report:(String)->Unit){
+    var attempt by remember{mutableStateOf<StudyAttempt?>(null)}
     val context=LocalContext.current
-    if(quiz.isEmpty()){
+    val active=attempt
+    val latestText by rememberUpdatedState(text)
+    if(active==null){
+        Action("Resume saved quiz","Sambung kuiz tersimpan",!work.busy){
+            work.run{
+                val (notes,restored)=withContext(Dispatchers.IO){
+                    StudyAttempt.restore(ExploreStore.read(context,"attempt"))
+                }
+                change(notes)
+                attempt=restored
+            }
+        }
+        Action("Import last Chat answer","Import jawapan Chat terakhir",!work.busy){
+            work.run{change(reply().also{require(it.isNotBlank())})}
+        }
         Sources(work,change)
         Action("Open saved Office document","Buka dokumen Office tersimpan",!work.busy){
             work.run{change(withContext(Dispatchers.IO){ExploreStore.read(context,"office")}.also{require(it.isNotBlank())})}
         }
-        Field(text,uiLabel("Two or more lines, or question and answer pairs separated by tabs","Dua baris atau lebih, atau soalan dan jawapan dipisahkan tab"),6,change)
+        Field(text,uiLabel("Topic, notes or question :: answer pairs","Topik, nota atau pasangan soalan :: jawapan"),6,change)
         Save(work,"learning",text,change)
-        val request=uiLabel("Create a lesson on the topic below. Use one fact per line, then two or more question-answer pairs separated by a tab.",
-            "Bina pelajaran berdasarkan topik di bawah. Tulis satu fakta setiap baris, kemudian sekurang-kurangnya dua pasangan soalan dan jawapan dipisahkan tab.")
+        val request=uiLabel(
+            "Teach the topic below in short lessons. Give an example and a worked explanation. Then write five distinct questions, one per line as question :: answer, with distinct short answers. No tables or code blocks.",
+            "Ajar topik di bawah dalam pelajaran pendek. Beri contoh dan huraikan langkah penyelesaian. Kemudian tulis lima soalan berbeza, satu per baris dalam format soalan :: jawapan dengan jawapan pendek yang berbeza. Elakkan jadual dan blok kod.")
         Action("Draft course request in Chat","Draf permintaan kursus dalam Chat",!work.busy&&text.isNotBlank()){
             compose(request+"\n"+text)
         }
         if(text.isNotBlank())Course(work,text,speak,report)
+        val hint=uiLabel("Use two different note lines or unique questions with at least two different answers.",
+            "Guna dua baris nota berbeza atau soalan unik dengan sekurang-kurangnya dua jawapan berbeza.")
         Action("Start quiz","Mula kuiz",!work.busy&&text.isNotBlank()){
-            work.run{quiz=withContext(Dispatchers.Default){ExploreEngines.quiz(text)};work.message=""}
+            work.run{
+                try{
+                    val next=withContext(Dispatchers.Default){StudyAttempt(LearningMaterial.questions(text))}
+                    if(latestText==text)attempt=next
+                }catch(e:IllegalArgumentException){work.message=hint}
+            }
         }
     }else{
-        val score=answers.indices.count{quiz[it].correct(listOf(answers[it]))}
-        AksaraText(uiLabel("Score","Skor")+"  $score / ${quiz.size}")
-        val q=quiz.getOrNull(answers.size)
+        val missed=remember(active){active.missed}
+        val n=active.answers.size
+        val q=active.current
+        DisposableEffect(active){onDispose{speak("")}}
+        AksaraText(uiLabel("Round","Pusingan")+" ${active.round}   ·   $n / ${active.order.size}")
+        if(n>0)AksaraText(uiLabel("Score","Skor")+"  ${n-missed.size} / $n",weight=600)
         if(q!=null){
             AksaraText(q.prompt,size=18f,weight=600)
             q.options.forEach{(key,value)->
-                AksaraText("$key   $value",Modifier.fillMaxWidth().aksaraBouncyClick{answers=answers+key}.padding(12.dp))
+                AksaraText("$key   $value",Modifier.fillMaxWidth().aksaraBouncyClick(enabled=!work.busy){
+                    if(attempt===active){attempt=active.answer(key);work.message=""}
+                }.padding(12.dp))
             }
+            Action("Listen to question and options","Dengar soalan dan pilihan"){
+                speak(q.prompt+"\n"+q.options.entries.joinToString("\n"){it.key+". "+it.value})
+            }
+            Action("Stop reading","Henti bacaan"){speak("")}
         }else{
-            val results=quiz.mapIndexed{i,item->listOf(item.prompt,item.options.getValue(answers[i]),item.options.getValue(item.key.single()))}
-            Action("Send results to Office","Hantar keputusan ke Office"){
-                report(ExploreEngines.table(listOf(listOf("Question","Answer","Key"))+results))
+            if(missed.isEmpty())AksaraText(uiLabel("All answers correct","Semua jawapan betul"),weight=600)
+            else Action("Retry missed questions","Ulang soalan yang salah",!work.busy){
+                attempt=active.retry()
+                work.message=""
             }
-            results.filter{it[1]!=it[2]}.forEach{AksaraText(it.first()+"\n"+it.last())}
+            Action("Send results to Office","Hantar keputusan ke Office",!work.busy){
+                report(ExploreEngines.table(listOf(listOf("Question","Answer","Key"))+active.answers.indices.map(active::result)))
+            }
         }
-        Action("Return to notes","Kembali ke nota"){answers=emptyList();quiz=emptyList()}
+        Action("Save or replace quiz progress","Simpan atau ganti kemajuan kuiz",!work.busy){
+            work.run{withContext(Dispatchers.IO){ExploreStore.save(context,"attempt",active.save(text))}}
+        }
+        Action("Return to notes","Kembali ke nota",!work.busy){attempt=null;work.message=""}
+        if(q==null&&missed.isNotEmpty()){
+            val intro=uiLabel("Explain this mistake step by step, then ask a similar question.",
+                "Terangkan kesilapan ini langkah demi langkah, kemudian tanya soalan yang serupa.")
+            val mine=uiLabel("Your answer","Jawapan kau")
+            val correct=uiLabel("Answer key","Skema jawapan")
+            for(i in missed){
+                val (question,answer,key)=active.result(i)
+                val review="$question\n$mine — $answer\n$correct — $key"
+                AksaraText(review)
+                Action("Draft a question in Chat","Draf soalan dalam Chat",!work.busy){compose(intro+"\n"+review)}
+            }
+        }
     }
 }
 
@@ -499,7 +548,7 @@ private class Work(private val scope:CoroutineScope,private val failed:String,pr
     Action("Open course","Buka kursus",!work.busy){
         work.run{
             val (saved,lessons)=withContext(Dispatchers.IO){
-                ExploreStore.read(context,"lesson") to OfficeFiles.lessons(text)
+                ExploreStore.read(context,"lesson") to LearningMaterial.pages(text)
             }
             index=if(saved.substringAfter('\n',"")==text)
                 saved.substringBefore('\n').toIntOrNull()?.coerceIn(lessons.indices)?:0 else 0

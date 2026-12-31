@@ -130,7 +130,7 @@ internal object TutorialRegistry {
             l("app-literature","Literature","Puisi Gaya Bebas, tanpa Internet.","Buka Literature dalam Dashboard, cari atau pilih karya, dan guna Sebelum, Kongsi dan Seterusnya di bawah. Tulis Puisi Sendiri membuka kertas kosong; Tambah ke Pustaka meletakkan puisi anda di rak dengan kulitnya sendiri.","Dashboard",trouble="",keywords="tulis puisi sajak perpustakaan library baca"),
             l("app-video","Video","Potong klip secara setempat.","Buka video, gerakkan kedudukan main balik, tanda mula dan akhir, kemudian eksport MP4 atau buka dalam Editor.","Dashboard",trouble="",keywords="clip trimmer"),
             l("app-office","Office","Sunting salinan teks dokumen.","Buka draf atau DOCX, sunting teks, simpan salinan, eksport DOCX atau jadual tab, atau hantar ke Learning.","Dashboard",trouble="",keywords="documents & tables"),
-            l("app-learning","Learning","Latihan menggunakan nota setempat.","Buka dokumen dengan dua baris atau lebih atau pasangan dipisahkan tab. Mula kuiz dan hantar keputusan ke Office.","Dashboard",trouble="",keywords="notes & quizzes"),
+            l("app-learning","Learning","Latihan menggunakan nota setempat.","Draf kursus dalam Chat, kemudian import jawapan. Guna pasangan soalan :: jawapan atau tab. Simpan kemajuan untuk sambung kuiz, ulang soalan salah atau hantar keputusan ke Office.","Dashboard",trouble="",keywords="notes & quizzes"),
             l("app-world","World","Semak data gempa USGS.","Muat semula gempa bermagnitud 2.5 ke atas dalam sehari. Tapis lokasi dan hantar jadual ke Office.","Dashboard",trouble="",keywords="earthquakes")
         ))
     )

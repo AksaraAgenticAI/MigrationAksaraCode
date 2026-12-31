@@ -107,3 +107,75 @@ internal object ExploreEngines {
         return x.toFloat() to (z*kotlin.math.sin(angle)-y*kotlin.math.cos(angle)).toFloat()
     }
 }
+
+/** A course from Chat can include both prose and an answer bank. Keep the bank off the slides. */
+internal object LearningMaterial {
+    private fun lines(text:String)=text.lineSequence().map{it.trim()}
+        .filter{it.isNotEmpty()&&!it.startsWith("```")}.map{
+            if('\t' !in it)it.replace(" :: ","\t") else it
+        }.toList()
+
+    fun pages(text:String):List<String>{
+        val rows=lines(text)
+        val prose=rows.filterNot{it.contains('\t')}
+        return OfficeFiles.lessons(prose.ifEmpty{rows.map{it.substringBefore('\t')}}.joinToString("\n"))
+    }
+
+    fun questions(text:String):List<ExploreEngines.Question>{
+        val rows=lines(text)
+        val cards=rows.filter{'\t' in it}
+        if(cards.isNotEmpty()){
+            val distinct=cards.distinct()
+            require(distinct.map{it.substringBefore('\t')}.distinct().size==distinct.size)
+            require(distinct.map{it.substringAfter('\t')}.distinct().size>=2)
+            return ExploreEngines.quiz(distinct.joinToString("\n"))
+        }
+        return ExploreEngines.quiz(rows.joinToString("\n"))
+    }
+}
+
+internal data class StudyAttempt(
+    val bank:List<ExploreEngines.Question>,
+    val order:List<Int> = bank.indices.toList(),
+    val answers:List<String> = emptyList(),
+    val round:Int=1
+){
+    init{
+        require(order.isNotEmpty()&&round>0&&answers.size<=order.size)
+        require(order.all{it in bank.indices}&&order.distinct().size==order.size)
+        require(answers.indices.all{answers[it] in bank[order[it]].options})
+    }
+    val current get()=order.getOrNull(answers.size)?.let{bank[it]}
+    val missed get()=answers.indices.filterNot{bank[order[it]].correct(listOf(answers[it]))}
+    fun answer(key:String):StudyAttempt{
+        require(key in requireNotNull(current).options)
+        return copy(answers=answers+key)
+    }
+    fun retry():StudyAttempt{
+        require(current==null&&missed.isNotEmpty())
+        return StudyAttempt(bank,missed.map{order[it]},round=round+1)
+    }
+    fun result(i:Int):List<String>{
+        val q=bank[order[i]]
+        return listOf(q.prompt,q.options.getValue(answers[i]),q.options.getValue(q.key.single()))
+    }
+    fun save(source:String):String=JSONObject().put("version",1).put("source",source)
+        .put("round",round).put("order",org.json.JSONArray(order))
+        .put("answers",org.json.JSONArray(answers.mapIndexed{i,k->bank[order[i]].options.getValue(k)})).toString()
+    companion object {
+        fun restore(raw:String):Pair<String,StudyAttempt>{
+            val saved=JSONObject(raw)
+            require(saved.getInt("version")==1)
+            val source=saved.getString("source")
+            val bank=LearningMaterial.questions(source)
+            val ids=saved.getJSONArray("order")
+            val order=List(ids.length()){ids.getInt(it)}
+            val choices=saved.getJSONArray("answers")
+            require(choices.length()<=order.size)
+            val answers=List(choices.length()){i->
+                bank[order[i]].options.entries.single{it.value==choices.getString(i)}.key
+            }
+            return source to StudyAttempt(bank,order,answers,saved.getInt("round"))
+        }
+    }
+}
