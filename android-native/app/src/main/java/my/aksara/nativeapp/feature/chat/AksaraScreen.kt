@@ -493,8 +493,9 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         label="island-space")
     // The spring runs a little past its target. Past zero that is a negative height, which layout refuses with a crash.
     val islandSlotHeight=islandSlotSpring.coerceAtLeast(0.dp)
+    val headerBisik=remember{mutableStateOf<String?>(null)}
     CompositionLocalProvider(LocalAksaraModalRegistry provides modalRegistry) {
-    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceActionError provides attachmentError,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceIslandOpen provides {islandOpen=true}){
+    CompositionLocalProvider(LocalAksaraMotionBudget provides motionBudget, LocalAksaraEffectBudget provides effectBudget, LocalWorkspaceNavigation provides navigation,LocalWorkspaceActivity provides liveActivity,LocalWorkspaceAmbient provides ambientIsland,LocalWorkspaceNotice provides notice?.takeIf{it.remaining(android.os.SystemClock.elapsedRealtime())>0L},LocalWorkspaceIslandHeight provides islandSlotHeight,LocalWorkspaceChatState provides workspaceChatState,LocalWorkspaceRetry provides vm::regenerateFrom,LocalWorkspaceUndo provides sentUndo?.takeIf{it.available(state,android.os.SystemClock.elapsedRealtime())},LocalWorkspaceUndoAction provides {offer->scope.launch{vm.undoSentTurn(offer)?.let{restored->undoDraft=restored;navigation.chat()}};Unit},LocalWorkspaceDismiss provides {attachmentError=null;vm.dismissError()},LocalWorkspaceActionError provides attachmentError,LocalWorkspaceStop provides vm::stop,LocalWorkspaceCancellation provides cancellations,LocalWorkspaceInlineActivity provides false,LocalWorkspaceBisik provides headerBisik,LocalWorkspaceIslandOpen provides {islandOpen=true}){
     val page=currentPage
     CompositionLocalProvider(LocalWorkspaceWallpaperBackdrop provides workspaceBackdrop,LocalWorkspaceSceneBackdrop provides workspaceScene,LocalWorkspaceVisibleFocus provides pageFocusForIsland) {
     val launchVeil=LaunchWelcome.veil()
@@ -643,12 +644,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         LaunchedEffect(presentedHeight,islandFocusVisible){if(!islandFocusVisible)islandHeight=presentedHeight}
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop,
             LocalFocusedGlassBackdrop provides (registeredFocused ?: islandFocusForIsland ?: todayFocusForIsland ?: pageFocusForIsland.value)) {
-            val headerTop=aksaraDeviceMargins().top+if(page==chatPage&&workspaceHeaderHidden(keyboardOpen))0.dp else 63.dp
+            val headerTop=aksaraDeviceMargins().top+if(page==chatPage&&workspaceHeaderHidden(keyboardOpen))0.dp else WorkspaceHeaderHeight
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .then(launchVeil).onSizeChanged{presentedHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,
                     allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it},
-                    expandedByHost=islandOpen,onCollapse={islandOpen=false},onOpen={activity->
+                    expandedByHost=islandOpen,onCollapse={islandOpen=false},onBisikChange={headerBisik.value=it},onOpen={activity->
                         islandOpen=false
                         val target=activity.page
                         if(target!=null)navigation.page(target)
@@ -1340,6 +1341,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         }
                     )
                 }
+            if(!imeOpen) Spacer(Modifier.height(8.dp))
             if(!imeOpen) WorkspaceBottomNavigation(WorkspaceDestination.CHAT)
             }
             }

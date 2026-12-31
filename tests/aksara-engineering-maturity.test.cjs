@@ -88,7 +88,8 @@ test("Header lens is scoped and Code content sits on the shared wallpaper like M
   assert.match(s,/role=LiquidGlassRole.Content,border=Color.Transparent,surfaceTint=Color.Transparent/);
   assert.doesNotMatch(c,/role=LiquidGlassRole\.Bubble,border=Color\.Transparent,bubbleTint=AksaraUnifiedGlass\.assistantBubble/);
   assert.match(c,/Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\) \{\s+Column\(Modifier\.fillMaxSize\(\)\.padding\(horizontal=13\.dp,vertical=4\.dp\)\)/);
-  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> AksaraGlassTokens\.floatingSurfaceTone/);
+  assert.match(d,/floatingSurfaceTone get\(\) = if\(AksaraThemeState\.isDefault\)wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(d,/refractionScale:Float=1f/);
   // The new Snell-inspired kernel still scales edge displacement by physical
   // bevel width and requested refraction strength; default header stays full strength.
@@ -179,7 +180,8 @@ test("Unified experience keeps appearance preferences isolated and protected fou
   assert.match(w,/R.drawable.a_parliament_of_kittens/);
   assert.match(u,/"A Parliament of Kittens"/);
   assert.match(d,/LocalAksaraMotionLocked.current/);
-  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
+  assert.match(d,/LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> AksaraGlassTokens\.floatingSurfaceTone/);
+  assert.match(d,/floatingSurfaceTone get\(\) = if\(AksaraThemeState\.isDefault\)wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
 });
 test("Unified header and Settings use actual Back icon and no decorative arrows or dividers",()=>{
   const m=read(main+"feature/chat/AksaraGlassModal.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),u=read(main+"feature/chat/AksaraCustomize.kt");

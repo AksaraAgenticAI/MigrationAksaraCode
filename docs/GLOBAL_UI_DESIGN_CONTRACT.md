@@ -291,7 +291,7 @@ The host samples static artwork luminance once off the UI thread; integrated mod
 
 Owner-approved 2026-12-30 Explore Cortex card order supersedes earlier order: Ubuntu / OpenCode, GitHub / Projects, SSH / Keyboard, Doctor / Backup, Packages / Storage. Existing card routes, names, icons and styling remain.
 
-Owner-approved 2026-12-30 20:00 MYT: Dark Mode (flat black with automatic white ordinary font/icon ink) is the fresh-install and Reset to Default theme. Liquid Glass remains an explicit theme with the exact optical kernel/material coverage and The Stillness of Ivory as its default static artwork. Existing stored theme and explicit separate color swatches are respected across both the host and integrated processes. No new material or typography change.
+Light Mode (cream with automatic dark text and icons) is the fresh-install and Reset to Default theme. Liquid Glass remains an explicit theme with the exact optical kernel/material coverage and The Stillness of Ivory as its default static artwork. Existing stored theme and explicit separate color swatches are respected across both the host and integrated processes. No new material or typography change.
 
 ## 2026-12-31 · Core & navigation (owner-approved)
 

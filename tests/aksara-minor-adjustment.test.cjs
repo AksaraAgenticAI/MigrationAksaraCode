@@ -34,7 +34,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   const customize = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraCustomize.kt");
   const wallpaper = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/ChatWallpaper.kt");
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
-  assert.match(appearance, /defaultAppearanceTheme="dark"/);
+  assert.match(appearance, /defaultAppearanceTheme="light"/);
   assert.match(appearance, /theme:String=defaultAppearanceTheme/);
   assert.match(appearance, /theme=resolvedAppearanceTheme\(prefs\.getString\("theme",null\)\)/);
   const snapshot = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AppearanceSnapshotProvider.kt");
@@ -92,7 +92,8 @@ test("Theme switching restores original Liquid Glass materials and refreshes the
   const design = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AksaraDesign.kt");
   const voice = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.match(design, /remember\(icon,AksaraThemeState\.theme\)/);
-  assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint/);
+  assert.match(design, /LiquidGlassRole\.Modal -> if\(AksaraThemeState\.isDefault\)AksaraGlassTokens\.wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=AksaraGlassTokens\.modalFlatOpacity\)\s+LiquidGlassRole\.Floating -> AksaraGlassTokens\.floatingSurfaceTone/);
+  assert.match(design,/floatingSurfaceTone get\(\) = if\(AksaraThemeState\.isDefault\)wallpaperOpticalTint else AksaraThemeState\.surface\.copy\(alpha=\.94f\)/);
   assert.match(voice, /ChatWallpaper\(Modifier\.fillMaxSize\(\)\.hazeSource\(voiceBackdrop\)\)/);
   assert.match(voice, /val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);
   assert.doesNotMatch(voice, /voiceGlassStyle/);

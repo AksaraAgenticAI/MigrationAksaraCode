@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,7 +20,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import my.aksara.nativeapp.core.design.LocalBackdrop
+import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.*
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
@@ -297,6 +300,113 @@ class PortalLayoutTest {
             shot("missing-explore-$id")
             throw AssertionError("Explore $id did not show its foreground row; "+compose.onRoot(useUnmergedTree=true).printToString(),e)
         }
+    }
+
+    /** Same real header and activity presentation, before/during/after a request.
+     * Reduced motion is used only for the geometry assertion, not to bypass any route or control. */
+    @Test fun bisikHeaderKeepsTheWholeScreenCentreAndIslandIndependent(){
+        val mascot=mutableStateOf<String?>(null)
+        val busy=mutableStateOf(false)
+        var reserved=false
+        compose.setContent {
+            val scene=remember{HazeState()}
+            Box(Modifier.fillMaxSize()){
+                ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
+                CompositionLocalProvider(LocalBackdrop provides scene,LocalAksaraMotionBudget provides false,
+                    LocalWorkspaceBisik provides mascot){
+                    Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
+                        WorkspaceHeaderRow(Modifier.testTag("header-qa")){
+                            WorkspaceHeaderIcon("menu","Dashboard",{})
+                            Spacer(Modifier.weight(1f))
+                            WorkspaceHeaderIcon("settings","Settings",{})
+                        }
+                        WorkspaceLiveActivity(false,chat=ChatState(loaded=true,busy=busy.value,responsePhase="streaming",
+                            operationStartedElapsedMs=100L),onStop={busy.value=false},forceVisible=true,
+                            clockNow={1100L},expandedByHost=false,onReserveSpaceChange={reserved=it},onBisikChange={mascot.value=it})
+                    }
+                }
+            }
+        }
+        fun aligned(){
+            val root=compose.onRoot().getUnclippedBoundsInRoot()
+            val header=compose.onNodeWithTag("header-qa").getUnclippedBoundsInRoot()
+            val bisik=compose.onNodeWithTag("bisik-header",useUnmergedTree=true).assertIsDisplayed().getUnclippedBoundsInRoot()
+            val left=compose.onNodeWithContentDescription("Dashboard").assertHasClickAction().getUnclippedBoundsInRoot()
+            val right=compose.onNodeWithContentDescription("Settings").assertHasClickAction().getUnclippedBoundsInRoot()
+            val axis=(header.top+header.bottom)/2
+            assertEquals(72f,(header.bottom-header.top).value,1f)
+            assertEquals(64f,(bisik.right-bisik.left).value,1f);assertEquals(64f,(bisik.bottom-bisik.top).value,1f)
+            assertEquals(((root.left+root.right)/2).value,((bisik.left+bisik.right)/2).value,1f)
+            for(b in listOf(bisik,left,right))assertEquals(axis.value,((b.top+b.bottom)/2).value,1f)
+            assertEquals(40f,(left.right-left.left).value,1f);assertEquals(40f,(right.right-right.left).value,1f)
+            assertTrue(left.right<bisik.left&&right.left>bisik.right)
+        }
+        aligned()
+        compose.onNodeWithTag("dynamic-island-surface").assertDoesNotExist()
+        compose.runOnIdle{assertEquals("Idle",mascot.value);assertTrue(!reserved);busy.value=true}
+        val island=compose.onNodeWithTag("dynamic-island-surface").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val header=compose.onNodeWithTag("header-qa").getUnclippedBoundsInRoot()
+        assertTrue("island directly below the header: $header $island",island.top>=header.bottom-1.dp && island.top<=header.bottom+4.dp)
+        aligned()
+        compose.onNodeWithTag("dynamic-island-timer",useUnmergedTree=true).assertIsDisplayed()
+        compose.runOnIdle{assertTrue(reserved);assertTrue(mascot.value!=null&&mascot.value!="Idle")}
+        shot("bisik-header-active")
+        compose.onNodeWithContentDescription("Stop operation").performClick()
+        compose.onNodeWithTag("dynamic-island-surface").assertDoesNotExist()
+        aligned()
+        compose.runOnIdle{assertEquals("Idle",mascot.value);assertTrue(!reserved)}
+        shot("bisik-header-idle")
+    }
+
+    /** The actual search pill and New Chat button share the workspace's colour token
+     * even when the dashboard is nested. Keep the existing optical role in Glass. */
+    @Test fun dashboardControlColoursFollowTheWorkspaceInAllThemes(){
+        val original=compose.runOnUiThread{AksaraThemeState.theme}
+        try{
+            compose.setContent {
+                val scene=remember{HazeState()}
+                Box(Modifier.fillMaxSize()){
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
+                    CompositionLocalProvider(LocalBackdrop provides scene,LocalAksaraMotionBudget provides false){
+                        Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            AksaraGlassSurface(Modifier.fillMaxWidth().height(46.dp).testTag("composer-tone"),
+                                radius=24.dp,role=LiquidGlassRole.Floating,border=Color.Transparent){}
+                            WorkspaceBottomNavigation(WorkspaceDestination.CHAT,Modifier.testTag("nav-tone"))
+                            AksaraGlassSurface(Modifier.fillMaxWidth(),radius=24.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
+                                Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                    DashboardSearchPill("Search Chats",null,{},"chat-tone")
+                                    DashboardSearchPill("Search Tutorials",null,{},"tutorial-tone")
+                                    AksaraButton("New Chat",{},Modifier.fillMaxWidth().testTag("new-chat-tone"),icon="new-message",
+                                        height=46.dp,radius=999.dp,floatingSurfaceTone=true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            fun pixel(tag:String):Int {
+                val bitmap=compose.onNodeWithTag(tag).assertIsDisplayed().captureToImage().asAndroidBitmap()
+                return bitmap.getPixel(if(tag=="nav-tone")bitmap.width/2 else bitmap.width/5,bitmap.height/2)
+            }
+            for(theme in listOf("light","dark","default")){
+                compose.runOnUiThread{AksaraThemeState.set(theme)}
+                compose.waitForIdle()
+                // Flat surfaces can differ by a few channel values from compositing over the
+                // dashboard rather than the wallpaper; the secondary row colour is much darker.
+                if(theme!="default"){
+                    val reference=pixel("composer-tone")
+                    for(tag in listOf("nav-tone","chat-tone","tutorial-tone","new-chat-tone")){
+                        val actual=pixel(tag)
+                        for(shift in listOf(0,8,16)){
+                            assertTrue("$theme $tag: reference=$reference actual=$actual",
+                                kotlin.math.abs(((reference shr shift) and 255)-((actual shr shift) and 255))<=6)
+                        }
+                    }
+                }else compose.runOnIdle{assertEquals(AksaraGlassTokens.wallpaperOpticalTint,AksaraGlassTokens.floatingSurfaceTone)}
+                compose.onNodeWithTag("nav-tone").assertIsDisplayed()
+                shot("bisik-global-surface-$theme")
+            }
+        }finally{compose.runOnUiThread{AksaraThemeState.set(original)}}
     }
 
     /** Every shortcut stays reachable and New Chat stays fixed in a short or enlarged window. */

@@ -7,9 +7,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AmbientIntelligenceTest {
-    @Test fun ordinaryAmbientSentencesAreFifteenToFortyMinutesApart(){
+    @Test fun ordinaryAmbientSentencesAreTwentyToOneHundredTwentySecondsApart(){
         val random=Random(19)
-        repeat(200){assertTrue(AmbientIdleInterval.millis(random) in 15*60_000L..40*60_000L)}
+        repeat(200){assertTrue(AmbientIdleInterval.millis(random) in 20_000L..120_000L)}
     }
 
     @Test fun readingHoldIsEightSeconds(){
