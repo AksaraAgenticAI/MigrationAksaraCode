@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -14,6 +16,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.nativeapp.VisualTestActivity
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ExploreContent
@@ -58,8 +63,16 @@ class LearningWorkspaceDeviceTest{
             compose.setContent{
                 val scope=rememberCoroutineScope()
                 val work=remember{Work(scope,"Error","Done")}
+                // Mirror the production Explore modal: an actual wallpaper backdrop and IME-safe
+                // viewport are required for the same native glass controls under every theme.
+                val scene=remember{HazeState()}
                 Box(Modifier.fillMaxSize()){
-                    LearningWorkspace(work,material,{}, {}, {}, {""},{false},{""},false,{})
+                    ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
+                    CompositionLocalProvider(LocalBackdrop provides scene){
+                        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+                            LearningWorkspace(work,material,{}, {}, {}, {""},{false},{""},false,{})
+                        }
+                    }
                 }
             }
             compose.waitUntil(10_000){compose.onAllNodesWithTag("learning-lesson-canvas").fetchSemanticsNodes().isNotEmpty()}
@@ -72,7 +85,7 @@ class LearningWorkspaceDeviceTest{
                 }
                 compose.onNodeWithText("Next").performClick()
                 compose.waitUntil(10_000){LearningLibraryStore.read(context).active?.visited?.isNotEmpty()==true}
-                compose.onNodeWithText("Quiz").performClick()
+                compose.onNodeWithText("Quiz").performScrollTo().performClick()
                 compose.onNodeWithText("Start quiz").performClick()
                 compose.waitUntil(10_000){compose.onAllNodesWithTag("learning-quiz-choice-A").fetchSemanticsNodes().isNotEmpty()}
                 compose.onNodeWithTag("learning-quiz-choice-A").performClick()
@@ -82,15 +95,16 @@ class LearningWorkspaceDeviceTest{
                     quiz.isNotBlank()&&StudyAttempt.restore(quiz).second.answers.size==1
                 }
                 shot("learning-quiz")
-                compose.onNodeWithText("Board").performClick()
+                compose.onNodeWithText("Board").performScrollTo().performClick()
                 compose.onNodeWithTag("learning-board-canvas").performTouchInput{swipe(Offset(10f,10f),Offset(90f,60f))}
                 compose.waitUntil(10_000){LearningLibraryStore.read(context).active?.board?.isNotEmpty()==true}
                 shot("learning-board")
-                compose.onNodeWithText("Classroom").performClick()
+                compose.onNodeWithText("Classroom").performScrollTo().performClick()
                 compose.onNodeWithText("Open classroom").performClick()
                 compose.waitUntil(10_000){compose.onAllNodesWithText("Teacher").fetchSemanticsNodes().isNotEmpty()}
                 shot("learning-classroom-ready")
                 compose.onNodeWithText("Lab").performScrollTo().performClick()
+                compose.onNodeWithTag("learning-lab-predict-scroll").performScrollToNode(hasContentDescription("Which ball lands first? Why?"))
                 compose.onNodeWithContentDescription("Which ball lands first? Why?").performTextInput("Both have equal acceleration")
                 compose.onNodeWithText("Save prediction").performClick()
                 compose.waitUntil(10_000){compose.onAllNodesWithTag("learning-lab-canvas").fetchSemanticsNodes().isNotEmpty()}
@@ -98,7 +112,8 @@ class LearningWorkspaceDeviceTest{
                 compose.onNodeWithTag("learning-lab-scroll").performScrollToNode(hasContentDescription("Record an observation"))
                 compose.onNodeWithContentDescription("Record an observation").performTextInput("Both reached the ground together.")
                 compose.waitUntil(10_000){compose.onAllNodes(hasText("Save observation") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
-                compose.onNodeWithText("Save observation").performClick()
+                compose.onNodeWithTag("learning-lab-scroll").performScrollToNode(hasText("Save observation"))
+                compose.onNodeWithText("Save observation").assertIsDisplayed().performClick()
                 compose.waitUntil(10_000){LearningLibraryStore.read(context).active?.inquiry?.takeIf{it.isNotBlank()}?.let{Inquiry.restore(it).observed.isNotBlank()}==true}
                 shot("learning-lab-observed")
             }finally{compose.runOnUiThread{AksaraThemeState.set(originalTheme)}}
@@ -111,6 +126,6 @@ class LearningWorkspaceDeviceTest{
     private fun shot(name:String){
         compose.waitForIdle()
         val folder=File(compose.activity.getExternalFilesDir(null),"evidence").apply{mkdirs()}
-        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot(File(folder,"$name.png"))
+        assertTrue(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot(File(folder,"$name.png")))
     }
 }

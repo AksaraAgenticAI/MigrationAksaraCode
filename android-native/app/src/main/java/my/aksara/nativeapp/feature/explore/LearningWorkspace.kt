@@ -582,7 +582,7 @@ private fun importedStudy(context:Context,uri:Uri):String{
             return@Column
         }
         if(model==null){
-            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            LazyColumn(Modifier.weight(1f).testTag("learning-lab-predict-scroll"),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 item{AksaraText(uiLabel("Predict","Ramal"),weight=600)}
                 item{
                     AksaraText(uiLabel("Height (m)","Ketinggian (m)"),size=13f,weight=600)

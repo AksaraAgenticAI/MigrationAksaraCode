@@ -2,6 +2,8 @@ package my.aksara.nativeapp.feature.explore
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +52,11 @@ class WorldWorkspaceDeviceTest {
                 Box(Modifier.fillMaxSize()){
                     ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
                     CompositionLocalProvider(LocalBackdrop provides scene){
-                        if(showing.value)WorldWorkspace({}, {}, {shared=it})
+                        // Production Explore owns an IME-aware viewport. Without it the
+                        // launcher keyboard covers the search result touch coordinates.
+                        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+                            if(showing.value)WorldWorkspace({}, {}, {shared=it})
+                        }
                     }
                 }
             }
@@ -58,10 +64,11 @@ class WorldWorkspaceDeviceTest {
             compose.waitUntil(8_000){compose.onAllNodesWithText("USGS · 1 ·",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithContentDescription("Find location").performClick()
             compose.onNodeWithTag("world-location-query").performTextInput("Kuala Lumpur")
-            compose.waitUntil(5000){compose.onAllNodesWithText("Kuala Lumpur").fetchSemanticsNodes().isNotEmpty()}
-            compose.onNodeWithText("Kuala Lumpur").performClick()
+            val city=hasText("Kuala Lumpur") and hasClickAction()
+            compose.waitUntil(5000){compose.onAllNodes(city).fetchSemanticsNodes().size==1}
+            compose.onNode(city).performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("Kuala Lumpur").assertExists()
-            compose.onNodeWithContentDescription("Close panel").performClick()
+            compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("Zoom in").performClick()
             compose.onNodeWithText("145%",substring=true).assertExists()
             for(mode in listOf("dark","light","default")){
@@ -70,19 +77,19 @@ class WorldWorkspaceDeviceTest {
                 screenshot("world-workspace-$mode")
             }
             compose.onNodeWithContentDescription("Layers").performClick()
-            compose.onNodeWithText("Thermal anomalies · 5° cells").performClick()
-            compose.onNodeWithContentDescription("Close panel").performClick()
+            compose.onNodeWithText("Thermal anomalies · 5° cells").performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("FIRMS · 1 cells").assertExists()
             screenshot("world-layers")
             compose.onNodeWithContentDescription("Event list and share").performClick()
-            compose.onNodeWithText("M4.2 · Fixture Malaysia").performClick()
+            compose.onNodeWithText("M4.2 · Fixture Malaysia").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("Fixture Malaysia").assertExists()
             screenshot("world-event")
-            compose.onNodeWithContentDescription("Close panel").performClick()
+            compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("Event list and share").performClick()
-            compose.onNodeWithText("Office").performClick()
+            compose.onNodeWithText("Office").performScrollTo().assertIsDisplayed().performClick()
             compose.waitUntil(5000){compose.runOnIdle{shared.contains("Fixture Malaysia")&&shared.contains("USGS M2.5+")}}
-            compose.onNodeWithContentDescription("Close panel").performClick()
+            compose.onNodeWithContentDescription("Close panel").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText("7 days").performClick()
             compose.onNodeWithText("Only 1d cached",substring=true).assertExists()
         }finally{
@@ -95,7 +102,7 @@ class WorldWorkspaceDeviceTest {
     }
 
     private fun screenshot(name:String){
-        val directory=File(compose.activity.getExternalFilesDir(null),"screens").apply{mkdirs()}
+        val directory=File(compose.activity.getExternalFilesDir(null),"evidence").apply{mkdirs()}
         val bitmap=compose.onRoot().captureToImage().asAndroidBitmap()
         File(directory,"$name.png").outputStream().use{check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}
     }
