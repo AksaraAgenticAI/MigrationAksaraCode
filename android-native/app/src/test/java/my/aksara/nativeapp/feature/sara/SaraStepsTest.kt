@@ -62,7 +62,8 @@ class SaraStepsTest {
                 val area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (area == 0f || !sara.materials[d.material].twoSided && area > 0) continue
                 for (py in maxOf(0, y.min().toInt())..minOf(size - 1, y.max().toInt())) for (px in maxOf(0, x.min().toInt())..minOf(size - 1, x.max().toInt())) {
                     val b1 = ((px + .5f - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (py + .5f - y[0])) / area; val b2 = ((x[1] - x[0]) * (py + .5f - y[0]) - (px + .5f - x[0]) * (y[1] - y[0])) / area; val b0 = 1 - b1 - b2
-                    if (b0 < 0 || b1 < 0 || b2 < 0) continue
+                    // A point on the edge that two pieces share belongs to both: rounding must not leave a hole there.
+                    if (minOf(b0, b1, b2) < -1e-5f) continue
                     val deep = b0 * z[0] + b1 * z[1] + b2 * z[2]; val o = py * size + px; if (deep < depth[o]) { depth[o] = deep; own[o] = hidden }
                 }
             }
