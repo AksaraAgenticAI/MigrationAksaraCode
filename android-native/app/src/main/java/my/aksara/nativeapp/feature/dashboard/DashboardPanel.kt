@@ -359,7 +359,7 @@ private const val LAUNCH_MS=130
 
 internal data class DashboardTool(val label:String,val icon:String,val route:String)
 /** What serves every chat stands above the chats (owner decision 2027-01-01). */
-internal val dashboardTools=listOf(DashboardTool("Connector","attachment-connector","connectors"),DashboardTool("Web Search","globe","web-search-info"))
+internal val dashboardTools=listOf(DashboardTool("Web Search","globe","web-search-info"),DashboardTool("Connector","attachment-connector","connectors"))
 
 @Composable private fun DashboardToolRow(tool:DashboardTool,onOpen:()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("dashboard-tool-"+tool.route).semantics{role=Role.Button}.aksaraBouncyClick(onClick=onOpen)

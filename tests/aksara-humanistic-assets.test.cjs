@@ -253,7 +253,7 @@ test("Chat Connector has no Skill or MCP catalog routes and the Dashboard keeps 
  assert.doesNotMatch(sheet,/PluginHub|PluginsPopover|pluginMenuItems/);
  assert.ok(!sheet.includes('AttachmentMenuItem("Record Video"'));
  const dashboard=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt");
- assert.ok(dashboard.includes('DashboardTool("Connector","attachment-connector","connectors"),DashboardTool("Web Search","globe","web-search-info")'));
+ assert.ok(dashboard.includes('DashboardTool("Web Search","globe","web-search-info"),DashboardTool("Connector","attachment-connector","connectors")'));
  assert.doesNotMatch(sheet,/AttachmentMenuItem\("(Web Search|Connector)"/);
  assert.ok(!connectors.includes('icon="skills"'));
  assert.ok(!connectors.includes('icon="mcp-plugins"'));

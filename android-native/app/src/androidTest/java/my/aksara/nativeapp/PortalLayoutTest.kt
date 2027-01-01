@@ -281,13 +281,13 @@ class PortalLayoutTest {
         listOf("Connector","Web Search").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
     }
 
-    /** Connector and Web Search stand above the chats, and back from either leads to the Dashboard and its open chat. */
+    /** Web Search and Connector stand above the chats, and back from either leads to the Dashboard and its open chat. */
     @Test fun dashboardOpensConnectorAndWebSearchAndComesBack(){
         val chat=listOf(Message("a1","user","Resipi rendang"),Message("a2","assistant","Rendang perlukan kerisik."))
         val marks=my.aksara.nativeapp.core.storage.SessionMarks().withPinned("a1",true)
         compose.setContent { AksaraScreen(ChatState(loaded=true,messages=chat,sessionStarts=listOf("a1"),sessionMarks=marks),initialOverlay="dashboard") }
         fun top(text:String)=compose.onNodeWithText(text).assertIsDisplayed().getUnclippedBoundsInRoot().top
-        val order=listOf("Connector","Web Search","Pinned","Chats").map(::top)
+        val order=listOf("Web Search","Connector","Pinned","Chats").map(::top)
         assertEquals(order.sorted(),order)
         for(route in listOf("connectors","web-search-info")){
             compose.onNodeWithTag("dashboard-tool-$route").assertHasClickAction().performClick()

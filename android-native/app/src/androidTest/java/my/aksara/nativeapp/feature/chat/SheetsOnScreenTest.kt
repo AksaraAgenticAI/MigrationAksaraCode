@@ -51,7 +51,7 @@ class SheetsOnScreenTest {
 
     @Test fun theSameRowsInTheApprovedOrderInEveryAppearance() {
         for (look in listOf("light", "dark", "default")) {
-            val dashboard = rows("dashboard", look, listOf("Connector", "Web Search", "Pinned", "Chats")).map { it.top }
+            val dashboard = rows("dashboard", look, listOf("Web Search", "Connector", "Pinned", "Chats")).map { it.top }
             assertEquals(dashboard.sorted(), dashboard)
             val attachment = rows("attachments", look, listOf("Camera", "Photos", "Documents", "Smart Clipboard"))
             val audio = rows("voice-menu", look, listOf("Voice Chat", "Voice Notes", "Listening Mode", "Live Translation"))
