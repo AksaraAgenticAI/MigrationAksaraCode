@@ -154,7 +154,7 @@ test('Stream always follows Aksara global appearance in Material palette', () =>
   const patch = read('android-native/integrations/newpipe/patches/0007-shared-material-appearance.patch');
   const palette = read('android-native/integrations/newpipe/overlay/shared/src/commonMain/kotlin/net/newpipe/app/aksara/Aksara.kt');
   const bridge = read('android-native/integrations/newpipe/overlay/shared/src/androidMain/kotlin/net/newpipe/app/aksara/Aksara.android.kt');
-  assert.match(patch, /THEME_BLACK -> when \{/);
+  assert.match(patch, /Stream has no theme of its own; Aksara's global appearance decides/); assert.match(patch, /No Theme selector: Stream follows Aksara global appearance/);
   assert.match(patch, /^\+\s*AksaraLook\.fixed = false$/m);
   assert.doesNotMatch(patch, /fixed = theme !=|THEME_LIGHT -> aksaraLightScheme|THEME_BLACK -> aksaraBlackScheme/);
   assert.doesNotMatch(patch, /^\+.*MODE_NIGHT_FOLLOW_SYSTEM/m);

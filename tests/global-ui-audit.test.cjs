@@ -391,3 +391,37 @@ test("Inventory Android optical routes including native layouts and integration 
   for(const key of ["main","cortex","look","newpipe","mochy","browser","warden","concat"])
     assert.ok(domains.get(key)?.shared>0,"No shared glass reference in "+key);
 });
+test("Stage 4: Colors removed, stored swatches cleared idempotently, automatic ink only",()=>{
+ const customize=read(main+"feature/chat/AksaraCustomize.kt");
+ assert.doesNotMatch(customize,/appearancePresets|ColorEditor|"colors"|Icon Color|Font Color/);
+ const appearance=read(main+"core/design/AksaraAppearance.kt");
+ assert.match(appearance,/retiredSwatchKeys=listOf\("icon","accent","custom_icon_ink","custom_font_ink"/);
+ assert.match(appearance,/if\(prefs\.getBoolean\("automatic_ink_v1",false\)!=true \|\| retiredSwatchKeys\.any\{prefs\.contains\(it\)\}\)/);
+ assert.doesNotMatch(appearance,/fun colors\(|storedAppearanceInk|restoreAppearanceInk/);
+ assert.match(appearance,/uiIconAccent\(\):Color = AksaraThemeState\.foreground/);
+ const snapshot=read(main+"core/design/AppearanceSnapshotProvider.kt");
+ assert.doesNotMatch(snapshot,/values\["(?:icon|accent)"\]/);
+ assert.match(snapshot,/putBoolean\("customFontInk",false\);putBoolean\("customIconInk",false\)/);
+ const backup=read(main+"feature/backup/BackupContent.kt");
+ assert.doesNotMatch(backup,/"(?:icon|accent|custom_icon_ink|custom_font_ink)" to [SB]/);
+});
+test("Stage 4: Stream forced to global appearance in overlay and patches",()=>{
+ const screens=read("android-native/integrations/newpipe/overlay/app/src/main/java/org/schabi/newpipe/aksara/AksaraScreens.kt");
+ assert.doesNotMatch(screens,/takeUnless \{ AksaraLook\.fixed \}/);
+ const p4=read("android-native/integrations/newpipe/patches/0004-aksara-look.patch");
+ assert.match(p4,/AksaraLook\.setFixed\(false\)/);
+ assert.doesNotMatch(p4,/setFixed\(!getSelectedThemeKey/);
+ assert.match(p4,/AksaraLook\.getCurrent\(\)\.getTheme\(\) == AksaraLook\.Theme\.LIGHT/);
+ const p7=read("android-native/integrations/newpipe/patches/0007-shared-material-appearance.patch");
+ assert.match(p7,/AksaraLook\.fixed = false/);
+ assert.match(p7,/No Theme selector: Stream follows Aksara global appearance/);
+ assert.match(p7,/appearance_settings\.xml/);
+ assert.match(p7,/isLightThemeSelected[\s\S]*?AksaraLook\.getUsesDarkGlassInk\(\)/);
+ assert.match(p7,/^-.*title = stringResource\(Res\.string\.theme_title\)/m);
+ assert.doesNotMatch(p7,/fixed = theme !=|THEME_LIGHT -> aksaraLightScheme|THEME_BLACK -> aksaraBlackScheme/);
+ const contract=read("docs/GLOBAL_UI_DESIGN_CONTRACT.md");
+ assert.match(contract,/Stream is forced to inherit Aksara's global appearance/);
+ assert.match(contract,/Tone\.GOLD.*content colour, not UI chrome/s);
+ const brain=JSON.parse(read("contracts/aksara-brain.json"));
+ assert.doesNotMatch(JSON.stringify(brain),/lapan swatch|tetapan Theme di dalamnya boleh menetapkan/);
+});
