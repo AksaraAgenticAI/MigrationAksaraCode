@@ -29,10 +29,11 @@ test('the release identity has one source', () => {
   assert.match(read(app + 'feature/update/UpdatePage.kt'), /Hero\(ReleaseIdentity\.name,currentRelease\(\)/);
 });
 
-test('both settings open the same Update page, between Privacy and About', () => {
+test('one Global Settings Update page, between Privacy and About', () => {
   const settings = read(app + 'feature/chat/AksaraSettings.kt');
   const cortex = read('android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDialogs.kt');
-  for (const source of [settings, cortex]) {
+  assert.doesNotMatch(cortex,/AksaraSettingsRow\("Update"/);
+  for (const source of [settings]) {
     assert.match(source, /AksaraSettingsRow\(uiLabel\("Privacy","Privasi"\)[^\n]*\n\s*AksaraSettingsRow\("Update","download",\{[^\n]*\n\s*AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"[^\n]*\n\s*AksaraSettingsRow\(uiLabel\("Report a Problem","Laporkan Masalah"\)/);
     assert.equal(source.split('AksaraSettingsRow("Update"').length, 2);
     assert.match(source, /my\.aksara\.nativeapp\.feature\.update\.UpdatePage\(onClose=/);

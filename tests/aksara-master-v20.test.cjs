@@ -9,7 +9,7 @@ test("Cortex header is static; System Monitor entry remains in Settings",()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace();
  assert.ok(!c.includes('Modifier.fillMaxWidth().aksaraBouncyClick { dialog="Runtime" },radius=27.dp'));
  assert.ok(c.includes('WorkspaceBottomNavigation(WorkspaceDestination.CODE)'));
- assert.ok(c.includes('dialog="Settings:Runtime"'));
+ assert.ok(read('main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt').includes('AksaraSettingsRow("System Monitor","system-monitor",{expanded="System Monitor"}'));
  assert.ok(!c.includes('CortexCompactMetrics'));
 });
 test("Cortex installer preserves ordered bilingual copy, consent and compact layout",()=>{

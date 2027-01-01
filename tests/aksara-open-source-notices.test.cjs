@@ -20,9 +20,12 @@ test("the licence texts the page opens are packaged, and the combined work is st
  // About opens the page of licences, and the page shows them.
  assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"),/uiLabel\("Open source licences"[^\n]*onLicences/);
  assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt"),/"Licences" -> [^\n]*OpenSourceNotices\(\)/);
- // Cortex has an About of its own, and it leads to the same page and back.
+ // Legacy Cortex About delegates to the combined card; the Settings route shares one licences page.
  const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDialogs.kt");
- assert.match(cortex,/uiLabel\("Open source licences"[^\n]*onLicences/);
+ assert.match(cortex,/AksaraAboutContent\{dialog="Settings:Licences"\}/);
+ assert.doesNotMatch(cortex,/private fun CortexAbout\(/);
+ const about=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt");
+ assert.equal((about.match(/uiLabel\("Open source licences"/g)||[]).length,1);
  assert.match(cortex,/"Licences" -> [^\n]*OpenSourceNotices\(\)/);
  assert.match(cortex,/dialog=="Settings:Licences" -> "Settings:About Cortex"/);
 });

@@ -5,11 +5,14 @@ const root='android-native/app/src/';
 const main=root+'main/java/my/aksara/nativeapp/';
 const cortex=root+'cortex/java/my/aksara/nativeapp/core/linux/';
 const read=p=>fs.readFileSync(p,'utf8');
-test('Cortex settings uses shared navigation and account, extra keys opt-in',()=>{
+test('Global settings uses shared navigation and account, extra keys opt-in',()=>{
  const c=require("./lib/ui-source.cjs").cortexWorkspace();
- assert.ok(c.includes('AksaraAccountCard { dialog="Settings:Account" }'));
- for(const title of ['Keyboard','Ubuntu','OpenCode','System Monitor'])assert.ok(c.includes('AksaraSettingsRow("'+title+'"'),title);
- assert.ok(c.includes('AksaraSettingsRow(uiLabel("About","Tentang"),"info"'));
+ const settings=read(main+"feature/chat/AksaraSettings.kt");
+ assert.ok(settings.includes('AksaraAccountCard { expanded="account" }'));
+ for(const title of ["Keyboard","System Monitor"])assert.ok(settings.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ["Ubuntu","OpenCode"])assert.ok(!settings.includes('AksaraSettingsRow("'+title+'"'),title);
+ assert.ok(settings.includes('AksaraSettingsRow(uiLabel("About","Tentang"),"info"'));
+ assert.match(c,/CortexKeyboardSettings\(extraKeys\)/);
  for(const title of ['GitHub','Packages','Doctor','Storage'])assert.ok(c.includes('"'+title+'","'),title);
  assert.ok(c.includes('getBoolean("extra_keys",false)'));
  // Post-build #754: Cortex and the legacy terminal share one virtual-keyboard dispatch (TerminalExtraKeys).
@@ -20,7 +23,7 @@ test('Cortex settings uses shared navigation and account, extra keys opt-in',()=
  assert.ok(keys.includes('InputDevice.SOURCE_KEYBOARD'));
  assert.ok(keys.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_DOWN))'));
  assert.ok(keys.includes('view.dispatchKeyEvent(event(KeyEvent.ACTION_UP))'));
- assert.ok(c.includes('"Account" -> LocalAccountSettings()'));
+ assert.match(settings,/if\(expanded=="account"\)\s*\{\s*LocalAccountSettings\(\)/);
  assert.ok(c.includes('runtimeEmpty=vm.status=="Setup"&&dialog.substringAfter("Settings:") in setOf("Ubuntu","OpenCode","Packages","GitHub","SSH","Doctor","Projects","Backup")'));
  assert.match(c,/val open=runtimeEmpty\|\|title in setOf\("Settings","Account","Keyboard","Ubuntu","OpenCode","System Monitor","Privacy","Report a Problem","About Cortex","Licences"\)/);
  assert.match(c,/else->260\.dp\s*\}\s*AksaraGlassModal\([^\n]*open=open\)/);

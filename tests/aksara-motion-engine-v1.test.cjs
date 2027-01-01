@@ -93,7 +93,8 @@ const checks=[
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt",
     [
       "aksaraMotionEntrance(listOf(expanded,privacyPage,customizePage,memoryPage),enabled=!state.busy)",
-      "aksaraMotionEntrance(notice,enabled=!state.busy)"
+      "aksaraMotionEntrance(notice,enabled=!state.busy)",
+      "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{expanded=\"System Monitor\"}"
     ]
   ],
   [
@@ -146,7 +147,7 @@ const checks=[
     [
       "if(taskInFront&&taskSlot!=null)CortexNativeAgentPanel(taskSlot,vm",
       "else if(project==null&&mainSelected&&vm.composer.routeComposer(value)){setInput(\"\")}",
-      "AksaraSettingsRow(\"System Monitor\",\"system-monitor\",{dialog=\"Settings:Runtime\"}"
+      "navigation?.fromDirectory(WorkspaceDestination.CODE,\"settings\")"
     ]
   ],
   [
