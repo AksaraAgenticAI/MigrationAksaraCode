@@ -1,0 +1,20 @@
+A tap area without a shape of its own lit up as a sharp rectangle. It now gets the shared soft touch of Aksara's look module.
+
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+index c3c592d..c893b6a 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/theme/Theme.kt
+@@ -135,10 +135,9 @@ fun MochyTheme(
+                 ProvideTextStyle(value = typography.bodyLarge, content = content)
+             }
+         } else {
+-            ProvideTextStyle(
+-                value = typography.bodyLarge,
+-                content = content
+-            )
++            CompositionLocalProvider(LocalIndication provides my.aksara.look.aksaraTouch()) {
++                ProvideTextStyle(value = typography.bodyLarge, content = content)
++            }
+         }
+         }
+     }

@@ -62,7 +62,9 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
         }
         return
     }
-    AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=22.dp,border=Color.Transparent){
+    // Light and Dark: the same track on the page as inside a card. Glass has no fill of its own anywhere.
+    AksaraGlassSurface(Modifier.fillMaxWidth().height(44.dp),radius=22.dp,border=Color.Transparent,
+        surfaceTint=if(AksaraThemeState.isDefault)null else AksaraThemeState.secondarySurface){
       Box(Modifier.fillMaxSize().padding(2.dp)){
         val span=rememberLiquidSpan(labels.indexOf(selected).coerceAtLeast(0).toFloat(),animated)
         if(selected in labels)AksaraSelectionLens(Modifier.liquidSpan(span,vertical=false,slots=labels.size).padding(1.dp),20.dp,AksaraUnifiedGlass.primary.copy(alpha=.14f))

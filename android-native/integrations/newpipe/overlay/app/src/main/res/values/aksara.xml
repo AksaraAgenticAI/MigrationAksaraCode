@@ -26,6 +26,8 @@
     <style name="AksaraDialogType" parent="Theme.AppCompat.DayNight.Dialog" />
 
     <style name="AksaraBase" parent="AksaraType">
+        <!-- Android's own is a sharp rectangle. -->
+        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="alertDialogTheme">@style/AksaraAlert.Dark</item>
         <item name="android:alertDialogTheme">@style/AksaraAlert.Dark</item>
@@ -61,6 +63,8 @@
     </style>
 
     <style name="AksaraAlert" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <!-- Android's own is a sharp rectangle. -->
+        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="android:windowBackground">@drawable/aksara_dialog</item>
         <item name="buttonBarButtonStyle">@style/AksaraDialogButton</item>

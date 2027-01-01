@@ -42,10 +42,10 @@ import my.aksara.nativeapp.feature.chat.LocalWorkspaceIslandOpen
 import my.aksara.nativeapp.feature.chat.WorkspaceLiveActivity
 
 /** Room above the title: the app is told that the status bar is this much taller, or is moved down if nobody asks. */
-internal fun roomAbove(statusBar: Int, statusBarShown: Boolean, wanted: Int): RoomAbove = when {
+internal fun roomAbove(behindStatusBar: Int, statusBarShown: Boolean, wanted: Int): RoomAbove = when {
     wanted <= 0 || !statusBarShown -> RoomAbove(0, 0)
-    statusBar > 0 -> RoomAbove(wanted, 0)
-    // A window that is not drawn behind the status bar never hears of it.
+    behindStatusBar > 0 -> RoomAbove(wanted, 0)
+    // A page that is not drawn behind the status bar never hears of it.
     else -> RoomAbove(0, wanted)
 }
 internal data class RoomAbove(val inset: Int, val padding: Int)
@@ -119,6 +119,8 @@ private class AppIsland(private val activity: ComponentActivity, private val aks
         ViewCompat.setWindowInsetsAnimationCallback(content, object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
             override fun onProgress(insets: WindowInsetsCompat, runningAnimations: MutableList<WindowInsetsAnimationCompat>) = place(insets)
         })
+        // Where Android itself keeps the page below the status bar, it uses the insets up and the page never hears of them.
+        content.viewTreeObserver.addOnGlobalLayoutListener { measureBar(); pad() }
         island = ComposeView(activity).also {
             it.setViewTreeLifecycleOwner(activity)
             it.setViewTreeViewModelStoreOwner(activity)
@@ -140,14 +142,21 @@ private class AppIsland(private val activity: ComponentActivity, private val aks
     private fun place(insets: WindowInsetsCompat): WindowInsetsCompat {
         measureBar()
         val type = WindowInsetsCompat.Type.statusBars()
-        val above = roomAbove(insets.getInsets(type).top, statusBarShown, room)
-        if (content.paddingTop != padding + above.padding) content.setPadding(content.paddingLeft, padding + above.padding, content.paddingRight, content.paddingBottom)
+        val above = pad()
         if (above.inset == 0) return insets
         fun taller(bar: Insets) = Insets.of(bar.left, bar.top + above.inset, bar.right, bar.bottom)
         return WindowInsetsCompat.Builder(insets)
             .setInsets(type, taller(insets.getInsets(type)))
             .setInsetsIgnoringVisibility(type, taller(insets.getInsetsIgnoringVisibility(type)))
             .build()
+    }
+
+    /** The page moves down by itself when it starts below the status bar; a page behind the bar is told of a taller one. */
+    private fun pad(): RoomAbove {
+        val at = IntArray(2).also(content::getLocationInWindow)
+        val above = roomAbove((statusBar - at[1]).coerceAtLeast(0), statusBarShown, room)
+        if (content.paddingTop != padding + above.padding) content.setPadding(content.paddingLeft, padding + above.padding, content.paddingRight, content.paddingBottom)
+        return above
     }
 
     /** The page below makes room as softly as the island appears. */
@@ -157,7 +166,7 @@ private class AppIsland(private val activity: ComponentActivity, private val aks
         moving?.cancel()
         moving = ValueAnimator.ofInt(room, height).apply {
             duration = 220
-            addUpdateListener { room = it.animatedValue as Int; ViewCompat.requestApplyInsets(content) }
+            addUpdateListener { room = it.animatedValue as Int; pad(); ViewCompat.requestApplyInsets(content) }
             start()
         }
     }

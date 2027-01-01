@@ -138,6 +138,10 @@ internal fun Modifier.aksaraMotionClick(
 ):Modifier = aksaraMotionControl(enabled,true,null,onClickLabel,onLongClickLabel,onLongClick,onClick)
 
 @OptIn(ExperimentalFoundationApi::class)
+/** A touch on an empty area, such as the scene behind a dialog: it acts and draws nothing. */
+@Composable internal fun Modifier.aksaraQuietClick(onClick:()->Unit):Modifier =
+    clickable(remember{MutableInteractionSource()},indication=null,onClick=onClick)
+
 @Composable private fun Modifier.aksaraMotionControl(
     enabled:Boolean,hapticFeedback:Boolean,selected:Boolean?,onClickLabel:String?,
     onLongClickLabel:String?,onLongClick:(()->Unit)?,onClick:()->Unit

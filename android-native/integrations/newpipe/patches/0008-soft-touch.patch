@@ -1,0 +1,355 @@
+A tap area without a shape of its own lit up as a sharp rectangle. It now gets the shared soft touch of Aksara's look module.
+Icons without a tint follow the ink of the window, and the dashed outline is a soft fill.
+
+diff --git a/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java b/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java
+index dd780b9..2a05705 100644
+--- a/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java
++++ b/app/src/main/java/org/schabi/newpipe/views/ScrollableTabLayout.java
+@@ -53,6 +53,7 @@ public class ScrollableTabLayout extends TabLayout {
+     @Override
+     public void addTab(@NonNull final Tab tab, final int position, final boolean setSelected) {
+         super.addTab(tab, position, setSelected);
++        AksaraNativeInk.tabTouch(tab.view);
+ 
+         hasMultipleTabs();
+ 
+diff --git a/app/src/main/res/drawable/dashed_border_black.xml b/app/src/main/res/drawable/dashed_border_black.xml
+index 137184b..855e904 100644
+--- a/app/src/main/res/drawable/dashed_border_black.xml
++++ b/app/src/main/res/drawable/dashed_border_black.xml
+@@ -1,8 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
++<!-- What is chosen or new has a soft fill; Aksara draws no outlines. -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <stroke
+-        android:width="1dp"
+-        android:color="@color/black_border_color"
+-        android:dashWidth="4dp"
+-        android:dashGap="4dp" />
++    <corners android:radius="14dp" />
++    <solid android:color="?attr/colorControlHighlight" />
+ </shape>
+diff --git a/app/src/main/res/drawable/dashed_border_dark.xml b/app/src/main/res/drawable/dashed_border_dark.xml
+index ff714a4..855e904 100644
+--- a/app/src/main/res/drawable/dashed_border_dark.xml
++++ b/app/src/main/res/drawable/dashed_border_dark.xml
+@@ -1,8 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
++<!-- What is chosen or new has a soft fill; Aksara draws no outlines. -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <stroke
+-        android:width="1dp"
+-        android:color="@color/dark_border_color"
+-        android:dashWidth="4dp"
+-        android:dashGap="4dp" />
++    <corners android:radius="14dp" />
++    <solid android:color="?attr/colorControlHighlight" />
+ </shape>
+diff --git a/app/src/main/res/drawable/dashed_border_light.xml b/app/src/main/res/drawable/dashed_border_light.xml
+index cc71acb..855e904 100644
+--- a/app/src/main/res/drawable/dashed_border_light.xml
++++ b/app/src/main/res/drawable/dashed_border_light.xml
+@@ -1,8 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
++<!-- What is chosen or new has a soft fill; Aksara draws no outlines. -->
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <stroke
+-        android:width="1dp"
+-        android:color="@color/light_border_color"
+-        android:dashWidth="4dp"
+-        android:dashGap="4dp" />
++    <corners android:radius="14dp" />
++    <solid android:color="?attr/colorControlHighlight" />
+ </shape>
+diff --git a/app/src/main/res/layout/dialog_feed_group_create.xml b/app/src/main/res/layout/dialog_feed_group_create.xml
+index 4649402..a27e9af 100644
+--- a/app/src/main/res/layout/dialog_feed_group_create.xml
++++ b/app/src/main/res/layout/dialog_feed_group_create.xml
+@@ -29,7 +29,8 @@
+                 app:layout_constraintStart_toStartOf="parent"
+                 app:layout_constraintTop_toTopOf="parent"
+                 tools:ignore="ContentDescription"
+-                tools:src="@drawable/ic_asterisk" />
++                tools:src="@drawable/ic_asterisk"
++                app:tint="?attr/colorControlNormal" />
+ 
+             <com.google.android.material.textfield.TextInputLayout
+                 android:id="@+id/group_name_input_container"
+@@ -196,7 +197,8 @@
+             android:src="@drawable/ic_delete"
+             android:visibility="gone"
+             tools:ignore="ContentDescription"
+-            tools:visibility="visible" />
++            tools:visibility="visible"
++            app:tint="?attr/colorControlNormal" />
+ 
+         <Button
+             android:id="@+id/cancel_button"
+diff --git a/app/src/main/res/layout/dialog_playback_parameter.xml b/app/src/main/res/layout/dialog_playback_parameter.xml
+index cc506cc..f512fc2 100644
+--- a/app/src/main/res/layout/dialog_playback_parameter.xml
++++ b/app/src/main/res/layout/dialog_playback_parameter.xml
+@@ -1,5 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+@@ -154,7 +155,8 @@
+             android:clickable="true"
+             android:focusable="true"
+             android:src="@drawable/ic_expand_more"
+-            tools:ignore="ContentDescription" />
++            tools:ignore="ContentDescription"
++            app:tint="?attr/colorControlNormal" />
+ 
+         <LinearLayout
+             android:id="@+id/pitchControlModeTabs"
+diff --git a/app/src/main/res/layout/dialog_playlists.xml b/app/src/main/res/layout/dialog_playlists.xml
+index ab4691f..16a8907 100644
+--- a/app/src/main/res/layout/dialog_playlists.xml
++++ b/app/src/main/res/layout/dialog_playlists.xml
+@@ -1,4 +1,5 @@
+ <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent">
+@@ -20,7 +21,8 @@
+             android:layout_marginLeft="12dp"
+             android:layout_marginRight="12dp"
+             android:src="@drawable/ic_playlist_add"
+-            tools:ignore="ContentDescription,RtlHardcoded" />
++            tools:ignore="ContentDescription,RtlHardcoded"
++            app:tint="?attr/colorControlNormal" />
+ 
+         <org.schabi.newpipe.views.NewPipeTextView
+             android:layout_width="match_parent"
+diff --git a/app/src/main/res/layout/feed_group_reorder_item.xml b/app/src/main/res/layout/feed_group_reorder_item.xml
+index 0743542..c682a2c 100644
+--- a/app/src/main/res/layout/feed_group_reorder_item.xml
++++ b/app/src/main/res/layout/feed_group_reorder_item.xml
+@@ -27,7 +27,8 @@
+             android:layout_centerVertical="true"
+             android:layout_marginLeft="16dp"
+             tools:ignore="ContentDescription,RtlHardcoded"
+-            tools:src="@drawable/ic_kiosk_hot" />
++            tools:src="@drawable/ic_kiosk_hot"
++            app:tint="?attr/colorControlNormal" />
+ 
+         <org.schabi.newpipe.views.NewPipeTextView
+             android:id="@+id/group_name"
+@@ -56,6 +57,7 @@
+             android:paddingRight="16dp"
+             android:paddingBottom="12dp"
+             android:src="@drawable/ic_drag_handle"
+-            tools:ignore="ContentDescription,RtlHardcoded" />
++            tools:ignore="ContentDescription,RtlHardcoded"
++            app:tint="?attr/colorControlNormal" />
+     </RelativeLayout>
+ </androidx.cardview.widget.CardView>
+\ No newline at end of file
+diff --git a/app/src/main/res/layout/item_instance.xml b/app/src/main/res/layout/item_instance.xml
+index 12ecb2e..186c2d2 100644
+--- a/app/src/main/res/layout/item_instance.xml
++++ b/app/src/main/res/layout/item_instance.xml
+@@ -76,6 +76,7 @@
+             android:paddingRight="10dp"
+             android:paddingBottom="12dp"
+             android:src="@drawable/ic_drag_handle"
+-            tools:ignore="ContentDescription,RtlHardcoded" />
++            tools:ignore="ContentDescription,RtlHardcoded"
++            app:tint="?attr/colorControlNormal" />
+     </RelativeLayout>
+ </androidx.cardview.widget.CardView>
+diff --git a/app/src/main/res/layout/list_choose_tabs.xml b/app/src/main/res/layout/list_choose_tabs.xml
+index ed7ad94..b025a23 100644
+--- a/app/src/main/res/layout/list_choose_tabs.xml
++++ b/app/src/main/res/layout/list_choose_tabs.xml
+@@ -27,7 +27,8 @@
+             android:layout_centerVertical="true"
+             android:layout_marginLeft="16dp"
+             tools:ignore="ContentDescription,RtlHardcoded"
+-            tools:src="@drawable/ic_kiosk_hot" />
++            tools:src="@drawable/ic_kiosk_hot"
++            app:tint="?attr/colorControlNormal" />
+ 
+         <TextView
+             android:id="@+id/tabName"
+@@ -56,6 +57,7 @@
+             android:paddingRight="16dp"
+             android:paddingBottom="12dp"
+             android:src="@drawable/ic_drag_handle"
+-            tools:ignore="ContentDescription,RtlHardcoded" />
++            tools:ignore="ContentDescription,RtlHardcoded"
++            app:tint="?attr/colorControlNormal" />
+     </RelativeLayout>
+ </androidx.cardview.widget.CardView>
+diff --git a/app/src/main/res/layout/list_choose_tabs_dialog.xml b/app/src/main/res/layout/list_choose_tabs_dialog.xml
+index 2751371..1747f28 100644
+--- a/app/src/main/res/layout/list_choose_tabs_dialog.xml
++++ b/app/src/main/res/layout/list_choose_tabs_dialog.xml
+@@ -1,5 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+@@ -14,7 +15,8 @@
+         android:layout_centerVertical="true"
+         android:layout_marginLeft="?dialogPreferredPadding"
+         tools:ignore="ContentDescription,RtlHardcoded"
+-        tools:src="@drawable/ic_kiosk_hot" />
++        tools:src="@drawable/ic_kiosk_hot"
++        app:tint="?attr/colorControlNormal" />
+ 
+     <org.schabi.newpipe.views.NewPipeTextView
+         android:id="@+id/tabName"
+diff --git a/app/src/main/res/layout/picker_icon_item.xml b/app/src/main/res/layout/picker_icon_item.xml
+index ec04004..f5bec75 100644
+--- a/app/src/main/res/layout/picker_icon_item.xml
++++ b/app/src/main/res/layout/picker_icon_item.xml
+@@ -1,5 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <ImageView xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:id="@+id/icon_view"
+     android:layout_width="match_parent"
+@@ -11,4 +12,5 @@
+     android:padding="8dp"
+     android:scaleType="centerInside"
+     tools:ignore="ContentDescription"
+-    tools:src="@drawable/ic_rss_feed" />
++    tools:src="@drawable/ic_rss_feed"
++    app:tint="?attr/colorControlNormal" />
+diff --git a/app/src/main/res/layout/statistic_playlist_control.xml b/app/src/main/res/layout/statistic_playlist_control.xml
+index 36540d3..ef1e4a4 100644
+--- a/app/src/main/res/layout/statistic_playlist_control.xml
++++ b/app/src/main/res/layout/statistic_playlist_control.xml
+@@ -1,5 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+@@ -22,7 +23,8 @@
+             android:layout_marginLeft="12dp"
+             android:layout_marginRight="12dp"
+             android:src="@drawable/ic_filter_list"
+-            tools:ignore="ContentDescription,RtlHardcoded" />
++            tools:ignore="ContentDescription,RtlHardcoded"
++            app:tint="?attr/colorControlNormal" />
+ 
+         <org.schabi.newpipe.views.NewPipeTextView
+             android:id="@+id/sortButtonText"
+diff --git a/app/src/main/res/layout/subscription_groups_header.xml b/app/src/main/res/layout/subscription_groups_header.xml
+index e59e63c..156afa1 100644
+--- a/app/src/main/res/layout/subscription_groups_header.xml
++++ b/app/src/main/res/layout/subscription_groups_header.xml
+@@ -1,5 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content">
+@@ -27,7 +28,8 @@
+         android:background="?attr/selectableItemBackgroundBorderless"
+         android:contentDescription="@string/list_view_mode"
+         android:padding="8dp"
+-        tools:src="@drawable/ic_apps" />
++        tools:src="@drawable/ic_apps"
++        app:tint="?attr/colorControlNormal" />
+ 
+     <ImageButton
+         android:id="@+id/header_sort"
+@@ -37,5 +39,6 @@
+         android:background="?attr/selectableItemBackgroundBorderless"
+         android:contentDescription="@string/sort"
+         android:padding="8dp"
+-        android:src="@drawable/ic_sort" />
++        android:src="@drawable/ic_sort"
++        app:tint="?attr/colorControlNormal" />
+ </LinearLayout>
+\ No newline at end of file
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index 1c49558..6899075 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -100,6 +100,7 @@
+ 
+     <!-- Dialogs -->
+     <style name="LightDialogTheme" parent="AksaraDialogType">
++        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
+         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/light_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+@@ -110,6 +111,7 @@
+     </style>
+ 
+     <style name="DarkDialogTheme" parent="AksaraDialogType">
++        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
+         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/dark_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
+@@ -120,6 +122,7 @@
+     </style>
+ 
+     <style name="LightDialogMinWidthTheme" parent="Theme.AppCompat.DayNight.Dialog.MinWidth">
++        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
+         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/light_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+@@ -130,6 +133,7 @@
+     </style>
+ 
+     <style name="DarkDialogMinWidthTheme" parent="Theme.AppCompat.DayNight.Dialog.MinWidth">
++        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
+         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
+         <item name="colorPrimary">@color/dark_youtube_primary_color</item>
+         <item name="colorPrimaryDark">@color/dark_youtube_primary_color</item>
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
+index cfbee12..cd870ee 100644
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
+@@ -6,6 +6,7 @@
+ 
+ package net.newpipe.app.theme
+ 
++import androidx.compose.foundation.LocalIndication
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
+ import androidx.compose.material3.darkColorScheme
+ import androidx.compose.material3.lightColorScheme
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.platform.LocalInspectionMode
+ import com.russhwolf.settings.Settings
+@@ -30,6 +32,7 @@ import net.newpipe.app.aksara.aksaraGlassScheme
+ import net.newpipe.app.aksara.aksaraLightScheme
+ import net.newpipe.app.aksara.aksaraTypography
+ import net.newpipe.app.aksara.aksaraTextInk
++import net.newpipe.app.aksara.aksaraTouch
+ import net.newpipe.app.aksara.aksaraWallpaper
+ import net.newpipe.app.aksara.isAksaraGlass
+ import net.newpipe.app.aksara.isAksaraLight
+@@ -175,8 +178,10 @@ fun AppTheme(
+     val ink = if (isPreview) colorScheme.onSurface else aksaraTextInk(colorScheme.surface)
+     val foreground = colorScheme.copy(onSurface = ink, onSurfaceVariant = ink, onBackground = ink)
+     MaterialExpressiveTheme(colorScheme = foreground, typography = aksaraTypography()) {
+-        Box(modifier = Modifier.fillMaxSize().aksaraWallpaper()) {
+-            content()
++        CompositionLocalProvider(LocalIndication provides aksaraTouch()) {
++            Box(modifier = Modifier.fillMaxSize().aksaraWallpaper()) {
++                content()
++            }
+         }
+     }
+ }

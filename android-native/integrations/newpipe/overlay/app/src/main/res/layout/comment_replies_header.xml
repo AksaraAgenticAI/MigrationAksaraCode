@@ -60,7 +60,8 @@
         android:src="@drawable/ic_thumb_up"
         app:layout_constraintBottom_toBottomOf="@+id/uploadDate"
         app:layout_constraintEnd_toStartOf="@+id/thumbsUpCount"
-        app:layout_constraintTop_toTopOf="@+id/authorName" />
+        app:layout_constraintTop_toTopOf="@+id/authorName"
+        app:tint="?attr/colorControlNormal" />
     <org.schabi.newpipe.views.NewPipeTextView
         android:id="@+id/thumbsUpCount"
         android:layout_width="wrap_content"
@@ -104,7 +105,8 @@
         android:src="@drawable/ic_pin"
         app:layout_constraintBottom_toBottomOf="@+id/uploadDate"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/authorName" />
+        app:layout_constraintTop_toTopOf="@+id/authorName"
+        app:tint="?attr/colorControlNormal" />
     <org.schabi.newpipe.views.NewPipeTextView
         android:id="@+id/commentContent"
         android:layout_width="match_parent"

@@ -3,6 +3,7 @@
  */
 package net.newpipe.app.aksara
 
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,10 @@ expect fun aksaraTextInk(surface: Color): Color
 
 @Composable
 expect fun aksaraIconInk(surface: Color): Color
+
+/** Touch feedback with soft corners. */
+@Composable
+expect fun aksaraTouch(): Indication
 
 /** One entry of a list, on glass of its own. */
 @Composable

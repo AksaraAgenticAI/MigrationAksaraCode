@@ -1,0 +1,35 @@
+A tap area without a shape of its own lit up as a sharp rectangle. It now gets the shared soft touch of Aksara's look module.
+
+diff --git a/app/src/main/java/acr/browser/lightning/compose/Theme.kt b/app/src/main/java/acr/browser/lightning/compose/Theme.kt
+index 0187be6..fa99faf 100644
+--- a/app/src/main/java/acr/browser/lightning/compose/Theme.kt
++++ b/app/src/main/java/acr/browser/lightning/compose/Theme.kt
+@@ -4,6 +4,7 @@ import acr.browser.lightning.AppTheme
+ import acr.browser.lightning.aksara.aksaraColors
+ import acr.browser.lightning.aksara.LocalBrowserIconInk
+ import acr.browser.lightning.aksara.ordinaryIconInk
++import androidx.compose.foundation.LocalIndication
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.MaterialTheme
+@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.runtime.collectAsState
+ import kotlinx.coroutines.flow.StateFlow
++import my.aksara.look.aksaraTouch
+ import my.aksara.look.aksaraTypography
+ 
+ /** Aksara's own colours. The system's night mode has no say: the theme is the one chosen in Aksara. */
+@@ -40,7 +42,11 @@ fun BrowserTheme(
+         colorScheme = colorScheme,
+         typography = aksaraTypography(baseTypography),
+     ) {
+-        CompositionLocalProvider(LocalBrowserIconInk provides appTheme.ordinaryIconInk(), content = content)
++        CompositionLocalProvider(
++            LocalBrowserIconInk provides appTheme.ordinaryIconInk(),
++            LocalIndication provides aksaraTouch(),
++            content = content,
++        )
+     }
+ }
+ 

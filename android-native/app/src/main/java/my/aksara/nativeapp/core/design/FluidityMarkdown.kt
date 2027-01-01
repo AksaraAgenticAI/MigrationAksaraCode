@@ -114,10 +114,10 @@ private class MarkdownSegmentsCursor {
                         AksaraText(part.language,size=10f,color=codeLabel,weight=500)
                         Spacer(Modifier.weight(1f))
                         if(part.language.lowercase() in setOf("html","htm") && part.text.isNotBlank()) {
-                            AksaraText(uiLabel("Preview","Pratonton"),Modifier.clickable{previewHtml=part.text}.padding(4.dp),size=10f,weight=500,color=codeLabel)
+                            AksaraText(uiLabel("Preview","Pratonton"),Modifier.aksaraBouncyClick{previewHtml=part.text}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                             Spacer(Modifier.width(8.dp))
                         }
-                        AksaraText(uiLabel("Copy","Salin"),Modifier.clickable{my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(context,"Aksara code",part.text,persist=false)}.padding(4.dp),size=10f,weight=500,color=codeLabel)
+                        AksaraText(uiLabel("Copy","Salin"),Modifier.aksaraBouncyClick{my.aksara.nativeapp.core.linux.CortexClipboardHistory.copy(context,"Aksara code",part.text,persist=false)}.padding(4.dp),size=10f,weight=500,color=codeLabel)
                     }
                     val codeContent:@Composable ()->Unit={
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){

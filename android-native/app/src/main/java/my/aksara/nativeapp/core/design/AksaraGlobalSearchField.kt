@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.core.design
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -57,7 +56,7 @@ fun AksaraGlobalSearchField(
             )
             if (value.isNotEmpty()) {
                 Box(
-                    Modifier.size(30.dp).clickable { onValueChange("") }.semantics {
+                    Modifier.size(30.dp).aksaraBouncyClick { onValueChange("") }.semantics {
                         this.contentDescription = "Clear search"
                     },
                     contentAlignment = Alignment.Center

@@ -3,6 +3,7 @@
  */
 package net.newpipe.app.aksara
 
+import androidx.compose.foundation.Indication
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -34,6 +35,9 @@ actual fun aksaraTextInk(surface: Color) = if (AksaraLook.isGlass && surface == 
 @Composable
 actual fun aksaraIconInk(surface: Color) = if (AksaraLook.isGlass && surface == Color.Transparent)
     AksaraLook.iconInk else AksaraLook.iconInkFor(surface)
+
+@Composable
+actual fun aksaraTouch(): Indication = my.aksara.look.aksaraTouch()
 
 @Composable
 actual fun Modifier.aksaraGlass(radius: Dp): Modifier =

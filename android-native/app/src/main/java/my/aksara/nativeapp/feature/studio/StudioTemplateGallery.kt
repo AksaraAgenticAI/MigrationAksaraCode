@@ -73,7 +73,7 @@ internal fun StudioTemplateGallery(onSelect:(ImageTemplate)->Unit) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             row.forEach { template ->
                 AksaraGlassSurface(
-                    Modifier.weight(1f).height(150.dp).clickable { onSelect(template) },
+                    Modifier.weight(1f).height(150.dp).aksaraBouncyClick { onSelect(template) },
                     radius=19.dp,blur=5.dp,border=Color.Transparent,role=LiquidGlassRole.Row) {
                     Column(Modifier.fillMaxSize().padding(12.dp),
                         verticalArrangement=Arrangement.SpaceBetween) {

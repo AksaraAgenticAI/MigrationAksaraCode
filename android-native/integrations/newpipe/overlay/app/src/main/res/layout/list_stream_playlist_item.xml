@@ -54,7 +54,8 @@
         android:paddingLeft="@dimen/video_item_search_image_right_margin"
         android:scaleType="center"
         android:src="@drawable/ic_drag_handle"
-        tools:ignore="RtlHardcoded,RtlSymmetry" />
+        tools:ignore="RtlHardcoded,RtlSymmetry"
+        app:tint="?attr/colorControlNormal" />
     <org.schabi.newpipe.views.NewPipeTextView
         android:id="@+id/itemVideoTitleView"
         android:layout_width="match_parent"

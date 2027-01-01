@@ -124,7 +124,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         if(words&&state.lastSpoken.isNotBlank())AksaraText(voiceCaption(state.lastSpoken,if(wide)70 else 130),size=if(wide)15f else 18f,line=if(wide)21f else 25f,weight=600,color=AksaraColors.text)
                         if(words&&state.lastHeard.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                             AksaraText(uiLabel("You","Kau")+" · "+voiceCaption(state.lastHeard,110),Modifier.weight(1f),size=12f,line=17f,color=AksaraColors.muted)
-                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable{captionDraft=state.lastHeard;voiceDialog="caption"}.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
+                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.aksaraBouncyClick{captionDraft=state.lastHeard;voiceDialog="caption"}.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
                         warning.forEach{AksaraText(it,size=11f,line=15f,color=AksaraSemanticColour.warning)}
                         if(failure.isNotBlank())AksaraText(failure,size=12f,line=17f,color=AksaraSemanticColour.error)
@@ -142,7 +142,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         if(state.lastSpoken.isNotBlank())AksaraText(voiceCaption(state.lastSpoken,if(wide)70 else 130),size=if(wide)15f else 19f,line=if(wide)21f else 27f,weight=600,color=AksaraColors.text,textAlign=side)
                         if(state.lastHeard.isNotBlank()) {
                             AksaraText(uiLabel("You","Kau")+" · " + voiceCaption(state.lastHeard,110),size=12f,line=17f,color=AksaraColors.muted,textAlign=side)
-                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable {
+                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.aksaraBouncyClick {
                                 captionDraft=state.lastHeard;voiceDialog="caption"
                             }.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
@@ -209,7 +209,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         } // Voice scene ends before the picker.
         val focused=AksaraModalFocusLayer(voiceScene,voiceFocus,Modifier.fillMaxSize())
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides pickerBack){
-        Box(Modifier.fillMaxSize().clickable{voiceDialog=null},contentAlignment=Alignment.Center){
+        Box(Modifier.fillMaxSize().aksaraQuietClick{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || languagePicker || voicePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(

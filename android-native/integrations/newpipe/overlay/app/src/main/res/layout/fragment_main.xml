@@ -11,7 +11,7 @@
         android:layout_alignParentTop="true"
         android:layout_marginTop="6dp"
         android:background="@drawable/aksara_bar"
-        app:tabRippleColor="?attr/colorControlHighlight"
+        app:tabRippleColor="@android:color/transparent"
         app:tabIconTint="?android:attr/textColorPrimary"
         app:tabGravity="fill"
         app:tabMinWidth="60dp"
