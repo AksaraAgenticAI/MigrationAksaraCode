@@ -127,7 +127,7 @@ jobs:
             echo "::notice::The branch has moved on; its newest run writes the license bundles."
             exit 0
           fi
-          licenses=android-native/app/src/main/assets/licenses
+          licenses="android-native/app/src/main/assets/licenses"
           [[ ! -L "$licenses" ]]
           mkdir -p "$licenses"
           rm -f "$licenses/THIRD-PARTY-LICENSES.txt" "$licenses/THIRD-PARTY-RUST-LICENSES.html"
