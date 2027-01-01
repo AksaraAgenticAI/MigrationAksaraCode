@@ -23,7 +23,7 @@ internal class ChatSessionMarksCoordinator(private val store:SessionStore,privat
     suspend fun change(edit:(SessionMarks)->SessionMarks):Boolean=mutex.withLock {
         val current=mutable.value
         if(!readable||!current.loaded)return@withLock false
-        val next=edit(current.sessionMarks)
+        val next=DefaultPinnedChats.enforceMarks(edit(current.sessionMarks))
         if(next==current.sessionMarks)return@withLock true
         try {
             store.writeSessionMarks(next)
@@ -59,4 +59,4 @@ internal fun conversationList(state:ChatState):List<ArchivedConversation> {
     return archive.withVisible(current,archive.contains(current.firstOrNull()?.id))
 }
 internal fun conversationTitle(session:ArchivedConversation,marks:SessionMarks):String=
-    marks.titles[session.startId]?:plainMessagePreview(session.title)
+    DefaultPinnedChats.title(session.startId)?:marks.titles[session.startId]?:plainMessagePreview(session.title)

@@ -31,17 +31,21 @@ test("Markdown profile is isolated from drafts and memory, with shared mechanica
  assert.ok(writer.indexOf("PersonaAbout()")<writer.indexOf('uiLabel("Edit","Edit")'));
  assert.match(read(app+"feature/backup/BackupContent.kt"),/"aksara_persona" to mapOf\("markdown" to S\)/);
 });
-test("starter chats are local, recreated only for an undamaged empty archive",()=>{
- assert.match(seed,/Random Thoughts/);assert.match(seed,/Crazy Ideas/);
- assert.doesNotMatch(seed,/firstInstallTime!=info.lastUpdateTime/);
- assert.match(seed,/snapshot.messages.isEmpty\(\)&&snapshot.damagedSessions==0/);
- assert.match(seed,/if\(!emptyArchive\(snapshot\)&&!interrupted\)return snapshot/);
- assert.match(seed,/getBoolean\("pending",false\)/);
+test("three permanent local chats survive normal archive mutations",()=>{
+ for(const title of ["Random Thoughts","Crazy Ideas","Welcome to Aksara"])assert.ok(seed.includes(title));
+ assert.match(seed,/if\(snapshot\.damagedSessions>0\)return snapshot/);
+ assert.match(seed,/filterNot\{it\.id in ids\}/);
+ assert.match(seed,/store\.writeSessionMarks\(fixed\)/);
  const vm=read(app+"feature/chat/ChatViewModel.kt");
- assert.match(vm,/if\(removed\)\{[\s\S]*?ensureEmptyArchiveStarters\(\)/);
- assert.match(vm,/DefaultPinnedChats.emptyArchive\(snapshot\)/);
- assert.match(vm,/DefaultPinnedChats\.seed\(getApplication<Application>\(\),store,snapshot\)/);
- assert.match(seed,/store.writeSessionMarks\(SessionMarks\(ids,names\)\)/);
+ assert.match(vm,/freshArchive&&restored\.isEmpty\(\)/);
+ assert.match(vm,/DefaultPinnedChats\.WELCOME/);
+ assert.match(vm,/!DefaultPinnedChats\.permanent\(startId\)&&!archiveMutation/g);
+ assert.match(vm,/clearPermanent=DefaultPinnedChats\.permanent\(startId\)/);
+ assert.match(vm,/DefaultPinnedChats\.seed\(store,snapshot\)/);
+ const mutations=read(app+"feature/chat/ChatSessionMutationCoordinator.kt");
+ assert.match(mutations,/!DefaultPinnedChats\.permanent\(ids\.single\(\)\)/);
+ assert.match(mutations,/if\(clearPermanent\)DefaultPinnedChats\.ensure/);
+ assert.match(read(app+"feature/chat/ChatBackupCoordinator.kt"),/DefaultPinnedChats\.ensure\(restored/);
  assert.match(read(app+"feature/chat/ChatInferencePayloadBuilder.kt"),/filterNot\{it.model==DefaultPinnedChats.MODEL\}/);
 });
 test("editable persona is only a style preference and cannot bypass context consent",()=>{

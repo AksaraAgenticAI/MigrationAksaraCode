@@ -51,7 +51,7 @@ internal fun AksaraSessionManager(
                     AksaraText(when(sessionAction){
                         "export"->uiLabel("Export Session","Eksport sesi")
                         "share"->uiLabel("Share Session","Kongsi sesi")
-                        else->uiLabel("Delete Session","Padam sesi")
+                        else->uiLabel("Delete or Clear Session","Padam atau Kosongkan Sesi")
                     },size=12f,weight=600)
                     AksaraFixedLazyPages(Modifier.fillMaxWidth().heightIn(max=230.dp),
                         verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -70,11 +70,12 @@ internal fun AksaraSessionManager(
                     }
                     AksaraButton(uiLabel("Cancel","Batal"),{choosingSession=false;selectedSessionId=null},Modifier.fillMaxWidth())
                 }else if(confirmDelete&&selected!=null){
+                    val permanent=DefaultPinnedChats.permanent(selected.startId)
                     AksaraText(conversationTitle(selected,state.sessionMarks),size=12f,weight=600)
-                    AksaraText(uiLabel("Permanently delete this session from local storage? This cannot be undone.","Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan."),size=11f,line=17f)
+                    AksaraText(if(permanent)uiLabel("Clear all messages in this chat? The chat itself will remain.","Kosongkan semua mesej? Chat ini akan kekal.") else uiLabel("Permanently delete this session from local storage? This cannot be undone.","Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan."),size=11f,line=17f)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         AksaraButton(uiLabel("Cancel","Batal"),{confirmDelete=false;selectedSessionId=null},Modifier.weight(1f),enabled=!deleting)
-                        AksaraButton(uiLabel("Yes, delete","Ya, padam"),{
+                        AksaraButton(if(permanent)uiLabel("Clear","Kosongkan") else uiLabel("Yes, delete","Ya, padam"),{
                             val target=selectedSessionId?:return@AksaraButton
                             deleting=true
                             scope.launch{
@@ -88,7 +89,7 @@ internal fun AksaraSessionManager(
                     AksaraButton(uiLabel("Export All Sessions","Eksport semua sesi"),onExportSessions,Modifier.fillMaxWidth(),height=43.dp,size=11f,enabled=canManage&&sessions.isNotEmpty())
                     AksaraButton(uiLabel("Export Session","Eksport sesi"),{choose("export")},Modifier.fillMaxWidth(),height=43.dp,size=11f,enabled=canManage&&sessions.isNotEmpty())
                     AksaraButton(uiLabel("Share Session","Kongsi sesi"),{choose("share")},Modifier.fillMaxWidth(),height=43.dp,size=11f,enabled=canManage&&sessions.isNotEmpty())
-                    AksaraButton(uiLabel("Delete Session","Padam sesi"),{choose("delete")},Modifier.fillMaxWidth(),height=43.dp,size=11f,enabled=canManage&&sessions.isNotEmpty())
+                    AksaraButton(uiLabel("Delete or Clear Session","Padam atau Kosongkan Sesi"),{choose("delete")},Modifier.fillMaxWidth(),height=43.dp,size=11f,enabled=canManage&&sessions.isNotEmpty())
                 }
             }
         }

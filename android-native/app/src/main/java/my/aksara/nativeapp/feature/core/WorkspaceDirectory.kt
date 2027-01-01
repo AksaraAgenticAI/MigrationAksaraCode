@@ -134,8 +134,8 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
 /** Same measured title, icon slot, shape, height and padding as Core's cards. */
 @Composable private fun ExploreCategorySelector(cortex:Boolean,onCategory:(Boolean)->Unit){
     val selectors=remember{listOf(
-        DashboardModule("category-aksara","Aksara Playground","","grid"),
-        DashboardModule("category-cortex","Cortex Ubuntu LTS","","terminal")
+        DashboardModule("category-aksara","Aksara Playground","","sparkles"),
+        DashboardModule("category-cortex","Cortex Ubuntu LTS","","server")
     )}
     BoxWithConstraints(Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
         val fit=dashboardTitleFit(selectors,maxWidth,2)

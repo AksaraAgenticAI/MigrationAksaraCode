@@ -46,8 +46,8 @@ internal class ChatSessionMutationCoordinator(
      * The active chat clears only when it belongs to the deleted conversation.
      * Persistent learning and all remaining conversations are left untouched.
      */
-    suspend fun deleteSession(startId: String): Boolean = withContext(Dispatchers.Main.immediate) {
-        if (!mutable.value.loaded || mutable.value.busy || archiveMutation() || !storageReadable() || startId.isBlank()) {
+    suspend fun deleteSession(startId: String,clearPermanent:Boolean=false): Boolean = withContext(Dispatchers.Main.immediate) {
+        if (!mutable.value.loaded || mutable.value.busy || archiveMutation() || !storageReadable() || startId.isBlank() || (DefaultPinnedChats.permanent(startId)&&!clearPermanent)) {
             return@withContext false
         }
         setArchiveMutation(true)
@@ -75,13 +75,14 @@ internal class ChatSessionMutationCoordinator(
                         savedContext=cleared
                         mutable.update { it.copy(summaryStatus="not_requested") }
                     }
-                    store.save(plan.archive, plan.starts)
+                    val retained=if(clearPermanent)DefaultPinnedChats.ensure(SessionSnapshot(plan.archive,plan.starts),System.currentTimeMillis()) else SessionSnapshot(plan.archive,plan.starts)
+                    store.save(retained.messages, retained.sessionStarts)
                     if(activeRemoved) clearAttachment()
                     mutable.update { value ->
                         val updated = value.copy(
-                            archive = plan.archive,
-                            sessionStarts = plan.starts,
-                            messages = if (activeRemoved) emptyList() else value.messages,
+                            archive = retained.messages,
+                            sessionStarts = retained.sessionStarts,
+                            messages = if (activeRemoved) retained.messages.filter{clearPermanent&&it.id==startId} else value.messages,
                             resumedFromHistory = if (activeRemoved) false else value.resumedFromHistory,
                             summaryStatus = if (activeRemoved || contextRemoved) "not_requested" else value.summaryStatus,
                             error = null
@@ -109,7 +110,7 @@ internal class ChatSessionMutationCoordinator(
         val snapshot=mutable.value
         fun eligible(current:ChatState)=if(undo)
             current.messages.takeLast(2).map{it.id}==ids&&current.messages.lastOrNull()?.incomplete==true
-            else current.messages.any{it.id==ids.single()&&!it.incomplete}
+            else !DefaultPinnedChats.permanent(ids.single())&&current.messages.any{it.id==ids.single()&&!it.incomplete}
         if(!snapshot.loaded||snapshot.busy||archiveMutation()||!storageReadable()||
             !contextReadable()||!eligible(snapshot))return@withContext false
         setArchiveMutation(true)

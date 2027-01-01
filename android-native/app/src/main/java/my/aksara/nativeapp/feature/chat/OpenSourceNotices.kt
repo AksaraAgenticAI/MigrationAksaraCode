@@ -28,15 +28,15 @@ import org.json.JSONObject
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.today.TodayShariahReference
 
-internal data class OpenSourceApplication(val name:String,val origin:String,val license:String,val source:String)
+internal data class OpenSourceApplication(val name:String,val origin:String,val license:String,val source:String,val descriptionEn:String,val descriptionMs:String)
 
 /** The applications inside Aksara and the exact source each was built from. */
 internal val OpenSourceApplications=listOf(
-    OpenSourceApplication("Mochy","Mochy Music contributors","GPL-3.0","https://github.com/realidkroo/mochy-music/tree/2f5b168ebb3bd595570271712cf32a6af675c806"),
-    OpenSourceApplication("Stream","NewPipe contributors","GPL-3.0-or-later","https://github.com/TeamNewPipe/NewPipe/tree/da0f329abcd316aa57122bc96034376ab0a8926f"),
-    OpenSourceApplication("Editor","Concat contributors","AGPL-3.0-or-later","https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25"),
-    OpenSourceApplication("Warden","Warden contributors","GPL-3.0","https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4"),
-    OpenSourceApplication("Browser","Lightning Browser contributors","MPL-2.0","https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4"),
+    OpenSourceApplication("Mochy","Mochy Music contributors","GPL-3.0","https://github.com/realidkroo/mochy-music/tree/2f5b168ebb3bd595570271712cf32a6af675c806","Music playback and library management.","Mainkan muzik dan urus pustaka."),
+    OpenSourceApplication("Stream","NewPipe contributors","GPL-3.0-or-later","https://github.com/TeamNewPipe/NewPipe/tree/da0f329abcd316aa57122bc96034376ab0a8926f","Stream media using the NewPipe integration.","Strim media melalui integrasi NewPipe."),
+    OpenSourceApplication("Editor","Concat contributors","AGPL-3.0-or-later","https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25","Media editing using the Concat integration.","Sunting media melalui integrasi Concat."),
+    OpenSourceApplication("Warden","Warden contributors","GPL-3.0","https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4","Inspect installed applications and their trackers.","Semak aplikasi terpasang dan penjejaknya."),
+    OpenSourceApplication("Browser","Lightning Browser contributors","MPL-2.0","https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4","Browse the web using the Lightning Browser integration.","Layari web melalui integrasi Lightning Browser."),
 )
 private fun checked(locale:Locale)=TodayShariahReference.checkedOn.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale))
 
@@ -226,21 +226,42 @@ private suspend fun <T> journalResponse(call:Call,read:(Response)->T):T =
         AksaraText(uiLabel("Attribution is an obligation. Appreciation is a choice.",
             "Atribusi ialah kewajipan. Penghargaan ialah pilihan."),size=12f,line=17f,color=AksaraUnifiedGlass.secondary)
         for(app in OpenSourceApplications){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                Column(Modifier.weight(1f)){
-                    AksaraText(app.name,size=13f,line=18f,weight=600)
-                    AksaraText(app.origin+" · "+app.license,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
-                }
-                AksaraButton("View Repo",{open(app.source)},height=36.dp)
-            }
+            JournalCard(
+                name=app.name,
+                status=uiLabel("Integrated","Diintegrasi"),
+                description=uiLabel(app.descriptionEn,app.descriptionMs),
+                credit=app.origin+" · "+app.license,
+                action="View Repo",
+                onOpen={open(app.source)}
+            )
         }
-        // Non-repository data sources keep the Source label (owner decision 2027-01-01).
-        for((name,credit,link) in DataSources)Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            Column(Modifier.weight(1f)){
-                AksaraText(name,size=13f,line=18f,weight=600)
-                AksaraText(uiLabel(credit.first,credit.second),size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+        // External data is credited without suggesting that it is an integrated open-source app.
+        for((name,description,link) in DataSources){
+            JournalCard(
+                name=name,
+                status=uiLabel("Reference","Rujukan"),
+                description=uiLabel(description.first,description.second),
+                credit=if(name=="CoinGecko")uiLabel("Market data API","API data pasaran") else uiLabel("Official Shariah reference","Rujukan rasmi Syariah"),
+                action=uiLabel("Source","Sumber"),
+                onOpen={open(link)}
+            )
+        }
+    }
+}
+
+/** Editorial content is local and read-only; use the existing shared surface and control tokens. */
+@Composable private fun JournalCard(
+    name:String,status:String,description:String,credit:String,action:String,onOpen:()->Unit
+){
+    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,border=androidx.compose.ui.graphics.Color.Transparent,readable=true){
+        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            AksaraText(name,size=15f,line=20f,weight=650)
+            AksaraText(status,size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.secondary)
+            AksaraText(description,size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                AksaraText(credit,Modifier.weight(1f),size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+                AksaraButton(action,onOpen,Modifier.width(104.dp),height=36.dp)
             }
-            AksaraButton(uiLabel("Source","Sumber"),{open(link)},height=36.dp)
         }
     }
 }

@@ -224,3 +224,8 @@ test("workspace selection surfaces follow the actual committed route and reuse C
  assert.match(nav,/AksaraIcon\(item.icon,Modifier.size\(22.dp\),ink,navigationInk=true\)/);
  assert.match(nav,/WorkspaceHeaderHeight=72.dp/);assert.match(nav,/WorkspaceBisikSize=64.dp/);
 });
+
+test("Explore category icons are distinct from bottom navigation icons",()=>{
+ assert.match(directory,/DashboardModule\("category-aksara","Aksara Playground","","sparkles"\)/);
+ assert.match(directory,/DashboardModule\("category-cortex","Cortex Ubuntu LTS","","server"\)/);
+});

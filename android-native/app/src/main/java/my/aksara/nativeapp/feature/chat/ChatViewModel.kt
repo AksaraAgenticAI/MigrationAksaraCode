@@ -159,9 +159,11 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     runCatching { RetiredChatGptAccount.erase(app) }
                     runCatching { ChatBackupCoordinator.cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir) }
                 }
+                var freshArchive=false
                 val snapshot = withContext(Dispatchers.IO) {
                     val loaded=store.loadSnapshot()
-                    try{DefaultPinnedChats.seed(app,store,loaded)}
+                    freshArchive=DefaultPinnedChats.emptyArchive(loaded)
+                    try{DefaultPinnedChats.seed(store,loaded)}
                     catch(e:CancellationException){throw e}
                     catch(_:Exception){store.loadSnapshot()}
                 }
@@ -208,9 +210,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 }
                 val workspace=workspaceCheckpoint.restore()
                 val restored=workspace?.let{saved->groupSessions(archive,snapshot.sessionStarts).firstOrNull{it.startId==saved.sessionId}?.messages}.orEmpty()
+                val initial=if(freshArchive&&restored.isEmpty())groupSessions(archive,snapshot.sessionStarts).firstOrNull{it.startId==DefaultPinnedChats.WELCOME}?.messages.orEmpty() else restored
                 val acceptedWorkspace=workspace?.takeIf{it.matches(restored,archive)}
                 mutable.update { it.copy(archive = archive, sessionStarts = snapshot.sessionStarts, loaded = true,
-                    messages=restored,restoredWorkspace=acceptedWorkspace,
+                    messages=initial,restoredWorkspace=acceptedWorkspace,
                     memoryEnabled = savedContext.memoryEnabled && contextReadable, memoryNotes = if(contextReadable)savedContext.memoryNotes else "",
                     learning=AksaraContinuousLearning.snapshot(savedContext),
                     pendingDrafts = drafts) }
@@ -1248,29 +1251,26 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     }
 
     fun exportSessions(startId: String? = null): String = sessionMutations.exportSessions(startId)
-    suspend fun deleteSession(startId: String): Boolean = keepingMarks { sessionMutations.deleteSession(startId) }
-    suspend fun pinSession(startId:String,on:Boolean):Boolean = !archiveMutation&&sessionMarks.change { it.withPinned(startId,on) }
-    suspend fun renameSession(startId:String,title:String):Boolean = !archiveMutation&&sessionMarks.change { it.withTitle(startId,title) }
+    suspend fun deleteSession(startId: String): Boolean = keepingMarks { sessionMutations.deleteSession(startId,clearPermanent=DefaultPinnedChats.permanent(startId)) }
+    suspend fun pinSession(startId:String,on:Boolean):Boolean = !DefaultPinnedChats.permanent(startId)&&!archiveMutation&&sessionMarks.change { it.withPinned(startId,on) }
+    suspend fun renameSession(startId:String,title:String):Boolean = !DefaultPinnedChats.permanent(startId)&&!archiveMutation&&sessionMarks.change { it.withTitle(startId,title) }
     private suspend fun keepingMarks(remove:suspend()->Boolean):Boolean=withContext(Dispatchers.Main.immediate) {
         val before=conversationList(state.value)
         val removed=remove()
         if(removed){
             sessionMarks.reconcile(before,conversationList(state.value))
-            ensureEmptyArchiveStarters()
+            ensurePermanentChats()
         }
         removed
     }
-    /** Only after normal deletion, not while wiping all private local data. The
-     * startup path also seeds truly empty archives, including existing installs. */
-    private suspend fun ensureEmptyArchiveStarters() {
-        if(!state.value.loaded||state.value.busy||archiveMutation||!storageReadable||
-            state.value.archive.isNotEmpty()||state.value.messages.isNotEmpty())return
+    /** Restore missing permanent anchors after normal archive mutations, not during a privacy wipe. */
+    private suspend fun ensurePermanentChats() {
+        if(!state.value.loaded||state.value.busy||archiveMutation||!storageReadable)return
         archiveMutation=true
         try {
             archiveMutex.withLock {
                 val snapshot=store.loadSnapshot()
-                if(!DefaultPinnedChats.emptyArchive(snapshot))return@withLock
-                val seeded=DefaultPinnedChats.seed(getApplication<Application>(),store,snapshot)
+                val seeded=DefaultPinnedChats.seed(store,snapshot)
                 if(seeded.messages.isNotEmpty()){
                     sessionMarks.load()
                     mutable.update{it.copy(archive=seeded.messages,sessionStarts=seeded.sessionStarts)}

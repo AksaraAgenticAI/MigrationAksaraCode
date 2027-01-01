@@ -28,7 +28,7 @@ internal fun shareConversation(context:Context,session:ArchivedConversation,shee
 }
 internal suspend fun deleteConversation(startId:String,delete:suspend(String)->Boolean):Boolean {
     val deleted=try{delete(startId)}catch(e:CancellationException){throw e}catch(_:Exception){false}
-    NativeRuntimeBus.publishNotice(if(deleted)WorkspaceNoticeKind.SESSION_DELETED else WorkspaceNoticeKind.SESSION_DELETE_FAILED)
+    if(!deleted||!DefaultPinnedChats.permanent(startId))NativeRuntimeBus.publishNotice(if(deleted)WorkspaceNoticeKind.SESSION_DELETED else WorkspaceNoticeKind.SESSION_DELETE_FAILED)
     return deleted
 }
 
@@ -43,6 +43,7 @@ internal suspend fun deleteConversation(startId:String,delete:suspend(String)->B
     val id=session.startId
     val title=conversationTitle(session,marks)
     val pinned=id in marks.pinned
+    val permanent=DefaultPinnedChats.permanent(id)
     var page by rememberSaveable(id){mutableStateOf("")}
     var name by rememberSaveable(id){mutableStateOf(title)}
     var working by remember{mutableStateOf(false)}
@@ -61,7 +62,7 @@ internal suspend fun deleteConversation(startId:String,delete:suspend(String)->B
         AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(9.dp)) {
             AksaraDialogHeader(when(page){
                 "rename"->uiLabel("Rename Chat","Namakan Semula Chat")
-                "delete"->uiLabel("Delete Chat","Padam Chat")
+                "delete"->if(permanent)uiLabel("Clear Messages","Kosongkan Mesej") else uiLabel("Delete Chat","Padam Chat")
                 else->uiLabel("Chat","Chat")
             },onBack={back()})
             when(page) {
@@ -81,10 +82,10 @@ internal suspend fun deleteConversation(startId:String,delete:suspend(String)->B
                 }
                 "delete"->{
                     AksaraText(title,size=12f,weight=600)
-                    AksaraText(uiLabel("Permanently delete this session from local storage? This cannot be undone.","Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan."),size=11f,line=17f)
+                    AksaraText(if(permanent)uiLabel("Clear all messages in this chat? The chat itself will remain.","Kosongkan semua mesej? Chat ini akan kekal.") else uiLabel("Permanently delete this session from local storage? This cannot be undone.","Padam sesi ini secara kekal dari storan tempatan? Tindakan ini tidak boleh dibatalkan."),size=11f,line=17f)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         AksaraButton(uiLabel("Cancel","Batal"),{page=""},Modifier.weight(1f),enabled=!working)
-                        AksaraButton(uiLabel("Yes, delete","Ya, padam"),{
+                        AksaraButton(if(permanent)uiLabel("Clear","Kosongkan") else uiLabel("Yes, delete","Ya, padam"),{
                             working=true
                             scope.launch{try{if(deleteConversation(id,onDelete))onClose()}finally{working=false}}
                         },Modifier.weight(1f),enabled=enabled&&!working)
@@ -95,11 +96,11 @@ internal suspend fun deleteConversation(startId:String,delete:suspend(String)->B
                     val userLabel=uiLabel("You","Kau")
                     AksaraText(title,size=12f,line=17f,weight=600,color=AksaraUnifiedGlass.secondary)
                     AksaraSettingsCluster {
-                        AksaraSettingsRow(if(pinned)uiLabel("Unpin","Nyahsemat") else uiLabel("Pin","Semat"),"pin",{mark{onPin(id,!pinned)}})
-                        AksaraSettingsRow(uiLabel("Rename","Namakan Semula"),"pencil",{name=title;page="rename"})
+                        if(!permanent)AksaraSettingsRow(if(pinned)uiLabel("Unpin","Nyahsemat") else uiLabel("Pin","Semat"),"pin",{mark{onPin(id,!pinned)}})
+                        if(!permanent)AksaraSettingsRow(uiLabel("Rename","Namakan Semula"),"pencil",{name=title;page="rename"})
                         AksaraSettingsRow(uiLabel("Share","Kongsi"),"share",{shareConversation(context,session,shareTitle,userLabel)})
                         AksaraSettingsRow(uiLabel("Export JSON","Eksport JSON"),"download",{if(enabled)onExport(id)})
-                        AksaraSettingsRow(uiLabel("Delete","Padam"),"trash",{if(enabled)page="delete"},iconColor=AksaraSemanticColour.error)
+                        AksaraSettingsRow(if(permanent)uiLabel("Clear Messages","Kosongkan Mesej") else uiLabel("Delete","Padam"),"trash",{if(enabled)page="delete"},iconColor=AksaraSemanticColour.error)
                     }
                 }
             }

@@ -64,3 +64,15 @@ test("Journal refresh verifies licence and repository URL only, cache preserved 
  assert.match(page,/PageRefresh\.run\(\{refreshOpenSourceJournal\(context\)\}\)/);
  assert.doesNotMatch(page,/LaunchedEffect[^\n]*refreshOpenSourceJournal/);
 });
+
+test("Journal is an editorial card directory separate from legal notices",()=>{
+ const journal=page.slice(page.indexOf("@Composable internal fun OpenSourceJournal"));
+ assert.match(journal,/JournalCard\(/);
+ assert.match(journal,/app\.descriptionEn,app\.descriptionMs/);
+ assert.match(journal,/app\.origin\+" · "\+app\.license/);
+ assert.match(journal,/action="View Repo"/);
+ assert.match(journal,/action=uiLabel\("Source","Sumber"\)/);
+ assert.match(journal,/AksaraButton\(action,onOpen,Modifier\.width\(104\.dp\),height=36\.dp\)/);
+ assert.match(journal,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\),radius=20\.dp/);
+ assert.doesNotMatch(journal,/assets\.open\("licenses/);
+});
