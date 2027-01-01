@@ -21,6 +21,10 @@ internal class SaraActor(seed: Int = 7) {
     @Volatile var music = false
     /** Her words are a song: she sways with it and her hands take their time. */
     @Volatile var singing = false
+    /** What the song asks for, where it is now in beats (NaN: not known) and how strong it is there. */
+    @Volatile var dance = Dance.GROOVE
+    @Volatile var beat = Double.NaN
+    @Volatile var strength = .6f
     @Volatile var mood = Mood.CALM
     /** How loud she speaks, 0 to 1. */
     @Volatile var level = 0f
@@ -51,7 +55,7 @@ internal class SaraActor(seed: Int = 7) {
     private var gesture = 0; private var gestureUntil = 0.0; private var gestureAt = .3; private var lastGesture = 0
     private var side = 1f; private var sideAt = 0.0
     private var sway = 0f; private var heard = 0f; private var touched = 0f
-    private var beat = 0.0
+    private val dancing = SaraDance(seed)
     /** Both arms as pendulums, sideways and forward: they want to hang straight whatever the body does, and arrive late. */
     private val hang = FloatArray(2); private val hangSpeed = FloatArray(2)
     private val hum = FloatArray(16) { random.nextFloat() * 6.28f }
@@ -107,12 +111,13 @@ internal class SaraActor(seed: Int = 7) {
     fun advance(seconds: Float): VrmPose {
         val dt = seconds.coerceIn(0f, .1f); time += dt
         fun ease(now: Float, to: Float, rate: Float) = now + (to - now) * (1 - exp(-rate * dt))
-        sway = ease(sway, if (music && (singing || !speaking) && !listening) 1f else 0f, 1.2f); heard = ease(heard, if (speaking) level else 0f, 5f)
+        sway = ease(sway, if (music && (singing || !speaking) && !listening && !thinking) 1f else 0f, 1.2f); heard = ease(heard, if (speaking) level else 0f, 5f)
         val shine = cover; for (i in 0..2) tint[i] = ease(tint[i], shine?.get(i) ?: 1f, .9f)
         // Read once: the finger moves on another thread.
         val fx = fingerX; val fy = fingerY; val touch = fx.isFinite() && fy.isFinite()
         val toX = if (touch) fx.coerceIn(-1f, 1f) else 0f; val toY = if (touch) fy.coerceIn(-1f, 1f) else 0f
         attention.step(dt, touch, toX, toY); touched = ease(touched, if (touch) 1f else 0f, 4f)
+        dancing.advance(dt, sway, dance, beat, strength)
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
@@ -165,33 +170,31 @@ internal class SaraActor(seed: Int = 7) {
         fun drift(k: Int, period: Double) = (sin(time * 2 * PI / period + hum[k]) * .65 + sin(time * 2 * PI / (period * .59) + hum[(k + 5) % 16]) * .35).toFloat()
         // Breath rises from the belly into the shoulders.
         fun breath(late: Double) = sin((time - late) * 2 * PI / 3.9).toFloat()
-        // Music: a slow swing of the weight from foot to foot, about one in two seconds and a half, that climbs the back.
-        beat += dt * 2 * PI / 2.6
-        fun swing(late: Double) = sin(beat - late).toFloat() * sway
-        val lift = (1 - cos(beat * 2)).toFloat() * .5f * sway
         val talk = heard * (if (singing) .5f else 1f)
-        pose.add(Bone.HIPS, 0f, drift(0, 11.0) * .03f + swing(.5) * .03f, drift(1, 8.3) * .014f + swing(0.0) * .055f)
-        pose.add(Bone.SPINE, breath(0.0) * .012f + drift(6, 9.7) * .01f, drift(2, 9.1) * .022f, -drift(1, 8.3) * .012f - swing(.35) * .035f)
-        pose.add(Bone.CHEST, -breath(.15) * .022f + talk * drift(7, 3.1) * .02f, drift(8, 7.3) * .018f + talk * drift(9, 3.7) * .03f, -swing(.7) * .04f)
-        pose.add(Bone.UPPER_CHEST, -breath(.25) * .012f, -swing(.9) * .025f, drift(10, 6.1) * .01f - swing(1.0) * .02f)
-        pose.add(Bone.NECK, breath(.3) * .012f + drift(3, 6.7) * .012f, drift(11, 8.9) * .02f, drift(12, 7.7) * .014f + swing(1.2) * .03f)
-        pose.add(Bone.HEAD, breath(.4) * .008f + drift(3, 6.7) * .008f, drift(4, 7.9) * .02f, drift(5, 10.3) * .012f + swing(1.5) * .045f)
+        pose.add(Bone.HIPS, 0f, drift(0, 11.0) * .03f, drift(1, 8.3) * .014f)
+        pose.add(Bone.SPINE, breath(0.0) * .012f + drift(6, 9.7) * .01f, drift(2, 9.1) * .022f, -drift(1, 8.3) * .012f)
+        pose.add(Bone.CHEST, -breath(.15) * .022f + talk * drift(7, 3.1) * .02f, drift(8, 7.3) * .018f + talk * drift(9, 3.7) * .03f, 0f)
+        pose.add(Bone.UPPER_CHEST, -breath(.25) * .012f, 0f, drift(10, 6.1) * .01f)
+        pose.add(Bone.NECK, breath(.3) * .012f + drift(3, 6.7) * .012f, drift(11, 8.9) * .02f, drift(12, 7.7) * .014f)
+        pose.add(Bone.HEAD, breath(.4) * .008f + drift(3, 6.7) * .008f, drift(4, 7.9) * .02f, drift(5, 10.3) * .012f)
+        pose.shift = 0f; pose.rise = breath(0.0) * .0012f
+        dancing.body(pose, sway)
         val shrug = breath(.3) * .022f + talk * .02f
-        pose.add(Bone.LEFT_SHOULDER, 0f, drift(13, 9.3) * .015f, shrug + swing(.8) * .02f); pose.add(Bone.RIGHT_SHOULDER, 0f, drift(14, 8.1) * .015f, -shrug + swing(.8) * .02f)
+        pose.add(Bone.LEFT_SHOULDER, 0f, drift(13, 9.3) * .015f, shrug); pose.add(Bone.RIGHT_SHOULDER, 0f, drift(14, 8.1) * .015f, -shrug)
         val o = pose.turns; fun body(axis: Int) = (0..Bone.UPPER_CHEST.ordinal).sumOf { o[it * 3 + axis].toDouble() }.toFloat()
         pendulum(0, -body(2), dt); pendulum(1, -body(0), dt)
         val late = hang[0] + body(2); val lateX = hang[1] + body(0)
-        pose.add(Bone.LEFT_ARM, hang[1] + drift(13, 7.1) * .025f, 0f, hang[0] + lift * .05f + drift(14, 9.9) * .02f); pose.add(Bone.RIGHT_ARM, hang[1] + drift(15, 8.7) * .025f, 0f, hang[0] - lift * .05f + drift(12, 11.3) * .02f)
+        pose.add(Bone.LEFT_ARM, hang[1] + drift(13, 7.1) * .025f, 0f, hang[0] + drift(14, 9.9) * .02f); pose.add(Bone.RIGHT_ARM, hang[1] + drift(15, 8.7) * .025f, 0f, hang[0] + drift(12, 11.3) * .02f)
         pose.add(Bone.LEFT_FOREARM, lateX * .7f, drift(10, 6.3) * .04f, late * .7f); pose.add(Bone.RIGHT_FOREARM, lateX * .7f, drift(11, 7.9) * .04f, late * .7f)
         // A raised hand marks the stress of the words.
         val mark = talk * sin(time * 2 * PI / 1.7).toFloat()
         for ((arm, sign) in listOf(Bone.LEFT_FOREARM to -1f, Bone.RIGHT_FOREARM to 1f)) { val up = ((abs(at[arm.ordinal * 3 + 1]) - .4f) / 1.2f).coerceIn(0f, 1f); pose.add(arm, mark * .1f * up, sign * mark * .09f * up, 0f) }
         pose.add(Bone.LEFT_HAND, drift(9, 5.3) * .04f, 0f, late * .9f + drift(8, 6.9) * .03f); pose.add(Bone.RIGHT_HAND, drift(7, 6.1) * .04f, 0f, late * .9f + drift(6, 5.7) * .03f)
         // The hips move over the standing leg and the feet stay where they are.
-        pose.shift = at[Bone.HIPS.ordinal * 3 + 2] / .04f * .014f + swing(0.0) * .02f
+        pose.shift += at[Bone.HIPS.ordinal * 3 + 2] / .04f * .014f
         for (b in listOf(Bone.LEFT_THIGH, Bone.RIGHT_THIGH)) pose.add(b, 0f, -o[1], -o[2] - pose.shift / LEG)
-        pose.rise = -lift * .006f + breath(0.0) * .0012f
         pose.leftFingers = fingerAt[0]; pose.rightFingers = fingerAt[1]
+        dancing.release(pose)
         for (i in 0..1) {
             val active = (abs(at[(if (i == 0) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM).ordinal * 3 + 1]) - .28f).coerceIn(0f, 1f)
             handMotion.advance(pose, i, dt, time, active, talk, thinking && i == 1, listening, gesture == 5)
@@ -203,17 +206,19 @@ internal class SaraActor(seed: Int = 7) {
                 sign * active * (.13f * pulse + .09f * talk),
                 sign * active * .08f * drift(8+i, 2.7+i*.4))
         }
+        // Words said to her come first: a hand that greets or thinks is not pulled away by the music.
+        dancing.arms(pose, sway * (1 - smooth(touched)))
         eyes(dt, touch, toX, toY); face(dt)
         return pose
     }
 
     private fun hands() {
-        if (speaking && time > gestureUntil && time > gestureAt && level > .16f) {
+        if (speaking && sway < .3f && time > gestureUntil && time > gestureAt && level > .16f) {
             // A hand joins a stressed word, never the same way twice in a row.
             do gesture = 1 + random.nextInt(6) while (gesture == lastGesture)
             lastGesture = gesture; gestureUntil = time + (1.3 + random.nextDouble() * 1.4) * (if (singing) 2 else 1); gestureAt = gestureUntil + .5 + random.nextDouble() * (if (singing) 4.4 else 2.2)
         }
-        if (!speaking && gesture != 0 || time > gestureUntil) gesture = 0
+        if ((!speaking || sway >= .3f) && gesture != 0 || time > gestureUntil) gesture = 0
         when {
             gesture == 1 -> raise(false, .92f)
             gesture == 2 -> raise(true, .92f)
@@ -294,7 +299,7 @@ internal class SaraActor(seed: Int = 7) {
         want("MTH_Fun", (ease * .9f + joy * (if (speaking) .9f else .35f) + (if (listening) .2f else 0f)).coerceAtMost(1f) * quiet); want("MTH_Joy", if (speaking) 0f else joy * .7f); want("MTH_Sorrow", sorrow * quiet)
         want("MTH_Surprised", if (speaking) 0f else wonder * .55f); want("MTH_Up", if (thinking) .3f else 0f)
         for ((name, now) in pose.fine) pose.fine[name] = now + ((wanted[name] ?: 0f) - now) * (1 - exp(-(if (name.startsWith("BRW")) 6.5f else 4.2f) * dt))
-        lid = maxOf(lid, dreams * .97f)
+        lid = maxOf(lid, dreams * .97f, smooth(dancing.dreamy * 2.2f - 1f) * .96f)
         // The same feelings for a character whose file has whole faces only.
         val whole = floatArrayOf(joy * (if (speaking) .5f else .9f), sorrow, wonder, ease)
         for (i in 0..3) feel[i] += (whole[i] - feel[i]) * (1 - exp(-3.2f * dt))

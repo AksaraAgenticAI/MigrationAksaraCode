@@ -1,0 +1,104 @@
+Aksara's own figure, Sara, moves to the song that plays. Mochy's crossmix already measures the beat, the bars, how loud each
+second is and how a song feels; Aksara gets that reading through the session's extras, once for a song and only when it asks.
+
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
+index e6eeba6..11b1fbb 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
+@@ -110,6 +110,7 @@ constructor(
+                 .add(MediaSessionConstants.CommandToggleRepeatMode)
+                 .add(OriginCard.PlayModeCommand)
+                 .add(OriginCard.LyricsCommand)
++                .add(OriginCard.BeatCommand)
+                 .build(),
+             MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
+         )
+@@ -131,6 +132,7 @@ constructor(
+             MediaSessionConstants.ACTION_TOGGLE_REPEAT_MODE -> session.player.toggleRepeatMode()
+             OriginCard.PlayModeCommand.customAction -> OriginCard.setLoopMode(session.player, OriginCard.loopModeAsked(args))
+             OriginCard.LyricsCommand.customAction -> publishLyrics(session)
++            OriginCard.BeatCommand.customAction -> publishBeat(session)
+         }
+         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+     }
+@@ -179,6 +181,23 @@ constructor(
+         }
+     }
+ 
++    private var beatJob: Job? = null
++    private var beatFor: String? = null
++
++    // Aksara: the same reading crossmix makes of a song, from its own cache when it has one; asked only while the figure is on screen
++    private fun publishBeat(session: MediaSession) {
++        val item = session.player.currentMediaItem ?: return
++        if (beatJob?.isActive == true && beatFor == item.mediaId) return
++        beatJob?.cancel()
++        beatFor = item.mediaId
++        beatJob = scope.launch {
++            val analysis = service.analysisForFigure(item)
++            if (session.player.currentMediaItem?.mediaId == item.mediaId) {
++                session.setSessionExtras(OriginCard.withBeat(session.sessionExtras, item.mediaId, analysis))
++            }
++        }
++    }
++
+     // vivo's music card connected: from now on it's sent lyrics and told when its lists change
+     private fun connectOriginCard(session: MediaLibrarySession) {
+         if (originCard != null) return
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
+index ed9237e..6d2c751 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
+@@ -752,6 +752,13 @@ class MusicService :
+     ): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
+         crossmixAnalysisRepository.analyze(item, wholeTrack = true, forEditor = true, onPartial = onPartial)
+ 
++    /** Aksara: the head of the song is enough for its beat. A short wait lets the player load it first, so it comes from the cache. */
++    suspend fun analysisForFigure(item: MediaItem): com.mochyy.mochymusic.crossmix.TrackAnalysis? {
++        withContext(Dispatchers.IO) { crossmixAnalysisRepository.cachedFromDisk(item.mediaId) }?.let { return it }
++        kotlinx.coroutines.delay(5_000)
++        return crossmixAnalysisRepository.analyze(item, wholeTrack = false)
++    }
++
+     fun cachedTrackAnalysis(mediaId: String): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
+         crossmixAnalysisRepository.cachedFromDisk(mediaId)
+ 
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
+index 11fcead..3e69fc8 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/OriginCard.kt
+@@ -54,6 +54,14 @@ internal object OriginCard {
+     private const val ExtraTimedId = "my.aksara.media.extra.LYRICS_SONG"
+     private const val ExtraTimedLyrics = "my.aksara.media.extra.LYRICS"
+ 
++    // Aksara's own figure moves to the song: what crossmix has measured of it, under keys of its own
++    val BeatCommand = SessionCommand("my.aksara.media.action.BEAT", Bundle.EMPTY)
++    private const val ExtraBeatId = "my.aksara.media.extra.BEAT_SONG"
++    private const val ExtraBeats = "my.aksara.media.extra.BEATS"
++    private const val ExtraBars = "my.aksara.media.extra.BARS"
++    private const val ExtraEnergy = "my.aksara.media.extra.ENERGY"
++    private const val ExtraFeel = "my.aksara.media.extra.FEEL"
++
+     // the lyrics go in the session's extras, as lrc; the misspellings are the card's own
+     private const val ExtraAction = "vivomusicmix.meida.extra.key.action"
+     private const val ActionLyricsChanged = "vivomusicmix.extra.lrc_change"
+@@ -189,6 +197,19 @@ internal object OriginCard {
+         putString(ExtraTimedLyrics, lrc)
+     }
+ 
++    // Aksara: no times when crossmix itself would not trust the beat, and nothing at all when the song could not be read
++    fun withBeat(extras: Bundle, mediaId: String, analysis: com.mochyy.mochymusic.crossmix.TrackAnalysis?) = Bundle(extras).apply {
++        putString(ExtraBeatId, mediaId)
++        for (key in listOf(ExtraBeats, ExtraBars, ExtraEnergy, ExtraFeel)) remove(key)
++        if (analysis == null) return@apply
++        if (analysis.isBeatReliable) {
++            putIntArray(ExtraBeats, IntArray(analysis.beatsMs.size) { analysis.beatsMs[it].toInt() })
++            putIntArray(ExtraBars, analysis.barBeats)
++        }
++        putFloatArray(ExtraEnergy, analysis.energy)
++        putFloatArray(ExtraFeel, analysis.vibe.run { floatArrayOf(energy, danceability, brightness, bassWeight, if (minor) 1f else 0f) })
++    }
++
+     fun withLyrics(extras: Bundle, mediaId: String, lrc: String) = Bundle(extras).apply {
+         putString(ExtraAction, ActionLyricsChanged)
+         putString(ExtraMediaId, mediaId)

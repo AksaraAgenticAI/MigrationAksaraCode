@@ -89,10 +89,15 @@ internal object SongOnStage {
         her.cover=shine
         val at=now.position(AksaraMonotonicClock.nowMillis())
         val sings=now.playing&&!now.loading&&words.sings(at)
-        her.music=now.playing;her.singing=true
+        // A paused song, or one that still loads, lets her come to rest; the next one finds her there.
+        her.music=now.moves;her.singing=true
+        val feel=now.beat
+        her.dance=feel?.kind(words.mood)?:if(words.mood==Mood.SAD)Dance.SOFT else Dance.GROOVE
+        her.beat=if(now.moves)feel?.at(at)?:Double.NaN else Double.NaN
+        her.strength=feel?.strength(at)?:.7f
         her.speaking=sings;her.level=if(sings)words.mouth(at,her.mouth).coerceAtLeast(.3f) else 0f
         if(!sings)her.mouth.fill(0f)
-        her.mood=if(now.playing)words.mood else Mood.CALM
+        her.mood=if(!now.moves)Mood.CALM else words.mood.takeIf{it!=Mood.CALM}?:if(her.dance==Dance.LIVELY)Mood.HAPPY else Mood.CALM
     }
 }
 

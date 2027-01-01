@@ -34,6 +34,8 @@ import my.aksara.nativeapp.feature.chat.WorkspaceActivity
 import my.aksara.nativeapp.feature.chat.parseLyricLines
 import my.aksara.nativeapp.feature.chat.ReplyListener
 import my.aksara.nativeapp.feature.library.BookListener
+import my.aksara.nativeapp.feature.sara.SaraCharacter
+import my.aksara.nativeapp.feature.sara.SongBeat
 import my.aksara.nativeapp.feature.library.ReadAloud
 import my.aksara.nativeapp.feature.update.UpdateCenter
 import my.aksara.nativeapp.feature.update.UpdateState
@@ -179,6 +181,23 @@ internal class SongLyrics {
     }
 }
 private val songLyrics=SongLyrics()
+
+/** The same for its beat and feeling. Mochy's crossmix measures them on the phone; a song it could not read has none. */
+internal class SongBeats {
+    private var asked:String?=null
+    private var known:String?=null;private var beat:SongBeat?=null
+    @Synchronized fun of(song:String?,playing:Boolean,answeredFor:String?,read:()->SongBeat?,ask:()->Unit):SongBeat? {
+        if(song.isNullOrEmpty())return null
+        if(answeredFor!=song){if(playing&&asked!=song){asked=song;ask()};return null}
+        if(known!=song){known=song;beat=read()}
+        return beat
+    }
+}
+private val songBeats=SongBeats()
+private const val BEAT_COMMAND="my.aksara.media.action.BEAT"
+private const val BEAT_EXTRA="my.aksara.media.extra."
+private fun songBeat(extras:android.os.Bundle?)=extras?.getFloatArray(BEAT_EXTRA+"FEEL")?.let{feel->
+    SongBeat(extras.getIntArray(BEAT_EXTRA+"BEATS")?:IntArray(0),extras.getIntArray(BEAT_EXTRA+"BARS")?:IntArray(0),extras.getFloatArray(BEAT_EXTRA+"ENERGY")?:FloatArray(0),feel)}
 private const val LYRICS_COMMAND="my.aksara.media.action.LYRICS"
 private const val LYRICS_SONG="my.aksara.media.extra.LYRICS_SONG"
 private const val LYRICS_TEXT="my.aksara.media.extra.LYRICS"
@@ -216,7 +235,7 @@ internal fun queueHas(ids:List<Long>?,active:Long,forward:Boolean):Boolean? {
     val at=ids?.indexOf(active)?.takeIf{it>=0}?:return null
     return if(forward)at<ids.lastIndex else at>0
 }
-private fun islandMedia(channel:String,player:MediaController,notification:Notification?,lyrics:List<LyricLine> = emptyList()):IslandMedia {
+private fun islandMedia(channel:String,player:MediaController,notification:Notification?,lyrics:List<LyricLine> = emptyList(),beat:SongBeat?=null):IslandMedia {
     val playback=player.playbackState;val metadata=player.metadata;val extras=notification?.extras
     val actions=playback?.actions?:0L
     val queue=if(channel=="newpipe")player.queue?.map{it.queueId} else null
@@ -226,7 +245,7 @@ private fun islandMedia(channel:String,player:MediaController,notification:Notif
         player.isPlaying(),metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)?:0L,
         playback?.position?.coerceAtLeast(0L)?:0L,playback?.lastPositionUpdateTime?:0L,playback?.playbackSpeed?.takeIf{it>0f}?:1f,
         can(PlaybackState.ACTION_SKIP_TO_PREVIOUS,false),can(PlaybackState.ACTION_SKIP_TO_NEXT,true),lyrics,canSeek=actions and PlaybackState.ACTION_SEEK_TO!=0L,
-        loading=playback?.state==PlaybackState.STATE_BUFFERING)
+        loading=playback?.state==PlaybackState.STATE_BUFFERING,beat=beat)
 }
 
 /** The players that are open now, also paused ones: what Chat can control. */
@@ -284,8 +303,15 @@ internal fun readIntegrated(context:Context,inside:String?=null):List<Integrated
         val held=pausedMedia.held(channel,playing,now)
         val title=extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val metadata=controller?.metadata
-        val media=controller?.let{islandMedia(channel,it,notification,if(channel!="mochy_playback")emptyList() else songLyrics.of(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID),playing==true,
-            it.extras?.getString(LYRICS_SONG),it.extras?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)})}
+        val media=controller?.let{
+            if(channel!="mochy_playback")return@let islandMedia(channel,it,notification)
+            val song=metadata?.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID);val told=it.extras
+            islandMedia(channel,it,notification,
+                songLyrics.of(song,playing==true,told?.getString(LYRICS_SONG),told?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)},
+                // Only Aksara's own screens have Sara, and only when she may sing.
+                if(inside!=null||!SaraCharacter.load(context).choice.sing)null
+                else songBeats.of(song,playing==true,told?.getString(BEAT_EXTRA+"BEAT_SONG"),{songBeat(told)}){it.transportControls.sendCustomAction(BEAT_COMMAND,null)})
+        }
         val activity=integratedActivity(IntegratedStatus(channel,title,row.isOngoing,playing,
             extras.getInt(Notification.EXTRA_PROGRESS),extras.getInt(Notification.EXTRA_PROGRESS_MAX),
             extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE),media),held)?:return@mapNotNull null
