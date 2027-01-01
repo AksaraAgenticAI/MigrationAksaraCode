@@ -19,17 +19,13 @@ test("the licence texts the page opens are packaged, and the combined work is st
  assert.ok(files.length>=3);
  for(const file of files)assert.ok(fs.statSync(path.join(root,"android-native/app/src/main/assets/licenses",file)).size>500,file);
  assert.match(page,/GNU AGPL 3\.0/);assert.match(page,/no warranty/);
- // About opens the page of licences, and the page shows them.
- assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt"),/uiLabel\("Open source licences"[^\n]*onLicences/);
- assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt"),/"Licences" -> [^\n]*OpenSourceNotices\(\)/);
- // Legacy Cortex About delegates to the combined card; the Settings route shares one licences page.
- const cortex=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDialogs.kt");
- assert.match(cortex,/AksaraAboutContent\{dialog="Settings:Licences"\}/);
- assert.doesNotMatch(cortex,/private fun CortexAbout\(/);
- const about=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt");
- assert.equal((about.match(/uiLabel\("Open source licences"/g)||[]).length,1);
- assert.match(cortex,/"Licences" -> [^\n]*OpenSourceNotices\(\)/);
- assert.match(cortex,/dialog=="Settings:Licences" -> "Settings:About Cortex"/);
+ // Owner, 1 January: the last card of the Journal opens that page, and no other way leads to it.
+ const journal=page.slice(page.indexOf("internal fun LazyGridScope.openSourceJournal"));
+ assert.match(journal,/inventoryCards\(journal,inventory,onList\)[\s\S]*?line\("licences","card"\)[\s\S]*?onOpen=onLicences\s*\)\s*\}\s*\}/);
+ assert.match(page,/fun OpenSourceNoticesPage[\s\S]*?\{OpenSourceNotices\(\)\}/);
+ assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt"),/if\(licences\)OpenSourceNoticesPage/);
+ for(const file of ["main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt","main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt","cortex/java/my/aksara/nativeapp/core/linux/CortexDialogs.kt"])
+  assert.doesNotMatch(read("android-native/app/src/"+file),/Licences|OpenSourceNotices/,file);
 });
 
 test("every packaged asset and font has an owner in the licence inventory",()=>{

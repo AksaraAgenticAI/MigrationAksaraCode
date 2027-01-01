@@ -129,7 +129,7 @@
    "name": "DB-IP Lite, Natural Earth and published network ranges",
    "licence": "CC-BY-4.0 AND public domain",
    "source": "https://db-ip.com",
-   "note": "CONDITION: DB-IP must be credited; Aksara does so in About.",
+   "note": "CONDITION: DB-IP must be credited; Aksara does so in the Open Source Journal.",
    "journal": {
     "group": "engines",
     "by": "DB-IP, Natural Earth",

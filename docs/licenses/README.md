@@ -33,7 +33,7 @@ Hermes Agent is gone completely, with everything that only it brought: its Chrom
 
 - **Source of GPL and LGPL programs.** Whoever distributes them must also make the matching source available. This covers 274 Ubuntu source packages, the FFmpeg decoder for Media3, and Pebble. Each list links the upstream source. Those links are not under Aksara's control. Aksara does not yet keep copies.
 - **AGPL for the whole app.** The source of the exact release must stay public.
-- **Credit.** DB-IP asks for a visible credit. Aksara shows it in About.
+- **Credit.** DB-IP asks for a visible credit. Aksara shows it in the Open Source Journal.
 - **Licence texts.** Apache, BSD and MIT ask that their texts travel with the program. The packages inside OpenCode carry none in the archive.
 
 ## Not settled

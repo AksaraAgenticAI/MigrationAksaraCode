@@ -153,7 +153,7 @@ class AdaptiveProvidersUiTest {
     @Test fun editorialJournalStatusFollowsTheNameInEveryThemeEvenInNarrowCards() {
         scene("default") {
             val journal=rememberOpenSourceJournal()
-            LazyVerticalGrid(GridCells.Fixed(1),Modifier.width(280.dp).testTag("journal")) { openSourceJournal(journal) {} }
+            LazyVerticalGrid(GridCells.Fixed(1),Modifier.width(280.dp).testTag("journal")) { openSourceJournal(journal,{}) {} }
         }
         val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val inventory=kotlinx.coroutines.runBlocking { OpenSourceInventory.load(context) }

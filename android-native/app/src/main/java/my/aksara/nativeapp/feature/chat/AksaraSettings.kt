@@ -46,7 +46,7 @@ internal fun AksaraSettings(
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
     val ilmu=remember{IlmuCheck()}
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank()){if(initialSection=="core-memory")onClose() else expanded="Chat & Lampiran"}};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded=="Saved Output"->expanded="System Monitor";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank()){if(initialSection=="core-memory")onClose() else expanded="Chat & Lampiran"}};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Saved Output"->expanded="System Monitor";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
@@ -61,7 +61,6 @@ internal fun AksaraSettings(
                             "Chat & Lampiran"->"Chat"
                             "Dreaming Memory"->MemoryPages.title(memoryPage)
                             "Tentang Aksara"->uiLabel("About","Tentang")
-                            "Licences"->uiLabel("Licences","Lesen")
                             "Usage"->uiLabel("Usage and Limit","Penggunaan dan Had")
                             "Notification"->uiLabel("Notification","Notifikasi")
                             "Voice & Audio"->"Audio"
@@ -184,9 +183,8 @@ internal fun AksaraSettings(
                                     }
                                 }
                                 "Tentang Aksara" -> {
-                                    AksaraAboutContent{expanded="Licences"}
+                                    AksaraAboutContent()
                                 }
-                                "Licences" -> AksaraSettingsCluster(readable=true) { Column(Modifier.padding(vertical=10.dp)) { OpenSourceNotices() } }
                                 "Report a Problem" -> {
                                     AksaraReportIssuePage()
                                 }

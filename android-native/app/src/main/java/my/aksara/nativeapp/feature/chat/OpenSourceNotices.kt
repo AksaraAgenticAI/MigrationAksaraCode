@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
 import android.content.Intent
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -81,8 +83,8 @@ private const val AKSARA_AUTHOR="Shaiful Ridhwan"
             }
             AksaraButton(uiLabel("Source","Sumber"),{open(reference.source)},height=36.dp)
         }
-        AksaraText(uiLabel("IP locations: DB-IP. Every other component is in Core, Open Source Journal.",
-            "Lokasi IP: DB-IP. Setiap komponen lain ada di Core, Open Source Journal."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
+        AksaraText(uiLabel("IP locations: DB-IP. Every other component has its card in the Journal.",
+            "Lokasi IP: DB-IP. Setiap komponen lain ada kadnya dalam Journal."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
         for((label,file) in listOf("GNU AGPL 3.0" to "AGPL-3.0.txt","GNU GPL 3.0" to "GPL-3.0.txt","Mozilla Public License 2.0" to "MPL-2.0.txt",uiLabel("Other components","Komponen lain") to "THIRD-PARTY-LICENSES.txt")){
             AksaraButton(label,{reading=if(reading==file)null else file},Modifier.fillMaxWidth(),height=36.dp)
             // One text node per paragraph group keeps a long licence scrollable without a single huge layout.
@@ -250,7 +252,7 @@ private fun groupStatus(group:String)=when(group){
     "design"->"Design" to "Reka Bentuk";else->"Tool" to "Alat"}
 
 /** Open Source Journal: everything inside Aksara, in Core below E5-Small. Each card is an item of its own, so only what is seen is drawn. */
-internal fun LazyGridScope.openSourceJournal(journal:OpenSourceJournalState,onList:(OpenSourceList)->Unit){
+internal fun LazyGridScope.openSourceJournal(journal:OpenSourceJournalState,onLicences:()->Unit,onList:(OpenSourceList)->Unit){
     fun line(key:String,type:String,content:@Composable ()->Unit)=item(key="journal-$key",span={GridItemSpan(maxLineSpan)},contentType="journal-$type"){content()}
     line("title","title"){
         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
@@ -272,7 +274,22 @@ internal fun LazyGridScope.openSourceJournal(journal:OpenSourceJournalState,onLi
             )
         }
     }
-    val inventory=journal.inventory?:return
+    val inventory=journal.inventory
+    if(inventory!=null)inventoryCards(journal,inventory,onList)
+    // Always the last card, also before the inventory has been read: the GPL and AGPL want these notices within reach.
+    line("licences","card"){
+        JournalCard(
+            name=uiLabel("Licences & Notices","Lesen & Notis"),
+            status="AGPL-3.0",
+            description=uiLabel("The full licence texts, no warranty, and the source code of Aksara.","Teks penuh lesen, tiada jaminan, dan kod sumber Aksara."),
+            credit=AKSARA_AUTHOR,
+            action=uiLabel("Read","Baca"),
+            onOpen=onLicences
+        )
+    }
+}
+private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventory:OpenSourceInventory,onList:(OpenSourceList)->Unit){
+    fun line(key:String,type:String,content:@Composable ()->Unit)=item(key="journal-$key",span={GridItemSpan(maxLineSpan)},contentType="journal-$type"){content()}
     fun heading(key:String,title:Pair<String,String>,count:Int)=line("heading-$key","heading"){
         AksaraText(uiLabel(title.first,title.second)+" · $count",Modifier.padding(start=2.dp,top=6.dp).semantics{heading()},size=12.5f,line=17f,weight=600,color=AksaraUnifiedGlass.secondary)
     }
@@ -313,6 +330,14 @@ internal fun LazyGridScope.openSourceJournal(journal:OpenSourceJournalState,onLi
             action=uiLabel("Source","Sumber"),
             onOpen={journal.open(reference.source)}
         )
+    }
+}
+
+/** The notices on a page of their own, over the Journal. */
+@Composable internal fun OpenSourceNoticesPage(onClose:()->Unit)=AksaraGlassModal(onClose=onClose,preferredHeight=640.dp){
+    Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        AksaraDialogHeader(uiLabel("Licences & Notices","Lesen & Notis"),onBack=onClose)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("open-source-notices").padding(4.dp)){OpenSourceNotices()}
     }
 }
 

@@ -5,7 +5,7 @@ APK	Bergamot translation models		MPL-2.0	14	44247532	https://github.com/mozilla/
 APK	Browser, from Lightning Browser		MPL-2.0	53	2962993	https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4	Blocked hosts: StevenBlack/hosts (MIT). Search engine marks belong to their owners.
 APK	Compiled program, resource table and signature		AGPL-3.0-only as a whole	23	166772158	https://github.com/AksaraAgenticAI/MigrationAksaraCode	The combined work: Aksara, the five applications and the libraries of android-libraries.tsv.
 APK	Cortex	1.30.11	Apache-2.0	26	874895	https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0	
-APK	DB-IP Lite, Natural Earth and published network ranges		CC-BY-4.0 AND public domain	5	5013626	https://db-ip.com	CONDITION: DB-IP must be credited; Aksara does so in About.
+APK	DB-IP Lite, Natural Earth and published network ranges		CC-BY-4.0 AND public domain	5	5013626	https://db-ip.com	CONDITION: DB-IP must be credited; Aksara does so in the Open Source Journal.
 APK	DM Sans, Inter, JetBrains Mono, Manrope and Space Grotesk		OFL-1.1	9	4292495	https://github.com/google/fonts	
 APK	DuckDuckGo TranslateKit	0.4.2	Apache-2.0	1	9897336	https://github.com/duckduckgo	NOTICE in assets/translation-licenses.
 APK	Editor, from Concat		AGPL-3.0-or-later	5	57362714	https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25	With FFmpeg (LGPL-2.1-or-later), whisper.cpp, Silero VAD, DeepFilterNet 3 and Beat This (MIT), Bungee (MPL-2.0) and fonts (OFL-1.1, Apache-2.0). Its crates: embedded-native.tsv.
