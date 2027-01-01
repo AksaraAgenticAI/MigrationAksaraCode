@@ -185,7 +185,7 @@ async function handler(event){
   recent.delete(provider);
   routes[error?.reason===Ilmu.IP_LIMIT?"observeOwn":"observe"](provider,false,elapsed,Number(error?.status)||(control.signal.aborted?504:502),Date.now(),error?.retryAfterSeconds,{effort:r.effort,task:r.task});
  };
- if(r.purpose==="benchmark"&&!who.installation)return response(401,{code:"INSTALLATION_TOKEN_REQUIRED",error:"Installation token required."});
+ if(r.purpose==="benchmark"&&who.mode!=="off"&&!who.installation)return response(401,{code:"INSTALLATION_TOKEN_REQUIRED",error:"Installation token required."});
  if(r.purpose==="benchmark"){try{return response(200,await modelBenchmark(r,control.signal,deadline,ai));}catch(e){return response(e.status||503,{error:say("The benchmark is unavailable.","Benchmark tidak tersedia.")});}finally{control.close();}}
  if(r.purpose==="semantic"){try{if(!flags.semanticEnabled)throw fail(503,say("Semantic search is turned off by the owner.","Semantik dimatikan oleh pemilik."));return response(200,await semanticRank(p,control.signal));}catch(e){return response(e.status||503,{error:say("Semantic search is unavailable.","Semantik native tidak tersedia.")});}finally{control.close();}}
  // Deterministic public-data lookup for a typed live proposal the device already validated. No inference,

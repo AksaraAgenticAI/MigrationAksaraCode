@@ -88,11 +88,14 @@ internal object InstallationToken {
      *  and expired-token requests can recover within the same call. */
     private fun mintBlocking(): String? {
         token?.let { return it }
+        val now = System.currentTimeMillis()
         synchronized(lock) {
             token?.let { return it }
-            lastAttempt = System.currentTimeMillis()
-            return runCatching { mint() }.getOrNull()
+            if (now - lastAttempt < RETRY_AFTER_MS) return null
+            lastAttempt = now
         }
+        // Network mint runs outside the lock so refresh/invalidate never queue behind it.
+        return runCatching { mint() }.getOrNull()
     }
 
     val interceptor = Interceptor { chain ->

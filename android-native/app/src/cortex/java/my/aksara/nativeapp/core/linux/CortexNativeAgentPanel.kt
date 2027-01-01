@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.feature.chat.LocalAccountAvatar
-import my.aksara.nativeapp.feature.chat.WorkspaceHeaderHeight
 import my.aksara.nativeapp.feature.chat.LocalAksaraAccount
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -236,7 +235,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             AksaraText(live,Modifier.fillMaxWidth().aksaraMotionChange(live),color=uiTextColor(agentText),size=12f,weight=500,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
     val edgeRoom=remember{EdgeRoom()}
-    val edge=rememberScrollEdge(edgeRoom,above=WorkspaceHeaderHeight,below=56.dp,topSoft=14.dp,bottomSoft=18.dp,dissolve=52.dp)
+    val edge=rememberScrollEdge(edgeRoom,topSoft=14.dp,bottomSoft=18.dp,dissolve=52.dp)
     Box(Modifier.weight(1f).fillMaxWidth().edgeRoom(edgeRoom)){
     Column(Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,remember(scroll){scroll.beyond()}).verticalScroll(scroll).padding(top=edge.top,bottom=edge.bottom),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
         if(!controller.historyReady(slot)){Text(uiLabel("Loading agent history…","Memuatkan sejarah agent…"),color=uiTextColor(agentMuted),fontSize=11.sp);return@content}
