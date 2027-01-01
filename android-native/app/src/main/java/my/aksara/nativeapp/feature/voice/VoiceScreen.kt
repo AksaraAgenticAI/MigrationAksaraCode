@@ -303,6 +303,17 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                             " · AGC "+(if(state.automaticGainControl)"ON" else uiLabel("Unavailable","Tidak tersedia"))+
                             uiLabel(" · MIC level "," · Aras MIC ")+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
+                        val trace=state.trace;val turns=trace.turns
+                        AksaraText(uiLabel("Turns · this conversation","Giliran · perbualan ini"),size=12f,weight=600)
+                        AksaraText(uiLabel("Microphones / connections / recordings on this phone","Mikrofon / sambungan / rakaman pada telefon")+": "+trace.captures+" / "+trace.connections+" / "+trace.androidRecordings,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Voice likelihood / room noise / device rate","Kemungkinan suara / bunyi bilik / kadar peranti")+": "+(trace.speechProbability*100).toInt()+"% / "+trace.noiseFloorDb.toInt()+" dBFS / "+(trace.deviceSampleRate?.let{"$it Hz"}?:uiLabel("Unavailable","Tiada ukuran")),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Heard / sent / asked","Didengar / dihantar / ditanya")+": "+turns.opened+" / "+turns.committed+" / "+turns.submitted,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Not speech / doubtful text / late results","Bukan suara / teks diragui / keputusan lewat")+": "+turns.notSpeech+" / "+turns.doubtful+" / "+turns.stale,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Interruptions / answers resumed / route changes","Pencelahan / jawapan disambung / tukar laluan")+": "+turns.held+" / "+turns.resumed+" / "+trace.routeChanges,size=10f,color=AksaraColors.muted)
+                        trace.transitions.takeLast(8).let{recent->
+                            val last=recent.lastOrNull()?.atMs?:0L
+                            recent.forEach{AksaraText("-"+(last-it.atMs)+" ms · "+it.from.wire+" → "+it.to.wire+" · "+it.why.take(60),size=10f,color=AksaraColors.muted)}
+                        }
                         val latency=state.latency
                         val asr=state.asrMetrics
                         val unavailable=uiLabel("Unavailable","Tiada ukuran")
