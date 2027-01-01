@@ -27,6 +27,21 @@ class SaraBodyTest {
         assertTrue(json.contains("\"licenseName\":\"CC0\"")); assertTrue(json.contains("\"commercialUssageName\":\"Allow\""))
     }
 
+    @Test fun `index flexion is independent of other fingers in the packaged rig`() {
+        val rig = VrmRig(sara)
+        val pose = VrmPose().apply { leftFingers = 0f; rightFingers = 0f }
+        val index = sara.bones.getValue("leftIndexProximal") * 16
+        val ring = sara.bones.getValue("leftRingProximal") * 16
+        rig.apply(pose, 0f)
+        val indexRest = rig.world.copyOfRange(index, index + 16)
+        val ringRest = rig.world.copyOfRange(ring, ring + 16)
+        pose.fingerOffset[3] = .65f
+        rig.apply(pose, 0f)
+        assertTrue(rig.world.all { it.isFinite() })
+        assertTrue(indexRest.indices.any { i -> abs(indexRest[i] - rig.world[index + i]) > .01f })
+        assertArrayEquals(ringRest, rig.world.copyOfRange(ring, ring + 16), 1e-5f)
+    }
+
     private fun head(rig: VrmRig) = rig.world.copyOfRange(rig.model.bones.getValue("head") * 16 + 12, rig.model.bones.getValue("head") * 16 + 15)
     private fun hand(rig: VrmRig, side: String) = rig.world.copyOfRange(rig.model.bones.getValue("${side}Hand") * 16 + 12, rig.model.bones.getValue("${side}Hand") * 16 + 15)
 

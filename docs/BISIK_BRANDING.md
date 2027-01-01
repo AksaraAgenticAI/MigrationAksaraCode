@@ -21,3 +21,7 @@ PR #348's floating surface token is correct for the standalone composer/navigati
 ## Acceptance
 
 Device CI records actual installed launcher/shortcut, splash, About Aksara/Cortex, dashboard and Chat evidence. Physical validation of this new hotfix is pending owner testing; the already approved #348 header/navigation/composer remains unchanged.
+
+## Anima motion pass
+
+The original neutral asymmetrical ear silhouette is retained. Its base, middle and tip now have independent weighted controls; the ear fur and skin share the weights. Each of the 18 original source performances (31 mapped states, including laptop Open/Typing/Close) has state-specific anticipation and delayed ear motion. The 32 fps clips retain the original durations and 192 × 192 canvas. Production source and packer: `tools/living/bisik_rig.py`, `tools/living/bisik_pack.py`. Static brand assets are unchanged. See [The Anima plan and evidence](AKSARA_ANIMA.md).

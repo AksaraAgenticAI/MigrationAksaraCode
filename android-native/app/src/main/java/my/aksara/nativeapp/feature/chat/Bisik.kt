@@ -54,7 +54,7 @@ private suspend fun ImageView.playBisik(clip: String, loop: Boolean, motion: Boo
     if (drawable !is AnimatedImageDrawable) return
     drawable.repeatCount = if (loop) AnimatedImageDrawable.REPEAT_INFINITE else 0
     // No framework animation callbacks: queued callbacks can outlive a disposed view.
-    // Timings from the 16 fps Blender timeline, in milliseconds.
+    // Timings from the 32 fps Blender timeline, in milliseconds.
     try {
         drawable.start()
         if (loop) awaitCancellation()
