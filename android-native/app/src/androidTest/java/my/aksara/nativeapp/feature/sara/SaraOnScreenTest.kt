@@ -55,10 +55,11 @@ class SaraOnScreenTest {
         } finally { stage.close() }
     }
 
+    /** From its twelfth second a long chorus; the quiet rest tells it apart. */
     private fun song(): IslandMedia {
-        val beats = IntArray(400) { it * 500 }
-        return IslandMedia("Lagu ujian", "Aksara", durationMs = 180_000, positionMs = 12_000, updatedAtMs = AksaraMonotonicClock.nowMillis(),
-            beat = SongBeat(beats, IntArray(100) { it * 4 }, FloatArray(180) { if (it < 8) .4f else 1f }, floatArrayOf(.6f, .6f, .5f, .4f, 0f)))
+        val beats = IntArray(600) { it * 500 }
+        return IslandMedia("Lagu ujian", "Aksara", durationMs = 300_000, positionMs = 12_000, updatedAtMs = AksaraMonotonicClock.nowMillis(),
+            beat = SongBeat(beats, IntArray(150) { it * 4 }, FloatArray(300) { if (it in 8..180) 1f else .4f }, floatArrayOf(.6f, .6f, .5f, .4f, 0f)))
     }
 
     private fun show(content: @Composable () -> Unit, then: () -> Unit) = ActivityScenario.launch(VisualTestActivity::class.java).use { it.onActivity { a -> a.setContent { content() } }; then() }
@@ -73,11 +74,11 @@ class SaraOnScreenTest {
             phone.runOnMainSync { state = quiet.copy(phase = "speaking", playbackWriting = true) }
             SystemClock.sleep(while3 * 2); shot("voice-speaking")
             phone.runOnMainSync { state = quiet; SongOnStage.song = song() }
-            for (i in 1..5) { SystemClock.sleep(while3); shot("voice-song-$i") }
+            for (i in 1..3) { SystemClock.sleep(while3); shot("voice-song-$i") }
         }
         show({ AksaraScreen(ChatState(loaded = true)) }) {
             phone.runOnMainSync { SongOnStage.song = song() }
-            for (i in 1..5) { SystemClock.sleep(while3); shot("chat-song-$i") }
+            for (i in 1..4) { SystemClock.sleep(while3); shot("chat-song-$i") }
         }
     }
 }

@@ -59,7 +59,7 @@ internal object SongOnStage {
         val wide=minOf(maxWidth*.58f,320.dp)
         val room=maxHeight-tall
         if(media.lyrics.isNotEmpty()&&room>=96.dp)Box(Modifier.width(wide).height(room).softEnds().padding(start=8.dp),contentAlignment=Alignment.CenterStart){SongWords(media,if(room>=230.dp)2 else if(room>=170.dp)1 else 0,23f,Modifier.wrapContentHeight(Alignment.CenterVertically,unbounded=true))}
-        if(tall>=120.dp)SaraSings(media,tall,Modifier.align(Alignment.BottomStart).offset(x=(-6).dp))
+        if(tall>=120.dp)SaraSings(media,tall,Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -86,8 +86,9 @@ internal object SongOnStage {
         val small=android.graphics.Bitmap.createScaledBitmap(cover.copy(android.graphics.Bitmap.Config.ARGB_8888,false),24,24,true)
         coverLight(IntArray(24*24).also{small.getPixels(it,0,24,0,0,24,24)})}.getOrNull()}}
     SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){SaraWorld.of(context,wallpaper,flat)},if(character.imported)character.name else "Sara",
-        // Her picture is as wide as it is high and reaches past the room she takes: a raised or open arm is not cut off.
-        modifier.size(tall*.8f,tall).requiredSize(tall)){her->
+        // Her picture is as wide as it is high: a raised or open arm is not cut off. It starts where the chat does, which cuts
+        // whatever lies further left, and reaches past the room she takes on the right only.
+        modifier.size(tall*.9f,tall).wrapContentSize(Alignment.BottomStart,unbounded=true).size(tall)){her->
         her.cover=shine
         // Beside the words of a conversation she is too small to be shown whole.
         her.room=tall>=220.dp;her.near=!now.moves
