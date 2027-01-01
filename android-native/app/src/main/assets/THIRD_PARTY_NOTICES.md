@@ -43,3 +43,7 @@ White local marks on the Crypto page and in Today. Names and marks belong to the
 - NEAR and HBAR: simple-icons 16.41.0 (CC0-1.0), "near" (made smaller and cut out of a disc) and "hedera" (scaled).
 - WLD: drawn for AKSARA after the Worldcoin mark.
 - All others: paths unmodified from cryptocurrency-icons 0.18.1 (CC0-1.0).
+
+## Games
+
+Ordinary Puzzles is Aksara's own Kotlin implementation of the game in [mmazzarolo/ordinary-puzzles-app](https://github.com/mmazzarolo/ordinary-puzzles-app), Copyright (c) 2019 Matteo Mazzarolo, MIT. The puzzles come from that project's own generator. The licence text is in `licenses/ordinary-puzzles-MIT.txt`.

@@ -11,7 +11,8 @@ class DashboardModulesTest {
             "Today" to "Weather & Prayer","Crypto" to "Bitcoin & News","Browser" to "Explore the Web",
             "Warden" to "Network Protection","Gutenberg" to "Classic Books",
             "Philosophy" to "Words of Wisdom","Typewriter" to "Drafts & Pages",
-            "Literature" to "Puisi Gaya Bebas"
+            "Literature" to "Puisi Gaya Bebas",
+            "Ordinary Puzzles" to "Games & Logic"
         ),DashboardModules.all.map{it.primary to it.secondary})
     }
     @Test fun aModuleWithoutATargetHasNoCard() {
@@ -26,6 +27,12 @@ class DashboardModulesTest {
         assertTrue(logos.none{it==null})
         assertEquals(logos.size,logos.toSet().size)
         assertTrue(DashboardModules.all.none{it.id in setOf("video","office","learning","world")})
+    }
+    /** Each game is a row in the one Games card. */
+    @Test fun gamesShareOneCard() {
+        val games=DashboardModules.all.filter{it.category=="Games"}
+        assertEquals(listOf("puzzles"),games.map{it.id})
+        assertEquals("Games",DashboardModules.all.distinctBy{it.category}.last().category)
     }
     @Test fun noModuleHasTwoTargets() {
         assertTrue(DashboardModules.all.none{it.activity!=null&&it.route!=null})

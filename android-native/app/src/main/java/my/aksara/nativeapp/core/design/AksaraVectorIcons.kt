@@ -104,6 +104,7 @@ internal object AksaraVectorIcons {
         "getting-started" to listOf("M3,17 L3,6 L9,3 L12,6 L15,3 L21,6 L21,17 L12,21 L3,17", "M12,6 L12,21", "M6,9 L9,8", "M15,8 L18,9"),
         "git-branch" to listOf("M6 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 17a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM18 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4ZM6 9v8M18 9c0 5-12 2-12 8"),
         "globe" to listOf("M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20Z", "M2 12h20", "M12 2c-3 3-3 17 0 20", "M12 2c3 3 3 17 0 20"),
+        "gamepad" to listOf("M7 7h10a5 5 0 0 1 5 5l.6 4a2.8 2.8 0 0 1-5 2L15.5 16h-7L6.4 18a2.8 2.8 0 0 1-5-2L2 12a5 5 0 0 1 5-5ZM7 10v4M5 12h4M15.5 11h.01M17.5 13h.01"),
         "grid" to listOf("M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z"),
         "headphones" to listOf("M3 14v-2a9 9 0 0 1 18 0v2", "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"),
         "history" to listOf("M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6M12 7v5l4 2"),

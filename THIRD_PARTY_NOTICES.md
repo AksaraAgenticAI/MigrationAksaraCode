@@ -24,6 +24,8 @@ Pinned commits, name rules and status are in `docs/integrations/UPSTREAM_REGISTR
 | Stream | TeamNewPipe/NewPipe, NewPipe contributors | GPL-3.0-or-later |
 | Browser | anthonycr/Lightning-Browser, A.C.R. Development and its contributors | MPL-2.0 |
 
+The Games card holds **Ordinary Puzzles**, Aksara's own Kotlin implementation of the game in [mmazzarolo/ordinary-puzzles-app](https://github.com/mmazzarolo/ordinary-puzzles-app) (commit `d6bc2441cadadfd7f4a477d8ce4bee1fb7fdcf6a`), Copyright (c) 2019 Matteo Mazzarolo, MIT. Its generated puzzles are reused in `assets/ordinary-puzzles.txt`; the licence text is in `assets/licenses/ordinary-puzzles-MIT.txt`. Its curated puzzles, logo and font are not included.
+
 Stream, Editor and Browser are modified versions, not made or endorsed by NewPipe e.V., the Concat project or Lightning Browser.
 
 Material they carry:

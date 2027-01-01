@@ -192,7 +192,7 @@ test("removed Explore workspaces are not advertised by Brain or readers",()=>{
   assert.ok(!brain.includes('"id": "'+id+'"'),id);
  const readers=JSON.parse(read("gateway/netlify/functions/lib/explore-readers.json"));
  for(const id of ["video","office","learning","world"])assert.equal(readers[id],undefined,id);
- assert.equal(Object.keys(readers).length,22);
+ assert.equal(Object.keys(readers).length,23);
 });
 
 test("JitPack admits the existing required modules individually and stays restricted",()=>{

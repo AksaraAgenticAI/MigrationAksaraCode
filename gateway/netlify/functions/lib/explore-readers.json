@@ -11,6 +11,7 @@
   "philosophy": {"reads": "categories and quotes", "access": "public", "open": "search"},
   "writing": {"reads": "saved Typewriter drafts", "access": "draft", "open": "app", "save": "draft"},
   "literature": {"reads": "poems and named novel sections", "access": "draft", "open": "search", "save": "poem"},
+  "puzzles": {"reads": "Games - Ordinary Puzzles progress and rules", "access": "private", "open": "app"},
   "cortex-ubuntu": {"reads": "guest installation and OS", "access": "private"},
   "cortex-opencode": {"reads": "OpenCode launcher and controller", "access": "private"},
   "cortex-github": {"reads": "last GitHub authentication observation", "access": "private"},

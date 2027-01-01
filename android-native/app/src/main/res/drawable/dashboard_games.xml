@@ -1,0 +1,23 @@
+<!-- Original AKSARA artwork for a Dashboard card: a plain game controller. Not the mark or the button symbols of any console. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#141518" android:endColor="#4A4C52" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#8E8E92" android:pathData="M11.6 16.2C12 14.2 13.4 13.2 15.2 13.2H17.6C19 13.2 19.8 14 20 15.4V17H11.4ZM36.4 16.2C36 14.2 34.6 13.2 32.8 13.2H30.4C29 13.2 28.2 14 28 15.4V17H36.6Z" />
+    <path android:fillColor="#181818" android:fillAlpha="0.4" android:pathData="M14.4 17.2H33.6C37.6 17.2 39.6 19.4 40.4 22.8L42.6 32C43.4 35.6 41.8 38.4 39 38.4C37 38.4 35.6 37.4 34.4 35.6L31.8 32H16.2L13.6 35.6C12.4 37.4 11 38.4 9 38.4C6.2 38.4 4.6 35.6 5.4 32L7.6 22.800C8.4 19.4 10.4 17.2 14.4 17.200Z" />
+    <path android:pathData="M14.4 15H33.600C37.6 15 39.6 17.2 40.4 20.600L42.6 29.800C43.4 33.4 41.8 36.2 39 36.200C37 36.2 35.6 35.2 34.4 33.400L31.8 29.800H16.200L13.6 33.400C12.4 35.2 11 36.2 9 36.200C6.2 36.2 4.6 33.4 5.4 29.800L7.6 20.600C8.4 17.2 10.4 15 14.4 15Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="10" android:startY="36" android:endX="36" android:endY="14">
+                <item android:offset="0" android:color="#CFCFCF" />
+                <item android:offset="1" android:color="#F8F8F8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#26272B" android:pathData="M13.4 18.200H15.400C15.8 18.2 16 18.4 16 18.800V20.600H17.800C18.2 20.6 18.4 20.8 18.4 21.200V23.200C18.4 23.6 18.2 23.8 17.8 23.800H16V25.600C16 26 15.8 26.2 15.4 26.200H13.400C13 26.2 12.8 26 12.8 25.600V23.800H11C10.6 23.8 10.4 23.6 10.4 23.200V21.200C10.4 20.8 10.6 20.6 11 20.600H12.800V18.800C12.8 18.4 13 18.2 13.4 18.200Z" />
+    <path android:fillColor="#26272B" android:pathData="M33.6 17.700A1.5 1.5 0 1 1 33.6 20.700A1.5 1.5 0 1 1 33.6 17.700ZM33.6 23.700A1.5 1.5 0 1 1 33.6 26.700A1.5 1.5 0 1 1 33.6 23.700ZM30.6 20.700A1.5 1.5 0 1 1 30.6 23.700A1.5 1.5 0 1 1 30.6 20.700ZM36.6 20.700A1.5 1.5 0 1 1 36.6 23.700A1.5 1.5 0 1 1 36.6 20.700Z" />
+    <path android:fillColor="#6A6B70" android:pathData="M19.8 24.600A2.4 2.4 0 1 1 19.8 29.400A2.4 2.4 0 1 1 19.8 24.600ZM28.2 24.600A2.4 2.4 0 1 1 28.2 29.400A2.4 2.4 0 1 1 28.2 24.600Z" />
+    <path android:strokeColor="#9A9A9E" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M22.4 19H25.6" />
+</vector>

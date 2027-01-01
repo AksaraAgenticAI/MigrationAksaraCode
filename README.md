@@ -81,6 +81,7 @@ Ask in Chat or Voice Chat to open an app, search in it or save a draft, poem, St
 | Philosophy | Words of Wisdom, with their sources |
 | Typewriter | Drafts and pages |
 | Literature | Puisi Gaya Bebas and the novel *Antara Cahaya dan Gelap* |
+| Games | Ordinary Puzzles, a number logic game |
 
 All of them are part of Aksara. Nothing else needs installing.
 

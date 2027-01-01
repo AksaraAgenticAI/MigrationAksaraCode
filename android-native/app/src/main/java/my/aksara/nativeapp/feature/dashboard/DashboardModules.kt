@@ -34,6 +34,7 @@ internal object DashboardModules {
     const val PHILOSOPHY_ROUTE="quote-library"
     const val TODAY_ROUTE="today"
     const val CRYPTO_ROUTE="crypto"
+    const val PUZZLES_ROUTE="puzzles"
 
     val all=listOf(
         DashboardModule("music","Mochy","Music Player","music",activity=MUSIC_ACTIVITY,artwork=R.drawable.dashboard_mochy,category="Music"),
@@ -47,7 +48,9 @@ internal object DashboardModules {
         DashboardModule("gutenberg","Gutenberg","Classic Books","book",route=GUTENBERG_ROUTE,artwork=R.drawable.dashboard_gutenberg),
         DashboardModule("philosophy","Philosophy","Words of Wisdom","journal",route=PHILOSOPHY_ROUTE,artwork=R.drawable.dashboard_wisdom),
         DashboardModule("writing","Typewriter","Drafts & Pages","typewriter",route=WRITING_ROUTE,artwork=R.drawable.dashboard_typewriter),
-        DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature)
+        DashboardModule("literature","Literature","Puisi Gaya Bebas","sastera",route=LITERATURE_ROUTE,artwork=R.drawable.dashboard_literature),
+        // Games is a card with its own list: another game is another row with this category.
+        DashboardModule("puzzles","Ordinary Puzzles","Games & Logic","gamepad",route=PUZZLES_ROUTE,artwork=R.drawable.dashboard_games,category="Games")
     )
 }
 

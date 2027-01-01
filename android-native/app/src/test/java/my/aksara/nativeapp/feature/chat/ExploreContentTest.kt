@@ -18,15 +18,15 @@ class ExploreContentTest {
         assertFalse(report.contains("Unknown"))
         assertFalse(report.contains("writing"))
         assertEquals("",ExploreContent.describe(emptyList()))
-        assertEquals(22,ExploreContent.readers(DashboardModules.all+CortexExploreContent.modules).size)
+        assertEquals(23,ExploreContent.readers(DashboardModules.all+CortexExploreContent.modules).size)
     }
 
     @Test fun allCanonicalModulesHaveClosedTypedSelectors(){
         val modules=DashboardModules.all+CortexExploreContent.modules
-        assertEquals(22,modules.size)
+        assertEquals(23,modules.size)
         assertEquals(modules.map{it.id}.toSet(),NativeActionSchema.exploreModules.toSet())
         val schema=NativeActionSchema.functionSchema("explore.read").getJSONObject("properties")
-        assertEquals(22,schema.getJSONObject("module").getJSONArray("enum").length())
+        assertEquals(23,schema.getJSONObject("module").getJSONArray("enum").length())
         modules.forEach { module->
             val json=JSONObject().put("action","explore.read").put("module",module.id).put("prompt","")
             assertNotNull(NativeActionDirective.parse(json))

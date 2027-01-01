@@ -103,6 +103,7 @@ internal object ExploreContent {
                 "writing"->select("Typewriter drafts",drafts(context,false),selector)
                 "philosophy"->philosophy(context,selector)
                 "gutenberg"->gutenberg(context,selector)
+                "puzzles"->puzzles(context,selector)
                 "studio"->studio(context,selector)
                 "today","crypto"->today(context,module,selector)
                 "music","streaming"->player(context,target,selector)
@@ -176,6 +177,20 @@ internal object ExploreContent {
                     if(!file.isFile||file.canonicalFile!=java.io.File(context.filesDir.canonicalFile,"gutenberg/"+book.id+".txt"))"Saved book text unavailable."
                     else file.bufferedReader().use{reader->val buffer=CharArray(MAX_REFERENCE);val count=reader.read(buffer);if(count>0)String(buffer,0,count)+"\n[Beginning excerpt only.]" else "Saved text is empty."}
                 }
+            }
+        },selector)
+    }
+    private fun puzzles(context:Context,selector:String):Result {
+        val levels=my.aksara.nativeapp.feature.puzzles.PuzzleLibrary.levels(context)
+        val progress=my.aksara.nativeapp.feature.puzzles.PuzzleProgress(context)
+        val solved=progress.solved()
+        return select("Games · Ordinary Puzzles",my.aksara.nativeapp.feature.puzzles.PuzzleLibrary.sizes.map{size->
+            val set=levels.filter{it.size==size}
+            val open=progress.open(size,set)?.takeUnless{it.solved}
+            val count="${set.count{it.id in solved}} of ${set.size} solved"
+            Entry(size.replaceFirstChar{it.uppercase()},"Games · Ordinary Puzzles · $count"){
+                "$count\nOpen puzzle: "+(open?.let{"number ${set.indexOf(it.level)+1}, ${it.moves.size} moves made"}?:"none")+
+                    "\nRules: every number becomes one straight line with that many cells; every dot is covered; lines do not cross."
             }
         },selector)
     }

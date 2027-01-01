@@ -510,7 +510,7 @@
    },
    "ranked": [
     "reverse-gravity",
-    "chat-actions",
+    "games",
     "linux-agent",
     "backup-restore"
    ]
@@ -1149,12 +1149,14 @@
    ]
   },
   {
-   "id": "retired-game-ms",
+   "id": "any-game-ms",
    "question": "Ada game dalam Aksara?",
    "expect": {
-    "first": "retired-features"
+    "first": "games"
    },
    "ranked": [
+    "games",
+    "aksara-dashboard",
     "retired-features"
    ]
   },
@@ -1335,7 +1337,8 @@
    },
    "ranked": [
     "offline-use",
-    "linux-agent"
+    "linux-agent",
+    "games"
    ]
   },
   {
@@ -1464,8 +1467,8 @@
    "ranked": [
     "app-update",
     "product-history",
-    "bisik-identity",
-    "document-intelligence"
+    "document-intelligence",
+    "bisik-identity"
    ]
   },
   {
@@ -2170,6 +2173,41 @@
    "ranked": [
     "explore-actions",
     "writing-studio"
+   ]
+  },
+  {
+   "id": "games-ms",
+   "question": "Aku bosan, ada game apa nak main?",
+   "expect": {
+    "first": "games"
+   },
+   "ranked": [
+    "games",
+    "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "games-en",
+   "question": "How do I play the number puzzle with the dots?",
+   "expect": {
+    "first": "games"
+   },
+   "ranked": [
+    "games",
+    "adaptive-providers"
+   ]
+  },
+  {
+   "id": "retired-chess-ms",
+   "question": "Mana pergi permainan catur lama, dah dibuang ke?",
+   "expect": {
+    "first": "retired-features"
+   },
+   "ranked": [
+    "retired-features",
+    "games",
+    "cortex-agents",
+    "feature-status"
    ]
   }
  ]

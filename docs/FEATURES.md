@@ -31,7 +31,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Explore — Aksara
 
-Twelve retained applications open from Explore. Discovery lists registered
+Thirteen applications open from Explore. Discovery lists registered
 sources without opening their records; reading and disclosing a saved record
 still depend on availability, context settings and explicit approval.
 
@@ -49,6 +49,7 @@ still depend on availability, context settings and explicit approval.
 | Philosophy | Words of Wisdom: sourced quotations in eight categories, from Stoicism to Islamic Philosophy. |
 | Typewriter | A quiet page with a moving carriage, a bell and strike-over. Save or share editable DOCX and plain text without struck characters, or PDF with the paper appearance. Attach a DOCX to Chat to read its text. |
 | Literature | Puisi Gaya Bebas, free-verse poetry by Shaiful Ridhwan, and the novel *Antara Cahaya dan Gelap*. |
+| Games | A card with its own list, ready for more games. The first is Ordinary Puzzles: pull every number into a line as long as the number, cover every dot and let no lines cross. Five practice boards and 689 puzzles in four sizes, without the Internet. Progress stays on the phone and is not in a backup. |
 
 These applications are part of Aksara; nothing else needs installing. Mochy, Stream, Editor, Browser and Warden are built from open-source projects, listed with their exact versions in the [upstream registry](integrations/UPSTREAM_REGISTRY.md). What is present, limited or left out is in the [feature parity list](integrations/FEATURE_PARITY.md).
 
@@ -93,7 +94,7 @@ These earlier screenshots predate the current navigation. See the [workspace gui
 
 **Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 
-![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
+![The Explore Aksara menu, before the Games card was added](screenshots/explore-aksara.webp)
 
 **Cortex Ubuntu LTS tab in Explore**: accounts, packages, health checks and storage for the workspace.
 
@@ -103,7 +104,7 @@ These earlier screenshots predate the current navigation. See the [workspace gui
 
 **Explore contents from Chat**: with Context Sharing enabled, a provider can propose a bounded read of one named module, such as a poem title in Literature or a Typewriter draft. Aksara reads the actual module source, asks which record when ambiguous, and asks before private content is sent to the originating provider. Published poems, Gutenberg, Words of Wisdom, Today and Crypto are read without asking. Your own drafts and poems are read without asking when ILMU answers, and ask when a fallback provider or your own key does. Browser, Warden, Studio, Editor, player and Cortex information always asks. The result is not replayed through another provider or harvested by Dreaming Memory. Isolated /umum, private/local and attached-file turns do not offer this read. Metadata-only sources are explicitly labelled, including media session, project, normal-browser and Warden status; unavailable content is never invented.
 
-**Open and save from Chat and Voice Chat**: ask in your own words. Every one of the twelve apps can be opened; Stream, Browser, Project Gutenberg, Words of Wisdom and Puisi Gaya Bebas also open with a search. Browser opens an address only when you wrote it in the chat. A new draft (Typewriter), poem (Puisi Gaya Bebas), prompt (Studio) or empty project (Editor) is shown in full first and made only after you tap Save. Nothing that exists is changed or deleted, and a Studio picture is generated only by its own button. After an app was read, the answer can only read another app or offer a save, because what it read may contain instructions. In Voice Chat an app or a song starts after the spoken answer and ends the voice session; reading an app stays in Chat.
+**Open and save from Chat and Voice Chat**: ask in your own words. Every one of the thirteen apps can be opened; Stream, Browser, Project Gutenberg, Words of Wisdom and Puisi Gaya Bebas also open with a search. Browser opens an address only when you wrote it in the chat. A new draft (Typewriter), poem (Puisi Gaya Bebas), prompt (Studio) or empty project (Editor) is shown in full first and made only after you tap Save. Nothing that exists is changed or deleted, and a Studio picture is generated only by its own button. After an app was read, the answer can only read another app or offer a save, because what it read may contain instructions. In Voice Chat an app or a song starts after the spoken answer and ends the voice session; reading an app stays in Chat.
 
 ![The Explore Cortex menu with its ten cards and the tutorials](screenshots/explore-cortex.webp)
 

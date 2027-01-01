@@ -1577,7 +1577,7 @@ test("Explore approved native result travels to the same ILMU or fallback recipi
    if(calls.length===1){
     const fn=wire.tools?.[0]?.function;
     assert.ok(fn?.parameters.properties.action.enum.includes("explore.read"));
-    assert.equal(fn.parameters.properties.module.enum.length,22);
+    assert.equal(fn.parameters.properties.module.enum.length,23);
     return sse([chunk(wire.model,{tool_calls:[{index:0,id:"explore-1",type:"function",function:{name:fn.name,arguments:JSON.stringify({action:"explore.read",module:"literature",prompt:""})}}]}),chunk(wire.model,{},"tool_calls")]);
    }
    const text=JSON.stringify(wire.messages);
