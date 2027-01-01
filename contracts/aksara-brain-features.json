@@ -554,12 +554,21 @@
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/OpenSourceNotices.kt"
    ],
    "core": true
+  },
+  {
+   "name": "Ordinary Puzzles",
+   "section": "games",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/puzzles/PuzzlePage.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/puzzles/PuzzleBoard.kt"
+   ],
+   "core": true
   }
  ],
  "retired": {
   "section": "retired-features",
   "names": [
-   "permainan",
+   "catur lama",
    "Qwen",
    "Hybrid Memory",
    "The Quiet Between Tides",

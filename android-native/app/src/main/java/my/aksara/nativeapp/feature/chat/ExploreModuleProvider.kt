@@ -14,14 +14,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Same-UID typed read only, in the existing owner process of each integrated module. No database path, file,
- * query SQL, method name, mutation, network operation or content URIs can be supplied by a model. */
+/** Same-UID typed calls in the existing owner process of each integrated module: a reading, and in the Editor one new
+ * empty project that the owner approved. No database path, file, query SQL, network operation or content URI can be
+ * supplied by a model, and nothing that exists is changed. */
 internal abstract class ExploreModuleProvider:ContentProvider(){
     protected abstract suspend fun read(selector:String):ExploreContent.Result
+    /** Makes a new empty item with this name, or answers that this module cannot. */
+    protected open suspend fun create(name:String):Boolean=false
     override fun onCreate()=true
     override fun call(method:String,arg:String?,extras:Bundle?):Bundle?{
         check(Binder.getCallingUid()==Process.myUid()){"Explore read is local to Aksara"}
         val selector=arg.orEmpty()
+        if(method=="create"){
+            if(extras?.isEmpty==false||selector.isBlank()||selector.length>my.aksara.nativeapp.core.network.ExploreReaders.MAX_TITLE||selector.any{it.isISOControl()})return null
+            val made=try{runBlocking(Dispatchers.IO){withTimeoutOrNull(10_000){create(selector.trim())}}}catch(_:Exception){null}
+            return Bundle().apply{putBoolean("made",made==true)}
+        }
         if(method!="read"||extras?.isEmpty==false||selector.length>200||selector.any{it.isISOControl()})return null
         val result=try {
             runBlocking(Dispatchers.IO){withTimeoutOrNull(5_000){read(selector)}}
@@ -47,6 +55,14 @@ internal class EditorExploreProvider:ExploreModuleProvider(){
                 "Resolution: ${row.width} × ${row.height}\nFrame rate: ${row.rateNum}/${row.rateDen}\nOpened at: ${row.openedAt}\nProject metadata only; timeline and media were not opened."
             }
         },selector)
+    }
+    /** The same as New project in the Editor, in its own folder and first shape. */
+    override suspend fun create(name:String):Boolean {
+        val editor=ConcatApplication.of(context?:return false)
+        if(editor.api.listProjects().any{it.name.equals(name,true)})return false
+        val path=editor.api.createProject(editor.projectsDir.absolutePath,name,1080,1920,30)
+        editor.api.close(path,save=true)
+        return true
     }
 }
 

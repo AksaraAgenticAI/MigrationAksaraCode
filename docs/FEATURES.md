@@ -25,13 +25,13 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Voice
 
-- **Voice Chat** uses real-time PCM16 over the Aksara Netlify Server WebSocket to ILMU ASR; the Adaptive inference route (ILMU GLM by default) produces each turn, and ILMU TTS streams spoken output. It is turn-based, not a direct speech-to-speech model. Five official catalogue voices are available.
+- **Voice Chat** uses real-time PCM16 over the Aksara Netlify Server WebSocket to ILMU ASR; the Adaptive inference route (ILMU GLM by default) produces each turn, and ILMU TTS streams spoken output, starting with the first complete sentence while the rest is still being written. The Autonomous Thinking Mode thinks less in Voice Chat than in Chat, because it is heard as silence; Deep keeps its full reasoning. It is turn-based, not a direct speech-to-speech model. Five official catalogue voices are available.
 - **Microphone** (dictation), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit local engine choices remain respected. ILMU Voice Data is always on, with a read-only status in Privacy; microphone permission and active feature use still govern capture. Saved recordings stay local unless transcription to the cloud is explicitly requested.
 - **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 
 ### Explore — Aksara
 
-Twelve retained applications open from Explore. Discovery lists registered
+Thirteen applications open from Explore. Discovery lists registered
 sources without opening their records; reading and disclosing a saved record
 still depend on availability, context settings and explicit approval.
 
@@ -49,6 +49,7 @@ still depend on availability, context settings and explicit approval.
 | Philosophy | Words of Wisdom: sourced quotations in eight categories, from Stoicism to Islamic Philosophy. |
 | Typewriter | A quiet page with a moving carriage, a bell and strike-over. Save or share editable DOCX and plain text without struck characters, or PDF with the paper appearance. Attach a DOCX to Chat to read its text. |
 | Literature | Puisi Gaya Bebas, free-verse poetry by Shaiful Ridhwan, and the novel *Antara Cahaya dan Gelap*. |
+| Games | A card with its own list, ready for more games. The first is Ordinary Puzzles: pull every number into a line as long as the number, cover every dot and let no lines cross. Five practice boards and 689 puzzles in four sizes, without the Internet. Progress stays on the phone and is not in a backup. |
 
 These applications are part of Aksara; nothing else needs installing. Mochy, Stream, Editor, Browser and Warden are built from open-source projects, listed with their exact versions in the [upstream registry](integrations/UPSTREAM_REGISTRY.md). What is present, limited or left out is in the [feature parity list](integrations/FEATURE_PARITY.md).
 
@@ -62,7 +63,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 ### Interface
 
 - **Light Mode** uses warm cream and dark ink on fresh installs and reset. Dark and **Liquid Glass** remain available; Glass panels refract the wallpaper behind them. Integrated modules release their wallpaper bitmap cache on returning to a flat theme and load the selected artwork again when Glass returns.
-- **Dynamic Island**, one place for running work, time and Stop. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
+- **Dynamic Island**, one place for running work, time and Stop. It shows backup, restore, Cortex backup and Gutenberg downloads too. It also controls the song or video that is on: swipe to change it, drag its time line, or jump ten seconds in a video.
 - **Chat controls the player too**: ask to pause, play, skip or move forward, or what is playing.
 - Fluidity keeps responsive navigation and interaction motion; decorative fluid, gravity, and gyro effects have been retired.
 - Static built-in and imported photo wallpapers, with The Stillness of Ivory as the default and black default icon/font ink on cream. No in-app Living or Video wallpaper choices. Android system live wallpapers remain a separate choice.
@@ -73,7 +74,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - History, drafts and memory are encrypted on the device, and keys are protected by the Android Keystore.
 - **Vault** can lock the app with the device's own authentication.
 - Text sent to a cloud provider falls under that provider's policy. A JSON export is plain text.
-- **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal and offers Retry; portable backups still use the owner's passphrase and keep their existing format.
+- **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal, shows the reason and offers Retry. After a fresh start the owner can also choose **Start without this data**: the parts being restored start empty, and both they and the undo copy stay on the phone, so old and new data are never mixed; portable backups still use the owner's passphrase and keep their existing format.
 
 ### Feature status
 
@@ -93,7 +94,7 @@ These earlier screenshots predate the current navigation. See the [workspace gui
 
 **Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 
-![The Explore Aksara menu with its twelve applications](screenshots/explore-aksara.webp)
+![The Explore Aksara menu, before the Games card was added](screenshots/explore-aksara.webp)
 
 **Cortex Ubuntu LTS tab in Explore**: accounts, packages, health checks and storage for the workspace.
 
@@ -101,7 +102,9 @@ These earlier screenshots predate the current navigation. See the [workspace gui
 
 **Explore discovery** — Ask Chat which Explore sources it can read. The native registry lists available destinations and the kind of information each reader supports. It does not open projects, inspect saved data or authorize sharing. A listed reader can still have no data.
 
-**Explore contents from Chat**: with Context Sharing enabled, a provider can propose a bounded read of one named module, such as a poem title in Literature or a Typewriter draft. Aksara reads the actual module source, asks which record when ambiguous, and requests exact data disclosure to the originating provider before sharing any retrieved content. The result is not replayed through another provider or harvested by Dreaming Memory. Isolated /umum, private/local and attached-file turns do not offer this read. Metadata-only sources are explicitly labelled, including media session, project, normal-browser and Warden status; unavailable content is never invented.
+**Explore contents from Chat**: with Context Sharing enabled, a provider can propose a bounded read of one named module, such as a poem title in Literature or a Typewriter draft. Aksara reads the actual module source, asks which record when ambiguous, and asks before private content is sent to the originating provider. Published poems, Gutenberg, Words of Wisdom, Today and Crypto are read without asking. Your own drafts and poems are read without asking when ILMU answers, and ask when a fallback provider or your own key does. Browser, Warden, Studio, Editor, player and Cortex information always asks. The result is not replayed through another provider or harvested by Dreaming Memory. Isolated /umum, private/local and attached-file turns do not offer this read. Metadata-only sources are explicitly labelled, including media session, project, normal-browser and Warden status; unavailable content is never invented.
+
+**Open and save from Chat and Voice Chat**: ask in your own words. Every one of the thirteen apps can be opened; Stream, Browser, Project Gutenberg, Words of Wisdom and Puisi Gaya Bebas also open with a search. Browser opens an address only when you wrote it in the chat. A new draft (Typewriter), poem (Puisi Gaya Bebas), prompt (Studio) or empty project (Editor) is shown in full first and made only after you tap Save. Nothing that exists is changed or deleted, and a Studio picture is generated only by its own button. After an app was read, the answer can only read another app or offer a save, because what it read may contain instructions. In Voice Chat an app or a song starts after the spoken answer and ends the voice session; reading an app stays in Chat.
 
 ![The Explore Cortex menu with its ten cards and the tutorials](screenshots/explore-cortex.webp)
 

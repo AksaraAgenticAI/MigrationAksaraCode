@@ -18,15 +18,15 @@ class ExploreContentTest {
         assertFalse(report.contains("Unknown"))
         assertFalse(report.contains("writing"))
         assertEquals("",ExploreContent.describe(emptyList()))
-        assertEquals(22,ExploreContent.readers(DashboardModules.all+CortexExploreContent.modules).size)
+        assertEquals(23,ExploreContent.readers(DashboardModules.all+CortexExploreContent.modules).size)
     }
 
     @Test fun allCanonicalModulesHaveClosedTypedSelectors(){
         val modules=DashboardModules.all+CortexExploreContent.modules
-        assertEquals(22,modules.size)
+        assertEquals(23,modules.size)
         assertEquals(modules.map{it.id}.toSet(),NativeActionSchema.exploreModules.toSet())
         val schema=NativeActionSchema.functionSchema("explore.read").getJSONObject("properties")
-        assertEquals(22,schema.getJSONObject("module").getJSONArray("enum").length())
+        assertEquals(23,schema.getJSONObject("module").getJSONArray("enum").length())
         modules.forEach { module->
             val json=JSONObject().put("action","explore.read").put("module",module.id).put("prompt","")
             assertNotNull(NativeActionDirective.parse(json))
@@ -84,5 +84,66 @@ class ExploreContentTest {
         assertTrue(redacted.length<=7600)
         assertFalse(redacted.contains("fixture-secret"))
         assertTrue(redacted.startsWith("[Explore observation:"))
+    }
+
+    @Test fun openingFollowsWhatEachAppCanReallyDo(){
+        fun open(module:String,prompt:String)=NativeActionDirective.parse(JSONObject().put("action","explore.open").put("module",module).put("prompt",prompt))
+        assertEquals(DashboardModules.all.map{it.id}.toSet(),ExploreReaders.opens.toSet())
+        ExploreReaders.opens.forEach{assertNotNull(it,open(it,""))}
+        assertNull(open("cortex-ssh",""))
+        assertNotNull(open("streaming","lagu raya"))
+        assertEquals("",NativeActionSchema.openingWords("music","lagu raya"))
+        assertEquals("lagu raya",NativeActionSchema.openingWords("streaming","lagu raya"))
+        assertNotNull(open("browser","https://example.com/a"))
+        for(address in listOf("http://example.com","javascript://x","https://a b.com","file:///etc/passwd"))assertNull(address,open("browser",address))
+        assertNull(open("streaming","https://example.com/a"))
+        assertNull(open("streaming","x".repeat(201)));assertNull(open("streaming","a\nb"))
+    }
+
+    @Test fun savingIsBoundedToTheAppsThatTakeSomething(){
+        fun save(module:String,prompt:String,title:String="")=NativeActionDirective.parse(JSONObject().put("action","explore.save").put("module",module).put("prompt",prompt).put("title",title))
+        assertEquals(setOf("writing","literature","studio","editor"),ExploreReaders.saves.toSet())
+        assertEquals("baris satu\nbaris dua",save("literature","baris satu\r\nbaris dua","Hujan")!!.prompt)
+        assertEquals("Hujan",save("literature","x","Hujan")!!.args.getString("title"))
+        assertNotNull("The answer before this one",save("writing",""))
+        assertNull(save("browser","x"));assertNull("A project needs a name",save("editor",""))
+        assertNotNull(save("editor","","Raya"))
+        assertNull(save("studio","x".repeat(ExploreReaders.MAX_STUDIO+1)));assertNull(save("writing","x".repeat(ExploreReaders.MAX_TEXT+1)))
+        assertNull(save("writing","x","t".repeat(ExploreReaders.MAX_TITLE+1)))
+    }
+
+    @Test fun publishedWorksAreNotAskedAboutAndTheRestIs(){
+        val access=ExploreContent.Access.entries.associateWith{a->ExploreContent.asks(a,"ilmu",false) to ExploreContent.asks(a,"groq",false)}
+        assertEquals(false to false,access[ExploreContent.Access.PUBLIC])
+        assertEquals(false to true,access[ExploreContent.Access.DRAFT])
+        assertEquals(true to true,access[ExploreContent.Access.PRIVATE])
+        assertTrue("A personal connection is not ILMU's own",ExploreContent.asks(ExploreContent.Access.DRAFT,"ilmu",true))
+        val published=ExploreContent.Entry("Senja","Literature"){"a"}
+        val own=ExploreContent.Entry("Senja milikku","Literature",own=true){"b"}
+        fun read(module:String,selector:String)=ExploreContent.bounded(ExploreContent.select("Literature",listOf(published,own),selector),module).access
+        assertEquals(ExploreContent.Access.PUBLIC,read("literature","Senja"))
+        assertEquals(ExploreContent.Access.DRAFT,read("literature","Senja milikku"))
+        assertEquals("One own title in a list is enough",ExploreContent.Access.DRAFT,read("literature",""))
+        assertEquals(ExploreContent.Access.PUBLIC,read("gutenberg",""))
+        for(id in listOf("browser","firewall","studio","cortex-ssh","not-listed"))assertEquals(id,ExploreContent.Access.PRIVATE,read(id,"Senja"))
+    }
+
+    @Test fun openingAndSavingAreOfferedOnlyFromAnOrdinaryTurn(){
+        val actions=listOf("explore.open","explore.save")
+        fun offered(offer:SemanticNativeActions.Offer)=SemanticNativeActions.allowedHandoffActions("buka stream",offer)
+        assertTrue(offered(SemanticNativeActions.Offer(apps=true)).containsAll(actions))
+        assertTrue(offered(SemanticNativeActions.Offer()).none{it in actions})
+        assertTrue(offered(SemanticNativeActions.Offer(apps=true,attachment=true)).none{it in actions})
+    }
+
+    @Test fun afterAReadingOnlyAnotherReadingOrASaveIsOffered(){
+        val directive=NativeActionDirective("explore.read","","ilmu","model",JSONObject().put("module","literature"))
+        for(tool in listOf(ExploreContent.PRIVATE_TOOL,ExploreContent.PUBLIC_TOOL)){
+            val read=ActionTurnRun().record(NativeActionTurn.Call("c","aksara_explore_read",directive),ChatEvent.Done("Source: Literature\nx","aksara_local",emptyList(),
+                researchStatus="native_observation",toolsUsed=listOf(tool)),false)
+            assertTrue(AdaptiveReadback.approvedExplore(read))
+        }
+        assertEquals(setOf("explore.read","explore.save"),AdaptiveReadback.afterExplore)
+        assertFalse(McpChatTools.privateHistoryRow(Message("a","assistant","published",toolsUsed=listOf(ExploreContent.PUBLIC_TOOL))))
     }
 }

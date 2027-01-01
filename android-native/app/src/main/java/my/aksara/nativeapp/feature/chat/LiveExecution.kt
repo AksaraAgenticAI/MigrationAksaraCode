@@ -148,6 +148,9 @@ internal fun liveToolPresentation(id:String,identity:Pair<String,String>?,englis
         "research.synthesis"->label("Research synthesis","Sintesis kajian")
         "system.monitor"->"System Monitor"
         "media.control","media.play"->label("Music and video","Muzik dan video")
+        "explore.open"->label("Open an app","Buka aplikasi")
+        "explore.save"->label("Save to an app","Simpan ke aplikasi")
+        "explore.read","explore.read.public"->label("Read an app","Baca aplikasi")
         "today.weather"->label("Weather","Cuaca")
         "today.prayer"->label("Prayer times","Waktu solat")
         "today.github"->"GitHub · commit"

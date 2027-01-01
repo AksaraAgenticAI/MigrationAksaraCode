@@ -19,6 +19,7 @@ APK	LLVM C++ runtime		Apache-2.0 WITH LLVM-exception	1	1304848	https://github.co
 APK	Marks of providers and connectors		MIT, CC0-1.0 or none stated; trademarks of their owners	23	70669	https://github.com/lobehub/lobe-icons	UNRESOLVED: a copyright licence is no trademark permission. Used to name the service only. Sources: THIRD_PARTY_NOTICES.md and assets/brand-notices.
 APK	Mochy		GPL-3.0-only	425	7905176	https://github.com/realidkroo/mochy-music/tree/2f5b168ebb3bd595570271712cf32a6af675c806	Native effects: JamesDSP (GPL-3.0 / GPL-2.0 as Mochy states it), libusb and HPFloat (LGPL-2.1-or-later), libFLAC and libsamplerate (BSD). All texts: assets/licenses/third_party_notices.txt.
 APK	multilingual-e5-small		MIT	2	252135261	https://huggingface.co/intfloat/multilingual-e5-small	
+APK	Puzzles of Ordinary Puzzles		MIT	1	84265	https://github.com/mmazzarolo/ordinary-puzzles-app/tree/d6bc2441cadadfd7f4a477d8ce4bee1fb7fdcf6a	
 APK	python-pptx	1.0.2	MIT	1	472788	https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be	
 APK	sherpa-onnx with its speech bridge		Apache-2.0	2	5686672	https://github.com/k2-fsa/sherpa-onnx	
 APK	Silero VAD		MIT	2	644929	https://github.com/snakers4/silero-vad	

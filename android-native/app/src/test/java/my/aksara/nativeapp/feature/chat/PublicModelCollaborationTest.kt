@@ -42,10 +42,12 @@ class PublicModelCollaborationTest {
         }
     }
     @Test fun aPublicResearchAngleCarriesTheTopicWithoutTheOrchestrationPrompt(){
+        // A topic as long as the topic limit has to fit together with every angle.
+        for(angle in DeepResearchEngine.angles)assertTrue(DeepResearchEngine.publicQuery("a".repeat(DeepResearchEngine.TOPIC_CHARS),angle).endsWith(angle))
         val query=DeepResearchEngine.publicQuery("Kotlin coroutines","Primary evidence")
         assertEquals("Kotlin coroutines — Primary evidence",query)
         assertThrows(IllegalArgumentException::class.java){
-            DeepResearchEngine.publicQuery("a".repeat(180),"Primary evidence")
+            DeepResearchEngine.publicQuery("a".repeat(DeepResearchEngine.QUERY_CHARS),"Primary evidence")
         }
         assertThrows(IllegalArgumentException::class.java){
             DeepResearchEngine.publicQuery("kata laluan: private","Primary evidence")

@@ -15,6 +15,8 @@ MODEL_SHA256 = "4654c156f3e4171abc9c716cdb771bf9116455d15ac1aab364aeeede0e3205b0
 TOKENIZER_SHA256 = "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
 DIMENSIONS = 384
 MAX_TOKENS = 256
+# UnifiedContextEngine.MIN_SEMANTIC_SIMILARITY
+MIN_SEMANTIC_SIMILARITY = 0.62
 
 
 def sha256(path: Path) -> str:
@@ -90,6 +92,15 @@ def main() -> int:
         f"onnxruntime={ort.__version__}, dimensions={DIMENSIONS}, "
         f"fixtures={len(vectors)}, max_tokens={MAX_TOKENS}"
     )
+    # What the application recalls a saved fact with, measured in the owner's languages on synthetic notes.
+    import memory_retrieval_fixtures as retrieval
+    recall, problems = retrieval.measure(embed, MIN_SEMANTIC_SIMILARITY)
+    print("E5 memory recall:", json.dumps({key: recall[key] for key in ("questions", "first", "first_three", "below_admission", "languages")}))
+    for row in recall["cases"]:
+        if row["place"] > 1:
+            print(f"  place {row['place']}: {row['question']!r} expected {row['expected']!r}, first {row['first']!r}")
+    if problems:
+        raise SystemExit("E5 memory recall: " + "; ".join(problems))
     if len(sys.argv)==4:
         # A deliberately simple baseline, not a trained or calibrated classifier.
         # Reuses the exact bundled model and same normalized query embedding path.
@@ -110,7 +121,7 @@ def main() -> int:
                          "margin":margin,"correct":decision==expected})
         positive=[r for r in rows if r["expected"]=="SAVE"]
         negative=[r for r in rows if r["expected"]=="SKIP"]
-        result={"schema":1,"model_sha256":MODEL_SHA256,"tokenizer_sha256":TOKENIZER_SHA256,
+        result={"schema":2,"memory_recall":recall,"model_sha256":MODEL_SHA256,"tokenizer_sha256":TOKENIZER_SHA256,
                 "fixtures_sha256":hashlib.sha256(json.dumps([stages.CASES,stages.ANCHORS],ensure_ascii=False).encode()).hexdigest(),
                 "method":"normalized nearest centroid, fixed zero margin, 8 anchors per class",
                 "positive_correct":sum(r["correct"] for r in positive),"positive_total":len(positive),
@@ -120,7 +131,7 @@ def main() -> int:
                                "Host CPU; no actual Android storage or dispatch.","Classification only, no generation."]}
         output=Path(sys.argv[3]);output.parent.mkdir(parents=True,exist_ok=True)
         output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
-        print("E5 staged classification:",json.dumps({k:v for k,v in result.items() if k!="cases"}))
+        print("E5 staged classification:",json.dumps({k:v for k,v in result.items() if k not in ("cases","memory_recall")}))
     return 0
 
 

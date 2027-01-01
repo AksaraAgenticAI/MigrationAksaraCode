@@ -12,16 +12,16 @@ class WorkspaceActivityPolicyTest {
     @Test fun idleAndCompletedSignalsDoNotCreateIsland(){
         assertTrue(activeWorkspaceOperations(ChatState(),snapshot(
             "cortex.agent.ubuntu" to "idle","model.operation" to "idle",
-            "research.workspace" to "ok","media.process" to "cancelled","studio.generate" to "idle"
+            "backup.operation" to "idle","cortex.backup" to "idle","gutenberg.download" to "idle","studio.generate" to "idle"
         )).isEmpty())
     }
 
     @Test fun concurrentRealOperationsAreRetained(){
         val activity=activeWorkspaceOperations(ChatState(busy=true,responsePhase="streaming"),snapshot(
             "cortex.agent.ubuntu" to "installing","model.operation" to "downloading",
-            "research.workspace" to "running","media.process" to "running","studio.generate" to "running"
+            "backup.operation" to "saving","cortex.backup" to "restoring","gutenberg.download" to "running","studio.generate" to "running"
         ))
-        assertEquals(setOf("Chat","Ubuntu","Model","Research","Media","Generate Image"),activity.map{it.label}.toSet())
+        assertEquals(setOf("Chat","Ubuntu","Model","Backup","Cortex Backup","Gutenberg","Generate Image"),activity.map{it.label}.toSet())
         assertEquals("Installing",activity.single{it.label=="Ubuntu"}.status)
         assertEquals("Downloading Model",activity.single{it.label=="Model"}.status)
     }
@@ -40,16 +40,18 @@ class WorkspaceActivityPolicyTest {
         assertNull(activeWorkspaceOperations(ChatState(),snapshot("model.operation" to "idle","model.progress" to "35")).firstOrNull())
     }
 
-    @Test fun researchProgressUsesTheKnownEvidenceAngleCount(){
-        val research=activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "2"))
-            .single{it.label=="Research"}
-        assertEquals(2*100/DeepResearchEngine.angles.size,research.progress?.percent)
-        assertNull(activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "idle"))
-            .single{it.label=="Research"}.progress)
-        val synthesis=activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","research.workspace.progress" to "3","research.workspace.phase" to "synthesizing"))
-            .single{it.label=="Research"}
-        assertEquals("Synthesizing Evidence",synthesis.status)
-        assertNull(synthesis.progress)
+    @Test fun backupSaysWhetherItIsSavingOrRestoring(){
+        fun status(id:String,value:String)=activeWorkspaceOperations(ChatState(),snapshot(id to value),english=true).single().status
+        for(id in listOf("backup.operation","cortex.backup")){
+            assertEquals("Saving backup",status(id,"saving"))
+            assertEquals("Restoring backup",status(id,"restoring"))
+        }
+        assertEquals("Downloading",bisikState(activeWorkspaceOperations(ChatState(),snapshot("gutenberg.download" to "running")).single(),null))
+    }
+
+    @Test fun signalsThatNothingPublishesHaveNoActivity(){
+        assertTrue(activeWorkspaceOperations(ChatState(),snapshot("research.workspace" to "running","media.process" to "running",
+            "linux.install" to "installing","linux.storage" to "running")).isEmpty())
     }
 
     @Test fun realProgressHasNoIdleResidue(){
@@ -97,13 +99,13 @@ class WorkspaceActivityPolicyTest {
 
     @Test fun workOwnedByACardCarriesThatCardsLogo(){
         val active=activeWorkspaceOperations(ChatState(),snapshot("studio.generate" to "running","video.generate" to "running","studio.enhance" to "running",
-            "writing.export" to "running","media.process" to "running")).associateBy{it.label}
-        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Typewriter" to "writing")) {
+            "writing.export" to "running","gutenberg.download" to "running","backup.operation" to "saving")).associateBy{it.label}
+        for((label,module) in mapOf("Generate Image" to "studio","Generate Video" to "studio","Studio Prompt" to "studio","Typewriter" to "writing","Gutenberg" to "gutenberg")) {
             assertEquals(label,module,active.getValue(label).module)
             assertNotNull(label,my.aksara.nativeapp.feature.dashboard.dashboardModule(module)?.artwork)
         }
         assertEquals("studio-video",active.getValue("Generate Video").page)
-        assertNull(active.getValue("Media").module)
+        assertNull(active.getValue("Backup").module)
     }
 
     @Test fun unknownProgressIsNeverShownAsPercentage(){

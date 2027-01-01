@@ -412,7 +412,8 @@ for name in names:
         nod,tilt,turn=0,0,0
         smile=.83
         left,right=[Vector((i*.43,-.46,.41)) for i in (-1,1)]
-        shift=Vector((0,0,-1.98*(1-u)))
+        # The magnifying glass is the tallest prop and needs a deeper rest to leave the frame.
+        shift=Vector((0,0,-(2.65 if name=='Searching' else 1.98)*(1-u)))
         if name=='Greeting':
             right=Vector((.96+.14*beat,-.65,1.25+.08*cos(phase*3)))
             tilt=-7

@@ -38,6 +38,10 @@ internal object WritingDrafts {
         WritingSaves.lock.withLock{block(store(app))}
     }
     suspend fun read(app:Context):WritingShelf=withContext(Dispatchers.IO){WritingSaves.lock.withLock{store(app).list()}}
+    /** A new draft or poem; nothing that exists is touched. */
+    suspend fun add(app:Context,title:String,text:String,poem:Boolean):WritingDocument=withRestore(app){store->
+        store.create(poem=poem).copy(title=title,sheets=WritingSheets.split(WritingSheet(text))).also(store::save)
+    }
     /** Adds first and removes last, so an interruption leaves too many drafts and never too few. */
     suspend fun restore(app:Context,documents:List<WritingDocument>,replace:Boolean)=withRestore(app){it.restore(documents,replace)}
 }

@@ -18,7 +18,7 @@ test("ILMU is the default, data policy always on, local engine selection remains
  assert.ok(speech.indexOf("context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)")<speech.indexOf("return startIlmu(purpose,language,onResult)"));
  assert.match(speech,/BundledSpeech\.engine\(context\)==SpeechEngine\.ILMU\)\s*return startIlmu/);
  assert.match(speech,/!capture\.audioSent&&!stopping/);
- assert.match(wire,/IlmuVoiceTransport\(BackendRoutes\.configuredOrigin, SharedHttp\.base, InstallationToken::current\)/);
+ assert.match(wire,/IlmuVoiceTransport\(BackendRoutes\.configuredOrigin, SharedHttp\.base, InstallationToken::current, InstallationToken::rejected\)/);
  assert.match(wire,/session\.sendPcm\(bytes,count=count\)/);
  assert.match(wire,/sent\.set\(true\)[\s\S]*session\.sendPcm/);
  assert.match(wire,/session\.close\(\)[\s\S]*sender\?\.cancelAndJoin/);

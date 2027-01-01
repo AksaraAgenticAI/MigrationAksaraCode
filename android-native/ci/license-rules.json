@@ -143,6 +143,11 @@
    "source": "https://github.com/noties/jlatexmath-android",
    "note": "Fonts: Knuth licence, OFL-1.1 and the dsrom licence, in the assets."
   },
+  "ordinary-puzzles": {
+   "name": "Puzzles of Ordinary Puzzles",
+   "licence": "MIT",
+   "source": "https://github.com/mmazzarolo/ordinary-puzzles-app/tree/d6bc2441cadadfd7f4a477d8ce4bee1fb7fdcf6a"
+  },
   "e5": {
    "name": "multilingual-e5-small",
    "licence": "MIT",
@@ -294,6 +299,10 @@
   {
    "path": "^assets/org/scilab/",
    "component": "jlatexmath"
+  },
+  {
+   "path": "^assets/ordinary-puzzles\\.txt$",
+   "component": "ordinary-puzzles"
   },
   {
    "path": "^assets/e5-small/",

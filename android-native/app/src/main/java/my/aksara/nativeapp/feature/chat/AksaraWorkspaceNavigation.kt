@@ -192,9 +192,13 @@ internal class WorkspaceCancellationRegistry {
 }
 internal val LocalWorkspaceCancellation=staticCompositionLocalOf<WorkspaceCancellationRegistry?>{null}
 internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
+/** What the first message of a chat keeps free for the small island; it scrolls away with the message. */
+internal val ChatIslandRoom=32.dp
+
+/** Pages keep the island's height free above their title. In a [chat] it floats: messages pass behind it and nothing moves. */
 @Composable internal fun WorkspaceIslandSlot(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null){
     if(LocalWorkspaceInlineActivity.current)WorkspaceLiveActivity(linux,chat,onStop)
-    else Spacer(Modifier.height(LocalWorkspaceIslandHeight.current))
+    else if(chat==null)Spacer(Modifier.height(LocalWorkspaceIslandHeight.current))
 }
 
 @Composable internal fun RegisterWorkspaceCancellation(label:String,active:Boolean,onStop:()->Unit){
@@ -246,15 +250,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest[PageRefresh.MODULE]?.status=="running")add(WorkspaceActivity("Refresh","Refreshing"))
     if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Typewriter","Exporting document",module="writing"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt",module="studio"))
-    if(runtime.latest["research.workspace"]?.status=="running"){
-        val phase=runtime.latest["research.workspace.phase"]?.status
-        val current=runtime.latest["research.workspace.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..DeepResearchEngine.angles.size}
-        add(WorkspaceActivity("Research",if(phase=="synthesizing")"Synthesizing Evidence" else "Researching Sources",
-            progress=if(phase=="synthesizing")null else current?.let{UnifiedNotificationEngine.Progress(it,DeepResearchEngine.angles.size)},
-            startedAtElapsedMs=runtime.latest["research.workspace"]?.startedAtElapsedMs?.takeIf{it>0},
-            thought=if(phase=="synthesizing")ThoughtState.THINKING else ThoughtState.SEARCHING))
+    when(runtime.latest["backup.operation"]?.status){
+        "saving"->add(WorkspaceActivity("Backup",if(english)"Saving backup" else "Menyimpan backup",startedAtElapsedMs=runtime.latest["backup.operation"]?.startedAtElapsedMs?.takeIf{it>0}))
+        "restoring"->add(WorkspaceActivity("Backup",if(english)"Restoring backup" else "Memulihkan backup",startedAtElapsedMs=runtime.latest["backup.operation"]?.startedAtElapsedMs?.takeIf{it>0}))
     }
-    if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
+    when(runtime.latest["cortex.backup"]?.status){
+        "saving"->add(WorkspaceActivity("Cortex Backup",if(english)"Saving backup" else "Menyimpan backup",startedAtElapsedMs=runtime.latest["cortex.backup"]?.startedAtElapsedMs?.takeIf{it>0}))
+        "restoring"->add(WorkspaceActivity("Cortex Backup",if(english)"Restoring backup" else "Memulihkan backup",startedAtElapsedMs=runtime.latest["cortex.backup"]?.startedAtElapsedMs?.takeIf{it>0}))
+    }
+    if(runtime.latest["gutenberg.download"]?.status=="running")add(WorkspaceActivity("Gutenberg",if(english)"Downloading book" else "Memuat turun buku",module="gutenberg"))
     if(runtime.latest["mcp.configuration"]?.status=="running")add(WorkspaceActivity("MCP","Configuring MCP"))
     when(runtime.latest["connector.configuration"]?.status){
         "authorizing"->add(WorkspaceActivity("Connector",if(english)"Authorizing Connector" else "Membenarkan Connector"))
@@ -270,11 +274,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Voice Notes",when(phase){"permission"->"Waiting for microphone permission";"preparing"->"Preparing audio";"transcribing"->"Transcribing audio";else->"Recording"}))
     }
     if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
-    if(runtime.latest["linux.install"]?.status=="installing") {
-        val percent=runtime.latest["linux.install.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
-        add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",percent?.toString()),progress=percent?.takeIf{it<100}?.let{UnifiedNotificationEngine.Progress(it,100)}))
-    }
-    if(runtime.latest["linux.storage"]?.status=="running")add(WorkspaceActivity("Linux Storage","Processing Linux Storage"))
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","waiting-network","activating","deactivating","removing")}?.let{operation->
         val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val status=if(operation=="waiting-network")"Waiting for Network" else if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
@@ -423,16 +422,17 @@ private fun ThoughtState.shape()=when(this){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     val elapsedText=workspaceElapsedTimer(display.startedAtElapsedMs,active,clockNow)
     val open=expanded&&interactive&&active
-    // Keep ambient and detailed presentations at their original width. A simple
-    // operation takes its content's intrinsic width, bounded by the workspace.
-    val widePresentation=open||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice"
-    val compactDownload=!widePresentation&&display.compactDownloadStatus!=null
+    // Only the grown island and the details of a failure take the whole width. Everything else, a spoken
+    // line included, is as wide as its words and wraps once it reaches the edge of the workspace.
+    val widePresentation=open||recoveryDetails&&display.label=="Recovery"
+    val roomy=widePresentation||display.label=="Ambient"||notice!=null&&display.label!="Notice"
+    val compactDownload=!roomy&&display.compactDownloadStatus!=null
     val second=operations.firstOrNull{it.label!=display.label}?.takeIf{!widePresentation&&display.label!="Recovery"}
-    val radius by androidx.compose.animation.core.animateDpAsState(if(open)28.dp else if(widePresentation||compactDownload)22.dp else 26.dp,
+    val radius by androidx.compose.animation.core.animateDpAsState(if(open)28.dp else if(roomy||compactDownload)22.dp else 26.dp,
         if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="island corner")
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically) {
         AksaraGlassSurface(Modifier
-            .then(if(widePresentation)Modifier.weight(1f,fill=false).widthIn(max=520.dp) else Modifier.weight(1f,fill=false))
+            .weight(1f,fill=false).widthIn(max=520.dp)
             // While it grows or shrinks its edge is cut where it is now, in the same round corners as its glass.
             .then(if(motion)Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(radius)).animateContentSize(spring(dampingRatio=.86f,stiffness=420f),alignment=Alignment.TopCenter) else Modifier)
             .then(if(widePresentation)Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
@@ -441,7 +441,7 @@ private fun ThoughtState.shape()=when(this){
             physics=false) {
             val islandPadding=if(open)Modifier.padding(horizontal=16.dp,vertical=10.dp)
                 else if(compactDownload)Modifier.padding(start=12.dp,top=2.dp,end=8.dp,bottom=if(display.progress!=null)10.dp else 2.dp)
-                else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
+                else Modifier.padding(horizontal=if(display.label=="Ambient")16.dp else 12.dp,vertical=if(roomy)8.dp else 4.dp)
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else if(open)10.dp else 6.dp)) {
                 val headline=!open||display.media==null
                 val staged=display.module=="music"&&SongOnStage.sung
@@ -506,7 +506,7 @@ internal fun activityIcon(label:String):String=when(label){
     "Voice","Voice Notes","Microphone","Live Translation"->"mic"
     "Generate Image","Studio Prompt"->"photos"
     "Refresh"->"refresh"
-    "Linux","Linux Storage","Ubuntu","Cortex","Python"->"terminal"
+    "Ubuntu","Cortex","Cortex Backup","Python"->"terminal"
     else->"activity"
 }
 

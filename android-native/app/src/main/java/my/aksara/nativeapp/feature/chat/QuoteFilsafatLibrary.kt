@@ -94,6 +94,13 @@ internal fun quoteOfDay(count:Int,epochDay:Long):Int = if(count<=0)-1 else Math.
     val context=LocalContext.current.applicationContext
     var search by rememberSaveable{mutableStateOf("")}
     var category by rememberSaveable{mutableStateOf<String?>(null)}
+    val asked=ExploreLaunch.words[my.aksara.nativeapp.feature.dashboard.DashboardModules.PHILOSOPHY_ROUTE]
+    LaunchedEffect(asked){
+        if(asked!=null){
+            category=null;search=asked
+            ExploreLaunch.words.remove(my.aksara.nativeapp.feature.dashboard.DashboardModules.PHILOSOPHY_ROUTE)
+        }
+    }
     val quotes by produceState<List<PhilosophyQuote>?>(null,context){
         value=try{withContext(Dispatchers.IO){loadPhilosophyQuotes(context)}}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
     }

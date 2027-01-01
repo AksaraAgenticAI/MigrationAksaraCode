@@ -37,7 +37,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     internal fun resolveMcpApproval(id: String, approved: Boolean) {
         mcpApprovals.resolve(id,approved)
     }
-    private suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean = mcpApprovals.await(approval)
+    internal suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean = mcpApprovals.await(approval)
     private val store = SessionStore(app)
     private val contextStore = SessionContextStore(app)
     private val pendingStore = PendingDraftStore(app)
@@ -733,7 +733,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                 connectors=offer.connectors.isNotEmpty(),memory=route.offersMemory,
                 player=my.aksara.nativeapp.feature.dashboard.openPlayers(app).isNotEmpty(),
                 songs=my.aksara.nativeapp.feature.dashboard.playsSongs(app),
-                explore=turn.nativeEligible&&!isolated&&AdaptiveContextSharing.allowed(app)))
+                explore=turn.nativeEligible&&!isolated&&AdaptiveContextSharing.allowed(app),
+                apps=turn.nativeEligible&&!isolated))
         payload.put("webSearchEnabled",turn.webSearch).put("nativeLifecycleEvents",true)
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}}.orEmpty()
         if("media.generate" in offered)payload.put("actionAssets",GeneratedAssetRefs.describe(offer.assets,referenceKind))
@@ -757,7 +758,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             actionHandler={typedActions.run(turn,offer,it)})
         memory.proposal=outcome.inlineProposal
         val finished=outcome.finished?:return
-        if(!finished.partial&&!isolated&&turnHost.memoryAvailable&&turn.isCurrent&&finished.toolsUsed.none{it=="explore.read"||it=="explore.read.local"})
+        if(!finished.partial&&!isolated&&turnHost.memoryAvailable&&turn.isCurrent&&!ExploreContent.touched(finished.toolsUsed))
             deferredTurnMaintenance=maintenanceAfter(turn,route,finished,completed,window,context,payload)
     }
 

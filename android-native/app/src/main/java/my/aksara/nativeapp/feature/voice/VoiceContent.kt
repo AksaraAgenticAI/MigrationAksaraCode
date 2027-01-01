@@ -52,12 +52,12 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     val latestFactStamps by rememberUpdatedState(factStamps)
     val latestMode by rememberUpdatedState(mode)
     val currentCompletedTurns by rememberUpdatedState(onCompletedTurns)
+    val adapter=remember(context){VoiceChatTurnAdapter(context.applicationContext)}
     val client=remember(context){
-        val adapter=VoiceChatTurnAdapter(context.applicationContext)
         LiveVoiceClient(context,BuildConfig.API_ORIGIN,
             my.aksara.nativeapp.core.network.SharedHttp.base,
             my.aksara.nativeapp.core.network.InstallationToken::current,
-            {sent->my.aksara.nativeapp.core.network.InstallationToken.invalidate(sent);my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()}) { currentCompletedTurns(it) }.also{live->
+            my.aksara.nativeapp.core.network.InstallationToken::rejected) { currentCompletedTurns(it) }.also{live->
             live.setCaptureConsent{IlmuVoiceConsent.allowed(context)}
             live.setLocalFallbackAllowed{SpeechFallbackConsent.allowed(context)}
             live.setTurnHandler{question,voiceHistory,turnLanguage,onText,onCommittedText->
@@ -131,6 +131,15 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
         }
         owner.lifecycle.addObserver(observer)
         onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
+    }
+    // An app or a song that was asked for begins when the answer about it has been heard to its end. Speaking over the
+    // answer calls it off: the next question replaces it.
+    LaunchedEffect(state.spokenTurns){
+        val works=if(state.spokenTurns>0)adapter.takeAfterSpeech() else emptyList()
+        if(works.isNotEmpty()){
+            if(works.any{it.endsSession})endSession()
+            VoiceDeviceActions.start(context,works)
+        }
     }
     LaunchedEffect(client){if(!ended)requestVoice(false)}
     VoiceScreen(state,onClose=endSession,actionableError=permissionError,onMic={if(microphone.granted)client.setMic(!state.mic) else requestVoice(true)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,

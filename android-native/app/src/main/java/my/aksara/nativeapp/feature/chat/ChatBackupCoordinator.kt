@@ -77,6 +77,7 @@ internal class ChatBackupCoordinator(
     override suspend fun write(target:Uri,parts:Set<BackupPart>,passphrase:String):Unit=withContext(Dispatchers.Main.immediate) {
         if(!ready()||parts.isEmpty())throw IOException("Storage not ready")
         val state=mutable.value;val memory=readContext()
+        NativeRuntimeBus.publish(OPERATION,"saving")
         try{
             withContext(Dispatchers.IO){
                 val job=currentCoroutineContext().job
@@ -96,7 +97,7 @@ internal class ChatBackupCoordinator(
         }catch(e:Throwable){
             withContext(NonCancellable+Dispatchers.IO){runCatching{DocumentsContract.deleteDocument(app.contentResolver,target)}}
             throw e
-        }
+        }finally{NativeRuntimeBus.publish(OPERATION,"idle")}
     }
 
     /** Nothing on the phone changes here. Throws [BackupException] with the reason when the file cannot be used. */
@@ -150,6 +151,7 @@ internal class ChatBackupCoordinator(
         val stageKeys=mutableMapOf<String,BackupKey>()
         var recovered=true
         setArchiveMutation(true)
+        NativeRuntimeBus.publish(OPERATION,"restoring")
         try{
             val job=currentCoroutineContext().job
             val content=withContext(Dispatchers.IO){
@@ -227,10 +229,13 @@ internal class ChatBackupCoordinator(
             }
         }finally{
             if(recovered)setArchiveMutation(false)
+            NativeRuntimeBus.publish(OPERATION,"idle")
             withContext(NonCancellable+Dispatchers.IO){stageKeys.clear();staging.deleteRecursively()}
         }
     }
 
+    /** What the Dynamic Island shows while a backup is written or put back. */
+    private val OPERATION="backup.operation"
     private data class Committed(val marksRestored:Boolean,val publish:()->Unit)
     /** Write canonical stores; publish only after the undo journal retires. */
     private suspend fun commit(content:BackupContent,replace:Boolean,staging:File,stageKeys:Map<String,BackupKey>,writing:WritingStore,writeMarks:suspend (SessionMarks)->Boolean):Committed {

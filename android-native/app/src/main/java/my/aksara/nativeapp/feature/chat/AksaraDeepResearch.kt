@@ -14,6 +14,9 @@ import my.aksara.nativeapp.core.network.NativeActionTurn
 /** Bounded research tasks, executed through the existing backend, not a second provider router. */
 internal object DeepResearchEngine {
     data class Finding(val angle:String,val answer:ChatEvent.Done)
+    /** The gateway's limit for one isolated public query: a topic of [TOPIC_CHARS] together with the longest angle. */
+    const val QUERY_CHARS=240
+    const val TOPIC_CHARS=180
     val angles=listOf("Fakta utama dan konteks", "Bukti primer dan semakan silang", "Percanggahan, batasan dan ketidakpastian")
     /** [mode]: research is always deep; the plan and the content of a project follow the owner's Thinking Mode. */
     suspend fun query(api:ChatApi, question:String, synthesis:Boolean=false,publicEvidence:Boolean=false,mode:String="gelap"):ChatEvent.Done {
@@ -26,8 +29,8 @@ internal object DeepResearchEngine {
         val result=if(publicEvidence){
             // Evidence is its own isolated, admitted public query; it must not
             // become the project's selected synthesis model or carry its context.
-            require(question.length in 4..180&&my.aksara.nativeapp.core.network.publicResearchTopicEligible(question)){
-                "The public research query must be non-private and at most 180 characters."
+            require(question.length in 4..QUERY_CHARS&&my.aksara.nativeapp.core.network.publicResearchTopicEligible(question)){
+                "The public research query must be non-private and at most $QUERY_CHARS characters."
             }
             answer(if(api.usesPersonalInference())api.publicEvidenceChat(question)else api.publicSearch(question))
         }else{
@@ -124,8 +127,8 @@ internal object DeepResearchEngine {
         require(my.aksara.nativeapp.core.network.publicResearchTopicEligible(topic)){
             "A public research topic must be non-private."
         }
-        return (topic.trim()+" — "+angle).also{require(it.length in 4..180){
-            "Use a more concise public research topic (the query including its angle must fit 180 characters)."
+        return (topic.trim()+" — "+angle).also{require(it.length in 4..QUERY_CHARS){
+            "Use a more concise public research topic (the query including its angle must fit $QUERY_CHARS characters)."
         }}
     }
 

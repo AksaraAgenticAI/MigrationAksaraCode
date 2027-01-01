@@ -365,10 +365,9 @@ test('every pull request validates the Cortex application without signing secret
   assert.equal(compile.match(/uses: \.\/\.github\/actions\/android-build-setup/g).length,2);
   // main requires android-compile, so it has to wait for every part and accept no failed or missing one.
   const gate=compile.slice(compile.indexOf('\n  android-compile:'));
-  assert.match(gate,/needs: \[scope, android-debug, android-release, android-device, andromeda-performance\]/);
+  assert.match(gate,/needs: \[scope, android-debug, android-release, android-device\]/);
   assert.match(gate,/\[\[ "\$DEBUG" == success && "\$RELEASE" == success \]\]/);
   assert.match(gate,/"\$DEVICE" == success \|\| \( "\$EMULATOR" == false && "\$DEVICE" == skipped \)/);
-  assert.match(gate, /"\$PERFORMANCE" == success \|\| \( "\$ANDROMEDA" == false && "\$PERFORMANCE" == skipped \)/);
   assert.match(compile,/:app:assembleRelease/);
   // The same tasks, so that a pull request finds one the release build could not run.
   const tasks=text=>text.match(/:app:assembleRelease( :\S+)+/)[0];

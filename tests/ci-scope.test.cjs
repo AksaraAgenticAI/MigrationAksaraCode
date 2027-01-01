@@ -66,24 +66,10 @@ test('the workflow asks this script', () => {
   assert.equal(printed, 'build=true\nemulator=true\nupgrade=true\n');
 });
 
-test('isolated Netlify preview builds reuse verified Android debug job without changing production',()=>{
+test('no CI job waits for a retired branch and a preview gateway stays a debug-only build option',()=>{
   const workflow=fs.readFileSync('.github/workflows/android-source-check.yml','utf8');
-  const debug=workflow.slice(workflow.indexOf('  android-debug:\n'),workflow.indexOf('  android-release:\n'));
-  const preview=debug.slice(debug.indexOf('Assemble explicit Netlify Server preview debug APK'));
-  assert.ok(preview.length<debug.length);
-  assert.ok(debug.indexOf('name: aksara-debug-apks')<debug.indexOf('Assemble explicit Netlify Server preview debug APK'));
-  assert.ok(debug.indexOf('Verify real E5 ONNX CPU inference')<debug.indexOf('Assemble explicit Netlify Server preview debug APK'));
-  for(const term of ["github.event_name == 'pull_request'","github.repository == 'AksaraAgenticAI/MigrationAksaraCode'",
-    "github.event.pull_request.head.repo.full_name == github.repository","github.head_ref == 'fix/netlify-streaming-recovery'"]){
-    assert.equal(preview.split(term).length-1,2); // build AND upload guarded
-  }
-  for(const term of ['github.event.pull_request.number','https://deploy-preview-${PR_NUMBER}--aksara-native-gateway.netlify.app',
-    '-PaksaraNetlifyPreviewGateway=$PREVIEW_ORIGIN','-PaksaraNetlifyPreviewServer=true',
-    'dex code --class my.aksara.nativeapp.core.network.BackendRoutes','/api/aksara-native-stream-preview',
-    'manifest application-id','io.renaissance.dev.preview','manifest debuggable','apksigner" verify --print-certs',
-    'SOURCE_COMMIT_SHA','sha256sum','name: aksara-netlify-preview-apks'])assert.ok(preview.includes(term),term);
-  const release=workflow.slice(workflow.indexOf('  android-release:\n'));
-  assert.doesNotMatch(release,/-PaksaraNetlifyPreviewGateway|-PaksaraNetlifyPreviewServer/);
+  assert.doesNotMatch(workflow,/github\.head_ref == '(?:fix|feat)\//);
+  assert.doesNotMatch(workflow,/-PaksaraNetlifyPreviewGateway|-PaksaraNetlifyPreviewServer/);
   const gradle=fs.readFileSync('android-native/app/build.gradle.kts','utf8');
   assert.match(gradle,/buildConfigField\("String", "API_ORIGIN", quotedBuildConfig\(dedicatedGatewayOrigin\)\)/);
   assert.match(gradle,/buildConfigField\("boolean", "NETLIFY_PREVIEW_SERVER", "false"\)/);
@@ -109,4 +95,19 @@ test('production and preview Server transport use exact routes and bounded budge
   assert.match(receipt,/frame\.optString\("runtime"\)!=expectedRuntime/);
   assert.match(api,/if\(BackendRoutes\.isServerStream\(BackendRoutes\.streamPath\(origin\)\)\)\s*\(SERVER_CALL_TIMEOUT_SECONDS\+20L\)\*1000L else COLLECTION_TIMEOUT_MS/);
   assert.match(receipt,/if\(expectedRuntime=="netlify-server"\|\|expectedRuntime=="netlify-server-preview"\)1_800_000\.0 else 60_000\.0/);
+});
+
+test('only a job that runs no pull request code may write the generated license bundles',()=>{
+  const workflow=fs.readFileSync('.github/workflows/android-sbom.yml','utf8');
+  const build=workflow.slice(workflow.indexOf('  resolved-dependency-sbom:'),workflow.indexOf('  commit-license-bundles:'));
+  const commit=workflow.slice(workflow.indexOf('  commit-license-bundles:'));
+  assert.match(build,/permissions:\n      contents: read\n/);assert.doesNotMatch(build,/contents: write/);
+  assert.match(build,/persist-credentials: false/);
+  assert.match(commit,/contents: write/);assert.match(commit,/head\.repo\.full_name == github\.repository/);
+  assert.doesNotMatch(commit,/gradlew|cargo |python|node |bash |uses: \.\//);
+});
+test('the voice evaluation installs exact Python files',()=>{
+  const workflow=fs.readFileSync('.github/workflows/voice-model-evaluation.yml','utf8');
+  assert.match(workflow,/install --only-binary=:all: --require-hashes -r/);
+  assert.equal(workflow.match(/--hash=sha256:[0-9a-f]{64}'/g).length,3);
 });

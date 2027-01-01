@@ -10,8 +10,6 @@ class WorkspaceProgressLabelTest {
     }
     @Test fun completedInstallDoesNotLeaveProgress(){
         val runtime=NativeRuntimeBus.Snapshot(latest=mapOf(
-            "linux.install" to NativeRuntimeBus.Signal("linux.install","installed",0),
-            "linux.install.progress" to NativeRuntimeBus.Signal("linux.install.progress","100",0),
             "cortex.agent.ubuntu" to NativeRuntimeBus.Signal("cortex.agent.ubuntu","idle",0),
             "cortex.ubuntu.progress" to NativeRuntimeBus.Signal("cortex.ubuntu.progress","100",0)
         ))

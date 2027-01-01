@@ -237,6 +237,10 @@ test('approved glass refinement preserves reference sheets and wraps the island 
  assert.doesNotMatch(attachment,/refinedWallpaperOptics/);
  assert.match(nav,/size=14f,weight=550,softWrap=true,color=if\(display.label/);
  assert.doesNotMatch(nav,/surfaceTint=AksaraUnifiedGlass.userBubble/);
+ // As wide as its words, ambient lines included; over a chat it floats, and a message is never brought to rest under it.
+ assert.match(nav,/val widePresentation=open\|\|recoveryDetails&&display\.label=="Recovery"\n/);
+ assert.match(nav,/else if\(chat==null\)Spacer\(Modifier\.height\(LocalWorkspaceIslandHeight\.current\)\)/);
+ assert.equal(screen.split('+ChatIslandRoom').length-1,2);
  assert.match(byok,/if\(usageExpanded\)/);
  assert.match(byok,/if\(advancedExpanded\)/);
  assert.match(byok,/ProviderBrandIcon\(provider.id,Modifier.size\(ProviderListIconSize\),AksaraColors.muted,navigationInk=true\)/);

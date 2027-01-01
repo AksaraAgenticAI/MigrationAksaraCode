@@ -37,6 +37,7 @@ internal val OpenSourceApplications=listOf(
     OpenSourceApplication("Editor","Concat contributors","AGPL-3.0-or-later","https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25","Media editing using the Concat integration.","Sunting media melalui integrasi Concat."),
     OpenSourceApplication("Warden","Warden contributors","GPL-3.0","https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4","Inspect installed applications and their trackers.","Semak aplikasi terpasang dan penjejaknya."),
     OpenSourceApplication("Browser","Lightning Browser contributors","MPL-2.0","https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4","Browse the web using the Lightning Browser integration.","Layari web melalui integrasi Lightning Browser."),
+    OpenSourceApplication("Ordinary Puzzles","Matteo Mazzarolo","MIT","https://github.com/mmazzarolo/ordinary-puzzles-app/tree/d6bc2441cadadfd7f4a477d8ce4bee1fb7fdcf6a","A number logic game, rewritten for Aksara, with its generated puzzles.","Permainan logik nombor, ditulis semula untuk Aksara, dengan puzzle janaannya."),
 )
 private fun checked(locale:Locale)=TodayShariahReference.checkedOn.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale))
 

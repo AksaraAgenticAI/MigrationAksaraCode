@@ -17,7 +17,8 @@ test("module identities live in one file, in the owner's order, without protecte
  const rows=[...modules.matchAll(/DashboardModule\("([a-z]+)","([^"]+)","([^"]+)"/g)].map(m=>[m[2],m[3]]);
  assert.deepEqual(rows,[["Mochy","Music Player"],["Stream","Videos & Channels"],["Editor","Video Projects"],["Studio","Generative Media"],
   ["Today","Weather & Prayer"],["Crypto","Bitcoin & News"],["Browser","Explore the Web"],["Warden","Network Protection"],
-  ["Gutenberg","Classic Books"],["Philosophy","Words of Wisdom"],["Typewriter","Drafts & Pages"],["Literature","Puisi Gaya Bebas"]]);
+  ["Gutenberg","Classic Books"],["Philosophy","Words of Wisdom"],["Typewriter","Drafts & Pages"],["Literature","Puisi Gaya Bebas"],
+  ["Ordinary Puzzles","Games & Logic"]]);
  for(const [name] of rows.filter(([n])=>!["Studio","Browser","Literature","Today","Gutenberg","Philosophy"].includes(n)))
   for(const [file,source] of [["panel",panel],["screen",screen],["settings",settings]])assert.ok(!source.includes('"'+name+'"'),file+" repeats "+name);
  // Upstream names stay in class names, never in a text a person reads.
@@ -137,7 +138,7 @@ test('A card never says its own name twice',()=>{
  const sources=['android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardModules.kt',
   'android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexDashboard.kt'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
  const cards=[...sources.matchAll(/DashboardModule\("[^"]+","([^"]+)","([^"]+)"/g)];
- assert.equal(cards.length,22);
+ assert.equal(cards.length,23);
  const stem=word=>word.toLowerCase().slice(0,5);
  for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
 });
@@ -145,7 +146,7 @@ test('A card never says its own name twice',()=>{
 test('every Explore logo is black and white', () => {
   const folder = path.join(__dirname, '..', 'android-native/app/src/main/res/drawable');
   const logos = fs.readdirSync(folder).filter(name => /^dashboard_.*\.xml$/.test(name));
-  assert.equal(logos.length, 22);
+  assert.equal(logos.length, 23);
   for (const name of logos) {
     for (const [, hex] of fs.readFileSync(path.join(folder, name), 'utf8').matchAll(/"#(?:[0-9A-F]{2})?([0-9A-F]{6})"/gi)) {
       const channels = [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16));

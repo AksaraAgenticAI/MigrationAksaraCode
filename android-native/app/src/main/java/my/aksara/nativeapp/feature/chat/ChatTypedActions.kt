@@ -40,7 +40,11 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         "media.generate" -> generateMedia(turn, offer, action)
         "memory.manage" -> changeMemory(turn, offer, action)
         "connector.use" -> useConnector(turn, offer, action)
-        "explore.read" -> readExplore(turn, action)
+        "explore.read" -> readExplore(turn, offer, action)
+        "explore.open" -> if (!turn.isCurrent) null else ExploreActions.open(app, action, turn.previous.filter { it.role == "user" }.map { it.text } + turn.question, ::label)
+        "explore.save" -> ExploreActions.save(app, action, turn.previous.lastOrNull { it.role == "assistant" && !it.incomplete }?.text.orEmpty(), ::label) { proposal ->
+            turn.isCurrent && host.approve(proposal) && turn.isCurrent
+        }
         "web.search" -> searchWeb(turn, offer, action)
         "web.read" -> readPage(turn, offer, action)
         "live.weather", "live.prayer" -> liveFact(turn, action)
@@ -153,8 +157,9 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
     }
 
     /** Explore readback is owner-scoped, read-only, and uses the actual module's store. Exact selected data is
-     * approved before it can return to the named originating provider; no fallback is authorized by this card. */
-    private suspend fun readExplore(turn:ChatTurn,action:NativeActionDirective):ChatEvent.Done {
+     * approved before it can return to the named originating provider; no fallback is authorized by this card.
+     * Published works and, for ILMU, the owner's own writing are read without the card: see [ExploreContent.asks]. */
+    private suspend fun readExplore(turn:ChatTurn,offer:Offer,action:NativeActionDirective):ChatEvent.Done {
         if(!turn.nativeEligible||turn.publicOnly||turn.localOnly||!turn.isCurrent||!AdaptiveContextSharing.allowed(app))
             return refused("Explore content sharing is off or unavailable for this turn.", "Perkongsian kandungan Explore dimatikan atau tidak tersedia.")
         val module=action.args.optString("module")
@@ -162,18 +167,21 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         if(!turn.isCurrent||!AdaptiveContextSharing.allowed(app))return refused("Explore access stopped.","Akses Explore dihentikan.")
         // Even failed/ambiguous reads may expose real candidate names locally. Protect the entire turn
         // before any such receipt can enter the archive, rather than only after disclosure approval.
-        host.state.update { v->v.copy(messages=v.messages.map{if(it.id==turn.user.id)it.copy(researchStatus="explore_private_request") else it}) }
-        withContext(NonCancellable){host.persistArchive()}
+        val published=result.access==ExploreContent.Access.PUBLIC
+        if(!published){
+            host.state.update { v->v.copy(messages=v.messages.map{if(it.id==turn.user.id)it.copy(researchStatus="explore_private_request") else it}) }
+            withContext(NonCancellable){host.persistArchive()}
+        }
         if(!turn.isCurrent||!AdaptiveContextSharing.allowed(app))return refused("Explore access stopped.","Akses Explore dihentikan.")
         val text=ExploreContent.safeReference(result.text)
-        if(!result.found)return refused(text).copy(toolsUsed=listOf("explore.read.local"))
-        val approved=host.approve(McpChatTools.Approval(java.util.UUID.randomUUID().toString(),
+        if(!result.found)return refused(text).copy(toolsUsed=if(published)emptyList() else listOf(ExploreContent.LOCAL_TOOL))
+        val approved=!ExploreContent.asks(result.access,action.provider,offer.personalRoute!=null)||host.approve(McpChatTools.Approval(java.util.UUID.randomUUID().toString(),
             action.provider,action.model,"Explore · "+module,text,disclosure=true,
             disclosureSummary="Selected Explore reference only. Review exact data before sending to this provider."))
         if(!approved||!turn.isCurrent||!AdaptiveContextSharing.allowed(app))
-            return refused("Explore data was not shared; approval was declined or expired.","Kandungan Explore tidak dikongsi; kelulusan ditolak atau tamat.").copy(toolsUsed=listOf("explore.read.local"))
+            return refused("Explore data was not shared; approval was declined or expired.","Kandungan Explore tidak dikongsi; kelulusan ditolak atau tamat.").copy(toolsUsed=listOf(ExploreContent.LOCAL_TOOL))
         return ChatEvent.Done(text,"aksara_local",emptyList(),model="native-explore-content",researchStatus="native_observation",
-            toolsUsed=listOf("explore.read"),evidenceLevel="native_observation")
+            toolsUsed=listOf(if(published)ExploreContent.PUBLIC_TOOL else ExploreContent.PRIVATE_TOOL),evidenceLevel="native_observation")
     }
 
     private suspend fun searchWeb(turn: ChatTurn, offer: Offer, action: NativeActionDirective): ChatEvent.Done {

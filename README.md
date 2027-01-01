@@ -61,9 +61,11 @@ Aksara keeps facts and preferences on the phone, across conversations and provid
 
 ### Voice
 
-Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (default), English and Mandarin language selection, and five catalogue voices, **Voice Notes**, **Listening Mode** and on-device translation between ten languages. ILMU AI is the default speech recognition and synthesis engine across speech input, Voice Notes, Voice Chat, Listening Mode, book narration and Live Translation; Android Speech and Sherpa remain offline/fallback options.
+Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference that is spoken from its first sentence, Malay (default), English and Mandarin language selection, and five catalogue voices, **Voice Notes**, **Listening Mode** and on-device translation between ten languages. ILMU AI is the default speech recognition and synthesis engine across speech input, Voice Notes, Voice Chat, Listening Mode, book narration and Live Translation; Android Speech and Sherpa remain offline/fallback options.
 
 ### Explore Aksara
+
+Ask in Chat or Voice Chat to open an app, search in it or save a draft, poem, Studio prompt or empty video project. A save is shown first and needs your tap.
 
 | Application | What it is for |
 | --- | --- |
@@ -79,6 +81,7 @@ Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (de
 | Philosophy | Words of Wisdom, with their sources |
 | Typewriter | Drafts and pages |
 | Literature | Puisi Gaya Bebas and the novel *Antara Cahaya dan Gelap* |
+| Games | Ordinary Puzzles, a number logic game |
 
 All of them are part of Aksara. Nothing else needs installing.
 
@@ -103,7 +106,7 @@ Every feature, its limits and the way a request is handled are in [Features and 
 - Conversations, drafts and memory are encrypted on the phone, and keys are protected by the Android Keystore.
 - A question to a cloud model leaves the phone, with the parts of your history and memory that it needs. **Context Sharing** in Privacy turns that extra context off. The provider's own policy applies to what it receives.
 - A web search sends its search words to a search service.
-- Aksara can be locked with the phone's own fingerprint, face or PIN. **Backup & Restore** makes one file, encrypted with your password.
+- Aksara can be locked with the phone's own fingerprint, face or PIN. **Backup & Restore** makes one file, encrypted with your password. An interrupted restore goes back to what was there before.
 
 ## Build from source
 

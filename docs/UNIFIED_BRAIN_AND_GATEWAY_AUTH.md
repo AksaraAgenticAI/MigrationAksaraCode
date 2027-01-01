@@ -97,9 +97,9 @@ any other setup.
 
 - This is an open paid route, not a secured one. Whoever uses Aksara, or finds the gateway's address, can spend the credit. What
   bounds the loss are the daily, weekly and monthly limits below, the number of requests at once and the gateway's ordinary rate limits.
-- Netlify variables: `ILMU_API_KEY` (the key from the ILMU console). Optional: `ILMU_DAILY_LIMIT_MYR` (default 5), `ILMU_DAILY_LIMIT_PER_IP_MYR` (default 5),
-  `ILMU_WEEKLY_LIMIT_MYR` (default 7, Monday to Sunday in Malaysia time), `ILMU_MONTHLY_LIMIT_MYR` (default 10) and
-  `ILMU_MAX_CONCURRENT` (default 6), `AKSARA_STREAM_LIMIT_SECONDS` (default 30, at most 60: how long Netlify lets the streaming function run. Netlify documents 60, but on 2026-12-27 it ended this site's at 30; raise it only once a longer answer is seen to arrive). Set them for Production only. A deploy must follow a change.
+- Netlify variables: `ILMU_API_KEY` (the key from the ILMU console). Optional: `ILMU_DAILY_LIMIT_MYR` (default 20), `ILMU_DAILY_LIMIT_PER_IP_MYR` (default 20),
+  `ILMU_WEEKLY_LIMIT_MYR` (default 50, Monday to Sunday in Malaysia time), `ILMU_MONTHLY_LIMIT_MYR` (default 80) and
+  `ILMU_MAX_CONCURRENT` (answers at once, default 6), `ILMU_MAX_CONCURRENT_ASR` (open microphones, default 12, at most two for one installation), `ILMU_MAX_CONCURRENT_TTS` (default 6), `AKSARA_STREAM_LIMIT_SECONDS` (default 30, at most 60: how long Netlify lets the streaming function run. Netlify documents 60, but on 2026-12-27 it ended this site's at 30; raise it only once a longer answer is seen to arrive). Set them for Production only. A deploy must follow a change.
 - The key stays on the gateway. A caller cannot send an ILMU key of its own, and the app holds none.
 - Two pools, one key. The key has to belong to the ILMU account that holds the Claw plan. The plan serves `ilmu-nemo-nano` and is never charged
   in ringgit; the credit serves the other two models. Which is asked first (`modelsFor`):

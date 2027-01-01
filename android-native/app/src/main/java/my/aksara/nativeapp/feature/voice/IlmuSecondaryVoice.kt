@@ -22,7 +22,7 @@ internal object IlmuVoiceConsent {
 }
 
 internal object IlmuSecondaryVoice {
-    val transport by lazy { IlmuVoiceTransport(BackendRoutes.configuredOrigin, SharedHttp.base, InstallationToken::current) }
+    val transport by lazy { IlmuVoiceTransport(BackendRoutes.configuredOrigin, SharedHttp.base, InstallationToken::current, InstallationToken::rejected) }
     fun language(tag: String): String = tag.substringBefore('-').lowercase(java.util.Locale.ROOT).takeIf { it.length == 2 } ?: "auto"
     const val FRAME_BYTES = 1280 // PCM16, mono, 16000 Hz, 40 ms
 

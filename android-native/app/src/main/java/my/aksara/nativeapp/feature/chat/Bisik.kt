@@ -36,7 +36,7 @@ internal fun bisikState(a: WorkspaceActivity?, failure: String?): String = when 
     a.label == "Model" && a.status == "Verifying Model" -> "Verifying"
     a.label == "Model" && a.status == "Waiting for Network" -> "Reconnecting"
     a.label == "Cortex" || a.label == "Ubuntu" -> "Executing"
-    a.label == "Research" -> "Searching"
+    a.label == "Gutenberg" -> "Downloading"
     a.label == "Generate Image" -> "Creating"
     a.label == "Generate Video" -> "Rendering"
     a.label == "Notice" -> "Idle"
@@ -106,8 +106,10 @@ internal fun Bisik(state: String, motion: Boolean, modifier: Modifier = Modifier
                         view.playBisik("Open", false, true)
                         view.playBisik("Typing", true, true)
                     } else {
-                        if (laptop && clip in setOf("Idle", "Completed")) view.playBisik("Close", false, true)
+                        // Put the laptop away first. Only a stop or an error is shown at once.
+                        val close = laptop && clip !in setOf("Error", "Cancelled")
                         laptop = false
+                        if (close) view.playBisik("Close", false, true)
                         if (!greeted && clip == "Idle") {
                             greeted = true
                             view.playBisik("Greeting", false, true)

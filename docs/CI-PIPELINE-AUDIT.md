@@ -15,8 +15,8 @@ How the repository builds, checks and releases Aksara. Signing and the owner's r
 | `native-engines.yml` | called by the two above | The Editor engine and Sherpa: kept while their inputs stay the same, built otherwise |
 | `cortex-agent-preflight.yml` | pull request | Cortex and OpenCode host contract |
 | `mcp-public-runtime.yml` | pull request, manual | Public MCP runtime contract |
-| `android-sbom.yml` | pull request, manual | Dependency inventory |
-| `voice-model-evaluation.yml` | pull request, manual | Voice model evaluation |
+| `android-sbom.yml` | pull request, manual | Dependency inventory. The build job can only read; a second job, which runs no repository code, commits the two generated license files |
+| `voice-model-evaluation.yml` | pull request, manual | Voice model evaluation, with its Python packages pinned by file hash |
 
 `main` requires `source-check` and `android-compile`. The second one only collects results: `android-debug` compiles and
 runs the JVM tests, `android-release` packages the release and runs the upgrade check, and `android-device` runs the

@@ -95,6 +95,10 @@ class CortexBackupTest {
         assertFalse("Timed out child remains alive",child.isAlive)
         assertTrue("Deadline was deferred: ${elapsed}ms",elapsed<2_000)
     }
+    @Test fun aLargeHomeThatTakesLongerThanAFewSecondsIsStillMeasured(){
+        assertTrue(CortexArchive.MEASURE_TIMEOUT_MS>=60_000)
+        assertEquals(1024L,CortexArchive.measure(home.path,{ProcessBuilder("sh","-c","sleep 6; echo 'Total bytes written: 1024' >&2").start()}))
+    }
     @Test fun measurementRejectsFatalTarEvenWithTotals(){
         assertThrows(IOException::class.java){
             CortexArchive.measure(home.path,{ProcessBuilder("sh","-c","echo 'Total bytes written: 1024' >&2; exit 2").start()})
