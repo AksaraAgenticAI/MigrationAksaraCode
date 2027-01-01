@@ -306,6 +306,18 @@ class UnifiedContextEngineTest {
         }
     }
 
+    @Test fun aQuestionInShortFormsIsAlsoAskedInFullAndLosesNothing()=runBlocking{
+        val asked=mutableListOf<String>()
+        val plain=CloseEmbedding(mapOf("Tompok" to .1f))
+        val runtime=object:TextEmbeddingRuntime{override fun embed(text:String,purpose:EmbeddingPurpose):FloatArray{if(purpose==EmbeddingPurpose.QUERY)asked+=text;return plain.embed(text,purpose)}}
+        val notes="[Pengetahuan pengguna] Kucing => Tompok\n[Pengetahuan pengguna] Klinik => Bangi"
+        val engine=UnifiedContextEngine(FakeIndex(),runtime,"e5-test-v1")
+        assertEquals(2,engine.retrieve(emptyList(),"keje aku ape",notes,true).memoryTopics.size)
+        assertEquals(listOf("keje aku ape","kerja aku apa"),asked.distinct())
+        asked.clear();engine.retrieve(emptyList(),"apa kerja saya",notes,true)
+        assertEquals("No second call for a question in full words",listOf("apa kerja saya"),asked)
+    }
+
     @Test fun whenMemoryIsLargerThanItsRoomTheBestMatchesStay()=runBlocking{
         val pets=listOf("[Pengetahuan pengguna] Kucing => Tompok","[Pengetahuan pengguna] Klinik => doktor haiwan Bangi")
         // First in the list: recency alone would drop them.

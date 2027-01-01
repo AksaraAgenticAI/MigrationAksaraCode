@@ -370,7 +370,14 @@ internal class UnifiedContextEngine(
             ensureActive()
             embeddingRuntime.embed(part,EmbeddingPurpose.QUERY)
         }
-        val canonicalMatches=vectors.flatMap{canonicalTopics(memoryNotes,it,maxHistoryChars)}.distinct()
+        // A note is written in full words. A question in short forms is also asked in full, first; nothing that the
+        // question as typed finds is lost. The archive keeps the typed words, because its turns were typed the same way.
+        val spelled=MalaySlang.spelled(question)
+        val noteVectors=if(spelled==question)vectors else semanticQueryWindows(spelled).map{part->
+            ensureActive()
+            embeddingRuntime.embed(part,EmbeddingPurpose.QUERY)
+        }+vectors
+        val canonicalMatches=noteVectors.flatMap{canonicalTopics(memoryNotes,it,maxHistoryChars)}.distinct()
         val memoryTopics=canonicalMatches.filterNot{it.startsWith(skillTopicPrefix)}
         val skillTopics=canonicalMatches.filter{it.startsWith(skillTopicPrefix)}.map{it.removePrefix(skillTopicPrefix)}
         val matches=vectors.flatMap{vectorIndex.search(it,modelVersion,8)}

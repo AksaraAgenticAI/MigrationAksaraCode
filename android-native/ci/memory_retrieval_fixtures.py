@@ -2,7 +2,51 @@
 
 The notes use the form the application saves ("topic => value"), one line per fact. A question names the topic of the note
 that answers it. Nothing in this file changes E5, a threshold or how memory is recalled: it only measures.
+
+Short forms are written out before a note is looked for. The word list is read from the application's own MalaySlang.kt.
 """
+from pathlib import Path
+import re
+
+SOURCE = Path(__file__).resolve().parents[1] / "app/src/main/java/my/aksara/nativeapp/feature/chat/MalaySlang.kt"
+
+
+def _words(name, text):
+    return set(re.findall(r'"([^"]+)"', re.search(rf"val {name}=setOf\((.*?)\)", text)[1]))
+
+
+_kotlin = SOURCE.read_text(encoding="utf-8")
+WRITTEN = {short: row.split("=")[0].strip()
+           for row in re.search(r'WORDS="""(.*?)"""', _kotlin, re.S)[1].splitlines() if "=" in row
+           for short in row.split("=")[1].split()}
+FILLERS, NEGATED = _words("fillers", _kotlin), _words("negated", _kotlin)
+
+
+def spelled(question):
+    """What MalaySlang.spelled does; MalaySlangTest holds the application to the pairs in SPELLED."""
+    found = list(re.finditer(r"[^\W_]+", question))
+
+    def full(word):
+        return word if len(word) > 1 and word.isupper() else WRITTEN.get(word.lower(), word)
+
+    parts, start, changed = [], 0, False
+    for index, match in enumerate(found):
+        word = match[0]
+        following = full(found[index + 1][0]).lower() if index + 1 < len(found) else ""
+        new = "" if word in FILLERS else "tidak" if word == "x" and following in NEGATED | {"tidak boleh"} else full(word)
+        parts += [question[start:match.start()], new]
+        start, changed = match.end(), changed or new != word
+    return re.sub(r"\s+", " ", "".join(parts) + question[start:]).strip() if changed else question
+
+
+SPELLED = {
+    "dok mana weh aku skang": "duduk mana aku sekarang",
+    "aku keje ape": "aku kerja apa",
+    "air fevret aku ape": "air kegemaran aku apa",
+    "aku x leh mkn ape": "aku tidak boleh makan apa",
+    "Keje aku ape ek?": "kerja aku apa ?",
+    "camne nk gi umah kwn": "macam mana nak pergi rumah kawan",
+}
 NOTES = {
     "nama kucing": "Tompok",
     "tempat tinggal": "Taiping, Perak",
@@ -51,6 +95,16 @@ QUESTIONS = [
     ("slang", "hujung minggu aku slalu wat pe", "hobi"),
     ("slang", "nak teman main badminton, aku main hari ape ek", "sukan"),
     ("slang", "air fevret aku ape", "minuman kegemaran"),
+    # Added after the word list was first drafted.
+    ("slang", "aku x leh mkn ape", "alahan makanan"),
+    ("slang", "sape nama kucing aku weh", "nama kucing"),
+    ("slang", "kete aku ape", "kereta"),
+    ("slang", "kaler fevret aku ape", "warna kegemaran"),
+    # Short forms the list does not have: what still has to be found without it.
+    ("slang", "aku ni kojenye ape sebenornye", "pekerjaan"),
+    ("slang", "kokcing aku name ape", "nama kucing"),
+    ("slang", "aku slalu minum ape pagi2", "minuman kegemaran"),
+    ("slang", "adik pompuan aku keje mane", "sister"),
 ]
 # A fact that was corrected: topic, old value, new value, question. The old line leaves the notes, as the application does.
 CORRECTIONS = [
@@ -67,7 +121,7 @@ FORGOTTEN = [
 ]
 # The least that must hold. Measured once with the pinned model and set below that, so that a different model, tokenizer
 # or pooling fails here; not a claim about quality.
-MINIMUM = {"first": 18, "first_three": 20}
+MINIMUM = {"first": 25, "first_three": 30}
 
 
 def line(topic, value):
@@ -80,6 +134,8 @@ def self_test():
     assert {kind for kind, _, _ in QUESTIONS} == {"ms", "en", "rojak", "slang"}
     assert all(NOTES[topic] == old and old != new for topic, old, new, _ in CORRECTIONS)
     assert all(topic in topics for topic, _ in FORGOTTEN)
+    assert all(spelled(typed) == full for typed, full in SPELLED.items())
+    assert spelled("3 x 4 berapa") == "3 x 4 berapa" and spelled("printer HP") == "printer HP"
 
 
 def measure(embed, minimum_similarity):
@@ -93,7 +149,7 @@ def measure(embed, minimum_similarity):
         return vectors[text]
 
     def ranked(question, notes):
-        query = embed(question, "query")
+        query = embed(spelled(question), "query")
         return sorted(((float(query @ passage(line(t, v))), t, v) for t, v in notes.items()), reverse=True)
 
     rows = []

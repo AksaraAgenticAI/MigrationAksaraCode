@@ -221,7 +221,7 @@ object ContextPolicy {
 
     fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false,dreamingSources:Set<String> = emptySet(),earlier:List<String> = emptyList()):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
-        val questionTokens=tokens(question)
+        val questionTokens=tokens(question)+tokens(MalaySlang.spelled(question))
         val target=expandConceptTokens(questionTokens)
         val lines=OwnerBirth.asAge(NativeMemoryIntegrity.consolidateForDelivery(notes).trim().lines().map{it.trim()}).filter{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&(!NativeSemanticRetrieval.blocksMemory(it)||localOnly&&AksaraMemoryProfile.isLocalWebsiteNote(it))}
         val active=ledger?.skills?.associateBy{it.topic.trim().lowercase(Locale.ROOT)}.orEmpty()
