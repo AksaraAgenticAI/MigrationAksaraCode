@@ -58,7 +58,7 @@ test("Journal refresh verifies licence and repository URL only, cache preserved 
  assert.match(page,/If-None-Match/);
  assert.match(page,/journalVerified\(app,htmlUrl,spdx\)/);
  assert.doesNotMatch(page,/stargazers|forks_count|watchers/);
- assert.match(page,/Atribusi ialah kewajipan\. Penghargaan ialah pilihan\./);
+ assert.doesNotMatch(page,/Attribution is an obligation|Atribusi ialah kewajipan/);
  assert.match(page,/AksaraButton\("View Repo"/);
  assert.match(page,/uiLabel\("Source","Sumber"\)/);
  assert.match(page,/PageRefresh\.run\(\{refreshOpenSourceJournal\(context\)\}\)/);
@@ -67,6 +67,8 @@ test("Journal refresh verifies licence and repository URL only, cache preserved 
 
 test("Journal is an editorial card directory separate from legal notices",()=>{
  const journal=page.slice(page.indexOf("@Composable internal fun OpenSourceJournal"));
+ assert.match(journal,/Row\(Modifier\.fillMaxWidth\(\),verticalAlignment=androidx\.compose\.ui\.Alignment\.CenterVertically\)\{\s*AksaraText\("Open Source Journal",Modifier\.weight\(1f\),size=18f,weight=650\)\s*WorkspaceHeaderIcon\("refresh"/);
+ assert.match(journal,/\}\s*for\(app in OpenSourceApplications\)\{\s*JournalCard\(/);
  assert.match(journal,/JournalCard\(/);
  assert.match(journal,/app\.descriptionEn,app\.descriptionMs/);
  assert.match(journal,/app\.origin\+" · "\+app\.license/);

@@ -342,9 +342,7 @@ The former header Chat | Code selector is replaced by a bottom destination bar: 
   Conditional ETag requests are sequential and unauthenticated; a rate limit
   or any failed check leaves the cached Journal exactly as shown, with the
   failure reported through the Dynamic Island. There is no auto-refresh.
-- The Journal subtitle is localised: "Attribution is an obligation.
-  Appreciation is a choice." in English and "Atribusi ialah kewajipan.
-  Penghargaan ialah pilihan." in Malay.
+- The Journal header contains only “Open Source Journal” and the existing refresh icon on the same row. Cards begin directly underneath; no subtitle.
 - Journal and Licences repository links are labelled "View Repo";
   non-repository data sources keep the "Source" label.
 

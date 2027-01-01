@@ -223,8 +223,6 @@ private suspend fun <T> journalResponse(call:Call,read:(Response)->T):T =
                 }
             })
         }
-        AksaraText(uiLabel("Attribution is an obligation. Appreciation is a choice.",
-            "Atribusi ialah kewajipan. Penghargaan ialah pilihan."),size=12f,line=17f,color=AksaraUnifiedGlass.secondary)
         for(app in OpenSourceApplications){
             JournalCard(
                 name=app.name,
