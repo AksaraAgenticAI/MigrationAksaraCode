@@ -4,7 +4,7 @@ const CHAT_PROVIDERS=Object.freeze(require("./lib/aksara-providers.generated.jso
 const SEA_REASONING="aisingapore/Llama-SEA-LION-v3.5-70B-R";
 const SEA_INSTRUCT="aisingapore/Qwen-SEA-LION-v4.5-27B-IT";
 function seaModel(env=process.env){return env.SEALION_MODEL===SEA_INSTRUCT?SEA_INSTRUCT:SEA_REASONING;}
-const NARA_MODELS=Object.freeze(["mistral-medium-free","glm-5.3-flash-free","muse-ember-1.1-free","subq-savant-1.4"]);
+const NARA_MODELS=Object.freeze(["mistral-medium-free","glm-5.3-flash-free"]);
 // Approved free CrowLLM chat models, steadiest first. CrowLLM adds and retires free models without notice, so the first one its
 // live price list still offers at zero is used; a single fixed name would silently take the whole provider out of service.
 const CROW_MODELS=Object.freeze(["laguna-xs-2.1:free","nemotron-3.5-super-vl-120b-a12b:free","glm-5.3-flash:free"]);
