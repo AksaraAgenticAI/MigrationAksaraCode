@@ -16,6 +16,14 @@ internal enum class SaraShot(val head: Float, val height: Float) { WAIST(.285f, 
 internal class VrmRenderer(private val model: VrmModel) {
     private class Shape(val vertices: Int, val moving: Int, val fresh: FloatBuffer?, val from: FloatArray, val into: FloatArray?)
     private val program: Int
+    private val shadow = IntArray(1)
+    private val depth = IntArray(1)
+    private val shadowSize = 1536
+    private var casting = false
+    private var wire = false
+    private val edgesByPart = HashMap<Int, Int>()
+    private val wireOverlay = android.util.Log.isLoggable("SaraWire", android.util.Log.DEBUG)
+    private val uvChecker = android.util.Log.isLoggable("SaraUV", android.util.Log.DEBUG)
     private val uniform = HashMap<String, Int>()
     private val shapes: List<Shape>
     private val ranges: List<IntArray>
@@ -48,6 +56,23 @@ internal class VrmRenderer(private val model: VrmModel) {
         for (i in boneMaps.indices) {
             boneMaps[i] = name(); GL.glBindTexture(GL.GL_TEXTURE_2D, boneMaps[i])
             GL.glTexStorage2D(GL.GL_TEXTURE_2D, 1, GL.GL_RGBA32F, 4, max(1, model.skins[i].joints.size)); sharp()
+        }
+        val prior = IntArray(1)
+        GL.glGetIntegerv(GL.GL_FRAMEBUFFER_BINDING, prior, 0)
+        GL.glGenFramebuffers(1, shadow, 0)
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, shadow[0])
+        depth[0] = name()
+        bind(8, depth[0])
+        GL.glTexStorage2D(GL.GL_TEXTURE_2D, 1, GL.GL_DEPTH_COMPONENT24, shadowSize, shadowSize)
+        sharp()
+        GL.glFramebufferTexture2D(GL.GL_FRAMEBUFFER, GL.GL_DEPTH_ATTACHMENT, GL.GL_TEXTURE_2D, depth[0], 0)
+        GL.glDrawBuffers(1, intArrayOf(GL.GL_NONE), 0)
+        GL.glReadBuffer(GL.GL_NONE)
+        val complete = GL.glCheckFramebufferStatus(GL.GL_FRAMEBUFFER) == GL.GL_FRAMEBUFFER_COMPLETE
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, prior[0])
+        if (!complete) {
+            GL.glDeleteFramebuffers(1, shadow, 0)
+            shadow[0] = 0
         }
         check(GL.glGetError() == GL.GL_NO_ERROR) { "OpenGL refused the character" }
     }
@@ -123,7 +148,45 @@ internal class VrmRenderer(private val model: VrmModel) {
         }
         // Lines come right after the solid parts and before what can be seen through.
         val (solid, clear) = order.partition { model.materials[model.draws[it].material].blend != VrmBlend.BLEND }
+        GL.glUniform1i(at("shadowMap"), 8)
+        GL.glUniform1i(at("checker"), if (uvChecker) 1 else 0)
+        GL.glUniform1i(at("shadows"), if (shadow[0] != 0) 1 else 0)
+        bind(8, white)
+        if (shadow[0] != 0) {
+            val prior = IntArray(1)
+            GL.glGetIntegerv(GL.GL_FRAMEBUFFER_BINDING, prior, 0)
+            val matrix = FloatArray(16)
+            val sun = FloatArray(16)
+            val projection = FloatArray(16)
+            val scale = rig.scale
+            val sign = if (model.first) 1f else -1f
+            val y = rig.eyes - .36f * scale
+            val l = world.toLight
+            android.opengl.Matrix.setLookAtM(sun, 0, sign*l[0]*3f*scale, y+l[1]*3f*scale,
+                sign*l[2]*3f*scale, 0f,y,0f, 0f,1f,0f)
+            android.opengl.Matrix.orthoM(projection,0,-scale,scale,-scale,scale,scale,5f*scale)
+            android.opengl.Matrix.multiplyMM(matrix,0,projection,0,sun,0)
+            GL.glUniformMatrix4fv(at("lightMatrix"),1,false,matrix,0)
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER,shadow[0])
+            GL.glViewport(0,0,shadowSize,shadowSize)
+            GL.glClear(GL.GL_DEPTH_BUFFER_BIT)
+            GL.glUniform1i(at("depthPass"),1)
+            casting = true
+            solid.forEach { part(it,rig,false) }
+            casting = false
+            GL.glUniform1i(at("depthPass"),0)
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER,prior[0])
+            GL.glViewport(0,0,width,height)
+            bind(8,depth[0])
+        }
         solid.forEach { part(it, rig, false) }; solid.forEach { part(it, rig, true) }; clear.forEach { part(it, rig, false) }
+        if (wireOverlay) {
+            wire = true
+            GL.glUniform1i(at("wire"),1)
+            solid.forEach { part(it,rig,false) }
+            GL.glUniform1i(at("wire"),0)
+            wire = false
+        }
         GL.glBindVertexArray(0)
     }
     private fun bind(unit: Int, texture: Int) { GL.glActiveTexture(GL.GL_TEXTURE0 + unit); GL.glBindTexture(GL.GL_TEXTURE_2D, texture) }
@@ -134,7 +197,7 @@ internal class VrmRenderer(private val model: VrmModel) {
         if (line && m.outline <= 0f) return
         if (m.twoSided && !line) GL.glDisable(GL.GL_CULL_FACE) else { GL.glEnable(GL.GL_CULL_FACE); GL.glCullFace(if (line) GL.GL_FRONT else GL.GL_BACK) }
         if (m.blend == VrmBlend.BLEND) { GL.glEnable(GL.GL_BLEND); GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE_MINUS_SRC_ALPHA) } else GL.glDisable(GL.GL_BLEND)
-        GL.glDepthMask(m.writesDepth)
+        GL.glDepthMask(casting || (!wire && m.writesDepth))
         bind(0, map(m.baseMap, white)); bind(1, map(m.shadeMap, white)); bind(2, map(m.glowMap, white)); bind(3, map(m.normalMap, black)); bind(4, map(m.matcap, black)); bind(6, map(m.outlineMap, white)); bind(7, map(m.detailMap, black))
         GL.glUniform1i(at("detail"), if (textures.getOrElse(m.detailMap) { 0 } != 0) m.detail!!.ordinal + 1 else 0)
         if (g.skin >= 0) bind(5, boneMaps[g.skin])
@@ -144,10 +207,30 @@ internal class VrmRenderer(private val model: VrmModel) {
         GL.glUniform2f(at("edge"), m.dark, m.light); GL.glUniform1f(at("cutoff"), if (m.blend == VrmBlend.CUTOUT) max(m.cutoff, .004f) else 0f); GL.glUniform1i(at("solid"), if (m.blend == VrmBlend.OPAQUE) 1 else 0)
         GL.glUniform1i(at("line"), if (line) 1 else 0); GL.glUniform1f(at("outline"), if (line) m.outline else 0f); GL.glUniform1i(at("widthChannel"), m.outlineChannel)
         GL.glUniform4f(at("lineColour"), m.outlineColour[0], m.outlineColour[1], m.outlineColour[2], m.outlineLit)
-        GL.glBindVertexArray(shapes[d.geometry].vertices); GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, ranges[index][0]); GL.glDrawElements(GL.GL_TRIANGLES, ranges[index][1], GL.GL_UNSIGNED_INT, 0)
+        GL.glBindVertexArray(shapes[d.geometry].vertices)
+        if (wire) {
+            val buffer = edgesByPart.getOrPut(index) {
+                val edges = ByteBuffer.allocateDirect(d.indices.size * 8).order(ByteOrder.nativeOrder()).asIntBuffer()
+                for (i in 0 until d.indices.size - 2 step 3) {
+                    val a = d.indices[i]; val b = d.indices[i+1]; val c = d.indices[i+2]
+                    edges.put(a).put(b).put(b).put(c).put(c).put(a)
+                }
+                edges.flip()
+                make().also {
+                    GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER,it)
+                    GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER,edges.remaining()*4,edges,GL.GL_STATIC_DRAW)
+                }
+            }
+            GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER,buffer)
+            GL.glDrawElements(GL.GL_LINES,d.indices.size / 3 * 6,GL.GL_UNSIGNED_INT,0)
+            return
+        }
+        GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, ranges[index][0]); GL.glDrawElements(GL.GL_TRIANGLES, ranges[index][1], GL.GL_UNSIGNED_INT, 0)
     }
 
     fun release() {
+        GL.glDeleteFramebuffers(1,shadow,0)
+        GL.glDeleteTextures(1,depth,0)
         GL.glDeleteProgram(program); val all = (textures.filter { it != 0 } + boneMaps.toList() + white + black).toIntArray(); GL.glDeleteTextures(all.size, all, 0)
         GL.glDeleteBuffers(buffers.size, buffers.toIntArray(), 0); GL.glDeleteVertexArrays(arrays.size, arrays.toIntArray(), 0)
     }

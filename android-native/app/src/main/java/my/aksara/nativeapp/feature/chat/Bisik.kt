@@ -54,7 +54,7 @@ private suspend fun ImageView.playBisik(clip: String, loop: Boolean, motion: Boo
     if (drawable !is AnimatedImageDrawable) return
     drawable.repeatCount = if (loop) AnimatedImageDrawable.REPEAT_INFINITE else 0
     // No framework animation callbacks: queued callbacks can outlive a disposed view.
-    // Timings from the 16 fps Blender timeline, in milliseconds.
+    // Timings from the 32 fps Blender timeline, in milliseconds.
     try {
         drawable.start()
         if (loop) awaitCancellation()
@@ -72,7 +72,15 @@ private suspend fun ImageView.playBisik(clip: String, loop: Boolean, motion: Boo
 internal fun Bisik(state: String, motion: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val view = remember(context) { ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER } }
+    // Enlarge the artwork around its centre within the fixed 72 dp header.
+    // Keep the 64 dp layout slot and the same hit testing and alignment.
+    val view = remember(context) {
+        ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleX = 68f / WorkspaceBisikSize.value
+            scaleY = scaleX
+        }
+    }
     // All clips use the same 192×192 canvas; use FIT_CENTER so the entire animated silhouette
     // (including gestures and props that reach the asset edges) is visible without clipping.
     AndroidView(factory = { view }, modifier = modifier.size(WorkspaceBisikSize).testTag("bisik-header"))
@@ -98,7 +106,7 @@ internal fun Bisik(state: String, motion: Boolean, modifier: Modifier = Modifier
                         view.playBisik("Open", false, true)
                         view.playBisik("Typing", true, true)
                     } else {
-                        if (laptop && clip == "Idle") view.playBisik("Close", false, true)
+                        if (laptop && clip in setOf("Idle", "Completed")) view.playBisik("Close", false, true)
                         laptop = false
                         if (!greeted && clip == "Idle") {
                             greeted = true
@@ -106,6 +114,8 @@ internal fun Bisik(state: String, motion: Boolean, modifier: Modifier = Modifier
                         }
                         val repeat = clip !in setOf("Ambient", "Greeting", "Completed", "Error", "Cancelled", "Remembering")
                         view.playBisik(clip, repeat, true)
+                        // A one-shot reaction returns to breathing until the next event.
+                        if (!repeat) view.playBisik("Idle", true, true)
                     }
                 }
             } catch (error: java.io.IOException) {

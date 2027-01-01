@@ -37,8 +37,13 @@ internal class SaraActor(seed: Int = 7) {
 
     val pose = VrmPose()
     private var time = 0.0
+    private val idleRandom = Random(seed xor 19317)
+    private var idleAt = 3.6
+    private var idleSide = 0
+    private var idleLength = 3.8
     private val goal = FloatArray(Bone.entries.size * 3); private val speed = FloatArray(goal.size); private val at = FloatArray(goal.size)
     private val fingerGoal = floatArrayOf(.25f, .25f); private val fingerAt = floatArrayOf(.25f, .25f)
+    private val handMotion = SaraHandMotion()
     private val lips = FloatArray(5); private val feel = FloatArray(4)
     private var blinkAt = 1.8; private var blink = -1.0; private var twice = false
     private val attention = Attention()
@@ -111,6 +116,27 @@ internal class SaraActor(seed: Int = 7) {
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
+        // Offset the hands in time. Leave quiet pauses and yield to real cues.
+        if (speaking || listening || thinking || music || touch) idleAt = time + 3.6
+        if (time >= idleAt + idleLength) {
+            idleAt = time + 3.0 + idleRandom.nextDouble()*5.5
+            idleLength = 3.2 + idleRandom.nextDouble()*2.3
+            idleSide = 1-idleSide
+        }
+        val phase = ((time-idleAt)/idleLength).toFloat()
+        val idle = smooth(phase*3f)*smooth((1f-phase)*2.8f)
+        for (i in 0..1) {
+            val lift = if (i == idleSide) idle else 0f
+            pose.reachWeight[i] = ease(pose.reachWeight[i], lift, 6f)
+            if (lift > 0f) {
+                val sign = if (i == 0) -1f else 1f
+                lean(if (i == 0) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER,0f,sign*.055f*lift,-sign*.045f*lift)
+                lean(if (i == 0) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM,-.09f*lift,sign*.72f*lift,-sign*.08f*lift)
+                lean(if (i == 0) Bone.LEFT_HAND else Bone.RIGHT_HAND,-.28f*lift,sign*.16f*lift,sign*.12f*lift)
+                lean(Bone.CHEST, .014f*lift,sign*.04f*lift,0f)
+                fingerGoal[i] -= .15f*lift
+            }
+        }
         // The head: to one side when she listens, away and up when she thinks, a small nod with her own words.
         val nod = sin(time * 2.1).toFloat() * .035f * heard * (if (singing) .4f else 1f)
         val headX = when { thinking -> -.09f; listening -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod
@@ -166,6 +192,17 @@ internal class SaraActor(seed: Int = 7) {
         for (b in listOf(Bone.LEFT_THIGH, Bone.RIGHT_THIGH)) pose.add(b, 0f, -o[1], -o[2] - pose.shift / LEG)
         pose.rise = -lift * .006f + breath(0.0) * .0012f
         pose.leftFingers = fingerAt[0]; pose.rightFingers = fingerAt[1]
+        for (i in 0..1) {
+            val active = (abs(at[(if (i == 0) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM).ordinal * 3 + 1]) - .28f).coerceIn(0f, 1f)
+            handMotion.advance(pose, i, dt, time, active, talk, thinking && i == 1, listening, gesture == 5)
+            val sign = if (i == 0) -1f else 1f
+            // Forearm leads and the wrist trails a spoken phrase instead of holding a fixed paddle.
+            val pulse = (sin(time * 3.1 - i * .8) * .65 + sin(time * 5.3 - i) * .35).toFloat()
+            pose.add(if (i == 0) Bone.LEFT_HAND else Bone.RIGHT_HAND,
+                active * (.095f * pulse + .10f * talk * mark),
+                sign * active * (.13f * pulse + .09f * talk),
+                sign * active * .08f * drift(8+i, 2.7+i*.4))
+        }
         eyes(dt, touch, toX, toY); face(dt)
         return pose
     }

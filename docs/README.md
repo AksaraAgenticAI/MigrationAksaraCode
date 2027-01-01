@@ -14,6 +14,7 @@ Keep these correct when the behaviour they describe changes.
 | [Aksara Forge](../forge/README.md) | Development governance, evidence rules and the change planner |
 | [Features and how they work](FEATURES.md) | Every feature, how a request is handled, and how Cortex runs |
 | [Bisik product identity](BISIK_BRANDING.md) | Approved branding, runtime identity, mask safety and dashboard pill acceptance |
+| [Aksara Anima](AKSARA_ANIMA.md) | Bisik rig, Sara motion and renderer verification |
 | [Explore appearance regression](EXPLORE_APPEARANCE_REGRESSION.md) | Root cause, shared palette and all-theme visual evidence |
 | [Aksara Global UI Design Contract](GLOBAL_UI_DESIGN_CONTRACT.md) | Locked interface design. Read before any UI change |
 | [Permission inventory](PERMISSIONS.md) | Every Android permission: owner, moment of request, behaviour after refusal |

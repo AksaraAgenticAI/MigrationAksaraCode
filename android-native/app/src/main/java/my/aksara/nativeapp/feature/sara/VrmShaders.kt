@@ -22,6 +22,10 @@ uniform sampler2D widthMap;
 uniform bool skinned;
 uniform float outline;
 uniform int widthChannel;
+uniform mat4 lightMatrix;
+uniform bool depthPass;
+uniform bool wire;
+out vec4 lightClip;
 out vec3 vNormal;
 out vec3 vPosition;
 out vec2 vUv;
@@ -38,11 +42,19 @@ void main() {
   vNormal = mat3(view) * n;
   vPosition = (view * p).xyz;
   vUv = uv;
-  gl_Position = camera * view * p;
+  lightClip = lightMatrix * p;
+  gl_Position = depthPass ? lightClip : camera * view * p;
+  if (wire) gl_Position.z -= 0.00025 * gl_Position.w;
 }
 """
     const val FRAGMENT = """#version 300 es
 precision highp float;
+in vec4 lightClip;
+uniform bool depthPass;
+uniform bool wire;
+uniform bool checker;
+uniform bool shadows;
+uniform highp sampler2D shadowMap;
 in vec3 vNormal;
 in vec3 vPosition;
 in vec2 vUv;
@@ -74,7 +86,7 @@ vec3 encode(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(
 // Over the iris: the lid shades it from above, light gathers in it below, and the mirrored window lies on top of both.
 vec4 eye(vec4 window, vec4 map) {
   vec2 q = (map.rg - 0.5) / 0.45;
-  float lid = 0.70 * smoothstep(0.35, -1.0, q.y);
+  float lid = 0.70 * (1.0 - smoothstep(-1.0, 0.35, q.y));
   vec2 pool = (q - vec2(-toLight.x * 0.35, 0.55)) * vec2(1.0, 1.5);
   float deep = 0.50 * exp(-dot(pool, pool) * 3.2);
   vec4 c = vec4(vec3(0.030, 0.018, 0.120) * lid, lid);
@@ -82,12 +94,34 @@ vec4 eye(vec4 window, vec4 map) {
   c = c * (1.0 - window.a) + vec4(window.rgb * window.a, window.a);
   return vec4(c.rgb / max(c.a, 1e-4), c.a);
 }
+float visibility(vec3 n) {
+  if (!shadows) return 1.0;
+  vec3 p = lightClip.xyz / lightClip.w * 0.5 + 0.5;
+  if (any(lessThan(p, vec3(0))) || any(greaterThan(p, vec3(1)))) return 1.0;
+  vec2 stepUV = 1.0 / vec2(textureSize(shadowMap, 0));
+  float bias = 0.00045 + 0.0015 * (1.0 - max(dot(n,toLight),0.0));
+  float sum = 0.0;
+  for (int y=-1;y<=1;++y) for (int x=-1;x<=1;++x)
+    sum += step(p.z-bias, textureLod(shadowMap, p.xy+vec2(x,y)*stepUV, 0.0).r);
+  return sum / 9.0;
+}
+float ggx(vec3 n, vec3 v, float roughness) {
+  vec3 h = normalize(v+toLight);
+  float nl=max(dot(n,toLight),0.0), nv=max(dot(n,v),0.001);
+  float nh=max(dot(n,h),0.0), vh=clamp(dot(v,h),0.0,1.0);
+  float a2=pow(roughness,4.0), d=nh*nh*(a2-1.0)+1.0;
+  float k=(roughness+1.0)*(roughness+1.0)/8.0;
+  float g=nl/(nl*(1.0-k)+k)*nv/(nv*(1.0-k)+k);
+  float fresnel=0.04+0.96*pow(1.0-vh,5.0);
+  return fresnel*g*a2/(12.56637*d*d*nv);
+}
 void main() {
   vec4 t = texture(baseMap, detail == 1 ? vUv - slide : vUv) * base;
   vec4 more = detail > 0 ? texture(detailMap, vUv) : vec4(0.0);
   if (detail == 1) t = eye(t, more);
   float alpha = solid ? 1.0 : t.a;
   if (cutoff > 0.0) { if (t.a < cutoff) discard; alpha = 1.0; }
+  if (depthPass) { colour=vec4(0.0); return; }
   vec3 n = normalize(gl_FrontFacing || line ? vNormal : -vNormal);
   if (bump > 0.0 && !line) {
     // The texture's own directions, from how it lies on the surface here.
@@ -103,6 +137,13 @@ void main() {
   }
   float lit = clamp((dot(n, toLight) - edge.x) / max(edge.y - edge.x, 1e-4), 0.0, 1.0);
   vec3 c = mix(texture(shadeMap, vUv).rgb * shade, t.rgb, lit) * light;
+  float key = visibility(n);
+  vec3 fillDir = normalize(vec3(0.8,0.15,0.5));
+  vec3 backDir = normalize(vec3(0.45,0.65,-0.65));
+  c *= 0.68 + 0.28 * key;
+  c += t.rgb * light * (0.085*max(dot(n,fillDir),0.0) + 0.14*max(dot(n,backDir),0.0));
+  float roughness = detail==1 ? 0.32 : (detail==2 ? mix(0.78,0.4,clamp(more.b+0.5*more.g,0.0,1.0)) : 0.68);
+  c += light * key * min(0.18,ggx(n,normalize(-vPosition),roughness));
   if (shiny) {
     vec3 v = normalize(-vPosition);
     vec3 x = normalize(vec3(v.z, 0.0, -v.x)), y = cross(v, x);
@@ -119,6 +160,8 @@ void main() {
   c += t.rgb * rim * smoothstep(0.45, 0.85, 1.0 - abs(n.z)) * smoothstep(0.0, 0.6, dot(n.xy, normalize(toLight.xy)));
   c += texture(glowMap, vUv).rgb * glow;
   if (line) c = lineColour.rgb * mix(vec3(1.0), c, lineColour.a);
+  if (checker && !line) c = mix(vec3(0.08),vec3(0.85),mod(dot(floor(vUv*24.0),vec2(1)),2.0));
+  if (wire) c = vec3(0.02,0.72,0.48);
   alpha *= smoothstep(fade.x, fade.y, gl_FragCoord.y);
   colour = vec4(encode(c) * alpha, alpha);
 }

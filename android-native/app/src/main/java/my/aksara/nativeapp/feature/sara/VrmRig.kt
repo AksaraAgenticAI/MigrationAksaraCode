@@ -17,6 +17,12 @@ internal class VrmPose {
     val turns = FloatArray(Bone.entries.size * 3)
     /** The bend of every finger, 0 straight to 1 closed. */
     var leftFingers = .25f; var rightFingers = .25f
+    // Independent thumb/index/middle/ring/little flexion and proximal spread.
+    // Offsets are additive to the legacy whole-hand grip; absent detail stays neutral.
+    val fingerOffset = FloatArray(30)
+    val fingerSpread = FloatArray(10)
+    val reachWeight = FloatArray(2)
+    val thumbOpposition = FloatArray(2)
     val face = HashMap<String, Float>()
     /** Brows, eyes and mouth apart, for a file that has them (VrmModel.FINE); empty when only whole faces are meant. */
     val fine = HashMap<String, Float>()
@@ -35,7 +41,13 @@ internal class VrmRig(val model: VrmModel) {
     private val local = FloatArray(16); private val q = FloatArray(4); private val r = FloatArray(4); private val v = FloatArray(3)
     private val still = FloatArray(n * 4) // World turns at rest.
     private val bones = Bone.entries.map { model.bones[it.id] ?: -1 }
-    private val fingers = listOf("left", "right").map { side -> listOf("Index", "Middle", "Ring", "Little").flatMap { f -> listOf("Proximal", "Intermediate", "Distal").mapNotNull { model.bones["$side$f$it"] } } }
+    private val fingers = listOf("left", "right").map { side ->
+        listOf("Thumb", "Index", "Middle", "Ring", "Little").map { digit ->
+            val segments = if (digit == "Thumb") listOf("Metacarpal", "Proximal", "Distal")
+                else listOf("Proximal", "Intermediate", "Distal")
+            segments.map { part -> model.bones["$side$digit$part"] ?: -1 }
+        }
+    }
     /** The weight of every shape of the face, by mesh. */
     val shapes: Map<Int, FloatArray> = model.geometries.groupBy { it.mesh }.mapValues { (_, all) -> FloatArray(all.maxOf { it.moves.size }) }.filterValues { it.isNotEmpty() }
     private val springs = model.springs.map { Chain(it) }
@@ -77,13 +89,57 @@ internal class VrmRig(val model: VrmModel) {
         Rot.mul(turn, node * 4, q, 0, model.turn, node * 4)
     }
 
+    private fun reach(side: String, amount: Float) {
+        if (amount <= .0001f) return
+        val arm = model.bones[side+"UpperArm"] ?: return
+        val fore = model.bones[side+"LowerArm"] ?: return
+        val hand = model.bones[side+"Hand"] ?: return
+        fun point(i: Int) = ArmPoint(world[i*16+12],world[i*16+13],world[i*16+14])
+        val root = point(arm)
+        val wrist = point(hand)-root
+        val sign = if (model.first) 1f else -1f
+        val target = wrist + ArmPoint(-wrist.x*.55f,.048f*span,sign*.068f*span)*amount
+        val solution = solveArm(point(fore)-root,wrist,target) ?: return
+        fun align(node: Int, child: Int, end: ArmPoint) {
+            val a = (point(child)-point(node)).unit()
+            val b = (end-point(node)).unit()
+            Rot.between(q,0,a.x,a.y,a.z,b.x,b.y,b.z)
+            Rot.mul(r,0,q,0,spun,node*4)
+            val parent = model.parent[node]
+            if (parent >= 0) {
+                Rot.inverse(q,0,spun,parent*4)
+                Rot.mul(turn,node*4,q,0,r,0)
+            } else r.copyInto(turn,node*4)
+            Rot.normalize(turn,node*4)
+            spread()
+        }
+        align(arm,fore,root+solution.first)
+        align(fore,hand,root+solution.second)
+    }
+
     fun apply(pose: VrmPose, seconds: Float) {
         for (b in Bone.entries) { val node = bones[b.ordinal]; if (node >= 0 && b != Bone.LEFT_EYE && b != Bone.RIGHT_EYE) { val o = b.ordinal * 3; bend(node, pose.turns[o], pose.turns[o + 1], pose.turns[o + 2]) } }
-        fingers.forEachIndexed { side, nodes -> val f = (if (side == 0) pose.leftFingers else pose.rightFingers) * 1.25f; nodes.forEachIndexed { i, node ->
-            // A hand at rest is not a paddle: each finger closes more than the one before it.
-            val c = f * (.72f + .19f * (i * 4 / nodes.size)); bend(node, 0f, 0f, if (side == 0) -c else c) } }
+        fingers.forEachIndexed { side, digits ->
+            val sign = if (side == 0) -1f else 1f
+            val grip = if (side == 0) pose.leftFingers else pose.rightFingers
+            digits.forEachIndexed { digit, joints ->
+                joints.forEachIndexed { joint, node ->
+                    if (node >= 0) {
+                        val curl = handJointCurl(grip, pose.fingerOffset[side * 15 + digit * 3 + joint], digit, joint)
+                        val spread = if (joint == 0) pose.fingerSpread[side * 5 + digit] else 0f
+                        // The thumb moves across the palm, rather than curling on the same axis as four fingers.
+                        if (digit == 0) {
+                            val opposition = if (joint < 2) pose.thumbOpposition[side] * (if (joint == 0) .75f else .3f) else 0f
+                            bend(node, opposition, sign * spread, sign * curl)
+                        } else bend(node, 0f, sign * spread, sign * curl)
+                    }
+                }
+            }
+        }
         val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span; place[hip * 3] = model.place[hip * 3] + (if (model.first) pose.shift else -pose.shift) * span
         face(pose); spread()
+        reach("left", pose.reachWeight[0])
+        reach("right", pose.reachWeight[1])
         val time = seconds.coerceIn(0f, .1f)
         if (!rested) { springs.forEach { it.rest() }; repeat(90) { step(1 / 60f) }; rested = true }
         else { var left = time; while (left > 1e-4f) { val part = min(left, 1 / 60f); step(part); left -= part } }
