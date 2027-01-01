@@ -57,14 +57,13 @@ test("Today and Cortex use direct navigation without slide, and the header keeps
   assert.match(s,/if\(todayOpen\) CompositionLocalProvider\(LocalFocusedGlassBackdrop provides todayFocused\) \{\s*TodayScreen/);
   assert.doesNotMatch(n,/surfaceTint=AksaraUnifiedGlass.userBubble/);
 });
-test("Today opens its calendar, prayer and market details and keeps wallpaper and freshness; prayer countdown is detail-only",()=>{
+test("Today opens its weather, calendar and prayer details and keeps wallpaper and freshness; prayer countdown is detail-only",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), d=read(main+"feature/today/TodayDetailWindows.kt");
-  for(const key of ["weather","calendar","prayer","crypto"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
-  // Weather opens its own page from here, GitHub lives in Update, and the map is gone.
+  for(const key of ["weather","calendar","prayer"])assert.ok(s.includes('detailWindow="'+key+'"'),key);
+  // Weather opens its own page from here, GitHub lives in the Journal, and the map is gone.
   assert.match(s,/if\(detailWindow=="weather"\)WeatherExperience\(onClose=\{closeDetail\(\)\}\)/);
-  // Crypto is one page, whether Today or its own card opens it.
-  assert.match(s,/else if\(detailWindow=="crypto"\)CryptoExperience\(onClose=\{closeDetail\(\)\}\)/);
-  assert.doesNotMatch(d,/crypto/i);
+  // Owner, 1 January: crypto has its own place in Explore.
+  assert.doesNotMatch(s+d,/crypto/i);assert.doesNotMatch(read(main+"feature/today/TodayDashboardViewModel.kt"),/\.crypto\(/);
   for(const key of ["clock","development","map"])assert.ok(!s.includes('"'+key+'"'),key);
   assert.match(s,/PrayerRow\(name,shown,if\(upcoming\)countdown\?\.second else null/);
   assert.match(s,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(wallpaperBackdrop\)\)/);
@@ -73,10 +72,6 @@ test("Today opens its calendar, prayer and market details and keeps wallpaper an
   // One pull to refresh for every page and window size; it says so in the island and nowhere else.
   assert.match(s,/RefreshScroll\([^\n]*onRefresh=\{epoch\+\+\}/);
   assert.doesNotMatch(s,/detectVerticalDragGestures|WorkspaceActivity\("Dashboard"/);
-  assert.match(s,/val coins=dashboard\.crypto\?\.value\.orEmpty\(\)\.associateBy\{it\.symbol\}/);
-  assert.match(s,/listOf\("BTC","ETH","SOL"\)\.forEach \{ symbol ->\s*val coin=coins\[symbol\]/);
-  assert.match(s,/AksaraText\(symbol,[\s\S]*?coin\?\.usd\?\.let\(::money\)\?:"—"[\s\S]*?if\(coin!=null\)CryptoChangeText\(coin\.change24h,[\s\S]*?else AksaraText\("—"/);
-  assert.match(s,/TodayFreshness.STALE/);
   assert.match(d,/PrayerDetail\(prayer,monthly,clock.toLocalTime\(\),onPrayerZoneSelected\)/);
   assert.match(d,/nextPrayer\(data,now,uiLabel\("en","ms"\)=="en"\)/);
   assert.match(d,/prayerTimelineProgress\(data,now\)/);
@@ -111,9 +106,9 @@ test("Cortex header carries no engine selector; tasks and environment live insid
   assert.match(m,/hapticFeedback&&selected!=true/);
 });
 
-test("Today has one direct workspace route, one overlay host and five shared glass tiles",()=>{
+test("Today has one direct workspace route, one overlay host and four shared glass tiles",()=>{
   const s=read(main+"feature/today/TodayScreen.kt"), c=read(main+"feature/chat/AksaraScreen.kt");
-  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,5);
+  assert.equal((s.match(/TodayCard\(Modifier/g)||[]).length,4);
   assert.match(s,/modifier\.aksaraBouncyClick\(onClick=onClick\)/);
   assert.match(s,/role=LiquidGlassRole\.Row,border=Color\.Transparent,content=content/);
   assert.doesNotMatch(s,/var showLocationDialog/);
@@ -472,8 +467,8 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   assert.match(notification,/for\(owner in listOf\("Aksara","Stream","Mochy",OTHER_NOTIFICATIONS\)\)/);
   assert.match(notification,/AksaraSettingsCluster \{\s*rows\.forEach\{channel->/);
   assert.match(notification,/ACTION_CHANNEL_NOTIFICATION_SETTINGS/);
-  // Owner, 26 December: Today holds the weather, prayer times, the date, the next holiday and crypto.
-  assert.equal(today.match(/^\s*TodayCard\(Modifier/gm)?.length,5);
+  // Owner, 1 January: Today holds the weather, prayer times, the date and the next holiday.
+  assert.equal(today.match(/^\s*TodayCard\(Modifier/gm)?.length,4);
   assert.match(today,/uiLabel\("Prayer Times","Waktu Solat"\)/);
   assert.match(today,/uiLabel\("Next holiday","Cuti seterusnya"\)/);
   assert.doesNotMatch(today,/TodayMap|"GitHub"|TodayWeather/);

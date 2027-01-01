@@ -14,7 +14,6 @@ import androidx.lifecycle.ViewModel
  */
 internal class TodayDashboardViewModel : ViewModel() {
     var prayer by mutableStateOf<TodayFeed<TodayPrayer>?>(null)
-    var crypto by mutableStateOf<TodayFeed<List<TodayCoin>>?>(null)
     var latestLocation by mutableStateOf<Location?>(null)
     var city by mutableStateOf<String?>(null)
     var cityLocation:Location?=null
