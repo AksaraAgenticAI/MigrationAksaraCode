@@ -102,7 +102,7 @@ class SettingsIconContractTest {
         )
         assertEquals("camera", items[0].icon)
         assertEquals(items.size,items.map{it.icon}.toSet().size)
-        assertEquals(listOf("attachment-connector","globe"),my.aksara.nativeapp.feature.dashboard.dashboardTools.map{it.icon})
+        assertEquals(listOf("globe","attachment-connector"),my.aksara.nativeapp.feature.dashboard.dashboardTools.map{it.icon})
         assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork("attachment-connector"))
         assertEquals("cortex-paste",items.last().icon)
         assertEquals("Camera",items[0].category)

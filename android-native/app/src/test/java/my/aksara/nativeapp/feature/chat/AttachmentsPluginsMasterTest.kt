@@ -14,7 +14,7 @@ class AttachmentsPluginsMasterTest {
         assertEquals("Camera",attachmentMenuItems[0].category)
         assertFalse(attachmentMenuItems.any{it.category=="RecordVideo"})
         val tools=my.aksara.nativeapp.feature.dashboard.dashboardTools
-        assertEquals(listOf("Connector" to "connectors","Web Search" to "web-search-info"),tools.map{it.label to it.route})
+        assertEquals(listOf("Web Search" to "web-search-info","Connector" to "connectors"),tools.map{it.label to it.route})
         assertTrue(tools.all{isKnownAksaraIcon(it.icon)})
         assertEquals("SmartClipboard",attachmentMenuItems.last().category)
         assertEquals("cortex-paste",attachmentMenuItems.last().icon)
