@@ -13,7 +13,7 @@ Keep these correct when the behaviour they describe changes.
 | [Repository development instructions](../AGENTS.md) | Rules for everyone who changes this repository, people and agents alike |
 | [Aksara Forge](../forge/README.md) | Development governance, evidence rules and the change planner |
 | [Features and how they work](FEATURES.md) | Every feature, how a request is handled, and how Cortex runs |
-| [Bisik product identity](BISIK_BRANDING.md) | Approved branding, runtime identity, mask safety and dashboard pill acceptance |
+| [Bisik product identity](BISIK_BRANDING.md) | Origin and attribution, approved branding, how he is animated, mask safety and dashboard pill acceptance |
 | [Sara: origin, engine and evidence](SARA_ENGINE.md) | Model author and licence, what Aksara changed and built, PR history, what is verified and what is not |
 | [Aksara Anima](AKSARA_ANIMA.md) | Bisik rig, Sara motion and renderer verification |
 | [Explore appearance regression](EXPLORE_APPEARANCE_REGRESSION.md) | Root cause, shared palette and all-theme visual evidence |

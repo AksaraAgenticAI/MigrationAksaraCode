@@ -1,4 +1,9 @@
-"""Bisik Anima: owner-approved rig ac47e17, articulated ears. Blender 4, Z up."""
+"""Bisik Anima: owner-approved rig ac47e17. Blender 4, Z up. The sculpt is his; bisik_acts.py says what he does.
+
+blender -b --python-exit-code 1 -P tools/living/bisik_rig.py -- [clip ...]   frames go to out/frames/<clip>/
+Without names every clip is drawn; --check only tries all poses; --step N draws every Nth frame and --draft draws it roughly.
+--brand draws only the still for bisik_brand.py.
+"""
 import bpy as b
 from math import radians as rad, sin, cos, pi
 from mathutils import Vector
@@ -12,9 +17,9 @@ s.render.engine = 'CYCLES'
 # Ubuntu Blender ships without OpenImageDenoiser. Sample directly on CPU.
 s.cycles.samples = 24
 s.cycles.use_denoising = False
-s.render.resolution_x = s.render.resolution_y = 192
+s.render.resolution_x = s.render.resolution_y = 256
 s.render.resolution_percentage = 100
-s.render.fps = 16
+s.render.fps = 32
 s.render.film_transparent = True
 s.render.image_settings.color_mode = 'RGBA'
 s.world = b.data.worlds.new('Fill')
@@ -40,7 +45,8 @@ for n in range(1,6):
     joint('brush'+str(n),(-.25-1.165*t+.085*sin(2*pi*t),.24-.27*t,.29-.26*sin(pi*t)+.95*t),'tail' if n==1 else 'brush'+str(n-1))
 for i in (-1,1): joint(f'foot{i}',(.535*i,-.36,.229),'root')
 joint('tool',(0,0,0),'root')
-joint('lid',(0,-1.13,.15),'root')
+joint('desk',(0,-.77,.092),'root')
+joint('lid',(0,-1.13,.15),'desk')
 for i in (-1,1):
     joint(f'ear{i}',(.52*i,0,1.97),'head')
     # Rest silhouette stays identical; the extra controls deform the same sculpt.
@@ -222,47 +228,42 @@ from math import sqrt, sin, pi
 def expression(name, color, tongue=False):
     ob = mesh(name,'head',(0,0,0),(1,1,1),color)
     sphere = [v.co.copy() for v in ob.data.vertices]
-    def surface(pt, opened):
+    def surface(pt, opened=0, frown=0, rounded=0, side=0):
         x,y,z = pt
         u = abs(x)
-        lip = 1.421 - .035*sin(pi*u) + .008*u
+        # A frown turns the curve of the lip over; a round mouth draws the corners in.
+        lip = 1.421 - .035*sin(pi*u) + .008*u + frown*(-.030 + .056*sin(pi*u) - .050*u)
         if tongue:
-            xx = .061*x
+            xx = .061*x*(1-.3*rounded)
             zz = 1.386 + opened*(-.061 + .024*z)
         else:
-            xx = .148*x
-            zz = lip + .016*z - opened*.139*max(0,1-2.4*x*x)*(1-z)/2
+            xx = .148*x*(1-.52*rounded)
+            zz = lip + .016*z - opened*.139*max(0,1-2.4*x*x)*(1-z)/2 + rounded*(.012-.028*(1-z)/2*max(0,1-x*x))
+            xx += .034*side; zz += .030*side*x
         depth = sqrt(max(0,1-(xx/.49)**2-((zz-1.43)/.215)**2))
         yy = -.59-.17*depth + .006*y
         yy += (.045-.073*opened) if tongue else -.013
         return xx,yy,zz
     for v,p in zip(ob.data.vertices,sphere):
-        v.co = surface(p,0)
+        v.co = surface(p)
     ob.shape_key_add(name='Basis')
-    key = ob.shape_key_add(name='Open smile')
-    for v,p in zip(key.data,sphere):
-        v.co = surface(p,1)
-    mouth_controls.append(key)
-    for frame,value in [(1,.83),(52,.83),(60,0),(64,1),(67,.14),(70,.92),(75,.46),(81,0),(141,0),(145,.83)]:
-        key.value = value
-        key.keyframe_insert('value',frame=frame)
+    for name_,shape in dict(open=dict(opened=1),frown=dict(frown=1),round=dict(rounded=1),side=dict(side=1)).items():
+        key = ob.shape_key_add(name=name_)
+        key.slider_min = -1
+        for v,p in zip(key.data,sphere):
+            v.co = surface(p,**shape)
+        mouth_controls.append((name_,key))
 
-mouth_controls, lights, lids = [], [], []
+mouth_controls, lights = [], []
 expression('Smile',(.082,.015,.016))
 expression('Tongue',(1,.19,.23),True)
-eyes = []
+eyes, cheeks = [], []
 for i in (-1,1):
     x = i*.36
     eyes.append(mesh('Eye','head',(x,-.646,1.64),(.152,.086,.172),(.034,.011,.006)))
     shine = mesh('Catchlight','head',(x-.044,-.727,1.695),(.035,.014,.034),(1,1,1))
     lights.append(shine)
-    for frame in (27,66,113):
-        if frame == 66 and i < 0:
-            continue
-        for offset,factor in [(-2,1),(-1,0),(1,0),(2,1)]:
-            shine.scale = (.035*factor,.014*factor,.034*factor)
-            shine.keyframe_insert('scale',frame=frame+offset)
-    mesh('Cheek','head',(i*.55,-.566,1.43),(.125,.04,.055),pink)
+    cheeks.append(mesh('Cheek','head',(i*.55,-.566,1.43),(.125,.04,.055),pink))
     paw(i,True)
     link = rig.data.bones[f'reach{i}']
     sleeve = mesh('Sleeve',link.name,link.center_local if hasattr(link,'center_local') else (link.head_local+link.tail_local)/2,
@@ -273,101 +274,29 @@ for i in (-1,1):
 mesh('Upright','ear-1',(-.78,0,2.32),(.34,.21,.68),orange,-26)
 mesh('Inner','ear-1',(-.79,-.151,2.36),(.22,.083,.48),pink,-26)
 mesh('Flop','ear1',(.86,-.24,1.85),(.28,.22,.59),orange,-33)
-props = [mesh('Base','root',(0,-.77,.092),(.69,.39,.06),metal,box=True),
+props = [mesh('Base','desk',(0,-.77,.092),(.69,.39,.06),metal,box=True),
          mesh('Display','lid',(0,-.76,.18),(.69,.37,.032),metal,box=True)]
-def pose(name,frame,x=0,y=0,z=0):
-    j = rig.pose.bones[name]
-    j.rotation_mode = 'XYZ'
-    j.rotation_euler = tuple(map(rad,(x,y,z)))
-    j.keyframe_insert('rotation_euler',frame=frame)
-for f in range(1,146,16):
-    wave = (f//16)%2
-    pose('body',f,3*wave)
-    pose('tail',f,0,12*wave)
-    pose('ear-1',f,0,7*wave)
-    pose('ear1',f+2,0,-9*wave)
-for f,a,t in [(1,0,0),(24,-5,4),(49,0,0),(64,6,10),(73,5,9),(81,0,0),(96,10,0),(132,10,0),(145,0,0)]:
-    pose('head',f,a,t)
-for f,a in [(55,0),(61,-10),(66,6),(72,-4),(79,0),(103,0),(107,8),(112,0)]:
-    pose('ear1',f,0,a)
-for eye in eyes:
+# What the lids can do. The eye is one dark bead, so a look moves the bead and, further, the light in it.
+SHAPES = dict(
+    happy=lambda x,z,o: (x,.09*z+.31*(1-x*x)), shut=lambda x,z,o: (x,.085*z-.30*(1-x*x)+.06), half=lambda x,z,o: (x,min(z,.12+.1*z)),
+    low=lambda x,z,o: (x,max(z,-.38+.15*z)), wide=lambda x,z,o: (1.07*x,1.13*z), sad=lambda x,z,o: (x,z-max(0,z)*.55*max(0,min(1,(x*o+.75)/1.5))))
+lids = []
+for eye,o in zip(eyes,(-1,1)):
     eye.shape_key_add(name='Basis')
-    arc = eye.shape_key_add(name='Happy lid')
-    for point in arc.data:
-        point.co.z = .09*point.co.z + .31*(1-point.co.x**2)
-    lids.append(arc)
-    for f in (27,66,113):
-        if f==66 and eye.location.x<0:
-            continue
-        for delta in (-2,0,2):
-            arc.value = float(delta == 0)
-            arc.keyframe_insert('value',frame=f+delta)
+    keys = {}
+    for name,bend in SHAPES.items():
+        keys[name] = eye.shape_key_add(name=name)
+        for point in keys[name].data:
+            point.co.x,point.co.z = bend(point.co.x,point.co.z,o)
+    lids.append(keys)
+tear = mesh('Tear','head',(.43,-.735,1.50),(.030,.022,.042),(.55,.78,1))
+tear.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .12
+glows = [c.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'] for c in cheeks]
 
-for f,a in [(49,0),(56,-45),(63,-112),(70,-112),(81,0)]:
-    pose('arm1',f,a)
-for f,a in [(81,0),(85,0),(98,104),(130,104),(143,0),(145,0)]:
-    pose('lid',f,a)
-for i in (-1,1):
-    for f in range(98,131,4):
-        pose(f'arm{i}',f,-8+9*i*(-1)**((f-98)//4))
-    for f in (81,145):
-        pose(f'arm{i}',f)
-    if i==-1:
-        for f,a in [(85,13),(94,-54),(98,-8),(130,-8),(134,-54),(143,13)]:
-            pose('arm-1',f,a)
-# Sample the actual hinge in world space. Keep the paw on its rim
-# during opening and closing, blending to alternating keyboard contacts.
-from math import sin, cos, pi
-for f in range(49,146):
-    s.frame_set(f)
-    lid = rig.pose.bones['lid']
-    rim = lid.matrix @ lid.bone.matrix_local.inverted() @ Vector((-.43,-.39,.18))
-    for i in (-1,1):
-        arm = rig.pose.bones[f'arm{i}']
-        home = Vector((.43*i,-.46,.41))
-        key = Vector((.43*i,-.54,.32 + .055*((f+2*i)%8)/8))
-        w = max(0,min(1,(f-81)/4,(145-f)/4))
-        rest = Vector((.342*i,-.57,.628))
-        goal = rest.lerp(key,w)
-        if 98 <= f <= 130:
-            phase = (f-98)*pi/4
-            goal = Vector((i*(.36+.04*sin(phase/2)), -.56+.055*cos(phase/2), .32+.046*(1+i*cos(phase))))
-        if f < 81 and i == 1:
-            u = min(1,(f-49)/14,(81-f)/11)
-            u = u*u*(3-2*u)
-            goal = rest.lerp(Vector((.36,-.84,1.20)),u)
-            goal.x += .25*sin(pi*u)
-            goal.y -= .19*sin(pi*u)
-        if i == -1:
-            contact = max(0,min(1,(f-81)/4,(98-f)/4)) + max(0,min(1,(f-130)/4,(145-f)/4))
-            goal = goal.lerp(rim + Vector((0,.04,.13)),contact)
-        arm.location = (0,0,0)
-        b.context.view_layer.update()
-        current = arm.matrix @ arm.bone.matrix_local.inverted() @ home
-        arm.location = arm.parent.matrix.to_3x3().inverted() @ (goal-current)
-        arm.keyframe_insert('location',frame=f)
-# Validate sleeve anchors against the evaluated animated skeleton.
-for frame in (1,64,84,94,103,112,136,144):
-    s.frame_set(frame)
-    evaluated = rig.evaluated_get(b.context.evaluated_depsgraph_get()).pose.bones
-    for i in (-1,1):
-        gap = (evaluated[f'reach{i}'].tail-evaluated[f'wrist{i}'].head).length
-        assert gap < .002, (frame,i,gap)
-print('Shoulder reach validated')
-for ob in props:
-    for f,hidden in [(1,True),(81,False)]:
-        ob.hide_render = ob.hide_viewport = hidden
-        for k in ('hide_render','hide_viewport'):
-            ob.keyframe_insert(k,frame=f)
-# Independent clips with common rest pose and eased tool entry.
-import json
-names = 'Greeting Thinking Waiting Reading Writing Searching Listening Speaking Translating Dreaming Sleeping Remembering Completed Error Cancelled'.split()
-clips = dict(Idle=[1,48], Ambient=[49,80], Working=[81,144])
-end = 144
+# Tools.
 teal, ink, paper = (.07,.38,.35), (.04,.08,.14), (1,.95,.8)
 def block(name, pos, size, color, angle=0):
     return mesh(name,'tool',pos,size,color,angle,True)
-
 book, pad, glass, cards = [], [], [], []
 for i in (-1,1):
     book.extend([block('Cover',(.29*i,-.85,.61),(.31,.037,.34),teal,-10*i),
@@ -383,282 +312,173 @@ for j in range(36):
     t = j*pi/18
     glass.append(mesh('Rim','tool',(-.36+.277*cos(t),-.89,1.64+.277*sin(t)),(.04,.038,.04),ink))
 glass.append(block('Handle',(-.56,-.89,1.18),(.055,.052,.24),teal,21))
-def visible(ob,frame,on):
-    ob.hide_render = ob.hide_viewport = not on
-    for prop in ('hide_render','hide_viewport'):
-        ob.keyframe_insert(prop,frame=frame)
-for ob in props:
-    visible(ob,145,False)
-all_tools = book+pad+glass+cards+[pen]
-for ob in all_tools:
-    visible(ob,1,False)
-def ease(x):
-    x=min(1,max(0,x))
-    return x*x*(3-2*x)
-for name in names:
-    start=end+1
-    end+=32 if name not in ('Sleeping','Dreaming','Waiting') else 48
-    clips[name]=[start,end]
-    s.timeline_markers.new(name,frame=start)
-    tools={'Reading':book,'Writing':pad+[pen],'Searching':glass,'Translating':cards}.get(name,[])
-    for ob in all_tools:
-        visible(ob,start,ob in tools)
-    for f in range(start,end+1):
-        s.frame_set(f)
-        t=(f-start)/(end-start)
-        phase=2*pi*t
-        u=ease(min(t,1-t)*4)
-        wave,beat=sin(phase),sin(phase*3)
-        nod,tilt,turn=0,0,0
-        smile=.83
-        left,right=[Vector((i*.43,-.46,.41)) for i in (-1,1)]
-        # The magnifying glass is the tallest prop and needs a deeper rest to leave the frame.
-        shift=Vector((0,0,-(2.65 if name=='Searching' else 1.98)*(1-u)))
-        if name=='Greeting':
-            right=Vector((.96+.14*beat,-.65,1.25+.08*cos(phase*3)))
-            tilt=-7
-        elif name=='Thinking':
-            right=Vector((.22,-.79,1.16))
-            nod,tilt,smile=-8,10+3*wave,0
-        elif name=='Waiting':
-            turn,smile=19*wave,.04
-            right.z+=.12*(1+beat)
-        elif name=='Reading':
-            nod,turn,smile=13,10*beat,.08
-            left,right=[Vector((i*.58,-.9,.58)) for i in (-1,1)]
-        elif name=='Writing':
-            nod,smile=14,.04
-            pen.location.x=.2+.19*wave
-            pen.location.z=.625+.026*beat
-            pen.keyframe_insert('location',frame=f)
-            right=pen.location.copy()
-            left=Vector((-.41,-.66,.47))
-        elif name=='Searching':
-            smile=.1
-            shift.x=.12*beat*u
-            left=Vector((-.56+shift.x,-.89,1.13))
-            turn=4*beat
-        elif name=='Listening':
-            tilt,turn,smile=13+3*wave,-9,.1
-            left=Vector((-.89,-.46,1.39))
-        elif name=='Speaking':
-            smile=.51+.46*sin(5*phase)
-            nod=4*beat
-            right=Vector((.72,-.63,.87+.16*wave))
-        elif name=='Translating':
-            turn,smile=17*wave,.5+.46*beat
-            shift.z+=.06*beat*u
-            left,right=[Vector((i*.44,-.94,.52+.06*beat)) for i in (-1,1)]
-        elif name in ('Dreaming','Sleeping'):
-            nod,tilt,smile=12+2*wave,(-18 if name=='Sleeping' else 9*wave),(.04 if name=='Sleeping' else .62)
-            left,right=[Vector((i*.19,-.71,.87)) for i in (-1,1)]
-        elif name=='Remembering':
-            nod,turn=-11,12*wave
-            left=Vector((-.79,-.53,1.52))
-        elif name=='Completed':
-            left,right=[Vector((i*.95,-.48,1.39+.13*beat)) for i in (-1,1)]
-            nod,smile=-7,1
-        elif name=='Error':
-            tilt,smile=-17+4*beat,0
-            right=Vector((.93,-.4,1.54+.09*beat))
-        elif name=='Cancelled':
-            turn,smile=16*beat,0
-            left,right=[Vector((-.12*i,-.75+.15*i,.79)) for i in (-1,1)]
-        tool=rig.pose.bones['tool']
-        tool.location=shift
-        tool.keyframe_insert('location',frame=f)
-        pose('body',f,2*u*(1+wave))
-        pose('head',f,nod*u,tilt*u,turn*u)
-        pose('tail',f,0,16*u*sin(phase*2-.45))
-        for i in (-1,1):
-            pose(f'ear{i}',f,0,u*(7*sin(phase*2-.34*i)-tilt*.32))
-        for key in mouth_controls:
-            key.value=.83+(smile-.83)*u
-            key.keyframe_insert('value',frame=f)
-        closure=u if name in ('Sleeping','Dreaming','Completed') else ease(1-abs(f-start-11-names.index(name)%8)/2)
-        for lid,glint in zip(lids,lights):
-            lid.value=closure
-            lid.keyframe_insert('value',frame=f)
-            glint.scale=Vector((.035,.014,.034))*max(0,1-2*closure)
-            glint.keyframe_insert('scale',frame=f)
-        for i,target in [(-1,left),(1,right)]:
-            arm=rig.pose.bones[f'arm{i}']
-            pose(arm.name,f)
-            arm.location=(0,0,0)
-            b.context.view_layer.update()
-            home=Vector((.43*i,-.46,.41))
-            current=arm.matrix @ arm.bone.matrix_local.inverted() @ home
-            arm.location=arm.parent.matrix.to_3x3().inverted() @ (Vector((.342*i,-.57,.628)).lerp(target if (target-home).length>.001 else Vector((.342*i,-.57,.628)),u)-current)
-            arm.keyframe_insert('location',frame=f)
-# Build expressive, independently phased ear poses for every clip. Each clip
-# has a common neutral boundary, except a few breathing loops whose phase closes.
-# Root rotates first, mid follows, tip overshoots and settles like soft cartilage.
-EAR_STYLE = {
-    'Idle':(4,8,5), 'Ambient':(12,21,10), 'Working':(5,14,8),
-    'Greeting':(13,25,10), 'Thinking':(-9,23,15), 'Waiting':(10,20,17),
-    'Reading':(-8,15,7), 'Writing':(-7,17,6), 'Searching':(17,28,8),
-    'Listening':(16,38,15), 'Speaking':(8,18,12), 'Translating':(9,20,12),
-    'Dreaming':(-14,-20,5), 'Sleeping':(-19,-26,3), 'Remembering':(12,25,9),
-    'Completed':(15,35,15), 'Error':(-18,-25,19), 'Cancelled':(-13,-18,12)
-}
-def ear_motion(name,start,end):
-    a,b,energy=EAR_STYLE[name]
-    for f in range(start,end+1):
-        t=(f-start)/(end-start)
-        envelope=ease(min(t,1-t)*5)
-        phase=2*pi*t
-        for side,attitude in ((-1,a),(1,b)):
-            # Floppy ear can perk up as well as droop; asymmetric neutral is untouched.
-            twitch=sin(phase*2.0+side*.8)
-            follow=sin(phase*2.0+side*.8-.72)
-            trail=sin(phase*2.0+side*.8-1.35)
-            pose(f'ear{side}',f,envelope*energy*.4*twitch,envelope*(-side*attitude+side*energy*.42*twitch),envelope*energy*.22*sin(phase+side))
-            pose(f'earMid{side}',f,envelope*energy*.45*follow,envelope*(-side*attitude*.75+side*energy*.45*follow),envelope*energy*.2*follow)
-            pose(f'earTip{side}',f,envelope*energy*.5*trail,envelope*(-side*attitude*.42+side*energy*.65*trail),envelope*energy*.25*trail)
-for name,(start,finish) in clips.items():
-    ear_motion(name,start,finish)
-# Verify all deform bones and weight sums, not just the root rotation.
-for name in ('Upright','Inner','Flop'):
-    for ob in (b.data.objects[name],b.data.objects.get(name+' pile')):
-        if ob is None: continue
-        assert len(ob.vertex_groups)==3, ob.name
-        assert all(abs(sum(g.weight for g in v.groups)-1)<1e-5 for v in ob.data.vertices), ob.name
+TOOLS = dict(Reading=book,Writing=pad+[pen],Searching=glass,Splash=glass,Translating=cards,Typing=props,Open=props,Close=props)
 
-clips.update(Open=[81,98],Typing=[99,130],Close=[131,144])
-# 32 fps retains original wall-clock clip lengths and gives smoother articulation.
-for action in b.data.actions:
-    for curve in action.fcurves:
-        for key in curve.keyframe_points:
-            key.co.x=2*(key.co.x-1)+1
-            key.handle_left.x=2*(key.handle_left.x-1)+1
-            key.handle_right.x=2*(key.handle_right.x-1)+1
-        curve.update()
-for marker in s.timeline_markers:
-    marker.frame=2*(marker.frame-1)+1
-clips={name:[2*(start-1)+1,2*finish] for name,(start,finish) in clips.items()}
-s.render.fps=32
-end*=2
-# Listen to a distant sound, investigate, settle, then rub a sleepy cheek.
-start=end+1
-end+=384
-clips['Idle']=[start,end]
-for ob in all_tools+props:
-    visible(ob,start,False)
-for f in range(start,end+1):
-    s.frame_set(f)
-    t=(f-start)/32
-    def beat(at,width):
-        return ease(1-abs(t-at)/width)
-    def cue(a,b,c,d):
-        return ease((t-a)/(b-a))*ease((d-t)/(d-c))
-    breath=sin(2*pi*t/4)+.17*sin(2*pi*t/3)
-    hear=cue(.85,1.28,2.35,3.2)
-    peek=cue(4.25,5.1,5.65,6.8)
-    rub=cue(7.55,8.35,9.45,10.4)
-    settle=beat(10.5,.78)
-    pose('body',f,1.65*breath+3*peek,2*hear-3*rub,3*peek)
-    pose('head',f,-5*hear+7*peek+5*rub+2*settle,8*hear-8*peek+10*rub,13*hear-16*peek)
-    pose('tail',f,0,5*breath+14*beat(2.6,.7)+11*beat(6.3,.8)-5*rub,6*peek)
-    for i in (-1,1):
-        for k,bone in enumerate(('ear','earMid','earTip')):
-            lag=.074*k
-            twitch=beat(.95+lag,.22)-.42*beat(1.25+lag,.19)+beat(5.75+lag,.19)
-            bend=(11 if i<0 else -39)*cue(.84+lag,1.31+lag,2.14+lag,3.10+lag)
-            bend+=(-17 if i<0 else -15)*peek+(-19 if i<0 else 12)*rub
-            bend+=i*(3*breath-12*twitch+7*beat(10.38+lag,.35))
-            pose(f'{bone}{i}',f,3*breath+4*twitch,bend*(1,.67,.39)[k],i*4*hear)
-        arm=rig.pose.bones[f'arm{i}']
-        lift=rub if i==1 else 0
-        pose(arm.name,f,-64*lift)
-        # Rotate about shoulder, then translate the paw to its cheek contact.
-        home=Vector((.43*i,-.46,.41))
-        target=home.lerp(Vector((.65,-.63,1.29+.048*sin(13*t))),lift)
-        target.x+=.22*sin(pi*lift)*i
-        target.z+=.025*breath+.218*(1-lift)
-        target.x-=.088*i*(1-lift)
-        target.y-=.11*(1-lift)
-        arm.location=(0,0,0)
+# Bones that breathe do not blow up what hangs on them.
+b.context.view_layer.objects.active = rig
+b.ops.object.mode_set(mode='EDIT')
+for name in ('head','arm-1','arm1','reach-1','reach1'):
+    rig.data.edit_bones[name].inherit_scale = 'NONE'
+b.ops.object.mode_set(mode='OBJECT')
+for j in rig.pose.bones:
+    j.rotation_mode = 'XYZ'
+
+def turn(name,x=0,y=0,z=0):
+    rig.pose.bones[name].rotation_euler = (rad(x),rad(y),rad(z))
+def carried(name,p):
+    """Where a point of the rest pose is now that this bone has moved."""
+    j = rig.pose.bones[name]
+    return j.matrix @ j.bone.matrix_local.inverted() @ p
+HOME = {i: Vector((.43*i,-.46,.41)) for i in (-1,1)}
+BODIES = [('body',Vector((0,0,.65)),Vector((.52,.4,.63)),.125),('head',Vector((0,0,1.58)),Vector((1.0,.687,.76)),.10)]
+def outside(p):
+    """A paw rests on fur and never goes into it: pushed out of head and belly, mostly towards the viewer."""
+    for name,centre,size,room in BODIES:
+        j = rig.pose.bones[name]
+        back = j.matrix @ j.bone.matrix_local.inverted()
+        q = back.inverted() @ p - centre
+        r = Vector([a+room for a in size])
+        d = sqrt(sum((a/c)**2 for a,c in zip(q,r)))
+        if d < 1:
+            side = sum((q[k]/r[k])**2 for k in (0,2))
+            front = -r.y*sqrt(max(0,1-side))
+            q = q/d if d > .9 else q.lerp(Vector((q.x,front,q.z)),.75) if q.y > front else q
+            d = sqrt(sum((a/c)**2 for a,c in zip(q,r)))
+            p = back @ ((q/d if d < 1 else q)+centre)
+    return p
+
+def stand(name,c):
+    """Put him into one moment of an act."""
+    body = rig.pose.bones['body']
+    body.location = (c['hipx'],0,c['hipz'])
+    turn('body',c['bp'],c['br'],c['bt'])
+    air = c['breath']*c['air']
+    lift = c['hipz']
+    body.scale = (1+.008*air-.35*lift,1+.016*air-.35*lift,1+.012*air+.7*lift)
+    turn('head',c['hp']-.5*air,c['hr'],c['ht'])
+    tool = rig.pose.bones['tool']
+    turn('tool',0,c['toolr'],0)
+    rig.pose.bones['desk'].location = (0,0,c['desk'])
+    turn('lid',c['lid'])
+    for i,k in ((-1,'L'),(1,'R')):
+        base,mid,tip = c['ear'+k]*-i,c['mid'+k],c['tip'+k]
+        base *= .55 if i < 0 else 1
+        turn(f'ear{i}',c['flap'+k]*1.2,base,c['swivel'+k])
+        turn(f'earMid{i}',c['flap'+k]*1.4,.55*mid+.5*(mid-base),0)
+        turn(f'earTip{i}',c['flap'+k]*1.6,.35*mid+.9*(tip-mid),0)
+        f = c['foot'+k]
+        turn(f'foot{i}',-f,-i*(4+.3*f),i*.2*f)
+        for d in (-1,0,1):
+            turn(f'foot{i}_toe{d}',-c['toes'+k]-.25*f,d*(2+.35*abs(c['toes'+k])),0)
+            turn(f'wrist{i}_toe{d}',c['curl'+k]*(1-.12*abs(d)),d*(1+9*c['spread'+k]),0)
+        turn(f'wrist{i}',c['wrist'+k],0,i*5*c['spread'+k])
+    turn('tail',0,.45*c['tail0']+c['tailup'],0)
+    for n in range(1,6):
+        turn(f'brush{n}',2.5*sin(rad(c[f'tail{n}']*9)),.30*c[f'tail{n}']+.55*(c[f'tail{n}']-c[f'tail{n-1}']),.35*c[f'tail{n}'])
+    rig.pose.bones['tail'].location = (.5*c['hipx'],0,0)
+    b.context.view_layer.update()
+    # The glass keeps to the eye that looks through it.
+    lens = carried('head',Vector((-.36,-.73,1.64)))-Vector((-.36,-.73,1.64))
+    tool.location = lens*c['lens']+Vector((c['toolx'],c['tooly'],c['tool']))
+    pen.location.x = .21+c['penx']
+    pen.location.z = .6+c['penz']
+    b.context.view_layer.update()
+    for i,k in ((-1,'L'),(1,'R')):
+        p = Vector([c[f'p{k}{a}'] for a in 'xyz'])
+        fix,head = c['fix'+k],c['head'+k]
+        # On a tool it moves with the tool, on the face with the head, and else with the body.
+        goal = carried('body',p).lerp(carried('head',p),head)
+        reach = p if name in ('Typing','Open','Close') else carried('tool',p)
+        goal = goal.lerp(reach,min(1,fix))
+        if name.startswith('Writing') and k=='R':
+            goal = goal.lerp(carried('tool',pen.location+Vector((.03,-.05,.02))),min(1,max(0,1+c['tool']/.4)))
+        if c['rim'+k] > 0:
+            goal = goal.lerp(carried('lid',Vector((-.43,-.39,.18)))+Vector((0,.04,.13)),c['rim'+k])
+        goal = outside(goal)
+        arm = rig.pose.bones[f'arm{i}']
+        arm.location = (0,0,0)
         b.context.view_layer.update()
-        current=arm.matrix @ arm.bone.matrix_local.inverted() @ home
-        arm.location=arm.parent.matrix.to_3x3().inverted() @ (target-current)
-        arm.keyframe_insert('location',frame=f)
-    close=max(beat(2.96,.15),beat(6.0,.14),beat(6.31,.13),cue(8.2,8.45,9.37,9.71),beat(11.22,.18))
-    for lid,glint in zip(lids,lights):
-        lid.value=close
-        lid.keyframe_insert('value',frame=f)
-        glint.scale=Vector((.035,.014,.034))*max(0,1-2*close)
-        glint.keyframe_insert('scale',frame=f)
-    for key in mouth_controls:
-        key.value=.83-.74*hear-.54*peek+.15*rub
-        key.keyframe_insert('value',frame=f)
-# Delay the outer joints behind the root. Keep the typing loop independent.
-for action,(a,z) in clips.items():
-    if action=='Working': continue
-    for frame in range(a,z+1,2):
-        u=(frame-a)/(z-a-1)
-        window=sin(pi*u)**2
-        cycle=2*pi*u*(4 if action=='Idle' else 1)
-        soft=.38 if action in ('Sleeping','Dreaming') else 1
-        for n in range(1,6):
-            wave=sin(cycle-.46*n)
-            pose('brush'+str(n),frame,2*window*wave,soft*window*(4.5*wave+2*sin(cycle*2-.6*n)),4*window*cos(cycle-.37*n))
-        for i in (-1,1):
-            stretch=soft*window*(.5+.5*sin(cycle+i*1.4))
-            pose(f'foot{i}',frame,10*stretch,-i*(9+8*stretch),i*6*stretch)
-            grip=action in ('Writing','Reading','Searching','Translating','Open','Close')
-            wave=action in ('Greeting','Completed','Ambient')
-            press=(1+i*cos(8*pi*u))*.5 if action=='Typing' else 0
-            flex=window*(35 if grip else -17 if wave else 0)
-            pose(f'wrist{i}',frame,22+9*stretch+flex+12*press,i*8*stretch,i*(5*stretch+window*(18 if wave else 5)*sin(cycle*3)))
-            for d in (-1,0,1):
-                lag=sin(cycle*2+i*.65-d*.5)
-                curl=soft*window*((26 if grip else 7)+lag*(9 if wave else 5))
-                pose(f'wrist{i}_toe{d}',frame,curl+press*15,d*stretch*6,0)
-                pose(f'foot{i}_toe{d}',frame,soft*window*(5+8*lag),d*stretch*5,0)
-# Validate joint ownership and the entire evaluated shoulder-to-paw chain.
-for i in (-1,1):
-    for parent in (f'foot{i}',f'wrist{i}'):
-        for digit in (-1,0,1):
-            assert rig.data.bones[f'{parent}_toe{digit}'].parent.name==parent
-for frame in range(97,end+1,8):
-    s.frame_set(frame)
-    evaluated=rig.evaluated_get(b.context.evaluated_depsgraph_get()).pose.bones
-    for i in (-1,1):
-        assert (evaluated[f'reach{i}'].tail-evaluated[f'wrist{i}'].head).length<.002
-print('Verified',len(rig.data.bones),'bones and all sampled paw anchors')
-
-(out/'clips.json').write_text(json.dumps(clips,indent=2))
+        arm.location = arm.parent.matrix.to_3x3().inverted() @ (goal-carried(arm.name,HOME[i]))
+        # Scale of a breathing parent is not part of a distance in the room.
+        b.context.view_layer.update()
+        miss = goal-carried(arm.name,HOME[i])
+        arm.location += arm.parent.matrix.to_3x3().inverted() @ miss
+    for key,shape in mouth_controls:
+        shape.value = c[key]
+    for k,keys,glint,x in zip('LR',lids,lights,(-.36,.36)):
+        shut = min(1,max(0,c['shut'+k]))
+        happy = min(1,max(0,c['happy']))*(1-shut)
+        open_ = 1-max(shut,happy)
+        for key,v in dict(shut=shut,happy=happy,half=c['half']*open_,low=c['low']*open_,wide=c['wide']*open_,sad=c['sad']*open_).items():
+            keys[key].value = v
+        lx,lz = c['lookx'],c['lookz']
+        eyes[0 if k=='L' else 1].location = (x+.036*lx,-.646+.010*abs(lx),1.64+.026*lz)
+        glint.location = (x-.044+.088*lx,-.727+.018*abs(lx)+.010*abs(lz),1.695+.058*lz-.05*c['half']*open_)
+        bright = max(0,1-2*max(shut,happy))*(1+.22*c['wide']+.3*c['sad'])
+        glint.scale = Vector((.035,.014,.034))*max(1e-4,bright)
+    for cheek,glow in zip(cheeks,glows):
+        w = min(1,max(0,c['blush']))
+        cheek.scale = (.125*(1+.22*w),.04,.055*(1+.35*w))
+        cheek.location.z = 1.43+.022*max(c['happy'],c['low'])
+        glow.default_value = (1,.33-.17*w,.27-.10*w,1)
+    w = max(0,c['tear'])
+    tear.scale = Vector((.030,.022,.042))*max(1e-4,w)
+    tear.location.z = 1.50-.05*w
+    s.camera.data.shift_x = -.060*c['cam']
 
 b.ops.object.camera_add(location=(1,-10,2.95))
 s.camera = b.context.object
 s.camera.data.type = 'ORTHO'
 s.camera.data.ortho_scale = 3.55
 s.camera.rotation_euler = (Vector((0,0,1.45))-s.camera.location).to_track_quat('-Z','Y').to_euler()
+# The same light for every clip, so that he does not change colour between them.
 for p,power in [((-3,-4,6),550),((3,1,4),350),((3,-3,2),95)]:
     b.ops.object.light_add(type='AREA',location=p)
     light = b.context.object
     light.data.energy, light.data.size = power, 4
-    if power == 95:
-        light.data.energy=0
-        light.data.keyframe_insert("energy",frame=start-1)
-        light.data.energy=95
-        light.data.keyframe_insert("energy",frame=start)
     light.rotation_euler = (Vector((0,0,1))-light.location).to_track_quat('-Z','Y').to_euler()
-s.frame_end = end
-# Follow the head lean in two poses so the upright ear stays inside the camera.
-for action in ('Sleeping','Error'):
-    a,z=clips[action]
-    for frame in range(a,z+1):
-        t=(frame-a)/(z-a)
-        s.camera.data.shift_x=-.070*ease(min(t,1-t)*4)
-        s.camera.data.keyframe_insert('shift_x',frame=frame)
-for label,f in [('Idle',start),('Ambient',97),('Working',161)]:
-    s.timeline_markers.new(label,frame=f)
-s.frame_set(start)
-s.render.filepath = '//frames/'
-s.frame_start=97
-b.ops.wm.save_as_mainfile(filepath=str(out/'Bisik.blend'))
-# Optional still/rig validation keeps full animation rendering the default.
-import os
-if os.environ.get('BISIK_RIG_ONLY') != '1':
-    b.ops.render.render(animation=True)
+
+import sys, json
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import bisik_acts
+args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+only = '--check' in args
+step = int(args[args.index('--step')+1]) if '--step' in args else 1
+if '--draft' in args: s.cycles.samples = 5
+names = [a for a in args if not a.startswith('--') and not a.isdigit()]
+# Ears: the coat and the skin below it share their weights.
+for name in ('Upright','Inner','Flop'):
+    for ob in (b.data.objects[name],b.data.objects.get(name+' pile')):
+        if ob is None: continue
+        assert len(ob.vertex_groups)==3, ob.name
+        assert all(abs(sum(g.weight for g in v.groups)-1)<1e-5 for v in ob.data.vertices), ob.name
+made = bisik_acts.clips()
+bisik_acts.check(made)
+(out/'clips.json').write_text(json.dumps({k:len(v) for k,v in made.items()},indent=2))
+every = [o for o in book+pad+glass+cards+[pen]+props]
+if '--brand' in args:
+    # The still of the icon, the splash and About is the first picture of his rest, so the app and its icon show one Bisik.
+    for ob in every: ob.hide_render = True
+    s.render.resolution_x = s.render.resolution_y = 1024
+    s.cycles.samples = 128
+    stand('Idle',made['Idle'][0])
+    s.render.filepath = str(out/'brand.png')
+    b.ops.render.render(write_still=True)
+    sys.exit()
+for name,frames in made.items():
+    if names and name not in names: continue
+    act = name[:-2] if name.endswith('In') else name
+    for ob in every:
+        ob.hide_render = ob not in TOOLS.get(act,[])
+    folder = out/'frames'/name
+    folder.mkdir(parents=True,exist_ok=True)
+    for n in range(0,len(frames),8 if only else step):
+        stand(act,frames[n])
+        if only:
+            pose = rig.evaluated_get(b.context.evaluated_depsgraph_get()).pose.bones
+            for i in (-1,1):
+                assert (pose[f'reach{i}'].tail-pose[f'wrist{i}'].head).length < .002, (name,n,i)
+            continue
+        s.render.filepath = str(folder/f'{n:04}.png')
+        b.ops.render.render(write_still=True)
+print('Verified',len(rig.data.bones),'bones and every paw anchor' if only else 'bones')

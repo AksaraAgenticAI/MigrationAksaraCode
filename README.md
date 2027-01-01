@@ -2,7 +2,7 @@
 
 <img src="android-native/app/src/main/res/drawable-nodpi/bisik_brand.webp" width="112" alt="Bisik, Aksara’s official cream and caramel fennec fox mascot">
 
-**Bisik** is Aksara’s official mascot and primary visual identity. Its header animations reflect native activity states; Sara remains the separate [voice character](docs/SARA_ENGINE.md), and Cortex retains its own identity. [Branding and runtime identity](docs/BISIK_BRANDING.md).
+**Bisik** is Aksara’s official mascot and primary visual identity. His animations in the header follow what Aksara is really doing: he reads, searches, writes, listens, stretches and yawns. He is Aksara’s own character, drawn in Blender from the owner’s rig; the idea of a companion in the chat header came from Muse.ai. Sara remains the separate [voice character](docs/SARA_ENGINE.md), and Cortex retains its own identity. [Origin, branding and animation](docs/BISIK_BRANDING.md).
 
 Aksara is a native Android app that brings AI, personal memory, voice, creative tools, reading and software development into one place. **Chat** is for conversation, documents, images and research. **Code** is an Ubuntu workspace on the same phone.
 

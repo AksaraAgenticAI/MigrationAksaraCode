@@ -88,6 +88,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
 | D3 | Guna bar bawah Chat → Code → Core → Explore. Buka Browser, Literature dan Today melalui kategori Aksara Playground | Setiap aplikasi terbuka dan Back kembali ke tempat asal | Destinasi tersalah atau skrin kosong |
 | D3c | Semak Bisik di empat destinasi utama. Buka Settings atau senarai chat dan kembali | Bisik di tengah header apabila kembali. Aktiviti semasa dan Stop kekal tepat | Bisik hilang selepas kembali atau menindih kawalan |
+| D3d | Biarkan Main Chat rehat selama satu minit, kemudian tanya soalan yang perlukan carian web | Bisik (80 dp) memandang, menguap atau main ekor; alat masuk sekali dan kerja bergelung tanpa kembali ke pose kosong; pertukaran lembut | Gambar terpotong atau berkelip, telinga atau kaki terpotong, Bisik menindih ikon atau mesej |
 | D3d | Pada profil ujian baharu, semak tema awal. Pilih Dark, buka semula aplikasi, kemudian cuba Reset to Default | Light krim pada mula dan selepas reset. Pilihan Dark kekal sebelum reset | Tema tersalah atau pilihan hilang tanpa reset |
 | D3a | Browser: buka laman berita, buka tab kedua, simpan bookmark, muat turun satu fail, kemudian Incognito | Iklan disekat, muat turun siap, sejarah Incognito kosong selepas ditutup | Laman putih, iklan masih penuh, browser tertutup |
 | D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
@@ -144,7 +145,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 | F3 | Buka Account, Core → Aksara Free Fallback, dan setiap halaman Customize | Nama akaun, status setiap provider dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
-| F6 | Buka Attachment (+) | Camera, Photos, Documents dan Smart Clipboard dalam satu senarai; Connector dan Web Search di atas Pinned dalam Dashboard; tiada Shared Workspace | Shared Workspace masih ada |
+| F6 | Buka Attachment (+) | Camera, Photos, Documents dan Smart Clipboard dalam satu senarai; Web Search, kemudian Connector, di atas Pinned dalam Dashboard; tiada Shared Workspace | Shared Workspace masih ada |
 | F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
 | F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |

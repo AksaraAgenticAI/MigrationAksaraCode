@@ -53,13 +53,14 @@ Sara's later work, her origin and the current state of verification are in [Sara
   rigs and Sara/kitten contact only when real 3D actors and contact targets exist.
 - [ ] CI and physical verification; owner decides release. No merge or deploy.
 
-Render reproducibly from the root in an environment with Blender 4.3.2 and
-Pillow: `blender -b --python-exit-code 1 -P tools/living/bisik_rig.py`, then
-`python tools/living/bisik_pack.py`. The optional BISIK_RIG_ONLY=1 generates
-the scene and verifies skin weights/arm reach without full renders. The optional
-packer --ready is for development previews only; full pack validates all clips.
-Copy only the fully validated WebPs and state manifest from out/bisik to the
-existing app assets directory. No earlier static brand assets are regenerated.
+Bisik was performed anew on 2027-01-01: see [the acting pass](BISIK_BRANDING.md#acting-pass-2027-01-01).
+
+Render from the root with Blender 4.0.2 or later 4.x and Pillow:
+`blender -b --python-exit-code 1 -P tools/living/bisik_rig.py`, then
+`python tools/living/bisik_pack.py`. `-- Idle Reading` after the first command
+draws only those clips, and `-- --check` tries every pose without drawing. The
+packer checks every clip before it writes the WebPs and `clips.json` to the app.
+The still brand pictures have their own two commands in [Bisik branding](BISIK_BRANDING.md#static-brand-assets).
 
 ## Verification
 

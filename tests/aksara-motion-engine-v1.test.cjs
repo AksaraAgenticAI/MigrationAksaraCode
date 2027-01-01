@@ -216,11 +216,16 @@ test("performance work preserves canonical fingerprint and avoids idle ambient p
 
 {
 const assets=path.join(__dirname,"../android-native/app/src/main/assets/bisik");
-const frames={Idle:384,Ambient:64,Greeting:64,Thinking:64,Waiting:96,Reading:64,Writing:64,Searching:64,Listening:64,Speaking:64,Translating:64,Dreaming:96,Sleeping:96,Remembering:64,Completed:64,Error:64,Cancelled:64,Open:36,Typing:64,Close:28};
-test("all Bisik Anima clips retain state routing, canvas and wall-clock duration at 32 fps",()=>{
+const frames=JSON.parse(fs.readFileSync(path.join(assets,"clips.json"),"utf8"));
+test("every Bisik clip has its state, its entrance, the shared canvas and its length at 32 fps",()=>{
  const routes=JSON.parse(fs.readFileSync(path.join(assets,"states.json"),"utf8"));
  assert.equal(Object.keys(routes).length,31);
+ const reactions=["Ambient","Greeting","Completed","Error","Cancelled","Remembering"];
  for(const name of Object.values(routes)) assert.ok(name==="Working"||name in frames,name);
+ // What goes round has an entrance, so a tool is brought once and not in every round.
+ for(const name of Object.values(routes)) if(name!=="Working"&&name!=="Idle"&&!reactions.includes(name)) assert.ok(name+"In" in frames,name);
+ for(const name of ["Open","Typing","Close","IdleStretch","IdlePlay","Splash"]) assert.ok(name in frames,name);
+ assert.deepEqual(fs.readdirSync(assets).filter(f=>f.endsWith(".webp")).sort(),Object.keys(frames).map(n=>n+".webp").sort());
  for(const [name,count] of Object.entries(frames)){
   const b=fs.readFileSync(path.join(assets,name+".webp"));
   assert.equal(b.toString("ascii",0,4),"RIFF",name);
@@ -230,8 +235,8 @@ test("all Bisik Anima clips retain state routing, canvas and wall-clock duration
    const tag=b.toString("ascii",offset,offset+4),size=b.readUInt32LE(offset+4),p=offset+8;
    assert.ok(p+size<=b.length,name);
    if(tag==="VP8X"){
-    assert.equal(b.readUIntLE(p+4,3)+1,192,name);
-    assert.equal(b.readUIntLE(p+7,3)+1,192,name);
+    assert.equal(b.readUIntLE(p+4,3)+1,256,name);
+    assert.equal(b.readUIntLE(p+7,3)+1,256,name);
     canvas=true;
    }
    if(tag==="ANMF"){

@@ -352,7 +352,7 @@ Main Chat Dashboard uses 80% of window width, capped at the existing 760 dp; Cor
 
 Owner clarification (2027-01-01): the Core card label is **Persona**. The underlying editable Markdown document remains `Persona.md`; its file name does not need to appear on the card.
 
-Connector and Web Search stand at the top of this Dashboard as two plain rows, an icon and a name, with a divider before Pinned; back from either returns to the Dashboard (owner decision 2027-01-01). They have no heading, card, badge, chevron or description, and are no longer in Attachment.
+Web Search and, below it, Connector stand at the top of this Dashboard as two plain rows, an icon and a name, with a divider before Pinned; back from either returns to the Dashboard (owner decision 2027-01-01). They have no heading, card, badge, chevron or description, and are no longer in Attachment.
 
 ### Attachment and Audio (owner decision 2027-01-01)
 
@@ -381,3 +381,4 @@ Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; 
 - Each foot has its own shadow where it meets the floor, and it pales as the foot goes up.
 - Her camera acts as well, only where there is room for all of her: at rest it comes near now and then for a look, goes close to her face for tears, moves slowly round her (less than fifteen degrees, never from below) and follows her hips. It stands straight in front of who speaks or touches her. In a chat with messages it stays still.
 - Her lips follow the sound that is heard, not the sound that was sent: the delay of a speaker or of Bluetooth is measured while she speaks. Reading aloud with the ILMU voice uses the real sound; only the phone's own voice follows the letters. Her fingers lie on her dress and not in it; `SaraMienTest` measures it for every kind of dance.
+- Bisik in the header is drawn at 80 dp (owner decision 2027-01-01, 68 dp before); his place stays 64 dp in the 72 dp header and nothing else moves. He works in loops with an entrance, rests in three ways and melts from one state into another. The splash shows a short performance with the magnifying glass in the same place and time. Launcher, adaptive and themed icon, splash, shortcuts, About, Voice and Update show the same Bisik as the header (owner decision 2027-01-01). His sculpt is unchanged. See [Bisik branding](BISIK_BRANDING.md#acting-pass-2027-01-01).

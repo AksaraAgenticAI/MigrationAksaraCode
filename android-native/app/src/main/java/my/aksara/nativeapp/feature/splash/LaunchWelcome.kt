@@ -128,7 +128,7 @@ internal object LaunchWelcome {
     }
 
     /**
-     * Bisik of the Dynamic Island, with the magnifying glass, exactly over the still mark. It moves as soon as Android's
+     * Bisik of the header, with the magnifying glass, in a performance as short as the welcome, exactly over the still mark. It moves as soon as Android's
      * splash leaves, and [still] fades out above it. The welcome never waits for it: it ends where the welcome ends, and
      * without it the still mark simply stays. It is drawn and not a view, because a view would keep touches from Chat.
      */
@@ -183,11 +183,11 @@ internal object LaunchWelcome {
         LaunchedEffect(light){runCatching{activity.splashScreen.setSplashScreenTheme(if(light)R.style.Theme_Aksara_Launch_Light else R.style.Theme_Aksara_Launch)}}
     }
     private const val MARK_DP=288
-    private const val CLIP="bisik/Searching.webp"
-    /** The size and place at which the face of the clip covers the face of the still mark. */
-    private const val CLIP_DP=165.3f
-    private const val CLIP_X_DP=1.8f
-    private const val CLIP_Y_DP=.9f
+    private const val CLIP="bisik/Splash.webp"
+    /** The size and place at which the clip covers the still mark exactly; printed by tools/living/bisik_brand.py. */
+    private const val CLIP_DP=179.6f
+    private const val CLIP_X_DP=12.6f
+    private const val CLIP_Y_DP=-.1f
     /** From the middle of the window to the middle of the words; the icon fits the shared safe mask. */
     private const val WORDS_BELOW_DP=98
     private const val SPLASH_MS=1_500L

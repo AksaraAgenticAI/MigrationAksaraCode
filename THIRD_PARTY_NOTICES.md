@@ -91,6 +91,8 @@ The removed `LiquidShaders.kt` adapted the curl, vorticity, divergence, pressure
 
 `assets/sara/sara.vrm` is "Victoria Rubin", a VRoid sample model by pixiv Inc. Source: `madjin/vrm-samples`, `vroid/beta/Victoria_Rubin.vrm`. Her file states the licence CC0 (`meta.licenseName`) and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. On 2026-12-27 fine fibres from a new iris picture were worked into her own, and two maps were added, one for what her eyes mirror and one for the metal and satin of her dress; the new pictures were made for Aksara by Codex from her own file and released under CC0 1.0. The renderer and all of her movement are Aksara's own and follow the public VRM 0.x, VRM 1.0 and MToon specifications; the model is not Aksara's creation. Her origin, every change and the history are in [docs/SARA_ENGINE.md](docs/SARA_ENGINE.md). The official VRoid page was not reachable from the build environment; the statement was read from the file.
 
+Bisik, the fennec mascot (`assets/bisik` and the `bisik_*` pictures), is Aksara's own work, drawn with Blender from the owner's rig. The idea of a companion in the chat header came from Muse.ai; no picture, model, animation or code of Muse is included, and Muse.ai does not endorse Aksara. His origin and history are in [docs/BISIK_BRANDING.md](docs/BISIK_BRANDING.md#origin-and-attribution).
+
 [Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either was included; the original `GravityWorld.kt` implementation has also been removed.
 
 ### Built-in wallpapers

@@ -325,7 +325,6 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "bisik-identity",
     "aksara-dashboard"
    ]
   },
@@ -1259,7 +1258,7 @@
     "product-history",
     "camera-media",
     "memory-control",
-    "bisik-identity",
+    "retired-features",
     "aksara-dashboard"
    ]
   },
@@ -1470,7 +1469,7 @@
     "app-update",
     "product-history",
     "document-intelligence",
-    "bisik-identity"
+    "retired-features"
    ]
   },
   {
@@ -1534,6 +1533,17 @@
    ]
   },
   {
+   "id": "bisik-origin-ms",
+   "question": "Bisik tu siapa dan dari mana idea maskot rubah ni datang?",
+   "expect": {
+    "first": "bisik-identity"
+   },
+   "ranked": [
+    "bisik-identity",
+    "sara-character"
+   ]
+  },
+  {
    "id": "sara-origin-ms",
    "question": "Siapa cipta model asal Sara dan apa lesen dia?",
    "expect": {
@@ -1541,8 +1551,8 @@
    },
    "ranked": [
     "sara-origin",
-    "sara-character",
     "bisik-identity",
+    "sara-character",
     "open-source-journal"
    ]
   },
@@ -2250,7 +2260,7 @@
     "sara-character",
     "sara-origin",
     "integrated-apps",
-    "retired-features"
+    "bisik-identity"
    ]
   },
   {
