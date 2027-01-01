@@ -39,8 +39,11 @@ test("a name prefix remains ordinary user content",()=>{
  assert.equal(turn.assistantPersona,undefined);
 });
 test("gateway health does not use Web handler",async()=>{
+ const Auth=require("../netlify/functions/lib/aksara-auth");
+ const oldSecret=process.env.AKSARA_AUTH_SECRET;process.env.AKSARA_AUTH_SECRET="fixture-installation-secret-at-least-32-bytes";
  const payload=req({providerStatus:true,nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}});
- const result=await G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{}});
+ const result=await G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{"x-aksara-installation":Auth.mint(process.env).token}});
+ if(oldSecret===undefined)delete process.env.AKSARA_AUTH_SECRET;else process.env.AKSARA_AUTH_SECRET=oldSecret;
  assert.equal(result.statusCode,200);
  const data=JSON.parse(result.body);
  assert.equal(data.nativeProtocol,1);
@@ -1602,7 +1605,10 @@ test("Adaptive targeted health uses personal credentials without reusing built-i
   return Response.json({data:[]});
  };
  try{
+  const Auth=require("../netlify/functions/lib/aksara-auth");
+  process.env.AKSARA_AUTH_SECRET="fixture-installation-secret-at-least-32-bytes";
   const event=adaptiveEvent({gemini:adaptiveRow()},req({providerStatus:true,probe:true,probeProvider:"gemini",nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}}));
+  event.headers={"x-aksara-installation":Auth.mint(process.env).token};
   // req() returns the ordinary validated Native plan used by the existing health route.
   const response=await G.handler(event),data=JSON.parse(response.body);
   assert.equal(response.statusCode,200);assert.equal(data.adaptiveCredentialRevision,1);
