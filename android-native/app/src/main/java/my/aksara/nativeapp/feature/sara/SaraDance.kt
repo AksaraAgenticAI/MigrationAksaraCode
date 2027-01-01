@@ -333,11 +333,11 @@ internal class SaraDance(seed: Int) {
         val b = -a; val p = power * extent; val m = p.coerceAtMost(1.1f)
         when (which) {
             // Arms hang and follow the body.
-            0 -> for (s in SIDES) arm(pose, s, w * .5f, swing(.3, 2.0) * s * .10f, 0f, -.05f, 0f, .25f, 0f, 0f, 0f, 0f)
+            0 -> for (s in SIDES) arm(pose, s, w * .5f, swing(.3, 2.0) * s * .10f, 0f, -.05f, -.12f, .25f, .02f, .02f, .12f, -.02f)
             // A hand on the chest that breathes with the song.
             1 -> { arm(pose, a, w, .14f, .3f + swing(.3, 2.0) * .04f, -.11f, .1f, 2.02f, -.3f, 0f, .1f, 0f, -.08f); ripple(pose, a, w, .05f, 4.0); arm(pose, b, w * .45f, 0f, .05f, -.06f, 0f, .3f, 0f) }
             // Both hands together, low in front.
-            2 -> for (s in SIDES) arm(pose, s, w, -.02f, .42f, -.05f, -.12f, 1.22f, .05f, 0f, .22f, swing(.4, 2.0) * s * .08f, .12f)
+            2 -> for (s in SIDES) arm(pose, s, w, -.05f, .54f, -.05f, -.12f, 1.2f, .05f, -.04f, .13f, swing(.4, 2.0) * s * .08f - .12f, .12f)
             // An open hand that rises and sinks over two bars, the other one answering.
             3 -> for (s in SIDES) { val up = .5f + .5f * swing(if (s == a) 0.0 else 4.0, 4.0); arm(pose, s, w, -.1f * up, .35f * up + .1f, -.12f * up, -.3f * up, .3f + 1.25f * up, -.1f * up, -.7f * up, 0f, swing(.6, 2.0) * .12f, -.12f); ripple(pose, s, w, .22f * up, 4.0) }
             // Snapping fingers beside the shoulder.
@@ -347,7 +347,7 @@ internal class SaraDance(seed: Int) {
             // A wave that runs from the shoulder into the fingers.
             6 -> { arm(pose, a, w, -.1f, .56f, -.36f + swing(0.0, 2.0) * .12f * p, 0f, .95f + swing(.5, 2.0) * .28f * p, -.25f + swing(.5, 2.0) * .2f * p, swing(.9, 2.0) * .35f * p, 0f, swing(.9, 2.0) * .38f * p, -.14f); ripple(pose, a, w, .4f, 2.0); arm(pose, b, w * .55f, 0f, .12f, -.06f, -.1f, .7f, 0f) }
             // Clapping on the beat.
-            7 -> for (s in SIDES) { val open = (1 - hit(0.0)) * p; arm(pose, s, w, -.02f, .88f - open * .36f, -.02f - open * .08f, -.35f, 1.42f - open * .2f, -.12f, 0f, -.36f + open * .3f, 0f, -.18f) }
+            7 -> for (s in SIDES) { val open = (1 - hit(0.0)) * p; arm(pose, s, w, -.02f, .76f - open * .36f, .1f - open * .08f, -.37f, 1.47f - open * .2f, -.12f, .09f, -.35f + open * .3f, -.12f, -.18f) }
             // Both hands beside the head, bouncing.
             8 -> for (s in SIDES) { val g = hit(.1) * p; arm(pose, s, w, -.1f, .42f, -.34f - g * .1f, -.15f, 1.72f + swing(.2) * s * .08f, -.52f - g * .12f, .05f, -.1f, swing(.25) * .3f * p, -.1f); ripple(pose, s, w, .16f) }
             // One fist up, then the other.
@@ -357,11 +357,11 @@ internal class SaraDance(seed: Int) {
             // The hand talks along, chopping the beat.
             11 -> { val g = hit(.05) * p; arm(pose, a, w, -.05f - g * .1f, .52f, -.1f, -.3f + g * .3f, 1.35f - g * .16f, -.12f, g * .3f, .1f, 0f, -.02f); val k = if (a < 0) 0 else 1; for (d in 3..4) for (j in 0..2) bend[k * 15 + d * 3 + j] += .55f * w; arm(pose, b, w * .5f, 0f, .1f, -.08f, -.1f, .8f, 0f, 0f, 0f, 0f, .15f) }
             // Both palms press the beat down.
-            12 -> for (s in SIDES) { val g = hit(0.0) * p; arm(pose, s, w, .02f + g * .05f, .36f, -.2f + g * .1f, .1f + g * .16f, 1.25f - g * .24f, -.1f + g * .1f, .55f, .05f, 0f, -.1f) }
+            12 -> for (s in SIDES) { val g = hit(0.0) * p; arm(pose, s, w, .02f + g * .05f, .48f, -.23f + g * .1f, .1f + g * .16f, 1.25f - g * .24f, -.1f + g * .1f, .26f, .18f, .12f, -.1f) }
             // Arms crossed low, leaning into it.
-            13 -> { val g = hit(.1) * p; for (s in SIDES) arm(pose, s, w, if (s == a) -.06f else .06f, .5f, -.03f - g * .03f, -.1f, 1.72f, -.1f, 0f, .12f, 0f, .14f); pose.add(Bone.SPINE, 0f, 0f, a * .05f * w); pose.add(Bone.HEAD, 0f, 0f, -a * .05f * w) }
+            13 -> { val g = hit(.1) * p; for (s in SIDES) if (s == a) arm(pose, s, w, -.02f, .62f, -.13f - g * .03f, -.1f, 1.72f, -.1f, .02f, .09f, -.12f, .14f) else arm(pose, s, w, .05f, .5f, .06f - g * .03f, -.1f, 1.72f, -.1f, 0f, .06f, -.05f, .14f); pose.add(Bone.SPINE, 0f, 0f, a * .05f * w); pose.add(Bone.HEAD, 0f, 0f, -a * .05f * w) }
             // Shoulders only, hands at the waist.
-            14 -> { for (s in SIDES) { val g = swing(.05, .5) * s * p; arm(pose, s, w, .18f, -.1f, -.42f, 0f, 1.75f, .62f, 0f, 0f, 0f, .2f); pose.add(if (s < 0) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER, 0f, g * s * .05f * w, -s * g * .05f * w) } }
+            14 -> { for (s in SIDES) { val g = swing(.05, .5) * s * p; arm(pose, s, w, .05f, .02f, -.37f, .01f, 1.7f, .67f, -.2f, -.05f, -.09f, .2f); pose.add(if (s < 0) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER, 0f, g * s * .05f * w, -s * g * .05f * w) } }
             // Hands on the hips, which do the dancing.
             HIPS -> for (s in SIDES) hold(pose, s, w, HIP)
             // A finger points past the person, drawn back and sent out again, the other hand on the hip.
@@ -396,7 +396,7 @@ internal class SaraDance(seed: Int) {
             // A hand through her hair, slowly.
             HAIR -> { hold(pose, a, w, HAIR_HIGH, HAIR_LOW, .5f - .5f * swing(.1, 4.0)); ripple(pose, a, w, .1f, 4.0); hold(pose, b, w * .7f, LOW); pose.add(Bone.HEAD, 0f, 0f, -a * .07f * w) }
             // Hands up and close: arms held out would leave the picture half way round.
-            TWIRL -> for (s in SIDES) hold(pose, s, w, UP_OUT, FIST, .2f)
+            TWIRL -> for (s in SIDES) hold(pose, s, w, UP_OUT, FIST, .3f)
             BACK -> for (s in SIDES) hold(pose, s, w, HIP)
             // Arms out like wings, one rising while the other sinks.
             WINGS -> { for (s in SIDES) { hold(pose, s, w, SPAN_LEVEL, SPAN_HIGH, (.5f + .5f * s * swing(.1, 2.0)) * m, -.1f); ripple(pose, s, w, .12f, 2.0) }; pose.add(Bone.SPINE, 0f, 0f, -swing(.1, 2.0) * .05f * w) }
@@ -486,28 +486,30 @@ internal class SaraDance(seed: Int) {
 
         // Places of her right arm: three turns each of the upper arm, the forearm and the hand, beside the way it hangs.
         // They were solved on her own skeleton for where elbow and wrist are and which way fingers and palm point.
-        private val HIP = floatArrayOf(.43f, .01f, -.53f, .33f, 1.25f, .23f, -.56f, .03f, .15f)
+        val HIP = floatArrayOf(.33f, -.22f, -.37f, .33f, 1.24f, .22f, -.60f, .10f, .10f)
         private val LOW = floatArrayOf(.19f, .3f, -.22f, -.02f, .8f, -.4f, .77f, -.27f, -.35f)
         private val FAR = floatArrayOf(-.53f, .45f, -.37f, -.19f, .87f, -.22f, .98f, -.2f, .33f)
         private val NEAR = floatArrayOf(-.15f, .28f, -.34f, -.19f, 1.46f, -.21f, 1.01f, -.28f, .23f)
         private val SKY_HIGH = floatArrayOf(-.8f, .4f, -.78f, -.38f, 1.39f, -.13f, .61f, -.31f, -.1f)
         private val SKY_LOW = floatArrayOf(-.58f, .42f, -.58f, -.44f, 1.36f, -.21f, .72f, -.25f, -.28f)
-        private val CHEEK_HAND = floatArrayOf(-.39f, .13f, -.11f, .09f, 2.13f, -.07f, .08f, .24f, -.18f)
-        private val FIST = floatArrayOf(-.1f, .02f, -.13f, .1f, 1.81f, .08f, .17f, .68f, -.36f)
+        val CHEEK_HAND = floatArrayOf(-.39f, -.17f, -.17f, .10f, 2.13f, -.07f, .10f, .26f, -.10f)
+        val FIST = floatArrayOf(-.10f, -.13f, -.18f, .12f, 1.79f, .08f, .17f, .68f, -.38f)
         private val PAW_OUT = floatArrayOf(-.67f, .49f, -.31f, -.09f, 1.04f, -.26f, .88f, -.21f, -.55f)
         private val PAW_BACK = floatArrayOf(-.29f, .28f, -.32f, -.15f, 1.51f, -.27f, .97f, -.19f, -.6f)
         private val SCALE_HIGH = floatArrayOf(-.16f, .37f, -.25f, -.33f, 1.4f, -.48f, -1.1f, .03f, -.51f)
         private val SCALE_LOW = floatArrayOf(-.02f, .09f, -.08f, -.23f, .98f, -.14f, -1.1f, .18f, -.04f)
         private val UP_OUT = floatArrayOf(-.6f, .45f, -.96f, -.32f, 1.3f, -.35f, .47f, -.34f, -.24f)
         private val UP_IN = floatArrayOf(-.62f, .62f, -1.03f, -.25f, 1.43f, -.3f, .6f, -.39f, -.19f)
-        private val MOUTH_HAND = floatArrayOf(-.39f, .23f, -.13f, .22f, 2.04f, -.17f, -1.02f, .05f, .43f)
-        private val HEART = floatArrayOf(.29f, .51f, -.4f, .16f, 1.86f, -.2f, -.59f, .01f, .6f)
+        val MOUTH_HAND = floatArrayOf(-.39f, .23f, -.13f, .22f, 2.04f, -.17f, -1.02f, .05f, .43f)
+        val HEART = floatArrayOf(.18f, .39f, -.20f, .18f, 1.84f, -.18f, -.60f, -.03f, .58f)
         private val GIVEN = floatArrayOf(-.52f, .44f, .01f, -.38f, .86f, -.1f, -1.1f, -.16f, .04f)
-        private val CHIN_HAND = floatArrayOf(-.31f, .38f, .06f, -.16f, 1.99f, -.02f, -1.03f, .06f, .54f)
-        private val UNDER = floatArrayOf(-.14f, .35f, -.23f, .44f, 1.44f, .05f, -.71f, 0f, .6f)
+        val CHIN_HAND = floatArrayOf(-.31f, .38f, .06f, -.16f, 1.99f, -.02f, -1.03f, .06f, .54f)
+        val UNDER = floatArrayOf(-.14f, .33f, -.11f, .43f, 1.43f, .04f, -.69f, 0f, .57f)
         private val GUN_HAND = floatArrayOf(-.41f, .36f, -.58f, -.01f, 1.93f, -.15f, .05f, .37f, .6f)
         private val TICK_HAND = floatArrayOf(-.51f, -.15f, -.02f, -.29f, 1.73f, -.07f, 1.01f, .1f, -.36f)
-        private val FOLDED = floatArrayOf(-.22f, .37f, -.25f, .44f, 1.69f, 0f, -.65f, -.32f, .6f)
+        /** Both palms over her eyes. */
+        val COVER = floatArrayOf(-.87f, -.76f, .31f, .17f, 2.26f, .44f, .76f, 0f, .02f)
+        val FOLDED = floatArrayOf(-.25f, .37f, -.13f, .42f, 1.61f, 0f, -.68f, -.31f, .61f)
         private val OPEN_HIGH = floatArrayOf(-.13f, .07f, -.19f, -.34f, 1.24f, -.13f, .58f, .16f, -.6f)
         private val OPEN_LOW = floatArrayOf(.03f, .18f, -.18f, -.37f, 1.04f, -.14f, .32f, .29f, -.6f)
         private val HAIR_HIGH = floatArrayOf(-.33f, .35f, -.54f, -.19f, 2.13f, -.38f, -.38f, .19f, -.2f)
@@ -516,18 +518,18 @@ internal class SaraDance(seed: Int) {
         private val SPAN_HIGH = floatArrayOf(-.07f, .14f, -1.08f, -.16f, -.06f, -1.00f, .43f, .01f, .55f)
         private val NAPE_HAND = floatArrayOf(-1.15f, .58f, -1.36f, -.58f, 2.04f, -.37f, -.10f, .05f, .60f)
         private val ARCH_HIGH = floatArrayOf(-1.26f, .96f, -1.25f, -.29f, 1.15f, .09f, -1.03f, .21f, .60f)
-        private val CROSS_OUTER = floatArrayOf(-.38f, .72f, -.07f, .16f, 1.55f, -.09f, -.81f, .54f, .28f)
-        private val CROSS_INNER = floatArrayOf(-.27f, .71f, -.09f, .21f, 1.74f, -.08f, -.70f, .52f, .23f)
+        private val CROSS_OUTER = floatArrayOf(-.43f, .61f, .13f, .16f, 1.57f, -.09f, -.93f, .54f, .28f)
+        private val CROSS_INNER = floatArrayOf(-.27f, .70f, -.14f, .21f, 1.74f, -.08f, -.72f, .52f, .27f)
         private val STACK_HIGH = floatArrayOf(-.51f, .36f, -.75f, .22f, 1.86f, .24f, .08f, .29f, .18f)
         private val STACK_LOW = floatArrayOf(-.19f, .26f, -.52f, .37f, 1.50f, .35f, .66f, .42f, -.08f)
         private val SHELF_HAND = floatArrayOf(-.57f, .45f, -.76f, .42f, 1.83f, -.16f, .04f, .32f, .39f)
-        private val LAP = floatArrayOf(-.20f, -.19f, .02f, .22f, .16f, .75f, -.29f, -.32f, -.22f)
+        private val LAP = floatArrayOf(-.25f, -.46f, .15f, .26f, .16f, .47f, -.28f, -.28f, -.22f)
         private val RUN_AHEAD = floatArrayOf(-.33f, .10f, .06f, -.35f, 1.47f, .25f, -.16f, .37f, -.06f)
         private val RUN_BEHIND = floatArrayOf(.60f, -.13f, 0f, -.32f, 1.48f, .15f, -.30f, .38f, .19f)
         private val PALM_OUT = floatArrayOf(-.16f, .07f, -.16f, .06f, 1.62f, -.48f, -.86f, .52f, -.40f)
-        private val ROLLS = arrayOf(floatArrayOf(.01f, .56f, -.37f, .23f, 1.71f, -.25f, -.36f, -.19f, .6f),
-            floatArrayOf(-.06f, .66f, -.38f, .21f, 1.34f, -.22f, -.36f, .08f, .6f),
-            floatArrayOf(.15f, .62f, -.41f, .24f, 1.42f, -.17f, -.25f, .19f, .6f),
-            floatArrayOf(.2f, .5f, -.41f, .25f, 1.75f, -.14f, -.21f, -.01f, .6f))
+        private val ROLLS = arrayOf(floatArrayOf(-.03f, .62f, -.29f, .21f, 1.59f, -.30f, -.33f, -.18f, .56f),
+            floatArrayOf(-.10f, .72f, -.30f, .19f, 1.22f, -.27f, -.33f, .09f, .56f),
+            floatArrayOf(.11f, .68f, -.33f, .22f, 1.30f, -.22f, -.22f, .20f, .56f),
+            floatArrayOf(.16f, .56f, -.33f, .23f, 1.63f, -.19f, -.18f, 0f, .56f))
     }
 }

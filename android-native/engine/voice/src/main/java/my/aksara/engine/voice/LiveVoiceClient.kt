@@ -141,12 +141,9 @@ class LiveVoiceClient(
     private var packetQueue = Channel<Pair<Int, ByteArray>>(32)
     private var recorder: AudioRecord? = null
     private var outputTrack: AudioTrack? = null
-    private val lips = VoiceLips(IlmuVoiceTransport.OUTPUT_HZ)
+    private val lips = HeardLips(IlmuVoiceTransport.OUTPUT_HZ)
     /** The mouth of the voice that is heard now (a, i, u, e, o), and how open it is. Any thread; zeros when nothing plays. */
-    fun mouth(out: FloatArray): Float {
-        val head = runCatching { outputTrack?.playbackHeadPosition }.getOrNull() ?: run { out.fill(0f, 0, 5); return 0f }
-        return lips.read(head.toLong() and 0xFFFFFFFFL, out)
-    }
+    fun mouth(out: FloatArray): Float = lips.read(outputTrack, out)
     private var echo: AcousticEchoCanceler? = null
     private var noise: NoiseSuppressor? = null
     private var gain: AutomaticGainControl? = null
@@ -602,7 +599,7 @@ class LiveVoiceClient(
                                     }
                                 }
                                 writtenFrames.addAndGet(count.toLong()/2)
-                                lips.push(bytes, offset, count, runCatching { playback.playbackHeadPosition }.getOrDefault(0).toLong() and 0xFFFFFFFFL, playback.bufferSizeInFrames)
+                                lips.push(playback, bytes, offset, count)
                             }
                             if(offset==0) {
                                 val level=VoiceAudioPolicy.rms(bytes,count)

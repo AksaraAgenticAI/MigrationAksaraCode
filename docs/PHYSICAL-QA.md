@@ -105,6 +105,8 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
 | D19 | Mochy: cari dan mainkan lagu, import satu playlist dari servis lain, buka lirik, kunci skrin, sambung fon kepala, muat turun satu lagu | Kebanyakan lagu import dipadankan; lirik bergerak ikut lagu; main di latar; Back kembali ke Aksara; lagu muat turun main tanpa internet | Senyap, crash, notifikasi hilang |
 | D20 | Mochy: tukar profil, pulihkan fail transfer; kemudian semak chat, Memory dan Cortex Aksara | Hanya data Mochy berubah | **Data Aksara hilang: hentikan ujian dan lapor segera** |
+| D20a | Voice Chat dengan speaker telefon, kemudian dengan fon kepala Bluetooth; tekan Dengar pada satu jawapan | Bibir Sara kena dengan suara dalam ketiga-tiga cara, bibir rapat pada b, m dan p | Bibir mendahului atau ketinggalan |
+| D20b | Biarkan Voice Chat sunyi dua minit | Riak muka dan tangan Sara silih berganti dengan lembut, mata ikut senyum, kamera mendekat dan menjauh | Wajah bertukar mendadak, jari menembusi muka atau baju, kamera melompat |
 | D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan gambar dan tajuk; jeda dan main berfungsi; sentuh pill dan ia membesar di tempatnya dengan artis, masa, lagu sebelum dan seterusnya; sentuh gambar membuka aplikasi itu | Island kosong atau tajuk lama kekal |
 | D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
 

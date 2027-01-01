@@ -27,6 +27,13 @@ internal class VrmPose {
     /** Brows, eyes and mouth apart, for a file that has them (VrmModel.FINE); empty when only whole faces are meant. */
     val fine = HashMap<String, Float>()
     var lookLeft = 0f; var lookUp = 0f
+    /** Red in her cheeks, and tears: how many, and how far the one on her left and the one on her right have run (1: gone). */
+    var blush = 0f; var tears = 0f
+    /** Cheeks full of air, for a pout. */
+    var puff = 0f
+    /** Brows and mouth stronger on her left (to 1) or her right (to -1), and the mouth pulled to that side. */
+    var browLean = 0f; var mouthLean = 0f; var twist = 0f
+    val tear = floatArrayOf(1f, 1f)
     /** Metres on a figure of ordinary size: up, and to the side that a turn about y brings forward. */
     var rise = 0f; var shift = 0f; var ahead = 0f
     /** 1: her feet are where [feet] says and the knees bend as they must; 0: the legs only hang from the hips. */
@@ -37,6 +44,13 @@ internal class VrmPose {
     var spin = 0f
     fun set(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] = x; turns[o + 1] = y; turns[o + 2] = z }
     fun add(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] += x; turns[o + 1] += y; turns[o + 2] += z }
+}
+
+/** Brows and mouth that are not the same on both sides of her face: -1 all on her right, 1 all on her left. */
+internal class VrmLean(private val face: FloatArray, private val groups: IntArray) {
+    var brows = 0f; var mouth = 0f
+    fun of(target: Int) = when (groups.getOrElse(target) { 0 }) { 1 -> brows; 2 -> mouth; else -> 0f }
+    fun side(x: Float) = ((x - face[0]) * face[3] / face[1] / .55f).coerceIn(-1f, 1f)
 }
 
 /** Puts a pose on a model: bones, eyes, face, and the hair and cloth that follow. No Android and no OpenGL here. */
@@ -64,14 +78,34 @@ internal class VrmRig(val model: VrmModel) {
     fun blow(gust: Float, seconds: Double) { this.gust = gust; air = seconds }
     /** Metres from the ground to the eyes, at rest. */
     val eyes: Float; val hips: Float
+    /** Where her eyes are at rest, as the shader of her cheeks and tears wants it, and the mesh that it is for; null without two eyes that turn. */
+    val face: FloatArray?
+    val faceMesh = model.expressions["blink"]?.shapes?.firstOrNull()?.mesh ?: -1
+    /** The pieces that turn with an eye. */
+    val eyeballs: Set<Int> = setOfNotNull(model.bones["leftEye"], model.bones["rightEye"]).let { eyes -> model.draws.indices.filter { i -> val d = model.draws[i]; val g = model.geometries[d.geometry]
+        g.skin >= 0 && d.indices.isNotEmpty() && model.skins[g.skin].joints.let { joints -> d.indices.all { v -> (0..3).sumOf { k -> if (joints[g.joints[v * 4 + k].toInt()] in eyes) g.weights[v * 4 + k].toDouble() else 0.0 } > .9 } } }.toSet() }
+    /** Blush, tears, and how far the tear of each eye has run. */
+    val mien = floatArrayOf(0f, 0f, 1f, 1f); var puff = 0f; private set; var twist = 0f; private set
+    val lean: VrmLean?
     private var span = 1f
 
     init {
         spread(); model.order.forEach { i -> for (k in 0..3) still[i * 4 + k] = spun[i * 4 + k] }
         val head = model.bones.getValue("head"); val eye = model.bones["leftEye"]
         eyes = if (eye != null) world[eye * 16 + 13] else world[head * 16 + 13] + .06f
+        val a = iris("leftEye"); val b = iris("rightEye")
+        face = if (a == null || b == null || abs(a[0] - b[0]) < .01f) null else floatArrayOf((a[0] + b[0]) / 2, abs(a[0] - b[0]) / 2, (a[1] + b[1]) / 2, if (model.first) 1f else -1f)
+        lean = face?.let { f -> VrmLean(f, IntArray(model.geometries.filter { it.mesh == faceMesh }.maxOf { it.moves.size }).also { groups ->
+            for ((name, e) in model.expressions) { val group = if (name.startsWith("BRW_")) 1 else if (name.startsWith("MTH_") || name in SaraActor.VOWELS) 2 else 0; if (group > 0) for (s in e.shapes) if (s.mesh == faceMesh && s.target < groups.size) groups[s.target] = group } }) }
         hips = world[model.bones.getValue("hips") * 16 + 13]
         span = ((eyes - hips) / .62f).coerceIn(.2f, 4f)
+    }
+    /** The middle of what turns with an eye: the bone itself lies deep in the head and nearer to the nose. */
+    private fun iris(bone: String): FloatArray? {
+        val node = model.bones[bone] ?: return null; val low = FloatArray(2) { 1e9f }; val high = FloatArray(2) { -1e9f }
+        for (g in model.geometries) if (g.skin >= 0 && g.mesh == faceMesh) { val joints = model.skins[g.skin].joints
+            for (v in 0 until g.count) for (k in 0..3) if (g.weights[v * 4 + k] > .5f && joints[g.joints[v * 4 + k].toInt()] == node) for (i in 0..1) { val p = g.position[v * 3 + i]; low[i] = min(low[i], p); high[i] = max(high[i], p) } }
+        return if (high[0] < low[0]) null else FloatArray(2) { (low[it] + high[it]) / 2 }
     }
     /** How much larger the figure is than an ordinary one. */
     val scale get() = span
@@ -205,6 +239,7 @@ internal class VrmRig(val model: VrmModel) {
     }
 
     fun apply(pose: VrmPose, seconds: Float) {
+        mien[0] = pose.blush; mien[1] = pose.tears; pose.tear.copyInto(mien, 2); puff = pose.puff; twist = pose.twist; lean?.let { it.brows = pose.browLean; it.mouth = pose.mouthLean }
         for (b in Bone.entries) { val node = bones[b.ordinal]; if (node >= 0 && b != Bone.LEFT_EYE && b != Bone.RIGHT_EYE) { val o = b.ordinal * 3; bend(node, pose.turns[o], pose.turns[o + 1], pose.turns[o + 2], if (b == Bone.HIPS) pose.spin else 0f) } }
         fingers.forEachIndexed { side, digits ->
             val sign = if (side == 0) -1f else 1f
@@ -244,7 +279,9 @@ internal class VrmRig(val model: VrmModel) {
         // A smile that closes the eyes and a blink on top of it would push the lids through the face.
         var open = 1f; var free = 1f
         val fine = model.fine && pose.fine.isNotEmpty()
-        val faces = if (fine) pose.face.filterKeys { it !in WHOLE } + pose.fine else pose.face
+        val faces = if (fine) HashMap(pose.face).also { WHOLE.forEach(it::remove); it.putAll(pose.fine) } else pose.face
+        // A wink that smiles, where the face has one: the lower lid comes up with it. It closes only what a smile of both eyes has left open.
+        if (fine) for ((lid, smiling) in WINKS) if (smiling in model.expressions) faces.remove(lid)?.let { faces[smiling] = it * (1 - (faces["EYE_Joy"] ?: 0f).coerceIn(0f, 1f)) }
         for ((name, w) in faces) model.expressions[name]?.let { if (it.coversBlink) open -= w; if (it.coversMouth) free -= w }
         for ((name, weight) in faces) {
             val w = (weight * when (name) { "blink", "blinkLeft", "blinkRight" -> open.coerceIn(0f, 1f); "aa", "ih", "ou", "ee", "oh" -> free.coerceIn(0f, 1f); else -> 1f }).coerceIn(0f, 1f)
@@ -262,6 +299,7 @@ internal class VrmRig(val model: VrmModel) {
         const val WIND = .10f
         /** How much of a thigh's movement a skirt takes over. */
         const val GIVE = .45f
+        val WINKS = listOf("blinkLeft" to "EYE_Joy_L", "blinkRight" to "EYE_Joy_R")
         val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry")
     }
     private fun show(name: String, weight: Float) { model.expressions[name]?.shapes?.forEach { s -> shapes[s.mesh]?.let { if (s.target in it.indices) it[s.target] += s.weight * weight } } }

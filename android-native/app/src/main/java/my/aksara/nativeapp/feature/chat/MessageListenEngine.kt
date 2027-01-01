@@ -13,6 +13,7 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import my.aksara.engine.voice.HeardLips
 import my.aksara.engine.voice.IlmuVoiceTransport
 import my.aksara.nativeapp.feature.voice.IlmuVoiceConsent
 import my.aksara.nativeapp.feature.voice.IlmuSecondaryVoice
@@ -65,9 +66,18 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     private var focus:AudioFocusRequest?=null
     /** The words being said now, for a character that moves its lips to them. */
     @Volatile var saying:my.aksara.nativeapp.feature.sara.SaraReading?=null;private set
+    private val lips=HeardLips(IlmuVoiceTransport.OUTPUT_HZ)
+    /** The mouth of the voice that reads: from its sound where that is here, and from the letters where the phone's own voice reads. */
+    fun mouth(out:FloatArray):Float {
+        val words=saying
+        if(words==null){out.fill(0f);return 0f}
+        val track=cloudTrack?:return words.mouth(out)
+        return lips.read(track,out,cloudSpeed)
+    }
     private var job:Job?=null
     private var player:MediaPlayer?=null
-    private var cloudTrack:AudioTrack?=null
+    @Volatile private var cloudTrack:AudioTrack?=null
+    @Volatile private var cloudSpeed=1f
     private var tts:TextToSpeech?=null
     private var ttsReady:CompletableDeferred<Int>?=null
     private var keepTtsWarm=false
@@ -166,7 +176,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
         if(track!=null){
             // TTS PCM is independent of speed. Do not incur another provider call for this sentence.
             if(track.playState==AudioTrack.PLAYSTATE_PLAYING)
-                runCatching{track.playbackParams=PlaybackParams().setSpeed(ListenSpeed.of(app)).setPitch(1f)}
+                runCatching{val speed=ListenSpeed.of(app);track.playbackParams=PlaybackParams().setSpeed(speed).setPitch(1f);cloudSpeed=speed}
             return
         }
         speak()
@@ -275,6 +285,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
                         if(!received){
                             received=true;track.play()
                             track.playbackParams=PlaybackParams().setSpeed(if(now.localOnly)1f else ListenSpeed.of(app)).setPitch(1f)
+                            cloudSpeed=track.playbackParams.speed
                             publish("playing")
                             saying=my.aksara.nativeapp.feature.sara.SaraReading(sentence.text,speed).also{it.start()}
                         }
@@ -284,6 +295,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
                                 ensureActive()
                                 val written=track.write(bytes,offset,minOf(bytes.size-offset,3840),AudioTrack.WRITE_BLOCKING)
                                 check(written>0){"Audio playback interrupted"}
+                                lips.push(track,bytes,offset,written)
                                 offset+=written;frames+=written/2
                             }
                         }

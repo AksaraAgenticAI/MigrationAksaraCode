@@ -74,8 +74,8 @@ class SaraBodyTest {
     }
 
     @Test fun `she blinks and never through a smile`() {
-        val rig = VrmRig(sara); val actor = SaraActor(); val face = sara.expressions.getValue("blink").shapes[0]; var blinks = 0; var shut = false
-        repeat(30 * 40) { rig.apply(actor.advance(1 / 30f), 1 / 30f); val w = rig.shapes.getValue(face.mesh)[face.target]; if (w > .9f && !shut) { blinks++; shut = true }; if (w < .3f) shut = false; assertTrue(w <= 1f) }
+        val rig = VrmRig(sara); val actor = SaraActor(); val face = sara.expressions.getValue("blink").shapes[0]; val glad = sara.expressions.getValue("EYE_Joy").shapes[0]; var blinks = 0; var shut = false
+        repeat(30 * 40) { rig.apply(actor.advance(1 / 30f), 1 / 30f); val w = rig.shapes.getValue(face.mesh)[face.target] + rig.shapes.getValue(glad.mesh)[glad.target]; if (w > .9f && !shut) { blinks++; shut = true }; if (w < .5f) shut = false; assertTrue("lids $w", w <= 1.001f) }
         assertTrue("$blinks", blinks in 6..24)
         val pose = VrmPose(); pose.face["happy"] = 1f; pose.face["blink"] = 1f; rig.apply(pose, .03f)
         assertEquals(0f, rig.shapes.getValue(face.mesh)[face.target], 0f)

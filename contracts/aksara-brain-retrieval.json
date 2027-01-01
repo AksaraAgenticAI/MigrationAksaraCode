@@ -2034,7 +2034,7 @@
     "voice-audio",
     "retired-features",
     "listening",
-    "explore-actions"
+    "sara-character"
    ]
   },
   {
@@ -2046,7 +2046,8 @@
    "ranked": [
     "voice-audio",
     "execution-lifecycle",
-    "listening"
+    "listening",
+    "sara-character"
    ]
   },
   {
@@ -2081,12 +2082,12 @@
     "experience-design",
     "feature-status",
     "retired-features",
-    "voice-audio",
     "live-translation",
     "dreaming-memory",
     "integrated-apps",
     "document-intelligence",
-    "today-library"
+    "today-library",
+    "voice-audio"
    ]
   },
   {

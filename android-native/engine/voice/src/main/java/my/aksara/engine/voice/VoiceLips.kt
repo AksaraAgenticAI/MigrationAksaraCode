@@ -26,11 +26,11 @@ class VoiceLips(private val rate: Int = 24000, capacitySeconds: Float = 4f) {
             if (filled == hop) { filled = 0; val n = written / hop; val slot = (n % size).toInt(); measure(slot * 5); marks[slot] = n }
         }
     }
-    /** Writes the mouth at frame [head] and answers how open it is, 0 to 1. */
-    @Synchronized fun read(head: Long, out: FloatArray): Float {
+    /** Writes the mouth [behind] frames before [head], which the loudspeaker counts as played, and answers how open it is, 0 to 1. */
+    @Synchronized fun read(head: Long, out: FloatArray, behind: Long = 0): Float {
         if (head < lastHead) { written = head; filled = 0; marks.fill(-1) }
         lastHead = head
-        val n = head / hop + 1; val slot = (n % size).toInt()
+        val n = (head - behind).coerceAtLeast(0) / hop + 1; val slot = (n % size).toInt()
         if (marks[slot] != n) { out.fill(0f, 0, 5); return 0f }
         var open = 0f; for (i in 0..4) { out[i] = shapes[slot * 5 + i]; open += out[i] }
         return open.coerceAtMost(1f)

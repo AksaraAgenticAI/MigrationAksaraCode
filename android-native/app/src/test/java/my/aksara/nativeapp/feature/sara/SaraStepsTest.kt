@@ -2,7 +2,9 @@ package my.aksara.nativeapp.feature.sara
 
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.math.tan
 import org.junit.Assert.*
 import org.junit.Test
@@ -89,8 +91,8 @@ class SaraStepsTest {
         val cut = ArrayList<String>()
         for (aspect in listOf(.5f, .66f, 1f)) for (kind in Dance.entries) for (seed in 1..4) {
             var most = 0f; var where = ""
-            dance(kind, 60, seed) { frame, actor, rig -> if (frame > 60) { val half = SaraCamera.of(rig, aspect, SaraShot.WAIST, actor.wide, actor.sway).high * aspect / 2
-                for (bone in listOf("leftMiddleDistal", "rightMiddleDistal")) { val x = abs(spot(rig, bone)[0]) / half; if (x > most) { most = x; where = "frame $frame, camera ${actor.wide}" } } } }
+            dance(kind, 60, seed) { frame, actor, rig -> if (frame > 60) { val half = SaraCamera.of(rig, aspect, SaraShot.WAIST, actor).high * aspect / 2
+                for (bone in listOf("leftMiddleDistal", "rightMiddleDistal")) { val x = abs(spot(rig, bone).let { it[0] * cos(actor.orbit) + it[2] * sin(actor.orbit) } + actor.pan * rig.scale) / half; if (x > most) { most = x; where = "frame $frame, camera ${actor.wide}" } } } }
             if (most >= 1.03f) cut += "$aspect $kind $seed reaches $most at $where"
         }
         assertTrue(cut.joinToString("\n"), cut.isEmpty())

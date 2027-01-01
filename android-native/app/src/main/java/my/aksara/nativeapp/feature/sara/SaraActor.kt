@@ -33,6 +33,11 @@ internal class SaraActor(seed: Int = 7) {
     @Volatile var near = false
     /** How much of her is seen: 0 down to the waist, 1 the whole of her. The camera goes there and back without haste. */
     @Volatile var wide = 0f; private set
+    /** The rest of the camera: how close it has come to her face (0 to 1), how far round her it stands in radians, and how many metres it follows her to the side. */
+    @Volatile var close = 0f; private set
+    @Volatile var orbit = 0f; private set
+    @Volatile var pan = 0f; private set
+    private var round = 0f; private var follow = 0f; private var closeSpeed = 0f; private var orbitSpeed = 0f; private var panSpeed = 0f; private var visit = -9.0; private var angle = 0f; private var angleAt = 0.0; private var hears = false; private var hearsUntil = 0.0
     private var wideSpeed = 0f; private var far = false; private var farAt = -9.0; private var nearAt = -9.0
     /** How loud she speaks, 0 to 1. */
     @Volatile var level = 0f
@@ -59,6 +64,7 @@ internal class SaraActor(seed: Int = 7) {
     private val lips = FloatArray(5); private val feel = FloatArray(4)
     private var blinkAt = 1.8; private var blink = -1.0; private var twice = false
     private val attention = Attention()
+    private val mien = SaraMien(Random(seed xor 5077))
     private var glanceAt = 2.0; private var glanceX = 0f; private var glanceY = 0f; private var eyeX = 0f; private var eyeY = 0f
     private var gesture = 0; private var gestureUntil = 0.0; private var gestureAt = .3; private var lastGesture = 0
     private var side = 1f; private var sideAt = 0.0
@@ -71,8 +77,12 @@ internal class SaraActor(seed: Int = 7) {
     private val hum = FloatArray(16) { random.nextFloat() * 6.28f }
 
     private var dream = -1.0; private var dreamAt = 5.0
+    /** What she felt before she grew calm; it goes slowly. */
+    private var left = Mood.CALM; private var leftAt = -99.0
     private var felt = Mood.CALM; private var feltAt = -9.0; private var brow = 0f; private var browAt = 0.0
     private val wanted = HashMap<String, Float>()
+    private var covered = 0f; private val kick = FloatArray(4); private val kickSpeed = FloatArray(4)
+    private var weeps = 0f; private var tearAt = 0.0
     private var nodAt = 2.5; private var nodding = -1.0
     private var dartX = 0f; private var dartY = 0f; private var dartAt = 0.0
 
@@ -117,6 +127,13 @@ internal class SaraActor(seed: Int = 7) {
         fingerGoal[if (left) 0 else 1] = .16f
     }
 
+    /** One arm as her dance holds it: [a] is for the right arm and mirrored (see SaraDance.arm). */
+    private fun hold(left: Boolean, a: FloatArray) {
+        val s = if (left) -1f else 1f
+        lean(if (left) Bone.LEFT_ARM else Bone.RIGHT_ARM, a[0], s * a[1], s * a[2]); lean(if (left) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM, a[3], s * a[4], s * a[5]); lean(if (left) Bone.LEFT_HAND else Bone.RIGHT_HAND, a[6], s * a[7], s * a[8])
+        fingerGoal[if (left) 0 else 1] = .17f
+    }
+
     /** One frame. [seconds] is what has passed since the last one. */
     fun advance(seconds: Float): VrmPose {
         val dt = seconds.coerceIn(0f, .1f); time += dt
@@ -128,12 +145,15 @@ internal class SaraActor(seed: Int = 7) {
         val toX = if (touch) fx.coerceIn(-1f, 1f) else 0f; val toY = if (touch) fy.coerceIn(-1f, 1f) else 0f
         attention.step(dt, touch, toX, toY); touched = ease(touched, if (touch) 1f else 0f, 4f)
         dancing.advance(dt, sway, dance, beat, strength, part, mood, touch, wide, far)
-        camera(dt)
+        // A Voice Chat that is quiet still listens, but nobody speaks: then she is at rest.
+        if (listening && (near || !room)) hearsUntil = time + 3; hears = listening && time < hearsUntil
+        camera(dt, touch)
+        mien.step(dt, time, sway < .3f && (thinking || mood == Mood.CALM || mood == Mood.HAPPY), speaking, hears, thinking, touch, mood == Mood.HAPPY)
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
         // Offset the hands in time. Leave quiet pauses and yield to real cues.
-        if (speaking || listening || thinking || music || touch) idleAt = time + 3.6
+        if (speaking || hears || thinking || music || touch || mien.hold != null) idleAt = time + 3.6
         if (time >= idleAt + idleLength) {
             idleAt = time + 3.0 + idleRandom.nextDouble()*5.5
             idleLength = 3.2 + idleRandom.nextDouble()*2.3
@@ -155,11 +175,12 @@ internal class SaraActor(seed: Int = 7) {
         }
         // The head: to one side when she listens, away and up when she thinks, a small nod with her own words.
         val nod = sin(time * 2.1).toFloat() * .035f * heard * (if (singing) .4f else 1f)
-        val headX = when { thinking -> -.09f; listening -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod
-        val headY = if (thinking) side * .16f else attention.x * .22f + (if (touch) 0f else glanceX * .1f)
-        val headZ = when { listening -> side * .12f; thinking -> side * .06f; mood == Mood.HAPPY -> side * .07f; else -> side * .02f }
+        val headX = when { thinking -> -.09f; hears -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod + mien[Look.TENDER] * .05f + mien.away * .07f - mien[Look.BRIGHT] * .045f - mien[Look.LAUGH] * .08f - mien[Look.TEASE] * .05f + mien[Look.POUT] * .06f
+        val headY = if (thinking) side * .16f else attention.x * .22f + (if (touch) 0f else glanceX * .1f + mien.away * mien.side * .13f) - orbit * .45f
+        val headZ = when { hears -> side * .12f; thinking -> side * .06f; mood == Mood.HAPPY -> side * .07f; else -> side * .02f } +
+            mien.side * (.03f * mien[Look.SMILE] + .11f * mien[Look.CURIOUS] + .07f * mien[Look.TENDER] + .05f * mien[Look.SHY] + .07f * mien[Look.PUZZLED] + .1f * mien[Look.TEASE] + .09f * mien[Look.WINK] + .05f * mien[Look.LAUGH])
         // Somebody who listens nods now and then, once and a little again.
-        if (listening && nodding < 0 && time > nodAt) { nodding = time; nodAt = time + 4 + random.nextDouble() * 4.5 }
+        if (hears && nodding < 0 && time > nodAt) { nodding = time; nodAt = time + 4 + random.nextDouble() * 4.5 }
         val yes = if (nodding < 0) 0f else { val t = (time - nodding).toFloat(); if (t > 2.2f) nodding = -1.0; sin(t / 2.2f * 2 * PI.toFloat() * 1.5f).let { it * it } * .075f * (1 - t / 2.2f).coerceAtLeast(0f) }
         // A feeling is in the back and the shoulders too.
         val start = exp(-(time - feltAt) / 1.4).toFloat()
@@ -169,6 +190,10 @@ internal class SaraActor(seed: Int = 7) {
             Mood.HAPPY -> { val s = .5f + .5f * start; lean(Bone.CHEST, -.025f * s, 0f, 0f); lean(Bone.LEFT_SHOULDER, 0f, 0f, .035f * s); lean(Bone.RIGHT_SHOULDER, 0f, 0f, -.035f * s) }
             else -> Unit
         }
+        // So are the small looks: shy shoulders close, a bright one opens the chest, and she leans towards what makes her curious.
+        val open = mien[Look.BRIGHT] + mien[Look.LAUGH] - mien.away; val chuckle = mien[Look.LAUGH] * .014f * sin(time * 20).toFloat()
+        lean(Bone.CHEST, -.03f * open + .03f * mien[Look.CURIOUS], mien.away * mien.side * .04f, 0f)
+        lean(Bone.LEFT_SHOULDER, 0f, -.04f * mien.away, .035f * (mien[Look.BRIGHT] + mien.away) + chuckle); lean(Bone.RIGHT_SHOULDER, 0f, .04f * mien.away, -.035f * (mien[Look.BRIGHT] + mien.away) - chuckle)
         val tilt = headX + yes - attention.y * .09f
         // The whole back takes its share of that turn, most of it near the head.
         for (i in SHARE.indices) lean(SPINE[i], tilt * SHARE[i][0], headY * SHARE[i][1], headZ * SHARE[i][2])
@@ -207,6 +232,11 @@ internal class SaraActor(seed: Int = 7) {
         for (b in listOf(Bone.LEFT_THIGH, Bone.RIGHT_THIGH)) pose.add(b, 0f, -o[1], -o[2] - pose.shift / LEG)
         pose.leftFingers = fingerAt[0]; pose.rightFingers = fingerAt[1]
         dancing.release(pose)
+        // A look takes her head and chest along on a loose spring, which swings past its place and comes back.
+        KICK.getValue(mien.now).let { k -> val p = if (sway > .3f || speaking) 0f else mien.push * (if (hears || thinking || touch) .5f else 1f)
+            for (i in 0..3) { val to = if (i == 1 && touch) 0f else p * k[i] * (if (i == 1 || i == 2) mien.side else 1f); var left = dt
+                while (left > 1e-5f) { val h = min(left, 1 / 120f); kickSpeed[i] += ((to - kick[i]) * 38f - kickSpeed[i] * 5.9f) * h; kick[i] += kickSpeed[i] * h; left -= h } } }
+        pose.add(Bone.NECK, kick[0] * .4f, kick[1] * .4f, kick[2] * .4f); pose.add(Bone.HEAD, kick[0] * .6f, kick[1] * .6f, kick[2] * .6f); pose.add(Bone.UPPER_CHEST, kick[3], kick[1] * .15f, kick[2] * .12f)
         for (i in 0..1) {
             val active = (abs(at[(if (i == 0) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM).ordinal * 3 + 1]) - .28f).coerceIn(0f, 1f)
             handMotion.advance(pose, i, dt, time, active, talk, thinking && i == 1, listening, gesture == 5)
@@ -225,15 +255,28 @@ internal class SaraActor(seed: Int = 7) {
     }
 
     /** In a song the whole of her is seen in a chorus and while she turns; otherwise when nobody has spoken for a while. */
-    private fun camera(dt: Float) {
+    private fun camera(dt: Float, touch: Boolean) {
         if (near || speaking && !singing || thinking) nearAt = time
-        val want = room && (if (sway > .5f) dancing.open else !music && time - nearAt > 5)
+        // At rest it comes to her now and then for a look, and goes back.
+        if (far && sway < .1f && !music && !touch && time - farAt > 14) { visit = time; mien.invite(time + .8) }
+        val visits = time - visit < 8 && !music
+        val want = room && (if (sway > .5f) dancing.open else !music && time - nearAt > 5 && !visits)
         // Not to and fro: each view stays a while, but a word brings her closer at once.
         if (want != far && (time - farAt > 7 || !room || !want && nearAt == time)) { far = want; farAt = time }
         // She takes her arms in before the camera comes closer.
         val to = if (far || dancing.outside > .2f) 1f else 0f
         val w = 1.7f; val e = exp(-w * dt); val d = wide - to; val c = wideSpeed + w * d
         wide = (to + (d + c * dt) * e).coerceIn(0f, 1f); wideSpeed = (wideSpeed - w * c * dt) * e
+        fun glide(now: Float, speed: Float, to: Float, w: Float): Pair<Float, Float> { val e = exp(-w * dt); val d = now - to; val c = speed + w * d; return to + (d + c * dt) * e to (speed - w * c * dt) * e }
+        // Close to her face only while her hands are down, and for tears.
+        val face = room && !far && !touch && sway < .1f && (visits && time - visit > 1 && mien.hold == null || pose.tears > .3f)
+        glide(close, closeSpeed, if (face) 1f else 0f, 1.5f).let { close = it.first.coerceIn(0f, 1f); closeSpeed = it.second }
+        // Slowly round her, a new side now and then; straight in front for a finger and for somebody who speaks.
+        if (time > angleAt) { angleAt = time + 9 + random.nextDouble() * 7; angle = (if (angle > 0) -1 else 1) * (.1f + random.nextFloat() * .14f) }
+        glide(round, orbitSpeed, if (!room || touch || near || hears || speaking && !singing) 0f else angle * (if (sway > .5f) 1f else .7f), .55f).let { round = it.first; orbitSpeed = it.second }
+        glide(follow, panSpeed, if (room) pose.shift * .7f else 0f, 1.6f).let { follow = it.first; panSpeed = it.second }
+        // A dance seen from near fills the picture: there the camera keeps still.
+        val free = 1 - sway * (1 - wide); orbit = round * free; pan = follow * free
     }
 
     private fun hands() {
@@ -252,6 +295,14 @@ internal class SaraActor(seed: Int = 7) {
             gesture == 6 -> heart(side > 0)
             thinking -> { raise(false, 1f); fingerGoal[1] = .55f }
             touched > .5f && mood == Mood.HAPPY -> raise(side < 0, .8f)
+            sway < .3f && !hears -> when (mien.hold) {
+                Hold.CHEEKS -> { hold(true, SaraDance.CHEEK_HAND); hold(false, SaraDance.CHEEK_HAND) }
+                Hold.CHEEK -> hold(mien.side < 0, SaraDance.CHEEK_HAND); Hold.MOUTH -> hold(mien.side < 0, SaraDance.MOUTH_HAND); Hold.CHIN -> hold(mien.side < 0, SaraDance.CHIN_HAND)
+                Hold.HEART -> hold(mien.side < 0, SaraDance.HEART); Hold.YAWN -> hold(mien.side < 0, SaraDance.MOUTH_HAND); Hold.HIPS -> { hold(true, SaraDance.HIP); hold(false, SaraDance.HIP) }
+                Hold.COVER -> { hold(true, SaraDance.COVER); hold(false, SaraDance.COVER); lean(Bone.HEAD, .07f, 0f, 0f) }
+                Hold.FOLDED -> { hold(mien.side < 0, SaraDance.FOLDED); hold(mien.side > 0, SaraDance.UNDER) }
+                Hold.FISTS -> { hold(true, SaraDance.FIST); hold(false, SaraDance.FIST); fingerGoal[0] = .6f; fingerGoal[1] = .6f }; null -> Unit
+            }
         }
     }
     /** Critically damped springs: arms follow in about half a second, the head and the back a little slower. */
@@ -279,19 +330,25 @@ internal class SaraActor(seed: Int = 7) {
     private fun eyes(dt: Float, touch: Boolean, toX: Float, toY: Float) {
         if (time > glanceAt) {
             val away = if (thinking) .9f else if (speaking) .32f else if (listening) .06f else .22f
-            if (glanceX == 0f && random.nextFloat() < away) { glanceX = (if (random.nextBoolean()) 1 else -1) * (.35f + random.nextFloat() * .4f); glanceY = if (thinking) .55f else random.nextFloat() * .5f - .2f; glanceAt = time + .5 + random.nextDouble() * (if (thinking) 1.8 else .8) }
+            if (glanceX == 0f && random.nextFloat() < away) { glanceX = (if (random.nextBoolean()) 1 else -1) * (.35f + random.nextFloat() * .4f); glanceY = if (thinking) .55f else random.nextFloat() * .5f - .2f; glanceAt = time + .5 + random.nextDouble() * (if (thinking) 1.8 else .8)
+                // A look that goes far is often taken with a blink.
+                if (random.nextFloat() < .5f) blinkAt = minOf(blinkAt, time) }
             else { glanceX = 0f; glanceY = 0f; glanceAt = time + 1.6 + random.nextDouble() * 3 }
         }
         // Eyes are never quite still: tiny jumps over the face of whoever she looks at.
-        if (time > dartAt) { dartX = (random.nextFloat() - .5f) * .11f; dartY = (random.nextFloat() - .5f) * .08f; dartAt = time + .35 + random.nextDouble() * 1.1 }
-        val x = (if (touch) toX else glanceX) + dartX; val y = (if (touch) toY else glanceY) + dartY
+        if (time > dartAt) { dartX = (random.nextFloat() - .5f) * .11f; dartY = (random.nextFloat() - .5f) * .08f; dartAt = time + .35 + random.nextDouble() * 1.1
+            // Nervous eyes do not know where to look.
+            if (mien[Look.NERVOUS] > .5f) { dartX = (if (dartX > 0) -1 else 1) * (.25f + random.nextFloat() * .25f); dartY = -random.nextFloat() * .3f; dartAt = time + .3 + random.nextDouble() * .4 } }
+        val shy = if (touch) 0f else mien.away
+        val x = (if (touch) toX else glanceX * (1 - shy) + mien.side * .55f * shy) + dartX; val y = (if (touch) toY else glanceY * (1 - shy) - .4f * shy) + dartY
         // A far look is a quick jump, a near one a glide.
         val k = 1 - exp(-(16 + 15 * hypot(x - eyeX, y - eyeY).coerceAtMost(1f)) * dt); eyeX += (x - eyeX) * k; eyeY += (y - eyeY) * k
         // The eyes stay on the person while the head turns.
-        pose.lookLeft = eyeX - sum(1, Bone.HEAD) + dancing.sidelong * .8f; pose.lookUp = eyeY + sum(0, Bone.HEAD)
+        pose.lookLeft = eyeX - orbit * 2f - sum(1, Bone.HEAD) + dancing.sidelong * .8f; pose.lookUp = eyeY + sum(0, Bone.HEAD)
     }
 
     private fun face(dt: Float) {
+        if (mien.began) { if (random.nextFloat() < .45f) blinkAt = minOf(blinkAt, time + .12); brow = maxOf(brow, .55f) }
         if (blink < 0 && time > blinkAt) blink = time
         var lid = 0f
         if (blink >= 0) {
@@ -310,12 +367,12 @@ internal class SaraActor(seed: Int = 7) {
         val open = if (sings) 1f else if (speaking) .62f + .38f * (level * 1.6f).coerceIn(0f, 1f) else 0f
         for (i in 0..4) {
             val shape = if (sings) { val full = (mouth[i] * 1.7f).coerceAtMost(1f); if (i == 0) maxOf(full, (total01() * 1.7f).coerceAtMost(1f) * .3f) else full * .9f } else mouth[i] / total
-            lips[i] += (shape * open - lips[i]) * (1 - exp(-(if (shape * open > lips[i]) 26f else 17f) * dt))
+            lips[i] += (shape * open - lips[i]) * (1 - exp(-(if (shape * open > lips[i]) 26f else if (!sings && speaking && total01() < .08f) 34f else 17f) * dt))
         }
         // A feeling arrives a little stronger than it stays.
-        if (mood != felt) { felt = mood; feltAt = time }
+        if (mood != felt) { if (mood == Mood.CALM) { left = felt; leftAt = time }; felt = mood; feltAt = time }
         val fresh = exp(-(time - feltAt) / 1.1).toFloat()
-        val much = { now: Mood, stays: Float, more: Float -> if (mood == now && !thinking) stays + more * fresh else 0f }
+        val much = { now: Mood, stays: Float, more: Float -> if (thinking) 0f else if (mood == now) stays + more * fresh else if (mood == Mood.CALM && left == now) stays * .5f * exp(-(time - leftAt) / 3.2).toFloat() else 0f }
         // In a song her face follows the song, as far as she is in it.
         val d = dancing; val m = sway.coerceIn(0f, 1f); fun both(said: Float, sung: Float) = said + (sung - said) * m
         val joy = both(much(Mood.HAPPY, .78f, .22f), d.joy); val sorrow = both(much(Mood.SAD, .85f, .15f), d.sorrow); val wonder = maxOf(both(much(Mood.SURPRISED, .6f, .4f), 0f), d.wow * .7f)
@@ -325,23 +382,47 @@ internal class SaraActor(seed: Int = 7) {
         // The brows lift for a stressed word and for somebody she listens to.
         if (speaking && level > .45f && time > browAt) { brow = 1f; browAt = time + 1.6 + random.nextDouble() * 2.6 }
         brow *= exp(-2.6f * dt)
-        val lifted = d.brows * .5f + (if (listening) .2f else 0f) + brow * .42f + max(0f, pose.lookUp) * .15f
+        val lifted = d.brows * .5f + (if (hears) .2f else 0f) + mien[Look.CURIOUS] * .6f + mien[Look.BRIGHT] * .3f + brow * .42f + max(0f, pose.lookUp) * .15f
         val quiet = 1 - lips.sum().coerceIn(0f, 1f) * .55f
-        want("BRW_Joy", joy * .75f + dreams * .3f); want("BRW_Sorrow", sorrow * .95f + dreams * .35f + d.shy * .5f); want("BRW_Angry", if (thinking) .3f else d.cool * .42f); want("BRW_Surprised", (wonder * .9f + lifted).coerceAtMost(1f)); want("BRW_Fun", ease * .7f)
-        want("EYE_Joy", maxOf(joy * both(if (speaking) .42f else .62f, .34f) * (1 - d.wink), maxOf(d.shut, closed * beam), laugh * .8f * (1 - d.wink))); want("EYE_Sorrow", sorrow); want("EYE_Surprised", wonder); want("EYE_Fun", ease * .3f); want("EYE_Angry", if (thinking) .14f else d.cool * .3f * (1 - d.wink))
-        want("MTH_Fun", (ease * .9f + joy * both(if (speaking) .9f else .35f, .95f) + (if (listening) .2f else 0f)).coerceAtMost(1f) * quiet)
+        // Her mouth smiles, and her eyes with it: a smile of the mouth alone looks empty. This face hardly shows EYE_Fun, so the lids
+        // of EYE_Joy carry it, less when she is curious.
+        val giggle = mien[Look.LAUGH]; val tease = mien[Look.TEASE]; val pout = mien[Look.POUT]; val wow = mien[Look.WOW]; val wink = mien.wink; val nervous = mien[Look.NERVOUS]; val yawn = mien[Look.YAWN]; val grit = mien[Look.GRIT]
+        val smile = ((ease * .9f * (1 - mien[Look.POUT]) * (1 - mien[Look.WOW]) * (1 - mien[Look.NERVOUS]) * (1 - mien[Look.YAWN]) * (1 - mien[Look.GRIT]) + mien.smile * .65f) * (1 - sorrow) + joy * both(if (speaking) .9f else .35f, .95f) + (if (hears) .2f else 0f)).coerceAtMost(1f)
+        val warm = smile * (.42f + .14f * mien[Look.BRIGHT]) * (1 - .55f * mien[Look.CURIOUS]) * (1 - wonder) * (1 - .4f * tease)
+        want("BRW_Joy", (joy * .75f + dreams * .3f + mien.smile * .45f + giggle * .3f).coerceAtMost(1f)); want("BRW_Sorrow", (sorrow * .95f + dreams * .35f + d.shy * .5f + mien[Look.TENDER] * .32f + mien[Look.SHY] * .3f + nervous * .8f + yawn * .5f).coerceAtMost(1f)); want("BRW_Angry", maxOf(if (thinking) .15f else d.cool * .42f, mien[Look.PUZZLED] * .55f, pout * .45f, grit * .9f)); want("BRW_Surprised", (maxOf(wonder, wow) * .9f + lifted).coerceAtMost(1f)); want("BRW_Fun", ease * .7f)
+        want("EYE_Joy", maxOf(maxOf(joy * both(.38f, .34f), warm) * (1 - d.wink), maxOf(d.shut, closed * beam, giggle * .95f), laugh * .8f * (1 - d.wink))); want("EYE_Sorrow", maxOf(sorrow, pout * .35f)); want("EYE_Surprised", maxOf(wonder, mien[Look.CURIOUS] * .22f, wow * .6f, nervous * .3f)); want("EYE_Fun", ease * .3f); want("EYE_Angry", maxOf(if (thinking) .14f else d.cool * .3f * (1 - d.wink), tease * .42f))
+        want("MTH_Fun", smile * quiet * (1 - giggle)); want("MTH_Angry", pout * .8f * quiet)
         // With nothing to sing she smiles with her lips closed; only a laugh opens them.
-        want("MTH_Joy", if (speaking) 0f else both(joy * .7f, laugh * .85f)); want("MTH_Sorrow", sorrow * quiet)
-        want("MTH_Surprised", if (speaking) 0f else wonder * .55f); want("MTH_Up", if (thinking) .3f else 0f)
-        for ((name, now) in pose.fine) pose.fine[name] = now + ((wanted[name] ?: 0f) - now) * (1 - exp(-(if (name.startsWith("BRW")) 6.5f else 4.2f) * dt))
-        lid = maxOf(maxOf(lid, dreams * .97f, smooth(d.dreamy * 2.2f - 1f) * .96f), maxOf(d.cool, d.shy, d.sorrow) * .2f)
+        want("MTH_Joy", if (speaking) 0f else both(maxOf(joy * (.48f + .32f * mien.smile), mien[Look.BRIGHT] * .32f, giggle * .72f), laugh * .85f)); want("MTH_Sorrow", maxOf(sorrow, nervous * .55f) * quiet)
+        want("MTH_Surprised", if (speaking) 0f else maxOf(wonder * .55f, wow * .42f)); want("MTH_Up", if (thinking) .3f else 0f)
+        for ((name, now) in pose.fine) pose.fine[name] = now + ((wanted[name] ?: 0f) - now) * (1 - exp(-(if (name.startsWith("BRW")) 7.5f else if (name.startsWith("EYE")) 6f else 4.2f) * dt))
+        lid = maxOf(maxOf(lid, dreams * .97f, smooth(d.dreamy * 2.2f - 1f) * .96f), maxOf(maxOf(d.cool, d.shy, d.sorrow) * .2f, mien[Look.TENDER] * .17f, mien.away * .22f))
+        if (mien.hold == Hold.COVER) covered = (covered + 2.5f * dt).coerceAtMost(1f) else covered = (covered - 2f * dt).coerceAtLeast(0f)
+        lid = maxOf(lid, smooth(covered) * .97f, maxOf(smooth(yawn * 1.4f - .2f) * .95f, grit * .93f))
+        // No face is the same on both sides. She drifts a little to one all the time, and a look leans far to its own.
+        val talks = if (speaking) .35f else 1f; val own = mien.side * talks; val chew = sin(time * 2.6).toFloat()
+        fun to(now: Float, to: Float, rate: Float) = now + (to.coerceIn(-1f, 1f) - now) * (1 - exp(-rate * dt))
+        pose.browLean = to(pose.browLean, sin(time * .47 + hum[3]).toFloat() * .22f - own * (.85f * mien[Look.CURIOUS] + .9f * tease + .8f * mien[Look.PUZZLED] + .5f * wink), 6f)
+        pose.mouthLean = to(pose.mouthLean, sin(time * .61 + hum[4]).toFloat() * .16f * talks + own * (.85f * tease + .45f * wink + .35f * mien[Look.SMILE] + .3f * mien[Look.CURIOUS]), 5f)
+        pose.twist = to(pose.twist, sin(time * .39 + hum[5]).toFloat() * .10f * talks + own * (.5f * tease + .7f * mien[Look.PUZZLED] + .9f * pout * chew + .3f * mien[Look.CURIOUS]) + talks * nervous * .5f * sin(time * 7).toFloat(), 7f)
+        // Puzzled or curious, one eye is a little narrower than the other.
+        val squint = (mien[Look.PUZZLED] * .24f + mien[Look.CURIOUS] * .08f + tease * .3f) * (1 - lid)
         // The same feelings for a character whose file has whole faces only.
-        val whole = floatArrayOf(joy * (if (speaking) .5f else .9f), sorrow, wonder, ease)
+        val whole = floatArrayOf(joy * (if (speaking) .5f else .9f), sorrow, wonder, maxOf(ease, mien.smile * .6f))
         for (i in 0..3) feel[i] += (whole[i] - feel[i]) * (1 - exp(-3.2f * dt))
         val f = pose.face
-        f["happy"] = feel[0]; f["sad"] = feel[1]; f["surprised"] = feel[2]; f["relaxed"] = feel[3]; f["blink"] = lid * (1 - d.wink)
-        f["blinkLeft"] = if (d.winksLeft) d.wink else 0f; f["blinkRight"] = if (d.winksLeft) 0f else d.wink
+        f["happy"] = feel[0]; f["sad"] = feel[1]; f["surprised"] = feel[2]; f["relaxed"] = feel[3]; f["blink"] = lid * (1 - maxOf(d.wink, wink))
+        f["blinkLeft"] = if (d.winksLeft) d.wink else if (mien.side > 0) maxOf(squint, wink) else 0f; f["blinkRight"] = if (!d.winksLeft && d.wink > 0f) d.wink else if (mien.side > 0) 0f else maxOf(squint, wink)
+        // Blood comes to the cheeks within a second and leaves them slowly.
+        val red = maxOf(mien[Look.SHY], mien[Look.NERVOUS], .5f * mien[Look.POUT], .4f * mien[Look.LAUGH]).coerceAtLeast(maxOf(.35f * mien[Look.WINK], .3f * mien[Look.TENDER], d.shy * .9f, joy * .22f))
+        pose.blush += (red - pose.blush) * (1 - exp(-(if (red > pose.blush) 2.2f else .6f) * dt))
+        pose.puff += (pout * (1 - lips.sum().coerceIn(0f, 1f)) - pose.puff) * (1 - exp(-5f * dt))
+        // Only sad words that last bring tears, one drop after another, never both eyes at once.
+        weeps = if (mood == Mood.SAD && sorrow > .5f && !thinking) weeps + dt else 0f
+        pose.tears += ((if (weeps > 3f) 1f else 0f) - pose.tears) * (1 - exp(-1.2f * dt))
+        for (i in 0..1) { pose.tear[i] += dt / 2.6f; if (pose.tear[i] >= 1f) { pose.tear[i] = 1f; if (weeps > 3f && time > tearAt) { pose.tear[i] = 0f; tearAt = time + 1.4 + random.nextDouble() * 2.6 } } }
         VOWELS.forEachIndexed { i, name -> f[name] = lips[i] * .85f }
+        if (!speaking) { f["aa"] = maxOf(f.getValue("aa"), smooth(yawn) * .8f); f["ih"] = maxOf(f.getValue("ih"), grit * .75f) }
     }
     private fun total01() = mouth.sum().coerceIn(0f, 1f)
     private fun want(shape: String, much: Float) { wanted[shape] = much; if (shape !in pose.fine) pose.fine[shape] = 0f }
@@ -351,6 +432,10 @@ internal class SaraActor(seed: Int = 7) {
         private val SPINE = listOf(Bone.HIPS, Bone.SPINE, Bone.CHEST, Bone.UPPER_CHEST, Bone.NECK, Bone.HEAD)
         /** What each of them takes of a nod, a turn and a tilt of the head. */
         private val SHARE = arrayOf(floatArrayOf(0f, .1f, 0f), floatArrayOf(.05f, .12f, .05f), floatArrayOf(.1f, .15f, .15f), floatArrayOf(.15f, .18f, .2f), floatArrayOf(.5f, .4f, .4f), floatArrayOf(.6f, .45f, .55f))
+        /** What a look does to her head (nod, turn, tilt) and her chest (lean), in radians. */
+        private val KICK = mapOf(Look.SMILE to floatArrayOf(-.02f, 0f, .03f, 0f), Look.BRIGHT to floatArrayOf(-.09f, 0f, .05f, -.03f), Look.CURIOUS to floatArrayOf(.05f, .04f, .10f, .03f), Look.TENDER to floatArrayOf(.05f, 0f, .07f, .01f),
+            Look.SHY to floatArrayOf(.09f, .07f, .06f, .02f), Look.PUZZLED to floatArrayOf(-.03f, .05f, .10f, 0f), Look.LAUGH to floatArrayOf(-.13f, 0f, .06f, -.05f), Look.TEASE to floatArrayOf(-.06f, -.06f, .10f, .02f), Look.WINK to floatArrayOf(.02f, 0f, .12f, 0f),
+            Look.POUT to floatArrayOf(-.03f, .17f, .03f, -.02f), Look.WOW to floatArrayOf(-.10f, 0f, 0f, -.06f), Look.NERVOUS to floatArrayOf(.07f, .05f, 0f, .03f), Look.YAWN to floatArrayOf(-.15f, .05f, .04f, -.05f), Look.GRIT to floatArrayOf(.10f, 0f, .03f, .04f))
         /** From hip to ankle on a figure of ordinary size, in metres. */
         private const val LEG = .8f
     }

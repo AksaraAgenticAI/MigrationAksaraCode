@@ -7,8 +7,11 @@ import android.opengl.GLUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.sin
 
 /**
  * What the camera sees of the figure. [head] is how far below the top of the picture the eyes are; [height] is how much of
@@ -129,18 +132,18 @@ internal class VrmRenderer(private val model: VrmModel) {
     /** Only the shapes that are on are added, and only when the face has changed. */
     private fun express(rig: VrmRig) = model.geometries.forEachIndexed { i, g ->
         val s = shapes[i]; val into = s.into ?: return@forEachIndexed; val weights = rig.shapes[g.mesh] ?: return@forEachIndexed
-        if (kept[i]?.contentEquals(weights) == true) return@forEachIndexed
-        kept[i] = weights.clone(); morph(g, weights, s.from, into)
+        val lean = rig.lean?.takeIf { g.mesh == rig.faceMesh }; val now = if (lean == null) weights else weights + lean.brows + lean.mouth
+        if (kept[i]?.contentEquals(now) == true) return@forEachIndexed
+        kept[i] = now.copyOf(); morph(g, weights, s.from, into, lean)
         s.fresh!!.position(0); s.fresh.put(into).position(0)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, s.moving); GL.glBufferData(GL.GL_ARRAY_BUFFER, into.size * 4, s.fresh, GL.GL_DYNAMIC_DRAW)
     }
 
     /** Draws a frame of [width] by [height]. [light] is the colour of the light and [world] tells where it comes from, so she belongs to the wallpaper behind her. */
-    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, world: SaraWorld, fade: Float, wide: Float = 0f, arms: Float = 0f) {
+    fun draw(rig: VrmRig, width: Int, height: Int, aim: SaraCamera, light: FloatArray, world: SaraWorld, fade: Float) {
         express(rig)
         GL.glViewport(0, 0, width, height); GL.glClearColor(0f, 0f, 0f, 0f); GL.glDepthMask(true); GL.glColorMask(true, true, true, true); GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
         GL.glUseProgram(program); GL.glEnable(GL.GL_DEPTH_TEST); GL.glDepthFunc(GL.GL_LEQUAL)
-        val aim = SaraCamera.of(rig, width.toFloat() / height, shot, wide, arms)
         GL.glUniformMatrix4fv(at("camera"), 1, false, aim.lens, 0); GL.glUniformMatrix4fv(at("view"), 1, false, aim.view, 0)
         GL.glUniform3fv(at("toLight"), 1, world.toLight, 0); GL.glUniform3fv(at("rim"), 1, world.rim, 0); GL.glUniform1f(at("fall"), world.fall)
         // What an eye mirrors stays where the light is while the eye turns under it.
@@ -152,6 +155,7 @@ internal class VrmRenderer(private val model: VrmModel) {
         }
         // Lines come right after the solid parts and before what can be seen through.
         val (solid, clear) = order.partition { model.materials[model.draws[it].material].blend != VrmBlend.BLEND }
+        GL.glUniform4fv(at("mien"), 1, rig.mien, 0); GL.glUniform1f(at("puff"), rig.puff); GL.glUniform1f(at("twist"), rig.twist)
         GL.glUniform1i(at("shadowMap"), 8)
         GL.glUniform1i(at("checker"), if (uvChecker) 1 else 0)
         GL.glUniform1i(at("shadows"), if (shadow[0] != 0) 1 else 0)
@@ -165,7 +169,7 @@ internal class VrmRenderer(private val model: VrmModel) {
             val scale = rig.scale
             val sign = if (model.first) 1f else -1f
             // The light's own picture takes in her feet when they are seen.
-            val y = rig.eyes - (.36f + .46f * wide) * scale; val half = scale * (1f + .2f * wide)
+            val y = rig.eyes - (.36f + .46f * aim.wide) * scale; val half = scale * (1f + .2f * aim.wide)
             val l = world.toLight
             android.opengl.Matrix.setLookAtM(sun, 0, sign*l[0]*3f*scale, y+l[1]*3f*scale,
                 sign*l[2]*3f*scale, 0f,y,0f, 0f,1f,0f)
@@ -212,6 +216,8 @@ internal class VrmRenderer(private val model: VrmModel) {
         GL.glUniform2f(at("edge"), m.dark, m.light); GL.glUniform1f(at("cutoff"), if (m.blend == VrmBlend.CUTOUT) max(m.cutoff, .004f) else 0f); GL.glUniform1i(at("solid"), if (m.blend == VrmBlend.OPAQUE) 1 else 0)
         GL.glUniform1i(at("line"), if (line) 1 else 0); GL.glUniform1f(at("outline"), if (line) m.outline else 0f); GL.glUniform1i(at("widthChannel"), m.outlineChannel)
         GL.glUniform4f(at("lineColour"), m.outlineColour[0], m.outlineColour[1], m.outlineColour[2], m.outlineLit)
+        val eyes = rig.face; if (eyes != null && g.mesh == rig.faceMesh) GL.glUniform4fv(at("face"), 1, eyes, 0) else GL.glUniform4f(at("face"), 0f, 1f, 0f, 0f)
+        GL.glUniform1f(at("behind"), if (index in rig.eyeballs) .002f * rig.scale else 0f)
         GL.glBindVertexArray(shapes[d.geometry].vertices)
         if (wire) {
             val buffer = edgesByPart.getOrPut(index) {
@@ -248,33 +254,39 @@ internal class VrmRenderer(private val model: VrmModel) {
     }
 }
 
-/** Adds the shapes of a face to its vertices: three numbers of place and three of direction each. */
-internal fun morph(g: VrmGeometry, weights: FloatArray, from: FloatArray, into: FloatArray) {
+/** Adds the shapes of a face to its vertices: three numbers of place and three of direction each. [lean] makes brows and mouth stronger on one side than on the other. */
+internal fun morph(g: VrmGeometry, weights: FloatArray, from: FloatArray, into: FloatArray, lean: VrmLean? = null) {
     from.copyInto(into)
     for (t in g.moves.indices) {
         val w = weights.getOrElse(t) { 0f }; if (w < .0005f) continue
-        val move = g.moves[t]; val turn = g.turns[t]
-        for (v in 0 until g.count) for (k in 0..2) { into[v * 6 + k] += move[v * 3 + k] * w; if (turn != null) into[v * 6 + 3 + k] += turn[v * 3 + k] * w }
+        val move = g.moves[t]; val turn = g.turns[t]; val more = lean?.of(t) ?: 0f
+        for (v in 0 until g.count) { val u = if (more == 0f) w else (w * (1 + more * lean!!.side(g.position[v * 3]))).coerceIn(0f, 1f)
+            for (k in 0..2) { into[v * 6 + k] += move[v * 3 + k] * u; if (turn != null) into[v * 6 + 3 + k] += turn[v * 3 + k] * u } }
     }
 }
 
 /** A long lens straight in front of the figure, whichever way its file faces. */
-internal class SaraCamera(val lens: FloatArray, val view: FloatArray, val middle: Float, val high: Float) {
+internal class SaraCamera(val lens: FloatArray, val view: FloatArray, val middle: Float, val high: Float, val wide: Float) {
     companion object {
         private const val FOV = 18f
         /** How far below the top of the picture her eyes are when [wide] of the way to the whole of her. */
-        fun head(shot: SaraShot, wide: Float) = shot.head + (SaraShot.WHOLE.head - shot.head) * wide
+        fun head(shot: SaraShot, wide: Float, close: Float = 0f) = shot.head + (SaraShot.WHOLE.head - shot.head) * wide + (.40f - shot.head) * close * (1 - wide)
+        /** What is left of the height when the camera has come close. */
+        private const val CLOSE = .64f
+        /** Where her own camera stands now. */
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, her: SaraActor) = of(rig, aspect, shot, her.wide, her.sway, her.close, her.orbit, her.pan)
         /** The height of the picture in her metres. A narrow one steps back, so the arms stay in it; further for a dance ([arms]), which needs more room than a talk. */
         private fun high(shot: SaraShot, aspect: Float, arms: Float) = shot.height * max(1f, (shot.aspect + (DANCE.getValue(shot) - shot.aspect) * arms) / aspect)
-        private val DANCE = mapOf(SaraShot.WAIST to 1f, SaraShot.BUST to SaraShot.BUST.aspect, SaraShot.WHOLE to .85f)
-        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f, arms: Float = 0f): SaraCamera {
+        private val DANCE = mapOf(SaraShot.WAIST to 1.05f, SaraShot.BUST to SaraShot.BUST.aspect, SaraShot.WHOLE to .85f)
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f, arms: Float = 0f, close: Float = 0f, orbit: Float = 0f, pan: Float = 0f): SaraCamera {
             // Each moment of the way makes her smaller by the same part.
-            val high = rig.scale * high(shot, aspect, arms) * (high(SaraShot.WHOLE, aspect, arms) / high(shot, aspect, arms)).pow(wide)
+            val high = rig.scale * high(shot, aspect, arms) * (high(SaraShot.WHOLE, aspect, arms) / high(shot, aspect, arms)).pow(wide) * CLOSE.pow(close * (1 - wide))
             val far = high / 2 / kotlin.math.tan(FOV * Math.PI.toFloat() / 360)
-            val y = rig.eyes - high * (.5f - head(shot, wide))
-            val view = Mat.view(0f, y, far)
-            if (!rig.model.first) { val turn = floatArrayOf(-1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, 0f, 1f); Mat.mul(view, 0, Mat.view(0f, y, far), 0, turn, 0) }
-            return SaraCamera(Mat.perspective(FOV, aspect, far * .3f, far * 3), view, y, high)
+            val y = rig.eyes - high * (.5f - head(shot, wide, close))
+            // Round her at the height where it stands: never from below. A file of version 0 faces the other way.
+            val round = orbit + if (rig.model.first) 0f else PI.toFloat(); val c = cos(round); val s = sin(round); val view = FloatArray(16)
+            Mat.mul(view, 0, Mat.view(pan * rig.scale, y, far), 0, floatArrayOf(c, 0f, -s, 0f, 0f, 1f, 0f, 0f, s, 0f, c, 0f, 0f, 0f, 0f, 1f), 0)
+            return SaraCamera(Mat.perspective(FOV, aspect, far * .3f, far * 3), view, y, high, wide)
         }
     }
 }
