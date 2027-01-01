@@ -49,3 +49,39 @@ class AssetGuardTest(unittest.TestCase):
             with zipfile.ZipFile(apk, "w") as out:
                 out.writestr("classes.dex", b"Lmy/aksara/nativeapp/feature/studio/VideoStudio;")
             self.assertEqual([], inspect(apk)["retired_renderer_entries"])
+
+    def test_retired_workspaces_are_rejected_even_with_retained_music_library(self):
+        with tempfile.TemporaryDirectory() as root:
+            apk = Path(root) / "app.apk"
+            allowed = b"Landroidx/media3/transformer/Transformer; media3-transformer"
+            for payload in [
+                b"Lmy/aksara/nativeapp/feature/explore/VideoWorkspace;",
+                b"Lmy/aksara/nativeapp/feature/explore/OfficeWorkspace;",
+                b"Lmy/aksara/nativeapp/feature/explore/LearningWorkspace;",
+                b"Lmy/aksara/nativeapp/feature/explore/WorldWorkspace;",
+                b"Lmy/aksara/nativeapp/feature/chat/AksaraOpenMusic;",
+                b"Lmy/aksara/nativeapp/feature/chat/AksaraStreamingCatalog;",
+            ]:
+                with zipfile.ZipFile(apk, "w") as out:
+                    out.writestr("classes.dex", allowed)
+                    out.writestr("classes2.dex", payload)
+                with self.assertRaisesRegex(ValueError, "classes2.dex"):
+                    inspect(apk)
+            for path in ["assets/world/ne_110m_land.geojson", "assets/licenses/EXPLORE-PORTS.txt"]:
+                with zipfile.ZipFile(apk, "w") as out:
+                    out.writestr("classes.dex", allowed)
+                    out.writestr(path, b"retired")
+                with self.assertRaisesRegex(ValueError, "Retired media application"):
+                    inspect(apk)
+            with zipfile.ZipFile(apk, "w") as out:
+                out.writestr("classes.dex", allowed)
+                out.writestr("classes2.dex", b"Lcom/mochyy/mochymusic/ui/player/share/song/export/SongShareExport;")
+            self.assertEqual([], inspect(apk)["retired_renderer_entries"])
+
+    def test_host_does_not_reintroduce_retired_workspace_dependency(self):
+        android = Path(__file__).resolve().parents[1]
+        host = (android / "app/build.gradle.kts").read_text()
+        mochy = (android / "integrations/mochy/overlay/app/build.gradle.kts").read_text()
+        self.assertNotIn("media3-transformer", host)
+        self.assertNotIn("libs.media3.transformer", host)
+        self.assertIn("implementation(libs.media3.transformer)", mochy)

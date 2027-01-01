@@ -24,12 +24,19 @@ def inspect(apk):
                  b"Lmy/aksara/nativeapp/feature/chat/AksaraMediaSessionService;",
                  b"Lmy/aksara/nativeapp/feature/chat/AksaraOpenMusic;",
                  b"Lmy/aksara/nativeapp/feature/chat/AksaraStreamingCatalog;"]
-        retired_media = [name for name in dex if any(token in archive.read(name) for token in media)]
+        # Failed Video/Office/Learning/World workspaces must not ship. Match
+        # Aksara-owned retired packages, not shared dependency namespaces:
+        # the retained Mochy integration owns media3-transformer (resolved SBOM).
+        # The host no longer declares the retired workspace's direct dependency.
+        workspace = [b"Lmy/aksara/nativeapp/feature/explore/"]
+        retired_media = []
+        for name in dex:
+            data = archive.read(name)
+            matched = [token.decode("ascii") for token in media + workspace if token in data]
+            if matched:
+                retired_media.append(name + " (" + ", ".join(matched) + ")")
         retired_media += [name for name in names if pathlib.PurePosixPath(name).name.startswith("humanistic_music_player")]
-        # Failed Video/Office/Learning/World workspaces must not ship in any form.
         retired_media += [name for name in names if name.startswith("assets/world/") or name.endswith("EXPLORE-PORTS.txt")]
-        workspace = [b"Lmy/aksara/nativeapp/feature/explore/", b"media3-transformer", b"androidx/media3/transformer/"]
-        retired_media += [name for name in dex if any(token in archive.read(name) for token in workspace)]
         if retired_media:
             raise ValueError("Retired media application packaged: " + ", ".join(retired_media))
         # The first Sara was retired. The VRM character has the same name, and only these two files.
