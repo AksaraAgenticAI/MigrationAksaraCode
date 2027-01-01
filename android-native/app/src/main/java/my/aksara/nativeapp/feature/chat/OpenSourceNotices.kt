@@ -290,12 +290,12 @@ internal fun LazyGridScope.openSourceJournal(journal:OpenSourceJournalState,onLi
 }
 private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventory:OpenSourceInventory,onList:(OpenSourceList)->Unit){
     fun line(key:String,type:String,content:@Composable ()->Unit)=item(key="journal-$key",span={GridItemSpan(maxLineSpan)},contentType="journal-$type"){content()}
-    fun heading(key:String,title:Pair<String,String>,count:Int)=line("heading-$key","heading"){
-        AksaraText(uiLabel(title.first,title.second)+" · $count",Modifier.padding(start=2.dp,top=6.dp).semantics{heading()},size=12.5f,line=17f,weight=600,color=AksaraUnifiedGlass.secondary)
+    fun heading(key:String,title:Pair<String,String>)=line("heading-$key","heading"){
+        AksaraText(uiLabel(title.first,title.second),Modifier.padding(top=6.dp).semantics{heading()},size=18f,weight=650)
     }
     for(group in OpenSourceInventory.groups){
         val components=inventory.group(group);if(components.isEmpty())continue
-        heading(group,groupTitle(group),components.size)
+        heading(group,groupTitle(group))
         for(component in components)line("component-"+component.name,"card"){
             val status=groupStatus(group)
             JournalCard(
@@ -308,11 +308,11 @@ private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventor
             )
         }
     }
-    heading("lists","Full Lists" to "Senarai Penuh",OpenSourceList.entries.size)
+    heading("lists","Full Lists" to "Senarai Penuh")
     for(list in OpenSourceList.entries)line("list-"+list.file,"card"){
         JournalCard(
             name=uiLabel(list.en,list.ms),
-            status=(inventory.counts[list]?:0).toString(),
+            status=uiLabel("List","Senarai"),
             description=uiLabel(list.aboutEn,list.aboutMs),
             credit=list.asOf(inventory),
             action=uiLabel("View List","Lihat Senarai"),
@@ -320,7 +320,7 @@ private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventor
         )
     }
     // External data is credited without suggesting that it is an integrated open-source work.
-    heading("references","Data Sources" to "Sumber Data",inventory.references.size)
+    heading("references","Data Sources" to "Sumber Data")
     for(reference in inventory.references)line("reference-"+reference.name,"card"){
         JournalCard(
             name=reference.name,
@@ -357,7 +357,7 @@ private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventor
         Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(10.dp)){
             AksaraDialogHeader(uiLabel(list.en,list.ms),onBack=onClose)
             AksaraGlobalSearchField(search,{search=it},contentDescription=uiLabel("Search name or licence","Cari nama atau lesen"))
-            AksaraText(found?.let{uiLabel("${it.size} found","${it.size} dijumpai")}?:uiLabel("Loading…","Memuatkan…"),Modifier.padding(horizontal=4.dp),size=11f,line=15f,color=AksaraUnifiedGlass.secondary)
+            if(found.isNullOrEmpty())AksaraText(if(found==null)uiLabel("Loading…","Memuatkan…") else uiLabel("Nothing found.","Tiada dijumpai."),Modifier.padding(horizontal=4.dp),size=11f,line=15f,color=AksaraUnifiedGlass.secondary)
             AksaraFixedLazyPages(Modifier.weight(1f).fillMaxWidth().testTag("open-source-list"),contentPadding=PaddingValues(horizontal=4.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 items(found.orEmpty()){entry->
                     Column(Modifier.fillMaxWidth()){

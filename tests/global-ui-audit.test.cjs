@@ -391,7 +391,7 @@ test("Inventory Android optical routes including native layouts and integration 
   // The selected tab is the shared cream in Light; white lay unseen on its white strip.
   assert.match(read(overlay+"res/drawable/aksara_tab.xml"),/app:glassColor="\?attr\/aksaraSelection"/);
   assert.match(read(overlay+"res/values/aksara.xml"),/name="aksara_tab_color_light">#D1C6B8</);
-  assert.match(read("android-native/integrations/newpipe/patches/0009-light-selection.patch"),/^\+\s*<item name="aksaraSelection">@color\/aksara_tab_color_light</m);
+  assert.match(read("android-native/integrations/newpipe/patches/0009-light-cream.patch"),/^\+\s*<item name="aksaraSelection">@color\/aksara_tab_color_light</m);
   for(const key of ["main","cortex","look","newpipe","mochy","browser","warden","concat"])
     assert.ok(domains.get(key)?.shared>0,"No shared glass reference in "+key);
 });

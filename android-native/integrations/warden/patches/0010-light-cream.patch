@@ -1,0 +1,58 @@
+Light had a green accent of its own. What is selected or on is now Aksara's cream with its dark ink; words, icons and cursors
+that were green are the dark ink, which Material's own controls use as well: cream words cannot be read on a cream page.
+
+diff --git a/core-design/src/main/java/dev/warden/design/Tokens.kt b/core-design/src/main/java/dev/warden/design/Tokens.kt
+--- a/core-design/src/main/java/dev/warden/design/Tokens.kt
++++ b/core-design/src/main/java/dev/warden/design/Tokens.kt
+@@ -47,9 +47,9 @@
+     outline = AksaraPalette.lightSelectedSurface,
+     text = AksaraPalette.lightPrimary,
+     muted = AksaraPalette.lightSecondary,
+-    primary = Color(0xFF155D55),
+-    onPrimary = AksaraPalette.lightSurface,
+-    accentInk = Color(0xFF155D55),
++    primary = AksaraPalette.lightSelectedSurface,
++    onPrimary = AksaraPalette.lightPrimary,
++    accentInk = AksaraPalette.lightPrimary,
+     blocked = Color(0xFFA8321A),
+     onBlocked = Color(0xFFFFFFFF),
+     warning = Color(0xFF775400),
+diff --git a/core-design/src/main/java/dev/warden/design/Theme.kt b/core-design/src/main/java/dev/warden/design/Theme.kt
+--- a/core-design/src/main/java/dev/warden/design/Theme.kt
++++ b/core-design/src/main/java/dev/warden/design/Theme.kt
+@@ -116,17 +116,20 @@
+     // containers for a light window.
+     val scheme = if (isDark && !AksaraLook.usesDarkGlassInk) darkColorScheme() else lightColorScheme()
+     val flatPage = if (background == androidx.compose.ui.graphics.Color.Transparent) surface else background
++    // Material draws words and cursors in this one too, where the cream of Light cannot be read.
++    val control = if (isDark) primary else accentInk
++    val onControl = if (isDark) onPrimary else surface
+     return scheme.copy(
+-        primary = primary,
+-        onPrimary = onPrimary,
++        primary = control,
++        onPrimary = onControl,
+         primaryContainer = surfaceVariant,
+         onPrimaryContainer = text,
+-        secondary = primary,
+-        onSecondary = onPrimary,
++        secondary = control,
++        onSecondary = onControl,
+         secondaryContainer = surfaceVariant,
+         onSecondaryContainer = text,
+-        tertiary = primary,
+-        onTertiary = onPrimary,
++        tertiary = control,
++        onTertiary = onControl,
+         tertiaryContainer = surfaceVariant,
+         onTertiaryContainer = text,
+         background = background,
+@@ -147,7 +150,7 @@
+         surfaceTint = androidx.compose.ui.graphics.Color.Transparent,
+         inverseSurface = text,
+         inverseOnSurface = flatPage,
+-        inversePrimary = accentInk,
++        inversePrimary = if (isDark) accentInk else primary,
+         outline = outline,
+         outlineVariant = outline,
+         error = blocked,

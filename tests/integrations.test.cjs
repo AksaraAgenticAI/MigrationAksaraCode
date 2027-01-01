@@ -97,7 +97,13 @@ test('Stream shows the theme, wallpaper and font that are chosen in Aksara', () 
   assert.match(read(`${overlay}/src/main/java/org/schabi/newpipe/aksara/GlassDrawable.kt`), /getConstantState\(\): ConstantState = state/);
   const services = read(`${overlay}/src/main/res/values/colors_services.xml`);
   const accents = new Set([...services.matchAll(/_(?:primary|accent)_color">(#\w+)</g)].map((match) => match[1]));
-  assert.deepEqual([...accents].sort(), ['#155D55', '#F4F7FB']);
+  // In Light a filled control is the shared cream and its words are the dark ink: no app has a green of its own.
+  assert.deepEqual([...accents].sort(), ['#211E1B', '#D1C6B8', '#F4F7FB']);
+  assert.ok([...services.matchAll(/light_\w+_primary_color">(#\w+)</g)].every((match) => match[1] === '#D1C6B8'));
+  assert.match(read('android-native/integrations/newpipe/patches/0009-light-cream.patch'), /^\+\s*<item name="colorControlActivated">\?attr\/colorAccent</m);
+  const warden = read('android-native/integrations/warden/patches/0010-light-cream.patch');
+  assert.match(warden, /^\+\s*primary = AksaraPalette\.lightSelectedSurface,\n\+\s*onPrimary = AksaraPalette\.lightPrimary,\n\+\s*accentInk = AksaraPalette\.lightPrimary,/m);
+  assert.match(warden, /^\+\s*val control = if \(isDark\) primary else accentInk/m);
 });
 
 test('every integrated app wears the one shared Aksara look', () => {

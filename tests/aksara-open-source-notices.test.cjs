@@ -55,6 +55,11 @@ test("Journal refresh verifies licence and repository URL only, cache preserved 
  assert.match(page,/If-None-Match/);
  assert.match(page,/journalVerified\(app,htmlUrl,spdx\)/);
  assert.doesNotMatch(page,/stargazers|forks_count|watchers/);
+ // Owner, 1 January: the heading of a group is as strong as the title of the Journal.
+ assert.match(page,/AksaraText\("Open Source Journal",[^\n]*size=18f,weight=650\)/);
+ assert.match(page,/semantics\{heading\(\)\},size=18f,weight=650\)/);
+ // Owner, 1 January: the Journal shows no totals, neither beside a heading nor on a card or a list.
+ assert.doesNotMatch(page,/\$count|counts\[|\.size\}|status=[^\n]*toString/);
  assert.doesNotMatch(page,/Attribution is an obligation|Atribusi ialah kewajipan/);
  assert.match(page,/AksaraButton\("View Repo"/);
  assert.match(page,/uiLabel\("Source","Sumber"\)/);

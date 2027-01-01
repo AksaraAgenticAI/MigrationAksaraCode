@@ -612,7 +612,7 @@ index 73e8a0c..956ccaa 100644
      <color name="defaultIconTint">@color/black</color>
  
 -    <color name="ic_launcher_background">#CD201F</color>
-+    <color name="ic_launcher_background">#155D55</color>
++    <color name="ic_launcher_background">#211E1B</color>
  
 -    <color name="placeholder_background">#999999</color>
 -    <color name="placeholder_foreground">#6C6C6C</color>
@@ -625,7 +625,7 @@ index 73e8a0c..956ccaa 100644
 -    <color name="light_settings_accent_color">#e53935</color>
 +    <color name="light_background_color">#F5F1EB</color>
 +    <color name="light_dialog_background_color">#FFFCF8</color>
-+    <color name="light_settings_accent_color">#155D55</color>
++    <color name="light_settings_accent_color">#211E1B</color>
      <color name="light_separator_color">#32000000</color>
      <color name="light_ripple_color">#48868686</color>
      <color name="light_selected_color">#2a868686</color>
@@ -686,7 +686,7 @@ index 73e8a0c..956ccaa 100644
 -    <color name="subscribe_text_color">#fff</color>
 -    <color name="subscribed_background_color">#d6d6d6</color>
 -    <color name="subscribed_text_color">#717171</color>
-+    <color name="subscribe_text_color">#FFFCF8</color>
++    <color name="subscribe_text_color">#211E1B</color>
 +    <color name="subscribed_background_color">#4A5B5C</color>
 +    <color name="subscribed_text_color">#F4F7FB</color>
  
@@ -1022,7 +1022,7 @@ index ad51d7b..37864c3 100644
  import androidx.compose.ui.graphics.Color
  
 -val logoBackground = Color(0xFFCD201F)
-+val logoBackground = Color(0xFF155D55)
++val logoBackground = Color(0xFF211E1B)
  
  val primaryLight = Color(0xFF904A45)
  val onPrimaryLight = Color(0xFFFFFFFF)
