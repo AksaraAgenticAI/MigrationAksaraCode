@@ -113,7 +113,8 @@ class SaraDanceTest {
     @Test fun `verses and choruses are told apart and an even song has none`() {
         val song = song(100f, loud = parts)
         assertTrue(song.lift(28_000) > .9f); assertTrue(song.lift(8_000) < .2f)
-        for (ms in 0L..200_000L step 333) { assertTrue(song.lift(ms) in 0f..1f); assertTrue("no step", abs(song.lift(ms + 33) - song.lift(ms)) < .05f) }
+        for (ms in 0L..119_000L step 333) { assertTrue(song.lift(ms) in 0f..1f); assertTrue("no step", abs(song.lift(ms + 33) - song.lift(ms)) < .05f) }
+        assertTrue("Mochy reads only the beginning: later she comes and goes by herself", song.lift(121_000).isNaN())
         assertTrue(song(100f).lift(20_000).isNaN()); assertTrue(song(100f, seconds = 30).lift(5_000).isNaN())
     }
 

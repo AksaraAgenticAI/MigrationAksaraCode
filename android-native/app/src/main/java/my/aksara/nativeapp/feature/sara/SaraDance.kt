@@ -53,10 +53,11 @@ internal class SongBeat(private val beats: IntArray, bars: IntArray, private val
         val order = all.sortedArray(); val low = order[order.size * 3 / 10]; val high = order[order.size * 8 / 10]
         if (high - low < .04f) FloatArray(0) else FloatArray(all.size) { ((all[it] - low) / (high - low)).coerceIn(0f, 1f) }
     }
-    /** 0 in a verse and 1 in a chorus; NaN when the song does not tell them apart. */
+    /** 0 in a verse and 1 in a chorus; NaN when the song does not tell them apart and after the part that was read. */
     fun lift(ms: Long): Float {
-        if (stretches.isEmpty()) return Float.NaN
-        val t = (ms / 1000f).coerceIn(0f, stretches.lastIndex.toFloat()); val i = t.toInt(); val a = stretches[i]; val b = stretches[minOf(i + 1, stretches.lastIndex)]
+        val t = (ms / 1000f).coerceAtLeast(0f)
+        if (t >= stretches.size) return Float.NaN
+        val last = stretches.lastIndex; val i = t.toInt(); val a = stretches[i]; val b = stretches[minOf(i + 1, last)]
         return a + (b - a) * (t - i)
     }
     /** How strong the song is around [ms] against the rest of it: small in a quiet verse, large in a chorus. */
