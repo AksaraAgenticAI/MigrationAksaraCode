@@ -16,6 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.network.SharedHttp
 import okhttp3.Request
@@ -137,9 +142,8 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
                 .apply{if(etag!=null)header("If-None-Match",etag)}
                 .build()
             val call=client.newCall(request)
-            val cancellation=currentCoroutineContext()[kotlinx.coroutines.Job]?.invokeOnCancellation{call.cancel()}
             val ok=try{
-                call.execute().use{response->
+                journalResponse(call){response->
                     when(response.code){
                         304->etag!=null
                         200->{
@@ -167,7 +171,7 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
                 }
             }catch(e:CancellationException){throw e}
             catch(e:Exception){false}
-            finally{cancellation?.dispose()}
+            currentCoroutineContext().ensureActive()
             if(!ok){
                 // Persist only the attempt/cooldown metadata; attribution cache is untouched.
                 runCatching{
@@ -186,6 +190,18 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
             check(tmp.renameTo(file))
             true
         }.getOrDefault(false)
+    }
+
+/** Cancellation belongs to the suspended continuation and cancels the OkHttp call. */
+private suspend fun <T> journalResponse(call:Call,read:(Response)->T):T =
+    suspendCancellableCoroutine{continuation->
+        continuation.invokeOnCancellation{call.cancel()}
+        call.enqueue(object:Callback{
+            override fun onFailure(call:Call,e:IOException){continuation.resumeWith(Result.failure(e))}
+            override fun onResponse(call:Call,response:Response){
+                continuation.resumeWith(runCatching{response.use(read)})
+            }
+        })
     }
 
 /** Open Source Journal: attribution for retained applications, in Core below E5-Small. */

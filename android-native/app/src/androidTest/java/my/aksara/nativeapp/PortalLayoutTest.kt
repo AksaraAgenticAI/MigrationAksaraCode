@@ -158,7 +158,10 @@ class PortalLayoutTest {
         val grid = compose.onNodeWithTag("dashboard-grid").getUnclippedBoundsInRoot()
         val search = compose.onNodeWithTag("dashboard-search").getUnclippedBoundsInRoot()
         assertTrue("$grid $root", grid.top <= 1.dp && grid.bottom >= root.bottom - 1.dp)
-        assertTrue(compose.onNodeWithText("Chats").getUnclippedBoundsInRoot().top >= search.bottom)
+        val newChat=compose.onNodeWithTag("dashboard-new-chat").getUnclippedBoundsInRoot()
+        assertTrue(compose.onNodeWithText("Chats").getUnclippedBoundsInRoot().bottom <= search.top)
+        assertTrue(kotlin.math.abs((search.top-newChat.top).value)<1f)
+        assertTrue(search.right <= newChat.left)
         compose.onNodeWithTag("dashboard-module-literature").assertDoesNotExist()
         compose.onNodeWithTag("dashboard-grid").performTouchInput { swipeUp(startY = height * .7f, endY = height * .5f, durationMillis = 600) }
         compose.waitForIdle()
@@ -171,7 +174,7 @@ class PortalLayoutTest {
         androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).takeScreenshot(java.io.File(folder, "$name.png"))
     }
 
-    /** Search Chats replaces the cards with the conversation, and a tap closes the Dashboard at that message. */
+    /** Search Messages replaces the cards with the conversation, and a tap closes the Dashboard at that message. */
     @Test fun searchChatsOpensTheConversationAtTheMessage(){
         val old=listOf(Message("a1","user","Resipi rendang"),Message("a2","assistant","Rendang perlukan kerisik."))
         val current=listOf(Message("b1","user","Cuaca esok"),Message("b2","assistant","Hujan petang."))
@@ -405,7 +408,7 @@ class PortalLayoutTest {
                             WorkspaceBottomNavigation(WorkspaceDestination.CHAT,Modifier.testTag("nav-tone"))
                             AksaraGlassSurface(Modifier.fillMaxWidth().testTag("dashboard-panel-tone"),radius=24.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                                 Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                    DashboardSearchPill("Search Chats",null,{},"chat-tone")
+                                    DashboardSearchPill("Search Messages",null,{},"chat-tone")
                                     DashboardSearchPill("Search Tutorials",null,{},"tutorial-tone")
                                     AksaraButton("New Chat",{},Modifier.fillMaxWidth().testTag("new-chat-tone"),icon="new-message",
                                         height=46.dp,radius=999.dp,dashboardControlSurface=true)

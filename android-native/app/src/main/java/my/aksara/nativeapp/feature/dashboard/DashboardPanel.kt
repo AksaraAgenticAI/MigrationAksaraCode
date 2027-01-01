@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.AnnotatedString
@@ -65,13 +67,10 @@ private val panelRadius=28.dp
     var actionsFor by rememberSaveable{mutableStateOf<String?>(null)}
     val actionSession=sessions.firstOrNull{it.startId==actionsFor}
     var search by rememberSaveable{mutableStateOf<String?>(null)}
-    DashboardFrame(active,onClose,dialogOpen=actionSession!=null,dialog={
+    DashboardFrame(active,onClose,dialogOpen=actionSession!=null,chatPanel=true,dialog={
         if(actionSession!=null)ConversationActionsDialog(actionSession,state.sessionMarks,enabled=state.loaded&&!state.busy,onClose={actionsFor=null},
             onPin=onPin,onRename=onRename,onExport=onExportSession,onDelete=onDeleteSession)
     }) { columns,close->
-        // Fixed above the scrolling cards, as New Chat is fixed below them.
-        DashboardSearchPill(uiLabel("Search Chats","Cari Chat"),search,{search=it},"dashboard-search",
-            Modifier.padding(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=12.dp,bottom=4.dp))
         val query=search.orEmpty()
         if(query.isNotBlank())ChatSearchResults(query,sessions,state.sessionMarks,state.loaded&&!state.busy,onSearchMeaning){hit->
             onFound(hit,query);close()
@@ -79,9 +78,15 @@ private val panelRadius=28.dp
             onNavigate=onNavigate,
             onRestore={id->onRestoreSession(id);close()},
             onActions={actionsFor=it})
-        AksaraButton(uiLabel("New Chat","Chat Baharu"),onNewChat,
-            Modifier.fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp,vertical=10.dp).testTag("dashboard-new-chat"),
-            icon="new-message",height=46.dp,size=13f,radius=999.dp,enabled=state.loaded&&!state.busy,contentColor=AksaraUnifiedGlass.primary,dashboardControlSurface=true)
+        // Both actions remain fixed below the scrolling history and search results.
+        val newChatLabel=uiLabel("New Chat","Chat Baharu")
+        Row(Modifier.fillMaxWidth().padding(horizontal=DashboardLayout.PADDING.dp,vertical=10.dp).testTag("dashboard-footer"),
+            horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+            DashboardSearchPill(uiLabel("Search Messages","Cari Mesej"),search,{search=it},"dashboard-search",
+                Modifier.weight(1f),height=48.dp,restingCentered=false)
+            AksaraButton("",onNewChat,Modifier.width(48.dp).testTag("dashboard-new-chat").semantics{contentDescription=newChatLabel},
+                icon="new-message",height=48.dp,radius=999.dp,enabled=state.loaded&&!state.busy,contentColor=AksaraUnifiedGlass.primary,dashboardControlSurface=true)
+        }
     }
 }
 
@@ -91,7 +96,7 @@ private val panelRadius=28.dp
  * number of card columns and a function that closes the panel with its motion; [dialog] is drawn over the panel.
  */
 @Composable internal fun DashboardFrame(
-    active:Boolean,onClose:()->Unit,dialogOpen:Boolean=false,dialog:@Composable ()->Unit={},
+    active:Boolean,onClose:()->Unit,dialogOpen:Boolean=false,chatPanel:Boolean=false,dialog:@Composable ()->Unit={},
     content:@Composable ColumnScope.(columns:Int,close:()->Unit)->Unit
 ) {
     val scope=rememberCoroutineScope()
@@ -124,7 +129,7 @@ private val panelRadius=28.dp
     val dialogVisible=dialogOpen||dialogFocus>.001f
     val closeLabel=uiLabel("Close Dashboard","Tutup Papan Pemuka")
     BoxWithConstraints(Modifier.fillMaxSize().testTag("dashboard")) {
-        val width=DashboardLayout.panelWidth(maxWidth.value).dp
+        val width=(if(chatPanel)DashboardLayout.chatPanelWidth(maxWidth.value) else DashboardLayout.panelWidth(maxWidth.value)).dp
         val columns=DashboardLayout.columns(width.value,density.fontScale)
         val widthPx=with(density){width.toPx()}
         val drag=rememberDraggableState{delta->
@@ -164,8 +169,7 @@ private val panelRadius=28.dp
 }
 
 /**
- * What scrolls between the search pill and the end of a Dashboard. It passes behind the pill and behind New Chat to the
- * edges of the panel, and is gone before it could be read under their labels.
+ * Dashboard scrolling uses the shared progressive edge effect, including behind fixed footer controls.
  */
 @Composable internal fun ColumnScope.DashboardScroll(content:@Composable BoxWithConstraintsScope.(ScrollEdge)->Unit) {
     val room=remember{EdgeRoom()}
@@ -188,15 +192,16 @@ private val panelRadius=28.dp
     DashboardScroll { edge->
     LazyVerticalGrid(GridCells.Fixed(columns),Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("dashboard-grid"),state=scroll,
         contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+14.dp,bottom=edge.bottom+12.dp),
-        horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(0.dp)) {
         if(pinned.isNotEmpty()) {
-            item("pinned",span=fullRow){DashboardSection(uiLabel("Pinned","Disemat"))}
+            item("pinned",span=fullRow){DashboardSection(uiLabel("Pinned","Disemat"),emphasized=true)}
             items(pinned,key={"pinned-"+it.startId},span={GridItemSpan(maxLineSpan)},contentType={"chat"}){session->
                 DashboardChatRow(conversationTitle(session,marks),session.messages.any{it.id==currentId},enabled,{onRestore(session.startId)},pinned=true){onActions(session.startId)}
             }
+            item("pinned-divider",span=fullRow){DashboardDivider(Modifier.padding(horizontal=8.dp,vertical=10.dp))}
         }
         item("chats",span=fullRow){
-            DashboardSection(uiLabel("Chats","Chat"),onMore={onNavigate("memory-session-manager")})
+            DashboardSection(uiLabel("Chats","Chat"),onMore={onNavigate("memory-session-manager")},emphasized=true)
         }
         if(recent.isEmpty()&&pinned.isEmpty())item("no-chats",span=fullRow){
             AksaraText(uiLabel("No saved chats yet.","Belum ada chat tersimpan."),Modifier.padding(horizontal=4.dp),size=12f,color=AksaraUnifiedGlass.secondary)
@@ -341,20 +346,22 @@ private const val LAUNCH_MS=130
     }
 }
 
-@Composable internal fun DashboardSection(label:String,onMore:(()->Unit)?=null) {
+@Composable internal fun DashboardSection(label:String,emphasized:Boolean=false,onMore:(()->Unit)?=null) {
     Row(Modifier.fillMaxWidth().heightIn(min=40.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
-        AksaraText(label,Modifier.weight(1f).semantics{heading()},size=12f,line=16f,weight=600,color=AksaraUnifiedGlass.secondary)
+        AksaraText(label,Modifier.weight(1f).semantics{heading()},size=if(emphasized)16f else 12f,line=if(emphasized)20f else 16f,weight=600,color=if(emphasized)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
         if(onMore!=null)DashboardMore(uiLabel("Manage sessions","Urus sesi"),onMore)
     }
 }
 
 @Composable private fun DashboardChatRow(title:String,current:Boolean,enabled:Boolean,onOpen:()->Unit,pinned:Boolean=false,onActions:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically) {
-        AksaraText(title,Modifier.weight(1f)
-            .aksaraMotionCombinedClick(enabled=enabled,onLongClickLabel=uiLabel("Chat actions","Tindakan chat"),onLongClick=onActions,onClick=onOpen)
-            .padding(horizontal=4.dp,vertical=11.dp),size=13.5f,line=18f,weight=if(current)650 else 500,
+    val selectedTone=aksaraMotionColor(if(current)AksaraThemeState.selectedSurface else Color.Transparent)
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+        .background(selectedTone,RoundedCornerShape(14.dp))
+        .aksaraMotionCombinedClick(enabled=enabled,onLongClickLabel=uiLabel("Chat actions","Tindakan chat"),onLongClick=onActions,onClick=onOpen)
+        .semantics{selected=current}.padding(horizontal=8.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
+        AksaraText(title,Modifier.weight(1f),size=15f,line=20f,weight=if(current)600 else 500,
             color=AksaraUnifiedGlass.primary,maxLines=1,overflow=TextOverflow.Ellipsis)
-        DashboardMore(uiLabel("Chat actions","Tindakan chat")+": "+title,onActions,icon=if(pinned)"pin" else "more")
+        if(pinned)AksaraIcon("pin",Modifier.padding(start=8.dp).size(18.dp),AksaraUnifiedGlass.secondary)
     }
 }
 

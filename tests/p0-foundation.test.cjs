@@ -194,3 +194,19 @@ test("removed Explore workspaces are not advertised by Brain or readers",()=>{
  for(const id of ["video","office","learning","world"])assert.equal(readers[id],undefined,id);
  assert.equal(Object.keys(readers).length,22);
 });
+
+test("JitPack admits the existing required modules individually and stays restricted",()=>{
+ const gradle=read("android-native/settings.gradle.kts");
+ const jitpack=gradle.slice(gradle.indexOf('url = uri("https://jitpack.io")'),gradle.indexOf('rootProject.name'));
+ const required=[["com.github.racra","smooth-corner-rect-android-compose"],["com.github.TeamNewPipe","NewPipeExtractor"],["com.github.TeamNewPipe","NoNonsense-FilePicker"],["com.github.TeamNewPipe","nanojson"],["com.github.livefront","bridge"],["com.github.lisawray.groupie","groupie"],["com.github.lisawray.groupie","groupie-viewbinding"],["cz.adaptech.tesseract4android","tesseract4android"],["com.termux.termux-app","terminal-view"],["com.termux.termux-app","terminal-emulator"]];
+ for(const [group,module] of required)assert.ok(jitpack.includes('includeModule("'+group+'","'+module+'")'),group+":"+module);
+ assert.doesNotMatch(jitpack,/includeGroup\(|includeGroupByRegex\(/);
+ assert.equal((jitpack.match(/includeModule\(/g)||[]).length,required.length);
+});
+test("installation recovery joins an existing mint instead of losing the first request to its cooldown",()=>{
+ const token=read("android-native/app/src/main/java/my/aksara/nativeapp/core/network/InstallationToken.kt");
+ assert.match(token,/fun refreshAsync\(\) \{ beginMint\(\) \}/);
+ assert.ok(token.indexOf("inFlight?.let { return@synchronized it }")<token.indexOf("now-lastAttempt<RETRY_AFTER_MS"));
+ assert.match(token,/beginMint\(\)\?\.get\(20,TimeUnit.SECONDS\)/);
+ assert.match(token,/response.code == 401 && repeatable/);
+});

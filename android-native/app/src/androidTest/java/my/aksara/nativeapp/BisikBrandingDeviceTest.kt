@@ -142,8 +142,8 @@ class BisikBrandingDeviceTest {
                 verifyHeader(app)
                 app.shot("bisik-main-chat-$theme")
                 val dashboard=By.desc("Dashboard")
-                app.tap(dashboard){app.find(By.text("Search Chats"))!=null}
-                app.see(By.text("Search Chats"));app.see(By.text("New Chat"))
+                app.tap(dashboard){app.find(By.text("Search Messages"))!=null}
+                app.see(By.text("Search Messages"));app.see(By.desc("New Chat"))
                 app.shot("bisik-chat-dashboard-$theme")
                 app.device.pressBack()
                 val settings=By.desc("Settings")

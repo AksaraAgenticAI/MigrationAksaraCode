@@ -9,6 +9,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CompletableFuture
 
 /**
  * Anonymous installation identity for the Aksara gateway. The token is signed by the gateway,
@@ -26,6 +27,7 @@ internal object InstallationToken {
     @Volatile private var token: String? = null
     @Volatile private var lastAttempt = 0L
     private val lock = Any()
+    private var inFlight: CompletableFuture<String?>? = null
     private val mintClient by lazy {
         my.aksara.nativeapp.core.network.SharedHttp.builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
@@ -52,15 +54,23 @@ internal object InstallationToken {
         return null
     }
 
-    /** Single-flight background mint, at most once per retry window. */
-    fun refreshAsync() {
-        val now = System.currentTimeMillis()
-        if (preferences == null || token != null || now - lastAttempt < RETRY_AFTER_MS) return
-        synchronized(lock) {
-            if (token != null || now - lastAttempt < RETRY_AFTER_MS) return
-            lastAttempt = now
-        }
-        Thread { runCatching { mint() } }.apply { isDaemon = true; name = "aksara-installation" }.start()
+    /** Background callers and 401 recovery share the same mint. */
+    fun refreshAsync() { beginMint() }
+
+    private fun beginMint(): CompletableFuture<String?>? = synchronized(lock) {
+        token?.let { return@synchronized CompletableFuture.completedFuture<String?>(it) }
+        inFlight?.let { return@synchronized it }
+        val now=System.currentTimeMillis()
+        if(preferences==null || now-lastAttempt<RETRY_AFTER_MS)return@synchronized null
+        lastAttempt=now
+        val future=CompletableFuture<String?>()
+        inFlight=future
+        Thread {
+            val issued=runCatching{mint()}.getOrNull()
+            synchronized(lock){if(inFlight===future)inFlight=null}
+            future.complete(issued)
+        }.apply { isDaemon=true; name="aksara-installation" }.start()
+        future
     }
 
     private fun mint(): String? {
@@ -84,19 +94,9 @@ internal object InstallationToken {
         }
     }
 
-    /** Synchronous single-flight mint, used only after a 401 so first launch
-     *  and expired-token requests can recover within the same call. */
-    private fun mintBlocking(): String? {
-        token?.let { return it }
-        val now = System.currentTimeMillis()
-        synchronized(lock) {
-            token?.let { return it }
-            if (now - lastAttempt < RETRY_AFTER_MS) return null
-            lastAttempt = now
-        }
-        // Network mint runs outside the lock so refresh/invalidate never queue behind it.
-        return runCatching { mint() }.getOrNull()
-    }
+    /** Join a background mint when the first protected request gets a 401. */
+    private fun mintBlocking(): String? =
+        runCatching{beginMint()?.get(20,TimeUnit.SECONDS)}.getOrNull()
 
     val interceptor = Interceptor { chain ->
         val request = chain.request()

@@ -51,7 +51,21 @@ dependencyResolutionManagement {
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         // One of Mochy's libraries only exists on JitPack, and a rate limited Maven Central would end the search before it.
         mavenCentral { content { excludeGroup("com.github.racra") } }
-        maven { url = uri("https://jitpack.io"); content { includeGroup("com.github.racra") } }
+        maven {
+            url = uri("https://jitpack.io")
+            content {
+                includeModule("com.github.racra","smooth-corner-rect-android-compose")
+                includeModule("com.github.TeamNewPipe","NewPipeExtractor")
+                includeModule("com.github.TeamNewPipe","NoNonsense-FilePicker")
+                includeModule("com.github.TeamNewPipe","nanojson")
+                includeModule("com.github.livefront","bridge")
+                includeModule("com.github.lisawray.groupie","groupie")
+                includeModule("com.github.lisawray.groupie","groupie-viewbinding")
+                includeModule("cz.adaptech.tesseract4android","tesseract4android")
+                includeModule("com.termux.termux-app","terminal-view")
+                includeModule("com.termux.termux-app","terminal-emulator")
+            }
+        }
     }
 }
 rootProject.name = "AksaraNative"

@@ -4,7 +4,7 @@ The bottom bar has four destinations. Select **Chat** to return to a conversatio
 
 | I want to… | Where to go |
 | --- | --- |
-| Find a conversation or start over | Chat → Dashboard → Search Chats or New Chat. Pinned chats have their own section. |
+| Find a conversation or start over | Chat → Dashboard → Search Messages or New Chat. Pinned chats have their own section. |
 | Find a Linux tutorial | Code → Dashboard → Search Tutorials. Workspace tools live in Explore → Cortex Ubuntu LTS. |
 | Change writing preferences | Core → Persona → Edit. Saving preferences grants no extra tool permissions. |
 | Check what Aksara remembers | Core → Dreaming Memory. Review, correct or forget individual notes. |
@@ -33,4 +33,4 @@ Draft notes in Typewriter and save an editable DOCX. Sharing a saved file with C
 
 The hotfix extends Bisik to the launcher, splash, shortcuts and About Aksara while preserving Cortex branding. It also updates shared product knowledge. A deployed gateway needs the matching data update before it can use those facts.
 
-Check Search Chats, Search Tutorials and New Chat against their panels. Verify the active Explore category and bottom destination, then reopen Mochy and Editor in each theme after a restart. These are acceptance checks. See the PR for current evidence.
+Check Search Messages, Search Tutorials and New Chat against their panels. Verify the active Explore category and bottom destination, then reopen Mochy and Editor in each theme after a restart. These are acceptance checks. See the PR for current evidence.

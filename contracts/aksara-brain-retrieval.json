@@ -54,7 +54,8 @@
     ]
    },
    "ranked": [
-    "memory-retrieval"
+    "memory-retrieval",
+    "aksara-dashboard"
    ]
   },
   {
@@ -2101,7 +2102,8 @@
    },
    "ranked": [
     "feature-status",
-    "local-runtimes"
+    "local-runtimes",
+    "aksara-dashboard"
    ]
   }
  ]

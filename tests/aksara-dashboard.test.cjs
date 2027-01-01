@@ -36,8 +36,11 @@ test("a card needs a wired route or an Activity that resolves in this package",(
   assert.ok(screen.includes('"'+route+'"')||overlay.includes('"'+route+'"'),route);
 });
 
-test("panel content follows the approved order with Search Chats fixed above and New Chat below",()=>{
- const fixed=['"dashboard-search"','ChatSearchResults(','item("pinned"'].map(x=>panel.indexOf(x));
+test("panel content follows the approved order with Search Messages and New Chat fixed together below",()=>{
+ const fixed=['ChatSearchResults(','testTag("dashboard-footer")','"dashboard-search"','testTag("dashboard-new-chat")','item("pinned"'].map(x=>panel.indexOf(x));
+ assert.match(panel,/DashboardSearchPill\(uiLabel\("Search Messages"/);
+ assert.match(panel,/chatPanel=true/);
+ assert.match(read(main+"feature/dashboard/DashboardLayout.kt"),/CHAT_PANEL_RATIO=\.80f/);
  assert.ok(fixed.every((at,i)=>at>0&&(i===0||at>fixed[i-1])),fixed.join());
  // Meaning is a read of the existing memory index, never a second store or a request to a provider.
  assert.match(read(main+"feature/chat/ChatDerivedContextCoordinator.kt"),/fun searchMeaning\([\s\S]{0,600}searchArchive\(/);
@@ -166,7 +169,11 @@ test("pinned chat actions use the pin icon without changing the menu action",()=
  const recent=panel.slice(panel.indexOf('items(recent'),panel.indexOf('fun primaryStyle'));
  assert.match(pinned,/pinned=true\)\{onActions\(session.startId\)\}/);
  assert.doesNotMatch(recent,/pinned=true/);
- assert.match(panel,/DashboardMore\(uiLabel\("Chat actions","Tindakan chat"\)\+": "\+title,onActions,icon=if\(pinned\)"pin" else "more"\)/);
+ assert.match(panel,/if\(pinned\)AksaraIcon\("pin"/);
+ assert.match(panel,/\.heightIn\(min=48\.dp\)[\s\S]{0,300}onLongClick=onActions/);
+ assert.match(panel,/\.semantics\{selected=current\}/);
+ assert.match(panel,/item\("pinned-divider"/);
+ assert.doesNotMatch(panel.slice(panel.indexOf("fun DashboardChatRow"),panel.indexOf("fun DashboardMore")),/DashboardMore\(/);
  assert.match(panel,/onLongClick=onActions,onClick=onOpen/);
 });
 

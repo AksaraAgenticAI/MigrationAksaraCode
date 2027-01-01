@@ -9,6 +9,11 @@ class DashboardLayoutTest {
         assertEquals(DashboardLayout.PANEL_MAX,DashboardLayout.panelWidth(1600f),0f)
         assertEquals(0f,DashboardLayout.panelWidth(0f),0f)
     }
+    @Test fun chatDashboardTakesEightyPercentWhileCortexKeepsExistingRatio() {
+        for(window in listOf(320f,393f,600f,900f))assertEquals(window*.80f,DashboardLayout.chatPanelWidth(window),.01f)
+        assertEquals(DashboardLayout.PANEL_MAX,DashboardLayout.chatPanelWidth(1600f),0f)
+        assertEquals(0f,DashboardLayout.chatPanelWidth(0f),0f)
+    }
     @Test fun portraitPhonesHaveTwoColumnsAndWideWindowsHaveMore() {
         for(phone in listOf(320f,360f,393f,430f))assertEquals(2,DashboardLayout.columns(DashboardLayout.panelWidth(phone)))
         assertEquals(3,DashboardLayout.columns(DashboardLayout.panelWidth(850f)))
