@@ -81,9 +81,10 @@ class BisikBrandingDeviceTest {
     private fun verifyHeader(app:AppOnScreen) {
         val left=app.see(By.desc("Dashboard")).visibleBounds
         val right=app.see(By.desc("Settings")).visibleBounds
-        val expected=(64*app.dp).toInt()
+        // The artwork, not his 64 dp place in the header: 80 dp by owner decision of 2027-01-01.
+        val expected=(80*app.dp).toInt()
         val screenCentre=app.device.displayWidth/2
-        app.until("decoded 64dp Bisik centered in the actual header",30_000){
+        app.until("decoded 80dp Bisik centered in the actual header",30_000){
             var found=false
             app.screen.onActivity{activity->
                 fun search(v:View) {

@@ -72,7 +72,7 @@ compilation and tests. Device acceptance is explicitly outstanding.
 
 ## Idle and rendering follow-up
 
-Bisik's 12-second Idle (384 frames at 32 fps) follows a distant sound, looks
+(Replaced on 2027-01-01 by [the acting pass](BISIK_BRANDING.md#acting-pass-2027-01-01).) Bisik's 12-second Idle (384 frames at 32 fps) follows a distant sound, looks
 aside, rubs one cheek and rests. The Blender idle uses key, fill and rim lights
 and existing shape keys. Other packaged actions retain their existing lighting.
 

@@ -82,6 +82,7 @@ Kinds of evidence, kept apart:
 | Curves and poses | Checked by the two scripts while they run |
 | Picture | Every clip drawn on a computer with Blender, looked at in samples |
 | App | JVM tests of the order of clips; root test of states, entrances, lengths and canvas |
-| Emulator and phone | Not yet seen with these clips |
+| Emulator | Launcher icon, shortcut menu and header (writing, at rest) seen in the pictures of commit `b6690e1`; its check of the artwork still expected the old size and was corrected after it |
+| Phone | Not yet seen with these clips |
 
 Limits: clips are films, so speaking follows no sound and no clip reacts to touch. The sculpt has no brows; ears and lids do their work.
