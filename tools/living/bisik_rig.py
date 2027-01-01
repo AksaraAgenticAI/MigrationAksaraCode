@@ -34,6 +34,11 @@ joint('root',(0,0,0))
 joint('body',(0,0,.28),'root')
 joint('head',(0,0,1.02),'body')
 joint('tail',(-.28,.2,.35),'root')
+from math import pi, sin
+for n in range(1,6):
+    t=n/6
+    joint('brush'+str(n),(-.25-1.165*t+.085*sin(2*pi*t),.24-.27*t,.29-.26*sin(pi*t)+.95*t),'tail' if n==1 else 'brush'+str(n-1))
+for i in (-1,1): joint(f'foot{i}',(.535*i,-.36,.229),'root')
 joint('tool',(0,0,0),'root')
 joint('lid',(0,-1.13,.15),'root')
 for i in (-1,1):
@@ -47,6 +52,9 @@ for i in (-1,1):
     joint(f'earTip{i}',center+axis*length*.55,f'earMid{i}')
     joint(f'arm{i}',(.37*i,-.19,.81),'body')
     joint(f'wrist{i}',(.43*i,-.46,.41),f'arm{i}')
+    for parent,x,y,z,r in [(f'wrist{i}',.43*i,-.46,.41,.167),(f'foot{i}',.535*i,-.36,.229,.226)]:
+        for digit in (-1,0,1):
+            joint(f'{parent}_toe{digit}',(x+digit*.52*r,y-.36*r,z+.2*r),parent)
     joint(f'reach{i}',(.37*i,-.19,.81),'body')
     bones[f'reach{i}'].tail = (.43*i,-.46,.41)
 b.ops.object.mode_set(mode='OBJECT')
@@ -153,8 +161,56 @@ def mesh(name, bone, p, size, color, tilt=0, box=False):
 
 mesh('Torso','body',(0,0,.65),(.52,.4,.63),orange)
 mesh('Bib','body',(0,-.29,.65),(.34,.16,.43),cream)
-mesh('Brush','tail',(-.67,.28,.44),(.56,.31,.32),orange,25)
-mesh('Tip','tail',(-1.04,.28,.62),(.26,.24,.24),cream)
+# A continuous swept brush, with a broad middle and tapered cream flag.
+def spine(t):
+    return Vector((-.25-1.165*t+.085*sin(2*pi*t),.24-.27*t,.29-.26*sin(pi*t)+.95*t))
+def brush():
+    verts,faces,parts=[],[],[]
+    for j in range(49):
+        u=j/48
+        axis=(spine(u+.001)-spine(u-.001)).normalized()
+        across=axis.cross(Vector((0,1,0))).normalized()
+        deep=across.cross(axis)
+        radius=.009+.125*(1-u)**4+.32*sin(pi*u)**.78*(1-.42*u**4)
+        for k in range(32):
+            theta=k*pi/16
+            point=spine(u)+radius*(cos(theta)*across+sin(theta)*deep)
+            verts.append(point)
+            if j:
+                a=(j-1)*32+k
+                c=(j-1)*32+(k+1)%32
+                faces.append((a,a+32,c+32,c))
+                parts.append(int(u>.69+.032*sin(5*theta)))
+    data=b.data.meshes.new('Brush')
+    data.from_pydata(verts,[],faces)
+    ob=b.data.objects.new('Brush',data)
+    s.collection.objects.link(ob)
+    for label,col in [('Copper',orange),('Flag',cream)]:
+        mat=b.data.materials['Torso'].copy()
+        mat.name=label
+        mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(*col,1)
+        data.materials.append(mat)
+    for poly,part in zip(data.polygons,parts):
+        poly.material_index=part
+        poly.use_smooth=True
+    groups=[ob.vertex_groups.new(name='tail' if i==0 else 'brush'+str(i)) for i in range(6)]
+    for v in data.vertices:
+        q=min(5,v.index//32/8)
+        lo=int(q)
+        groups[lo].add([v.index],1-(q-lo),'REPLACE')
+        if lo<5: groups[lo+1].add([v.index],q-lo,'REPLACE')
+    ob.modifiers.new('Brush joints','ARMATURE').object=rig
+brush()
+def paw(i,foot):
+    bone=f'foot{i}' if foot else f'wrist{i}'
+    x,y,z=(i*.535,-.36,.229) if foot else (i*.43,-.46,.41)
+    r=.226 if foot else .167
+    mesh('Sole' if foot else 'Palm',bone,(x,y,z),(r,.94*r,1.04*r),cream)
+    for d in (-1,0,1):
+        h=.58-.14*abs(d)
+        mesh('Toe',f'{bone}_toe{d}',(x+d*.52*r,y-.44*r,z+h*r),(.356*r,.52*r,.52*r),cream)
+        mesh('Toe pad',f'{bone}_toe{d}',(x+d*.51*r,y-.934*r,z+h*r),(.172*r,.09*r,.184*r),(.78,.30,.22))
+    mesh('Central pad',bone,(x,y-.91*r,z-.17*r),(.46*r,.103*r,.343*r),(.82,.35,.26))
 mesh('Face','head',(0,0,1.58),(1.0,.687,.76),orange)
 mesh('Muzzle','head',(0,-.59,1.43),(.49,.17,.215),cream)
 nose = mesh('Nose','head',(0,-.762,1.534),(.081,.05,.049),dark)
@@ -207,13 +263,13 @@ for i in (-1,1):
             shine.scale = (.035*factor,.014*factor,.034*factor)
             shine.keyframe_insert('scale',frame=frame+offset)
     mesh('Cheek','head',(i*.55,-.566,1.43),(.125,.04,.055),pink)
-    mesh('Foot','root',(x,-.22,.18),(.24,.29,.18),cream)
+    paw(i,True)
     link = rig.data.bones[f'reach{i}']
     sleeve = mesh('Sleeve',link.name,link.center_local if hasattr(link,'center_local') else (link.head_local+link.tail_local)/2,
                   (.158,link.length*.63,.155),orange)
     sleeve.rotation_mode = 'QUATERNION'
     sleeve.rotation_quaternion = link.matrix_local.to_quaternion()
-    mesh('Paw',f'arm{i}',(.43*i,-.46,.41),(.165,.18,.17),cream)
+    paw(i,False)
 mesh('Upright','ear-1',(-.78,0,2.32),(.34,.21,.68),orange,-26)
 mesh('Inner','ear-1',(-.79,-.151,2.36),(.22,.083,.48),pink,-26)
 mesh('Flop','ear1',(.86,-.24,1.85),(.28,.22,.59),orange,-33)
@@ -271,14 +327,15 @@ for f in range(49,146):
         home = Vector((.43*i,-.46,.41))
         key = Vector((.43*i,-.54,.32 + .055*((f+2*i)%8)/8))
         w = max(0,min(1,(f-81)/4,(145-f)/4))
-        goal = home.lerp(key,w)
+        rest = Vector((.342*i,-.57,.628))
+        goal = rest.lerp(key,w)
         if 98 <= f <= 130:
             phase = (f-98)*pi/4
             goal = Vector((i*(.36+.04*sin(phase/2)), -.56+.055*cos(phase/2), .32+.046*(1+i*cos(phase))))
         if f < 81 and i == 1:
             u = min(1,(f-49)/14,(81-f)/11)
             u = u*u*(3-2*u)
-            goal = home.lerp(Vector((.36,-.84,1.20)),u)
+            goal = rest.lerp(Vector((.36,-.84,1.20)),u)
             goal.x += .25*sin(pi*u)
             goal.y -= .19*sin(pi*u)
         if i == -1:
@@ -430,7 +487,7 @@ for name in names:
             b.context.view_layer.update()
             home=Vector((.43*i,-.46,.41))
             current=arm.matrix @ arm.bone.matrix_local.inverted() @ home
-            arm.location=arm.parent.matrix.to_3x3().inverted() @ (home.lerp(target,u)-current)
+            arm.location=arm.parent.matrix.to_3x3().inverted() @ (Vector((.342*i,-.57,.628)).lerp(target if (target-home).length>.001 else Vector((.342*i,-.57,.628)),u)-current)
             arm.keyframe_insert('location',frame=f)
 # Build expressive, independently phased ear poses for every clip. Each clip
 # has a common neutral boundary, except a few breathing loops whose phase closes.
@@ -516,7 +573,9 @@ for f in range(start,end+1):
         home=Vector((.43*i,-.46,.41))
         target=home.lerp(Vector((.65,-.63,1.29+.048*sin(13*t))),lift)
         target.x+=.22*sin(pi*lift)*i
-        target.z+=.025*breath
+        target.z+=.025*breath+.218*(1-lift)
+        target.x-=.088*i*(1-lift)
+        target.y-=.11*(1-lift)
         arm.location=(0,0,0)
         b.context.view_layer.update()
         current=arm.matrix @ arm.bone.matrix_local.inverted() @ home
@@ -531,6 +590,42 @@ for f in range(start,end+1):
     for key in mouth_controls:
         key.value=.83-.74*hear-.54*peek+.15*rub
         key.keyframe_insert('value',frame=f)
+# Delay the outer joints behind the root. Keep the typing loop independent.
+for action,(a,z) in clips.items():
+    if action=='Working': continue
+    for frame in range(a,z+1,2):
+        u=(frame-a)/(z-a-1)
+        window=sin(pi*u)**2
+        cycle=2*pi*u*(4 if action=='Idle' else 1)
+        soft=.38 if action in ('Sleeping','Dreaming') else 1
+        for n in range(1,6):
+            wave=sin(cycle-.46*n)
+            pose('brush'+str(n),frame,2*window*wave,soft*window*(4.5*wave+2*sin(cycle*2-.6*n)),4*window*cos(cycle-.37*n))
+        for i in (-1,1):
+            stretch=soft*window*(.5+.5*sin(cycle+i*1.4))
+            pose(f'foot{i}',frame,10*stretch,-i*(9+8*stretch),i*6*stretch)
+            grip=action in ('Writing','Reading','Searching','Translating','Open','Close')
+            wave=action in ('Greeting','Completed','Ambient')
+            press=(1+i*cos(8*pi*u))*.5 if action=='Typing' else 0
+            flex=window*(35 if grip else -17 if wave else 0)
+            pose(f'wrist{i}',frame,22+9*stretch+flex+12*press,i*8*stretch,i*(5*stretch+window*(18 if wave else 5)*sin(cycle*3)))
+            for d in (-1,0,1):
+                lag=sin(cycle*2+i*.65-d*.5)
+                curl=soft*window*((26 if grip else 7)+lag*(9 if wave else 5))
+                pose(f'wrist{i}_toe{d}',frame,curl+press*15,d*stretch*6,0)
+                pose(f'foot{i}_toe{d}',frame,soft*window*(5+8*lag),d*stretch*5,0)
+# Validate joint ownership and the entire evaluated shoulder-to-paw chain.
+for i in (-1,1):
+    for parent in (f'foot{i}',f'wrist{i}'):
+        for digit in (-1,0,1):
+            assert rig.data.bones[f'{parent}_toe{digit}'].parent.name==parent
+for frame in range(97,end+1,8):
+    s.frame_set(frame)
+    evaluated=rig.evaluated_get(b.context.evaluated_depsgraph_get()).pose.bones
+    for i in (-1,1):
+        assert (evaluated[f'reach{i}'].tail-evaluated[f'wrist{i}'].head).length<.002
+print('Verified',len(rig.data.bones),'bones and all sampled paw anchors')
+
 (out/'clips.json').write_text(json.dumps(clips,indent=2))
 
 b.ops.object.camera_add(location=(1,-10,2.95))
@@ -549,10 +644,18 @@ for p,power in [((-3,-4,6),550),((3,1,4),350),((3,-3,2),95)]:
         light.data.keyframe_insert("energy",frame=start)
     light.rotation_euler = (Vector((0,0,1))-light.location).to_track_quat('-Z','Y').to_euler()
 s.frame_end = end
+# Follow the head lean in two poses so the upright ear stays inside the camera.
+for action in ('Sleeping','Error'):
+    a,z=clips[action]
+    for frame in range(a,z+1):
+        t=(frame-a)/(z-a)
+        s.camera.data.shift_x=-.070*ease(min(t,1-t)*4)
+        s.camera.data.keyframe_insert('shift_x',frame=frame)
 for label,f in [('Idle',start),('Ambient',97),('Working',161)]:
     s.timeline_markers.new(label,frame=f)
 s.frame_set(start)
 s.render.filepath = '//frames/'
+s.frame_start=97
 b.ops.wm.save_as_mainfile(filepath=str(out/'Bisik.blend'))
 # Optional still/rig validation keeps full animation rendering the default.
 import os

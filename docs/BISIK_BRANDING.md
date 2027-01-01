@@ -25,3 +25,11 @@ Device CI records actual installed launcher/shortcut, splash, About Aksara/Corte
 ## Anima motion pass
 
 The original neutral asymmetrical ear silhouette is retained. Its base, middle and tip now have independent weighted controls; the ear fur and skin share the weights. Each of the 18 original source performances (31 mapped states, including laptop Open/Typing/Close) has state-specific anticipation and delayed ear motion. The 32 fps clips retain the 192 × 192 canvas. Idle now lasts 12 seconds. Other durations are unchanged. Production source and packer: `tools/living/bisik_rig.py`, `tools/living/bisik_pack.py`. Static brand assets are unchanged. See [The Anima plan and evidence](AKSARA_ANIMA.md).
+
+## Articulated paws and tail
+
+The animated header uses a centered 68 dp drawing in its existing 64 dp layout slot.
+Its 37-bone Blender rig includes 12 independently hinged digits, wrist and ankle
+controls, and a tapered six-joint brush with a cream tip. The Sleeping and Error
+camera tracks keep the ear inside the frame during head tilts. One-shot reactions
+return to Idle when no newer event interrupts playback. Launcher icons stay unchanged.
