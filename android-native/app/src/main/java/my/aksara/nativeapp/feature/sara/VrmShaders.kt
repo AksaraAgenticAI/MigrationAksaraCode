@@ -168,6 +168,8 @@ void main() {
   float lit = clamp((dot(n, toLight) - edge.x) / max(edge.y - edge.x, 1e-4), 0.0, 1.0);
   vec3 c = mix(texture(shadeMap, vUv).rgb * shade, t.rgb, lit) * light;
   float key = visibility(n);
+  // A hand before her face would leave a hard spot on her nose, as no drawn face has it. Her fringe still shades her forehead.
+  if (face.w != 0.0) key = mix(key, 1.0, 0.85 * (1.0 - smoothstep(0.45, 0.95, (vRest.y - face.z) / face.y)));
   vec3 fillDir = normalize(vec3(0.8,0.15,0.5));
   vec3 backDir = normalize(vec3(0.45,0.65,-0.65));
   c *= 0.68 + 0.28 * key;
