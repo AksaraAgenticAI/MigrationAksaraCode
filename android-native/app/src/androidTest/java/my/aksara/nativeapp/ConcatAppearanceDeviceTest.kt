@@ -162,7 +162,10 @@ class ConcatAppearanceDeviceTest {
         val hierarchy = File(folder, "$name.xml")
         var capturedLabels: List<LabelSnapshot>? = null
         app.until("$name stable screenshot and label geometry", 30_000) {
-            val before = snapshot(app, labels)
+            // While the window still slides in, the labels are reported where it was, and the screenshot shows where it is.
+            val window = app.find(By.pkg(app.app.packageName).depth(0))?.visibleBounds
+            val arrived = window != null && window.left == 0 && window.width() == app.device.displayWidth
+            val before = if (arrived) snapshot(app, labels) else null
             if (before == null) false else {
                 assertTrue("$name screenshot missing", app.device.takeScreenshot(png))
                 hierarchy.outputStream().use { app.device.dumpWindowHierarchy(it) }

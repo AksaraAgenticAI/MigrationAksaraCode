@@ -109,6 +109,8 @@ class AdaptiveProvidersUiTest {
     }
 
     /** Core owns provider pages over the wallpaper; all details return to the directory. */
+    /** A model row of Core: the first card of the Journal below is also named Aksara. */
+    private fun modelRow(name: String) = hasText(name) and !hasAnyAncestor(hasTestTag("journal-latest-change"))
     @Test fun everyAdaptivePageFitsAndReturns() {
         scene("default") { WorkspaceDirectory(WorkspaceDestination.CORE,ChatState(loaded=true,memoryEnabled=true)) }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
@@ -116,7 +118,7 @@ class AdaptiveProvidersUiTest {
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             val tops = rows.map { (name, detail) ->
-                val row = compose.onNodeWithText(name, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val row = compose.onNode(modelRow(name), useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                 // The secondary words follow the name on the same line, and are smaller.
                 detail.let {
                     val line = compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -129,7 +131,7 @@ class AdaptiveProvidersUiTest {
             for (retired in listOf("Alibaba", "ChatGPT", "Adaptive", "BYOK", "Incoming")) compose.onAllNodesWithText(retired).assertCountEquals(0)
             for ((row, page, expected) in listOf(Triple("ILMU", "ILMU", "ILMU"), Triple("Aksara", "Aksara Free Fallback", "Nara Router"),
                 Triple("Askesis", "Askesis", "135M Instruct"), Triple("E5-Small", "E5-Small", "E5-Small Retrieval"))) {
-                compose.onNodeWithText(row).performClick(); compose.waitForIdle()
+                compose.onNode(modelRow(row)).performClick(); compose.waitForIdle()
                 compose.onNodeWithText(expected,substring=expected=="135M Instruct").assertExists()
                 // The header holds the only control, and only where a live reading is shown.
                 compose.onAllNodesWithContentDescription("Refresh").assertCountEquals(if (page in listOf("ILMU", "Aksara Free Fallback")) 1 else 0)
@@ -151,13 +153,16 @@ class AdaptiveProvidersUiTest {
     }
 
     @Test fun editorialJournalStatusFollowsTheNameInEveryThemeEvenInNarrowCards() {
+        lateinit var shown:OpenSourceJournalState
         scene("default") {
-            val journal=rememberOpenSourceJournal()
+            val journal=rememberOpenSourceJournal();shown=journal
             LazyVerticalGrid(GridCells.Fixed(1),Modifier.width(280.dp).testTag("journal")) { openSourceJournal(journal,{}) {} }
         }
         val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val inventory=kotlinx.coroutines.runBlocking { OpenSourceInventory.load(context) }
         assertTrue("the build wrote every list",OpenSourceList.entries.all{(inventory.counts[it]?:0)>0})
+        // The Journal reads the same lists by itself, and its cards exist only after that.
+        compose.waitUntil(30_000) { shown.inventory!=null }; compose.waitForIdle()
         val entries=inventory.apps.map{it.name to ("Integrated" to "Diintegrasi")}+
             listOf("CoinGecko" to ("Reference" to "Rujukan"),"Securities Commission Malaysia" to ("Reference" to "Rujukan"))
         for(look in listOf("light","dark","default")) {

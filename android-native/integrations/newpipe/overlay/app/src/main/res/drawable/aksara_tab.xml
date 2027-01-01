@@ -3,4 +3,4 @@
 <drawable xmlns:app="http://schemas.android.com/apk/res-auto"
     class="org.schabi.newpipe.aksara.GlassDrawable"
     app:glassRadius="999dp"
-    app:glassColor="@color/aksara_tab_color" />
+    app:glassColor="?attr/aksaraSelection" />
