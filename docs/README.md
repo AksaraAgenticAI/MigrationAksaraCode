@@ -31,6 +31,7 @@ Keep these correct when the behaviour they describe changes.
 | [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies, gateway installation identity and the ILMU trial |
 | [Session storage v2 and E5-first episodic recall](SESSION_STORAGE_AND_EPISODIC_RECALL.md) | Conversation storage format and recall |
 | [Aksara Ambient Intelligence](AMBIENT_INTELLIGENCE.md) | Dynamic Island ambient messages |
+| [Voice Chat: microphone, turns and Bluetooth](VOICE_CHAT.md) | How speech is told from noise, turn order, headset routes, diagnostics and measurements |
 | [Android Speech: continuous capture (root-cause fix)](ANDROID_SPEECH_CONTINUOUS_CAPTURE.md) | Continuous Android speech capture |
 | [Provider-first action contract (post PR #258 repair)](android-rebuild/PROVIDER-FIRST-ACTION-CONTRACT.md) | How a model proposes an action and Android decides |
 | [Bundled Sherpa speech recognition](android-rebuild/SHERPA-BUNDLED-SPEECH.md) | Offline speech recognition bundle |

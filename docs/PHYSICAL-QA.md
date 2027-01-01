@@ -112,6 +112,25 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 | D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan gambar dan tajuk; jeda dan main berfungsi; sentuh pill dan ia membesar di tempatnya dengan artis, masa, lagu sebelum dan seterusnya; sentuh gambar membuka aplikasi itu | Island kosong atau tajuk lama kekal |
 | D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
 
+### Voice Chat: bunyi, giliran dan Bluetooth
+
+Belum diuji pada telefon. Buka Voice Chat → peranti audio → Diagnostik audio selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| V1 | Tanpa Bluetooth: diam dua minit dalam bilik sunyi | Kekal Listening; tiada caption | Caption muncul, atau Thinking |
+| V2 | Ulang V1 dengan kipas kuat, kemudian aircond | Kekal Listening; "Dihantar" tidak naik | Bertukar Listening dan Thinking |
+| V3 | Kipas hidup, tanya soalan dengan suara biasa, kemudian perlahan | Satu soalan, satu jawapan, caption betul | Perlu menjerit, atau soalan terputus |
+| V4 | Cakap "hello, hello" sahaja | Caption "hello, hello" | Ayat Mandarin, caption lain, atau arahan yang tidak disebut |
+| V5 | Jawab pendek: "ya", "tak", "okay" | Diterima | Diabaikan berulang kali |
+| V6 | Berhenti seketika di tengah ayat, kemudian sambung | Dijawab sebagai satu soalan | Separuh soalan hilang |
+| V7 | Ketika Aksara menjawab: batuk, kemudian tanya soalan baharu | Batuk: jawapan bersambung. Soalan: jawapan berhenti dan soalan baharu dijawab | Jawapan hilang kerana batuk, atau tidak boleh dicelah |
+| V8 | Speaker telefon, volume tinggi, biar Aksara menjawab panjang | Aksara tidak menjawab suaranya sendiri | Giliran baharu tanpa kau bercakap |
+| V9 | Sambung fon Bluetooth, kemudian buka Voice Chat; ulang V1–V7 | Mikrofon yang dipaparkan ialah mikrofon fon; tiada pertukaran laju | Listening dan Thinking berselang-seli, atau mikrofon telefon digunakan tanpa amaran |
+| V10 | Dalam perbualan: sambung, matikan, kemudian hidupkan semula fon Bluetooth | Laluan bertukar sendiri; perbualan diteruskan | Tersangkut, senyap, atau mikrofon 2 |
+| V11 | Ulang dengan fon kepala Bluetooth lain dan fon berwayar | Sama seperti V9 | Sama seperti V9 |
+| V12 | Berbual 20 minit, termasuk tutup skrin, tukar aplikasi dan putuskan Internet sekejap | Pulih sendiri; hijau mikrofon padam apabila ditutup | Mikrofon kekal aktif, atau telefon panas |
+
 ## E. Update
 
 Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Nombor Build pada E1 dan E4 ditambah selepas itu dan belum diuji. E4 hingga E12 memerlukan dua keluaran *Stable* bertandatangan rasmi: pasang yang pertama, kemudian terbitkan yang kedua. Bandingkan data sebelum dan selepas.

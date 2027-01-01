@@ -1100,8 +1100,8 @@
    },
    "ranked": [
     "execution-paid-media",
-    "provider-access",
     "cortex-agents",
+    "provider-access",
     "camera-media"
    ]
   },
