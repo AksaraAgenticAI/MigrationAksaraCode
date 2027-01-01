@@ -192,9 +192,13 @@ internal class WorkspaceCancellationRegistry {
 }
 internal val LocalWorkspaceCancellation=staticCompositionLocalOf<WorkspaceCancellationRegistry?>{null}
 internal val LocalWorkspaceInlineActivity=staticCompositionLocalOf{true}
+/** What the first message of a chat keeps free for the small island; it scrolls away with the message. */
+internal val ChatIslandRoom=32.dp
+
+/** Pages keep the island's height free above their title. In a [chat] it floats: messages pass behind it and nothing moves. */
 @Composable internal fun WorkspaceIslandSlot(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null){
     if(LocalWorkspaceInlineActivity.current)WorkspaceLiveActivity(linux,chat,onStop)
-    else Spacer(Modifier.height(LocalWorkspaceIslandHeight.current))
+    else if(chat==null)Spacer(Modifier.height(LocalWorkspaceIslandHeight.current))
 }
 
 @Composable internal fun RegisterWorkspaceCancellation(label:String,active:Boolean,onStop:()->Unit){
@@ -418,16 +422,17 @@ private fun ThoughtState.shape()=when(this){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     val elapsedText=workspaceElapsedTimer(display.startedAtElapsedMs,active,clockNow)
     val open=expanded&&interactive&&active
-    // Keep ambient and detailed presentations at their original width. A simple
-    // operation takes its content's intrinsic width, bounded by the workspace.
-    val widePresentation=open||display.label=="Ambient"||recoveryDetails&&display.label=="Recovery"||notice!=null&&display.label!="Notice"
-    val compactDownload=!widePresentation&&display.compactDownloadStatus!=null
+    // Only the grown island and the details of a failure take the whole width. Everything else, a spoken
+    // line included, is as wide as its words and wraps once it reaches the edge of the workspace.
+    val widePresentation=open||recoveryDetails&&display.label=="Recovery"
+    val roomy=widePresentation||display.label=="Ambient"||notice!=null&&display.label!="Notice"
+    val compactDownload=!roomy&&display.compactDownloadStatus!=null
     val second=operations.firstOrNull{it.label!=display.label}?.takeIf{!widePresentation&&display.label!="Recovery"}
-    val radius by androidx.compose.animation.core.animateDpAsState(if(open)28.dp else if(widePresentation||compactDownload)22.dp else 26.dp,
+    val radius by androidx.compose.animation.core.animateDpAsState(if(open)28.dp else if(roomy||compactDownload)22.dp else 26.dp,
         if(motion)spring(dampingRatio=.9f,stiffness=650f) else androidx.compose.animation.core.snap(),label="island corner")
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically) {
         AksaraGlassSurface(Modifier
-            .then(if(widePresentation)Modifier.weight(1f,fill=false).widthIn(max=520.dp) else Modifier.weight(1f,fill=false))
+            .weight(1f,fill=false).widthIn(max=520.dp)
             // While it grows or shrinks its edge is cut where it is now, in the same round corners as its glass.
             .then(if(motion)Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(radius)).animateContentSize(spring(dampingRatio=.86f,stiffness=420f),alignment=Alignment.TopCenter) else Modifier)
             .then(if(widePresentation)Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
@@ -436,7 +441,7 @@ private fun ThoughtState.shape()=when(this){
             physics=false) {
             val islandPadding=if(open)Modifier.padding(horizontal=16.dp,vertical=10.dp)
                 else if(compactDownload)Modifier.padding(start=12.dp,top=2.dp,end=8.dp,bottom=if(display.progress!=null)10.dp else 2.dp)
-                else Modifier.padding(horizontal=12.dp,vertical=if(widePresentation)8.dp else 4.dp)
+                else Modifier.padding(horizontal=if(display.label=="Ambient")16.dp else 12.dp,vertical=if(roomy)8.dp else 4.dp)
             Column(islandPadding,verticalArrangement=Arrangement.spacedBy(if(compactDownload)2.dp else if(open)10.dp else 6.dp)) {
                 val headline=!open||display.media==null
                 val staged=display.module=="music"&&SongOnStage.sung

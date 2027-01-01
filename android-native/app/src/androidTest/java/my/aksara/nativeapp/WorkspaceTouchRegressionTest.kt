@@ -268,10 +268,10 @@ class WorkspaceTouchRegressionTest {
         compose.waitForIdle()
         compose.onNodeWithTag("dynamic-island-details",useUnmergedTree=true).assertDoesNotExist()
     }
-    @Test fun dynamicIslandFitsShortStatusAndRetainsLongAmbientWidth(){
+    @Test fun dynamicIslandIsAsWideAsItsWords(){
         var status by mutableStateOf<String?>("Working")
         val longStatus="A longer operation status that needs all the available workspace width without hiding its content"
-        val ambient="A longer ambient message that retains the existing workspace width"
+        var ambient by mutableStateOf("A longer ambient message that needs more than one line of this workspace")
         compose.setContent {
             GlassTestHost {
                 androidx.compose.foundation.layout.Box(Modifier.width(320.dp)){
@@ -292,7 +292,14 @@ class WorkspaceTouchRegressionTest {
         compose.runOnIdle{status=null}
         compose.onNodeWithText(ambient,useUnmergedTree=true).assertIsDisplayed()
         val wide=surface.getUnclippedBoundsInRoot()
-        assertTrue("Ambient keeps original full width",kotlin.math.abs(wide.width.value-296f)<1.5f)
+        assertTrue("A long ambient line takes the width there is",kotlin.math.abs(wide.width.value-296f)<1.5f)
+        val longHeight=wide.bottom-wide.top
+        compose.runOnIdle{ambient="Good morning"}
+        compose.onNodeWithText("Good morning",useUnmergedTree=true).assertIsDisplayed()
+        val short=surface.getUnclippedBoundsInRoot()
+        assertTrue("A short ambient line is a short island: $short",short.width<wide.width*.6f)
+        assertTrue("A short ambient line stays on one line",short.bottom-short.top<longHeight)
+        assertTrue("A short ambient line is centred",kotlin.math.abs((short.left+short.right-wide.left-wide.right).value)<2f)
         assertTrue("Compact status must not fill its slot",compact.width<wide.width)
         assertTrue("Compact capsule remains centered",kotlin.math.abs((compact.left+compact.right-wide.left-wide.right).value)<2f)
     }
