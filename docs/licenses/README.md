@@ -12,6 +12,8 @@ Every file in a published release of Aksara has an owner, a licence and a source
 | [ubuntu-packages.tsv](ubuntu-packages.tsv) | 768 Ubuntu source packages behind 1,008 installed packages |
 | [workstation-packages.tsv](workstation-packages.tsv) | 90 Node.js packages that come with the tools |
 
+The app shows the same inventory. Each build writes it from `android-native/ci/license-rules.json`, these lists and the libraries it really packages, for Core → Open Source Journal; nothing is typed into the app a second time. A library whose licence nobody has read stops the build.
+
 The licence of an Ubuntu package is quoted from its own copyright document. A package often names several, because its files differ.
 
 ## Removed since the first inventory

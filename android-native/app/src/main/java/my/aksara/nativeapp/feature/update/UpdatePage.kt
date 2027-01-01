@@ -23,12 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.*
-import my.aksara.nativeapp.feature.today.TodayCommit
-import my.aksara.nativeapp.feature.today.TodayRepository
 
 internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Unit={},val cancel:()->Unit={},val confirm:()->Unit={},val allowInstalls:()->Unit={})
 
@@ -37,17 +34,15 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
     val context=LocalContext.current
     val state by UpdateCenter.state.collectAsStateWithLifecycle()
     val current by UpdateCenter.current.collectAsStateWithLifecycle()
-    var latest by remember{mutableStateOf<TodayCommit?>(null)}
     LaunchedEffect(Unit){UpdateCenter.open(context)}
-    LaunchedEffect(Unit){latest=TodayRepository(context).github().value}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME){UpdateCenter.resumed()}
     val actions=remember(context){UpdateActions({UpdateCenter.check(context)},{UpdateCenter.downloadAndInstall(context)},UpdateCenter::cancel,
         {UpdateCenter.confirm(context)},{UpdateCenter.allowInstalls(context)})}
-    UpdateScreen(state,actions,latest,current,onClose)
+    UpdateScreen(state,actions,current,onClose)
 }
 
 /** The same page for any [state]; it owns nothing. */
-@Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,latest:TodayCommit?=null,current:UpdateRelease?=null,onClose:()->Unit){
+@Composable internal fun UpdateScreen(state:UpdateState,actions:UpdateActions,current:UpdateRelease?=null,onClose:()->Unit){
     val back=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),closes={true},onBack=onClose)
     CompositionLocalProvider(LocalFluidityBackProgress provides back){
         AksaraGlassModal(onClose=onClose,preferredHeight=Dp.Unspecified,open=true){
@@ -56,7 +51,6 @@ internal class UpdateActions(val check:()->Unit={},val downloadAndInstall:()->Un
                 Spacer(Modifier.height(10.dp))
                 AksaraModalPages(Modifier.weight(1f,fill=false).fillMaxWidth().testTag("update-page"),Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
                     UpdateBody(state,actions,current)
-                    if(latest!=null&&!state.running)LatestChange(latest)
                     Spacer(Modifier.height(10.dp))
                 }
             }
@@ -156,21 +150,6 @@ private val UpdateState.running get()=this is UpdateState.Downloading||this is U
     AksaraSettingsLine(if(index<current)done else name,if(index<current)"success" else if(index==current)"download" else "clock",note)
 
 /** What was last merged on GitHub, and whether an APK of it exists. */
-@Composable private fun LatestChange(commit:TodayCommit){
-    val pull=commit.pullRequest
-    val status=when{
-        BuildConfig.SOURCE_COMMIT_SHA.equals(commit.sha,ignoreCase=true)->uiLabel("Installed","Dipasang")
-        commit.releaseApk=="Lulus"->uiLabel("Released","Dikeluarkan")
-        else->uiLabel("Not released yet","Belum dikeluarkan")
-    }
-    Box(Modifier.testTag("update-latest-change")){
-        AksaraSettingsCluster(readable=true){
-            AksaraSettingsLine(uiLabel("Latest on GitHub","Terkini di GitHub"),"git-branch",
-                (if(pull==null)commit.message.lineSequence().first() else "PR #${pull.number}"+pull.title.let{if(it.isBlank())"" else " · $it"})+"\n"+status)
-        }
-    }
-}
-
 @Composable private fun ReleaseNotes(release:UpdateRelease){
     AksaraSettingsCluster(readable=true){
         Column(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){

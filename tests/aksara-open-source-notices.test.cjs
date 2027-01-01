@@ -2,14 +2,16 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,".."),read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const page=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/OpenSourceNotices.kt");
+const rules=JSON.parse(read("android-native/ci/license-rules.json")),components=Object.values(rules.components);
 const registry=read("docs/integrations/UPSTREAM_REGISTRY.md"),notices=read("THIRD_PARTY_NOTICES.md");
 
 test("every application built from open source links the exact source it was built from",()=>{
  const upstreams=JSON.parse(read("android-native/integrations/upstreams.json"));
  const commits=[...JSON.stringify(upstreams).matchAll(/"([0-9a-f]{40})"/g)].map(m=>m[1]);
  assert.ok(commits.length>=4);
- for(const commit of commits){assert.ok(page.includes(commit),commit);assert.ok(registry.includes(commit),commit);}
- for(const [,name] of page.matchAll(/OpenSourceApplication\("([^"]+)"/g))assert.ok(notices.includes(name),name);
+ const apps=components.filter(c=>c.journal?.group==="apps");
+ for(const commit of commits){assert.ok(apps.some(c=>c.source.includes(commit)),commit);assert.ok(registry.includes(commit),commit);}
+ for(const c of apps)assert.ok(notices.includes(c.journal.name||c.name),c.name);
 });
 
 test("the licence texts the page opens are packaged, and the combined work is stated as AGPL",()=>{
@@ -31,7 +33,6 @@ test("the licence texts the page opens are packaged, and the combined work is st
 });
 
 test("every packaged asset and font has an owner in the licence inventory",()=>{
- const rules=JSON.parse(read("android-native/ci/license-rules.json"));
  const match=name=>rules.apk.find(r=>new RegExp(r.path).test(name));
  const files=require("node:child_process").execFileSync("git",["ls-files","android-native/app/src"],{cwd:root,encoding:"utf8"}).split("\n");
  const names=files.flatMap(f=>{
@@ -61,24 +62,48 @@ test("Journal refresh verifies licence and repository URL only, cache preserved 
  assert.doesNotMatch(page,/Attribution is an obligation|Atribusi ialah kewajipan/);
  assert.match(page,/AksaraButton\("View Repo"/);
  assert.match(page,/uiLabel\("Source","Sumber"\)/);
- assert.match(page,/PageRefresh\.run\(\{refreshOpenSourceJournal\(context\)\}\)/);
+ assert.match(page,/PageRefresh\.run\(\{readLatest\(force=true\);refreshOpenSourceJournal\(context\)\}\)/);
  assert.doesNotMatch(page,/LaunchedEffect[^\n]*refreshOpenSourceJournal/);
 });
 
 test("Journal is an editorial card directory separate from legal notices",()=>{
- const journal=page.slice(page.indexOf("@Composable internal fun OpenSourceJournal"));
- assert.match(journal,/Row\(Modifier\.fillMaxWidth\(\),verticalAlignment=androidx\.compose\.ui\.Alignment\.CenterVertically\)\{\s*AksaraText\("Open Source Journal",Modifier\.weight\(1f\),size=18f,weight=650\)\s*WorkspaceHeaderIcon\("refresh"/);
- assert.match(journal,/\}\s*for\(app in OpenSourceApplications\)\{\s*JournalCard\(/);
- assert.match(journal,/JournalCard\(/);
- assert.match(journal,/app\.descriptionEn,app\.descriptionMs/);
- assert.match(journal,/app\.origin\+" · "\+app\.license/);
- assert.match(journal,/action="View Repo"/);
- assert.match(journal,/action=uiLabel\("Source","Sumber"\)/);
+ const journal=page.slice(page.indexOf("internal fun LazyGridScope.openSourceJournal"));
+ assert.match(journal,/AksaraText\("Open Source Journal",Modifier\.weight\(1f\),size=18f,weight=650\)\s*WorkspaceHeaderIcon\("refresh"/);
+ assert.match(journal,/credit=component\.origin\+" · "\+component\.license/);
+ assert.match(journal,/"View Repo" else uiLabel\("Source","Sumber"\)/);
  assert.match(journal,/AksaraButton\(action,onOpen,Modifier\.width\(104\.dp\),height=36\.dp\)/);
  assert.match(journal,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\),radius=20\.dp/);
  assert.doesNotMatch(journal,/assets\.open\("licenses/);
+ // The last change on GitHub comes first, under the name of its author.
+ assert.ok(journal.indexOf('line("aksara"')<journal.indexOf("for(group in OpenSourceInventory.groups)"));
+ assert.match(page,/AKSARA_AUTHOR="Shaiful Ridhwan"/);assert.match(journal,/credit="\$AKSARA_AUTHOR · AGPL-3\.0"/);
+ assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/update/UpdatePage.kt"),/Latest on GitHub|TodayRepository/);
 });
 
+test("the build writes the one inventory and the app repeats none of it",()=>{
+ const build=read("android-native/app/build.gradle.kts"),inventory=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/OpenSourceInventory.kt");
+ assert.match(build,/rules\.set\(rootProject\.layout\.projectDirectory\.file\("ci\/license-rules\.json"\)\)/);
+ assert.match(build,/variant\.runtimeConfiguration\.incoming\.resolutionResult/);
+ assert.match(build,/check\(unread\.isEmpty\(\)\)/,"a library whose licence nobody read stops the build");
+ assert.match(build,/sources\.assets\?\.addGeneratedSourceDirectory\(inventory/);
+ // Main components, transitive libraries and workstation packages are lists of their own.
+ for(const list of ["libraries","parts","modules","ubuntu","workstation"]){assert.ok(build.includes(`save("${list}"`),list);assert.ok(inventory.includes(`("${list}"`),list);}
+ for(const c of components)if(c.journal)assert.ok(!page.includes(c.source)&&!inventory.includes(c.source),c.name);
+});
+
+test("every component has a place in the Journal, and its card says what it does in both languages",()=>{
+ // These are Aksara itself or stand for whole lists, which the Journal opens on their own.
+ const lists=["aksara","build","ubuntu-generated","ubuntu-packages","licence-texts","libraries"];
+ const groups=["apps","models","engines","design","workstation"];
+ for(const [key,c] of [...Object.entries(rules.components),...Object.entries(rules.on_request)]){
+  if(lists.includes(key)){assert.ok(!c.journal,key);continue;}
+  assert.ok(c.journal,key+" has no card");assert.ok(groups.includes(c.journal.group),key);
+  for(const field of ["by","en","ms"])assert.ok(c.journal[field]?.trim(),key+" "+field);
+  assert.match(c.source,/^https:\/\//,key);
+ }
+ for(const d of rules.references)for(const field of ["name","by","source","en","ms"])assert.ok(d[field]?.trim(),d.name+" "+field);
+ for(const p of rules.parts)for(const field of ["name","inside","licence"])assert.ok(p[field]?.trim(),p.name+" "+field);
+});
 
 test("Journal uses the provider inline primary/secondary hierarchy, allowing long names to wrap",()=>{
  const journal=page.slice(page.indexOf("@Composable private fun JournalCard"));

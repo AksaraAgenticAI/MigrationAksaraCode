@@ -2,9 +2,15 @@ package my.aksara.nativeapp.feature.chat
 
 import android.content.Intent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import java.time.format.DateTimeFormatter
@@ -12,6 +18,7 @@ import java.util.Locale
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -22,37 +29,32 @@ import okhttp3.Callback
 import okhttp3.Response
 import java.io.IOException
 import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.network.SharedHttp
 import okhttp3.Request
 import org.json.JSONObject
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.today.TodayCommit
+import my.aksara.nativeapp.feature.today.TodayRepository
 import my.aksara.nativeapp.feature.today.TodayShariahReference
 
-internal data class OpenSourceApplication(val name:String,val origin:String,val license:String,val source:String,val descriptionEn:String,val descriptionMs:String)
-
-/** The applications inside Aksara and the exact source each was built from. */
-internal val OpenSourceApplications=listOf(
-    OpenSourceApplication("Mochy","Mochy Music contributors","GPL-3.0","https://github.com/realidkroo/mochy-music/tree/2f5b168ebb3bd595570271712cf32a6af675c806","Music playback and library management.","Mainkan muzik dan urus pustaka."),
-    OpenSourceApplication("Stream","NewPipe contributors","GPL-3.0-or-later","https://github.com/TeamNewPipe/NewPipe/tree/da0f329abcd316aa57122bc96034376ab0a8926f","Stream media using the NewPipe integration.","Strim media melalui integrasi NewPipe."),
-    OpenSourceApplication("Editor","Concat contributors","AGPL-3.0-or-later","https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25","Media editing using the Concat integration.","Sunting media melalui integrasi Concat."),
-    OpenSourceApplication("Warden","Warden contributors","GPL-3.0","https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4","Inspect installed applications and their trackers.","Semak aplikasi terpasang dan penjejaknya."),
-    OpenSourceApplication("Browser","Lightning Browser contributors","MPL-2.0","https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4","Browse the web using the Lightning Browser integration.","Layari web melalui integrasi Lightning Browser."),
-    OpenSourceApplication("Ordinary Puzzles","Matteo Mazzarolo","MIT","https://github.com/mmazzarolo/ordinary-puzzles-app/tree/d6bc2441cadadfd7f4a477d8ce4bee1fb7fdcf6a","A number logic game, rewritten for Aksara, with its generated puzzles.","Permainan logik nombor, ditulis semula untuk Aksara, dengan puzzle janaannya."),
-)
 private fun checked(locale:Locale)=TodayShariahReference.checkedOn.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale))
-
-/** Whose data the Crypto page shows. Prices and status are information, never advice. */
-private val DataSources=listOf(
-    Triple("CoinGecko","Crypto prices: Powered by CoinGecko API. Not investment advice." to "Harga kripto: Powered by CoinGecko API. Bukan nasihat pelaburan.","https://www.coingecko.com/"),
-    Triple("Securities Commission Malaysia","Shariah status, checked ${checked(Locale.ENGLISH)}. It covers trading through registered exchanges." to
-        "Status Syariah, disemak ${checked(Locale.forLanguageTag("ms-MY"))}. Ia meliputi dagangan melalui bursa berdaftar.",TodayShariahReference.sourceUrl),
-)
+@Composable private fun DataReference.description()=uiLabel(descriptionEn.replace("{checked}",checked(Locale.ENGLISH)),
+    descriptionMs.replace("{checked}",checked(Locale.forLanguageTag("ms-MY"))))
+@Composable private fun rememberInventory():OpenSourceInventory? {
+    val context=LocalContext.current.applicationContext
+    return produceState<OpenSourceInventory?>(null){value=OpenSourceInventory.load(context)}.value
+}
 private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAksaraCode"
+
+/** The author of Aksara, as the owner asked to be credited. */
+private const val AKSARA_AUTHOR="Shaiful Ridhwan"
 
 /** Licence, warranty and source notices that the GPL and AGPL require an interactive application to show. */
 @Composable internal fun OpenSourceNotices(){
     val context=LocalContext.current
     fun open(url:String)=runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}
+    val inventory=rememberInventory()
     var reading by remember{mutableStateOf<String?>(null)}
     val text by produceState("",reading){
         value=reading?.let{file->withContext(Dispatchers.IO){context.assets.open("licenses/$file").bufferedReader().use{it.readText()}}}.orEmpty()
@@ -61,7 +63,7 @@ private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAks
         AksaraText(uiLabel("Aksara is free software under the GNU AGPL 3.0. You may use, study, change and share it under that licence. It comes with no warranty.",
             "Aksara ialah perisian bebas di bawah GNU AGPL 3.0. Anda boleh menggunakan, mengkaji, mengubah dan berkongsi mengikut lesen itu. Tiada jaminan diberikan."),size=12f,line=18f)
         AksaraButton(uiLabel("Aksara source code","Kod sumber Aksara"),{open(AKSARA_SOURCE)},Modifier.fillMaxWidth(),height=38.dp)
-        for(app in OpenSourceApplications){
+        for(app in inventory?.apps.orEmpty()){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Column(Modifier.weight(1f)){
                     AksaraText(app.name,size=13f,line=18f,weight=600)
@@ -72,15 +74,15 @@ private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAks
         }
         AksaraText(uiLabel("Stream, Editor and Browser are modified versions of NewPipe, Concat and Lightning Browser. They are not made or endorsed by those projects.",
             "Stream, Editor dan Browser ialah versi NewPipe, Concat dan Lightning Browser yang diubah suai. Ia bukan buatan atau disahkan oleh projek tersebut."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
-        for((name,credit,link) in DataSources)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        for(reference in inventory?.references.orEmpty())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Column(Modifier.weight(1f)){
-                AksaraText(name,size=13f,line=18f,weight=600)
-                AksaraText(uiLabel(credit.first,credit.second),size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+                AksaraText(reference.name,size=13f,line=18f,weight=600)
+                AksaraText(reference.description(),size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
             }
-            AksaraButton(uiLabel("Source","Sumber"),{open(link)},height=36.dp)
+            AksaraButton(uiLabel("Source","Sumber"),{open(reference.source)},height=36.dp)
         }
-        AksaraText(uiLabel("Weather: Open-Meteo. IP locations: DB-IP.",
-            "Cuaca: Open-Meteo. Lokasi IP: DB-IP."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
+        AksaraText(uiLabel("IP locations: DB-IP. Every other component is in Core, Open Source Journal.",
+            "Lokasi IP: DB-IP. Setiap komponen lain ada di Core, Open Source Journal."),size=11f,line=17f,color=AksaraUnifiedGlass.secondary)
         for((label,file) in listOf("GNU AGPL 3.0" to "AGPL-3.0.txt","GNU GPL 3.0" to "GPL-3.0.txt","Mozilla Public License 2.0" to "MPL-2.0.txt",uiLabel("Other components","Komponen lain") to "THIRD-PARTY-LICENSES.txt")){
             AksaraButton(label,{reading=if(reading==file)null else file},Modifier.fillMaxWidth(),height=36.dp)
             // One text node per paragraph group keeps a long licence scrollable without a single huge layout.
@@ -97,16 +99,13 @@ internal fun journalRepository(source:String):Pair<String,String>? =
 /** SPDX identifiers GitHub may report for the licence stated in the Journal.
  * GitHub reports the licence family (for example GPL-3.0 for an or-later
  * repository), so verification is at family level, not only/or-later level. */
-internal fun journalExpectedSpdx(license:String):Set<String> = when(license){
-    "GPL-3.0"->setOf("GPL-3.0","GPL-3.0-only","GPL-3.0-or-later")
-    "GPL-3.0-or-later"->setOf("GPL-3.0","GPL-3.0-only","GPL-3.0-or-later")
-    "AGPL-3.0-or-later"->setOf("AGPL-3.0","AGPL-3.0-only","AGPL-3.0-or-later")
-    "MPL-2.0"->setOf("MPL-2.0")
-    else->setOf(license)
+internal fun journalExpectedSpdx(license:String):Set<String> {
+    val family=license.removeSuffix("-only").removeSuffix("-or-later")
+    return if(family.contains("GPL-"))setOf(family,"$family-only","$family-or-later") else setOf(license)
 }
 
 /** A refresh verifies licence and repository URL only; it never rewrites attribution. */
-internal fun journalVerified(app:OpenSourceApplication,htmlUrl:String?,spdx:String?):Boolean {
+internal fun journalVerified(app:OpenSourceComponent,htmlUrl:String?,spdx:String?):Boolean {
     val repo=journalRepository(app.source)?:return false
     return htmlUrl?.trimEnd('/')=="https://github.com/${repo.first}/${repo.second}" &&
         spdx!=null && spdx in journalExpectedSpdx(app.license)
@@ -120,6 +119,8 @@ internal fun journalVerified(app:OpenSourceApplication,htmlUrl:String?,spdx:Stri
  */
 internal suspend fun refreshOpenSourceJournal(context:android.content.Context):Boolean =
     withContext(Dispatchers.IO){
+        // The applications built from a pinned source. Every other licence was read when its component was added.
+        val applications=OpenSourceInventory.load(context).apps
         val file=File(context.filesDir,"open-source-journal-cache.json")
         val cache=runCatching{JSONObject(file.readText())}.getOrElse{JSONObject()}
         // Rate-limit respect: honour a stored cooldown and a minimum manual interval.
@@ -127,12 +128,12 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
         if(now<cache.optLong("rateLimitedUntil",0L))return@withContext false
         if(now-cache.optLong("lastAttemptAt",0L)<60_000L)return@withContext false
         val next=JSONObject()
-        for(app in OpenSourceApplications)cache.optJSONObject(app.name)?.let{next.put(app.name,it)}
+        for(app in applications)cache.optJSONObject(app.name)?.let{next.put(app.name,it)}
         next.put("lastAttemptAt",now)
         val client=SharedHttp.base.newBuilder()
             .connectTimeout(10,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS)
             .callTimeout(15,TimeUnit.SECONDS).build()
-        for(app in OpenSourceApplications){
+        for(app in applications){
             currentCoroutineContext().ensureActive()
             val repo=journalRepository(app.source)?:return@withContext false
             val etag=cache.optJSONObject(app.name)?.optString("etag")?.takeIf{it.isNotBlank()}
@@ -205,45 +206,141 @@ private suspend fun <T> journalResponse(call:Call,read:(Response)->T):T =
         })
     }
 
-/** Open Source Journal: attribution for retained applications, in Core below E5-Small. */
-@Composable internal fun OpenSourceJournal(){
-    val context=LocalContext.current
-    val scope=rememberCoroutineScope()
-    var refreshing by remember{mutableStateOf(false)}
-    fun open(url:String)=runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+/** What the last change on GitHub says, and whether this app already contains it. */
+internal class LatestChange(val text:String,val status:Pair<String,String>,val url:String)
+internal fun latestChange(commit:TodayCommit,installed:String):LatestChange {
+    val pull=commit.pullRequest
+    return LatestChange(if(pull==null)commit.message.lineSequence().first() else "PR #${pull.number}"+pull.title.let{if(it.isBlank())"" else " · $it"},when{
+        installed.equals(commit.sha,ignoreCase=true)->"Installed" to "Dipasang"
+        commit.releaseApk=="Lulus"->"Released" to "Dikeluarkan"
+        else->"Not released yet" to "Belum dikeluarkan"
+    },commit.url.ifBlank{AKSARA_SOURCE})
+}
+
+/** What the Journal shows, kept while Core is open. */
+internal class OpenSourceJournalState(private val context:android.content.Context,private val scope:CoroutineScope) {
+    var inventory by mutableStateOf<OpenSourceInventory?>(null);private set
+    var latest by mutableStateOf<TodayCommit?>(null);private set
+    var loaded by mutableStateOf(false);private set
+    private var refreshing=false
+    suspend fun read(){inventory=OpenSourceInventory.load(context)}
+    suspend fun readLatest(force:Boolean=false){TodayRepository(context).github(force).value?.let{latest=it};loaded=true}
+    fun refresh(){
+        if(refreshing)return
+        refreshing=true
+        scope.launch{
+            try{PageRefresh.run({readLatest(force=true);refreshOpenSourceJournal(context)})}
+            finally{refreshing=false}
+        }
+    }
+    fun open(url:String){runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
+}
+@Composable internal fun rememberOpenSourceJournal():OpenSourceJournalState {
+    val context=LocalContext.current.applicationContext;val scope=rememberCoroutineScope()
+    val journal=remember{OpenSourceJournalState(context,scope)}
+    LaunchedEffect(journal){journal.read()}
+    return journal
+}
+
+private fun groupTitle(group:String)=when(group){
+    "apps"->"Integrated Apps" to "Aplikasi Diintegrasi";"models"->"AI Models" to "Model AI";"engines"->"Engines" to "Enjin"
+    "design"->"Character, Fonts and Marks" to "Watak, Fon dan Tanda";else->"Linux Workstation" to "Stesen Kerja Linux"}
+private fun groupStatus(group:String)=when(group){
+    "apps"->"Integrated" to "Diintegrasi";"models"->"Model" to "Model";"engines"->"Engine" to "Enjin"
+    "design"->"Design" to "Reka Bentuk";else->"Tool" to "Alat"}
+
+/** Open Source Journal: everything inside Aksara, in Core below E5-Small. Each card is an item of its own, so only what is seen is drawn. */
+internal fun LazyGridScope.openSourceJournal(journal:OpenSourceJournalState,onList:(OpenSourceList)->Unit){
+    fun line(key:String,type:String,content:@Composable ()->Unit)=item(key="journal-$key",span={GridItemSpan(maxLineSpan)},contentType="journal-$type"){content()}
+    line("title","title"){
         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
             AksaraText("Open Source Journal",Modifier.weight(1f),size=18f,weight=650)
-            WorkspaceHeaderIcon("refresh",uiLabel("Refresh","Muat Semula"),{
-                if(!refreshing){
-                    refreshing=true
-                    scope.launch{
-                        try{PageRefresh.run({refreshOpenSourceJournal(context)})}
-                        finally{refreshing=false}
+            WorkspaceHeaderIcon("refresh",uiLabel("Refresh","Muat Semula"),journal::refresh)
+        }
+    }
+    line("aksara","card"){
+        LaunchedEffect(journal){if(journal.latest==null)journal.readLatest()}
+        val change=journal.latest?.let{latestChange(it,BuildConfig.SOURCE_COMMIT_SHA)}
+        Box(Modifier.testTag("journal-latest-change")){
+            JournalCard(
+                name="Aksara",
+                status=change?.let{uiLabel(it.status.first,it.status.second)}?:uiLabel("Latest on GitHub","Terkini di GitHub"),
+                description=change?.text?:if(journal.loaded)uiLabel("The latest change could not be read.","Perubahan terkini tidak dapat dibaca.") else uiLabel("Loading the latest change…","Memuatkan perubahan terkini…"),
+                credit="$AKSARA_AUTHOR · AGPL-3.0",
+                action="View Repo",
+                onOpen={journal.open(change?.url?:AKSARA_SOURCE)}
+            )
+        }
+    }
+    val inventory=journal.inventory?:return
+    fun heading(key:String,title:Pair<String,String>,count:Int)=line("heading-$key","heading"){
+        AksaraText(uiLabel(title.first,title.second)+" · $count",Modifier.padding(start=2.dp,top=6.dp).semantics{heading()},size=12.5f,line=17f,weight=600,color=AksaraUnifiedGlass.secondary)
+    }
+    for(group in OpenSourceInventory.groups){
+        val components=inventory.group(group);if(components.isEmpty())continue
+        heading(group,groupTitle(group),components.size)
+        for(component in components)line("component-"+component.name,"card"){
+            val status=groupStatus(group)
+            JournalCard(
+                name=component.name,
+                status=uiLabel(status.first,status.second),
+                description=uiLabel(component.descriptionEn,component.descriptionMs),
+                credit=component.origin+" · "+component.license,
+                action=if(journalRepository(component.source)!=null)"View Repo" else uiLabel("Source","Sumber"),
+                onOpen={journal.open(component.source)}
+            )
+        }
+    }
+    heading("lists","Full Lists" to "Senarai Penuh",OpenSourceList.entries.size)
+    for(list in OpenSourceList.entries)line("list-"+list.file,"card"){
+        JournalCard(
+            name=uiLabel(list.en,list.ms),
+            status=(inventory.counts[list]?:0).toString(),
+            description=uiLabel(list.aboutEn,list.aboutMs),
+            credit=list.asOf(inventory),
+            action=uiLabel("View List","Lihat Senarai"),
+            onOpen={onList(list)}
+        )
+    }
+    // External data is credited without suggesting that it is an integrated open-source work.
+    heading("references","Data Sources" to "Sumber Data",inventory.references.size)
+    for(reference in inventory.references)line("reference-"+reference.name,"card"){
+        JournalCard(
+            name=reference.name,
+            status=uiLabel("Reference","Rujukan"),
+            description=reference.description(),
+            credit=reference.origin,
+            action=uiLabel("Source","Sumber"),
+            onOpen={journal.open(reference.source)}
+        )
+    }
+}
+
+/** A list either comes from this very build, or from the last release whose packages were examined. */
+@Composable private fun OpenSourceList.asOf(inventory:OpenSourceInventory):String {
+    fun day(locale:Locale)=inventory.examined.format(DateTimeFormatter.ofPattern("d MMMM yyyy",locale))
+    return if(ofThisBuild)uiLabel("From this build","Daripada build ini") else uiLabel("Release of "+day(Locale.ENGLISH),"Keluaran "+day(Locale.forLanguageTag("ms-MY")))
+}
+
+/** One full list with a search of its own. */
+@Composable internal fun OpenSourceListPage(list:OpenSourceList,onClose:()->Unit){
+    val context=LocalContext.current.applicationContext
+    val entries by produceState<List<OpenSourceEntry>?>(null,list){value=OpenSourceInventory.entries(context,list)}
+    var search by remember(list){mutableStateOf("")}
+    val found=remember(entries,search){entries?.filter{search.isBlank()||it.name.contains(search.trim(),true)||it.detail.contains(search.trim(),true)}}
+    AksaraGlassModal(onClose=onClose,preferredHeight=640.dp,imeAware=true){
+        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            AksaraDialogHeader(uiLabel(list.en,list.ms),onBack=onClose)
+            AksaraGlobalSearchField(search,{search=it},contentDescription=uiLabel("Search name or licence","Cari nama atau lesen"))
+            AksaraText(found?.let{uiLabel("${it.size} found","${it.size} dijumpai")}?:uiLabel("Loading…","Memuatkan…"),Modifier.padding(horizontal=4.dp),size=11f,line=15f,color=AksaraUnifiedGlass.secondary)
+            AksaraFixedLazyPages(Modifier.weight(1f).fillMaxWidth().testTag("open-source-list"),contentPadding=PaddingValues(horizontal=4.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                items(found.orEmpty()){entry->
+                    Column(Modifier.fillMaxWidth()){
+                        AksaraText(entry.name,size=13f,line=18f,weight=600)
+                        if(entry.detail.isNotBlank())AksaraText(entry.detail,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
                     }
                 }
-            })
-        }
-        for(app in OpenSourceApplications){
-            JournalCard(
-                name=app.name,
-                status=uiLabel("Integrated","Diintegrasi"),
-                description=uiLabel(app.descriptionEn,app.descriptionMs),
-                credit=app.origin+" · "+app.license,
-                action="View Repo",
-                onOpen={open(app.source)}
-            )
-        }
-        // External data is credited without suggesting that it is an integrated open-source app.
-        for((name,description,link) in DataSources){
-            JournalCard(
-                name=name,
-                status=uiLabel("Reference","Rujukan"),
-                description=uiLabel(description.first,description.second),
-                credit=if(name=="CoinGecko")uiLabel("Market data API","API data pasaran") else uiLabel("Official Shariah reference","Rujukan rasmi Syariah"),
-                action=uiLabel("Source","Sumber"),
-                onOpen={open(link)}
-            )
+            }
         }
     }
 }

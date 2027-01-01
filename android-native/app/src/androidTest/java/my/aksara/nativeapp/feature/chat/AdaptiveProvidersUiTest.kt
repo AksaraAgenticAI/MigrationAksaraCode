@@ -2,6 +2,8 @@ package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -150,16 +152,19 @@ class AdaptiveProvidersUiTest {
 
     @Test fun editorialJournalStatusFollowsTheNameInEveryThemeEvenInNarrowCards() {
         scene("default") {
-            Column(Modifier.width(280.dp).verticalScroll(rememberScrollState()).testTag("journal")) {
-                OpenSourceJournal()
-            }
+            val journal=rememberOpenSourceJournal()
+            LazyVerticalGrid(GridCells.Fixed(1),Modifier.width(280.dp).testTag("journal")) { openSourceJournal(journal) {} }
         }
-        val entries=OpenSourceApplications.map{it.name to ("Integrated" to "Diintegrasi")}+
+        val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val inventory=kotlinx.coroutines.runBlocking { OpenSourceInventory.load(context) }
+        assertTrue("the build wrote every list",OpenSourceList.entries.all{(inventory.counts[it]?:0)>0})
+        val entries=inventory.apps.map{it.name to ("Integrated" to "Diintegrasi")}+
             listOf("CoinGecko" to ("Reference" to "Rujukan"),"Securities Commission Malaysia" to ("Reference" to "Rujukan"))
         for(look in listOf("light","dark","default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
             for((name,status) in entries) {
-                val primary=compose.onNodeWithText(name,useUnmergedTree=true).performScrollTo()
+                compose.onNodeWithTag("journal").performScrollToNode(hasAnyDescendant(hasText(name)) or hasText(name))
+                val primary=compose.onNodeWithText(name,useUnmergedTree=true)
                     .assertIsDisplayed().fetchSemanticsNode().placed()
                 val bounds=compose.onNodeWithTag("journal").fetchSemanticsNode().placed()
                 val labels=compose.onAllNodes(hasText(status.first) or hasText(status.second),useUnmergedTree=true).fetchSemanticsNodes().map{it.placed()}
@@ -167,7 +172,7 @@ class AdaptiveProvidersUiTest {
                     labels.any{it.left>=primary.right-1f && it.right<=bounds.right+1f &&
                         it.top>=primary.top-2f && it.top<primary.bottom && it.height<=primary.height})
             }
-            compose.onNodeWithText("Mochy",useUnmergedTree=true).performScrollTo()
+            compose.onNodeWithTag("journal").performScrollToNode(hasAnyDescendant(hasText("Mochy")) or hasText("Mochy"))
             keep("journal-inline-$look",compose.onNodeWithTag("journal").captureToImage().asAndroidBitmap())
         }
     }

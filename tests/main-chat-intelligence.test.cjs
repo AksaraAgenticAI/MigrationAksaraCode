@@ -128,12 +128,11 @@ test("Locked Main Chat, Dashboard, Today and Adaptive AI refinements stay within
  assert.doesNotMatch(today,/timeFormatter|repo\.weather|repo\.github|Development Activity|celsius/);
  assert.doesNotMatch(today,/AksaraIcon\("activity"/);
 
- // GitHub is one card in Update: the last change and whether an APK of it exists.
- const update=read("feature/update/UpdatePage.kt");
- assert.match(update,/TodayRepository\(context\)\.github\(\)/);
- assert.match(update,/commit\.releaseApk=="Lulus"->uiLabel\("Released","Dikeluarkan"\)/);
- assert.match(update,/else->uiLabel\("Not released yet","Belum dikeluarkan"\)/);
- assert.match(update,/if\(latest!=null&&!state\.running\)LatestChange\(latest\)/);
+ // GitHub is the first card of the Journal: the last change and whether an APK of it exists.
+ const journal=read("feature/chat/OpenSourceNotices.kt");
+ assert.match(journal,/TodayRepository\(context\)\.github\(force\)/);
+ assert.match(journal,/commit\.releaseApk=="Lulus"->"Released" to "Dikeluarkan"/);
+ assert.match(journal,/else->"Not released yet" to "Belum dikeluarkan"/);
 
  const overlay=read("feature/chat/AksaraOverlay.kt");
  assert.doesNotMatch(overlay,/FeatureRow\("Game •/);

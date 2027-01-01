@@ -278,6 +278,68 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
 }
 tasks.named("preBuild").configure { dependsOn(prepareE5SmallAssets) }
 
+// The Open Source Journal shows what this very build contains. Components and their licences have one source,
+// ci/license-rules.json, which the release ledger uses as well; the Android libraries are those that Gradle resolved.
+abstract class OpenSourceInventory : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val rules: RegularFileProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val lists: DirectoryProperty
+    @get:Input abstract val libraries: SetProperty<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun write() {
+        @Suppress("UNCHECKED_CAST")
+        val known = groovy.json.JsonSlurper().parse(rules.get().asFile) as Map<String, Any?>
+        @Suppress("UNCHECKED_CAST") fun Any?.table() = this as Map<String, Map<String, Any?>>
+        val target = output.get().asFile.resolve("open-source").apply { deleteRecursively(); mkdirs() }
+        val components = (known["components"].table() + known["on_request"].table()).values.mapNotNull { row ->
+            @Suppress("UNCHECKED_CAST") val journal = row["journal"] as Map<String, String>? ?: return@mapNotNull null
+            mapOf("name" to row["name"], "version" to row["version"], "licence" to row["licence"], "source" to row["source"]) + journal
+        }
+        fun rows(name: String) = lists.get().asFile.resolve(name).readLines().drop(1).filter(String::isNotBlank).map { it.split('\t') }
+        // One form for every list: name, version, licence, and where it belongs or comes from.
+        val counts = linkedMapOf<String, Int>()
+        fun save(name: String, rows: List<List<String>>) {
+            counts[name] = rows.size
+            target.resolve("$name.tsv").writeText(rows.joinToString("") { it.joinToString("\t") + "\n" })
+        }
+        val read = rows("android-libraries.tsv").associate { it[0] to it[2] }
+        @Suppress("UNCHECKED_CAST") val stated = (known["library_overrides"] as Map<String, String>).mapKeys { Regex(it.key) }
+        val unread = mutableListOf<String>()
+        save("libraries", libraries.get().sorted().map { id ->
+            val name = id.substringBeforeLast(':')
+            val licence = stated.entries.firstOrNull { it.key.matches(name) }?.value ?: read[name]
+            if (licence == null) unread += name
+            listOf(name, id.substringAfterLast(':'), licence.orEmpty(), "")
+        })
+        check(unread.isEmpty()) {
+            "Read the licence of each of these libraries and add it to library_overrides in ci/license-rules.json:\n" + unread.joinToString("\n")
+        }
+        @Suppress("UNCHECKED_CAST")
+        save("parts", (known["parts"] as List<Map<String, String>>).map { listOf(it.getValue("name"), "", it.getValue("licence"), it.getValue("inside")) })
+        save("modules", rows("embedded-native.tsv").map { listOf(it[1], it[2], it[3], it[0]) })
+        save("ubuntu", rows("ubuntu-packages.tsv").map { listOf(it[0], it[1], it[3], "") })
+        save("workstation", rows("workstation-packages.tsv").map { listOf(it[1], it[2], it[3], it[0]) })
+        target.resolve("inventory.json").writeText(groovy.json.JsonOutput.toJson(mapOf("components" to components,
+            "references" to known["references"], "examined" to known["examined"], "counts" to counts)))
+    }
+}
+androidComponents.onVariants { variant ->
+    val inventory = tasks.register<OpenSourceInventory>("${variant.name}OpenSourceInventory") {
+        rules.set(rootProject.layout.projectDirectory.file("ci/license-rules.json"))
+        lists.set(rootProject.layout.projectDirectory.dir("../docs/licenses"))
+        libraries.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root ->
+            val seen = linkedSetOf<org.gradle.api.artifacts.result.ResolvedComponentResult>()
+            val left = ArrayDeque(listOf(root))
+            while (left.isNotEmpty()) {
+                val next = left.removeFirst()
+                if (seen.add(next)) next.dependencies.forEach { if (it is org.gradle.api.artifacts.result.ResolvedDependencyResult) left.add(it.selected) }
+            }
+            seen.mapNotNull { (it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.let { id -> "${id.group}:${id.module}:${id.version}" } }.toSet()
+        })
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(inventory, OpenSourceInventory::output)
+}
+
 // Hugging Face tokenizer bridge, built from the locked Rust sources for each packaged ABI.
 val buildRustTokenizer = tasks.register<Exec>("buildRustTokenizer") {
     val crate = project.file("src/main/rust")
