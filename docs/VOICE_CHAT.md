@@ -36,6 +36,8 @@ AudioRecord 16 kHz (Android AEC, NS, AGC)
 - **Routes.** One job owns route changes; a newer request replaces the one before. A route in use is not asked for again. With a headset, Aksara waits until its microphone really delivers, at most three seconds, and then uses the phone's with a warning.
 - **Quiet connections** are kept open with 20 ms of silence every 25 seconds, which is cleared and so never transcribed.
 
+Settings → Audio shows it as **Silero Engine**. It is always on and is not one of the three engines to choose from, because it writes no words.
+
 If the detector cannot be loaded, Voice Chat says so and hold-to-talk still works.
 
 ## Diagnostics

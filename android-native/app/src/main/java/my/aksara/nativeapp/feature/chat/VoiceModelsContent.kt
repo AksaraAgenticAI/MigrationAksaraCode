@@ -49,6 +49,8 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         SpeechEngineSelector("Android Speech Engine",androidReady,speechEngine==SpeechEngine.ANDROID,!chatBusy,"phone"){
             BundledSpeech.select(app,SpeechEngine.ANDROID);speechEngine=SpeechEngine.ANDROID
         }
+        // It hears that somebody speaks and writes no words, so it works beside the engine chosen above and is no choice.
+        AksaraSettingsLine("Silero Engine","voice",uiLabel("Voice detection in Voice Chat · Always on","Pengesan suara dalam Voice Chat · Sentiasa aktif")){}
         }
         speechSettings()
     }else AksaraSettingsCluster(readable=true){
@@ -122,6 +124,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         BundledSpeech.engine(app)==SpeechEngine.ANDROID->"Selected"
         else->"Available to select"
     })
+    VoiceDiagnosticRow("Silero Engine","Built-in")
     VoiceDiagnosticRow(uiLabel("System Speech Fallback","Sandaran pertuturan sistem"),if(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(app))"On" else "Off")
     AksaraText(uiLabel("Translation","Terjemahan"),size=16f,weight=600)
     val malayPackaged=remember{LocalVoiceTranslation.isMalayPackaged(app)}
