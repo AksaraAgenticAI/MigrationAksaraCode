@@ -74,7 +74,7 @@ test("a request asks ILMU first with the documented private request, and the key
 
 test("the actual ILMU wire carries Bisik identity and selected Explore product knowledge",async()=>{
  const Brain=require("../netlify/functions/aksara-shared-brain");
- const ids=["bisik-identity","explore-workflows","explore-video","explore-office","explore-learning","explore-world"];
+ const ids=["bisik-identity","explore-content","retired-features"];
  const sent=[];
  await using({fetch:async(url,options)=>{
   assert.equal(url,API);
@@ -89,7 +89,7 @@ test("the actual ILMU wire carries Bisik identity and selected Explore product k
  assert.equal(sent.length,2);
  for(const wire of sent){
   const system=wire.messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
-  for(const fact of ["Bisik is Aksara's official mascot","cream/caramel fennec fox","one oversized upright ear and one floppy ear","Bisik is not an AI model or provider","Sara is a separate optional VRM voice character","Video, Office, Learning, World"])
+  for(const fact of ["Bisik is Aksara's official mascot","cream/caramel fennec fox","one oversized upright ear and one floppy ear","Bisik is not an AI model or provider","Sara is a separate optional VRM voice character"])
    assert.ok(system.includes(fact),fact);
  }
  const a=sent[0].messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
@@ -572,7 +572,10 @@ test("pictures and PDFs use the documented content part, and long conversations 
 
 test("a connection check costs nothing and tells nobody what was spent",async()=>{
  const urls=[];
- const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}));
+ const Auth=require("../netlify/functions/lib/aksara-auth");
+ process.env.AKSARA_AUTH_SECRET="fixture-installation-secret-at-least-32-bytes";
+ const token=Auth.mint(process.env).token;
+ const health=()=>post(body({providerStatus:true,probe:true,probeProvider:"ilmu",question:""},{purpose:"health",task:"health"}),{headers:{"x-nf-client-connection-ip":"10.9.0.1","x-aksara-installation":token}});
  await using({fetch:async url=>{urls.push(url);return url.endsWith("/models")?Response.json({data:[{id:Ilmu.FAST}]}):assert.fail(url);}},async()=>{
   const out=await health();
   assert.equal(out.ilmu.state,"ready");assert.deepEqual([out.ilmu.usage.today.left,out.ilmu.usage.month.left,out.ilmu.usage.plan],[100,100,undefined]);assert.ok(!out.text.includes(KEY));
@@ -1552,7 +1555,7 @@ test("Explore approved native result travels to the same ILMU or fallback recipi
    if(calls.length===1){
     const fn=wire.tools?.[0]?.function;
     assert.ok(fn?.parameters.properties.action.enum.includes("explore.read"));
-    assert.equal(fn.parameters.properties.module.enum.length,26);
+    assert.equal(fn.parameters.properties.module.enum.length,22);
     return sse([chunk(wire.model,{tool_calls:[{index:0,id:"explore-1",type:"function",function:{name:fn.name,arguments:JSON.stringify({action:"explore.read",module:"literature",prompt:""})}}]}),chunk(wire.model,{},"tool_calls")]);
    }
    const text=JSON.stringify(wire.messages);

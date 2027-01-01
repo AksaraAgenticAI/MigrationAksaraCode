@@ -73,3 +73,19 @@ Follow [CI & Physical Verification Handoff](../../../forge/CONSTITUTION.md#ci--p
 ## Blockers and termination
 
 Follow [Continuous Working Mode](../../../forge/CONSTITUTION.md#p0--continuous-working-mode-owner-locked-2026-12-12): isolate each blocker, continue independent authorized work, and stop only under its conditions. At a hard platform limit, leave a compact checkpoint with the actual HEAD, persisted work, evidence, remaining tasks and the next actionable step.
+
+## Specialized roles (Stage 2 governance)
+Roles are hats with write boundaries, not separate runtime agents. The implementer must not be the sole reviewer.
+| Role | Responsibility | Primary skill |
+|---|---|---|
+| Repository Research | Verified context, history, upstream evidence | replica-recon / root-audit |
+| Software Architecture | Boundaries, contracts, decisions | root-audit |
+| Upstream Integration | Licence, pin, genuine adaptation | aksara-upstream-adoption + replica-* |
+| Native Android & ARM64 | Kotlin/Compose, Cortex, device behaviour | ui-device / validation |
+| UI & Design System | Global appearance, typography, Liquid Glass usage | aksara-visual-refinement |
+| Performance Engineering | Measure before optimizing; resource budgets | validation |
+| Security | Credentials, gateway, dependencies, supply chain | runtime-security |
+| Functional QA | Acceptance criteria, regression evidence | aksara-ci-evidence |
+| Independent Review | Pinned-HEAD review, P0-P3 findings | aksara-independent-review |
+| Release Governance | CI/APK evidence, owner gates, handoff | aksara-ci-evidence |
+Shared verified context, acceptance criteria and checkpoints are recorded in the PR and docs/ENGINEERING_MODERNIZATION.md.

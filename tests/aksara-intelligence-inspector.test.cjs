@@ -10,7 +10,7 @@ const sources=()=>["main","cortex"].flatMap(set=>fs.readdirSync(path.join(app,se
 
 test("only message Details opens the inspector",()=>{
  // Settings holds settings; tools and other screens have their own way in.
- for(const elsewhere of ["Intelligence Inspector","Cortex","Shared Workspace","System Monitor"])assert.ok(!settings.includes(elsewhere),elsewhere);
+ for(const elsewhere of ["Intelligence Inspector","Cortex","Shared Workspace"])assert.ok(!directory.includes('"'+elsewhere+'"'),elsewhere);
  assert.match(read(chat+"AttachmentsPopover.kt"),/"SharedWorkspace" -> onSharedWorkspace\(\)/);
  assert.match(read(chat+"AksaraScreen.kt"),/onSharedWorkspace=\{open\("explorer"\)\}/);
  assert.match(overlay,/"response-details" -> AksaraIntelligenceInspector\(state,selectedAnswer\)/);
@@ -83,10 +83,12 @@ test("Settings navigation rows carry no status and the detail pages do",()=>{
  const provider=read(chat+"ProviderHealthContent.kt");
  // Owner, 28 December: each provider says its own status, and no line above them repeats it.
  assert.match(provider,/ProviderRow\(label,listOf\(providerAccessLabel\(id\),providerHealthLabel\(normalized\)\)/);
- for(const page of ["themes","language","colors","wallpaper"])assert.match(customize,new RegExp('AksaraSettingsRow\\(AksaraCustomizeTitle\\("'+page+'"\\),"\\w+",\\{onPage\\("'+page+'"\\)\\}\\)\\n'),page);
+ for(const page of ["themes","language","wallpaper"])assert.match(customize,new RegExp('AksaraSettingsRow\\(AksaraCustomizeTitle\\("'+page+'"\\),"\\w+",\\{onPage\\("'+page+'"\\)\\}\\)\\n'),page);
  for(const chosen of ['ThemeCard(id,title,appearance.theme==id,','AksaraSettingsChoice("English","language",appearance.language=="en",'])assert.ok(customize.includes(chosen),chosen);
  assert.match(customize,/WallpaperCard\(id,title,appearance\.wallpaper==id/);
- const menu=between(read(cortex+"CortexDialogs.kt"),"fun CortexDialogState.SettingsMenu()","private fun CortexAbout");
- for(const title of ["Keyboard","Ubuntu","OpenCode","System Monitor"])assert.ok(menu.includes('AksaraSettingsRow("'+title+'"'),title);
- assert.doesNotMatch(menu,/value=|Status|arrow|chevron/i);
+ for(const title of ["Keyboard","System Monitor"])assert.ok(directory.includes('AksaraSettingsRow("'+title+'"'),title);
+ for(const title of ["Ubuntu","OpenCode"])assert.ok(!directory.includes('AksaraSettingsRow("'+title+'"'),title);
+ assert.doesNotMatch(directory,/value=|Status|arrow|chevron/i);
+ assert.match(settings,/GlobalCortexKeyboardSettings\(\)/);
+ assert.match(settings,/CortexMonitorSettings\(CortexSessionOwner\.peek\(\)\)/);
 });

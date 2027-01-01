@@ -243,9 +243,21 @@ def check_notifications():
 
 if __name__ == "__main__":
     upstreams = json.loads((HERE / "upstreams.json").read_text())
+    args = [a for a in sys.argv[1:] if a != "--check"]
+    if "--check" in sys.argv[1:]:
+        # Read-only: verify prepared markers match current recipes. No network,
+        # no writes, no checkout mutation.
+        stale = [name for name in args or upstreams
+                 if not (CHECKOUTS / f"{name}.recipe").is_file()
+                 or (CHECKOUTS / f"{name}.recipe").read_text() != recipe(name, upstreams[name])
+                 or not (CHECKOUTS / name).is_dir()]
+        if stale:
+            raise SystemExit(f"checkouts not prepared or stale: {', '.join(stale)}; run: python3 {pathlib.Path(__file__).name}")
+        print("All integrated checkouts match their recipes.")
+        sys.exit(0)
     CHECKOUTS.mkdir(exist_ok=True)
     changed = False
-    for name in sys.argv[1:] or upstreams:
+    for name in args or upstreams:
         try:
             changed = prepare(name, upstreams[name]) or changed
         except subprocess.CalledProcessError as failure:

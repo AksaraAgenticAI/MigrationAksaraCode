@@ -335,8 +335,6 @@ dependencies {
     implementation(project(":concat"))
     implementation(project(":newpipe:app"))
     implementation(project(":mochy:app"))
-    // Reuse the existing Mochy Media3 version for frame-accurate Video rendering.
-    implementation("androidx.media3:media3-transformer:1.11.1")
     implementation(project(":browser"))
     implementation("com.google.dagger:hilt-android:2.60.1")
     ksp("com.google.dagger:hilt-android-compiler:2.60.1")

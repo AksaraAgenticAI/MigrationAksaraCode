@@ -98,8 +98,8 @@ class AndromedaAppearanceDeviceTest {
         modules.forEach{openModule(app,it,"$theme-cold")}
     }
 
-    internal fun verifyColdSwatches(app:AppOnScreen){
-        modules.forEach{openModule(app,it,"swatch-restart")}
+    internal fun verifyColdAutomaticInk(app:AppOnScreen){
+        modules.forEach{openModule(app,it,"automatic-ink-restart")}
     }
 
     /** The pinned Mochy wizard is a multi-page local setup, not merely a
@@ -219,13 +219,13 @@ class AndromedaAppearanceDeviceTest {
         SystemClock.sleep(900)
         // Re-read after settling to avoid using a stale composition node.
         marker=candidates.firstNotNullOfOrNull(app::find)?:marker
-        val cold=phase=="swatch-restart"
-        capture(app,module.id,phase,checkNotNull(marker),!phase.startsWith("dark")&&!cold,expectedBlueInk=cold)
+        val cold=phase=="automatic-ink-restart"
+        capture(app,module.id,phase,checkNotNull(marker),!phase.startsWith("dark"))
         if(module.id=="editor"&&phase=="dark")verifyEditorDarkCaption(app)
         if(cold){
             // Shared Dashboard icon is ordinary chrome, not selection or album art.
             val dashboard=app.see(By.desc("Dashboard"),30_000)
-            capture(app,module.id,"swatch-restart-icon",dashboard,true)
+            capture(app,module.id,"automatic-ink-restart-icon",dashboard,true)
         }
         // The next CLEAR_TASK launch replaces this window. An asynchronous HOME
         // transition can overtake it and put Launcher above the actual module.
@@ -258,7 +258,7 @@ class AndromedaAppearanceDeviceTest {
         }finally{bitmap.recycle()}
     }
 
-    private fun capture(app:AppOnScreen,module:String,phase:String,marker:UiObject2,darkInk:Boolean,expectedBlueInk:Boolean=false){
+    private fun capture(app:AppOnScreen,module:String,phase:String,marker:UiObject2,darkInk:Boolean){
         val folder=File(app.app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
         val name="andromeda-$module-$phase"
         val png=File(folder,"$name.png")
@@ -307,16 +307,15 @@ class AndromedaAppearanceDeviceTest {
                     l<backgroundLuminance&&(backgroundLuminance+.05f)/(l+.05f)>=minimumContrast
             }
             val palettePassed=if(flatLight)darkInk&&approvedLightSurface&&readableDark>=enough
-                else if(expectedBlueInk)blue>=enough&&warm>=enough
                 else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
-            // Only custom translucent Glass swatches retain their exact user-selected hue.
-            val passed=palettePassed&&(expectedBlueInk||readable>=enough)
+            val retiredBlueAbsent=!phase.startsWith("automatic-ink-restart")||blue<enough
+            val passed=palettePassed&&readable>=enough&&retiredBlueAbsent
             File(folder,"$name.appearance.json").writeText(JSONObject()
                 .put("module",module).put("phase",phase).put("label",label)
                 .put("width",bitmap.width).put("height",bitmap.height)
                 .put("left",bounds.left).put("top",bounds.top).put("right",bounds.right).put("bottom",bounds.bottom)
                 .put("darkGlyphPixels",dark).put("lightGlyphPixels",light).put("warmBackgroundPixels",warm)
-                .put("blueGlyphPixels",blue).put("expectedBlueInk",expectedBlueInk)
+                .put("blueGlyphPixels",blue).put("expectedBlueInk",false)
                 .put("requiredPixels",enough).put("expectedDarkInk",darkInk)
                 .put("backgroundArgb",background).put("approvedLightSurface",approvedLightSurface)
                 .put("readableDarkGlyphPixels",readableDark)
@@ -331,21 +330,25 @@ class AndromedaAppearanceDeviceTest {
 /** Paired with the next test by Forge, which force-stops the disposable app in between.
  * No personal data or media. Ordinary preferences are written through the real owner. */
 class AppearanceColdRestartSetupTest {
-    @Test fun setSeparateOwnerSwatches()=AppOnScreen().use{app->
+    @Test fun setLegacyOwnerSwatches()=AppOnScreen().use{app->
         assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
         app.main{
             AksaraAppearanceController(app.app).apply{
                 reset()
-                theme("default") // explicit Ivory, not the new Dark default
-                assertTrue(colors("000000","79B9EF",customIconInk=true,customFontInk=true))
+                theme("default") // explicit Ivory, not the default Light theme
             }
+            // Simulate an older build's stored swatches awaiting migration.
+            assertTrue(app.app.getSharedPreferences("aksara_appearance_v1",0).edit()
+                .putString("icon","000000").putString("accent","79B9EF")
+                .putBoolean("custom_icon_ink",true).putBoolean("custom_font_ink",true)
+                .remove("automatic_ink_v1").commit())
         }
         assertTrue(app.app.getSharedPreferences("aksara_appearance_v1",0).edit()
             .putString("forge_appearance_receipt","cold-swatch").commit())
     }
 }
 class AppearanceColdRestartVerificationTest {
-    @Test fun realModuleColdStartInheritsSeparateSwatches()=AppOnScreen().use{app->
+    @Test fun realModuleColdStartClearsLegacySwatches()=AppOnScreen().use{app->
         assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
         val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
         assertEquals("cold-swatch",prefs.getString("forge_appearance_receipt",null))
@@ -353,10 +356,16 @@ class AppearanceColdRestartVerificationTest {
             val bundle=checkNotNull(app.app.contentResolver.call(
                 android.net.Uri.parse("content://${app.app.packageName}.appearance"),"snapshot",null,null))
             assertEquals(0xFF000000.toInt(),bundle.getInt("iconArgb"))
-            assertEquals(0xFF79B9EF.toInt(),bundle.getInt("textArgb"))
-            assertTrue(bundle.getBoolean("customFontInk"))
-            assertTrue(bundle.getBoolean("customIconInk"))
-            AndromedaAppearanceDeviceTest().verifyColdSwatches(app)
+            assertEquals(0xFF000000.toInt(),bundle.getInt("textArgb"))
+            assertFalse(bundle.getBoolean("customFontInk"))
+            assertFalse(bundle.getBoolean("customIconInk"))
+            assertFalse(prefs.contains("icon"));assertFalse(prefs.contains("accent"))
+            assertFalse(prefs.contains("custom_icon_ink"));assertFalse(prefs.contains("custom_font_ink"))
+            assertTrue(prefs.getBoolean("automatic_ink_v1",false))
+            assertEquals("default",prefs.getString("theme",null))
+            assertEquals("default",bundle.getString("theme"))
+            assertEquals("cold-swatch",prefs.getString("forge_appearance_receipt",null))
+            AndromedaAppearanceDeviceTest().verifyColdAutomaticInk(app)
         }finally{
             app.main{AksaraAppearanceController(app.app).reset()}
             prefs.edit().remove("forge_appearance_receipt").commit()

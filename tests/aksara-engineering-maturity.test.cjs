@@ -155,24 +155,21 @@ test("Today tutorial and calendar use the new interaction system and current nav
 test("Unified experience keeps appearance preferences isolated and protected foundation fixed",()=>{
   const a=read(main+"core/design/AksaraAppearance.kt"),u=read(main+"feature/chat/AksaraCustomize.kt"),d=read(main+"core/design/AksaraDesign.kt"),w=read(main+"feature/chat/ChatWallpaper.kt");
   assert.match(a,/language:String="en"/);
-  assert.match(a,/iconHex:String="000000"/);
-  assert.match(a,/accentHex:String="000000"/);
+  assert.doesNotMatch(a,/iconHex|accentHex|customIconInk|customFontInk/);
   assert.match(a,/wallpaper:String=defaultWallpaperId/);
   assert.doesNotMatch(a,/twilight_butterfly_meadow/);
   assert.doesNotMatch(u,/twilight_butterfly_meadow|Twilight Butterfly Meadow/);
   assert.match(a,/builtInWallpaperIds/);
   assert.match(a,/getSharedPreferences\("aksara_appearance_v1"/);
-  assert.match(a,/Regex\("\[0-9A-F\]\{6\}"\)/);
-  assert.match(a,/clean=="000000" \|\| it.luminance\(\)>=.32f/);
-   assert.match(a,/migratedAppearanceHex/);
-   assert.match(u,/"000000","F4F7FB"/);
+  assert.match(a,/retiredSwatchKeys/);
+   assert.doesNotMatch(u,/"79B9EF","9ED8B5"/);
   assert.match(a,/AtomicFile\(photo\)/);
   assert.match(a,/inJustDecodeBounds=true/);
   assert.match(a,/maxOf\(bounds.outWidth,bounds.outHeight\)\/sample>2400/);
   assert.match(a,/bitmap.recycle\(\)/);
   assert.match(a,/fun reset\(\)\{apply\(AksaraAppearance/);
   assert.match(u,/AksaraCustomizeTitle\("language"\)/);
-  assert.match(u,/AksaraCustomizeTitle\("colors"\)/);
+  assert.doesNotMatch(u,/AksaraCustomizeTitle\("colors"\)|appearancePresets/);
   assert.match(u,/AksaraCustomizeTitle\("wallpaper"\)/);
   assert.match(u,/controller.importPhoto\(uri\)/);
   assert.doesNotMatch(u,/"Typography"|Glass Appearance|Motion Profiles|Haptic Profiles|Search Settings/);
@@ -197,13 +194,15 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
   assert.match(s,/AksaraSettingsCluster \{/);
   assert.match(s,/AksaraCustomize\(customizePage,onPage=/);
   assert.doesNotMatch(s,/AksaraButton\("×"|AksaraButton\("‹"/);
-  const row=u.split("fun AksaraSettingsRow(")[1].split("private val appearancePresets")[0];
+  const row=u.split("fun AksaraSettingsRow(")[1].split("private val builtInWallpaperOptions")[0];
   assert.match(row,/aksaraBouncyClick\(onClick=onClick\)/);
   assert.doesNotMatch(row,/arrow-right|HorizontalDivider/);
 });
 test("New Chat stays fixed in the Dashboard while Session management is reached through Memory & Privacy",()=>{
   const s=read(main+"feature/dashboard/DashboardPanel.kt"),p=read(main+"feature/chat/AksaraSettings.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
-  assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewChat/);
+  assert.match(s,/val newChatLabel=uiLabel\("New Chat","Chat Baharu"\)/);
+  assert.match(s,/AksaraButton\("",onNewChat,[^\n]*testTag\("dashboard-new-chat"\)[^\n]*contentDescription=newChatLabel/);
+  assert.match(s,/icon="new-message"[^\n]*enabled=state.loaded&&!state.busy/);
   assert.match(c,/onNewChat=\{startNewChat\(\)\}/);
   assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
   assert.match(p,/AksaraSettingsLine\(uiLabel\("Session","Sesi"\),"history",null,Modifier\.aksaraBouncyClick\(enabled=canEdit,onClick=onSessions\),canEdit\)/);
@@ -412,7 +411,9 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(voice,/onClose=endSession/);
  assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
  assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking","paused"\),endSession\)/);
- assert.match(screen,/CortexMonitor\([^\n]*rememberCortexMetrics\(vm\.readySince\)\)/);
+ assert.match(screen,/val readySince=vm\?\.readySince \?: 0L/);
+ assert.match(screen,/CortexMonitor\([^\n]*rememberCortexMetrics\(readySince\)\)/);
+ assert.match(read(main+"feature/chat/AksaraSettings.kt"),/CortexMonitorSettings\(CortexSessionOwner\.peek\(\)\)/);
  assert.doesNotMatch(screen,/CortexCompactMetrics|val runtimeMetrics=/);
 });
 
@@ -441,7 +442,10 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(listen,/TextToSpeech\(app\)/);
  assert.match(listen,/abandonAudioFocusRequest/);
  assert.match(s,/cancelSpeech\(\);stopListening\(\)/);
- assert.ok(dashboard.indexOf('AksaraButton(uiLabel("New Chat"')>dashboard.indexOf('DashboardContent(state'));
+ const footer=dashboard.indexOf('testTag("dashboard-footer")');
+ assert.ok(footer>dashboard.indexOf('DashboardContent(state'));
+ assert.ok(dashboard.indexOf('testTag("dashboard-new-chat")')>footer);
+ assert.ok(dashboard.indexOf('testTag("dashboard-new-chat")')<dashboard.indexOf('fun ColumnScope.DashboardContent'));
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);
  assert.match(c,/shellEnv\["AKSARA_ANDROID_RELEASE"\]=android.os.Build.VERSION.RELEASE/);

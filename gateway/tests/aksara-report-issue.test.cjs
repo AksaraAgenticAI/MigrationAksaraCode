@@ -65,3 +65,27 @@ test("a platform rate limit is only written where Netlify reads it", () => {
     assert.ok(Number(source.match(/windowSize:(\d+)/)[1]) <= 180, name);
   }
 });
+test("SEC-05 report issue requires verified installation when auth is configured", async () => {
+  const Auth = require("../netlify/functions/lib/aksara-auth.js");
+  const before = global.fetch;
+  const saved = { token: process.env.AKSARA_GITHUB_ISSUES_TOKEN, secret: process.env.AKSARA_AUTH_SECRET, mode: process.env.AKSARA_AUTH_MODE };
+  process.env.AKSARA_GITHUB_ISSUES_TOKEN = "fixture";
+  process.env.AKSARA_AUTH_SECRET = "fixture-installation-secret-at-least-32-bytes";
+  process.env.AKSARA_AUTH_MODE = "observe";
+  let fetches = 0;
+  global.fetch = async () => { fetches++; return { ok: true, json: async () => ({ number: 7, html_url: "https://github.test/7" }) }; };
+  const body = JSON.stringify({ publicDisclosureConfirmed: true, category: "bug", title: "Aksara issue", description: "A sufficiently long report description." });
+  try {
+    const denied = await handler({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": "192.0.2.9" }, body });
+    assert.equal(denied.statusCode, 401);
+    assert.equal(fetches, 0);
+    const issued = Auth.mint(process.env);
+    const allowed = await handler({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": "192.0.2.9", "x-aksara-installation": issued.token }, body });
+    assert.equal(allowed.statusCode, 201);
+    assert.ok(fetches > 0);
+  } finally {
+    global.fetch = before;
+    for (const [k, v] of [["AKSARA_GITHUB_ISSUES_TOKEN", saved.token], ["AKSARA_AUTH_SECRET", saved.secret], ["AKSARA_AUTH_MODE", saved.mode]])
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});

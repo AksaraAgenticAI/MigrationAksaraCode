@@ -11,8 +11,7 @@ class DashboardModulesTest {
             "Today" to "Weather & Prayer","Crypto" to "Bitcoin & News","Browser" to "Explore the Web",
             "Warden" to "Network Protection","Gutenberg" to "Classic Books",
             "Philosophy" to "Words of Wisdom","Typewriter" to "Drafts & Pages",
-            "Literature" to "Puisi Gaya Bebas",
-            "Video" to "Timeline & Rendering","Office" to "Documents & Tables","Learning" to "Notes & Quizzes","World" to "Earthquakes"
+            "Literature" to "Puisi Gaya Bebas"
         ),DashboardModules.all.map{it.primary to it.secondary})
     }
     @Test fun aModuleWithoutATargetHasNoCard() {
@@ -23,14 +22,10 @@ class DashboardModulesTest {
         assertEquals(listOf("c","d"),availableModules(listOf(empty,missing,present,route)){it=="x.Present"}.map{it.id})
     }
     @Test fun everyCardHasItsOwnAksaraLogo() {
-        val previous=DashboardModules.all.filterNot{it.route in DashboardModules.nativeWorkspaceRoutes}
-        val logos=previous.map{it.artwork}
+        val logos=DashboardModules.all.map{it.artwork}
         assertTrue(logos.none{it==null})
         assertEquals(logos.size,logos.toSet().size)
-        val workspaces=DashboardModules.all.filter{it.route in DashboardModules.nativeWorkspaceRoutes}
-        assertEquals(listOf("video","office","learning","world"),workspaces.map{it.id})
-        assertTrue(workspaces.all{it.artwork==null&&it.activity==null&&my.aksara.nativeapp.core.design.isKnownAksaraIcon(it.icon)})
-        assertEquals(4,workspaces.map{it.icon}.toSet().size)
+        assertTrue(DashboardModules.all.none{it.id in setOf("video","office","learning","world")})
     }
     @Test fun noModuleHasTwoTargets() {
         assertTrue(DashboardModules.all.none{it.activity!=null&&it.route!=null})

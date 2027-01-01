@@ -21,6 +21,9 @@ Keep these correct when the behaviour they describe changes.
 | [Release signing](RELEASE_SIGNING.md) | Signing, owner checklist, update path and package size |
 | [Release identity and in-app update](RELEASE_UPDATES.md) | Release name, metadata asset, version order, updater security |
 | [CI pipeline](CI-PIPELINE-AUDIT.md) | Workflows, release stages and caches |
+| [Engineering modernization](ENGINEERING_MODERNIZATION.md) | Stage 0-9 programme ledger, security protocol and status |
+| [PR #352 Muse handover](ENGINEERING_HANDOVER_PR352.md) | Baseline evidence, workflow appendix and recovery checkpoint |
+| [PR #352 engineering recovery](ENGINEERING_RECOVERY_PR352.md) | Exact CI evidence, Forge routing fix and remaining workflow permissions |
 | [Andromeda implementation ledger](android-rebuild/ANDROMEDA-IMPLEMENTATION.md) | Approved stages, baseline provenance, verification and handoff |
 | [Build and device testing](android-rebuild/TESTING.md) | Building, automated checks and the phone checklist |
 | [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies, gateway installation identity and the ILMU trial |
@@ -167,12 +170,6 @@ Dated evidence and design notes. They explain why something was built or repaire
 ### Integrated modules
 
 - [Upstream registry: pinned commits, licenses and update steps](integrations/UPSTREAM_REGISTRY.md)
-- [Explore native ports and data flow](integrations/EXPLORE_PORTS.md)
-- [Explore implementation checkpoints and upstream audit](integrations/EXPLORE_MILESTONES.md)
-- [Video production workspace and parity](integrations/VIDEO_PRODUCTION_PARITY.md)
-- [Office production workspace and parity](integrations/OFFICE_WORKSPACE_PARITY.md)
-- [Learning production workspace and parity](integrations/LEARNING_PARITY.md)
-- [World production workspace and parity](integrations/WORLD_PRODUCTION_PARITY.md)
 - [Dashboard applications: feature parity](integrations/FEATURE_PARITY.md)
 
 ### Performance and earlier milestones
@@ -196,3 +193,5 @@ Dated evidence and design notes. They explain why something was built or repaire
 ## Adding a document
 
 Extend an active document before creating a new one. List every new document here; `tests/documentation.test.cjs` fails on an unlisted document or a broken link. Work notes belong in the pull request.
+
+- [Codex PR #352 independent review](CODEX_PR352_REVIEW.md) — commit ledger, workflow risks, test integrity and remaining verification.

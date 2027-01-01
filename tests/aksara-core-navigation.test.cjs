@@ -15,7 +15,8 @@ test("four root destinations reuse actual routes and Core has two cards",()=>{
  assert.match(read(app+"core/design/HumanisticArtwork.kt"),/"heart" to "react"/);
  assert.match(read(app+"core/design/AksaraVectorIcons.kt"),/"react" to listOf/);
  assert.match(core,/DashboardModule\("dreaming-memory","Dreaming Memory"/);
- assert.match(core,/AksaraText\(if\(persona\)"Persona.md" else destination.label/);
+ assert.doesNotMatch(core,/AksaraText\("Persona.md"/); assert.doesNotMatch(core,/destination\.label/);
+ assert.match(core,/if\(persona\)\{[\s\S]*?WorkspaceHeaderIcon\("arrow-left"[\s\S]*?Spacer\(Modifier\.weight\(1f\)\)[\s\S]*?WorkspaceHeaderIcon\("settings","Settings"/);
  assert.doesNotMatch(core,/Aksara(?:Text|GroupLabel|Button)\("AI Models"/);
  assert.match(core,/fromDirectory\(destination,"settings:core-memory"\)/);
  assert.match(core,/ExploreMenu\(title,modules/);
@@ -30,17 +31,21 @@ test("Markdown profile is isolated from drafts and memory, with shared mechanica
  assert.ok(writer.indexOf("PersonaAbout()")<writer.indexOf('uiLabel("Edit","Edit")'));
  assert.match(read(app+"feature/backup/BackupContent.kt"),/"aksara_persona" to mapOf\("markdown" to S\)/);
 });
-test("starter chats are local, recreated only for an undamaged empty archive",()=>{
- assert.match(seed,/Random Thoughts/);assert.match(seed,/Crazy Ideas/);
- assert.doesNotMatch(seed,/firstInstallTime!=info.lastUpdateTime/);
- assert.match(seed,/snapshot.messages.isEmpty\(\)&&snapshot.damagedSessions==0/);
- assert.match(seed,/if\(!emptyArchive\(snapshot\)&&!interrupted\)return snapshot/);
- assert.match(seed,/getBoolean\("pending",false\)/);
+test("three permanent local chats survive normal archive mutations",()=>{
+ for(const title of ["Random Thoughts","Crazy Ideas","Welcome to Aksara"])assert.ok(seed.includes(title));
+ assert.match(seed,/if\(snapshot\.damagedSessions>0\)return snapshot/);
+ assert.match(seed,/filterNot\{it\.id in ids\}/);
+ assert.match(seed,/store\.writeSessionMarks\(fixed\)/);
  const vm=read(app+"feature/chat/ChatViewModel.kt");
- assert.match(vm,/if\(removed\)\{[\s\S]*?ensureEmptyArchiveStarters\(\)/);
- assert.match(vm,/DefaultPinnedChats.emptyArchive\(snapshot\)/);
- assert.match(vm,/DefaultPinnedChats\.seed\(getApplication<Application>\(\),store,snapshot\)/);
- assert.match(seed,/store.writeSessionMarks\(SessionMarks\(ids,names\)\)/);
+ assert.match(vm,/freshArchive&&restored\.isEmpty\(\)/);
+ assert.match(vm,/DefaultPinnedChats\.WELCOME/);
+ assert.match(vm,/!DefaultPinnedChats\.permanent\(startId\)&&!archiveMutation/g);
+ assert.match(vm,/clearPermanent=DefaultPinnedChats\.permanent\(startId\)/);
+ assert.match(vm,/DefaultPinnedChats\.seed\(store,snapshot\)/);
+ const mutations=read(app+"feature/chat/ChatSessionMutationCoordinator.kt");
+ assert.match(mutations,/!DefaultPinnedChats\.permanent\(ids\.single\(\)\)/);
+ assert.match(mutations,/if\(clearPermanent\)DefaultPinnedChats\.ensure/);
+ assert.match(read(app+"feature/chat/ChatBackupCoordinator.kt"),/DefaultPinnedChats\.ensure\(restored/);
  assert.match(read(app+"feature/chat/ChatInferencePayloadBuilder.kt"),/filterNot\{it.model==DefaultPinnedChats.MODEL\}/);
 });
 test("editable persona is only a style preference and cannot bypass context consent",()=>{
@@ -140,4 +145,17 @@ test("BYOK refresh lives in both headers and reloads the local vault",()=>{
  assert.match(providers,/LaunchedEffect\(vault,byok.revision\)\{[\s\S]*?vault.access\(\)/);
  assert.doesNotMatch(providers,/AksaraSettingsLine\(uiLabel\("Refresh",/);
  assert.match(providers,/Refresh Balance/);
+});
+test("Stage 5: Persona absolute header, Code Global Settings, IME exception",()=>{
+ const core=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt");
+ assert.doesNotMatch(core,/AksaraText\("Persona\.md"/);
+ assert.match(core,/WorkspaceHeaderRow\{[\s\S]*?if\(persona\)\{[\s\S]*?"arrow-left"[\s\S]*?"settings","Settings"/);
+ const code=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
+ assert.match(code,/WorkspaceHeaderIcon\("settings","Settings",\{[^\n]*navigation\?\.fromDirectory\(WorkspaceDestination\.CODE,"settings"\)/);
+ const nav=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt");
+ assert.match(nav,/WorkspaceHeaderHeight=72\.dp/);assert.match(nav,/WorkspaceBisikSize=64\.dp/);
+ assert.match(nav,/return imeOpen&&height<480\.dp/);
+ const contract=read("docs/GLOBAL_UI_DESIGN_CONTRACT.md");
+ assert.match(contract,/Code's right-hand Settings opens \*\*Global Settings\*\*/);
+ assert.match(contract,/IME\/short-window header exception is retained/);
 });

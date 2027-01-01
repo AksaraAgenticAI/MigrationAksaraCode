@@ -19,6 +19,8 @@ import my.aksara.nativeapp.core.apps.AppPresence
 import my.aksara.nativeapp.core.apps.HiddenMemory
 import my.aksara.nativeapp.core.design.AppLanguage
 import my.aksara.nativeapp.core.design.integratedLook
+import my.aksara.nativeapp.core.design.migrateRetiredAppearanceSwatches
+import my.aksara.nativeapp.feature.backup.RestoreRecovery
 import my.aksara.nativeapp.feature.dashboard.IslandInApps
 import org.schabi.newpipe.App as NewPipeApp
 
@@ -34,7 +36,13 @@ import org.schabi.newpipe.App as NewPipeApp
 class AksaraApplication : MochyHostApplication(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
-        if(processSuffix().isEmpty())my.aksara.nativeapp.feature.backup.RestoreRecovery.start(this)
+        if(processSuffix().isEmpty()) {
+            RestoreRecovery.start(this)
+            // A module can cold-start the owner via IPC without opening MainActivity.
+            // Do not write over an incomplete rollback; recovery migrates after it succeeds.
+            if(RestoreRecovery.state.value==RestoreRecovery.State.READY)
+                migrateRetiredAppearanceSwatches(this)
+        }
         AppExits.follow(baseContext)
         // Before any other start-up: Mochy's process has folders of its own, and the language is Aksara's.
         AppLanguage.follow(baseContext)

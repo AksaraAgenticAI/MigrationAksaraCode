@@ -17,16 +17,14 @@ test("Minor adjustment menu positions are exact", () => {
   assert.ok(about >= 0 && report > about);
 });
 
-test("Aksara Linux Settings mirrors Report a Problem after About", () => {
+test("Global Settings owns the Report a Problem and About entries", () => {
+  const settings = read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
   const linux = require("./lib/ui-source.cjs").cortexWorkspace();
-  const settingsStart = linux.indexOf('CortexDialogState.SettingsMenu() {');
-  const settingsEnd = linux.indexOf('private fun CortexAbout(', settingsStart);
-  assert.ok(settingsStart>0&&settingsEnd>settingsStart);
-  const settings = linux.slice(settingsStart, settingsEnd);
   const report = settings.indexOf('AksaraSettingsRow(uiLabel("Report a Problem"');
   const about = settings.indexOf('AksaraSettingsRow(uiLabel("About","Tentang"');
   assert.ok(about >= 0 && report > about);
-  assert.match(linux, /"Report a Problem" -> AksaraReportIssuePage\(\)/);
+  assert.match(settings, /"Report a Problem" -> \{\s*AksaraReportIssuePage\(\)/);
+  assert.doesNotMatch(linux,/fun CortexDialogState\.SettingsMenu\(/);
 });
 
 test("Customize exposes three persistent appearance modes and preserves the original wallpaper", () => {
@@ -39,7 +37,7 @@ test("Customize exposes three persistent appearance modes and preserves the orig
   assert.match(appearance, /theme=resolvedAppearanceTheme\(prefs\.getString\("theme",null\)\)/);
   const snapshot = read("android-native/app/src/main/java/my/aksara/nativeapp/core/design/AppearanceSnapshotProvider.kt");
   assert.match(snapshot, /theme=resolvedAppearanceTheme\(values\["theme"\] as\? String\)/);
-  assert.match(customize, /automaticSwatch=if\(AksaraThemeState\.foreground==Color\.White\)"F4F7FB" else "000000"/);
+  assert.doesNotMatch(customize, /automaticSwatch|ColorEditor|appearancePresets/);
   assert.match(appearance, /setOf\("default","light","dark"\)/);
   assert.match(appearance, /fun reset\(\)\{apply\(AksaraAppearance\(revision=state\.revision\+1\)\)\}/);
   assert.match(customize, /AksaraCustomizeTitle\("themes"\)/);

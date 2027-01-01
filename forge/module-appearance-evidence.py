@@ -9,7 +9,7 @@ from pathlib import Path
 
 MODULES = ("music", "streaming", "editor", "browser", "firewall")
 HOST_ROUTES = ("studio", "today", "crypto", "gutenberg", "philosophy", "writing", "literature")
-PHASES = ("light", "ivory", "dark", "ivory-return", "light-return", "light-cold", "dark-cold", "swatch-restart", "swatch-restart-icon")
+PHASES = ("light", "ivory", "dark", "ivory-return", "light-return", "light-cold", "dark-cold", "automatic-ink-restart", "automatic-ink-restart-icon")
 FLAT_LIGHT_PHASES = ("light", "light-return", "light-cold")
 # Android Color.toArgb() writes signed Ints. Keep this independent from the
 # APK's pass flag; the parser fixture also guards parity with AksaraPalette.
@@ -43,7 +43,12 @@ def manifest(folder):
                               "Probe tests selected ordinary labels only; screenshots require visual review of other icons, typography and media/semantic colors.",
                               "Activity recreation, navigation, theme refresh and force-stopped disposable APK restart across Light, Dark and Glass are tested; not a physical device.",
                               "All dashboard routes captured; actual network media rows are not inferred from offline capture."]}
-    for module, phase in [(m, p) for m in MODULES for p in PHASES] + [("sara", "ivory")]:
+    probes = [(m, p) for m in MODULES for p in PHASES] + [("sara", "ivory")]
+    required_receipts = {f"andromeda-{module}-{phase}.appearance.json" for module, phase in probes}
+    actual_receipts = {receipt.name for receipt in folder.glob("andromeda-*.appearance.json")}
+    if required_receipts != actual_receipts:
+        raise ValueError(f"Appearance receipt phase mismatch: missing {sorted(required_receipts - actual_receipts)}, unexpected {sorted(actual_receipts - required_receipts)}")
+    for module, phase in probes:
         name = f"andromeda-{module}-{phase}"
         row = capture(folder, name)
         receipt = folder / (name + ".appearance.json")
@@ -51,7 +56,7 @@ def manifest(folder):
         if (meta.get("module"), meta.get("phase"), meta.get("width"), meta.get("height")) != (
                 module, phase, row["width"], row["height"]):
             raise ValueError("Mismatched probe identity: " + name)
-        if not meta.get("label") or meta.get("passed") is not True or meta.get("expectedDarkInk") != (phase not in ("dark", "dark-cold", "swatch-restart")) or meta.get("expectedBlueInk") != (phase=="swatch-restart"):
+        if not meta.get("label") or meta.get("passed") is not True or meta.get("expectedDarkInk") is not (phase not in ("dark", "dark-cold")) or meta.get("expectedBlueInk") is not False:
             raise ValueError("Ordinary foreground probe failed: " + name)
         left, top, right, bottom = (meta[k] for k in ("left", "top", "right", "bottom"))
         if not (0 <= left < right <= row["width"] and 0 <= top < bottom <= row["height"]):
@@ -71,11 +76,13 @@ def manifest(folder):
                      and type(readable_dark) is int and enough <= readable_dark <= dark
                      and type(measured) is int and readable_dark <= measured)
         else:
-            valid=(blue>=enough and warm>=enough) if phase=="swatch-restart" else (light>=enough if phase in ("dark","dark-cold") else dark>=enough and warm>=enough and dark>=light)
+            valid=light>=enough if phase in ("dark","dark-cold") else dark>=enough and warm>=enough and dark>=light
+        if phase.startswith("automatic-ink-restart"):
+            valid = valid and blue < enough  # obsolete blue swatch must not produce meaningful glyph cores
         minimum = 3 if phase.endswith("-icon") else 4.5
         if (type(measured) is not int or not 0 <= measured <= area or
                 meta.get("minimumContrast") != minimum or not 0 <= meta.get("backgroundLuminance", -1) <= 1 or
-                (phase != "swatch-restart" and measured < enough)):
+                measured < enough):
             raise ValueError("Reported contrast probe does not meet defined rule: " + name)
         if meta["requiredPixels"] != enough or not valid:
             raise ValueError("Reported contrast probe does not meet defined rule: " + name)

@@ -39,8 +39,11 @@ test("a name prefix remains ordinary user content",()=>{
  assert.equal(turn.assistantPersona,undefined);
 });
 test("gateway health does not use Web handler",async()=>{
+ const Auth=require("../netlify/functions/lib/aksara-auth");
+ const oldSecret=process.env.AKSARA_AUTH_SECRET;process.env.AKSARA_AUTH_SECRET="fixture-installation-secret-at-least-32-bytes";
  const payload=req({providerStatus:true,nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}});
- const result=await G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{}});
+ const result=await G.handler({httpMethod:"POST",body:JSON.stringify(payload),headers:{"x-aksara-installation":Auth.mint(process.env).token}});
+ if(oldSecret===undefined)delete process.env.AKSARA_AUTH_SECRET;else process.env.AKSARA_AUTH_SECRET=oldSecret;
  assert.equal(result.statusCode,200);
  const data=JSON.parse(result.body);
  assert.equal(data.nativeProtocol,1);
@@ -583,8 +586,8 @@ test("Gemini pre-stream 503 retries once without switching credentials or bypass
  }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;}
 });
 
-test("manual provider refresh defaults enabled and retains explicit opt-out",()=>{
- assert.equal(G.manualProbeAllowed({}),true);
+test("manual provider refresh is opt-in only",()=>{
+ assert.equal(G.manualProbeAllowed({}),false);
  assert.equal(G.manualProbeAllowed({AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"true"}),true);
  assert.equal(G.manualProbeAllowed({AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"false"}),false);
 });
@@ -1029,7 +1032,7 @@ test("anonymous provider health probes use bounded default budgets",()=>{
  assert.equal(G.healthProbeBudget("nararouter"),11000);
  assert.equal(G.healthProbeBudget("groq"),11000);
  assert.equal(G.healthProbeCacheTtl(),90000);
- assert.equal(G.healthProbeCacheFresh(Date.now(),true),false,"manual probes must bypass the 90-second cache");
+ assert.equal(G.healthProbeCacheFresh(Date.now(),true),false,"force flag remains an internal cache control, never client-driven");
 });
 
 
@@ -1602,7 +1605,10 @@ test("Adaptive targeted health uses personal credentials without reusing built-i
   return Response.json({data:[]});
  };
  try{
+  const Auth=require("../netlify/functions/lib/aksara-auth");
+  process.env.AKSARA_AUTH_SECRET="fixture-installation-secret-at-least-32-bytes";
   const event=adaptiveEvent({gemini:adaptiveRow()},req({providerStatus:true,probe:true,probeProvider:"gemini",nativePlan:{purpose:"health",task:"health",effort:"low",providers:["gemini"]}}));
+  event.headers={"x-aksara-installation":Auth.mint(process.env).token};
   // req() returns the ordinary validated Native plan used by the existing health route.
   const response=await G.handler(event),data=JSON.parse(response.body);
   assert.equal(response.statusCode,200);assert.equal(data.adaptiveCredentialRevision,1);

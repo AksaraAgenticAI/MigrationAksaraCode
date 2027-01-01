@@ -24,7 +24,7 @@ For a new port, start with recon and architecture. Pick only the remaining steps
 
 If the client does not discover repository skills, give it the paths explicitly. A useful read-only trial is to open the exact candidate checkout (or merged main containing #345) and send this prompt.
 
-> Read AGENTS.md, forge/replica/README.md and the replica-recon and replica-diff SKILL.md files under .agents/skills. Report the branch and SHA. Trace Video export from Explore to a saved MP4. Identify the source pin, licence, audio choices and precise rendering versus keyframe-copy constraints. Return a feature matrix with file paths and one test per claim. Flag missing evidence. Do not edit, publish or send files.
+> Read AGENTS.md, forge/replica/README.md and the replica-recon and replica-diff SKILL.md files under .agents/skills. Report the branch and SHA. Trace Editor (Concat) video-project export to a saved MP4. Identify the source pin, licence, audio choices and precise rendering versus keyframe-copy constraints. The former Video workspace is retired and must not be treated as available. Return a feature matrix with file paths and one test per claim. Flag missing evidence. Do not edit, publish or send files.
 
 Check that the agent found the actual code, distinguishes file selection from a completed export and reports any missing device evidence. Finding skill names alone does not demonstrate execution. Automatic discovery in Muse.ai remains unverified.
 

@@ -163,15 +163,17 @@ test('Explore keeps Cortex cards in owner order; Dashboard uses documentation in
  assert.doesNotMatch(row,/AksaraGlassSurface|AksaraIcon|chevron|AksaraButton/);
  assert.doesNotMatch(dashboard,/ExploreMenu\(/); assert.match(fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt","utf8"),/if\(cortex\)cortexDestinations/);
  assert.deepEqual(cards.filter(c=>["Ubuntu","OpenCode"].includes(c[0])).map(c=>c.slice(1,3)),[["Native ELF Loader","Settings:Ubuntu"],["Coding Agent","Settings:OpenCode"]]);
- for(const title of ["Ubuntu","OpenCode"])assert.match(s,new RegExp('AksaraSettingsRow\\("'+title+'"'),title+" stays in Settings");
+ const settings=fs.readFileSync("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt","utf8");
+ for(const title of ["Ubuntu","OpenCode","Storage","Diagnostic"])assert.ok(!settings.includes('AksaraSettingsRow("'+title+'"'),title+" remains outside Global Settings");
  // Extra keys are one setting with two ways in.
- assert.match(s,/AksaraSettingsRow\("Keyboard","keyboard",\{dialog="Settings:Keyboard"\}/);
+ assert.match(settings,/AksaraSettingsRow\("Keyboard","keyboard",\{expanded="Keyboard"\}/);
+ assert.match(settings,/"Keyboard" -> GlobalCortexKeyboardSettings\(\)/);
+ assert.match(s,/"Keyboard" -> CortexKeyboardSettings\(extraKeys\)/);
+ assert.match(s,/CortexKeyboardSettings\(extraKeys\)\{/);
  // Whatever a card opened returns to the Dashboard.
  assert.match(s,/dialogOrigin==DASHBOARD && isCortexHubPage\(dialog\)/);
- const settings=s.slice(s.indexOf('"Settings" -> {'),s.indexOf('"Account" -> LocalAccountSettings()'));
- assert.doesNotMatch(settings,/AksaraSettingsRow\("Storage",/);
- assert.doesNotMatch(settings,/AksaraSettingsRow\("Diagnostic","activity"/);
- assert.match(s,/AksaraSettingsRow\("System Monitor","system-monitor"/);
+ assert.match(settings,/AksaraSettingsRow\("System Monitor","system-monitor"/);
+ assert.doesNotMatch(s,/fun CortexDialogState\.SettingsMenu\(/);
 });
 
 test('Tutorial Library replaces the command catalogue with searchable step-by-step guides',()=>{
@@ -255,7 +257,8 @@ test('Cortex top bar matches Main Chat geometry and the session header stays min
  assert.match(s,/if\(\(project==null && !mainSelected && vm\.raw\(selectedSlot\)\) \|\| hasProjectTerminal\)/);
 });
 test('New Cortex UI uses Humanistic icon identities and customizable text tokens without gold accents',()=>{
- assert.match(s,/AksaraSettingsRow\("Ubuntu","ubuntu"[\s\S]*iconColor=AksaraUnifiedGlass\.primary/);
+ const dashboard=require("./lib/ui-source.cjs").cortexPart("CortexDashboard");
+ assert.match(dashboard,/DashboardModule\("[^"]+","Ubuntu","Native ELF Loader","[^"]+",route="Settings:Ubuntu",artwork=R\.drawable\.\w+\)/);
  assert.match(s,/AksaraText\(step\.command,[^\n]*color=AksaraUnifiedGlass\.primary\)/);
  const history=fs.readFileSync('android-native/app/src/main/java/my/aksara/nativeapp/core/linux/CortexClipboardHistory.kt','utf8');
  assert.match(history,/manager\.setPrimaryClip\(clip\)/);

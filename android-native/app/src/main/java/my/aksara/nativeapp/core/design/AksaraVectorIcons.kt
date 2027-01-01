@@ -189,6 +189,7 @@ internal object AksaraVectorIcons {
         "sol" to listOf("M6 5h15l-3 3H3zM3 10h15l3 3H6zM6 15h15l-3 3H3z"),
         "speaker" to listOf("M4 9h4l5-4v14l-5-4H4ZM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"),
         "ssh" to listOf("M3 4h18v16H3zM6 8l4 4-4 4M12 16h5M17 8h2"),
+        "sparkles" to listOf("M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z","M20 2v5M17.5 4.5h5"),
         "star" to listOf("M12 2l3 6.5 7 .9-5 5 1.2 7L12 18l-6.2 3.4L7 14.4l-5-5 7-.9z"),
         "stop" to listOf("M6 6h12v12H6Z"),
         "storage" to listOf("M3 4h18v7H3zM3 13h18v7H3zM6 7.5h.1M6 16.5h.1M12 7.5h6M12 16.5h6"),

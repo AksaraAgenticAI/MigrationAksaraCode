@@ -37,14 +37,13 @@ internal fun appearanceSnapshot(prefs:SharedPreferences,photo:File):Bundle {
     val theme=resolvedAppearanceTheme(values["theme"] as? String)
     val wallpaper=migratedWallpaperId(values["wallpaper"] as? String)?.takeIf{wallpaperSupported(it,photo)}?:defaultWallpaperId
     val luminance=cachedWallpaperLuminance(values,wallpaper,photo)
-    val fontInk=storedAppearanceInk(values,"accent","custom_font_ink")
-    val iconInk=storedAppearanceInk(values,"icon","custom_icon_ink")
     return Bundle().apply {
         putString("theme",theme);putString("wallpaper",wallpaper)
         putBoolean("darkGlassInk",luminance>=.30f)
         putBoolean("luminanceKnown",hasCachedWallpaperLuminance(values,wallpaper,photo))
-        putInt("textArgb",appearanceForegroundForTheme(theme,luminance,fontInk,4.5f).toArgb())
-        putInt("iconArgb",appearanceForegroundForTheme(theme,luminance,iconInk,3f).toArgb())
-        putBoolean("customFontInk",fontInk.second);putBoolean("customIconInk",iconInk.second)
+        // Retired swatches are never read here, even before the host migration runs.
+        putInt("textArgb",appearanceForegroundForTheme(theme,luminance).toArgb())
+        putInt("iconArgb",appearanceForegroundForTheme(theme,luminance).toArgb())
+        putBoolean("customFontInk",false);putBoolean("customIconInk",false)
     }
 }

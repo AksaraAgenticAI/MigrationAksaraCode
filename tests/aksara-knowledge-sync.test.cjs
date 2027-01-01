@@ -55,7 +55,7 @@ test("a question about several features carries each of them",()=>{
 test("a route that sends only the core can still tell the experience features apart",()=>{
  const core=systemFor("Apa itu Liquid Touch dan Reverse Gravity?",{knowledgeIds:[]});
  assert.ok(!core.includes("PENGETAHUAN PRODUK RELEVAN"));
- assert.match(core,/Dynamic Island, Fluidity, Liquid Glass, tema, warna, wallpaper pegun dalam aplikasi/);
+ assert.match(core,/Dynamic Island, Fluidity, Liquid Glass, tema, dakwat automatik, wallpaper pegun dalam aplikasi/);
  assert.doesNotMatch(core,/Liquid Touch|Reverse Gravity/);
  // Not knowing a feature is not evidence that it does not exist.
  assert.match(core,/kata belum pasti; jangan nafikan kewujudannya atau gantikan dengan fungsi lain/);
@@ -139,7 +139,8 @@ test("knowledge matches the implemented product",()=>{
  // Dashboard entries and the screens that replaced the Hub are described where they really are.
  const panel=read(app+"feature/dashboard/DashboardPanel.kt")+read(app+"feature/dashboard/DashboardModules.kt"),settings=read(app+"feature/chat/AksaraSettings.kt"),dashboard=section("aksara-dashboard").text;
  for(const name of ["Words of Wisdom","Puisi Gaya Bebas","New Chat","Pinned","Chats"]){assert.ok(panel.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
- for(const name of ["Cortex","Shared Workspace","System Monitor"])assert.ok(!settings.includes('"'+name+'"'),name);
+ for(const name of ["Cortex","Shared Workspace"])assert.ok(!settings.includes('"'+name+'"'),name);
+ assert.ok(settings.includes('"System Monitor"'));assert.ok(settings.includes('"Keyboard"'));
  for(const name of ["Cortex","Storage","System Monitor"])assert.ok(dashboard.includes(name),name);
  const cards=read(app+"feature/dashboard/DashboardModules.kt");
  for(const name of ["Browser","Literature","Today"]){assert.ok(cards.includes('"'+name+'"'),name);assert.ok(dashboard.includes(name),name);}
@@ -220,20 +221,13 @@ test("Bisik identity is always available to the ILMU prompt without retrieval or
  assert.ok(!prompt.includes("PENGETAHUAN PRODUK RELEVAN"));
 });
 
-test("all four workspace sections state actual abilities and upstream limits",()=>{
- for(const [id,required] of Object.entries({
-  "explore-video":["thumbnail timeline","H.264/AAC","one sequential visual track","rendered copy","explicit Apply"],
-  "explore-office":["Document","Spreadsheet","Presentation","explicit safe numeric evaluation","no automatic recalculation","text boxes"],
-  "explore-learning":["whiteboard","Teacher","Peer","Assessment","free-fall","No concurrent roundtable"],
-  "explore-world":["Natural Earth","USGS M2.5+","5° thermal anomaly","not confirmed fires","No earthquake prediction"]
- })){
-  const product=section(id).text.toLowerCase();
-  for(const fact of required)assert.ok(product.includes(fact.toLowerCase()),id+" "+fact);
- }
- const cross=section("explore-workflows").text;
- assert.match(cross,/explore.read is read-only/);
- assert.match(cross,/not a dispatched AI action/);
- assert.match(cross,/never claim transfer/i);
+test("removed workspace sections are absent and retirement is accurate",()=>{
+ for(const id of ["explore-video","explore-office","explore-learning","explore-world","explore-workflows"])
+  assert.equal(B.SECTIONS.find(s=>s.id===id),undefined,id);
+ assert.match(section("retired-features").text,/Video, Office, Learning dan World workspace native telah dibuang/);
+ assert.doesNotMatch(section("aksara-overview").text,/Video, Office, Learning, World/);
+ assert.doesNotMatch(B.CORE,/Video, Office, Learning, World/);
+ assert.match(section("explore-content").text,/Editor \(Concat\) handles video projects and Typewriter handles documents/);
  assert.match(section("bisik-identity").text,/launcher, splash, shortcuts dan About Aksara/);
  assert.match(section("bisik-identity").text,/64dp dalam header 72dp/);
  assert.doesNotMatch(section("bisik-identity").text,/hotfix berasingan/);

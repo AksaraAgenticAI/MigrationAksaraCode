@@ -11,10 +11,7 @@ Every upstream considered for the Dashboard modules, pinned to an exact commit. 
 | Browser | [anthonycr/Lightning-Browser](https://github.com/anthonycr/Lightning-Browser) | `48b027b6c16a5faff5890925b3dbb7b270b45eb4` | MPL-2.0 | MPL grants no right to the name or logo, so the card is "Browser" with Aksara's logo | Integrated |
 | Weather Forecast | (Not Boring) Weather | none | Proprietary | Visual reference only. No code or asset is copied | Independent implementation |
 | Writing | Platen | none | Proprietary | Visual reference only. No code or asset is copied | Independent implementation |
-| Video | [Augani/openreel-video](https://github.com/Augani/openreel-video) | `ed150e8900a6b75713d4fd57418ea132e1a0a888` | MIT | Aksara UI | Partial Kotlin port |
-| Office | [genspark-ai/genoffice](https://github.com/genspark-ai/genoffice) | `67c5ccd1832138a23dad232b05c2b0bb43b492e1` | Apache-2.0 | Aksara UI | Partial Kotlin port |
-| Learning | [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) | `089454b647f55afc5590dab1b8c116018012674d` | MIT | Aksara UI | Partial Kotlin port |
-| World | [bilawalsidhu/gods-eye-view](https://github.com/bilawalsidhu/gods-eye-view) | `c91ea58f1396f6d5e482c8ee491555e894955948` | MIT | Aksara UI | Partial Kotlin port |
+| Engineering Replica skills | [Jakeschincariol/replica-skill](https://github.com/Jakeschincariol/replica-skill) | `77c9436fb3d18c3d58169efb8caf4fe906b0dc51` | MIT | Engineering tooling only; no APK runtime | Adapted (11 skills, parity utility) |
 
 The Browser's list of blocked hosts comes from [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (MIT) at the commit and SHA-256 in `upstreams.json`. Upstream's own list has no clear licence and is no longer maintained.
 

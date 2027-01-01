@@ -41,10 +41,11 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     val modules=if(core)coreCards else if(cortex)cortexDestinations else aksaraModules
     val cards=remember(modules){modules.distinctBy{it.category}}
     val margins=aksaraDeviceMargins()
-    val aksaraScroll=rememberLazyGridState()
+    val coreScroll=rememberLazyGridState()
+    val exploreScroll=rememberLazyGridState()
     val cortexScroll=rememberLazyGridState()
     var launchCard by rememberSaveable{mutableStateOf<String?>(null)}
-    val grid=if(cortex)cortexScroll else aksaraScroll
+    val grid=when{core->coreScroll;cortex->cortexScroll;else->exploreScroll}
     val density=androidx.compose.ui.platform.LocalDensity.current
     if(!core){
         var returning by remember{mutableStateOf(launchCard)}
@@ -74,8 +75,17 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
                 onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh,byok))
         }else WorkspaceHeaderRow{
-            if(persona)WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
-            AksaraText(if(persona)"Persona.md" else destination.label,Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
+            if(persona){
+                // Absolute Unified Header (owner decision 2027-01-01): back left,
+                // Bisik centre (WorkspaceHeaderRow), Settings right, no title.
+                WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
+                Spacer(Modifier.weight(1f))
+                WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);navigation?.fromDirectory(destination,"settings")})
+            }else{
+                WorkspaceHeaderIcon("menu","Dashboard",{AksaraFeedback.play(context,AksaraSound.DASHBOARD);navigation?.fromDirectory(destination,"dashboard")})
+                Spacer(Modifier.weight(1f))
+                WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);navigation?.fromDirectory(destination,"settings")})
+            }
         }
         WorkspaceIslandSlot(false)
         if(modelPage.isNotBlank()){
@@ -86,24 +96,26 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
         }else{
             if(!core)ExploreCategorySelector(cortex){next->cortex=next;category=null}
-            BoxWithConstraints(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
+            val edgeRoom=remember{EdgeRoom()}
+            BoxWithConstraints(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().edgeRoom(edgeRoom)){
                 val columns=if(core)2 else DashboardLayout.columns(maxWidth.value,androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 val fit=dashboardTitleFit(cards,maxWidth,columns)
                 val heights=dashboardCardHeights(cards,maxWidth,columns,fit)
-                LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.fillMaxSize().testTag("explore-grid"),state=if(cortex)cortexScroll else aksaraScroll,
-                    contentPadding=PaddingValues(DashboardLayout.PADDING.dp),horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)){
+                val edge=rememberScrollEdge(edgeRoom,above=margins.top,below=margins.bottom,topSoft=14.dp,bottomSoft=18.dp,dissolve=52.dp)
+                val beyond=remember(grid){grid.beyond()}
+                LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("explore-grid"),state=grid,
+                    contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+DashboardLayout.PADDING.dp,bottom=edge.bottom+DashboardLayout.PADDING.dp),horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)){
                     itemsIndexed(cards,key={_,item->item.id}){index,item->
                         DashboardCard(item,heights[index],fit){
                             if(core){if(item.id=="persona")persona=true else navigation?.fromDirectory(destination,"settings:core-memory")}
-                            else if(!cortex&&item.route in DashboardModules.nativeWorkspaceRoutes){
-                                launchCard=item.id
-                                navigation?.fromDirectory(destination,requireNotNull(item.route))
-                            }
                             else category=item.category
                         }
                     }
                     if(core)item(key="core-ai-models",span={GridItemSpan(maxLineSpan)}) {
                         AdaptiveMenuContent(state,showThinking=false,onOpen={modelPage=it})
+                    }
+                    if(core)item(key="core-open-source-journal",span={GridItemSpan(maxLineSpan)}) {
+                        OpenSourceJournal()
                     }
                 }
             }
@@ -122,8 +134,8 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
 /** Same measured title, icon slot, shape, height and padding as Core's cards. */
 @Composable private fun ExploreCategorySelector(cortex:Boolean,onCategory:(Boolean)->Unit){
     val selectors=remember{listOf(
-        DashboardModule("category-aksara","Aksara Playground","","grid"),
-        DashboardModule("category-cortex","Cortex Ubuntu LTS","","terminal")
+        DashboardModule("category-aksara","Aksara Playground","","sparkles"),
+        DashboardModule("category-cortex","Cortex Ubuntu LTS","","server")
     )}
     BoxWithConstraints(Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
         val fit=dashboardTitleFit(selectors,maxWidth,2)

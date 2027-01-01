@@ -1,5 +1,6 @@
 "use strict";
 const {say,follow}=require("./lib/app-language");
+const Auth=require("./lib/aksara-auth");
 
 const OWNER = "AksaraAgenticAI";
 const REPO = "MigrationAksaraCode";
@@ -14,7 +15,7 @@ function headers() {
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
     "Vary": "Origin",
-    "Access-Control-Allow-Headers": "Content-Type, Origin",
+    "Access-Control-Allow-Headers": "Content-Type, Origin, X-Aksara-Installation",
     "Access-Control-Allow-Methods": "POST, OPTIONS"
   };
 }
@@ -41,8 +42,8 @@ function cleanText(value, max) {
 // Every report becomes a public issue, so one address may send three in an hour. The entrypoint adds Netlify's own limit.
 const HOUR_MS = 3600000;
 const sent = new Map();
-function limited(event, now = Date.now()) {
-  const ip = String(event.headers?.["x-nf-client-connection-ip"] || "unknown").split(",")[0];
+function limited(event, now = Date.now(), key = null) {
+  const ip = key || String(event.headers?.["x-nf-client-connection-ip"] || "unknown").split(",")[0];
   for (const [key, times] of sent) if (now - times.at(-1) >= HOUR_MS) sent.delete(key);
   const times = (sent.get(ip) || []).filter(at => now - at < HOUR_MS);
   if (times.length >= 3) return true;
@@ -121,7 +122,10 @@ exports.handler = async event => {
   if (report.error) return response(400, { error: report.error });
   const token = process.env.AKSARA_GITHUB_ISSUES_TOKEN;
   if (!token) return response(503, { error: say("Reporting is not set up on the gateway.","Pelaporan belum dikonfigurasi pada backend.") });
-  if (limited(event)) return response(429, { error: say("Three reports an hour is the limit. Try again later.","Had tiga laporan sejam. Cuba lagi kemudian.") });
+  const who = Auth.identify(event);
+  if (Auth.config().mode !== "off" && !who.installation)
+    return response(401, { code: "INSTALLATION_TOKEN_REQUIRED", error: say("Installation token required.", "Token pemasangan diperlukan.") });
+  if (limited(event, Date.now(), who.key)) return response(429, { error: say("Three reports an hour is the limit. Try again later.","Had tiga laporan sejam. Cuba lagi kemudian.") });
   try {
     for (const label of report.labels) await ensureLabel(label, token);
     const issue = await github(`/repos/${OWNER}/${REPO}/issues`, token, {

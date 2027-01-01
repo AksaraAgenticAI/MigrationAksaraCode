@@ -4,7 +4,7 @@ import my.aksara.nativeapp.core.design.isKnownAksaraIcon
 import my.aksara.nativeapp.core.design.AksaraAppearance
 import my.aksara.nativeapp.core.design.HumanisticArtwork
 import my.aksara.nativeapp.core.design.AksaraVectorIcons
-import my.aksara.nativeapp.core.design.restoreAppearanceInk
+import my.aksara.nativeapp.core.design.retiredSwatchKeys
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -64,18 +64,13 @@ class SettingsIconContractTest {
         AksaraVectorIcons.paths.forEach{(name,paths)->paths.forEach{check(name,it)}}
     }
 
-    @Test fun ivoryDefaultMigratesLegacyDefaultAndPreservesExplicitSwatches() {
-        assertEquals("000000",AksaraAppearance().iconHex)
-        assertEquals("000000",AksaraAppearance().accentHex)
-        assertFalse(AksaraAppearance().customIconInk)
-        assertFalse(AksaraAppearance().customFontInk)
-        assertEquals("000000" to false,restoreAppearanceInk("F4F7FB",false,false))
-        assertEquals("EA8895" to true,restoreAppearanceInk("EA8895",true,false))
-        assertEquals("F4F7FB" to true,restoreAppearanceInk("F4F7FB",true,true))
-        assertEquals("79B9EF" to true,restoreAppearanceInk("79B9EF",true,true))
+    @Test fun retiredSwatchMigrationClearsOnlySwatchKeys() {
+        assertEquals(listOf("icon","accent","custom_icon_ink","custom_font_ink","color_tokens_v2","ivory_ink_defaults_v1","icon_default_white_v1"),retiredSwatchKeys)
+        assertFalse(retiredSwatchKeys.any{it in listOf("theme","language","wallpaper","sound_effects","haptic_feedback")})
+        assertEquals("light",AksaraAppearance().theme)
     }
 
-    @Test fun ordinaryIllustrationsFollowSwatchesButIdentityMarksDoNot() {
+    @Test fun ordinaryIllustrationsFollowAutomaticInkButIdentityMarksDoNot() {
         for(id in listOf("customize","chat-module","privacy","adaptive_ai","dashboard","menu","search","grid","settings","attachment-plus","mic","person-outline","aksara-book-mark","novel","on-device-llm","thinking-mode")) {
             assertTrue("Missing icon $id",isKnownAksaraIcon(id))
             assertFalse("Ordinary icon exempted: $id",HumanisticArtwork.usesAuthoredColor(id))

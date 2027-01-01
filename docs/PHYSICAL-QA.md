@@ -114,7 +114,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Nombor Build pada E1
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| E1 | Settings → Update, dan Cortex Settings → Update | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release · Build | Skrin berbeza, badge, atau nombor teknikal selain Build |
+| E1 | Global Settings → Update dari Chat dan Code | Skrin yang sama, betul-betul di atas About; logo, AKSARA, nama keluaran, Current release · Build | Skrin berbeza, badge, atau nombor teknikal selain Build |
 | E2 | Buka Update dalam build QA atau pembangunan | Mesej jelas bahawa build ini tidak boleh dikemas kini; tiada butang muat turun | Ralat pelik, atau muat turun bermula |
 | E3 | Build rasmi, belum ada keluaran *Stable*: Check for Updates | "No official release is available yet." | Prerelease ditawarkan |
 | E4 | Ada keluaran *Stable* lebih baharu dengan nama yang sama | Available release dengan nombor Build lebih tinggi, What's New yang ditulis pemilik, Download & Install | "Up to date" kerana nama sama |
@@ -136,8 +136,8 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
-| F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio** dan **Chat** dalam kedua-dua bahasa; tiada Cortex, Shared Workspace, System Monitor, Intelligence Inspector atau Evaluation & Benchmark | Nama lama masih ada |
-| F2 | Lihat hujung kanan setiap baris: Settings, Settings → Customize, dan Settings dalam Cortex | Ikon putih dan nama sahaja, sebaris dan sama jarak | Developer, Unverified, tema, bahasa atau status lain di hujung baris |
+| F1 | Buka Settings dalam Main Chat, English dan Malay | Entri bernama **Audio** dan **Chat** dalam kedua-dua bahasa; Keyboard dan System Monitor turut ada; tiada Cortex, Shared Workspace, Intelligence Inspector atau Evaluation & Benchmark | Nama lama masih ada |
+| F2 | Lihat hujung kanan setiap baris: Global Settings dari setiap destinasi, dan Settings → Customize | Ikon putih dan nama sahaja, sebaris dan sama jarak | Developer, Unverified, tema, bahasa atau status lain di hujung baris |
 | F3 | Buka Account, Core → Aksara Free Fallback, dan setiap halaman Customize | Nama akaun, status setiap provider dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |

@@ -42,8 +42,8 @@ internal data class BackupContent(
 internal object BackupSettings {
     private const val B='b';private const val I='i';private const val S='s'
     val stores:Map<String,Map<String,Char>> = mapOf(
-        "aksara_appearance_v1" to mapOf("theme" to S,"language" to S,"icon" to S,"custom_icon_ink" to B,"custom_font_ink" to B,"ivory_ink_defaults_v1" to B,"accent" to S,"wallpaper" to S,"color_tokens_v2" to B,
-            "icon_default_white_v1" to B,"sound_effects" to B,"haptic_feedback" to B),
+        "aksara_appearance_v1" to mapOf("theme" to S,"language" to S,"wallpaper" to S,
+            "sound_effects" to B,"haptic_feedback" to B),
         "aksara_local_account_v1" to mapOf("display_name" to S),
         "aksara_voice" to mapOf("captions_visible" to B,"push_to_talk" to B,"spoken_language" to S),
         "aksara_persona" to mapOf("markdown" to S),

@@ -20,9 +20,5 @@
   "cortex-doctor": "last recorded Doctor report",
   "cortex-backup": "backup and restore status",
   "cortex-packages": "developer package groups",
-  "cortex-storage": "storage and bounded home listing",
-  "video": "saved project labels selected timeline and last export metadata only",
-  "office": "saved document selected worksheet or presentation and named sheet text",
-  "learning": "saved lesson titles selected notes classroom and inquiry record",
-  "world": "timestamped USGS snapshot and imported thermal summary"
+  "cortex-storage": "storage and bounded home listing"
 }

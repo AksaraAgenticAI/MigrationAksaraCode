@@ -23,6 +23,23 @@ node --test forge/replica.test.cjs
 
 Add the actual implementation files to the plan. Exact skill paths select existing Forge playbooks. Unregistered files still require inspection. Selected Replica skills and their guide are returned as fingerprinted, optional references outside the authority list. The Node test invokes the Python 3 parity suite as part of the existing Forge test glob.
 
+## Specialized engineering roles
+
+The orchestrator lists the role boundaries. Select an explicit operational skill
+with its actual affected source paths; the existing Forge playbooks remain
+authoritative. The three optional references are:
+
+- [Independent review](../.agents/skills/aksara-independent-review/SKILL.md)
+- [CI evidence](../.agents/skills/aksara-ci-evidence/SKILL.md)
+- [Upstream adoption](../.agents/skills/aksara-upstream-adoption/SKILL.md)
+
+For example, `node forge/forge.cjs plan .agents/skills/aksara-ci-evidence/SKILL.md forge/adaptive.cjs`
+adds the skill to the plan's fingerprinted references and includes the Forge
+validation commands. Ordinary tasks do not load all three. These are
+repository guidance, not automatic Muse.ai agent creation or runtime
+registration. Explicitly assign an independent reviewer when the client
+supports it; never claim independent execution based on a role name alone.
+
 ## Frontier target
 Level 7 is a target, not a certified achieved maturity. Add capabilities only with demonstrated value, compatibility, cost and evidence; use existing tools first. Runtime/device tests, independent review, external model benchmarks and continuous monitoring require real execution environments and explicit budgets. Never fabricate scores or silently close open findings.
 

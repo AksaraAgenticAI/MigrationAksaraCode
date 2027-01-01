@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
@@ -45,10 +46,10 @@ import my.aksara.nativeapp.core.storage.SessionMarks
 import my.aksara.nativeapp.feature.chat.*
 
 /**
- * The search pill above a Dashboard's cards, the twin of New Chat. [query] is null while it rests with its label in the
- * middle; a tap moves the label to the left and the keyboard opens. The button at its right or Back restores the cards.
+ * The search pill in a Dashboard's fixed controls. [query] is null while it rests with its label in the
+ * requested resting position; a tap moves the label to the left and the keyboard opens. The button at its right or Back restores the cards.
  */
-@Composable internal fun DashboardSearchPill(label:String,query:String?,onQuery:(String?)->Unit,tag:String,modifier:Modifier=Modifier) {
+@Composable internal fun DashboardSearchPill(label:String,query:String?,onQuery:(String?)->Unit,tag:String,modifier:Modifier=Modifier,height:Dp=46.dp,restingCentered:Boolean=true) {
     val open=query!=null
     val focus=remember{FocusRequester()}
     val focusManager=LocalFocusManager.current
@@ -59,11 +60,11 @@ import my.aksara.nativeapp.feature.chat.*
     LaunchedEffect(open){if(open&&query.isNullOrEmpty())focus.requestFocus()}
     val shape=RoundedCornerShape(999.dp)
     val ink=AksaraUnifiedGlass.primary
-    AksaraGlassSurface(modifier.fillMaxWidth().height(46.dp).clip(shape)
+    AksaraGlassSurface(modifier.fillMaxWidth().height(height).clip(shape)
         .then(if(open)Modifier else Modifier.aksaraBouncyClick{onQuery("")}).testTag(tag),
         radius=999.dp,blur=AksaraGlassTokens.capsuleBlur,border=Color.Transparent,shape=shape,dashboardControlSurface=true) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=14.dp)) {
-            val middle=((constraints.maxWidth-labelWidth)/2).coerceAtLeast(0)
+            val middle=if(restingCentered)((constraints.maxWidth-labelWidth)/2).coerceAtLeast(0) else 0
             Row(Modifier.align(Alignment.CenterStart).offset{IntOffset((middle*(1f-moved)).roundToInt(),0)}.onSizeChanged{labelWidth=it.width},
                 horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                 AksaraIcon("search",Modifier.size(16.dp),ink)
@@ -120,7 +121,7 @@ import my.aksara.nativeapp.feature.chat.*
             items(similar,key={"similar-"+it.session.startId}){ChatSearchRow(it,enabled){onOpen(it)}}
         }
         if(finished&&hits.isNullOrEmpty()&&similar.isEmpty())item("none") {
-            AksaraText(uiLabel("No chat matches.","Tiada chat yang sepadan."),Modifier.padding(horizontal=4.dp,vertical=12.dp),size=12f,color=AksaraUnifiedGlass.secondary)
+            AksaraText(uiLabel("No matching messages.","Tiada mesej yang sepadan."),Modifier.padding(horizontal=4.dp,vertical=12.dp),size=12f,color=AksaraUnifiedGlass.secondary)
         }
     }}
 }

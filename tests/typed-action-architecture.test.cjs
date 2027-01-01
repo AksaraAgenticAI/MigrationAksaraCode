@@ -64,7 +64,7 @@ const readers = require("../gateway/netlify/functions/lib/explore-readers.json")
 test("Android and gateway expose the same complete Explore read vocabulary", () => {
   execFileSync(process.execPath, [require.resolve("../scripts/sync-explore-readers.cjs"), "--check"]);
   const schema = intent.unifiedDeclaration(["explore.read"]).parameters.properties;
-  assert.equal(Object.keys(readers).length, 26);
+  assert.equal(Object.keys(readers).length, 22);
   assert.deepEqual(schema.module.enum, Object.keys(readers));
   assert.match(readers.editor, /metadata only/);
   assert.match(readers.today, /cached/);
@@ -77,7 +77,7 @@ test("Android and gateway expose the same complete Explore read vocabulary", () 
 test("registry discovery cannot authorize reading or invent unintegrated readers", () => {
   const properties = intent.unifiedDeclaration(["system.registry"]).parameters.properties;
   assert.equal(properties.module, undefined);
-  for (const module of ["unknown-module", "office.write", "world.delete", "video.run", "../private", "constructor", "__proto__"]) {
+  for (const module of ["unknown-module", "video", "office", "learning", "world", "office.write", "world.delete", "video.run", "../private", "constructor", "__proto__"]) {
     assert.notEqual(intent.parse(JSON.stringify({action:"explore.read",module,prompt:""}), "list")?.action,"explore.read");
   }
 });

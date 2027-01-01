@@ -54,6 +54,9 @@ internal object RestoreRecovery {
                         else runCatching{journal.discardInactive()} // cleanup alone never blocks sound canonical data
                     }
                 }
+                // A recovered settings generation can contain old swatches. Retire them
+                // before exposing the restored owner to any module or host controller.
+                my.aksara.nativeapp.core.design.migrateRetiredAppearanceSwatches(context)
                 inProcessRecovery=null
                 mutable.value=State.READY
             }catch(e:Throwable){mutable.value=State.FAILED;throw e}

@@ -4,6 +4,7 @@ package my.aksara.nativeapp.feature.dashboard
 internal object DashboardLayout {
     /** Owner-locked 65:35 split between the panel and the live wallpaper. */
     const val PANEL_RATIO=.65f
+    const val CHAT_PANEL_RATIO=.80f
     /** On very wide windows the panel stops growing; the wallpaper takes the rest. */
     const val PANEL_MAX=760f
     const val PADDING=12f
@@ -19,6 +20,7 @@ internal object DashboardLayout {
     const val CLOSE_VELOCITY=700f
 
     fun panelWidth(window:Float):Float=(window*PANEL_RATIO).coerceIn(0f,PANEL_MAX)
+    fun chatPanelWidth(window:Float):Float=(window*CHAT_PANEL_RATIO).coerceIn(0f,PANEL_MAX)
 
     /** Two columns in portrait phones, more only where each card keeps a readable width at the current font scale. */
     fun columns(panel:Float,fontScale:Float=1f):Int {

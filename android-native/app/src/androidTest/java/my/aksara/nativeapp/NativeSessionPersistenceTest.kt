@@ -81,6 +81,8 @@ class NativeSessionPersistenceTest {
     }
 
     private val context=InstrumentationRegistry.getInstrumentation().targetContext
+    // Owner-approved permanent local conversations are part of the encrypted archive.
+    private val permanentStarts=listOf("aksara-starter-random-thoughts-v1","aksara-starter-crazy-ideas-v1","aksara-starter-welcome-v1")
     /** Every encrypted byte of the conversation archive (manifest and session segments). */
     private fun archiveBytes():ByteArray=File(context.noBackupFilesDir,"sessions-v2").listFiles().orEmpty()
         .sortedBy{it.name}.fold(ByteArray(0)){acc,f->acc+f.readBytes()}
@@ -297,6 +299,7 @@ class NativeSessionPersistenceTest {
         val summaries=SessionContextStore(context)
         val original=store.loadSnapshot()
         val originalContext=summaries.load()
+        val originalMarks=store.readSessionMarks()
         val a="delete-summary-A-"+UUID.randomUUID()
         val b="keep-session-B-"+UUID.randomUUID()
         try {
@@ -305,14 +308,22 @@ class NativeSessionPersistenceTest {
             summaries.save(SavedConversationContext(sessionFirstId=a,summary="private summary A",summarizedThrough=2,thoughtLedger=listOf(ThoughtEntry("private idea A","premis"))))
             val vm=ChatViewModel(context.applicationContext as Application)
             withTimeout(10_000){vm.state.first{it.loaded}}
+            val starters=store.load().filter{it.id in permanentStarts}
+            assertEquals(permanentStarts,starters.map{it.id})
             withContext(Dispatchers.Main.immediate){vm.restoreSession(b)}
             assertEquals(listOf(b,b+"-reply"),vm.state.value.messages.map{it.id})
             assertTrue(vm.deleteSession(a))
             assertEquals(listOf(b,b+"-reply"),vm.state.value.messages.map{it.id})
-            assertEquals(listOf(b,b+"-reply"),SessionStore(context).load().map{it.id})
+            val after=SessionStore(context).loadSnapshot()
+            assertEquals(rows.drop(2)+starters,after.messages)
+            assertEquals(listOf(b)+permanentStarts,after.sessionStarts)
+            assertEquals(permanentStarts.take(2),store.readSessionMarks()!!.pinned.filter{it in permanentStarts})
             val reopened=SessionContextStore(context).load()
             assertEquals("",reopened.sessionFirstId);assertEquals("",reopened.summary);assertEquals(0,reopened.summarizedThrough);assertTrue(reopened.thoughtLedger.isEmpty())
-        } finally { store.save(original.messages,original.sessionStarts);summaries.save(originalContext) }
+        } finally {
+            store.save(original.messages,original.sessionStarts);summaries.save(originalContext)
+            if(originalMarks==null)store.clearSessionMarks() else store.writeSessionMarks(originalMarks)
+        }
     }
 
     @Test fun explicitMemoryOptOutSurvivesEncryptedReopen()=runBlocking{
@@ -401,6 +412,7 @@ class NativeSessionPersistenceTest {
         val summaries=SessionContextStore(context)
         val original=store.loadSnapshot()
         val originalContext=summaries.load()
+        val originalMarks=store.readSessionMarks()
         val a="remove-message-"+UUID.randomUUID()
         val b="keep-session-"+UUID.randomUUID()
         try {
@@ -409,14 +421,19 @@ class NativeSessionPersistenceTest {
             summaries.save(SavedConversationContext(sessionFirstId=a,summary="summary includes removed message",summarizedThrough=2))
             val vm=withContext(Dispatchers.Main.immediate){ChatViewModel(context.applicationContext as Application)}
             withTimeout(10_000){vm.state.first{it.loaded}}
+            val starters=store.load().filter{it.id in permanentStarts}
+            assertEquals(permanentStarts,starters.map{it.id})
             withContext(Dispatchers.Main.immediate){vm.restoreSession(a)}
             assertTrue(withContext(Dispatchers.Main.immediate){vm.deleteMessage(a)})
             assertEquals(listOf(a+"-reply"),vm.state.value.messages.map{it.id})
             val after=SessionStore(context).loadSnapshot()
-            assertEquals(listOf(a+"-reply",b),after.messages.map{it.id})
-            assertEquals(listOf(a+"-reply",b),after.sessionStarts)
+            assertEquals(rows.drop(1)+starters,after.messages)
+            assertEquals(listOf(a+"-reply",b)+permanentStarts,after.sessionStarts)
             assertEquals("",SessionContextStore(context).load().summary)
             assertFalse(withContext(Dispatchers.Main.immediate){vm.deleteMessage(a)})
-        } finally {store.save(original.messages,original.sessionStarts);summaries.save(originalContext)}
+        } finally {
+            store.save(original.messages,original.sessionStarts);summaries.save(originalContext)
+            if(originalMarks==null)store.clearSessionMarks() else store.writeSessionMarks(originalMarks)
+        }
     }
 }

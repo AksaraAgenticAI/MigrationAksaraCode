@@ -102,14 +102,14 @@ test("Locked UI refinements preserve the exact presentation and report contract"
  assert.match(read("feature/chat/AksaraWorkspaceNavigation.kt"),/PageRefresh\.MODULE\]\?\.status=="running"\)add\(WorkspaceActivity\("Refresh","Refreshing"\)\)/);
 
  const about=read("feature/chat/AksaraAboutContent.kt");
- for(const text of ["AKSARA","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Developed by Shaiful Ridhwan"]) assert.ok(about.includes(text));
+ for(const text of ["AKSARA","ANTARA AKSARA DAN CODE","Built for curious minds and endless ideas.","Shaiful Ridhwan"]) assert.ok(about.includes(text));
  assert.match(about,/AksaraText\("AKSARA",/);
  assert.doesNotMatch(about,/AKSARA A\.I/i);
  assert.match(about,/R\.drawable\.bisik_brand/);
 
  const cortex=require("./lib/ui-source.cjs").cortexWorkspace();
- for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","Part of the Aksara ecosystem","R.drawable.humanistic_ubuntu"]) assert.ok(cortex.includes(text));
- const aboutCortex=cortex.slice(cortex.indexOf('private fun CortexAbout('),cortex.indexOf('internal fun CortexStorageBrowser('));
+ for(const text of ["AKSARA CORTEX","UNIFIED EXECUTION ENGINE","A native Linux environment for autonomous agents, software development and system execution on Android.","R.drawable.humanistic_ubuntu"]) assert.ok(about.includes(text));
+ const aboutCortex=about;
  assert.doesNotMatch(aboutCortex,/CortexOrbit|animate|infiniteTransition|Animatable/);
  assert.match(aboutCortex,/painterResource\(R\.drawable\.humanistic_ubuntu\)/);
 });

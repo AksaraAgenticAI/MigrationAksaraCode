@@ -87,7 +87,7 @@ function healthProbeCacheFresh(now=Date.now(),force=false){
  return !force&&healthProbes.at>0&&now-healthProbes.at<healthProbeCacheTtl();
 }
 function healthProbeBudget(id){return id==="openrouter"?15000:11000;}
-const manualProbeAllowed=env=>env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE!=="false";
+const manualProbeAllowed=env=>env.AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE==="true";
 // A connection check is deliberately not generateContent: Refresh must not spend
 // Gemini generation quota or change the chat credential pool / cooldown.
 async function probeGeminiConnection({signal,fetchFn=fetch,env=Credentials.env(),now=Date.now}={}){
@@ -138,6 +138,7 @@ async function probeProviders(ai,{force=false,target=""}={}){
  const ids=probeIds(["gemini",...Router.configured(ai).map(p=>p.id)].filter(id=>id!=="gemini"||Pool.configured().length>0),target);
  if(target){
   if(!ids.length)return [];
+  if(!force){const fresh=freshProbeRows(now).find(row=>row.id===target);if(fresh)return [fresh];}
   const row=await probeOneProvider(ai,target);
   const previous=freshProbeRows().filter(item=>item.id!==target);
   healthProbes.rows=[...previous,...(row?[row]:[])];

@@ -125,9 +125,15 @@ internal class ChatBackupCoordinator(
 
     /** A new phone has nothing to keep, so there the whole backup is the natural choice. */
     override suspend fun isEmpty():Boolean {
+        if(!ready())return false
+        val state=mutable.value
+        // Fresh installations contain three permanent starter sessions. They do
+        // not constitute user history until a real message is added. Keep the
+        // actual archive/backup intact, and never silently replace pending drafts.
+        if(DefaultPinnedChats.hasUserChatData(conversations(state),state.pendingDrafts.isNotEmpty()))return false
         val existing=inventory()
         return withContext(Dispatchers.IO){
-            existing.chats==0&&existing.notes==0&&existing.drafts==0&&existing.unreadableDrafts==0&&
+            existing.notes==0&&existing.drafts==0&&existing.unreadableDrafts==0&&
                 existing.voiceNotes==0&&voiceFolder.listFiles().orEmpty().isEmpty()&&
                 BackupSettings.read(::preferences).isEmpty()&&BackupArchive.pictures.values.none{File(app.filesDir,it).exists()}
         }
@@ -241,7 +247,9 @@ internal class ChatBackupCoordinator(
             if(runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())<largest+refs+16L*1024*1024)
                 throw IOException("Not enough memory to restore this backup")
         }
-        val messages=sessions.flatten();val starts=sessions.map{it.first().id}
+        val restored=SessionSnapshot(sessions.flatten(),sessions.map{it.first().id})
+        val permanent=if(chat)DefaultPinnedChats.ensure(restored,System.currentTimeMillis()) else restored
+        val messages=permanent.messages;val starts=permanent.sessionStarts
         val pending=if(!chat)before.pendingDrafts else if(replace)content.pending else BackupMerge.pending(before.pendingDrafts,content.pending)
         val memory=withContext(Dispatchers.Default){
             val saved=content.memory.takeIf{BackupPart.MEMORY in content.parts}
@@ -254,7 +262,7 @@ internal class ChatBackupCoordinator(
         if(BackupPart.WRITING in content.parts)withContext(Dispatchers.IO){writing.restore(content.drafts,replace)}
         withContext(Dispatchers.IO){files(content,replace,staging,stageKeys)}
         val added=if(replace)starts.toHashSet() else starts.toHashSet()-phone.mapTo(HashSet()){it.first().id}
-        val marks=if(replace)content.marks.remapped{id->id.takeIf{it in added}} else BackupMerge.marks(before.sessionMarks,content.marks,added)
+        val marks=DefaultPinnedChats.enforceMarks(if(replace)content.marks.remapped{id->id.takeIf{it in added}} else BackupMerge.marks(before.sessionMarks,content.marks,added))
         val marksRestored=!chat||writeMarks(marks)
         if(chat&&replace)workspaceCheckpoint.erase()
         val mode=preferences("aksara_native_thinking").getString("mode",null)?.takeIf{replace&&it in setOf("cahaya","adaptive","gelap")}

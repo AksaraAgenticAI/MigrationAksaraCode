@@ -222,7 +222,7 @@ test('integrated glass shares the current imported-photo ink decision and rebuil
   assert.match(look,/if\(changed \|\| next.wallpaperKey!=current.wallpaperKey \|\| next.wallpaperLuminanceKnown!=current.wallpaperLuminanceKnown\) current=next\s+return changed/);
 });
 
-test('native modules read actual host icon/text independently through a non-exported owner-only appearance snapshot',()=>{
+test('native modules read automatic host ink through a non-exported owner-only appearance snapshot',()=>{
  const manifest=read('android-native/app/src/main/AndroidManifest.xml');
  const snapshot=read(main+'core/design/AppearanceSnapshotProvider.kt');
  const a=read(main+'core/design/AksaraAppearance.kt');
@@ -231,8 +231,8 @@ test('native modules read actual host icon/text independently through a non-expo
  assert.match(manifest,/AppearanceSnapshotProvider[^>]*android:exported="false"/);
  assert.match(snapshot,/Binder.getCallingUid\(\)==Process.myUid\(\)/);
  assert.match(snapshot,/val values=prefs.all/);
- assert.match(snapshot,/storedAppearanceInk\(values,"accent","custom_font_ink"\)/);
- assert.match(snapshot,/storedAppearanceInk\(values,"icon","custom_icon_ink"\)/);
+ assert.doesNotMatch(snapshot,/storedAppearanceInk|values\["accent"\]|values\["icon"\]/);
+ assert.match(snapshot,/putBoolean\("customFontInk",false\);putBoolean\("customIconInk",false\)/);
  assert.match(snapshot,/putInt\("textArgb",appearanceForegroundForTheme/);
  assert.match(snapshot,/putInt\("iconArgb",appearanceForegroundForTheme/);
  assert.doesNotMatch(snapshot,/\.edit\(|ChatStore|authToken|ApiKey/i);
@@ -241,7 +241,7 @@ test('native modules read actual host icon/text independently through a non-expo
  assert.match(look,/next.textArgb != current.textArgb[\s\S]*next.iconArgb != current.iconArgb/);
  assert.match(look,/next.font != current.font[\s\S]*next.headingFont != current.headingFont/);
  assert.match(look,/staticWallpaperLuminance\(it\)/);
- assert.match(look,/if\(look.customTextInk\)look.textArgb else automatic[\s\S]*if\(look.customIconInk\)look.iconArgb else automatic/);
+ assert.match(look,/automatic,automatic,false,false,look\.loadWallpaper/);
  assert.match(a,/my.aksara.look.staticWallpaperLuminance\(image\)/);
 });
 

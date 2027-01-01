@@ -9,6 +9,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.core.linux.CortexSessionOwner
+import my.aksara.nativeapp.core.linux.CortexSlot
+import my.aksara.nativeapp.core.linux.CortexMonitorSettings
+import my.aksara.nativeapp.core.linux.CortexSavedOutputSettings
+import my.aksara.nativeapp.core.linux.GlobalCortexKeyboardSettings
 
 /** P3 + P4 user-facing settings. Controls here are wired to real storage/backend metadata. */
 @Composable
@@ -30,6 +35,7 @@ internal fun AksaraSettings(
     val scope=rememberCoroutineScope()
     val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
     var expanded by rememberSaveable(initialSection) { mutableStateOf(when(initialSection){"privacy","Privacy"->"";"Memori & Privasi"->"Chat & Lampiran";"memory-summary","core-memory"->"Dreaming Memory";else->initialSection}) }
+    var savedOutputSlot by rememberSaveable { mutableStateOf(CortexSlot.MAIN.name) }
     var customizePage by rememberSaveable { mutableStateOf("") }
     var privacyPage by rememberSaveable(initialSection) { mutableStateOf(initialSection in setOf("privacy","Privacy")) }
     var memoryPage by rememberSaveable(initialSection) { mutableStateOf(if(initialSection in setOf("memory-summary","core-memory"))MemoryPages.HOME else "") }
@@ -40,7 +46,7 @@ internal fun AksaraSettings(
     var pushToTalk by rememberSaveable { mutableStateOf(preferences.getBoolean("push_to_talk",false)) }
 
     val ilmu=remember{IlmuCheck()}
-    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank()){if(initialSection=="core-memory")onClose() else expanded="Chat & Lampiran"}};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded.isNotBlank()->expanded="";else->onClose()}}
+    fun back(){notice="";when{customizePage.isNotBlank()->customizePage="";expanded=="Dreaming Memory"->{memoryPage=MemoryPages.parent(memoryPage);confirmClearMemory=false;if(memoryPage.isBlank()){if(initialSection=="core-memory")onClose() else expanded="Chat & Lampiran"}};privacyPage->privacyPage=false;expanded in setOf("Audio Devices","Voice Models","Voice Diagnostics")->expanded="Voice & Audio";expanded=="Licences"->expanded="Tentang Aksara";expanded=="Saved Output"->expanded="System Monitor";expanded.isNotBlank()->expanded="";else->onClose()}}
     if(expanded=="Update"){my.aksara.nativeapp.feature.update.UpdatePage(onClose={expanded=""});return}
     val backProgress=fluidityBackProgress(enabled=true,animated=aksaraMotionAllowed(),onBack={back()})
     CompositionLocalProvider(LocalFluidityBackProgress provides backProgress) {
@@ -86,6 +92,10 @@ internal fun AksaraSettings(
                             AksaraSettingsRow("Chat","chat-module",{notice="";expanded="Chat & Lampiran"},navigationInk=true)
                         }
                         AksaraSettingsCluster {
+                            AksaraSettingsRow("Keyboard","keyboard",{expanded="Keyboard"})
+                            AksaraSettingsRow("System Monitor","system-monitor",{expanded="System Monitor"})
+                        }
+                        AksaraSettingsCluster {
                             AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{notice="";privacyPage=true},navigationInk=true)
                             AksaraSettingsRow("Update","download",{notice="";expanded="Update"})
                             AksaraSettingsRow(uiLabel("About","Tentang"),"info",{notice="";expanded="Tentang Aksara"})
@@ -94,6 +104,9 @@ internal fun AksaraSettings(
 
                     } else {
                         when(expanded) {
+                                "Keyboard" -> GlobalCortexKeyboardSettings()
+                                "System Monitor" -> CortexMonitorSettings(CortexSessionOwner.peek()){savedOutputSlot=it.name;expanded="Saved Output"}
+                                "Saved Output" -> CortexSavedOutputSettings(CortexSlot.valueOf(savedOutputSlot))
                                 "Usage" -> IlmuUsageContent(ilmu)
                                 "Dreaming Memory" -> {
                                     val canEdit=state.loaded&&!state.busy

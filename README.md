@@ -79,16 +79,12 @@ Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference, Malay (de
 | Philosophy | Words of Wisdom, with their sources |
 | Typewriter | Drafts and pages |
 | Literature | Puisi Gaya Bebas and the novel *Antara Cahaya dan Gelap* |
-| Video | Native timeline, preview and MP4 export |
-| Office | Document, spreadsheet and presentation workspaces |
-| Learning | Saved lessons, classroom, quizzes, board and lab |
-| World | Interactive globe and public geospatial data |
 
 All of them are part of Aksara. Nothing else needs installing.
 
 ### Changes by build
 
-The four native workspaces share existing file handling, approved saved-content reads and explicit cross-app handoffs. See [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build).
+Editor (Concat) handles video projects and Typewriter handles documents. The former Video, Office, Learning and World native workspaces have been removed. See [workflows and limitations](docs/WORKSPACE_GUIDE.md#changes-by-build).
 
 ### Cortex
 

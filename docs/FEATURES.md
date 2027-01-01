@@ -31,13 +31,9 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Explore — Aksara
 
-- **Video** edits named projects with a dominant preview, thumbnail timeline, split, trim, reorder, undo/redo and audio controls. Actual MP4 output uses precise Media3 H.264/AAC rendering or compatible fast copy; fast copy may begin at preceding keyframes. Send a rendered copy to Editor or a report to Office; no editable multitrack transfer.
-- **Office** has Document, Sheet and Slides workspaces, contextual formatting and real document import/export. Supports multiple named XLSX worksheets, explicit safe numeric formula preview, positioned slide text boxes, seven export formats and selected study handoff. No full rich document fidelity, macro execution or automatic formula recalculation.
-- **Learning** has five activities: Lesson, Classroom, Quiz, Board and Lab, with saved named lessons, private per-lesson Notes, progress, persistent board and solver-backed free fall. Teacher, Peer and Assessment use separate explicitly dispatched real Chat turns, not concurrent agents. Notes stay local unless explicitly shared; course reports can go to Office.
-- **World** shows current or cached USGS M2.5+ data for 24h, 7d or 30d on an interactive globe or flat map. Offline place search, layers, filters, selection, zoom, explicit weather requests through Today, and optional coarse FIRMS CSV import. Locate centres a selected place or map view, not device GPS. The World summary never invents an event or freshness. Reports go to Office or Learning.
-
-Save Office explicitly; Video has named projects and Learning a private lesson library. World retains a private snapshot, Video an export receipt. These records are excluded from backup. The existing approval path permits bounded saved content reads, not automatic library access or mutation. See [native port coverage and limits](integrations/EXPLORE_PORTS.md).
-
+Twelve retained applications open from Explore. Discovery lists registered
+sources without opening their records; reading and disclosing a saved record
+still depend on availability, context settings and explicit approval.
 
 | Application | What it does |
 | --- | --- |
@@ -93,7 +89,7 @@ A provider or model appearing in a list does not mean it is online.
 
 ## More screens
 
-These earlier screenshots predate the current navigation. See the [workspace guide](WORKSPACE_GUIDE.md) for current routes, Bisik, the four native Explore workspaces and branding.
+These earlier screenshots predate the current navigation. See the [workspace guide](WORKSPACE_GUIDE.md) for current routes, Bisik and branding.
 
 **Explore**: the Aksara Playground tab opens the application categories; the separate Chat dashboard holds saved chats. The Cortex Ubuntu LTS tab opens the Cortex categories.
 
@@ -161,4 +157,4 @@ For the workstation build, see the [Cortex workflow](../.github/workflows/aksara
 
 ## Core and navigation
 
-Bottom navigation: Chat, Code, Core, Explore. Chat Dashboard contains only conversations and Cortex Dashboard contains tutorials; Explore contains both original app/tool directories and their menus. Core contains Persona.md and the existing Dreaming Memory controls. Persona.md can be read, edited, saved or reset using Typewriter paper and shared sound/haptic preferences. Markdown is stored independently from creative drafts, included in Settings backup and reset by local erasure. The default adapts to the user's conversation language; custom text is a preference, not tool authorization. Chat and Voice Chat share the profile when their existing context consent allows it; Askesis uses the same local profile within its real context window, without cloud disclosure. Isolated and context-sharing-off Adaptive or Voice requests retain the default; an explicitly selected BYOK route follows its existing personal-provider scope. An undamaged empty archive (new or updated installation, or after the last normal conversation is deleted) receives Random Thoughts and Crazy Ideas as local starter conversations without inference. Existing nonempty archives, pins and titles are not overwritten. Full local-data erasure still wipes everything immediately; stock starters can return at next launch.
+Bottom navigation: Chat, Code, Core, Explore. Chat Dashboard contains only conversations and Cortex Dashboard contains tutorials; Explore contains both original app/tool directories and their menus. Core contains Persona.md and the existing Dreaming Memory controls. Persona.md can be read, edited, saved or reset using Typewriter paper and shared sound/haptic preferences. Markdown is stored independently from creative drafts, included in Settings backup and reset by local erasure. The default adapts to the user's conversation language; custom text is a preference, not tool authorization. Chat and Voice Chat share the profile when their existing context consent allows it; Askesis uses the same local profile within its real context window, without cloud disclosure. Isolated and context-sharing-off Adaptive or Voice requests retain the default; an explicitly selected BYOK route follows its existing personal-provider scope. Random Thoughts and Crazy Ideas are permanent pinned conversations; Welcome to Aksara is a permanent unpinned conversation selected for a fresh archive. These local anchors are created without inference, and their messages can be cleared without renaming, unpinning or deleting the conversation. Migration retains other existing conversations, pins and titles; damaged archives are not modified. Full local-data erasure still wipes everything immediately; empty stock anchors return at next launch. Core also contains the read-only Open Source Journal, with the title and refresh icon on one row, followed directly by editorial cards containing attribution, descriptions and uniform source controls. Legal notices remain separate in About.

@@ -159,3 +159,54 @@ test('three emulators together run every interaction suite exactly once', () => 
   assert.ok(all.length >= 12);
   assert.deepEqual(['suites-1', 'suites-2', 'suites-3'].flatMap(run).sort(), [...all].sort());
 });
+
+// Security regressions (A-02/A-06/removal) live in this scheduled suite
+// until workflow writes are permitted to schedule a dedicated file.
+test("A-02 provider credentials never enter the interactive Cortex shell",()=>{
+ const vm=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewViewModel.kt");
+ assert.doesNotMatch(vm,/credential\(\)\?\.applyTo\(shellEnv\)/);
+ assert.match(vm,/never enter the interactive shell/);
+ for(const name of ["OPENROUTER_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","GOOGLE_GENERATIVE_AI_API_KEY","MISTRAL_API_KEY","AKSARA_NATIVE_PROVIDER_ENV"])
+  assert.ok(vm.includes('"'+name+'"'),name);
+ assert.match(vm,/forEach\(shellEnv::remove\)/);
+ const profiles=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexProfiles.kt");
+ assert.doesNotMatch(profiles,/Programs in that shell can access/);
+});
+
+test("A-06 synthetic probe and benchmark require a verified installation",()=>{
+ const chat=read("gateway/netlify/functions/aksara-native-chat.js");
+ assert.match(chat,/manualProbeAllowed\(Credentials\.env\(\)\)&&verified/);
+ assert.match(chat,/purpose==="benchmark"&&who\.mode!=="off"&&!who\.installation/);
+ const health=read("gateway/netlify/functions/lib/native-health.js");
+ assert.match(health,/AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE==="true"/);
+ assert.doesNotMatch(health,/AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE!=="false"/);
+ assert.match(chat,/const forceProbe=false/);
+ assert.match(chat,/throttle\(healthIdentity\.key,"health"\)/);
+ assert.match(chat,/providerCatalog:verified\?providerCatalog:\[\]/);
+ assert.match(health,/freshProbeRows\(now\)\.find\(row=>row\.id===target\)/);
+});
+
+test("removed Explore workspaces are not advertised by Brain or readers",()=>{
+ const brain=read("contracts/aksara-brain.json");
+ for(const id of ["explore-video","explore-office","explore-learning","explore-world"])
+  assert.ok(!brain.includes('"id": "'+id+'"'),id);
+ const readers=JSON.parse(read("gateway/netlify/functions/lib/explore-readers.json"));
+ for(const id of ["video","office","learning","world"])assert.equal(readers[id],undefined,id);
+ assert.equal(Object.keys(readers).length,22);
+});
+
+test("JitPack admits the existing required modules individually and stays restricted",()=>{
+ const gradle=read("android-native/settings.gradle.kts");
+ const jitpack=gradle.slice(gradle.indexOf('url = uri("https://jitpack.io")'),gradle.indexOf('rootProject.name'));
+ const required=[["com.github.racra","smooth-corner-rect-android-compose"],["com.github.TeamNewPipe","NewPipeExtractor"],["com.github.TeamNewPipe","NoNonsense-FilePicker"],["com.github.TeamNewPipe","nanojson"],["com.github.livefront","bridge"],["com.github.lisawray.groupie","groupie"],["com.github.lisawray.groupie","groupie-viewbinding"],["cz.adaptech.tesseract4android","tesseract4android"],["com.termux.termux-app","terminal-view"],["com.termux.termux-app","terminal-emulator"]];
+ for(const [group,module] of required)assert.ok(jitpack.includes('includeModule("'+group+'","'+module+'")'),group+":"+module);
+ assert.doesNotMatch(jitpack,/includeGroup\(|includeGroupByRegex\(/);
+ assert.equal((jitpack.match(/includeModule\(/g)||[]).length,required.length);
+});
+test("installation recovery joins an existing mint instead of losing the first request to its cooldown",()=>{
+ const token=read("android-native/app/src/main/java/my/aksara/nativeapp/core/network/InstallationToken.kt");
+ assert.match(token,/fun refreshAsync\(\) \{ beginMint\(\) \}/);
+ assert.ok(token.indexOf("inFlight?.let { return@synchronized it }")<token.indexOf("now-lastAttempt<RETRY_AFTER_MS"));
+ assert.match(token,/beginMint\(\)\?\.get\(20,TimeUnit.SECONDS\)/);
+ assert.match(token,/response.code == 401 && repeatable/);
+});

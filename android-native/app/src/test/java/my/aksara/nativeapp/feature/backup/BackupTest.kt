@@ -60,7 +60,7 @@ class BackupTest {
         return BackupContent(1234,BackupPart.entries.toSet(),listOf(listOf(message("a",1),message("b",2)),listOf(message("c",3))),
             SessionMarks(listOf("c"),mapOf("a" to "Nama")),listOf(PendingDraft("p","draf",9)),
             SavedConversationContext(memoryNotes="Fakta: suka => kopi",learning=LearningLedger(skills=listOf(SkillRecord("kod","tulis test")))),
-            listOf(document("satu"),document("dua")),mapOf("aksara_appearance_v1" to mapOf("theme" to "dark","sound_effects" to false,"custom_icon_ink" to true,"custom_font_ink" to true,"icon" to "F4F7FB","accent" to "79B9EF")),files.keys) to {name->File(folder.root,name.replace('/','_'))}
+            listOf(document("satu"),document("dua")),mapOf("aksara_appearance_v1" to mapOf("theme" to "dark","sound_effects" to false)),files.keys) to {name->File(folder.root,name.replace('/','_'))}
     }
     private fun zip(content:BackupContent,file:(String)->File)=ByteArrayOutputStream().also{BackupArchive.write(content,it,file)}.toByteArray()
 
@@ -72,7 +72,7 @@ class BackupTest {
         content.files.forEach{assertArrayEquals(it,file(it).readBytes(),restored[it])}
         assertEquals(1,again.voiceNotes);assertEquals(1,again.notes)
     }
-    @Test fun legacyArchiveRetiresVideoSettingsButPreservesSupportedContentAndMedia() {
+    @Test fun legacyArchiveRetiresVideoAndSwatchSettingsButPreservesSupportedContentAndMedia() {
         val (content,file)=full()
         val appearance=content.settings.getValue("aksara_appearance_v1")
         // An actual schema-1 archive with the old appearance keys and video media;
@@ -82,7 +82,8 @@ class BackupTest {
         val videoFile=folder.newFile("legacy-video").apply{writeBytes(Random(13).nextBytes(2048))}
         val posterFile=folder.newFile("legacy-poster").apply{writeBytes(Random(14).nextBytes(128))}
         val legacy=content.copy(settings=content.settings+("aksara_appearance_v1" to
-            (appearance+mapOf("video_width" to 720,"video_height" to 1280))),
+            (appearance+mapOf("video_width" to 720,"video_height" to 1280,
+                "custom_icon_ink" to true,"custom_font_ink" to true,"icon" to "F4F7FB","accent" to "79B9EF"))),
             files=content.files+video+poster)
         val source:(String)->File={name->when(name){video->videoFile;poster->posterFile;else->file(name)}}
         val sealed=seal(zip(legacy,source))
@@ -91,7 +92,11 @@ class BackupTest {
             {name,input->restored[name]=input.readBytes()})
         assertEquals(legacy.copy(settings=content.settings),read)
         legacy.files.forEach{assertArrayEquals(it,source(it).readBytes(),restored[it])}
-        assertFalse(read.settings.getValue("aksara_appearance_v1").containsKey("video_width"))
+        val restoredAppearance=read.settings.getValue("aksara_appearance_v1")
+        for(key in listOf("video_width","video_height","custom_icon_ink","custom_font_ink","icon","accent"))
+            assertFalse("Retired setting restored: $key",restoredAppearance.containsKey(key))
+        assertEquals("dark",restoredAppearance["theme"])
+        assertEquals(false,restoredAppearance["sound_effects"])
     }
 
     @Test fun metadataPreviewAuthenticatesEveryPieceWithoutRetainingMessages() {

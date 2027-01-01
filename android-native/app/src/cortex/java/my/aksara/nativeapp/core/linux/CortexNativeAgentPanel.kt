@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import my.aksara.nativeapp.core.design.*
 
-private val agentGold get()=AksaraUnifiedGlass.primary
+private val agentInk get()=AksaraUnifiedGlass.primary
 private val agentText get()=AksaraUnifiedGlass.primary
 private val agentMuted get()=AksaraUnifiedGlass.secondary
 private val agentRed get()=AksaraSemanticColour.error
@@ -121,7 +121,7 @@ private fun CortexArtifactCard(artifact:CortexArtifact,onOpen:()->Unit) {
     }
     val content:@Composable ()->Unit={
         Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraIcon("file-text",Modifier.size(20.dp),agentGold)
+            AksaraIcon("file-text",Modifier.size(20.dp),agentInk)
             Column(Modifier.weight(1f)){
                 AksaraText(entry.name,color=uiTextColor(agentText),size=12f,maxLines=2)
                 AksaraText(change+" · "+kind+" · "+android.text.format.Formatter.formatFileSize(context,entry.bytes),color=uiTextColor(agentMuted),size=10f)
@@ -227,15 +227,17 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
             // While a task runs, the Dynamic Island alone owns status, timer and Stop.
             if(health!="Online"&&!busy&&!queueRunning) Text(uiStatusLabel(health),color=AksaraSemanticColour.status(health),fontSize=11.sp)
             val settingsDescription=if(showSettings)uiLabel("Close settings","Tutup tetapan") else uiLabel("Settings","Tetapan")
-            if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=settingsDescription}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentGold)}
+            if(usable&&!busy&&!queueRunning) IconButton(onClick={if(!showSettings)settingsReturn=scroll.value;showSettings=!showSettings;settings=false;providerSetup=false;advanced=false;showLogs=false},modifier=Modifier.size(32.dp).semantics{contentDescription=settingsDescription}){AksaraIcon(if(showSettings)"close" else "settings",Modifier.size(16.dp),agentInk)}
             if(onTerminal!=null&&!showSettings)TextButton(onClick=onTerminal,contentPadding=PaddingValues(horizontal=8.dp,vertical=0.dp),modifier=Modifier.height(32.dp)){Text(uiLabel("Terminal","Terminal"),color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=11.sp)}
         }
         if(busy&&s.operation!="install"){
             val live=if(s.status=="Cancelling")uiLabel("Cancelling…","Membatalkan…") else uiLabel(s.liveActivity.english,s.liveActivity.malay)
             AksaraText(live,Modifier.fillMaxWidth().aksaraMotionChange(live),color=uiTextColor(agentText),size=12f,weight=500,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
-    Box(Modifier.weight(1f).fillMaxWidth()){
-    Column(Modifier.fillMaxSize().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
+    val edgeRoom=remember{EdgeRoom()}
+    val edge=rememberScrollEdge(edgeRoom,topSoft=14.dp,bottomSoft=18.dp,dissolve=52.dp)
+    Box(Modifier.weight(1f).fillMaxWidth().edgeRoom(edgeRoom)){
+    Column(Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,remember(scroll){scroll.beyond()}).verticalScroll(scroll).padding(top=edge.top,bottom=edge.bottom),verticalArrangement=Arrangement.spacedBy(5.dp)) content@{
         if(!controller.historyReady(slot)){Text(uiLabel("Loading agent history…","Memuatkan sejarah agent…"),color=uiTextColor(agentMuted),fontSize=11.sp);return@content}
         if(vm.status!="Ready"){
             Text(uiLabel("Initialize Ubuntu in Main Session first.","Initialize Ubuntu dalam Main Session dahulu."),color=uiTextColor(agentMuted),fontSize=12.sp);return@content
@@ -313,7 +315,7 @@ internal fun CortexNativeAgentPanel(slot:CortexSlot,vm:CortexPreviewViewModel,mo
         if(!busy)s.project?.let{project->
             AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick{onArtifacts(project.folder)},radius=12.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
                 Row(Modifier.fillMaxWidth().padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    AksaraIcon("folder",Modifier.size(20.dp),agentGold)
+                    AksaraIcon("folder",Modifier.size(20.dp),agentInk)
                     Column(Modifier.weight(1f)){
                         AksaraText(project.folder.substringAfterLast('/'),color=uiTextColor(agentText),size=12f,weight=550,maxLines=1,overflow=TextOverflow.Ellipsis)
                         AksaraText((if(project.existing)uiLabel("Existing project folder","Folder projek sedia ada") else uiLabel("New project folder","Folder projek baharu"))+" · "+

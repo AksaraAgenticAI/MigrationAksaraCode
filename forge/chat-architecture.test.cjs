@@ -45,7 +45,15 @@ function ownershipErrors(sources) {
     errors.push("Final streamed text must be flushed before durable save");
   if(!/archiveMutex\.withLock\s*\{\s*contextMutex\.withLock\s*\{\s*pendingMutex\.withLock/.test(sources.ChatLocalEraseCoordinator))
     errors.push("Erase lock order changed");
-  if(!/derivedContext\.clearDerivedContext\(\)[\s\S]*?contextStore\.save\(cleared\)[\s\S]*?store\.save\(plan\.archive, plan\.starts\)/.test(sources.ChatSessionMutationCoordinator))
+  // Scope this invariant to session deletion, not the separate message-removal path.
+  // Clearing a permanent chat rebuilds its empty local anchor in the retained snapshot.
+  const deletion=sources.ChatSessionMutationCoordinator.split("suspend fun deleteSession(")[1]?.split("suspend fun deleteMessage(")[0]??"";
+  const derivedClear=deletion.indexOf("derivedContext.clearDerivedContext()");
+  const summarySave=deletion.indexOf("contextStore.save(cleared)");
+  const archiveWrites=Array.from(deletion.matchAll(/\bstore\.save\s*\(/g));
+  const archiveSave=archiveWrites[0]?.index??-1;
+  if(derivedClear<0||summarySave<=derivedClear||archiveSave<=summarySave||archiveWrites.length!==1||
+      !/val retained=if\(clearPermanent\)DefaultPinnedChats\.ensure\(SessionSnapshot\(plan\.archive,plan\.starts\),System\.currentTimeMillis\(\)\) else SessionSnapshot\(plan\.archive,plan\.starts\)[\s\S]*?store\.save\(retained\.messages, retained\.sessionStarts\)/.test(deletion))
     errors.push("Session deletion must clear derived context before canonical archive");
   if(!/withTimeout\(if\(hasPersonalSession\)ChatTransportBudget\.DIRECT_COLLECTION_TIMEOUT_MS else ChatTransportBudget\.gatewayCollectionTimeoutMs\(api\.origin\)\)\{\s*events\.collect[\s\S]*?\}\s*\}\s*(?:\/\/[^\n]*\n\s*)*(?:handoffEvent\?\.let\{consumeEvent\(it\)\}|var next=handoffEvent\s*\n\s*var steps=0\s*\n\s*while\(next!=null&&isCurrentRequest\(\)\))/.test(sources.ChatInferenceTransport))
     errors.push("Typed handoff must execute after transport collection releases scheduler");
@@ -73,6 +81,15 @@ test("Chat architecture guard rejects duplicate engine, detached scope and lock 
   assert.notEqual(moved,nested.ChatInferenceTransport);
   nested.ChatInferenceTransport=moved;
   assert.ok(ownershipErrors(nested).some(e=>e.includes("Typed handoff")));
+  const earlyDelete=sources();
+  earlyDelete.ChatSessionMutationCoordinator=earlyDelete.ChatSessionMutationCoordinator.replace("derivedContext.clearDerivedContext()", "store.save(plan.archive, plan.starts)\n                derivedContext.clearDerivedContext()");
+  assert.ok(ownershipErrors(earlyDelete).some(e=>e.includes("Session deletion")));
+  const missingSummary=sources();
+  missingSummary.ChatSessionMutationCoordinator=missingSummary.ChatSessionMutationCoordinator.replace("contextStore.save(cleared)", "/* summary save omitted */");
+  assert.ok(ownershipErrors(missingSummary).some(e=>e.includes("Session deletion")));
+  const wrongSnapshot=sources();
+  wrongSnapshot.ChatSessionMutationCoordinator=wrongSnapshot.ChatSessionMutationCoordinator.replace("store.save(retained.messages, retained.sessionStarts)", "store.save(plan.archive, plan.starts)");
+  assert.ok(ownershipErrors(wrongSnapshot).some(e=>e.includes("Session deletion")));
   const inverted=sources();
   inverted.ChatLocalEraseCoordinator=inverted.ChatLocalEraseCoordinator.replace("archiveMutex.withLock","pendingMutex.withLock");
   assert.ok(ownershipErrors(inverted).some(e=>e.includes("lock order")));
