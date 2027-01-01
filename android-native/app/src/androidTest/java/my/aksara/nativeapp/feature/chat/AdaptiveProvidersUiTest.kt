@@ -153,15 +153,17 @@ class AdaptiveProvidersUiTest {
     }
 
     @Test fun editorialJournalStatusFollowsTheNameInEveryThemeEvenInNarrowCards() {
+        // Read before the scene: effects of this rule go on in the thread that read the file, not in the main thread as in the
+        // app, and a list that is written there while the grid is laid out never reaches it.
+        val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val inventory=kotlinx.coroutines.runBlocking { OpenSourceInventory.load(context) }
         lateinit var shown:OpenSourceJournalState
         scene("default") {
             val journal=rememberOpenSourceJournal();shown=journal
             LazyVerticalGrid(GridCells.Fixed(1),Modifier.width(280.dp).testTag("journal")) { openSourceJournal(journal,{}) {} }
         }
-        val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
-        val inventory=kotlinx.coroutines.runBlocking { OpenSourceInventory.load(context) }
         assertTrue("the build wrote every list",OpenSourceList.entries.all{(inventory.counts[it]?:0)>0})
-        // The Journal reads the same lists by itself, and its cards exist only after that.
+        // The Journal asks for the same lists by itself, and its cards exist only after that.
         compose.waitUntil(30_000) { shown.inventory!=null }; compose.waitForIdle()
         val entries=inventory.apps.map{it.name to ("Integrated" to "Diintegrasi")}+
             listOf("CoinGecko" to ("Reference" to "Rujukan"),"Securities Commission Malaysia" to ("Reference" to "Rujukan"))
