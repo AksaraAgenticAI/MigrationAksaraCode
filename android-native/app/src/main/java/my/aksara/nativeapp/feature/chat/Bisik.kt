@@ -36,7 +36,7 @@ internal fun bisikState(a: WorkspaceActivity?, failure: String?): String = when 
     a.label == "Model" && a.status == "Verifying Model" -> "Verifying"
     a.label == "Model" && a.status == "Waiting for Network" -> "Reconnecting"
     a.label == "Cortex" || a.label == "Ubuntu" -> "Executing"
-    a.label == "Research" -> "Searching"
+    a.label == "Gutenberg" -> "Downloading"
     a.label == "Generate Image" -> "Creating"
     a.label == "Generate Video" -> "Rendering"
     a.label == "Notice" -> "Idle"

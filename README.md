@@ -65,6 +65,8 @@ Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference that is sp
 
 ### Explore Aksara
 
+Ask in Chat or Voice Chat to open an app, search in it or save a draft, poem, Studio prompt or empty video project. A save is shown first and needs your tap.
+
 | Application | What it is for |
 | --- | --- |
 | Mochy | Music, with lyrics |

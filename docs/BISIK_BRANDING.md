@@ -7,6 +7,7 @@ Source: the owner's [Aksara-Mascot](https://github.com/AksaraAgenticAI/Aksara-Ma
 
 - `bisik_brand.webp`: 512² transparent full-colour mark, original aspect ratio, used by About, Voice, Update and shortcuts.
 - `bisik_launcher_foreground.webp`: 648², scaled and centred in Android's 108 dp adaptive frame; all visible pixels fit the centred 66 dp safe circle (maximum radial extent 31.92 dp). Shared by launcher and Android/Compose splash. Cream background uses the existing launcher colour.
+- The in-app splash plays the existing `bisik/Searching.webp` (Bisik with the magnifying glass) in the place and size of that still mark, which shows first and fades out when the clip is ready. It does not lengthen the splash, a touch still ends it, playback stops and its memory is released when the splash closes, and reduced motion keeps the still mark.
 - `bisik_launcher_monochrome.png` and `bisik_brand_monochrome.png`: same alpha silhouette for Android themed launcher and Quick Settings tile, respectively.
 - Original calligraphy assets (`aksara_icon_transparent`, `aksara_logo_dark`, `aksara_launcher_*`, `aksara_mark_*`, `aksara_launch_*`) remain unmodified as legacy artwork, not the product's active identity.
 

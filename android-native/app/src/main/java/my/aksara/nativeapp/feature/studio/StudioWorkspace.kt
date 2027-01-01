@@ -213,6 +213,15 @@ fun StudioContent() {
     var enhancing by remember{mutableStateOf(false)}
     my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Studio Prompt",enhancing){enhanceJob?.cancel()}
     LaunchedEffect(enhancing){my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("studio.enhance",if(enhancing)"running" else "idle")}
+    // A prompt the owner approved in Chat or Voice. It is only written here; making the image stays the owner's button.
+    val handed=my.aksara.nativeapp.feature.chat.ExploreLaunch.words[my.aksara.nativeapp.feature.dashboard.DashboardModules.STUDIO_ROUTE]
+    LaunchedEffect(handed){
+        if(handed!=null){
+            enhanceJob?.cancel();enhanced=null
+            page=StudioPage.GENERATE.name;prompt=handed
+            my.aksara.nativeapp.feature.chat.ExploreLaunch.words.remove(my.aksara.nativeapp.feature.dashboard.DashboardModules.STUDIO_ROUTE)
+        }
+    }
     // One presentation route; no independent flags that can stack native dialogs.
     var studioDialog by remember{mutableStateOf<String?>(null)}
     var confirmDelete by remember{mutableStateOf<String?>(null)}

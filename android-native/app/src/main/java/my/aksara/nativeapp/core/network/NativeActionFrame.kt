@@ -10,7 +10,7 @@ import org.json.JSONObject
 internal object NativeActionSchema {
     val all=setOf("chat","studio.generate","studio.history","system.monitor","system.registry","linux.inventory","linux.probe","explorer.list",
         "provider.health","deep_research","today.crypto","today.github","web.read","web.crawl","web.search","live.weather","live.prayer",
-        "media.generate","task.run","connector.use","memory.manage","media.control","media.play","explore.read")
+        "media.generate","task.run","connector.use","memory.manage","media.control","media.play","explore.read","explore.open","explore.save")
     /** Live facts change; offered actions are the model's live capability (mirrors the gateway contract). */
     const val LIVE_GROUNDING="Current or live facts (prayer times, weather, prices, recent events, current releases) come from the offered actions, never from memory or estimation. When a live or web action is offered, do not say you lack internet or real-time access; use the action. When none is offered, say live data is not enabled for this turn instead of guessing."
     /** Registration id grammar of the MCP registry; the id must also be one issued to this turn. */
@@ -34,7 +34,10 @@ internal object NativeActionSchema {
     private fun text(prompt:String,max:Int,required:Boolean)=(!required||prompt.isNotBlank())&&prompt.length<=max
 
     /** A status that takes no words stays the same whatever a model adds, for example "battery" (mirrors the gateway). */
-    fun promptOf(action:String,prompt:String)=if(action in withoutWords)"" else prompt
+    fun promptOf(action:String,prompt:String)=if(action in withoutWords)"" else if(action!="explore.save")prompt
+        else prompt.replace("\r\n","\n").replace('\r','\n').replace("\t","    ")
+    /** What an opening keeps of its words: an app without a search of its own still opens (mirrors the gateway). */
+    fun openingWords(module:String,prompt:String)=if(ExploreReaders.capabilities[module]?.open=="app")"" else prompt
 
     /** Argument grammar per typed action. Values are closed sets or bounded text; never a command line. */
     fun validPrompt(action:String,prompt:String):Boolean {
@@ -45,6 +48,8 @@ internal object NativeActionSchema {
             "task.run"->text(prompt,4000,true)
             "connector.use"->text(prompt,2000,true)
             "explore.read"->text(prompt,200,false)&&prompt.none{it.isISOControl()}
+            "explore.open"->prompt.none{it.isISOControl()}&&if("://" in prompt)pageAddress.matches(prompt)&&prompt.length<=ExploreReaders.MAX_ADDRESS else prompt.length<=ExploreReaders.MAX_WORDS
+            "explore.save"->text(prompt,ExploreReaders.MAX_TEXT,false)
             "web.search"->text(prompt,800,false)&&!prompt.contains("://")
             "web.read"->pageAddress.matches(prompt)
             "live.weather","live.prayer"->text(prompt,55,false)&&!prompt.contains("://")&&'\n' !in prompt
@@ -82,7 +87,8 @@ internal object NativeActionSchema {
             "media.generate"->setOf("kind","size","quality","aspect","seconds","resolution","voice","reference")
             "task.run"->setOf("mode")
             "connector.use"->setOf("connector")
-            "explore.read"->setOf("module")
+            "explore.read","explore.open"->setOf("module")
+            "explore.save"->setOf("module","title")
             "memory.manage"->setOf("op","target","value","topic","kind")
             else->emptySet()
         }
@@ -120,6 +126,20 @@ internal object NativeActionSchema {
                 if(need.any{out.getString(it).isEmpty()})return null
             }
             "explore.read"->out.put("module",choice(json,"module",exploreModules,true)?:return null)
+            "explore.open"->{
+                val module=choice(json,"module",ExploreReaders.opens,true)?:return null
+                if(json.optString("prompt").contains("://")&&ExploreReaders.capabilities.getValue(module).open!="web")return null
+                out.put("module",module)
+            }
+            "explore.save"->{
+                val module=choice(json,"module",ExploreReaders.saves,true)?:return null
+                val title=bounded(json,"title",ExploreReaders.MAX_TITLE)?:return null
+                when(ExploreReaders.capabilities.getValue(module).save){
+                    "project"->if(title.isEmpty())return null
+                    "prompt"->if(json.optString("prompt").trim().length>ExploreReaders.MAX_STUDIO)return null
+                }
+                out.put("module",module).put("title",title)
+            }
             "connector.use"->{
                 val id=json.opt("connector") as? String?:return null
                 if(!id.matches(connectorId))return null
@@ -138,6 +158,8 @@ internal object NativeActionSchema {
         "media.generate"->"media.generate (with the owner's personal media provider; kind: "+mediaKinds.joinToString("|")+"; prompt: complete faithful generation prompt that carries forward the details of any earlier generated asset the user refers to, changing only what they asked; edit, animate and transcribe use the attached file; optional size (WxH), quality (low|medium|high|xhigh|max), aspect (W:H), seconds, resolution, voice only when the user stated them)"
         "task.run"->"task.run (autonomous multi-step task or file artifact; mode: "+taskModes.joinToString("|")+"; prompt: the user's complete objective)"
         "explore.read"->"explore.read ("+exploreHelp+")"
+        "explore.open"->ExploreReaders.OPEN_HELP
+        "explore.save"->ExploreReaders.SAVE_HELP
         "connector.use"->"connector.use (use one of the owner's registered MCP connectors; connector: its id; prompt: the operation the user wants on that service; reads and writes still need the owner's approval)"
         "memory.manage"->"memory.manage (change the owner's saved memory only when they ask to remember, correct, update or forget something about themselves; op: add|replace|delete; target: the topic of the saved entry it changes, as written in the saved memory, also when they do not name it (they moved: the entry about where they live); value: only the owner's own words from this message, the new fact alone, never the sentence around it; topic: a short name for what the value is, the same as an entry that is already there; add puts a further value next to an existing one, replace takes its place; for delete, target is quoted from their message; without this action never say that something was saved, changed or forgotten; kind: fact|preference; prompt empty)"
         "today.crypto"->"today.crypto (live crypto price; prompt: comma list of "+cryptoSymbols.joinToString(",")+" or empty for all)"
@@ -198,6 +220,11 @@ internal object NativeActionSchema {
                 properties.put("kind",enum(listOf("fact","preference"),"Kind of entry (add)"))
             }
             "explore.read"->{properties.put("module",enum(exploreModules,"Named Explore destination"));required.put("module")}
+            "explore.open"->{properties.put("module",enum(ExploreReaders.opens,"App to open"));required.put("module")}
+            "explore.save"->{
+                properties.put("module",enum(ExploreReaders.saves,"App that receives it"));required.put("module")
+                properties.put("title",str("Short name, at most "+ExploreReaders.MAX_TITLE+" characters; required for editor"))
+            }
             "connector.use"->{properties.put("connector",enum(connectors.map{it.first},
                 "Registered connector: "+connectors.joinToString{(id,name)->"$id=$name"}));required.put("connector")}
         }
@@ -284,7 +311,7 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
         if(!rest.startsWith(marker))return Result.Invalid(visible)
         var body=rest.removePrefix(marker).trim()
         body=body.removePrefix("```json").removePrefix("```").trim().removeSuffix("```").trim()
-        if(body.length>6000)return Result.Invalid(visible)
+        if(body.length>MAX_BODY)return Result.Invalid(visible)
         val tokener=org.json.JSONTokener(body)
         val json=try{tokener.nextValue() as? JSONObject}catch(_:Exception){null}?:return Result.Invalid(visible)
         // Anything after the object other than an identical repeated frame is ambiguous.
@@ -310,6 +337,8 @@ internal class NativeActionFrame(private val actions:Collection<String>,nonce:St
 
     internal companion object {
         const val PREFIX="[[AKSARA_ACTION_"
+        /** Room for a whole page that is handed over to an app (mirrors the gateway). */
+        private const val MAX_BODY=26_000
         private val token=Regex("""\[\[AKSARA_ACTION_[0-9a-f]{32}]]""")
         private val partial=Regex("""\[\[AKSARA_ACTION_[0-9a-f]{0,32}]?$""")
         internal data class Cut(val safe:Int,val control:Int)

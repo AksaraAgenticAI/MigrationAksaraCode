@@ -85,6 +85,15 @@ private data class Section(val title:String,val paragraphs:List<String>)
     val poems=collection?.let{own+it}
     val open=poems.orEmpty().indexOfFirst{it.id==selected}
     val draft=paper.document
+    // Words from a request: the poem of that name, or else a search for them.
+    val asked=my.aksara.nativeapp.feature.chat.ExploreLaunch.words[my.aksara.nativeapp.feature.dashboard.DashboardModules.LITERATURE_ROUTE]
+    LaunchedEffect(asked,poems!=null){
+        if(asked!=null&&poems!=null&&paper.document==null){
+            val named=poems.singleOrNull{it.title.equals(asked,true)}?.id
+            selected=named;query=if(named==null)asked.take(100) else ""
+            my.aksara.nativeapp.feature.chat.ExploreLaunch.words.remove(my.aksara.nativeapp.feature.dashboard.DashboardModules.LITERATURE_ROUTE)
+        }
+    }
     var card by remember{mutableStateOf<Poem?>(null)}
     var renaming by rememberSaveable{mutableStateOf(false)}
     var deleting by rememberSaveable{mutableStateOf(false)}

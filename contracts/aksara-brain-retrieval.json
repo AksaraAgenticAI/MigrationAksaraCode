@@ -56,8 +56,7 @@
    },
    "ranked": [
     "memory-retrieval",
-    "conversation-history",
-    "aksara-dashboard"
+    "conversation-history"
    ]
   },
   {
@@ -687,8 +686,8 @@
    },
    "ranked": [
     "provider-access",
-    "execution-paid-media",
     "byok-adaptive",
+    "execution-paid-media",
     "ilmu-ai"
    ]
   },
@@ -801,6 +800,7 @@
    },
    "ranked": [
     "studio-antara",
+    "explore-actions",
     "aksara-dashboard"
    ]
   },
@@ -1112,9 +1112,9 @@
    },
    "ranked": [
     "execution-local-media",
-    "document-intelligence",
     "cortex-workstation",
-    "studio-antara"
+    "document-intelligence",
+    "integrated-apps"
    ]
   },
   {
@@ -1270,7 +1270,7 @@
     "liquid-touch",
     "feature-status",
     "local-runtimes",
-    "cortex-agents"
+    "execution-editor-debugger"
    ]
   },
   {
@@ -2029,7 +2029,7 @@
     "voice-audio",
     "retired-features",
     "listening",
-    "ilmu-ai"
+    "explore-actions"
    ]
   },
   {
@@ -2054,7 +2054,7 @@
     "explore-content",
     "today-library",
     "aksara-dashboard",
-    "writing-studio"
+    "explore-actions"
    ]
   },
   {
@@ -2080,8 +2080,8 @@
     "live-translation",
     "dreaming-memory",
     "integrated-apps",
-    "today-library",
-    "document-intelligence"
+    "document-intelligence",
+    "today-library"
    ]
   },
   {
@@ -2146,6 +2146,30 @@
     "sara-character",
     "customization",
     "conversation-history"
+   ]
+  },
+  {
+   "id": "explore-actions-ms",
+   "question": "Boleh tak kau simpankan puisi ni dan bukakan Stream?",
+   "expect": {
+    "first": "explore-actions"
+   },
+   "ranked": [
+    "explore-actions",
+    "aksara-dashboard",
+    "writing-studio",
+    "explore-content"
+   ]
+  },
+  {
+   "id": "explore-actions-en",
+   "question": "Why must I tap Save before you save this poem to an app?",
+   "expect": {
+    "first": "explore-actions"
+   },
+   "ranked": [
+    "explore-actions",
+    "writing-studio"
    ]
   }
  ]

@@ -184,16 +184,24 @@ private fun gutenbergPages(text:String):List<String>{
     val prefs=remember(context){context.getSharedPreferences("gutenberg_reader",Context.MODE_PRIVATE)}
     suspend fun refresh(){saved=withContext(Dispatchers.IO){localGutenbergBooks(context)};loaded=true}
     LaunchedEffect(Unit){refresh()}
+    val asked=ExploreLaunch.words[my.aksara.nativeapp.feature.dashboard.DashboardModules.GUTENBERG_ROUTE]
+    LaunchedEffect(asked){
+        if(asked!=null){
+            readingId=0;detailId=0;tab="Discover";search=asked
+            ExploreLaunch.words.remove(my.aksara.nativeapp.feature.dashboard.DashboardModules.GUTENBERG_ROUTE)
+        }
+    }
     fun find(id:Int)=(gutenbergFeatured+saved).firstOrNull{it.id==id}?:GutenbergBook(id,"Gutenberg #$id","")
     fun read(book:GutenbergBook){readingId=book.id;notice=null}
     fun download(book:GutenbergBook){
         if(downloading!=null)return
         downloading=book.id;notice=null
         scope.launch{
+            NativeRuntimeBus.publish("gutenberg.download","running")
             try{downloadGutenberg(context,book.id);refresh()}
             catch(e:CancellationException){throw e}
             catch(_:Exception){notice=backgroundUiLabel(context,"Download unavailable. Open the source to check other formats.","Muat turun tidak tersedia. Buka sumber untuk format lain.")}
-            finally{downloading=null}
+            finally{downloading=null;NativeRuntimeBus.publish("gutenberg.download","idle")}
         }
     }
     fun back(){if(readingId>0)readingId=0 else if(detailId>0){detailId=0;notice=null} else onClose()}

@@ -135,7 +135,7 @@ internal class ProviderToolCalls(private val provider:String) {
 
     companion object {
         const val MAX_CALLS=8
-        const val MAX_ARGUMENT_CHARS=6000
+        const val MAX_ARGUMENT_CHARS=26_000
         private fun appendBounded(target:StringBuilder,value:String,max:Int){
             if(target.length+value.length>max)throw IOException("Provider tool arguments exceed local limit")
             target.append(value)

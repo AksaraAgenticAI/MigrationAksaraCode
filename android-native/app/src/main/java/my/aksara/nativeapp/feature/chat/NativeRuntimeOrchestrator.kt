@@ -53,7 +53,7 @@ internal object NativeRuntimeBus {
     private fun isActiveStatus(status:String)=status.lowercase(Locale.ROOT) in setOf(
         "running","active","queued","starting","connecting","reconnecting","listening","thinking","speaking",
         "recording","capturing","processing","installing","downloading","waiting-network","authorizing","verifying",
-        "generating","synthesizing","playing","finalizing","saving","checking","cancelling"
+        "generating","synthesizing","playing","finalizing","saving","restoring","checking","cancelling"
     )
     /** Shared metadata only: agents retain independent lifecycle and credentials. */
     fun publishAgentState(agent:String,status:String,elapsedMs:Long=0){

@@ -246,15 +246,15 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
     if(runtime.latest[PageRefresh.MODULE]?.status=="running")add(WorkspaceActivity("Refresh","Refreshing"))
     if(runtime.latest["writing.export"]?.status=="running")add(WorkspaceActivity("Typewriter","Exporting document",module="writing"))
     if(runtime.latest["studio.enhance"]?.status=="running")add(WorkspaceActivity("Studio Prompt","Enhancing Prompt",module="studio"))
-    if(runtime.latest["research.workspace"]?.status=="running"){
-        val phase=runtime.latest["research.workspace.phase"]?.status
-        val current=runtime.latest["research.workspace.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..DeepResearchEngine.angles.size}
-        add(WorkspaceActivity("Research",if(phase=="synthesizing")"Synthesizing Evidence" else "Researching Sources",
-            progress=if(phase=="synthesizing")null else current?.let{UnifiedNotificationEngine.Progress(it,DeepResearchEngine.angles.size)},
-            startedAtElapsedMs=runtime.latest["research.workspace"]?.startedAtElapsedMs?.takeIf{it>0},
-            thought=if(phase=="synthesizing")ThoughtState.THINKING else ThoughtState.SEARCHING))
+    when(runtime.latest["backup.operation"]?.status){
+        "saving"->add(WorkspaceActivity("Backup",if(english)"Saving backup" else "Menyimpan backup",startedAtElapsedMs=runtime.latest["backup.operation"]?.startedAtElapsedMs?.takeIf{it>0}))
+        "restoring"->add(WorkspaceActivity("Backup",if(english)"Restoring backup" else "Memulihkan backup",startedAtElapsedMs=runtime.latest["backup.operation"]?.startedAtElapsedMs?.takeIf{it>0}))
     }
-    if(runtime.latest["media.process"]?.status=="running")add(WorkspaceActivity("Media","Processing Media"))
+    when(runtime.latest["cortex.backup"]?.status){
+        "saving"->add(WorkspaceActivity("Cortex Backup",if(english)"Saving backup" else "Menyimpan backup",startedAtElapsedMs=runtime.latest["cortex.backup"]?.startedAtElapsedMs?.takeIf{it>0}))
+        "restoring"->add(WorkspaceActivity("Cortex Backup",if(english)"Restoring backup" else "Memulihkan backup",startedAtElapsedMs=runtime.latest["cortex.backup"]?.startedAtElapsedMs?.takeIf{it>0}))
+    }
+    if(runtime.latest["gutenberg.download"]?.status=="running")add(WorkspaceActivity("Gutenberg",if(english)"Downloading book" else "Memuat turun buku",module="gutenberg"))
     if(runtime.latest["mcp.configuration"]?.status=="running")add(WorkspaceActivity("MCP","Configuring MCP"))
     when(runtime.latest["connector.configuration"]?.status){
         "authorizing"->add(WorkspaceActivity("Connector",if(english)"Authorizing Connector" else "Membenarkan Connector"))
@@ -270,11 +270,6 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
         add(WorkspaceActivity("Voice Notes",when(phase){"permission"->"Waiting for microphone permission";"preparing"->"Preparing audio";"transcribing"->"Transcribing audio";else->"Recording"}))
     }
     if(runtime.latest["voice.translation"]?.status=="running")add(WorkspaceActivity("Live Translation","Live Translation"))
-    if(runtime.latest["linux.install"]?.status=="installing") {
-        val percent=runtime.latest["linux.install.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
-        add(WorkspaceActivity("Linux",workspaceProgressLabel("Installing Runtime",percent?.toString()),progress=percent?.takeIf{it<100}?.let{UnifiedNotificationEngine.Progress(it,100)}))
-    }
-    if(runtime.latest["linux.storage"]?.status=="running")add(WorkspaceActivity("Linux Storage","Processing Linux Storage"))
     runtime.latest["model.operation"]?.status?.takeIf{it in setOf("downloading","waiting-network","activating","deactivating","removing")}?.let{operation->
         val percent=runtime.latest["model.progress"]?.status?.toIntOrNull()?.takeIf{it in 0..100}
         val status=if(operation=="waiting-network")"Waiting for Network" else if(operation=="downloading"&&percent!=null)if(percent==100)"Verifying Model" else "Downloading Model · $percent%" else operation.replaceFirstChar{it.uppercase()}+" Model"
@@ -506,7 +501,7 @@ internal fun activityIcon(label:String):String=when(label){
     "Voice","Voice Notes","Microphone","Live Translation"->"mic"
     "Generate Image","Studio Prompt"->"photos"
     "Refresh"->"refresh"
-    "Linux","Linux Storage","Ubuntu","Cortex","Python"->"terminal"
+    "Ubuntu","Cortex","Cortex Backup","Python"->"terminal"
     else->"activity"
 }
 

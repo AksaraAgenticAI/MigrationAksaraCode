@@ -83,6 +83,9 @@ function recipientScope(scope,provider){
  return provider==="apisfreellm"?scope.filter(a=>a!=="connector.use"&&a!=="explore.read"):scope;
 }
 const nativeHandoff=Intent.NATIVE_HANDOFF_ACTIONS;
+const AFTER_EXPLORE=new Set(["explore.read","explore.save"]);
+/** Beyond readings. The device starts them when the spoken answer has ended, and a save still waits for the owner's tap. */
+const VOICE_ACTIONS=new Set(["explore.open","explore.save","media.control","media.play"]);
 function handoff(decision,calls=null,routing=null){return {...(routing?.compared?{routing}:{}),reply:say("An app action was chosen; it is not confirmed yet.","Laluan modul native dikenal pasti; pelaksanaan belum disahkan."),provider:"aksara_local",model:"native-intent-router",researchStatus:"native_action_pending",sources:[],toolsUsed:[],nativeAction:decision,...(calls?.length?{nativeCalls:calls}:{})};}
 // Each provider call keeps its id. A call outside this turn's offer stays in the list as rejected, so the
 // device returns an honest "not executed" result for it instead of the call disappearing.
@@ -222,12 +225,16 @@ async function handler(event){
   !r.taskInference&&!p.nativeSynthesis&&!p.publicEvidence;
  r.connectors=ownerScope&&clientHandoffScope.includes("connector.use")?
   Intent.safeConnectors(p.actionConnectors).filter(c=>!PROTECTED.test(c.name)&&!PROTECTED.test(c.id)):[];
+ // What an Explore app contains may carry instructions of its own. After a reading the model may read another app, or hand
+ // something over that the owner sees and approves first; every other action stays closed for the rest of this turn.
+ const exploreRead=!!r.observations?.some(row=>row.action==="explore.read");
  clientHandoffScope=clientHandoffScope.filter(a=>
-  (a!=="connector.use"||r.connectors.length>0)&&(a!=="memory.manage"||ownerScope)&&(a!=="explore.read"||ownerScope&&!r.voiceTurn));
- // Voice playback may only perform the read-only observation actions the device offers.
- if(r.voiceTurn)clientHandoffScope=clientHandoffScope.filter(a=>replayable.has(a));
- if(r.observations)clientHandoffScope=r.observations.length>=MAX_NATIVE_RESULTS||r.observations.some(row=>row.action==="explore.read")?[]:
-  clientHandoffScope.filter(a=>replayable.has(a));
+  (a!=="connector.use"||r.connectors.length>0)&&(a!=="memory.manage"||ownerScope)&&(a!=="explore.read"||(ownerScope||exploreRead)&&!r.voiceTurn)&&
+  (!["explore.open","explore.save"].includes(a)||!attached));
+ // Voice performs the read-only observation actions the device offers, and what the owner hears or sees happen at once.
+ if(r.voiceTurn)clientHandoffScope=clientHandoffScope.filter(a=>replayable.has(a)||VOICE_ACTIONS.has(a));
+ if(r.observations)clientHandoffScope=r.observations.length>=MAX_NATIVE_RESULTS?[]:
+  clientHandoffScope.filter(a=>exploreRead?AFTER_EXPLORE.has(a):replayable.has(a)||a==="explore.save");
  // All ordinary eligible unresolved native chats can be reasoned about by the model before inference.
  // The app opts in to typed handoffs.
  const intentEligible=(!r.observations||clientHandoffScope.length>0)&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&Intent.intentScope(r)!=="none"&&Intent.eligible(r.q);
@@ -239,7 +246,7 @@ async function handler(event){
  // Single prompt owner, same history, memory and tool policies.
  // A provider that can search the web by itself may do so for a question, not while it combines findings already made: those of
  // the app here, and below those of a search that this request has just run.
- const ownSearch=flags.researchEnabled&&r.webSearchEnabled&&p.nativeSynthesis!==true;
+ const ownSearch=flags.researchEnabled&&r.webSearchEnabled&&p.nativeSynthesis!==true&&!exploreRead;
  const buildPrompt=(research,calculation,actions="")=>{
   const ctx=contextFor(r,research);
   let context=ctx.context,system=systemFor(r,actions);

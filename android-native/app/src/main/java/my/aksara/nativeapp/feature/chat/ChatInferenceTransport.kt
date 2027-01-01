@@ -58,7 +58,9 @@ internal class ChatInferenceTransport(
         // action's own consent path. A provider call or gateway handoff is never itself authorization.
         val offered=payload.optJSONArray("allowedNativeHandoffActions")?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}.orEmpty()
         // A direct model is offered the public search and page reading the gateway performs internally for its own providers.
-        fun admits(d:NativeActionDirective,direct:Boolean)=(d.action in offered||direct&&d.action in AdaptiveReadback.web&&!publicOnly)&&!hasEpisode&&
+        // After a reading of an Explore app only another reading or a save stays open, on every route: what was read may carry
+        // instructions of its own, and both of these are bounded by the owner's own rules and approval.
+        fun admits(d:NativeActionDirective,direct:Boolean,guarded:Boolean)=(!guarded||d.action in AdaptiveReadback.afterExplore)&&(d.action in offered||direct&&d.action in AdaptiveReadback.web&&!publicOnly)&&!hasEpisode&&
             SemanticNativeActions.webAllowed(d,webSearchEnabled)
         suspend fun execute(directive:NativeActionDirective):ChatEvent.Done?{
             val plan=SemanticNativeActions.authorizedHandoff(directive,question)
@@ -181,12 +183,13 @@ internal class ChatInferenceTransport(
             val preface=if(gateway)streamed.toString().trim() else current.reply
             if(!gateway&&preface.isNotBlank()&&!sawFirstDelta)consumeEvent(ChatEvent.Delta(preface))
             val step=mutableListOf<ActionTurnRun.Executed>()
+            val guarded=turnRun.results.any{ExploreContent.touched(it.toolsUsed)}
             for(call in turn.calls.take(ProviderToolCalls.MAX_CALLS)){
                 val d=call.directive
                 val prior=turnRun.prior(d)
                 val result=when{
                     prior!=null->prior.result
-                    d!=null&&admits(d,current.direct)&&finishedEvent==null->execute(d)
+                    d!=null&&admits(d,current.direct,guarded)&&finishedEvent==null->execute(d)
                     else->null
                 }
                 currentCoroutineContext().ensureActive()
@@ -204,7 +207,7 @@ internal class ChatInferenceTransport(
             // would replay identical results (a proposal loop), so the executed receipts conclude the turn.
             val repeatedOnly=ActionTurnRun.onlyRepeats(step)
             if(repeatedOnly)turnRun.audit+=("Repeated calls" to "Identical calls reused their results; no further provider round trip")
-            val exploreSharing=turnRun.results.none{it.toolsUsed.contains("explore.read")}||adaptiveSharingAllowed()
+            val exploreSharing=turnRun.results.none{ExploreContent.shared(it.toolsUsed)}||adaptiveSharingAllowed()
             val resume:(suspend (List<NativeActionTurn.Observation>)->kotlinx.coroutines.flow.Flow<ChatEvent>)?=when{
                 repeatedOnly->null
                 !exploreSharing||step.any{it.call.directive?.action=="explore.read"&&!AdaptiveReadback.approvedExplore(it)}->null
@@ -260,7 +263,7 @@ internal class ChatInferenceTransport(
                     else->r
                 }}
                 val proposes=done!=null&&(done.actionTurn!=null||done.nativeAction!=null)
-                if(done!=null&&(!proposes||turnRun.results.none{it.toolsUsed.contains("explore.read")})&&(proposes||done.reply.isNotBlank()&&(!gateway||done.provider==recipient))){
+                if(done!=null&&(proposes||done.reply.isNotBlank()&&(!gateway||done.provider==recipient))){
                     next=when{
                         // Further calls: a gateway handoff carries no text of its own; visible text is in the stream.
                         proposes&&gateway->done
@@ -342,7 +345,7 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
         return JSONObject(payload.toString()).apply{
             for(key in listOf("actionConnectors","actionAssets","inlineMemoryNonce","coarseLocation","priorResearchStatus"))remove(key)
             put("nativeResults",JSONArray(rows.toString()))
-            put("allowedNativeHandoffActions",JSONArray(if(results.any{it.toolsUsed.contains("explore.read")})emptyList<String>() else offered.intersect(AdaptiveReadback.reads).toList()))
+            put("allowedNativeHandoffActions",JSONArray(offered.intersect(if(results.any{ExploreContent.shared(it.toolsUsed)})AdaptiveReadback.afterExplore else AdaptiveReadback.reads+"explore.save").toList()))
         }
     }
     /** The provider's composed answer keeps everything the executed actions produced. */
@@ -360,7 +363,8 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
     /** No continuation: the executed receipts (with their metadata) are the answer, after any visible preface. */
     fun conclude(preface:String,current:ChatEvent.Done,gateway:Boolean):ChatEvent.Done = when{
         results.size==1&&preface.isBlank()->results.single().let{it.copy(nativeAudit=it.nativeAudit+audit)}
-        results.isNotEmpty()->carry(results.last().copy(reply=join(preface,results.joinToString("\n\n"){it.reply}),
+        // A text that was read for the provider is not the answer when something was done with it afterwards.
+        results.isNotEmpty()->carry(results.last().copy(reply=join(preface,results.filterNot{ExploreContent.shared(it.toolsUsed)}.ifEmpty{results}.joinToString("\n\n"){it.reply}),
             provider=results.last().provider,researchStatus=results.last().researchStatus))
         else->fallback(preface,current,gateway)
     }
@@ -395,7 +399,7 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
         const val MAX_ROUNDS=8
         const val INTERRUPTED_RESULTS="_The provider stopped before it finished. Results of the actions already run:_"
         /** Actions whose receipt is the complete outcome (an asset, a task, a saved memory, a player's button or song). */
-        val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage","media.control","media.play")
+        val GENERATIVE=setOf("studio.generate","media.generate","task.run","memory.manage","media.control","media.play","explore.open","explore.save")
         fun join(a:String,b:String)=listOf(a.trim(),b.trim()).filter{it.isNotEmpty()}.joinToString("\n\n")
         /**
          * A public endpoint goes on when it gets a reading, and also when nothing it asked for ran: it hears that and
@@ -414,6 +418,8 @@ internal object AdaptiveReadback {
         "linux.inventory","linux.probe","live.weather","live.prayer")
     /** Public evidence a direct model asks for; the gateway fetches it for its own providers. */
     val web=setOf("web.search","web.read")
+    /** What stays open once an Explore app was read in this turn (mirrors the gateway). */
+    val afterExplore=setOf("explore.read","explore.save")
     /** Mirrors the gateway NATIVE_RESULTS envelope (150000 characters at 8000 per result). */
     const val MAX_RESULTS=16
     /**
@@ -422,7 +428,7 @@ internal object AdaptiveReadback {
      * its connections would be the private context it was never approved for.
      */
     fun approvedExplore(e:ActionTurnRun.Executed)=e.call.directive?.action=="explore.read"&&e.result?.let{
-        it.provider=="aksara_local"&&!it.partial&&it.researchStatus=="native_observation"&&"explore.read" in it.toolsUsed
+        it.provider=="aksara_local"&&!it.partial&&it.researchStatus=="native_observation"&&ExploreContent.shared(it.toolsUsed)
     }==true
     fun informs(e:ActionTurnRun.Executed,standalone:Boolean=false)=e.result!=null&&e.call.directive?.action.let{it in reads||it in web||approvedExplore(e)}&&
         (!standalone||ActionDisclosure.published(e.call.directive))

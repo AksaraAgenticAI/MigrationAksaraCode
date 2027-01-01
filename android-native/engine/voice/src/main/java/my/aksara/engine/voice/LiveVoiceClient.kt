@@ -49,6 +49,8 @@ data class VoiceState(
     val captureFrameMs: Int = 40,
     val capturingAudio: Boolean = false,
     val playbackWriting: Boolean = false,
+    /** Answers of this session that were heard to their end; an interrupted one does not count. */
+    val spokenTurns:Int=0,
     val playbackLevel: Float = 0f,
     val latency:VoiceLatency=VoiceLatency(),
     val asrMetrics:VoiceAsrMetrics=VoiceAsrMetrics(null,null,null,null,null,null)
@@ -485,7 +487,7 @@ class LiveVoiceClient(
                     completedTurn=false
                     correctionPending=false
                     mutable.update{current->if(!focusSuspended&&current.phase!="paused")
-                        current.copy(phase=if(current.ready)"listening" else "paused",
+                        current.copy(spokenTurns=current.spokenTurns+1,phase=if(current.ready)"listening" else "paused",
                             message=if(current.ready)"Listening." else "Speech paused. Enable the microphone or hold to speak.") else current}
                 }
             }

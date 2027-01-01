@@ -13,7 +13,7 @@ internal object SemanticNativeActions {
         "explorer.list","provider.health","deep_research","today.crypto","today.github","live.weather","live.prayer")
 
     /** What this turn's route can actually execute. Capability IDs only; never arguments or context. */
-    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,/** A picture, audio or document came with the question. */ val attachment:Boolean=false,/** That file can itself be edited, animated or transcribed. */ val mediaReference:Boolean=false,val web:Boolean=true,val connectors:Boolean=false,val memory:Boolean=false,val player:Boolean=false,val songs:Boolean=false,val explore:Boolean=false)
+    data class Offer(val personal:Boolean=false,val personalMedia:Boolean=false,val publicSearch:Boolean=false,val tasks:Boolean=true,/** A picture, audio or document came with the question. */ val attachment:Boolean=false,/** That file can itself be edited, animated or transcribed. */ val mediaReference:Boolean=false,val web:Boolean=true,val connectors:Boolean=false,val memory:Boolean=false,val player:Boolean=false,val songs:Boolean=false,val explore:Boolean=false,/** Explore apps can be opened from this screen. */ val apps:Boolean=false)
     /** Actions that fetch from the public web; the owner's Web Search switch is authoritative for all of them. */
     val webActions=setOf("deep_research","web.search","web.read","web.crawl")
     /** Execution-boundary check, independent of what was offered or proposed. */
@@ -36,6 +36,7 @@ internal object SemanticNativeActions {
             // Both transports select from the authorized catalogue. MCP still pins and approves execution.
             if(offer.connectors)add("connector.use")
             if(offer.explore)add("explore.read")
+            if(offer.apps){add("explore.open");add("explore.save")}
             // Owner memory edits are applied natively from a grounded proposal; nothing leaves the device for this.
             if(offer.memory)add("memory.manage")
             // Only while a player is open: otherwise there is nothing to control.

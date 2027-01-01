@@ -66,12 +66,34 @@ test("Android and gateway expose the same complete Explore read vocabulary", () 
   const schema = intent.unifiedDeclaration(["explore.read"]).parameters.properties;
   assert.equal(Object.keys(readers).length, 22);
   assert.deepEqual(schema.module.enum, Object.keys(readers));
-  assert.match(readers.editor, /metadata only/);
-  assert.match(readers.today, /cached/);
+  assert.match(readers.editor.reads, /metadata only/);
+  assert.match(readers.today.reads, /cached/);
   for (const id of Object.keys(readers)) {
     const request = {action:"explore.read", module:id, prompt:""};
     assert.equal(intent.parse(JSON.stringify(request), "list")?.module, id);
   }
+});
+
+test("one capability list decides what each Explore app can be opened, read or saved to for", () => {
+  const caps = require("../gateway/netlify/functions/lib/explore-capabilities");
+  const generated = read("android-native/app/src/main/java/my/aksara/nativeapp/core/network/ExploreReaders.kt");
+  assert.deepEqual([...caps.OPENS].sort(), Object.keys(readers).filter(id => !id.startsWith("cortex-")).sort());
+  assert.deepEqual([...caps.SAVES].sort(), ["editor", "literature", "studio", "writing"]);
+  for (const [id, row] of Object.entries(readers)) {
+    assert.ok(["public", "draft", "private"].includes(row.access), id);
+    assert.ok(generated.includes(`"${id}"`), id);
+  }
+  // Nothing may be published by accident: these stay behind the approval card.
+  for (const id of ["browser", "firewall", "studio", "editor", "music", "streaming"]) assert.equal(readers[id].access, "private", id);
+});
+
+test("a save and every private reading go through the owner's approval", () => {
+  const actions = read(chat + "ChatTypedActions.kt"), explore = read(chat + "ExploreActions.kt");
+  assert.match(actions, /ExploreActions\.save\([\s\S]{0,260}host\.approve\(proposal\)/);
+  assert.match(actions, /!ExploreContent\.asks\(result\.access,action\.provider,offer\.personalRoute!=null\)\|\|host\.approve/);
+  const approval = explore.indexOf("val approved=approve("), refusal = explore.indexOf("if(!approved)return"), write = explore.indexOf("WritingDrafts.add(");
+  assert.ok(approval > 0 && approval < refusal && refusal < write, "nothing is written before the approval");
+  assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/voice/VoiceDeviceActions.kt"), /ExploreActions\.save\([^\n]*awaitMcpApproval/);
 });
 
 test("registry discovery cannot authorize reading or invent unintegrated readers", () => {

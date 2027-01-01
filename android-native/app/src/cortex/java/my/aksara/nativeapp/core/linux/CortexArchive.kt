@@ -29,7 +29,7 @@ internal object CortexArchive {
     internal fun tar(home:String,vararg first:String)=listOf("tar",*first,"--ignore-failed-read","--warning=no-file-ignored","--exclude-caches","--anchored")+
         (secrets+caches).map{"--exclude=./$it"}+listOf("-C",home,".")
 
-    /** tar still visits every file, and under PRoot a large home takes minutes. This ends only a tar that hangs;
+    /** tar still visits every file, and a large home takes minutes. This ends only a tar that hangs;
      * cancelling interrupts the wait at once. */
     internal const val MEASURE_TIMEOUT_MS=600_000L
     /** Bytes that would be stored. GNU tar does not read the files when it writes to /dev/null. */

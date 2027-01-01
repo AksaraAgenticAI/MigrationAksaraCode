@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.backup.*
+import my.aksara.nativeapp.feature.chat.NativeRuntimeBus
 
 /** One backup or restore at a time. It belongs to the workspace, so closing the page does not end it. */
 internal class CortexBackup(private val app:Application,private val scope:CoroutineScope,private val changed:()->Unit={}) {
@@ -95,15 +96,26 @@ internal class CortexBackup(private val app:Application,private val scope:Corout
         if(work!=Work.NONE)return
         stopRequested=false
         work=kind;moved=0;outcome=null;changed()
+        NativeRuntimeBus.publish(OPERATION,if(kind==Work.SAVING)"saving" else "restoring")
+        NativeRuntimeBus.cancellations.register(LABEL,this,::stop)
         job=scope.launch(start=CoroutineStart.UNDISPATCHED) {
             outcome=try {withContext(Dispatchers.IO){runInterruptible{block()}}}
                 catch(e:CancellationException){Outcome.Stopped}
                 catch(e:BackupException){if(isActive)Outcome.Refused(e.problem) else Outcome.Stopped}
                 catch(_:Exception){if(isActive)Outcome.Failed(kind==Work.SAVING) else Outcome.Stopped}
-                finally{work=Work.NONE;running=null;changed()}
+                finally{
+                    work=Work.NONE;running=null;changed()
+                    NativeRuntimeBus.cancellations.unregister(LABEL,this@CortexBackup)
+                    NativeRuntimeBus.publish(OPERATION,"idle")
+                }
         }
     }
-    private companion object { const val RESERVE=256L*1024*1024 }
+    private companion object {
+        const val RESERVE=256L*1024*1024
+        const val OPERATION="cortex.backup"
+        /** The name of this work in the Dynamic Island. */
+        const val LABEL="Cortex Backup"
+    }
 }
 
 private enum class BackupStep { START,SAVE,RESTORE }
