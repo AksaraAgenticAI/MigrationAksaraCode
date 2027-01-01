@@ -430,7 +430,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    providerTiming("upstream_headers",{streaming:!!onDelta,attemptMs:Date.now()-attemptStarted,
     model:provider.id===Ilmu.ID&&Object.hasOwn(Ilmu.MODELS,body.model)?body.model:null,remainingDeadlineMs:Math.max(0,deadline-Date.now())});
    if(onDelta){
-    acceptedStream=true;control.extend(deadline-Date.now());onAccepted?.();
+    acceptedStream=true;if(holds.length)holds.at(-1).outputBytes=0;control.extend(deadline-Date.now());onAccepted?.();
     // A model may think until the time is gone. While somebody else can still answer, it is left before that. Nothing was shown
     // and no action was proposed, so nothing is repeated.
     if(firstTextDeadline)textTimer=setTimeout(()=>{if(!emitted&&!acting&&!responseEnded){textless=true;control.extend(1);}},Math.max(1,firstTextDeadline-Date.now()));
@@ -456,6 +456,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
         chunk.choices.length===1&&(!chunk.choices[0]||chunk.choices[0].index!==undefined&&chunk.choices[0].index!==0))
        throw Object.assign(new Error("Ambiguous provider stream"),{status:502,reason:"ambiguous_choices"});
      const choice=chunk.choices[0];
+     if(holds.length&&choice?.delta)holds.at(-1).outputBytes+=Buffer.byteLength(JSON.stringify(choice.delta));
      if(unified&&finish&&choice&&(choice.delta?.content||choice.delta?.tool_calls?.length||choice.delta?.function_call||choice.delta?.refusal||choice.finish_reason&&choice.finish_reason!==finish))throw Object.assign(new Error("Unified stream data after terminal frame"),{status:502});
      if(choice?.finish_reason)finish=choice.finish_reason;
      if(choice?.delta?.tool_calls?.length)acting=true;

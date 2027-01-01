@@ -25,7 +25,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ### Voice
 
-- **Voice Chat** uses real-time PCM16 over the Aksara Netlify Server WebSocket to ILMU ASR; the Adaptive inference route (ILMU GLM by default) produces each turn, and ILMU TTS streams spoken output. It is turn-based, not a direct speech-to-speech model. Five official catalogue voices are available.
+- **Voice Chat** uses real-time PCM16 over the Aksara Netlify Server WebSocket to ILMU ASR; the Adaptive inference route (ILMU GLM by default) produces each turn, and ILMU TTS streams spoken output, starting with the first complete sentence while the rest is still being written. The Autonomous Thinking Mode thinks less in Voice Chat than in Chat, because it is heard as silence; Deep keeps its full reasoning. It is turn-based, not a direct speech-to-speech model. Five official catalogue voices are available.
 - **Microphone** (dictation), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit local engine choices remain respected. ILMU Voice Data is always on, with a read-only status in Privacy; microphone permission and active feature use still govern capture. Saved recordings stay local unless transcription to the cloud is explicitly requested.
 - **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 
@@ -73,7 +73,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - History, drafts and memory are encrypted on the device, and keys are protected by the Android Keystore.
 - **Vault** can lock the app with the device's own authentication.
 - Text sent to a cloud provider falls under that provider's policy. A JSON export is plain text.
-- **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal and offers Retry; portable backups still use the owner's passphrase and keep their existing format.
+- **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal, shows the reason and offers Retry. After a fresh start the owner can also choose **Start without this data**: the parts being restored start empty, and both they and the undo copy stay on the phone, so old and new data are never mixed; portable backups still use the owner's passphrase and keep their existing format.
 
 ### Feature status
 

@@ -26,6 +26,9 @@ internal object RestoreRecovery {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     @Volatile private var job:Deferred<Unit>?=null
     private var started=false
+    /** Why the last attempt failed, for the recovery screen only. */
+    @Volatile var problem:String=""
+        private set
     private var inProcessRecovery:(suspend ()->Unit)?=null
 
     private fun root(context:Context)=File(context.noBackupFilesDir,"restore-journal-v1")
@@ -39,6 +42,23 @@ internal object RestoreRecovery {
     @Synchronized fun retry(context:Context) {
         if(mutable.value!=State.FAILED)return
         launch(context.applicationContext)
+    }
+    /** Whether the person may leave a recovery that keeps failing. Not in the process whose own restore failed: it still holds
+     * stores that were open during the change, so Aksara has to be closed and opened again first. */
+    fun canSetAside(context:Context)=mutable.value==State.FAILED&&inProcessRecovery==null&&hasPending(context)
+    /** Opens Aksara without the stores that the unfinished restore was changing. They and the undo are kept, never deleted. */
+    @Synchronized fun setAside(context:Context) {
+        val app=context.applicationContext
+        if(!canSetAside(app))return
+        mutable.value=State.RECOVERING
+        job=scope.async {
+            try {
+                val journal=journal(app)
+                journal.lock().use{journal.setAside{BackupSettings.undo(it){name->app.getSharedPreferences(name,Context.MODE_PRIVATE)}}}
+                my.aksara.nativeapp.core.design.migrateRetiredAppearanceSwatches(app)
+                mutable.value=State.READY
+            }catch(e:Throwable){problem=e.message?.take(160)?:e.javaClass.simpleName;mutable.value=State.FAILED;throw e}
+        }
     }
     private fun launch(context:Context) {
         val leftovers=listOf("preparing","completed").any{File(root(context),it).exists()}
@@ -59,7 +79,7 @@ internal object RestoreRecovery {
                 my.aksara.nativeapp.core.design.migrateRetiredAppearanceSwatches(context)
                 inProcessRecovery=null
                 mutable.value=State.READY
-            }catch(e:Throwable){mutable.value=State.FAILED;throw e}
+            }catch(e:Throwable){problem=e.message?.take(160)?:e.javaClass.simpleName;mutable.value=State.FAILED;throw e}
         }
     }
     suspend fun awaitReady(context:Context) {
@@ -73,7 +93,7 @@ internal object RestoreRecovery {
         if(mutable.value!=State.READY)throw IOException("Restore recovery is not complete")
     }
     /** A failed in-process rollback leaves the same gate as a failed cold recovery. */
-    fun failed(retry:suspend ()->Unit){inProcessRecovery=retry;mutable.value=State.FAILED}
+    fun failed(retry:suspend ()->Unit){inProcessRecovery=retry;problem="";mutable.value=State.FAILED}
 
     fun journal(context:Context):RestoreJournal {
         // Android may alias /data/user/0 to /data/data. Resolve only the

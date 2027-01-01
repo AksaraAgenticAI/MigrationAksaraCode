@@ -35,13 +35,14 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
         val visible=StringBuilder()
         var lastCaptionAt=0L
         var speechCommitted=false
+        val spoken=StringBuilder()
         val committedFrame=NativeActionFrame(emptyList()) // presentation scanner only; no control metadata is spoken
         api.chat(payload,transportAudit=true).collect{event->
             when(event){
                 is ChatEvent.Delta->{
                     visible.append(event.text)
                     if(speechCommitted){
-                        committedFrame.delta(event.text).takeIf{it.isNotEmpty()}?.let(onCommittedText)
+                        committedFrame.delta(event.text).takeIf{it.isNotEmpty()}?.let{spoken.append(it);onCommittedText(it)}
                         if(committedFrame.proposed)speechCommitted=false
                     }
                     val now=System.nanoTime()
@@ -78,12 +79,14 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
                 }
             }
             // Receipt is an actual local/native result, not an invented GLM answer.
-            return answerOf(text,"aksara_local","native-action-v1",receipts.any{it.partial})
+            return answerOf(afterSpoken(spoken.toString(),text),"aksara_local","native-action-v1",receipts.any{it.partial})
         }
         val text=NativeActionFrame.stripControl(done.reply)
         return answerOf(text,done.provider,done.model,done.partial)
     }
     companion object {
+        /** What was spoken cannot be taken back, so an action result continues it. The gateway commits text early only on this promise. */
+        internal fun afterSpoken(spoken:String,result:String)=if(spoken.isBlank())result else spoken.trimEnd()+"\n\n"+result
         internal fun payload(question:String,history:List<Message>,recent:List<VoiceContextTurn>,mode:String,
             language:String,sharing:Boolean,memoryEnabled:Boolean,memoryNotes:String,
             factStamps:List<FactStamp>,personaMarkdown:String?=null):JSONObject {
@@ -103,7 +106,7 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
                 .put("question",question) // Spoken text is not a command or a hidden rewritten prompt.
                 .put("equalProviderPool",true).put("contextFallback",sharing)
                 .put("voiceTurn",true).put("voiceLanguage",language.takeIf{it in setOf("ms","en","id","zh","yue","auto")}?: "auto")
-                .put("nativeIntentRouting",true).put("nativeLifecycleEvents",true)
+                .put("nativeIntentRouting",true).put("nativeLifecycleEvents",true).put("voicePrefaceKept",true)
                 .put("allowedNativeHandoffActions",JSONArray(allowed))
                 .put("webSearchEnabled",ChatWebSearchPreference.enabled())
                 .apply{if(sharing&&personaMarkdown!=null&&PersonaProfile.valid(personaMarkdown))put("personaMarkdown",personaMarkdown)}

@@ -19,6 +19,12 @@ class VoiceChatTurnAdapterTest {
             assertEquals("high",NativeRequestPolicy.prepare(payload).getJSONObject("nativePlan").getString("effort"))
         }
     }
+    @Test fun anActionResultContinuesWhatWasAlreadySpoken(){
+        assertEquals("It is raining.",VoiceChatTurnAdapter.afterSpoken("","It is raining."))
+        val kept=VoiceChatTurnAdapter.afterSpoken("Let me check. ","It is raining.")
+        assertTrue(kept.startsWith("Let me check."));assertTrue(kept.endsWith("It is raining."))
+        assertTrue(VoiceChatTurnAdapter.payload("weather?",emptyList(),emptyList(),"cahaya","ms",true,false,"",emptyList()).getBoolean("voicePrefaceKept"))
+    }
     @Test fun spokenInputUsesSameNativeModeAndExplicitConsent(){
         val history=listOf(Message("1","user","My cat is Nomi"),Message("2","assistant","Noted"))
         val recent=listOf(VoiceContextTurn("user","My cat is Nomi"),VoiceContextTurn("assistant","Noted"))

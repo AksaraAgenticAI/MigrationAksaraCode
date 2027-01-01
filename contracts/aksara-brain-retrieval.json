@@ -687,8 +687,8 @@
    },
    "ranked": [
     "provider-access",
-    "byok-adaptive",
     "execution-paid-media",
+    "byok-adaptive",
     "ilmu-ai"
    ]
   },

@@ -33,3 +33,5 @@ Its 37-bone Blender rig includes 12 independently hinged digits, wrist and ankle
 controls, and a tapered six-joint brush with a cream tip. The Sleeping and Error
 camera tracks keep the ear inside the frame during head tilts. One-shot reactions
 return to Idle when no newer event interrupts playback. Launcher icons stay unchanged.
+
+In Searching the magnifying glass rests fully below the frame and rises into the paw; its rim used to stay visible at the feet. Only this clip was rendered again, in Blender 4.0.2 with the same rig, camera, lighting, samples and timing. When work ends, the laptop closes before the next performance; only an error or a stop is shown at once.

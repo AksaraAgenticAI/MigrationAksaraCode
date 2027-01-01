@@ -2857,7 +2857,9 @@ test("a page the owner names is read with its query and across public sites, nev
 test("explicit public evidence never silently downgrades into ordinary inference for an inadmissible query",()=>{
  const isolated=G.validate(req({question:"Kotlin coroutines primary evidence",publicEvidence:true,webSearchEnabled:true}));
  assert.equal(isolated.search,true);
- for(const question of ["a".repeat(181),"kata laluan: private"]){
+ // A topic of 180 characters still fits with the longest angle that Deep Research adds.
+ assert.equal(G.validate(req({question:"a".repeat(180)+" — Percanggahan, batasan dan ketidakpastian",publicEvidence:true,webSearchEnabled:true})).search,true);
+ for(const question of ["a".repeat(241),"kata laluan: private"]){
   assert.throws(()=>G.validate(req({question,publicEvidence:true,webSearchEnabled:true})),/isolated non-private query/);
  }
 });

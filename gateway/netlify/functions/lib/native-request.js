@@ -21,6 +21,8 @@ const PROVIDERS=[...Mesh.CHAT_PROVIDERS];
 const PURPOSES=new Set(["health","summary","reflection","chat","semantic","benchmark"]);
 const TASKS=new Set(["health","summary","reflection","research","creative","technical","critical","general","semantic","benchmark"]);
 const EFFORT=new Set(["low","medium","high"]);
+/** A research topic of 180 characters together with the angle the app adds to it. */
+const PUBLIC_QUERY_CHARS=240;
 const MIME=new Set(["application/pdf","image/jpeg","image/png","image/webp","image/gif","audio/mpeg","audio/wav","audio/mp4","audio/ogg","audio/webm","video/mp4","video/webm"]);
 const rate=new Map();
 function fail(status,message){return Object.assign(Error(message),{status});}
@@ -178,12 +180,12 @@ function validate(p){
  // The only client-side grant is the explicit `/umum` command (publicEvidence): one isolated public query,
  // carrying no history, memory, attachment or guide. It is a protocol flag, never inferred from wording.
  const publicQuery=p.publicEvidence===true&&webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&
-    !history.length&&!episode&&!doc&&!media.length&&!files.length&&q.length>=4&&q.length<=180?q:null;
+    !history.length&&!episode&&!doc&&!media.length&&!files.length&&q.length>=4&&q.length<=PUBLIC_QUERY_CHARS?q:null;
  // The same isolated grant for one page: an explicit field that must be an address the question itself carries.
  const publicPage=p.publicEvidence===true&&webSearchEnabled&&purpose==="chat"&&p.nativeSynthesis!==true&&!PRIVATE.test(q)&&
     !history.length&&!episode&&!doc&&!media.length&&!files.length&&typeof p.publicPage==="string"&&q.includes(p.publicPage)?PublicUrl.safeUrl(p.publicPage):null;
  if(p.publicPage!==undefined&&!publicPage)throw fail(400,"A public page needs one public HTTPS address.");
- if(p.publicEvidence===true&&!publicQuery&&!publicPage)throw fail(400,"Public evidence requires an isolated non-private query of 4–180 characters or a valid public page.");
+ if(p.publicEvidence===true&&!publicQuery&&!publicPage)throw fail(400,"Public evidence requires an isolated non-private query of 4–"+PUBLIC_QUERY_CHARS+" characters or a valid public page.");
  const search=!!publicQuery&&!publicPage;
  const webQuery=publicQuery||q.slice(0,180);
  // This only affects answer planning after actual admission; never a grant
@@ -194,7 +196,10 @@ function validate(p){
     p.nativeSynthesis!==true&&p.calculatorOnly!==true&&!q.startsWith("/");
  const task=(providerContextAnswer||semanticWeb)&&!search?"general":n.task==="research"&&!search?"general":n.task;
  // The owner's Thinking Mode counts wherever they ask. A memory proposal carries no choice of theirs: it is always the same work.
- const effort=memoryProposalPool||pinnedMemoryProvider?"medium":purpose==="chat"&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
+ const chosenEffort=memoryProposalPool||pinnedMemoryProvider?"medium":purpose==="chat"&&EFFORT.has(n.effort)?n.effort:Mesh.effort(q,{...n,task},purpose);
+ // Somebody is waiting for a voice. ILMU's GLM knows only low, high and max, and rounds medium up to high, so the ordinary mode would
+ // think as long as the deep one before its first word. A deep mode the owner chose stays.
+ const effort=p.voiceTurn===true&&chosenEffort==="medium"?"low":chosenEffort;
  const reasoning=!providerContextAnswer&&["direct","repair","continuity","analysis"].includes(n.reasoning)?n.reasoning:"direct";
  const format=!providerContextAnswer&&["json","one_sentence","two_sentences","three_sentences","concise","default"].includes(n.format)?n.format:"default";
  const preferred=history.length&&providers.includes(n.preferredProvider)?n.preferredProvider:"";

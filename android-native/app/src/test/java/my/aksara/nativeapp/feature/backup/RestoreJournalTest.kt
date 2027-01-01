@@ -116,6 +116,29 @@ class RestoreJournalTest {
             assertEquals("recovery retry at $point",old,RestoreCrashFixture.snapshot(home))
         }
     }
+    private fun contents(folder:File)=folder.walkTopDown().filter{it.isFile}.associate{it.relativeTo(folder).path to it.readBytes().toList()}
+    @Test fun aRecoverySetAsideOpensNoMixedDataAndLosesNothing() {
+        for(readable in listOf(true,false))fixture{home->
+            child(home,"commit","mutated:sessions")
+            val active=File(home,"journal/active")
+            if(!readable)File(active,"manifest.enc").writeText("unreadable")
+            val undo=contents(active)
+            val targets=RestoreCrashFixture.targets(home)
+            val present=RestoreCrashFixture.ids.filter{targets.getValue(it).exists()}
+            val before=present.associateWith{id->targets.getValue(id).let{if(it.isFile)it.readBytes().toList() else contents(it)}}
+            val journal=RestoreCrashFixture.journal(home)
+            var settings=0
+            val kept=journal.lock().use{journal.setAside{settings++}}
+            assertFalse(journal.pending);assertEquals(if(readable)1 else 0,settings)
+            assertTrue("no half-restored store is left to open",RestoreCrashFixture.ids.none{targets.getValue(it).exists()})
+            assertEquals(undo,contents(File(kept,"journal")))
+            assertEquals(before,present.associateWith{id->File(kept,id).let{if(it.isFile)it.readBytes().toList() else contents(it)}})
+            // The next restore works, and its cleanup leaves the copy alone.
+            val copy=contents(kept)
+            journal.lock().use{journal.prepare(RestoreCrashFixture.ids,"{}".toByteArray());journal.finish()}
+            assertEquals(copy,contents(kept))
+        }
+    }
     @Test fun durableSuccessNeverRollsBackOnRestart()=fixture{home->
         child(home,"commit","retired")
         val committed=RestoreCrashFixture.snapshot(home)

@@ -88,6 +88,9 @@ internal object InstallationToken {
         }
     }
 
+    /** What every transport does when the gateway refuses the token it [sent]: drop that one and ask for the next. */
+    fun rejected(sent: String) { invalidate(sent); refreshAsync() }
+
     internal fun invalidate(sent: String) {
         synchronized(lock) {
             if (token == sent) { token = null; preferences?.edit()?.remove(KEY)?.apply(); lastAttempt = 0L }

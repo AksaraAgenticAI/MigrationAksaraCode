@@ -163,7 +163,8 @@ class MainActivity : ComponentActivity() {
             val locked by vaultLocked.collectAsStateWithLifecycle()
             val notice by vaultStatus.collectAsStateWithLifecycle()
             if(recovery!=my.aksara.nativeapp.feature.backup.RestoreRecovery.State.READY) {
-                my.aksara.nativeapp.feature.backup.RestoreRecoveryScreen(recovery){
+                my.aksara.nativeapp.feature.backup.RestoreRecoveryScreen(recovery,my.aksara.nativeapp.feature.backup.RestoreRecovery.problem,
+                    if(my.aksara.nativeapp.feature.backup.RestoreRecovery.canSetAside(applicationContext)){{my.aksara.nativeapp.feature.backup.RestoreRecovery.setAside(applicationContext)}} else null){
                     my.aksara.nativeapp.feature.backup.RestoreRecovery.retry(applicationContext)
                 }
                 ReportDrawn()

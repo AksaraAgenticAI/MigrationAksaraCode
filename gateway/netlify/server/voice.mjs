@@ -14,7 +14,7 @@ export const ASR_MODEL="ilmu-asr-v4.2",TTS_MODEL="ilmu-tts-v2.1";
 export const ASR_RATE=16000,TTS_RATE=48000,MAX_FRAME_BYTES=3200;
 export const VOICES=Object.freeze(["voice_1","voice_2","voice_3","voice_4","voice_5"]);
 const ASR_URL="wss://api.ilmu.ai/v1/realtime?model="+ASR_MODEL,TTS_URL="https://api.ilmu.ai/v1/audio/speech";
-const ORIGIN="https://aksara-native-gateway.netlify.app",SESSION_MS=1790000,IDLE_MS=55000,CONNECT_MS=15000;
+const ORIGIN="https://aksara-native-gateway.netlify.app",SESSION_MS=1790000,IDLE_MS=55000,CONNECT_MS=15000,ASR_LEASE_MS=120000,ASR_RENEW_MS=45000;
 const MAX_UPSTREAM_QUEUE=512*1024,MAX_DOWNSTREAM_QUEUE=512*1024,MAX_EVENT_BYTES=2*1024*1024,MAX_TTS_BODY=80000;
 const elapsed=(now,started)=>Math.max(0,Math.round(now-started));
 const safeCode=value=>typeof value==="string"&&/^[a-z0-9_.-]{1,80}$/i.test(value)?value:"voice_unavailable";
@@ -40,17 +40,18 @@ async function admit(request,event,deps){
  if(!String(env.ILMU_API_KEY||"").trim())throw fail(503,"ilmu_not_configured");
  // Speech has a bounded ingress lane to avoid sentence synthesis starving chat.
  // The lane cannot grant an independent spending budget: daily/weekly/monthly/per-IP RM
- // caps and global maxConcurrent are subsequently enforced by the spend ledger.
+ // caps and the concurrency of each lane are subsequently enforced by the spend ledger.
  if(deps.throttle(who.key,"voice"))throw fail(429,"voice_ingress_rate_limit",60);
  if(GlobalGuard.active(env)){
   try{await deps.guard({ip:who.key,purpose:"voice",env,signal:request.signal});}
   catch(e){throw fail(e.status===429?429:503,"voice_shared_guard",e.retryAfterSeconds||60);}
  }
+ return who;
 }
 function defaultDeps(extra){
  return {env:process.env,upgrade:upgradeWebSocket,connect:key=>new WebSocket(ASR_URL,{headers:{Authorization:"Bearer "+key,"X-ILMU-No-Capture":"true"}}),
   fetchImpl:fetch,throttle:NativeRequest.throttle,guard:GlobalGuard.reserve,
-  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),now:()=>Date.now(),metricNow:extra.now||(()=>performance.now()),...extra};
+  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),renew:hold=>Ilmu.renew(hold),now:()=>Date.now(),metricNow:extra.now||(()=>performance.now()),...extra};
 }
 function asrQuery(request){
  const query=new URL(request.url).searchParams;
@@ -74,7 +75,7 @@ function binaryBytes(data){
 // reservation covers the maximum accepted PCM seconds prior to any paid send.
 export function bridgeAsr(client,settings,hold,event,deps,admissionMs=null){
  const started=deps.now(),setupStarted=deps.metricNow(),deadline=started+SESSION_MS;let lastAudio=started,downstreamOpen=false,ready=false,ended=false;
- let upstream,connectTimer,sessionTimer,idleTimer,bytes=0,buffered=0,billed=0,uncertain=false;
+ let upstream,connectTimer,sessionTimer,idleTimer,leaseTimer,bytes=0,buffered=0,billed=0,uncertain=false;
  let committed=false,pcmFrameCount=0,commitCount=0,finalCount=0;
  const completed=new Set(),pending=new Set(),stoppedAt=new Map();
  // Diagnostics never gate a session: retain recent observed stop/commit times
@@ -94,7 +95,7 @@ export function bridgeAsr(client,settings,hold,event,deps,admissionMs=null){
  }
  function finish(code=1000,reason="voice_session_ended",knownNoCharge=false){
   if(ended)return lifecycle;ended=true;
-  clearTimeout(connectTimer);clearTimeout(sessionTimer);clearInterval(idleTimer);
+  clearTimeout(connectTimer);clearTimeout(sessionTimer);clearInterval(idleTimer);clearInterval(leaseTimer);
   wsClose(upstream,1000,"Voice relay ended");wsClose(client,code,"Voice session ended");
   // Unknown terminal usage is not assumed free: conservatively account for
   // accepted PCM. If we have a clean completed receipt, settle actual duration.
@@ -234,6 +235,8 @@ export function bridgeAsr(client,settings,hold,event,deps,admissionMs=null){
  client.addEventListener("open",openUpstream);
  client.addEventListener("error",()=>{uncertain=bytes>0;finish(1011,"client_error",bytes===0);});
  client.addEventListener("close",()=>finish(1000,"client_closed",bytes===0));
+ // A failed renewal is tried again; the lease outlasts two of them, and a late settlement stays correct.
+ leaseTimer=setInterval(()=>{void Promise.resolve().then(()=>Credentials.run(event,()=>deps.renew(hold))).catch(()=>{});},ASR_RENEW_MS);
  connectTimer=setTimeout(()=>{wsError(client,"voice_upstream_timeout");finish(1011,"voice_upstream_timeout",bytes===0);},CONNECT_MS);
  sessionTimer=setTimeout(()=>{wsError(client,"voice_session_expired");finish(1000,"voice_session_expired");},Math.max(1,deadline-deps.now()));
  idleTimer=setInterval(()=>{if(deps.now()-lastAudio>=IDLE_MS){wsError(client,"voice_idle");finish(1000,"voice_idle");}},5000);
@@ -246,8 +249,9 @@ export async function handleAsr(request,context,extra={}){
  if(request.method!=="GET"||request.headers.get("upgrade")?.toLowerCase()!=="websocket")return deny(426,"websocket_required");
  let settings,hold;
  try{
-  settings=asrQuery(request);await admit(request,event,deps);
-  hold=await Credentials.run(event,()=>deps.reserve(ASR_MODEL,SESSION_MS/1000,deps.now()+SESSION_MS+CONNECT_MS));
+  settings=asrQuery(request);const who=await admit(request,event,deps);
+  // A short lease that the open socket renews: after a crash the place is free again in minutes, not in half an hour.
+  hold=await Credentials.run(event,()=>deps.reserve(ASR_MODEL,SESSION_MS/1000,deps.now()+ASR_LEASE_MS,undefined,who.key));
   if(request.signal.aborted)throw fail(499,"voice_cancelled");
   const {socket,response}=deps.upgrade(request);
   const lifetime=bridgeAsr(socket,settings,hold,event,deps,elapsed(deps.metricNow(),ingress));

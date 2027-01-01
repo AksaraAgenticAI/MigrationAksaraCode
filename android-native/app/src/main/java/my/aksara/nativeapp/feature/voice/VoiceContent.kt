@@ -57,7 +57,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
         LiveVoiceClient(context,BuildConfig.API_ORIGIN,
             my.aksara.nativeapp.core.network.SharedHttp.base,
             my.aksara.nativeapp.core.network.InstallationToken::current,
-            {sent->my.aksara.nativeapp.core.network.InstallationToken.invalidate(sent);my.aksara.nativeapp.core.network.InstallationToken.refreshAsync()}) { currentCompletedTurns(it) }.also{live->
+            my.aksara.nativeapp.core.network.InstallationToken::rejected) { currentCompletedTurns(it) }.also{live->
             live.setCaptureConsent{IlmuVoiceConsent.allowed(context)}
             live.setLocalFallbackAllowed{SpeechFallbackConsent.allowed(context)}
             live.setTurnHandler{question,voiceHistory,turnLanguage,onText,onCommittedText->

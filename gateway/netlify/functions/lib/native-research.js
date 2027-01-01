@@ -45,7 +45,7 @@ function cosine(a,b){
  return na&&nb?Math.max(-1,Math.min(1,dot/(na*nb))):0;
 }
 const publicResearchCache=new Map();
-function publicResearchKey(r){return !r.privateContext&&r.search&&!r.url&&r.q.length<=180? createHash("sha256").update(r.q.trim().toLowerCase()).digest("hex"):null;}
+function publicResearchKey(r){return !r.privateContext&&r.search&&!r.url&&r.q.length<=240? createHash("sha256").update(r.q.trim().toLowerCase()).digest("hex"):null;}
 function publicResearchRequest(r){
  // Use an allowlisted shape for every public tool path. Keep contextual
  // queries out of the shared cache unless explicitly isolated by the user.

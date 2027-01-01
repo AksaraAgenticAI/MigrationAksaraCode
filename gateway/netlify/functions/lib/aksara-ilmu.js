@@ -53,7 +53,13 @@ const limitMyr=(env=process.env)=>number(env.ILMU_MONTHLY_LIMIT_MYR,80,0,10000);
 const weeklyMyr=(env=process.env)=>number(env.ILMU_WEEKLY_LIMIT_MYR,50,0,10000);
 const dailyMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_MYR,20,0,10000);
 const perIpMyr=(env=process.env)=>number(env.ILMU_DAILY_LIMIT_PER_IP_MYR,20,0,10000);
-const maxConcurrent=(env=process.env)=>Math.floor(number(env.ILMU_MAX_CONCURRENT,6,1,50));
+// Each kind of work has its own room. An open microphone holds its place for as long as it listens, so it may not take the
+// place of an answer, nor of the speech that reads the answer aloud. The money is still one ledger for all of them.
+const LANES=Object.freeze({"ilmu-asr-v4.2":"asr","ilmu-tts-v2.1":"tts"}),laneOf=model=>LANES[model]||"chat";
+const maxConcurrent=(lane="chat",env=process.env)=>Math.floor(lane==="asr"?number(env.ILMU_MAX_CONCURRENT_ASR,12,1,50):
+ lane==="tts"?number(env.ILMU_MAX_CONCURRENT_TTS,6,1,50):number(env.ILMU_MAX_CONCURRENT,6,1,50));
+/** Microphones one installation may hold open: the one in use, and one that still closes after a reconnect. */
+const ASR_PER_CALLER=2;
 
 const state=(env=process.env)=>String(env.ILMU_API_KEY||"").trim()?"ready":"server_not_configured";
 const ready=()=>state()==="ready";
@@ -203,7 +209,8 @@ async function read(store,key,now){
  // The old month's settlements can change after this month is first written.
  // Re-read its contribution so a late completion replaces the held amount.
  const priorHolds=Object.values(previous.held||{});
- const active=priorHolds.filter(value=>value.until>now).length;
+ const active={};
+ for(const value of priorHolds)if(value.until>now){const lane=value.lane||"chat";active[lane]=(active[lane]||0)+1;}
  const weekHeld=priorHolds.reduce((sum,value)=>sum+(week(value.at??value.until-MAX_LEASE_MS)===week(now)?value.amount:0),0);
  // Older rows already copied a snapshot. Add only settlements explicitly recorded late by this version.
  const carried=row.liveWeekCarry?thisWeek(previous,now):(previous.lateWeekly?.[week(now)]||0);
@@ -224,8 +231,9 @@ function network(now){
   const [head,tail]=ip.split("::"),left=head?head.split(":"):[],right=tail?tail.split(":"):[];
   place=[...left,...(tail===undefined?[]:Array(Math.max(0,8-left.length-right.length)).fill("0")),...right].slice(0,4).map(part=>part.replace(/^0+(?=.)/,"")).join(":");
  }
- return createHmac("sha256",String(process.env.ILMU_API_KEY||"")).update(day(now)+" "+place).digest("base64url").slice(0,16);
+ return keyed(now,place);
 }
+const keyed=(now,value)=>createHmac("sha256",String(process.env.ILMU_API_KEY||"")).update(day(now)+" "+value).digest("base64url").slice(0,16);
 async function change(key,action,now){
  const store=ledger.store();
  for(let attempt=0;attempt<8;attempt++){
@@ -264,11 +272,13 @@ function expire(row,now){
  for(const [held,value] of Object.entries(row.held))if(value.until<=now){spend(row,value.amount,now,value.ip);delete row.held[held];}
 }
 /** Refuses when [model] cannot be asked now, or when [amount] more would pass a limit. The limits are about money, so the plan has none. */
-function admit(row,model,amount,ip,now,previousMonth){
+function admit(row,model,amount,ip,now,previousMonth,caller=""){
  if(row.rest>now)throw refuse(503,"resting_after_failure",Math.ceil((row.rest-now)/1000));
  expire(row,now);
  const held=Object.values(row.held),today=row.day===day(now),micro=myr=>Math.round(myr*MICRO),pool=poolOf(model);
- if(held.length+(previousMonth?.active||0)>=maxConcurrent())throw refuse(503,"too_many_at_once",5);
+ const lane=laneOf(model),here=held.filter(value=>(value.lane||"chat")===lane);
+ if(lane==="asr"&&caller&&here.filter(value=>value.caller===caller).length>=ASR_PER_CALLER)throw refuse(503,"voice_sessions_open",5);
+ if(here.length+(previousMonth?.active?.[lane]||0)>=maxConcurrent(lane))throw refuse(503,"too_many_at_once",5);
  if(row.closed?.[pool]>now)throw refuse(402,pool==="plan"?"plan_unavailable":"paid_quota_exhausted",Math.ceil((row.closed[pool]-now)/1000));
  if(pool==="plan")return;
  const more=held.reduce((sum,value)=>sum+value.amount,0)+amount;
@@ -281,16 +291,19 @@ function admit(row,model,amount,ip,now,previousMonth){
 /** Holds the reservation of one request. Without a working ledger nothing is spent. */
 async function reserve(body,now=Date.now(),deadline){
  const measured=measure(body);
- return reserveAmount(body.model,estimatedCost(body,measured),measured.files?0:measured.bytes,now,deadline);
+ const hold=await reserveAmount(body.model,estimatedCost(body,measured),measured.files?0:measured.bytes,now,deadline);
+ // Only for a stream that ends without a receipt. Text was measured at 3.6 to 4.1 bytes a token.
+ hold.inputTokens=Math.ceil(measured.bytes/3)+measured.files*20000;
+ return hold;
 }
-async function reserveSpeech(model,units,deadline,now=Date.now()){
+async function reserveSpeech(model,units,deadline,now=Date.now(),caller=""){
  const amount=speechCost(model,units);
  if(amount===null||amount<=0||!Number.isSafeInteger(amount))throw refuse(400,"invalid_speech_usage",0);
  // A nearly depleted paid budget may still fund a short ASR session.
  // Its relay cannot submit more audio than this atomically admitted amount.
- return reserveAmount(model,amount,0,now,deadline,model==="ilmu-asr-v4.2");
+ return reserveAmount(model,amount,0,now,deadline,model==="ilmu-asr-v4.2",caller&&keyed(now,caller));
 }
-async function reserveAmount(model,amount,sent,now,deadline,partialAsr=false){
+async function reserveAmount(model,amount,sent,now,deadline,partialAsr=false,caller=""){
  const id=randomUUID(),ip=network(now),key=month(now);
  const until=Math.max(now+MAX_LEASE_MS,Number.isSafeInteger(deadline)?deadline+30000:0);
  const hold={id,key,ip,amount,sent,model,at:now,usage:null,charged:true};
@@ -310,9 +323,10 @@ async function reserveAmount(model,amount,sent,now,deadline,partialAsr=false){
    // let the normal admission logic report the actual limiting reason.
    if(remaining>=20)admittedAmount=Math.min(amount,remaining);
   }
-  admit(row,model,admittedAmount,ip,now,previousMonth);
+  admit(row,model,admittedAmount,ip,now,previousMonth,caller);
   hold.amount=admittedAmount;
-  row.held[id]={amount:admittedAmount,ip,at:now,until};
+  const lane=laneOf(model);
+  row.held[id]={amount:admittedAmount,ip,at:now,until,...(lane==="chat"?{}:{lane}),...(caller?{caller}:{})};
  },now))();
  try{await within(work);}
  catch(error){
@@ -322,6 +336,10 @@ async function reserveAmount(model,amount,sent,now,deadline,partialAsr=false){
   throw error.preAdmissionHttp?error:Object.assign(refuse(503,"spending_ledger_unavailable",60),{errorType:String(error.code||error.name).slice(0,45)});
  }
  return hold;
+}
+/** Keeps the place of a session that is still open. One whose server died is not renewed, and its place returns by itself. */
+async function renew(hold,now=Date.now()){
+ await within((async()=>change(hold.key,row=>{const held=row.held[hold.id];if(held)held.until=Math.max(held.until,now+MAX_LEASE_MS+30000);}))());
 }
 /** The first refusal that says when this caller can come back: the limits on money belong to a day, week or month, the plan does not. */
 const telling=refusals=>refusals.find(error=>error.reason!=="plan_unavailable")||refusals[0];
@@ -337,6 +355,7 @@ async function ask(body,models,{effort,planEffort=effort,search=false,holds,dead
   try{hold=await reserve(body,Date.now(),deadline);}
   catch(error){if(!CLOSED.has(error.reason))throw error;refusals.push(error);continue;}
   holds.push(hold);
+  hold.search=search&&MODELS[model].searches===true;
   if(stopped()){hold.charged=false;throw new DOMException("Dihentikan","AbortError");}
   // A slow reservation can commit after the active month has changed.
   if(hold.key!==month(Date.now())){
@@ -399,8 +418,19 @@ async function settle(holds,now=Date.now()){
   for(const hold of all)if(hold.key===key)record(row,hold,now);
  }))()).catch(()=>{})));
 }
+/** Output tokens a second that no answer is assumed to exceed. ILMU does not show its reasoning, so time has to bound it. */
+const UNSEEN_TOKENS_PER_SECOND=150;
+/** What a stream cost that ILMU accepted but never reported, because the person stopped it or the connection broke. The hold is for
+ * the largest possible answer, which such a stream did not give; it stays the upper limit. Null without an accepted stream: then nothing
+ * is known, and the whole hold counts. */
+function unreported(hold,now){
+ if(!hold.admitted||!Number.isSafeInteger(hold.outputBytes)||!hold.inputTokens)return null;
+ const price=MODELS[hold.model],seconds=Math.max(0,now-hold.at)/1000;
+ const output=Math.max(hold.outputBytes/2,seconds*UNSEEN_TOKENS_PER_SECOND);
+ return Math.min(hold.amount,Math.ceil(hold.inputTokens*price.input+output*price.output+(hold.search?SEARCH_MYR*MICRO:0)));
+}
 function record(row,hold,now){
- const amount=hold.charged?cost(hold.model,hold.usage,hold.sent)??hold.amount:0,pool=poolOf(hold.model);
+ const amount=hold.charged?cost(hold.model,hold.usage,hold.sent)??unreported(hold,now)??hold.amount:0,pool=poolOf(hold.model);
  // [closed] is about one pool. An answer that was already on its way when the pool closed does not open it again.
  if(hold.closed)row.closed={...row.closed,[pool]:now+hold.closed*1000};
  else if(hold.usage&&!hold.estimated&&hold.at>row.closed?.[pool]-CLOSED_SECONDS[pool]*1000)delete row.closed[pool];
@@ -432,4 +462,4 @@ async function probe({signal,fetchFn=fetch}={}){
   return response.ok?row("ready","model_metadata_verified"):row("offline",response.status===401?"probe_auth_rejected":"metadata_rejected",{http:response.status});
  }catch(_){return row("unverified","metadata_inconclusive");}
 }
-module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,PLAN,state,ready,leading,gaveNothing,stopped,failedHere,modelsFor,modelFor,continuing,shape,emptied,closes,shut,reservation,cost,ledger,reserve,reserveSpeech,speechCost,settle,finish,finishing,ask,open,resting,usage,probe};
+module.exports={ID,IP_LIMIT,MODELS,PROVIDER,FAST,REASONING,PLAN,state,ready,leading,gaveNothing,stopped,failedHere,modelsFor,modelFor,continuing,shape,emptied,closes,shut,reservation,cost,ledger,reserve,reserveSpeech,renew,speechCost,settle,finish,finishing,ask,open,resting,usage,probe};

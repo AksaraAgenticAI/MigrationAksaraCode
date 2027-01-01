@@ -232,6 +232,9 @@ async function handler(event){
  // The app opts in to typed handoffs.
  const intentEligible=(!r.observations||clientHandoffScope.length>0)&&p.nativeIntentRouting===true&&!p.nativeSynthesis&&flags.toolExecutionEnabled&&Intent.intentScope(r)!=="none"&&Intent.eligible(r.q);
  let intentDecision=null,intentCalls=null,unifiedAnswer=null,unifiedPrompt=null,unifiedOrder=null,unifiedStarted=0,unifiedIntentMs=0,unifiedAttempted=false,unifiedText=false;
+ // The app keeps what it has already spoken at the start of its answer, also when an action result follows. Without that promise a
+ // sentence before an action could be spoken and then replaced, so nothing is committed early.
+ const keepsSpokenPreface=p.voiceTurn===true&&p.voicePrefaceKept===true&&!p.inlineMemoryNonce;
  const reportStage=phase=>{if(p.nativeLifecycleEvents===true&&typeof event.onStage==="function"&&!control.signal.aborted){try{event.onStage(phase);}catch(_){/* status cannot affect inference */}}};
  // Single prompt owner, same history, memory and tool policies.
  // A provider that can search the web by itself may do so for a question, not while it combines findings already made: those of
@@ -326,6 +329,7 @@ async function handler(event){
       if(!visible)return;
       if(!emitted)capabilityControl.extend(deadline-Date.now());
       if(firstVisibleAt===null)firstVisibleAt=Date.now();
+      if(!emitted&&keepsSpokenPreface&&provider===Ilmu.ID)reportStage("voice_text_committed");
       emitted=true;event.onDelta(visible);
      }:undefined;
      reportStage("provider_connecting");
@@ -486,7 +490,7 @@ async function handler(event){
   // can be rewritten at finalization, so they remain terminal-only.
   const voiceAppendOnly=r.voiceTurn&&!unifiedAnswer&&emit&&!attached&&!r.observations&&!r.episode&&
     !r.search&&!r.searchUnavailable&&!r.url&&!r.crawl&&!r.documentFallback&&!r.imageFallback&&!r.nativeMediaGrant&&
-    !ownSearch&&!p.inlineMemoryNonce&&!functionTask&&!codeTask&&r.format==="default";
+    (!ownSearch||keepsSpokenPreface)&&!p.inlineMemoryNonce&&!functionTask&&!codeTask&&r.format==="default";
   for(const [index,provider] of order.entries()){
    const started=unifiedAnswer?unifiedStarted:Date.now();
    if(control.signal.aborted||!unifiedAnswer&&inferenceDeadline-Date.now()<800)break;

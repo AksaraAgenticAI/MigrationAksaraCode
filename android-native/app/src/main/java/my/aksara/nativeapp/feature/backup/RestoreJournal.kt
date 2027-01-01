@@ -53,6 +53,36 @@ internal class RestoreJournal(
         for(name in listOf("preparing","completed"))remove(File(root,name))
     }
 
+    /** Leaves a recovery that cannot be completed, by the owner's decision. What the restore was changing may be half old and half new,
+     * so it is never opened: every such store starts empty. The stores and the undo both move to a folder of their own; nothing is
+     * deleted. The journal moves last, so an interruption leaves it pending and this can be repeated. */
+    fun setAside(settings:(ByteArray)->Unit):File {
+        check(pending)
+        val manifest=runCatching{cipher.open(File(active,"manifest.enc").readBytes(),aad)}.getOrNull()
+            ?.let{plain->try{runCatching{JSONObject(String(plain,Charsets.UTF_8))}.getOrNull()}finally{plain.fill(0)}}
+        val named=manifest?.optJSONArray("targets")?.let{a->(0 until a.length()).mapNotNull{a.optJSONObject(it)?.optString("id")}}
+            ?.filter{it in targets}
+        // Without a readable list, any of them may have been changed.
+        val ids=if(named.isNullOrEmpty())targets.keys.toList() else named
+        val kept=generateSequence(1){it+1}.map{File(root,"aside-$it")}.first{!it.exists()}
+        check(kept.mkdirs())
+        for(id in ids.sorted()) {
+            val from=targets.getValue(id)
+            if(!Files.exists(from.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS))continue
+            Files.move(from.toPath(),File(kept,id).toPath(),StandardCopyOption.ATOMIC_MOVE)
+            syncDirectory(parent(from))
+            point("aside:$id")
+        }
+        // Settings are separate values, and the old ones are in the journal when it can be read.
+        manifest?.optString("settings")?.takeIf{it.isNotEmpty()}?.let{text->
+            runCatching{Base64.getDecoder().decode(text)}.getOrNull()?.let{old->try{runCatching{settings(old)}}finally{old.fill(0)}}
+        }
+        syncDirectory(kept)
+        Files.move(active.toPath(),File(kept,"journal").toPath(),StandardCopyOption.ATOMIC_MOVE)
+        syncDirectory(kept);syncDirectory(root)
+        return kept
+    }
+
     fun prepare(ids:Set<String>,settings:ByteArray) {
         check(!pending){"A restore still needs recovery"}
         require(ids.all{it in targets})
