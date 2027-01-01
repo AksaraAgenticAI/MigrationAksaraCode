@@ -1,0 +1,50 @@
+The filled buttons of a light page are Aksara's cream instead of an accent colour.
+
+diff --git a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt b/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt
+--- a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/compose/sheets/BookmarkSheets.kt
+@@ -16,7 +16,7 @@
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.text.input.rememberTextFieldState
+-import androidx.compose.material3.Button
++import acr.browser.lightning.aksara.Button
+ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExposedDropdownMenuAnchorType
+diff --git a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/LocalFileBlockedSheet.kt b/app/src/main/java/acr/browser/lightning/browser/compose/sheets/LocalFileBlockedSheet.kt
+--- a/app/src/main/java/acr/browser/lightning/browser/compose/sheets/LocalFileBlockedSheet.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/compose/sheets/LocalFileBlockedSheet.kt
+@@ -6,7 +6,7 @@
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import acr.browser.lightning.aksara.Button
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+diff --git a/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetInput.kt b/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetInput.kt
+--- a/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetInput.kt
++++ b/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetInput.kt
+@@ -10,7 +10,7 @@
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.text.input.rememberTextFieldState
+-import androidx.compose.material3.Button
++import acr.browser.lightning.aksara.Button
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+diff --git a/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetTextSizeChooser.kt b/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetTextSizeChooser.kt
+--- a/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetTextSizeChooser.kt
++++ b/app/src/main/java/acr/browser/lightning/settings/framework/compose/SettingsBottomSheetTextSizeChooser.kt
+@@ -9,7 +9,7 @@
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.Button
++import acr.browser.lightning.aksara.Button
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Slider

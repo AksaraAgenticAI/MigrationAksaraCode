@@ -131,7 +131,7 @@ Owner-approved 2026-12-24 (Liquid Glass 2.0, Dynamic Island 2.0 and Thinking Orb
 Owner-approved 2026-12-24 (Stream in Aksara's own look):
 
 - Every Stream screen follows Aksara's theme and wallpaper. Default is Liquid Glass 2.0 over the chosen wallpaper: rows, cards, bars, the mini player, dialogs and menus are the same lens, with white text, Aksara's font and the letter shadow. Light and Dark use Aksara's flat colours. A live wallpaper is shown as its artwork.
-- All services share one accent: white in Glass and Dark; in Light what is selected or filled is the shared cream `#D1C6B8` with dark ink, in Stream and in Warden alike (owner decision 2027-01-01, replacing the green of 2026-12-25). Upstream's red, orange and grey service bars are not used; the live badge stays red because it is a status.
+- All services share one accent: white in Glass and Dark; in Light what is selected or filled is the shared cream `#D1C6B8` with dark ink, in Stream, Warden and Browser alike (owner decision 2027-01-01, replacing the green of 2026-12-25). Upstream's red, orange and grey service bars are not used; the live badge stays red because it is a status.
 - Corners are 26 dp on banners, 22 dp on cards and settings rows and 14 to 18 dp on pictures. Video itself stays rectangular over black.
 - Stream's former Theme setting UI is removed (owner decision 2027-01-01, below): every Stream screen follows Aksara's global appearance.
 - Only the look and the layouts are Aksara's. Search, playback, subscriptions, playlists, downloads and settings are upstream's own code, and no function was removed.

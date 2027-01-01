@@ -154,6 +154,10 @@ test('Browser incognito disables the shared glass only in its private process', 
   assert.match(patch, /AksaraLook\.fixed = incognito[\s\S]*AksaraWindows\(\)\.follow/);
   assert.match(layout, /AksaraLook\.textInkFor\(baseColors\(\)\.surface\)/);
   assert.match(layout, /AksaraLook\.iconInkFor\(baseColors\(\)\.surface\)/);
+  // No green of its own: in Light words are the dark ink, and what is filled or on is the shared cream.
+  assert.doesNotMatch(layout, /155D55/i);
+  assert.match(layout, /lightColors = lightColorScheme\(\s*primary = Color\(0xFF211E1B\)/);
+  assert.match(read('android-native/integrations/browser/overlay/app/src/main/java/acr/browser/lightning/aksara/AksaraButton.kt'), /containerColor = scheme\.primaryContainer, contentColor = scheme\.onPrimaryContainer/);
 });
 
 test('Stream always follows Aksara global appearance in Material palette', () => {
