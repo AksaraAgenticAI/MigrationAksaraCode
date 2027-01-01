@@ -11,7 +11,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.network.SharedHttp
@@ -58,7 +61,7 @@ private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAks
                     AksaraText(app.name,size=13f,line=18f,weight=600)
                     AksaraText(app.origin+" · "+app.license,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
                 }
-                AksaraButton(uiLabel("Source","Sumber"),{open(app.source)},height=36.dp)
+                AksaraButton("View Repo",{open(app.source)},height=36.dp)
             }
         }
         AksaraText(uiLabel("Stream, Editor and Browser are modified versions of NewPipe, Concat and Lightning Browser. They are not made or endorsed by those projects.",
@@ -85,7 +88,9 @@ internal fun journalRepository(source:String):Pair<String,String>? =
     Regex("^https://github\\.com/([^/]+)/([^/]+)(?:/.*)?$").matchEntire(source.trim())
         ?.let{it.groupValues[1] to it.groupValues[2]}
 
-/** SPDX identifiers GitHub may report for the licence stated in the Journal. */
+/** SPDX identifiers GitHub may report for the licence stated in the Journal.
+ * GitHub reports the licence family (for example GPL-3.0 for an or-later
+ * repository), so verification is at family level, not only/or-later level. */
 internal fun journalExpectedSpdx(license:String):Set<String> = when(license){
     "GPL-3.0"->setOf("GPL-3.0","GPL-3.0-only","GPL-3.0-or-later")
     "GPL-3.0-or-later"->setOf("GPL-3.0","GPL-3.0-only","GPL-3.0-or-later")
@@ -111,11 +116,18 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
     withContext(Dispatchers.IO){
         val file=File(context.filesDir,"open-source-journal-cache.json")
         val cache=runCatching{JSONObject(file.readText())}.getOrElse{JSONObject()}
-        val next=JSONObject(cache.toString())
+        // Rate-limit respect: honour a stored cooldown and a minimum manual interval.
+        val now=System.currentTimeMillis()
+        if(now<cache.optLong("rateLimitedUntil",0L))return@withContext false
+        if(now-cache.optLong("lastAttemptAt",0L)<60_000L)return@withContext false
+        val next=JSONObject()
+        for(app in OpenSourceApplications)cache.optJSONObject(app.name)?.let{next.put(app.name,it)}
+        next.put("lastAttemptAt",now)
         val client=SharedHttp.base.newBuilder()
             .connectTimeout(10,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS)
             .callTimeout(15,TimeUnit.SECONDS).build()
         for(app in OpenSourceApplications){
+            currentCoroutineContext().ensureActive()
             val repo=journalRepository(app.source)?:return@withContext false
             val etag=cache.optJSONObject(app.name)?.optString("etag")?.takeIf{it.isNotBlank()}
             val request=Request.Builder()
@@ -124,8 +136,10 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
                 .header("User-Agent","Aksara")
                 .apply{if(etag!=null)header("If-None-Match",etag)}
                 .build()
-            val ok=runCatching{
-                client.newCall(request).execute().use{response->
+            val call=client.newCall(request)
+            val cancellation=currentCoroutineContext()[kotlinx.coroutines.Job]?.invokeOnCancellation{call.cancel()}
+            val ok=try{
+                call.execute().use{response->
                     when(response.code){
                         304->etag!=null
                         200->{
@@ -134,20 +148,40 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
                             val spdx=body.optJSONObject("license")?.optString("spdx_id")?.takeIf{it.isNotBlank()}
                             if(!journalVerified(app,htmlUrl,spdx))false else {
                                 next.put(app.name,JSONObject()
-                                    .put("etag",response.header("ETag")?:JSONObject.NULL)
+                                    .apply{response.header("ETag")?.let{put("etag",it)}}
                                     .put("htmlUrl",htmlUrl).put("license",spdx)
                                     .put("verifiedAt",System.currentTimeMillis()))
                                 true
                             }
                         }
-                        else->false // includes 403/429 rate limits: no retry, cache remains
+                        403,429->{
+                            val retryAfter=response.header("Retry-After")?.toLongOrNull()
+                            val reset=response.header("X-RateLimit-Reset")?.toLongOrNull()?.times(1000L)
+                            val until=minOf(now+3_600_000L,maxOf(now+60_000L,
+                                retryAfter?.let{now+it*1000L}?:reset?:now+60_000L))
+                            next.put("rateLimitedUntil",until)
+                            false
+                        }
+                        else->false
                     }
                 }
-            }.getOrDefault(false)
-            if(!ok)return@withContext false
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){false}
+            finally{cancellation?.dispose()}
+            if(!ok){
+                // Persist only the attempt/cooldown metadata; attribution cache is untouched.
+                runCatching{
+                    val meta=JSONObject(cache.toString())
+                    meta.put("lastAttemptAt",now)
+                    if(next.has("rateLimitedUntil"))meta.put("rateLimitedUntil",next.optLong("rateLimitedUntil"))
+                    val tmp=File(context.filesDir,"open-source-journal-cache.json."+System.nanoTime()+".new")
+                    tmp.writeText(meta.toString());check(tmp.renameTo(file))
+                }
+                return@withContext false
+            }
         }
         runCatching{
-            val tmp=File(context.filesDir,"open-source-journal-cache.json.new")
+            val tmp=File(context.filesDir,"open-source-journal-cache.json."+System.nanoTime()+".new")
             tmp.writeText(next.toString())
             check(tmp.renameTo(file))
             true

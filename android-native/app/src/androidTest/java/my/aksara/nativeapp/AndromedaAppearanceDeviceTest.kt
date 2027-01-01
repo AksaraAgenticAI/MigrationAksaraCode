@@ -220,12 +220,12 @@ class AndromedaAppearanceDeviceTest {
         // Re-read after settling to avoid using a stale composition node.
         marker=candidates.firstNotNullOfOrNull(app::find)?:marker
         val cold=phase=="automatic-ink-restart"
-        capture(app,module.id,phase,checkNotNull(marker),!phase.startsWith("dark")&&!cold,expectedBlueInk=cold)
+        capture(app,module.id,phase,checkNotNull(marker),!phase.startsWith("dark"))
         if(module.id=="editor"&&phase=="dark")verifyEditorDarkCaption(app)
         if(cold){
             // Shared Dashboard icon is ordinary chrome, not selection or album art.
             val dashboard=app.see(By.desc("Dashboard"),30_000)
-            capture(app,module.id,"swatch-restart-icon",dashboard,true)
+            capture(app,module.id,"automatic-ink-restart-icon",dashboard,true)
         }
         // The next CLEAR_TASK launch replaces this window. An asynchronous HOME
         // transition can overtake it and put Launcher above the actual module.
@@ -309,8 +309,7 @@ class AndromedaAppearanceDeviceTest {
             val palettePassed=if(flatLight)darkInk&&approvedLightSurface&&readableDark>=enough
                 else if(expectedBlueInk)blue>=enough&&warm>=enough
                 else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
-            // Only custom translucent Glass swatches retain their exact user-selected hue.
-            val passed=palettePassed&&(expectedBlueInk||readable>=enough)
+            val passed=palettePassed&&readable>=enough
             File(folder,"$name.appearance.json").writeText(JSONObject()
                 .put("module",module).put("phase",phase).put("label",label)
                 .put("width",bitmap.width).put("height",bitmap.height)

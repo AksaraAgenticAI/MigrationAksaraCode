@@ -1,15 +1,14 @@
 diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
 --- a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
 +++ b/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt
-@@ -25,6 +25,7 @@
+@@ -25,6 +25,6 @@
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.setValue
  import com.russhwolf.settings.ObservableSettings
-+import net.newpipe.app.aksara.aksaraBlackScheme
  import net.newpipe.app.aksara.aksaraDarkScheme
  import net.newpipe.app.aksara.aksaraGlassScheme
  import net.newpipe.app.aksara.aksaraLightScheme
-@@ -128,14 +129,21 @@
+@@ -128,14 +128,21 @@
      )
 
      val nightScheme = when (nightTheme) {

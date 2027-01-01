@@ -59,7 +59,7 @@ explanation is recorded as-is; no more specific cause is claimed.
 | 5 | Unified Header | Implemented in code (owner decisions 2027-01-01): 72dp header, 64dp Bisik, Dashboard left, Settings right, return-to-origin Core/Explore, Persona absolute header (back left, Settings right, no title); Code Settings remains Cortex Settings as contextual exception; IME/short-window header exception retained; device verification pending |
 | 6 | Open Source Journal in Core | Implemented in code (owner decisions 2027-01-01): Journal below E5-Small, localised subtitle, View Repo/Source labels, manual Refresh verifies licence+repository URL only with ETag cache and cache preserved on failure; device verification pending |
 | 7 | Unified Scroll Edge Effect | Implemented in code for Core, Explore Aksara/Cortex and Cortex agent/SSH panels using Dashboard parameters; device verification pending |
-| 8 | Shared Brain & runtime awareness | Implemented in code: Brain revision 61, retired workspaces only in retired-features, 22 Explore readers; gateway deployment of matching Brain is a production step requiring owner approval |
+| 8 | Shared Brain & runtime awareness | Implemented in code: Brain revision 62, retired workspaces only in retired-features, 22 Explore readers; gateway deployment of matching Brain is a production step requiring owner approval |
 | 9 | Verification & release governance | Partially implemented: root Node suite 645 tests, 638 pass, 0 fail, 7 skipped locally; CI/APK/device evidence pending at exact HEAD |
 
 Evidence levels follow `forge/EVIDENCE.md`. Implemented, partially

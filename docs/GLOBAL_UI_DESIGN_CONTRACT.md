@@ -133,7 +133,7 @@ Owner-approved 2026-12-24 (Stream in Aksara's own look):
 - Every Stream screen follows Aksara's theme and wallpaper. Default is Liquid Glass 2.0 over the chosen wallpaper: rows, cards, bars, the mini player, dialogs and menus are the same lens, with white text, Aksara's font and the letter shadow. Light and Dark use Aksara's flat colours. A live wallpaper is shown as its artwork.
 - All services share one accent: white in Glass and Dark, green in Light only (owner-approved 2026-12-25). Upstream's red, orange and grey service bars are not used; the live badge stays red because it is a status.
 - Corners are 26 dp on banners, 22 dp on cards and settings rows and 14 to 18 dp on pictures. Video itself stays rectangular over black.
-- Stream has no Theme setting of its own (owner decision 2027-01-01, below): every Stream screen follows Aksara's global appearance.
+- Stream's former Theme setting no longer selects a theme (owner decision 2027-01-01, below): every Stream screen follows Aksara's global appearance.
 - Only the look and the layouts are Aksara's. Search, playback, subscriptions, playlists, downloads and settings are upstream's own code, and no function was removed.
 
 Owner-approved 2026-12-25 (Liquid Glass 2.0 in every integrated app and Weather). This supersedes earlier wording for the same surfaces:
@@ -342,5 +342,5 @@ The former header Chat | Code selector is replaced by a bottom destination bar: 
 - The Journal subtitle is localised: "Attribution is an obligation.
   Appreciation is a choice." in English and "Atribusi ialah kewajipan.
   Penghargaan ialah pilihan." in Malay.
-- Repository links are labelled "View Repo"; non-repository data sources keep
-  the "Source" label.
+- Journal and Licences repository links are labelled "View Repo";
+  non-repository data sources keep the "Source" label.
