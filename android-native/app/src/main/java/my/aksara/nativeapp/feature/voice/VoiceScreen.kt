@@ -20,6 +20,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.engine.voice.VoiceState
 import androidx.compose.ui.platform.LocalContext
+import my.aksara.nativeapp.feature.chat.follow
 import my.aksara.nativeapp.feature.sara.*
 
 internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
@@ -86,6 +87,11 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val said by rememberUpdatedState(state)
     val feeling by rememberUpdatedState(mood)
     val lips by rememberUpdatedState(mouth)
+    // A song that plays during the session: she dances to it while nobody speaks.
+    val song=if(embodied&&character.sing)my.aksara.nativeapp.feature.chat.SongOnStage.song else null
+    val playing by rememberUpdatedState(song)
+    val lyrics=remember(song?.lyrics){SaraSong(song?.lyrics.orEmpty())}
+    val sung by rememberUpdatedState(lyrics)
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))
         // Sara renders its own character material; ordinary voice chrome still inherits the global swatches.
@@ -107,8 +113,14 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     Modifier.align(if(peeking)Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth(if(peeking).78f else 1f).fillMaxHeight().padding(bottom=if(captionsVisible&&!wide)108.dp else 0.dp),
                     instead={LaunchedEffect(Unit){bodiless=true}}){her->
                     val now=said
+                    val workspace=voiceWorkspacePhase(now)
+                    // The whole of her while it is quiet; whoever speaks sees her face from near.
+                    her.room=!wide;her.near=now.phase=="thinking"||now.phase=="speaking"||workspace=="listening"&&now.micLevel>.15f
+                    val tune=playing?.takeIf{it.moves&&!her.near}
+                    if(tune!=null){her.listening=false;her.thinking=false;her.follow(tune,sung);return@SaraFigure}
+                    her.music=false;her.singing=false;her.beat=Double.NaN
                     her.speaking=now.phase=="speaking"&&now.speaker&&now.volume>0f
-                    her.listening=voiceWorkspacePhase(now)=="listening"
+                    her.listening=workspace=="listening"
                     her.thinking=now.phase=="thinking"
                     her.mood=feeling
                     val open=if(her.speaking)lips?.invoke(her.mouth)?:0f else 0f

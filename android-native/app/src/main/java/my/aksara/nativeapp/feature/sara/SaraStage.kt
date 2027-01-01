@@ -33,6 +33,8 @@ internal class SaraStage(context: Context, private val source: SaraSource, priva
     private val handler = Handler(thread.looper)
     /** The newest frame; null until she has been read and drawn. */
     @Volatile var frame: Bitmap? = null; private set
+    /** Where she stands in the picture, as parts of it: across, down, how wide the shadow under her is, and how dark (0 to 1). */
+    @Volatile var floor = FloatArray(4); private set
     /** She cannot be shown on this phone, or her file cannot be read. */
     @Volatile var failed = false; private set
 
@@ -71,7 +73,9 @@ internal class SaraStage(context: Context, private val source: SaraSource, priva
         if (moving) cue(actor)
         val world = look.world; world.advance(moving); body.blow(world.gust, world.seconds)
         body.apply(actor.advance(if (moving) seconds else 0f), seconds)
-        renderer!!.draw(body, width, height, look.shot, FloatArray(3) { world.light[it] * actor.tint[it] }, world, look.fade)
+        renderer!!.draw(body, width, height, look.shot, FloatArray(3) { world.light[it] * actor.tint[it] }, world, look.fade + (.02f - look.fade) * actor.wide.coerceIn(0f, 1f).let { if (look.fade <= 0f) 0f else it }, actor.wide)
+        val seen = SaraCamera.of(body, width.toFloat() / height, look.shot, actor.wide)
+        floor = floatArrayOf(.5f + actor.pose.shift * body.scale / (seen.high * width / height), .5f + seen.middle / seen.high, .5f * body.scale / (seen.high * width / height), actor.wide * (1 - 6 * actor.pose.rise).coerceIn(.4f, 1f))
         // The picture is complete before anybody else reads it.
         GLES30.glFinish()
         if (!EGL14.eglSwapBuffers(display, surface)) {

@@ -28,6 +28,12 @@ internal class SaraActor(seed: Int = 7) {
     /** 0 in a verse of the song and 1 in a chorus; NaN when it is not known. */
     @Volatile var part = Float.NaN
     @Volatile var mood = Mood.CALM
+    /** There is room to show the whole of her, and somebody who wants to see her face now. */
+    @Volatile var room = false
+    @Volatile var near = false
+    /** How much of her is seen: 0 down to the waist, 1 the whole of her. The camera goes there and back without haste. */
+    @Volatile var wide = 0f; private set
+    private var wideSpeed = 0f; private var far = false; private var farAt = -9.0; private var nearAt = -9.0
     /** How loud she speaks, 0 to 1. */
     @Volatile var level = 0f
     /** a, i, u, e, o: the shape of the mouth. */
@@ -119,7 +125,8 @@ internal class SaraActor(seed: Int = 7) {
         val fx = fingerX; val fy = fingerY; val touch = fx.isFinite() && fy.isFinite()
         val toX = if (touch) fx.coerceIn(-1f, 1f) else 0f; val toY = if (touch) fy.coerceIn(-1f, 1f) else 0f
         attention.step(dt, touch, toX, toY); touched = ease(touched, if (touch) 1f else 0f, 4f)
-        dancing.advance(dt, sway, dance, beat, strength, part, mood, touch)
+        dancing.advance(dt, sway, dance, beat, strength, part, mood, touch, wide, far)
+        camera(dt)
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
@@ -179,7 +186,7 @@ internal class SaraActor(seed: Int = 7) {
         pose.add(Bone.UPPER_CHEST, -breath(.25) * .012f, 0f, drift(10, 6.1) * .01f)
         pose.add(Bone.NECK, breath(.3) * .012f + drift(3, 6.7) * .012f, drift(11, 8.9) * .02f, drift(12, 7.7) * .014f)
         pose.add(Bone.HEAD, breath(.4) * .008f + drift(3, 6.7) * .008f, drift(4, 7.9) * .02f, drift(5, 10.3) * .012f)
-        pose.shift = 0f; pose.rise = breath(0.0) * .0012f
+        pose.shift = 0f; pose.ahead = 0f; pose.rise = breath(0.0) * .0012f
         dancing.body(pose, sway)
         val shrug = breath(.3) * .022f + talk * .02f
         pose.add(Bone.LEFT_SHOULDER, 0f, drift(13, 9.3) * .015f, shrug); pose.add(Bone.RIGHT_SHOULDER, 0f, drift(14, 8.1) * .015f, -shrug)
@@ -194,6 +201,7 @@ internal class SaraActor(seed: Int = 7) {
         pose.add(Bone.LEFT_HAND, drift(9, 5.3) * .04f, 0f, late * .9f + drift(8, 6.9) * .03f); pose.add(Bone.RIGHT_HAND, drift(7, 6.1) * .04f, 0f, late * .9f + drift(6, 5.7) * .03f)
         // The hips move over the standing leg and the feet stay where they are.
         pose.shift += at[Bone.HIPS.ordinal * 3 + 2] / .04f * .014f
+        dancing.stand(pose, at[Bone.HIPS.ordinal * 3 + 2] / .04f * (1 - sway))
         for (b in listOf(Bone.LEFT_THIGH, Bone.RIGHT_THIGH)) pose.add(b, 0f, -o[1], -o[2] - pose.shift / LEG)
         pose.leftFingers = fingerAt[0]; pose.rightFingers = fingerAt[1]
         dancing.release(pose)
@@ -212,6 +220,18 @@ internal class SaraActor(seed: Int = 7) {
         dancing.arms(pose, sway * (1 - smooth(touched)))
         eyes(dt, touch, toX, toY); face(dt)
         return pose
+    }
+
+    /** In a song the whole of her is seen in a chorus and while she turns; otherwise when nobody has spoken for a while. */
+    private fun camera(dt: Float) {
+        if (near || speaking && !singing || thinking) nearAt = time
+        val want = room && (if (sway > .5f) dancing.open else !music && time - nearAt > 5)
+        // Not to and fro: each view stays a while, but a word brings her closer at once.
+        if (want != far && (time - farAt > 7 || !room || !want && nearAt == time)) { far = want; farAt = time }
+        // She takes her arms in before the camera comes closer.
+        val to = if (far || dancing.outside > .2f) 1f else 0f
+        val w = 1.7f; val e = exp(-w * dt); val d = wide - to; val c = wideSpeed + w * d
+        wide = (to + (d + c * dt) * e).coerceIn(0f, 1f); wideSpeed = (wideSpeed - w * c * dt) * e
     }
 
     private fun hands() {

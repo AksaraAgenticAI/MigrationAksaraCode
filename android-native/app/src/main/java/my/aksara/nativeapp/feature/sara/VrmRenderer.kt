@@ -8,9 +8,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlin.math.max
+import kotlin.math.pow
 
-/** What the camera sees of the figure. [head] is how far below the top of the picture the eyes are; [height] is how much of an ordinary figure fits, in metres. */
-internal enum class SaraShot(val head: Float, val height: Float) { WAIST(.285f, .83f), BUST(.44f, .47f) }
+/**
+ * What the camera sees of the figure. [head] is how far below the top of the picture the eyes are; [height] is how much of
+ * an ordinary figure fits, in metres, and [aspect] the narrowest picture that needs no more distance.
+ */
+internal enum class SaraShot(val head: Float, val height: Float, val aspect: Float) { WAIST(.285f, .83f, .75f), BUST(.44f, .47f, .8f), WHOLE(.19f, 2.3f, .6f) }
 
 /** Draws one [VrmModel] into the current OpenGL ES 3 context. Everything belongs to the thread that made it. */
 internal class VrmRenderer(private val model: VrmModel) {
@@ -132,11 +136,11 @@ internal class VrmRenderer(private val model: VrmModel) {
     }
 
     /** Draws a frame of [width] by [height]. [light] is the colour of the light and [world] tells where it comes from, so she belongs to the wallpaper behind her. */
-    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, world: SaraWorld, fade: Float) {
+    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, world: SaraWorld, fade: Float, wide: Float = 0f) {
         express(rig)
         GL.glViewport(0, 0, width, height); GL.glClearColor(0f, 0f, 0f, 0f); GL.glDepthMask(true); GL.glColorMask(true, true, true, true); GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
         GL.glUseProgram(program); GL.glEnable(GL.GL_DEPTH_TEST); GL.glDepthFunc(GL.GL_LEQUAL)
-        val aim = SaraCamera.of(rig, width.toFloat() / height, shot)
+        val aim = SaraCamera.of(rig, width.toFloat() / height, shot, wide)
         GL.glUniformMatrix4fv(at("camera"), 1, false, aim.lens, 0); GL.glUniformMatrix4fv(at("view"), 1, false, aim.view, 0)
         GL.glUniform3fv(at("toLight"), 1, world.toLight, 0); GL.glUniform3fv(at("rim"), 1, world.rim, 0); GL.glUniform1f(at("fall"), world.fall)
         // What an eye mirrors stays where the light is while the eye turns under it.
@@ -160,11 +164,12 @@ internal class VrmRenderer(private val model: VrmModel) {
             val projection = FloatArray(16)
             val scale = rig.scale
             val sign = if (model.first) 1f else -1f
-            val y = rig.eyes - .36f * scale
+            // The light's own picture takes in her feet when they are seen.
+            val y = rig.eyes - (.36f + .46f * wide) * scale; val half = scale * (1f + .2f * wide)
             val l = world.toLight
             android.opengl.Matrix.setLookAtM(sun, 0, sign*l[0]*3f*scale, y+l[1]*3f*scale,
                 sign*l[2]*3f*scale, 0f,y,0f, 0f,1f,0f)
-            android.opengl.Matrix.orthoM(projection,0,-scale,scale,-scale,scale,scale,5f*scale)
+            android.opengl.Matrix.orthoM(projection,0,-half,half,-half,half,scale,5f*scale)
             android.opengl.Matrix.multiplyMM(matrix,0,projection,0,sun,0)
             GL.glUniformMatrix4fv(at("lightMatrix"),1,false,matrix,0)
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER,shadow[0])
@@ -254,17 +259,21 @@ internal fun morph(g: VrmGeometry, weights: FloatArray, from: FloatArray, into: 
 }
 
 /** A long lens straight in front of the figure, whichever way its file faces. */
-internal class SaraCamera(val lens: FloatArray, val view: FloatArray) {
+internal class SaraCamera(val lens: FloatArray, val view: FloatArray, val middle: Float, val high: Float) {
     companion object {
         private const val FOV = 18f
-        fun of(rig: VrmRig, aspect: Float, shot: SaraShot): SaraCamera {
+        /** How far below the top of the picture her eyes are when [wide] of the way to the whole of her. */
+        fun head(shot: SaraShot, wide: Float) = shot.head + (SaraShot.WHOLE.head - shot.head) * wide
+        private fun high(shot: SaraShot, aspect: Float) = shot.height * max(1f, shot.aspect / aspect)
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f): SaraCamera {
             // A narrow picture steps back, so the arms stay in it.
-            val high = shot.height * rig.scale * max(1f, (if (shot == SaraShot.BUST) .8f else .75f) / aspect)
+            // Each moment of the way makes her smaller by the same part.
+            val high = rig.scale * high(shot, aspect) * (high(SaraShot.WHOLE, aspect) / high(shot, aspect)).pow(wide)
             val far = high / 2 / kotlin.math.tan(FOV * Math.PI.toFloat() / 360)
-            val y = rig.eyes - high * (.5f - shot.head)
+            val y = rig.eyes - high * (.5f - head(shot, wide))
             val view = Mat.view(0f, y, far)
             if (!rig.model.first) { val turn = floatArrayOf(-1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, 0f, 1f); Mat.mul(view, 0, Mat.view(0f, y, far), 0, turn, 0) }
-            return SaraCamera(Mat.perspective(FOV, aspect, far * .3f, far * 3), view)
+            return SaraCamera(Mat.perspective(FOV, aspect, far * .3f, far * 3), view, y, high)
         }
     }
 }

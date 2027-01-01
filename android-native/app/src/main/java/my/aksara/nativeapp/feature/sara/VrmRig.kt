@@ -28,7 +28,11 @@ internal class VrmPose {
     val fine = HashMap<String, Float>()
     var lookLeft = 0f; var lookUp = 0f
     /** Metres on a figure of ordinary size: up, and to the side that a turn about y brings forward. */
-    var rise = 0f; var shift = 0f
+    var rise = 0f; var shift = 0f; var ahead = 0f
+    /** 1: her feet are where [feet] says and the knees bend as they must; 0: the legs only hang from the hips. */
+    var stand = 0f
+    /** Left and right foot: metres to her left, up and forward from where the model has it, heel up in radians (toes up below zero), and the way it points. */
+    val feet = FloatArray(10)
     /** How far the whole figure has turned on the spot, in radians: half of a round shows its back. */
     var spin = 0f
     fun set(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] = x; turns[o + 1] = y; turns[o + 2] = z }
@@ -52,7 +56,6 @@ internal class VrmRig(val model: VrmModel) {
     }
     /** The weight of every shape of the face, by mesh. */
     val shapes: Map<Int, FloatArray> = model.geometries.groupBy { it.mesh }.mapValues { (_, all) -> FloatArray(all.maxOf { it.moves.size }) }.filterValues { it.isNotEmpty() }
-    private val springs = model.springs.map { Chain(it) }
     private var rested = false
     /** Moving air: how strong it blows to the right of the picture, and the time that the flutter in it follows. */
     private var gust = 0f; private var air = 0.0
@@ -69,7 +72,6 @@ internal class VrmRig(val model: VrmModel) {
         eyes = if (eye != null) world[eye * 16 + 13] else world[head * 16 + 13] + .06f
         hips = world[model.bones.getValue("hips") * 16 + 13]
         span = ((eyes - hips) / .62f).coerceIn(.2f, 4f)
-        springs.forEach { it.measure() }
     }
     /** How much larger the figure is than an ordinary one. */
     val scale get() = span
@@ -92,30 +94,112 @@ internal class VrmRig(val model: VrmModel) {
         Rot.mul(turn, node * 4, q, 0, model.turn, node * 4)
     }
 
+    private fun point(i: Int) = ArmPoint(world[i*16+12],world[i*16+13],world[i*16+14])
+    /** Turns a bone in the world by what [q] holds, and everything that hangs on it. */
+    private fun swing(node: Int) {
+        Rot.mul(r,0,q,0,spun,node*4)
+        val parent = model.parent[node]
+        if (parent >= 0) {
+            Rot.inverse(q,0,spun,parent*4)
+            Rot.mul(turn,node*4,q,0,r,0)
+        } else r.copyInto(turn,node*4)
+        Rot.normalize(turn,node*4)
+        spread()
+    }
+    /** Turns a bone so that [child] lies towards [end]. */
+    private fun align(node: Int, child: Int, end: ArmPoint) {
+        val a = (point(child)-point(node)).unit()
+        val b = (end-point(node)).unit()
+        Rot.between(q,0,a.x,a.y,a.z,b.x,b.y,b.z)
+        swing(node)
+    }
+
+    /** A leg of the model: its bones, where its ankle is at rest, and the ends of its sole before and behind that. */
+    private inner class Leg(val thigh: Int, val shin: Int, val foot: Int, toes: Int?) {
+        val ankle = point(foot); val upper = (point(shin)-point(thigh)).length(); val lower = (point(foot)-point(shin)).length()
+        val tip = (if (toes == null) .16f*span else abs(point(toes).z-ankle.z)+.045f*span); val heel = -.05f*span
+    }
+    private val legs = listOf("left","right").map { side ->
+        val b = model.bones; val thigh = b[side+"UpperLeg"]; val shin = b[side+"LowerLeg"]; val foot = b[side+"Foot"]
+        if (thigh == null || shin == null || foot == null) null else Leg(thigh,shin,foot,b[side+"Toes"]).takeIf { it.upper > 1e-3f && it.lower > 1e-3f && it.ankle.y > 0f }
+    }
+    /**
+     * The bones a skirt hangs on. Many files fasten them to the thighs, and a knee that comes up would lift the skirt with
+     * it. Here they belong to the hips, where a skirt is worn, and give way to a thigh only a little; the thighs push
+     * against the cloth from within, over their whole length.
+     */
+    private inner class Hem(val node: Int, val thigh: Int) {
+        val turned = FloatArray(4).also { Rot.inverse(q,0,still,bones[Bone.HIPS.ordinal]*4); Rot.mul(it,0,q,0,still,node*4) }
+        val at = back(bones[Bone.HIPS.ordinal],node)
+    }
+    /** Where [node] is, as [from] sees it. */
+    private fun back(from: Int, node: Int): FloatArray { val d = point(node)-point(from); return back(from,d) }
+    private fun back(from: Int, d: ArmPoint): FloatArray {
+        val out = FloatArray(3)
+        for (k in 0..2) { val o = from*16+k*4; val x = world[o]; val y = world[o+1]; val z = world[o+2]; out[k] = (d.x*x+d.y*y+d.z*z)/(x*x+y*y+z*z) }
+        return out
+    }
+    private val hems = model.springs.mapNotNull { chain ->
+        val worn = Bone.entries.map { bones[it.ordinal] }.toSet(); var node = chain.joints.first().node
+        while (model.parent[node] >= 0 && model.parent[node] !in worn) node = model.parent[node]
+        val thigh = model.parent[node]; if (thigh >= 0 && legs.any { it?.thigh == thigh }) Hem(node,thigh) else null
+    }.distinctBy { it.node }
+    private val springs = model.springs.map { Chain(it).also { c -> c.measure() } }
+    private fun hang() {
+        val hip = bones[Bone.HIPS.ordinal]; if (hems.isEmpty()) return
+        for (h in hems) {
+            Rot.mul(r,0,spun,hip*4,h.turned,0); Rot.inverse(q,0,spun,h.thigh*4); Rot.mul(turn,h.node*4,q,0,r,0)
+            var dot = 0f; for (k in 0..3) dot += turn[h.node*4+k]*model.turn[h.node*4+k]
+            for (k in 0..3) turn[h.node*4+k] = turn[h.node*4+k]*(1-GIVE)+model.turn[h.node*4+k]*GIVE*(if (dot < 0) -1 else 1)
+            Rot.normalize(turn,h.node*4)
+            fun along(k: Int) = world[hip*16+k]*h.at[0]+world[hip*16+4+k]*h.at[1]+world[hip*16+8+k]*h.at[2]+world[hip*16+12+k]
+            back(h.thigh,ArmPoint(along(0),along(1),along(2))-point(h.thigh)).copyInto(place,h.node*3)
+        }
+        spread()
+    }
+    /** Puts both feet where the pose wants them. Knees bend for it, and hips that are too high for both legs come down. */
+    private fun steer(pose: VrmPose) {
+        val amount = pose.stand.coerceIn(0f,1f)
+        if (amount < .001f || legs.any { it == null }) return
+        val sign = if (model.first) 1f else -1f
+        val goals = legs.mapIndexed { i, leg -> leg!!; val o = i*5
+            val heel = pose.feet[o+3]; val way = pose.feet[o+4]; val c = cos(way); val s = sin(way)
+            // On its toes or its heel a foot goes round that end of the sole, which stays on the floor.
+            val end = if (heel > 0) leg.tip else leg.heel
+            val along = end*(1-cos(heel))+leg.ankle.y*sin(heel)
+            val x = sign*leg.ankle.x; val z = sign*leg.ankle.z+along
+            val goal = ArmPoint(sign*(x*c+z*s+pose.feet[o]*span), leg.ankle.y*cos(heel)+end*sin(heel)+pose.feet[o+1]*span, sign*(z*c-x*s+pose.feet[o+2]*span))
+            point(leg.foot).let { it+(goal-it)*amount }
+        }
+        var low = 0f
+        legs.forEachIndexed { i, leg -> val d = goals[i]-point(leg!!.thigh); val most = (leg.upper+leg.lower)*.996f
+            low = max(low,-d.y-sqrt(max(0f,most*most-d.x*d.x-d.z*d.z))) }
+        if (low > 0f) { place[bones[Bone.HIPS.ordinal]*3+1] -= low; spread() }
+        legs.forEachIndexed { i, leg -> leg!!; val o = i*5
+            val off = (pose.feet[o+4]-pose.spin)*.6f*amount; val knee = pose.spin+off
+            val root = point(leg.thigh)
+            val (bend,end) = solveLeg(leg.upper,leg.lower,goals[i]-root,ArmPoint(sign*sin(knee),0f,sign*cos(knee))) ?: return@forEachIndexed
+            Rot.euler(q,0,0f,off,0f); swing(leg.thigh)
+            align(leg.thigh,leg.shin,root+bend); align(leg.shin,leg.foot,root+end)
+            // The foot itself is turned as the pose says, whatever the leg above it does.
+            Rot.euler(r,0,0f,pose.feet[o+4],0f); val tilt = FloatArray(4); Rot.euler(tilt,0,sign*pose.feet[o+3],0f,0f)
+            Rot.mul(q,0,r,0,tilt,0); Rot.mul(tilt,0,q,0,still,leg.foot*4)
+            if (amount < 1f) { var dot = 0f; for (k in 0..3) dot += tilt[k]*spun[leg.foot*4+k]; for (k in 0..3) tilt[k] = spun[leg.foot*4+k]*(1-amount)+tilt[k]*amount*(if (dot < 0) -1 else 1); Rot.normalize(tilt,0) }
+            val parent = model.parent[leg.foot]; Rot.inverse(q,0,spun,parent*4); Rot.mul(turn,leg.foot*4,q,0,tilt,0); Rot.normalize(turn,leg.foot*4); spread()
+        }
+        hang()
+    }
+
     private fun reach(side: String, amount: Float) {
         if (amount <= .0001f) return
         val arm = model.bones[side+"UpperArm"] ?: return
         val fore = model.bones[side+"LowerArm"] ?: return
         val hand = model.bones[side+"Hand"] ?: return
-        fun point(i: Int) = ArmPoint(world[i*16+12],world[i*16+13],world[i*16+14])
         val root = point(arm)
         val wrist = point(hand)-root
         val sign = if (model.first) 1f else -1f
         val target = wrist + ArmPoint(-wrist.x*.55f,.048f*span,sign*.068f*span)*amount
         val solution = solveArm(point(fore)-root,wrist,target) ?: return
-        fun align(node: Int, child: Int, end: ArmPoint) {
-            val a = (point(child)-point(node)).unit()
-            val b = (end-point(node)).unit()
-            Rot.between(q,0,a.x,a.y,a.z,b.x,b.y,b.z)
-            Rot.mul(r,0,q,0,spun,node*4)
-            val parent = model.parent[node]
-            if (parent >= 0) {
-                Rot.inverse(q,0,spun,parent*4)
-                Rot.mul(turn,node*4,q,0,r,0)
-            } else r.copyInto(turn,node*4)
-            Rot.normalize(turn,node*4)
-            spread()
-        }
         align(arm,fore,root+solution.first)
         align(fore,hand,root+solution.second)
     }
@@ -139,8 +223,8 @@ internal class VrmRig(val model: VrmModel) {
                 }
             }
         }
-        val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span; place[hip * 3] = model.place[hip * 3] + (if (model.first) pose.shift else -pose.shift) * span
-        face(pose); spread()
+        val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span; place[hip * 3] = model.place[hip * 3] + (if (model.first) pose.shift else -pose.shift) * span; place[hip * 3 + 2] = model.place[hip * 3 + 2] + (if (model.first) pose.ahead else -pose.ahead) * span
+        face(pose); spread(); steer(pose)
         reach("left", pose.reachWeight[0])
         reach("right", pose.reachWeight[1])
         val time = seconds.coerceIn(0f, .1f)
@@ -176,6 +260,8 @@ internal class VrmRig(val model: VrmModel) {
     private companion object {
         /** Against the stiffness of hair, about .5: the strongest gust turns a lock by about ten degrees. */
         const val WIND = .10f
+        /** How much of a thigh's movement a skirt takes over. */
+        const val GIVE = .45f
         val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry")
     }
     private fun show(name: String, weight: Float) { model.expressions[name]?.shapes?.forEach { s -> shapes[s.mesh]?.let { if (s.target in it.indices) it[s.target] += s.weight * weight } } }
@@ -190,6 +276,9 @@ internal class VrmRig(val model: VrmModel) {
         private val dir = FloatArray(3)
         private val own = model.springs.indexOf(chain) * 1.7
         private val push = FloatArray(3)
+        /** Cloth that hangs on a thigh meets all of it, not only the part the file has in mind. */
+        private val within = legs.filterNotNull().filter { leg -> hems.any { h -> var i = chain.joints.first().node; while (i >= 0 && i != h.node) i = model.parent[i]; i == h.node && h.thigh == leg.thigh } }
+            .map { leg -> VrmCollider(leg.thigh, FloatArray(3), FloatArray(3) { model.place[leg.shin*3+it]*.9f }, .088f*span) }
 
         fun measure() = chain.joints.forEachIndexed { i, j ->
             // The last joint has no child: an end seven hundredths of a metre further, as the format says.
@@ -226,6 +315,7 @@ internal class VrmRig(val model: VrmModel) {
                 for (k in 0..2) { val a = i * 3 + k; v[k] = now[a] + (now[a] - before[a]) * (1 - j.drag) + dir[k] * j.stiffness * seconds + (j.gravity[k] + push[k]) * seconds }
                 hold(x, y, z, length[i])
                 for (c in chain.colliders) keepOut(c, j.radius, x, y, z, length[i])
+                for (c in within) keepOut(c, j.radius, x, y, z, length[i])
                 for (k in 0..2) { before[i * 3 + k] = now[i * 3 + k]; now[i * 3 + k] = v[k] }
                 Rot.between(r, 0, dir[0], dir[1], dir[2], (v[0] - x) / length[i], (v[1] - y) / length[i], (v[2] - z) / length[i])
                 // World turn of the joint, brought back into the space of its parent.

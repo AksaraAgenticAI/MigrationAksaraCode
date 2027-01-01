@@ -89,18 +89,24 @@ internal object SongOnStage {
         // Her picture is as wide as it is high and reaches past the room she takes: a raised or open arm is not cut off.
         modifier.size(tall*.8f,tall).requiredSize(tall)){her->
         her.cover=shine
-        val at=now.position(AksaraMonotonicClock.nowMillis())
-        val sings=now.playing&&!now.loading&&words.sings(at)
-        // A paused song, or one that still loads, lets her come to rest; the next one finds her there.
-        her.music=now.moves;her.singing=true
-        val feel=now.beat
-        her.dance=feel?.kind(words.mood)?:if(words.mood==Mood.SAD)Dance.SOFT else Dance.GROOVE
-        her.beat=if(now.moves)feel?.at(at)?:Double.NaN else Double.NaN
-        her.strength=feel?.strength(at)?:.7f;her.part=feel?.lift(at)?:Float.NaN
-        her.speaking=sings;her.level=if(sings)words.mouth(at,her.mouth).coerceAtLeast(.3f) else 0f
-        if(!sings)her.mouth.fill(0f)
-        her.mood=if(!now.moves)Mood.CALM else words.mood.takeIf{it!=Mood.CALM}?:if(feel?.sad==true)Mood.SAD else if(her.dance==Dance.LIVELY)Mood.HAPPY else Mood.CALM
+        // Beside the words of a conversation she is too small to be shown whole.
+        her.room=tall>=220.dp;her.near=!now.moves
+        her.follow(now,words)
     }
+}
+
+/** She sings and dances to what plays now. A paused song, or one that still loads, lets her come to rest; the next one finds her there. */
+internal fun SaraActor.follow(now:IslandMedia,words:SaraSong){
+    val at=now.position(AksaraMonotonicClock.nowMillis())
+    val sings=now.playing&&!now.loading&&words.sings(at)
+    music=now.moves;singing=true
+    val feel=now.beat
+    dance=feel?.kind(words.mood)?:if(words.mood==Mood.SAD)Dance.SOFT else Dance.GROOVE
+    beat=if(now.moves)feel?.at(at)?:Double.NaN else Double.NaN
+    strength=feel?.strength(at)?:.7f;part=feel?.lift(at)?:Float.NaN
+    speaking=sings;level=if(sings)words.mouth(at,mouth).coerceAtLeast(.3f) else 0f
+    if(!sings)mouth.fill(0f)
+    mood=if(!now.moves)Mood.CALM else words.mood.takeIf{it!=Mood.CALM}?:if(feel?.sad==true)Mood.SAD else if(dance==Dance.LIVELY)Mood.HAPPY else Mood.CALM
 }
 
 /** Long lines that do not fit dissolve above and below instead of being cut. */

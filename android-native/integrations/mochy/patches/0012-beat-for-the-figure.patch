@@ -1,8 +1,9 @@
 Aksara's own figure, Sara, moves to the song that plays. Mochy's crossmix already measures the beat, the bars, how loud each
-second is and how a song feels; Aksara gets that reading through the session's extras, once for a song and only when it asks.
+second is and how a song feels; Aksara gets that reading through the session's extras, once for a song and only when it asks: first
+from the beginning of the song, and from all of it when that part is nearly over.
 
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
-index e6eeba6..11b1fbb 100644
+index 6414eff..bed695c 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt
 @@ -110,6 +110,7 @@ constructor(
@@ -21,7 +22,7 @@ index e6eeba6..11b1fbb 100644
          }
          return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
      }
-@@ -179,6 +181,23 @@ constructor(
+@@ -179,6 +181,27 @@ constructor(
          }
      }
  
@@ -35,10 +36,14 @@ index e6eeba6..11b1fbb 100644
 +        beatJob?.cancel()
 +        beatFor = item.mediaId
 +        beatJob = scope.launch {
++            fun isOn() = session.player.currentMediaItem?.mediaId == item.mediaId
 +            val analysis = service.analysisForFigure(item)
-+            if (session.player.currentMediaItem?.mediaId == item.mediaId) {
-+                session.setSessionExtras(OriginCard.withBeat(session.sessionExtras, item.mediaId, analysis))
-+            }
++            if (isOn()) session.setSessionExtras(OriginCard.withBeat(session.sessionExtras, item.mediaId, analysis))
++            if (analysis == null || analysis.complete) return@launch
++            // the head is enough until its end is near: a song that is skipped before that isn't read any further
++            while (isOn() && session.player.currentPosition < analysis.analyzedMs - 60_000) kotlinx.coroutines.delay(3_000)
++            val whole = if (isOn()) service.wholeAnalysisForFigure(item) else null
++            if (whole != null && isOn()) session.setSessionExtras(OriginCard.withBeat(session.sessionExtras, item.mediaId, whole))
 +        }
 +    }
 +
@@ -46,10 +51,10 @@ index e6eeba6..11b1fbb 100644
      private fun connectOriginCard(session: MediaLibrarySession) {
          if (originCard != null) return
 diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
-index ed9237e..6d2c751 100644
+index 3df84da..3e19992 100644
 --- a/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
 +++ b/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt
-@@ -752,6 +752,13 @@ class MusicService :
+@@ -752,6 +752,17 @@ class MusicService :
      ): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
          crossmixAnalysisRepository.analyze(item, wholeTrack = true, forEditor = true, onPartial = onPartial)
  
@@ -59,6 +64,10 @@ index ed9237e..6d2c751 100644
 +        kotlinx.coroutines.delay(5_000)
 +        return crossmixAnalysisRepository.analyze(item, wholeTrack = false)
 +    }
++
++    /** Aksara: all of the song, for its later choruses. Null when it can't be read to the end. */
++    suspend fun wholeAnalysisForFigure(item: MediaItem): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
++        crossmixAnalysisRepository.analyze(item, wholeTrack = true)
 +
      fun cachedTrackAnalysis(mediaId: String): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
          crossmixAnalysisRepository.cachedFromDisk(mediaId)

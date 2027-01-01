@@ -80,11 +80,9 @@ class SaraDanceTest {
                 val jerk = all.zipWithNext { a, b -> FloatArray(3) { (b[it] - a[it]) * 30 } }.zipWithNext { a, b -> far(a, b) }.max()
                 assertTrue("$kind $hand changes its speed by $jerk in a frame", jerk < .9f)
             }
-            // Her feet stay; in a turn they go round on the spot and come back to the same place.
-            val feet = seen.getValue("leftFoot"); val still = feet.indices.filter { spins[it] == 0f }.map { feet[it] }
-            assertTrue("her feet stay", still.maxOf { it[0] } - still.minOf { it[0] } < .012f)
-            fun out(a: FloatArray) = sqrt(a[0] * a[0] + a[2] * a[2])
-            assertTrue("a turn is on the spot", feet.maxOf { out(it) } < still.maxOf { out(it) } + .07f)
+            // Her feet dance as well, and a turn stays near the spot.
+            val feet = seen.getValue("leftFoot").drop(90); assertTrue("$kind her feet dance", feet.maxOf { it[2] } - feet.minOf { it[2] } > .05f || feet.maxOf { it[1] } - feet.minOf { it[1] } > .03f)
+            assertTrue("she does not walk away", feet.all { abs(it[0]) < .35f && abs(it[2]) < .45f })
         }
     }
 
@@ -132,7 +130,7 @@ class SaraDanceTest {
         // A whole round ends where it began: nought and a full turn are the same place.
         fun apart(a: Float, b: Float) = abs(a - b).let { minOf(it, abs(it - 2 * PI.toFloat())) }
         assertTrue("never quicker than a person", seen.zipWithNext { a, b -> apart(a, b) * 30 }.max() < 7.5f)
-        assertTrue("mostly she faces the person", seen.count { abs(it) < .01f } > seen.size * .6)
+        assertTrue("mostly she faces the person", seen.count { abs(it) < 1f } > seen.size * .6)
         // A finger on her keeps her there.
         val actor = SaraActor(3); actor.fingerX = .2f; actor.fingerY = .1f
         watch(120, listOf(Dance.LIVELY to song(118f, loud = parts)), emptyList(), actor); assertTrue(spins.all { it == 0f })

@@ -182,14 +182,17 @@ internal class SongLyrics {
 }
 private val songLyrics=SongLyrics()
 
-/** The same for its beat and feeling. Mochy's crossmix measures them on the phone; a song it could not read has none. */
+/**
+ * The same for its beat and feeling. Mochy's crossmix measures them on the phone; a song it could not read has none. It
+ * answers with the beginning first and with all of the song later; the number of seconds tells them apart.
+ */
 internal class SongBeats {
     private var asked:String?=null
-    private var known:String?=null;private var beat:SongBeat?=null
-    @Synchronized fun of(song:String?,playing:Boolean,answeredFor:String?,read:()->SongBeat?,ask:()->Unit):SongBeat? {
+    private var known:String?=null;private var heard=-1;private var beat:SongBeat?=null
+    @Synchronized fun of(song:String?,playing:Boolean,answeredFor:String?,seconds:Int,read:()->SongBeat?,ask:()->Unit):SongBeat? {
         if(song.isNullOrEmpty())return null
         if(answeredFor!=song){if(playing&&asked!=song){asked=song;ask()};return null}
-        if(known!=song){known=song;beat=read()}
+        if(known!=song||heard!=seconds){known=song;heard=seconds;beat=read()}
         return beat
     }
 }
@@ -310,7 +313,7 @@ internal fun readIntegrated(context:Context,inside:String?=null):List<Integrated
                 songLyrics.of(song,playing==true,told?.getString(LYRICS_SONG),told?.getString(LYRICS_TEXT)){it.transportControls.sendCustomAction(LYRICS_COMMAND,null)},
                 // Only Aksara's own screens have Sara, and only when she may sing.
                 if(inside!=null||!SaraCharacter.load(context).choice.sing)null
-                else songBeats.of(song,playing==true,told?.getString(BEAT_EXTRA+"BEAT_SONG"),{songBeat(told)}){it.transportControls.sendCustomAction(BEAT_COMMAND,null)})
+                else songBeats.of(song,playing==true,told?.getString(BEAT_EXTRA+"BEAT_SONG"),told?.getFloatArray(BEAT_EXTRA+"ENERGY")?.size?:0,{songBeat(told)}){it.transportControls.sendCustomAction(BEAT_COMMAND,null)})
         }
         val activity=integratedActivity(IntegratedStatus(channel,title,row.isOngoing,playing,
             extras.getInt(Notification.EXTRA_PROGRESS),extras.getInt(Notification.EXTRA_PROGRESS_MAX),

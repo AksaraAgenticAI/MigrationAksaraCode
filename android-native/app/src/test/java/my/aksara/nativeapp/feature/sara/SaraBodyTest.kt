@@ -244,7 +244,8 @@ class SaraBodyTest {
             val seen = listOf("hips", "chest", "leftHand", "leftFoot").associateWith { ArrayList<FloatArray>() }
             repeat(30 * 40) { frame -> rig.apply(actor.advance(1 / 30f), 1 / 30f); if (frame > 90 && actor.pose.spin == 0f) seen.forEach { (bone, all) -> all += spot(rig, bone) } }
             assertTrue("hips", span(seen.getValue("hips"), 0) > .015f); assertTrue("chest", span(seen.getValue("chest"), 0) > .015f); assertTrue("arms hang loose", span(seen.getValue("leftHand"), 0) > .025f)
-            assertTrue("foot ${span(seen.getValue("leftFoot"), 0)}", span(seen.getValue("leftFoot"), 0) < .008f)
+            // What they do in a dance is in SaraStepsTest.
+            if (!dancing) assertTrue("foot ${span(seen.getValue("leftFoot"), 0)}", span(seen.getValue("leftFoot"), 0) < .008f)
         }
     }
     @Test fun `a turn of the head goes through the neck and the back and no joint arrives with another`() {
