@@ -28,7 +28,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m venv "$RUNNER_TEMP/voice"
-          "$RUNNER_TEMP/voice/bin/pip" install 'sherpa-onnx==2.0.3' 'numpy==2.2.6'
+          # Exact files, not only versions: a changed upload for the same version is refused.
+          printf '%s\n' \
+            'sherpa-onnx==2.0.3 --hash=sha256:e45a7d3b1e664b8ef684f86d85ef36e33bda75f3649428151d6fb896a75117d7' \
+            'sherpa-onnx-core==2.0.3 --hash=sha256:3c4e54ed9ac03ef8cc9b7340dc18a1203017bdd0e4ecc9923562560006d881e0' \
+            'numpy==2.2.6 --hash=sha256:fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249' > "$RUNNER_TEMP/voice-requirements.txt"
+          "$RUNNER_TEMP/voice/bin/pip" install --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/voice-requirements.txt"
           model=$(python android-native/ci/prepare_bundled_speech.py model-only "$RUNNER_TEMP/model")
           cd "$RUNNER_TEMP"
           curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/test_wavs/en.wav -o en-raw.wav

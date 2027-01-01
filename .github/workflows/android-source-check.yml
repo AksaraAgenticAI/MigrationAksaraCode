@@ -366,55 +366,6 @@ jobs:
       # Reuse the existing verified Android build and native engine artifacts.
       # Ordinary debug/device tests have already uploaded their own APKs; this
       # second debug APK has a separate install identity and never changes release.
-      - name: Assemble explicit Netlify Server preview debug APK
-        if: ${{ github.event_name == 'pull_request' && github.repository == 'AksaraAgenticAI/MigrationAksaraCode' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/netlify-streaming-recovery' }}
-        working-directory: android-native
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          AKSARA_PREVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]]
-          PREVIEW_ORIGIN="https://deploy-preview-${PR_NUMBER}--aksara-native-gateway.netlify.app"
-          # A PR merge ref can differ from the deployed head. Refuse ambiguous provenance.
-          git diff --exit-code "$AKSARA_PREVIEW_HEAD_SHA" HEAD --
-          ./gradlew --no-daemon --stacktrace "-PaksaraNetlifyPreviewGateway=$PREVIEW_ORIGIN" -PaksaraNetlifyPreviewServer=true :app:assembleDebug
-          config=app/build/generated/source/buildConfig/debug/my/aksara/nativeapp/BuildConfig.java
-          test -f "$config"
-          grep -F "API_ORIGIN = \"$PREVIEW_ORIGIN\"" "$config"
-          grep -F "SOURCE_COMMIT_SHA = \"$AKSARA_PREVIEW_HEAD_SHA\"" "$config"
-          grep -F 'NETLIFY_PREVIEW_SERVER = true' "$config"
-          apk=app/build/outputs/apk/debug/app-debug.apk
-          python3 ci/check_dex_linkage.py "$apk"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/netlify-preview-signer.txt"
-          grep -F 'CN=Android Debug' "$RUNNER_TEMP/netlify-preview-signer.txt"
-          mkdir -p "$RUNNER_TEMP/netlify-preview"
-          analyzer="$(command -v apkanalyzer || find "$ANDROID_HOME/cmdline-tools" -path '*/bin/apkanalyzer' -type f -print -quit)"
-          test -x "$analyzer"
-          "$analyzer" dex code --class my.aksara.nativeapp.core.network.BackendRoutes "$apk" > "$RUNNER_TEMP/netlify-preview/backend-route.dex.txt"
-          grep -F "$PREVIEW_ORIGIN" "$RUNNER_TEMP/netlify-preview/backend-route.dex.txt"
-          grep -F '/api/aksara-native-stream-preview' "$RUNNER_TEMP/netlify-preview/backend-route.dex.txt"
-          "$analyzer" dex code --class my.aksara.nativeapp.feature.chat.ChatViewModel "$apk" > "$RUNNER_TEMP/netlify-preview/chat-route.dex.txt"
-          grep -F "$PREVIEW_ORIGIN" "$RUNNER_TEMP/netlify-preview/chat-route.dex.txt"
-          "$analyzer" dex code --class my.aksara.nativeapp.core.network.ChatTransportBudget "$apk" > "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
-          grep -Ei '0x71c|\b1820\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
-          grep -Ei '0x1c1380|\b1840000\b' "$RUNNER_TEMP/netlify-preview/chat-budget.dex.txt"
-          "$analyzer" manifest application-id "$apk" | grep -Fx io.renaissance.dev.preview
-          "$analyzer" manifest debuggable "$apk" | grep -Fx true
-          cp "$apk" "$RUNNER_TEMP/netlify-preview/aksara-netlify-preview.apk"
-          cp "$RUNNER_TEMP/netlify-preview-signer.txt" "$RUNNER_TEMP/netlify-preview/signer.txt"
-          printf 'Origin: %s\nStream path: /api/aksara-native-stream-preview\nPR head: %s\nBuild ref: %s\n' "$PREVIEW_ORIGIN" "$AKSARA_PREVIEW_HEAD_SHA" "$(git rev-parse HEAD)" > "$RUNNER_TEMP/netlify-preview/provenance.txt"
-          (cd "$RUNNER_TEMP/netlify-preview" && sha256sum aksara-netlify-preview.apk > SHA256SUMS)
-      - name: Upload only the explicit Netlify Server preview APK
-        if: ${{ github.event_name == 'pull_request' && github.repository == 'AksaraAgenticAI/MigrationAksaraCode' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/netlify-streaming-recovery' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: aksara-netlify-preview-apks
-          path: ${{ runner.temp }}/netlify-preview/
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
-
   android-release:
     needs: [scope, native-engines]
     # Runs on main too: that is where the build cache of every pull request comes from.
@@ -603,81 +554,9 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Owner-approved paired performance experiment. Fixed trusted base run, not a PR-supplied artifact.
-  andromeda-performance:
-    needs: [scope, android-debug]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/andromeda-resource-optimization' && needs.android-debug.result == 'success' && needs.scope.outputs.emulator == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 70
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
-        with:
-          packages: "platform-tools"
-      - name: Download the fixed performance baseline APK and tests
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: aksara-debug-apks
-          run-id: 52705671852
-          github-token: ${{ github.token }}
-          repository: AksaraAgenticAI/MigrationAksaraCode
-          path: ${{ runner.temp }}/baseline/outputs/apk
-      - name: Download candidate APK and corresponding tests
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: aksara-debug-apks
-          path: ${{ runner.temp }}/candidate/outputs/apk
-      - name: Verify baseline artifact identity
-        run: |
-          set -euo pipefail
-          baseline="$RUNNER_TEMP/baseline/outputs/apk/debug/app-debug.apk"
-          echo "54e076776dabedde0b4fa8a2141e2a79bcb75212e8ba4f0492a386a41aa8c582  $baseline" | sha256sum --check --strict
-          test -s "$RUNNER_TEMP/baseline/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-          test -s "$RUNNER_TEMP/candidate/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-      - name: Prepare disposable API 35 emulator (same software GPU as Forge)
-        timeout-minutes: 10
-        run: |
-          set -euo pipefail
-          test -c /dev/kvm
-          sudo chgrp "$(id -gn)" /dev/kvm
-          sudo chmod g+rw /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libxkbcommon0 libxcb-cursor0 libgl1 libegl1
-          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/forge-avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force --name forge-api35 --package "system-images;android-35;google_apis;x86_64"
-          printf 'disk.dataPartition.size=8G\nhw.camera.back=emulated\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/forge-api35.avd/config.ini"
-      - name: Measure paired A-B-A workload in isolated emulator
-        id: measurement
-        timeout-minutes: 50
-        run: |
-          set -euo pipefail
-          sdk="$ANDROID_HOME"
-          sudo unshare --net -- bash -c '
-            ip link set lo up
-            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" ANDROID_HOME="$4" ANDROID_SDK_ROOT="$4" ANDROID_AVD_HOME="$5" JAVA_HOME="$6" bash forge/performance-ci.sh forge-api35 "$7" "$8" "$9"
-          ' _ "$(id -un)" "$HOME" "$sdk/emulator:$sdk/platform-tools:$JAVA_HOME/bin:/usr/bin:/bin" "$sdk" "$RUNNER_TEMP/forge-avd" "$JAVA_HOME" "$RUNNER_TEMP/andromeda-performance" "$RUNNER_TEMP/baseline" "$RUNNER_TEMP/candidate"
-      - name: Upload paired measurements and raw resource diagnostics
-        if: ${{ !cancelled() && (steps.measurement.outcome == 'success' || steps.measurement.outcome == 'failure') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: aksara-andromeda-performance-evidence
-          path: ${{ runner.temp }}/andromeda-performance/
-          retention-days: 7
-          if-no-files-found: error
-
   # Required on main. A skipped required check counts as passed, so this always reports and only accepts a skip the scope asked for.
   android-compile:
-    needs: [scope, android-debug, android-release, android-device, andromeda-performance]
+    needs: [scope, android-debug, android-release, android-device]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.build != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -687,12 +566,9 @@ jobs:
           DEBUG: ${{ needs.android-debug.result }}
           RELEASE: ${{ needs.android-release.result }}
           DEVICE: ${{ needs.android-device.result }}
-          PERFORMANCE: ${{ needs.andromeda-performance.result }}
-          ANDROMEDA: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/andromeda-resource-optimization' && needs.scope.outputs.emulator == 'true' }}
           EMULATOR: ${{ needs.scope.outputs.emulator != 'false' || startsWith(github.head_ref, 'repair/') }}
         run: |
           set -euo pipefail
           echo "debug=$DEBUG release=$RELEASE device=$DEVICE emulator=$EMULATOR"
           [[ "$DEBUG" == success && "$RELEASE" == success ]]
           [[ "$DEVICE" == success || ( "$EMULATOR" == false && "$DEVICE" == skipped ) ]]
-          [[ "$PERFORMANCE" == success || ( "$ANDROMEDA" == false && "$PERFORMANCE" == skipped ) ]]
