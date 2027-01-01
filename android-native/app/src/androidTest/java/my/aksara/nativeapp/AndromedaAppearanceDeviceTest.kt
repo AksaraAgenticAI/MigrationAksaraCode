@@ -258,7 +258,7 @@ class AndromedaAppearanceDeviceTest {
         }finally{bitmap.recycle()}
     }
 
-    private fun capture(app:AppOnScreen,module:String,phase:String,marker:UiObject2,darkInk:Boolean,expectedBlueInk:Boolean=false){
+    private fun capture(app:AppOnScreen,module:String,phase:String,marker:UiObject2,darkInk:Boolean){
         val folder=File(app.app.getExternalFilesDir(null),"evidence").apply{mkdirs()}
         val name="andromeda-$module-$phase"
         val png=File(folder,"$name.png")
@@ -307,15 +307,15 @@ class AndromedaAppearanceDeviceTest {
                     l<backgroundLuminance&&(backgroundLuminance+.05f)/(l+.05f)>=minimumContrast
             }
             val palettePassed=if(flatLight)darkInk&&approvedLightSurface&&readableDark>=enough
-                else if(expectedBlueInk)blue>=enough&&warm>=enough
                 else if(darkInk)dark>=enough&&warm>=enough&&dark>=light else light>=enough
-            val passed=palettePassed&&readable>=enough
+            val retiredBlueAbsent=!phase.startsWith("automatic-ink-restart")||blue<enough
+            val passed=palettePassed&&readable>=enough&&retiredBlueAbsent
             File(folder,"$name.appearance.json").writeText(JSONObject()
                 .put("module",module).put("phase",phase).put("label",label)
                 .put("width",bitmap.width).put("height",bitmap.height)
                 .put("left",bounds.left).put("top",bounds.top).put("right",bounds.right).put("bottom",bounds.bottom)
                 .put("darkGlyphPixels",dark).put("lightGlyphPixels",light).put("warmBackgroundPixels",warm)
-                .put("blueGlyphPixels",blue).put("expectedBlueInk",expectedBlueInk)
+                .put("blueGlyphPixels",blue).put("expectedBlueInk",false)
                 .put("requiredPixels",enough).put("expectedDarkInk",darkInk)
                 .put("backgroundArgb",background).put("approvedLightSurface",approvedLightSurface)
                 .put("readableDarkGlyphPixels",readableDark)

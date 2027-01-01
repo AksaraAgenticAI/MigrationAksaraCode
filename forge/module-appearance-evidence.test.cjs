@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as tmp:
   (root/(name+'.xml')).write_text('<hierarchy><node text="fixture"/></hierarchy>')
  for m,p in [(m,p) for m in module['MODULES'] for p in module['PHASES']]+[('sara','ivory')]:
   name=f'andromeda-{m}-{p}'; capture(name)
-  meta=dict(module=m,phase=p,label='fixture',width=390,height=844,left=5,top=10,right=25,bottom=30,requiredPixels=5,darkGlyphPixels=35,lightGlyphPixels=20,warmBackgroundPixels=100,blueGlyphPixels=30,expectedDarkInk=p not in ('dark','dark-cold','swatch-restart'),expectedBlueInk=p=='swatch-restart',backgroundLuminance=.2,minimumContrast=3 if p.endswith('-icon') else 4.5,readablePixels=20,passed=True)
+  meta=dict(module=m,phase=p,label='fixture',width=390,height=844,left=5,top=10,right=25,bottom=30,requiredPixels=5,darkGlyphPixels=35,lightGlyphPixels=20,warmBackgroundPixels=100,blueGlyphPixels=0 if p.startswith('automatic-ink-restart') else 30,expectedDarkInk=p not in ('dark','dark-cold'),expectedBlueInk=False,backgroundLuminance=.2,minimumContrast=3 if p.endswith('-icon') else 4.5,readablePixels=20,passed=True)
   if p in module['FLAT_LIGHT_PHASES']:
    # Real Stream failure: approved near-white backing counts as a light pixel
    # and has too little chromatic spread for the old warm threshold.
@@ -34,6 +34,21 @@ with tempfile.TemporaryDirectory() as tmp:
  else: raise AssertionError('invalid caption accepted')
  caption.write_text(json.dumps(caption_meta))
  assert len(r['ordinaryForegroundProbes'])==46 and len(r['dashboardCaptures'])==33
+ # Old custom-blue receipts must never substitute for automatic ink or bypass contrast.
+ for phase in ('automatic-ink-restart','automatic-ink-restart-icon'):
+  target=root/f'andromeda-music-{phase}.appearance.json'; valid=json.loads(target.read_text())
+  for mutation in (dict(expectedBlueInk=True),dict(expectedDarkInk=False),dict(darkGlyphPixels=1,blueGlyphPixels=100),dict(blueGlyphPixels=5),dict(readablePixels=1)):
+   target.write_text(json.dumps(dict(valid,**mutation)))
+   try: manifest(root)
+   except ValueError: pass
+   else: raise AssertionError(f'legacy swatch or insufficient automatic ink accepted: {phase} {mutation}')
+  target.write_text(json.dumps(valid))
+  old=root/target.name.replace('automatic-ink-restart','swatch-restart')
+  target.rename(old)
+  try: manifest(root)
+  except ValueError as e: assert 'Appearance receipt phase mismatch' in str(e)
+  else: raise AssertionError('legacy receipt name accepted')
+  old.rename(target)
  target=root/'andromeda-music-ivory.appearance.json'; valid=json.loads(target.read_text())
  broken=dict(valid,darkGlyphPixels=1)
  target.write_text(json.dumps(broken))
@@ -67,4 +82,20 @@ test("signed flat Light parser palette mirrors canonical Aksara roles",()=>{
   const r=spawnSync("python3",["-c","import json,runpy,sys; print(json.dumps(sorted(runpy.run_path(sys.argv[1])['LIGHT_SURFACE_ARGB'])))",path.join(__dirname,"module-appearance-evidence.py")],{encoding:"utf8"});
   assert.equal(r.status,0,r.stderr);
   assert.deepEqual(JSON.parse(r.stdout),expected);
+});
+
+// Derive the phase set independently from the actual Android screenshot producer.
+test("manifest consumes exactly the current Android automatic-ink evidence phases",()=>{
+  const producer=fs.readFileSync(path.join(__dirname,"../android-native/app/src/androidTest/java/my/aksara/nativeapp/AndromedaAppearanceDeviceTest.kt"),"utf8");
+  const expected=[...producer.matchAll(/modules\.forEach\{openModule\(app,it,"([^"$]+)"\)\}/g)].map(m=>m[1]);
+  assert.match(producer,/modules\.forEach\{openModule\(app,it,"\$theme-cold"\)\}/);
+  expected.push(...[...producer.matchAll(/=verifyColdFlatTheme\("([^"$]+)"\)/g)].map(m=>m[1]+"-cold"));
+  expected.push(...[...producer.matchAll(/capture\(app,module\.id,"([^"$]+)"/g)].map(m=>m[1]));
+  assert.equal(expected.length,9);
+  assert.equal(new Set(expected).size,9);
+  assert.match(producer,/\.put\("expectedBlueInk",false\)/);
+  assert.doesNotMatch(producer, /if\(expectedBlueInk\)|"swatch-restart(?:-icon)?"/);
+  const r=spawnSync("python3",["-c","import json,runpy,sys; print(json.dumps(sorted(runpy.run_path(sys.argv[1])['PHASES'])))",path.join(__dirname,"module-appearance-evidence.py")],{encoding:"utf8"});
+  assert.equal(r.status,0,r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout),expected.sort());
 });

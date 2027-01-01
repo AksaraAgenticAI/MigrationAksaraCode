@@ -103,3 +103,9 @@ and review the exact patch through an authorized channel. The historical
 handover's temporary SBOM-disable suggestion is superseded: **keep the SBOM
 gate enabled**. Do not use elevated tokens, disable tests, merge or deploy to
 remove a blocker.
+
+### Device evidence contract follow-up (2027-01-01, 12:43 MYT)
+
+Exact candidate `aa50f32dbed8ae4b9fbab51cfc3b8090a60129c8` (Android run 53086673231) passed Source Check, Forge, native engines, Debug, Release, capture and suites 1 and 2. All 12 instrumented classes in suite 3 passed, including cold automatic ink restart and AdaptiveProvidersUiTest. Its final evidence packaging failed with FileNotFoundError for the retired `andromeda-music-swatch-restart.png`; the renderer now emits `automatic-ink-restart` and `automatic-ink-restart-icon`, as the owner-approved colours migration requires.
+
+The manifest now checks the exact 46 current probe receipts and rejects obsolete names or significant blue ink in automatic restart probes, requiring the same measured contrast on every phase (4.5:1 text / 3:1 icons). The fixture independently derives all nine phases from the Android producer and rejects wrong phase, colour and contrast. Replaying the actual nonexpired CI suite-3 artifact 18381127523 with the corrected verifier succeeded: 46 foreground probes, 33 dashboard captures, Editor caption contrast, all ten cold restart probes recorded zero blue glyph pixels. No instrumentation, optical or source gate was disabled. Fresh CI on the corrective head remains mandatory; emulator evidence does not substitute for owner physical validation.
