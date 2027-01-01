@@ -120,6 +120,8 @@ internal object NativeRequestPolicy {
             suffixRoute!=null&&suffixRoute.optString("provider") in providers&&suffixRoute.optString("model").isNotBlank()&&
             !suffixRoute.optBoolean("direct")&&!suffixRoute.optBoolean("planTakeover")
         val providerManagedOutput=purpose=="chat"&&(!out.optBoolean("nativeSynthesis")||safeTextSuffix)&&!out.optBoolean("calculatorOnly")
+        // The server stands elsewhere: a greeting must follow the clock of the person.
+        if(purpose=="chat")out.put("timeZone",UserClock.zoneId()) else out.remove("timeZone")
         return out.put("nativeProtocol",VERSION).put("nativeReplyEnvelope",3).put("nativePlan",JSONObject()
             .put("purpose",purpose).put("task",task).put("effort",effort)
             .put("contextAnswerMode",if(attachmentResponse)"provider" else "legacy")

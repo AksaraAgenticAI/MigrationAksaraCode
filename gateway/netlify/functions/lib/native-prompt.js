@@ -42,14 +42,32 @@ function requestParts(r){
  r.purpose==="chat"&&r.reasoning==="repair"?"Utamakan pembetulan terbaru. Semak andaian lama dan jelaskan hanya perkara yang perlu dibetulkan.":r.purpose==="chat"&&r.reasoning==="continuity"?"Sambung objektif dan keputusan terkini daripada sejarah; jangan mulakan semula atau meminta maklumat yang telah diberi.":r.purpose==="chat"&&r.reasoning==="analysis"?"Susun jawapan mengikut objektif, bukti, kemungkinan dan tindakan yang boleh diuji.":"" ,
  r.purpose==="chat"&&["concise","one_sentence","two_sentences","three_sentences"].includes(r.format)?"Patuhi batas panjang dan format eksplisit pengguna (contohnya tepat tiga ayat). Jangan tambah tajuk atau penutup yang tidak diminta.":"",
  r.purpose==="chat"&&r.effort!=="low"?"Semak percanggahan dalaman, pembetulan terbaru pengguna, batas pengetahuan dan kemungkinan bias. Bezakan fakta, anggaran dan andaian. Jangan cipta keyakinan berangka. Jika bukti tidak cukup, nyatakan jurang.":"",
- r.purpose==="chat"?"Masa semasa (Asia/Kuala_Lumpur): "+clockLine()+". Gunakan untuk soalan tarikh, hari atau masa; jangan teka masa lain.":""];
+ r.purpose==="chat"?clockNote(r.timeZone):""];
 }
 // [actions]: the action instructions of this turn, the same for every question while the same actions are offered.
 function systemParts(r,actions=""){return [...stableParts(r),actions,...requestParts(r)];}
-// The locale and zone never change; the instant is still taken separately for every request.
-let clockFormatter;
-function clockLine(now=new Date()){
- return (clockFormatter??=new Intl.DateTimeFormat("ms-MY",{timeZone:"Asia/Kuala_Lumpur",weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})).format(now);
+// The phone names its own zone, because the server stands elsewhere. An application that names none is in Malaysia, as before.
+// One formatter for each zone in use; the instant is still taken separately for every request.
+const HOME_ZONE="Asia/Kuala_Lumpur",clockFormatters=new Map();
+function clockFormatter(zone){
+ let found=clockFormatters.get(zone);
+ if(!found){
+  found=new Intl.DateTimeFormat("ms-MY",{timeZone:zone,weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+  if(clockFormatters.size>=64)clockFormatters.clear();
+  clockFormatters.set(zone,found);
+ }
+ return found;
+}
+/** A zone this server can tell the time of, or "" for anything else. */
+function userZone(name){
+ if(typeof name!=="string"||!/^[A-Za-z0-9_+\-/:]{1,64}$/.test(name))return "";
+ try{clockFormatter(name);return name;}catch{return "";}
+}
+// The same parts of the day as UserClock on the phone.
+const dayPart=h=>h<5?"awal pagi, masih gelap":h<12?"pagi":h<14?"tengah hari":h<19?"petang":"malam";
+function clockNote(zone,now=new Date()){
+ const z=zone||HOME_ZONE,f=clockFormatter(z),hour=Number(f.formatToParts(now).find(x=>x.type==="hour").value)%24;
+ return "Masa semasa di tempat pengguna ("+z+"): "+f.format(now)+", waktu "+dayPart(hour)+". Gunakan untuk soalan tarikh, hari atau masa; jangan teka masa lain. Setiap sapaan dan sebutan waktu mesti sepadan dengannya, walaupun mesej terdahulu menyebut waktu lain. Jangan sebut masa tanpa keperluan.";
 }
 function systemFor(r,actions=""){return Analysis.prompt(systemParts(r,actions)).text;}
 // Exact text byte accounting at the route boundary, not a tokenizer or billable-token estimate.
@@ -78,4 +96,4 @@ function contextFor(r,research){
  const content=[r.url?Security.wrapUntrusted("PUBLIC_TARGET_URL",r.url,1800):"",r.episode?Security.wrapUntrusted("NATIVE_EPISODIC",r.episode,4500):"",table?Security.wrapUntrusted("NATIVE_TABLE_PROFILE",JSON.stringify(table),6000):"",decisions.length?Security.wrapUntrusted("NATIVE_DECISIONS",JSON.stringify(decisions),1800):"",docProfile.characters?Security.wrapUntrusted("DOCUMENT_OFFSETS",JSON.stringify(docProfile),1500):"",Security.wrapUntrusted("NATIVE_MEMORY",r.notes),Security.wrapUntrusted("NATIVE_SUMMARY",r.summary,4000),Security.wrapUntrusted("NATIVE_IDEAS",r.ideas.join("\n"),1500),Security.wrapUntrusted("DOCUMENT",r.doc,40000),refs.length?Security.wrapUntrusted("PUBLIC_REFERENCES",JSON.stringify(refs),24000):"",Security.wrapUntrusted("WEB_READ_REPORT",research?.webReadReport?JSON.stringify(research.webReadReport):"",16000),Security.wrapUntrusted("GOOGLE_GROUNDED_SYNTHESIS",research?.groundedSummary,4000)].filter(Boolean).join("\n");
  return {question:composeTurn(r.q,content),context:content,refs,docProfile,table,decisionCount:decisions.length};
 }
-module.exports={IDENTITY_REVISION,composeTurn,contextFor,systemFor,contextMetrics,systemParts};
+module.exports={IDENTITY_REVISION,composeTurn,contextFor,systemFor,contextMetrics,systemParts,clockNote,userZone};
