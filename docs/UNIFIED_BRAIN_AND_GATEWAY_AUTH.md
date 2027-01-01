@@ -82,7 +82,7 @@ notice a new feature inside an existing package that nobody adds to the inventor
 
 ## Release order for a new Brain revision
 
-The release job on `main` compares the live gateway's `identityRevision` with `REVISION` in this repository and stops when they differ.
+The release job on `main` compares the live gateway's `identityRevision` with `REVISION` in this repository and stops when they differ. The credential-free health response exposes only the stable release version fields and an unavailable, empty catalogue schema alongside the existing minimal provider status. Detailed provider diagnostics, catalogue fetches and synthetic probes still require a verified installation. The release contract check does not consume provider quota.
 
 1. Merge. Netlify builds the production gateway from `main` (base directory `gateway`) when that directory changed.
 2. Wait until the production deploy of the merge commit is Published. A deploy preview or branch deploy does not count.

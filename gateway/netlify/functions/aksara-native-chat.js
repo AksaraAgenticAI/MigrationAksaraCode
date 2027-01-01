@@ -135,7 +135,17 @@ async function handler(event){
   const observations=target?[...freshProbeRows().filter(row=>row.id!==target),...rows.filter(row=>row.id===target)]:rows;
   const [rests,left]=verified&&target===Ilmu.ID&&Ilmu.ready()?await Promise.all([Ilmu.resting(),Ilmu.usage()]):[null,null];
   const snapshot=statusSnapshot(ai,freeModels,observations);
-  const visible=verified?snapshot:{ok:true,checkedAt:snapshot.checkedAt,providers:snapshot.providers.map(row=>({id:row.id,status:row.status,...(row.model?{model:row.model}:{})}))};
+  // Public release compatibility is metadata, not provider diagnostics.
+  // Keep the original credential-free release contract; never expose the
+  // protected catalogue, capability traces, credential or quota details.
+  const visible=verified?snapshot:{
+   ok:true,checkedAt:snapshot.checkedAt,
+   nativeCore:snapshot.nativeCore,nativeRevision:snapshot.nativeRevision,nativePatch:snapshot.nativePatch,
+   identityRevision:snapshot.identityRevision,providerHealthRevision:snapshot.providerHealthRevision,
+   nativeParityRevision:snapshot.nativeParityRevision,postForgeRepairRevision:snapshot.postForgeRepairRevision,
+   freeModels:{status:"unavailable",models:[],total:0},
+   providers:snapshot.providers.map(row=>({id:row.id,status:row.status,...(row.model?{model:row.model}:{})}))
+  };
   return response(200,{...visible,ilmu:{...(rests?{state:"resting",reason:rests}:{state:Ilmu.state()}),...(left?{usage:left}:{})},providerCatalog:verified?providerCatalog:[],probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});

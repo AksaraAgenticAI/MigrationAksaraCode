@@ -55,6 +55,57 @@ test("gateway health does not use Web handler",async()=>{
  assert.ok(Array.isArray(data.freeModels.models));
 });
 
+test("credential-free release verification keeps static contract but cannot invoke provider diagnostics",async()=>{
+ const original=global.fetch,keys=["AKSARA_AUTH_SECRET","AKSARA_AUTH_MODE","AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE","OPENROUTER_API_KEY"];
+ const previous=Object.fromEntries(keys.map(k=>[k,process.env[k]]));let calls=0;
+ Object.assign(process.env,{AKSARA_AUTH_SECRET:"fixture-installation-secret-at-least-32-bytes",AKSARA_AUTH_MODE:"enforce",
+  AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"true",OPENROUTER_API_KEY:"fixture-not-a-real-key"});
+ global.fetch=async()=>{calls++;throw new Error("anonymous health must not contact a provider");};
+ try{
+  const nativePlan={purpose:"health",task:"health",effort:"low",providers:["groq"]},
+    expectedIdentity=require("../netlify/functions/aksara-shared-brain").REVISION;
+  for(const headers of [{},{"x-aksara-installation":"invalid"}]){
+   for(const probe of [false,true]){
+    const payload={nativeProtocol:1,nativePlan,providerStatus:true,...(probe?{probe:true,probeProvider:"openrouter"}:{})};
+    const res=await G.handler({httpMethod:"POST",headers,body:JSON.stringify(payload)}),data=JSON.parse(res.body);
+    assert.equal(res.statusCode,200);
+    assert.equal(data.nativeProtocol,1);assert.equal(data.nativeCore,true);assert.equal(data.nativeRevision,5);
+    assert.equal(data.nativePatch,"adaptive-mesh-v1-v5");assert.equal(data.identityRevision,expectedIdentity);
+    assert.equal(data.providerHealthRevision,3);assert.equal(data.nativeParityRevision,3);assert.equal(data.postForgeRepairRevision,1);
+    assert.deepEqual(data.freeModels,{status:"unavailable",models:[],total:0});
+    assert.deepEqual(data.providerCatalog,[]);assert.equal(data.probeStatus,probe?"restricted_or_rate_limited":"not_requested");
+    for(const hidden of ["capabilities","providerPotential","runtime","adaptiveCredentialRevision"])assert.equal(data[hidden],undefined,hidden);
+    for(const row of data.providers)assert.ok(Object.keys(row).every(k=>["id","status","model"].includes(k)));
+    assert.equal(data.ilmu.usage,undefined);assert.equal(calls,0);
+   }
+  }
+ }finally{
+  global.fetch=original;for(const k of keys)if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];
+ }
+});
+
+test("the unchanged release verifier passes the real native health handler without credentials",()=>{
+ const {spawnSync}=require("node:child_process"),path=require("node:path");
+ const gateway=path.resolve(__dirname,"../netlify/functions/aksara-native-chat.js"),script=path.resolve(__dirname,"../../scripts/verify-native-gateway.cjs");
+ const code=`
+ const assert=require("node:assert/strict"),G=require(${JSON.stringify(gateway)});
+ let count=0;
+ global.fetch=async(url,opts)=>{
+  assert.equal(url,"https://aksara-native-gateway.netlify.app/.netlify/functions/aksara-native-chat");
+  assert.equal(++count,1); assert.equal(opts.method,"POST");
+  assert.ok(!Object.keys(opts.headers).some(key=>key.toLowerCase()==="x-aksara-installation"||key.toLowerCase()==="authorization"));
+  const body=JSON.parse(opts.body);assert.equal(body.nativePlan.purpose,"health");assert.notEqual(body.probe,true);
+  const res=await G.handler({httpMethod:opts.method,headers:opts.headers,body:opts.body});
+  return new Response(res.body,{status:res.statusCode,headers:res.headers});
+ };
+ process.argv.push("--contract-only");require(${JSON.stringify(script)});
+ `;
+ const result=spawnSync(process.execPath,["-e",code],{encoding:"utf8",timeout:15_000,
+  env:{...process.env,AKSARA_AUTH_SECRET:"fixture-installation-secret-at-least-32-bytes",AKSARA_AUTH_MODE:"enforce",
+   AKSARA_REQUIRE_NATIVE_REVISION:"5",AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"true",OPENROUTER_API_KEY:"fixture-not-a-real-key"}});
+ assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/Native gateway release contract verified/);
+});
+
 test("plan fields the client no longer sends change nothing, with or without private context",()=>{
  // Every one of these held a single fixed value. Older installations still send them.
  const retired={depth:"normal",skills:[],domain:"general",safeContextFallback:false,url:false,hypothesis:false,verify:false};
