@@ -1,0 +1,2 @@
+ms-1.wav, ms-2.wav: two sentences of the Malay (ms_my) development set of FLEURS by Google, CC BY 4.0,
+https://huggingface.co/datasets/google/fleurs. Changed: stored as 16-bit PCM. Used by tests only, never packaged.

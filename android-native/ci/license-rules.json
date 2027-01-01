@@ -529,7 +529,7 @@
    "component": "scicom"
   },
   {
-   "path": "^assets/speech/scicom-v1/(silero|SILERO)",
+   "path": "^assets/speech/(scicom-v1|silero-vad)/(silero|SILERO)",
    "component": "silero"
   },
   {

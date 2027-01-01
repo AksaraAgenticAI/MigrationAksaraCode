@@ -151,8 +151,15 @@ test('Voice Chat: typed language selector, binary PCM and final transcript pipel
   assert.match(transport, /addQueryParameter\("language",language/);
   assert.match(transport, /input_audio_transcription.completed/);
   assert.match(transport, /ws.send\(bytes.toByteString\(offset,count\)\)/);
-  assert.match(live, /asrTurns.complete\(event.itemId,event.text\)/);
-  assert.match(live, /submitTurn\(id,transcript\)/);
+  assert.match(live, /asrTurns.transcript\(event.itemId,event.text\)/);
+  assert.match(live, /submitTurn\(epoch.get\(\),question\)/);
+  // One microphone, one recogniser connection, one place that ends a turn and one that changes the phase.
+  assert.equal(live.match(/AudioRecord\.Builder\(\)/g).length, 1);
+  assert.equal(live.match(/transport\.openAsr\(/g).length, 1);
+  assert.match(live, /openAsr\(spokenLanguage,manual=true/);
+  assert.equal(live.match(/SpeechGate\(/g).length, 1);
+  assert.equal(live.match(/phase ?= ?to\.wire/g).length, 1);
+  assert.doesNotMatch(live, /phase ?= ?"/);
   assert.doesNotMatch(live, /Gemini|BidiGenerateContent|generativelanguage.googleapis.com|live-token/);
   assert.doesNotMatch(transport, /generativelanguage.googleapis.com|live-token/);
 });

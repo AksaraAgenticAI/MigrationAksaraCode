@@ -16,6 +16,14 @@ object VoiceAudioRoute {
 
     fun wireless(type: Int): Boolean = type in wireless
 
+    /** How long a headset may take to hand over its microphone before the phone's own is used, with a warning. */
+    const val SETTLE_MS=3_000L
+    /** A wireless call link is negotiated; every other route is there at once. */
+    fun settles(type:Int?):Boolean=type!=null&&wireless(type)
+    /** The microphone in use decides, not the connection that was asked for. */
+    fun settled(chosen:Int?,input:Int?,waitedMs:Long):Boolean=
+        !settles(chosen)||input!=null&&wireless(input)||waitedMs>=SETTLE_MS
+
     fun chooseType(available: List<Int>, current: Int?): Int? {
         // Keep the current route only if it can support bidirectional voice.
         // Wired HEADPHONES or generic USB media outputs may have no microphone,

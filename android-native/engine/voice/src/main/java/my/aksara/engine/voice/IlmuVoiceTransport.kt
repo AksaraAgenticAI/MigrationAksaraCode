@@ -15,6 +15,7 @@ import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Aksara's speech gateway protocol. The model credential never leaves Netlify. */
 sealed interface IlmuAsrEvent {
@@ -29,6 +30,7 @@ sealed interface IlmuAsrEvent {
 
 /** No automatic replay. One socket owns its own PCM and delivery callbacks. */
 class IlmuAsrSession internal constructor(private val listener:(IlmuAsrEvent)->Unit) : AutoCloseable {
+    init { live.incrementAndGet() }
     private val closed = AtomicBoolean(false)
     @Volatile private var socket:WebSocket? = null
     @Volatile private var ready = false
@@ -51,7 +53,8 @@ class IlmuAsrSession internal constructor(private val listener:(IlmuAsrEvent)->U
     }
     fun commit():Boolean = ready&&!closed.get()&&socket?.send("{\"type\":\"commit\"}")==true
     fun clear():Boolean = ready&&!closed.get()&&socket?.send("{\"type\":\"clear\"}")==true
-    override fun close(){if(closed.compareAndSet(false,true)){ready=false;socket?.cancel();socket=null}}
+    override fun close(){if(closed.compareAndSet(false,true)){live.decrementAndGet();ready=false;socket?.cancel();socket=null}}
+    internal companion object { /** Connections of this process that nobody has closed. */ val live=AtomicInteger(0) }
 }
 
 data class VoiceAsrMetrics(val setupMs:Long?,val admissionMs:Long?,val finalizationMs:Long?,val commitCount:Long?,val finalCount:Long?,val pcmFrameCount:Long?)
