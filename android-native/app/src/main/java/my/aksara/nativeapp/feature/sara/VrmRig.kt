@@ -29,6 +29,8 @@ internal class VrmPose {
     var lookLeft = 0f; var lookUp = 0f
     /** Metres on a figure of ordinary size: up, and to the side that a turn about y brings forward. */
     var rise = 0f; var shift = 0f
+    /** How far the whole figure has turned on the spot, in radians: half of a round shows its back. */
+    var spin = 0f
     fun set(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] = x; turns[o + 1] = y; turns[o + 2] = z }
     fun add(bone: Bone, x: Float, y: Float, z: Float) { val o = bone.ordinal * 3; turns[o] += x; turns[o + 1] += y; turns[o + 2] += z }
 }
@@ -81,9 +83,10 @@ internal class VrmRig(val model: VrmModel) {
     }
 
     /** A turn as the viewer sees it becomes a turn of this bone, whatever way its own axes point. */
-    private fun bend(node: Int, x: Float, y: Float, z: Float) {
+    private fun bend(node: Int, x: Float, y: Float, z: Float, spin: Float = 0f) {
         // Version 0 looks the other way: the same movement seen from behind.
         if (model.first) Rot.euler(q, 0, x, y, z) else Rot.euler(q, 0, -x, y, -z)
+        if (spin != 0f) { Rot.euler(r, 0, 0f, spin, 0f); Rot.mul(q, 0, r, 0, q.clone(), 0) }
         val p = model.parent[node]
         if (p >= 0) { Rot.inverse(r, 0, still, p * 4); Rot.mul(r, 0, r.clone(), 0, q, 0); Rot.mul(q, 0, r, 0, still, p * 4) }
         Rot.mul(turn, node * 4, q, 0, model.turn, node * 4)
@@ -118,7 +121,7 @@ internal class VrmRig(val model: VrmModel) {
     }
 
     fun apply(pose: VrmPose, seconds: Float) {
-        for (b in Bone.entries) { val node = bones[b.ordinal]; if (node >= 0 && b != Bone.LEFT_EYE && b != Bone.RIGHT_EYE) { val o = b.ordinal * 3; bend(node, pose.turns[o], pose.turns[o + 1], pose.turns[o + 2]) } }
+        for (b in Bone.entries) { val node = bones[b.ordinal]; if (node >= 0 && b != Bone.LEFT_EYE && b != Bone.RIGHT_EYE) { val o = b.ordinal * 3; bend(node, pose.turns[o], pose.turns[o + 1], pose.turns[o + 2], if (b == Bone.HIPS) pose.spin else 0f) } }
         fingers.forEachIndexed { side, digits ->
             val sign = if (side == 0) -1f else 1f
             val grip = if (side == 0) pose.leftFingers else pose.rightFingers

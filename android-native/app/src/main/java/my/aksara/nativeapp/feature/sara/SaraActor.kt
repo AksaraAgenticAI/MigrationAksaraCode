@@ -25,6 +25,8 @@ internal class SaraActor(seed: Int = 7) {
     @Volatile var dance = Dance.GROOVE
     @Volatile var beat = Double.NaN
     @Volatile var strength = .6f
+    /** 0 in a verse of the song and 1 in a chorus; NaN when it is not known. */
+    @Volatile var part = Float.NaN
     @Volatile var mood = Mood.CALM
     /** How loud she speaks, 0 to 1. */
     @Volatile var level = 0f
@@ -117,7 +119,7 @@ internal class SaraActor(seed: Int = 7) {
         val fx = fingerX; val fy = fingerY; val touch = fx.isFinite() && fy.isFinite()
         val toX = if (touch) fx.coerceIn(-1f, 1f) else 0f; val toY = if (touch) fy.coerceIn(-1f, 1f) else 0f
         attention.step(dt, touch, toX, toY); touched = ease(touched, if (touch) 1f else 0f, 4f)
-        dancing.advance(dt, sway, dance, beat, strength)
+        dancing.advance(dt, sway, dance, beat, strength, part, mood, touch)
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
@@ -264,7 +266,7 @@ internal class SaraActor(seed: Int = 7) {
         // A far look is a quick jump, a near one a glide.
         val k = 1 - exp(-(16 + 15 * hypot(x - eyeX, y - eyeY).coerceAtMost(1f)) * dt); eyeX += (x - eyeX) * k; eyeY += (y - eyeY) * k
         // The eyes stay on the person while the head turns.
-        pose.lookLeft = eyeX - sum(1, Bone.HEAD); pose.lookUp = eyeY + sum(0, Bone.HEAD)
+        pose.lookLeft = eyeX - sum(1, Bone.HEAD) + dancing.sidelong * .8f; pose.lookUp = eyeY + sum(0, Bone.HEAD)
     }
 
     private fun face(dt: Float) {
@@ -278,35 +280,48 @@ internal class SaraActor(seed: Int = 7) {
         }
         // Looking down lowers the lids; a long note is sometimes sung with the eyes closed.
         if (singing && speaking && dream < 0 && time > dreamAt) { dream = time; dreamAt = time + 9 + random.nextDouble() * 8 }
-        val dreams = if (dream < 0) 0f else { val t = (time - dream).toFloat(); if (t > 2.9f) dream = -1.0; smooth(t / .5f) * (1 - smooth((t - 2.2f) / .6f)) }
+        val closed = if (dream < 0) 0f else { val t = (time - dream).toFloat(); if (t > 2.9f) dream = -1.0; smooth(t / .5f) * (1 - smooth((t - 2.2f) / .6f)) }
         lid = maxOf(lid, (-pose.lookUp).coerceIn(0f, 1f) * .22f)
         val total = mouth.sum().coerceAtLeast(1f)
-        // A louder word opens the mouth wider.
-        val open = if (speaking) .62f + .38f * (level * 1.6f).coerceIn(0f, 1f) else 0f
-        for (i in 0..4) lips[i] += (mouth[i] / total * open - lips[i]) * (1 - exp(-(if (mouth[i] * open > lips[i]) 26f else 17f) * dt))
+        // A louder word opens the mouth wider. Singing opens it more than speech: vowels are held, and every one has some "a".
+        val sings = singing && speaking
+        val open = if (sings) 1f else if (speaking) .62f + .38f * (level * 1.6f).coerceIn(0f, 1f) else 0f
+        for (i in 0..4) {
+            val shape = if (sings) { val full = (mouth[i] * 1.7f).coerceAtMost(1f); if (i == 0) maxOf(full, (total01() * 1.7f).coerceAtMost(1f) * .3f) else full * .9f } else mouth[i] / total
+            lips[i] += (shape * open - lips[i]) * (1 - exp(-(if (shape * open > lips[i]) 26f else 17f) * dt))
+        }
         // A feeling arrives a little stronger than it stays.
         if (mood != felt) { felt = mood; feltAt = time }
         val fresh = exp(-(time - feltAt) / 1.1).toFloat()
         val much = { now: Mood, stays: Float, more: Float -> if (mood == now && !thinking) stays + more * fresh else 0f }
-        val joy = much(Mood.HAPPY, .78f, .22f); val sorrow = much(Mood.SAD, .85f, .15f); val wonder = much(Mood.SURPRISED, .6f, .4f); val ease = if (mood == Mood.CALM && !thinking) (if (sway > .3f) .55f else .25f) else 0f
+        // In a song her face follows the song, as far as she is in it.
+        val d = dancing; val m = sway.coerceIn(0f, 1f); fun both(said: Float, sung: Float) = said + (sung - said) * m
+        val joy = both(much(Mood.HAPPY, .78f, .22f), d.joy); val sorrow = both(much(Mood.SAD, .85f, .15f), d.sorrow); val wonder = maxOf(both(much(Mood.SURPRISED, .6f, .4f), 0f), d.wow * .7f)
+        // In a glad song closed eyes smile; in a quiet one they only rest.
+        val beam = smooth(joy * 2 - .4f) * m; val dreams = closed * (1 - beam)
+        val laugh = d.laugh * (1 - sorrow); val ease = if (mood == Mood.CALM && !thinking) (if (sway > .3f) .55f else .25f) else 0f
         // The brows lift for a stressed word and for somebody she listens to.
         if (speaking && level > .45f && time > browAt) { brow = 1f; browAt = time + 1.6 + random.nextDouble() * 2.6 }
         brow *= exp(-2.6f * dt)
-        val lifted = (if (listening) .2f else 0f) + brow * .42f + max(0f, pose.lookUp) * .15f
+        val lifted = d.brows * .5f + (if (listening) .2f else 0f) + brow * .42f + max(0f, pose.lookUp) * .15f
         val quiet = 1 - lips.sum().coerceIn(0f, 1f) * .55f
-        want("BRW_Joy", joy * .75f + dreams * .3f); want("BRW_Sorrow", sorrow * .95f + dreams * .35f); want("BRW_Angry", if (thinking) .3f else 0f); want("BRW_Surprised", (wonder * .9f + lifted).coerceAtMost(1f)); want("BRW_Fun", ease * .7f)
-        want("EYE_Joy", joy * (if (speaking) .42f else .62f)); want("EYE_Sorrow", sorrow); want("EYE_Surprised", wonder); want("EYE_Fun", ease * .3f); want("EYE_Angry", if (thinking) .14f else 0f)
-        want("MTH_Fun", (ease * .9f + joy * (if (speaking) .9f else .35f) + (if (listening) .2f else 0f)).coerceAtMost(1f) * quiet); want("MTH_Joy", if (speaking) 0f else joy * .7f); want("MTH_Sorrow", sorrow * quiet)
+        want("BRW_Joy", joy * .75f + dreams * .3f); want("BRW_Sorrow", sorrow * .95f + dreams * .35f + d.shy * .5f); want("BRW_Angry", if (thinking) .3f else d.cool * .42f); want("BRW_Surprised", (wonder * .9f + lifted).coerceAtMost(1f)); want("BRW_Fun", ease * .7f)
+        want("EYE_Joy", maxOf(joy * both(if (speaking) .42f else .62f, .34f) * (1 - d.wink), maxOf(d.shut, closed * beam), laugh * .8f * (1 - d.wink))); want("EYE_Sorrow", sorrow); want("EYE_Surprised", wonder); want("EYE_Fun", ease * .3f); want("EYE_Angry", if (thinking) .14f else d.cool * .3f * (1 - d.wink))
+        want("MTH_Fun", (ease * .9f + joy * both(if (speaking) .9f else .35f, .95f) + (if (listening) .2f else 0f)).coerceAtMost(1f) * quiet)
+        // With nothing to sing she smiles with her lips closed; only a laugh opens them.
+        want("MTH_Joy", if (speaking) 0f else both(joy * .7f, laugh * .85f)); want("MTH_Sorrow", sorrow * quiet)
         want("MTH_Surprised", if (speaking) 0f else wonder * .55f); want("MTH_Up", if (thinking) .3f else 0f)
         for ((name, now) in pose.fine) pose.fine[name] = now + ((wanted[name] ?: 0f) - now) * (1 - exp(-(if (name.startsWith("BRW")) 6.5f else 4.2f) * dt))
-        lid = maxOf(lid, dreams * .97f, smooth(dancing.dreamy * 2.2f - 1f) * .96f)
+        lid = maxOf(maxOf(lid, dreams * .97f, smooth(d.dreamy * 2.2f - 1f) * .96f), maxOf(d.cool, d.shy, d.sorrow) * .2f)
         // The same feelings for a character whose file has whole faces only.
         val whole = floatArrayOf(joy * (if (speaking) .5f else .9f), sorrow, wonder, ease)
         for (i in 0..3) feel[i] += (whole[i] - feel[i]) * (1 - exp(-3.2f * dt))
         val f = pose.face
-        f["happy"] = feel[0]; f["sad"] = feel[1]; f["surprised"] = feel[2]; f["relaxed"] = feel[3]; f["blink"] = lid
+        f["happy"] = feel[0]; f["sad"] = feel[1]; f["surprised"] = feel[2]; f["relaxed"] = feel[3]; f["blink"] = lid * (1 - d.wink)
+        f["blinkLeft"] = if (d.winksLeft) d.wink else 0f; f["blinkRight"] = if (d.winksLeft) 0f else d.wink
         VOWELS.forEachIndexed { i, name -> f[name] = lips[i] * .85f }
     }
+    private fun total01() = mouth.sum().coerceIn(0f, 1f)
     private fun want(shape: String, much: Float) { wanted[shape] = much; if (shape !in pose.fine) pose.fine[shape] = 0f }
     private fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
     companion object {

@@ -47,6 +47,18 @@ internal class SongBeat(private val beats: IntArray, bars: IntArray, private val
         }
         return (beat - first) / each
     }
+    /** The song in stretches of nine seconds, measured against its own quiet and loud ones; empty when they are all alike. */
+    private val stretches = if (loud.size < 40) FloatArray(0) else {
+        val all = FloatArray(loud.size) { s -> var sum = 0f; for (k in s - 3..s + 5) sum += loud[k.coerceIn(0, loud.lastIndex)]; sum / 9 }
+        val order = all.sortedArray(); val low = order[order.size * 3 / 10]; val high = order[order.size * 8 / 10]
+        if (high - low < .04f) FloatArray(0) else FloatArray(all.size) { ((all[it] - low) / (high - low)).coerceIn(0f, 1f) }
+    }
+    /** 0 in a verse and 1 in a chorus; NaN when the song does not tell them apart. */
+    fun lift(ms: Long): Float {
+        if (stretches.isEmpty()) return Float.NaN
+        val t = (ms / 1000f).coerceIn(0f, stretches.lastIndex.toFloat()); val i = t.toInt(); val a = stretches[i]; val b = stretches[minOf(i + 1, stretches.lastIndex)]
+        return a + (b - a) * (t - i)
+    }
     /** How strong the song is around [ms] against the rest of it: small in a quiet verse, large in a chorus. */
     fun strength(ms: Long): Float {
         if (loud.isEmpty()) return 1f
@@ -57,31 +69,62 @@ internal class SongBeat(private val beats: IntArray, bars: IntArray, private val
 }
 
 /**
- * Sara's dancing. It has its own clock that follows the beat of the song without ever jumping, and moves that last two or
- * four bars and melt into one another. A move is a place for the arms and hands plus what the beat does to them; the back,
+ * Sara's dancing. It has its own clock that follows the beat of the song without ever jumping, and moves that last one to
+ * three bars and melt into one another. A move is a place for the arms and hands plus what the beat does to them; the back,
  * shoulders and head share the beat in a wave from the hips up. What comes next, which side leads and how large it is are
- * chosen anew every time, so that no two minutes are the same.
+ * chosen anew every time, a longer move changes sides half way, and a chorus opens with something large: arms up or a turn.
+ * Her face belongs to the dance: what the song and the move ask of it stands in [joy] and the values after it.
  */
 internal class SaraDance(seed: Int) {
     private val random = Random(seed xor 7_741)
     /** Beats she has danced; its rate bends towards the song's. */
-    private var step = 0.0; private var rate = 1 / 1.3
+    private var step = 0.0; private var rate = 1 / 1.3; private var time = 0.0
     private var told = Double.NaN
     /** Two steps to a weight, so that a move neither starts nor ends at once. */
-    private val coming = FloatArray(MOVES); private val weight = FloatArray(MOVES); private var move = 0; private var before = -1; private var until = 0.0
+    private val coming = FloatArray(MOVES); private val weight = FloatArray(MOVES); private var move = 0; private var until = 0.0
+    private val lately = ArrayDeque<Int>()
     private var kind: Dance? = null
-    private val lead = FloatArray(MOVES) { 1f }; private var side = 1f
+    /** How much of each move her right arm leads, 0 to 1, and when the other side takes over. */
+    private val leading = FloatArray(MOVES) { 1f }; private val lead = FloatArray(MOVES) { 1f }; private val side = FloatArray(MOVES) { 1f }; private var swapAt = Double.MAX_VALUE
     /** How large this move is meant to be, and how large and strong it is now. */
     private var large = 1f; private var extent = 1f; private var power = 1f
-    private val bend = FloatArray(30); private val thumb = FloatArray(2)
+    private val bend = FloatArray(30); private val thumb = FloatArray(2); private val spread = FloatArray(10)
     private val style = FloatArray(Dance.entries.size)
+
+    /** 0 in a verse, 1 in a chorus. */
+    private var lift = .5f; private var quiet = true; private var grand = false
+    /** A turn: when it began, which way, how long it takes, and for one that shows her back how long she stays there. */
+    private var turnAt = Double.NaN; private var turnWay = 1f; private var turnTime = 2f; private var back = 0f; private var turnedAt = -60.0
+    private var spin = 0f; private var over = 0f
+    private var winkAt = Double.NaN; private var wowAt = -9.0; private var laughAt = -9.0; private var shutTo = 0f
+
     /** Her eyes want to be closed, 0 to 1. */
     var dreamy = 0f; private set
+    /** What the song does to her face: gladness, sadness, a cool look, shyness, closed eyes that smile, a wink, surprise, a laugh, and the brows on the beat. */
+    var joy = 0f; private set
+    var sorrow = 0f; private set
+    var cool = 0f; private set
+    var shy = 0f; private set
+    var shut = 0f; private set
+    var wink = 0f; private set
+    var wow = 0f; private set
+    var laugh = 0f; private set
+    var brows = 0f; private set
+    /** The eye that winks is the one on the side of the leading hand. */
+    val winksLeft get() = lead[move] < .5f
+    /** How far she looks over her shoulder, and to which side. */
+    val sidelong get() = over * turnWay
+    /** She shows her back or is on the way: nobody can meet her eyes. */
+    val away get() = abs(sin(spin / 2))
 
     private fun ease(now: Float, to: Float, r: Float, dt: Float) = now + (to - now) * (1 - exp(-r * dt))
 
-    /** [song] is the beat of the song now, or NaN. [much] is how far she is in the music at all. */
-    fun advance(dt: Float, much: Float, wanted: Dance, song: Double, strength: Float) {
+    /**
+     * [song] is the beat of the song now, or NaN. [much] is how far she is in the music at all. [part] is 0 in a verse and 1
+     * in a chorus, or NaN. [feels] is the mood of the words. She starts no turn while [watching]: somebody touches her.
+     */
+    fun advance(dt: Float, much: Float, wanted: Dance, song: Double, strength: Float, part: Float = Float.NaN, feels: Mood = Mood.CALM, watching: Boolean = false) {
+        time += dt
         // The clock: as fast as the song, and pulled to it a little at a time. A new song or a jump only bends its pace.
         if (song.isNaN()) rate += (1 / 1.3 - rate) * (1 - exp(-1.2 * dt)) else if (!told.isNaN() && dt > 0) {
             val now = (song - told) / dt
@@ -91,27 +134,88 @@ internal class SaraDance(seed: Int) {
         var pull = 0.0
         if (!song.isNaN()) { var off = (song - step) % 4.0; if (off > 2) off -= 4.0; if (off < -2) off += 4.0; pull = (off * 1.6).coerceIn(-.45 * rate, .6 * rate) }
         step += dt * (rate + pull)
+        // A song that does not tell its parts apart still comes and goes.
+        lift = ease(lift, if (part.isNaN()) .5f - .5f * cos(step * PI / 32).toFloat() else part, .9f, dt)
+        if (lift < .42f) quiet = true
+        if (quiet && lift > .6f) { quiet = false; if (much > .6f) { grand = true; until = min(until, (floor(step / 4) + 1) * 4) } }
         if (much < .02f && weight.all { it < .01f }) { kind = null }
-        if (wanted != kind || step >= until) choose(wanted)
-        extent = ease(extent, large, .8f, dt); power = ease(power, strength, 1.1f, dt)
-        for (i in weight.indices) { coming[i] = ease(coming[i], if (i == move) 1f else 0f, 3.8f, dt); weight[i] = ease(weight[i], coming[i], 3.8f, dt) }
+        // A turn is finished first: arms that open during one would leave the picture.
+        if (turnAt.isNaN() && (wanted != kind || step >= until)) choose(wanted, much > .8f && !watching)
+        if (step >= swapAt) { side[move] = 1 - side[move]; swapAt = Double.MAX_VALUE }
+        extent = ease(extent, large * (.94f + .12f * lift), .8f, dt); power = ease(power, strength, 1.1f, dt)
+        for (i in weight.indices) {
+            coming[i] = ease(coming[i], if (i == move) 1f else 0f, 3.8f, dt); weight[i] = ease(weight[i], coming[i], 3.8f, dt)
+            leading[i] = ease(leading[i], side[i], 3.8f, dt); lead[i] = ease(lead[i], leading[i], 3.8f, dt)
+        }
         for (d in Dance.entries) style[d.ordinal] = ease(style[d.ordinal], if (d == wanted) 1f else 0f, 1.1f, dt)
-        dreamy = style[0] * much * (.35f + .65f * smooth(.5f + .9f * sin(step * PI / 16).toFloat()))
+        turn(dt)
+        feel(dt, much, feels)
     }
 
-    private fun choose(wanted: Dance) {
+    private fun choose(wanted: Dance, free: Boolean) {
         val all = when (wanted) { Dance.SOFT -> SOFT; Dance.GROOVE -> GROOVE; Dance.LIVELY -> LIVELY; Dance.HEAVY -> HEAVY }
-        val was = move
-        val next = all.filter { it != move && it != before }.ifEmpty { all.toList() }
-        move = next[random.nextInt(next.size)]; before = was; kind = wanted
-        if (random.nextFloat() < .6f) side = -side
+        val turns = free && turnAt.isNaN() && time - turnedAt > (if (grand) 14 else 24)
+        // A chorus opens with something large; at other times a turn is a surprise.
+        val next = when {
+            turns && (grand && random.nextFloat() < .6f || random.nextFloat() < .22f) -> if (random.nextFloat() < (if (wanted == Dance.SOFT) .35f else .5f)) TWIRL else BACK
+            grand && wanted != Dance.SOFT -> GRAND.filter { it != move }.let { it[random.nextInt(it.size)] }
+            else -> all.filter { it != move && it !in lately }.let { it[random.nextInt(it.size)] }
+        }
+        lately += move; while (lately.size > 4) lately.removeFirst()
+        if (grand) { wowAt = time; laughAt = time + .55 }
+        grand = false; move = next; kind = wanted
         // The leading hand of a move that still fades out stays what it was.
-        if (weight[move] < .02f) lead[move] = side
-        large = .82f + random.nextFloat() * .36f
+        if (weight[move] < .02f) { side[move] = if (random.nextBoolean()) 1f else 0f; leading[move] = side[move]; lead[move] = side[move] }
+        large = .84f + random.nextFloat() * .34f
         // Changes fall on the start of a bar.
-        until = (floor(step / 4) + (if (random.nextFloat() < .35f) 4 else 2)) * 4
-        if (until - step < 5) until += 4
+        val bars = when { move == BACK -> 3; move == TWIRL -> 1; move == MOUTH && rate < 1.7 -> 1; else -> if (random.nextFloat() < .4f) 1 else 2 }
+        val start = floor(step / 4 + .25) * 4; until = start + bars * 4; if (until - step < 3) until += 4
+        swapAt = if (move in TWO_SIDED && until - step > 7) start + 4 else Double.MAX_VALUE
+        if (move == TWIRL || move == BACK) { turnAt = time + .5; turnWay = if (random.nextBoolean()) 1f else -1f; turnTime = (4 / rate).toFloat().coerceIn(1.9f, 2.8f); back = if (move == BACK) (6 / rate).toFloat().coerceIn(3f, 4.2f) else 0f }
+        if (move == GUN || move == CHEEK) winkAt = time + 2 / rate
+        shutTo = if (move == BOB || wanted != Dance.SOFT && lift > .5f && random.nextFloat() < .25f) 1f else 0f
     }
+
+    /** All the way round, or half way, a while with her back to the person and a look over the shoulder, and on. */
+    private fun turn(dt: Float) {
+        var look = 0f
+        if (!turnAt.isNaN()) {
+            val t = (time - turnAt).toFloat(); val whole = 2 * PI.toFloat()
+            val angle = if (back == 0f) whole * round(t / turnTime) else {
+                val half = turnTime * .62f; val from = turnTime * .22f
+                if (t > half + from + .1f && t < half + back - .5f) look = 1f
+                // She smiles at whoever is behind her.
+                if (look > 0 && time - laughAt > 8) laughAt = time + .5
+                BACKWARD * round(t / half) + (whole - BACKWARD) * round((t - half - back) / (turnTime * .7f))
+            }
+            spin = turnWay * angle
+            if (angle >= whole) { spin = 0f; turnAt = Double.NaN; turnedAt = time; if (random.nextFloat() < .6f) laughAt = time }
+        }
+        over = ease(over, look, 3.2f, dt)
+    }
+    /** Starts and ends at rest, and without a jolt. */
+    private fun round(x: Float) = x.coerceIn(0f, 1f).let { it * it * it * (it * (it * 6 - 15) + 10) }
+
+    private fun feel(dt: Float, much: Float, feels: Mood) {
+        val soft = style[0]; val groove = style[1]; val lively = style[2]; val heavy = style[3]
+        fun at(i: Int) = weight[i]
+        val sad = if (feels == Mood.SAD) soft + .4f * groove else 0f
+        val glad = soft * (.14f + .30f * lift) + groove * (.30f + .42f * lift) + lively * (.50f + .45f * lift) + heavy * (.06f + .34f * lift) + (if (feels == Mood.HAPPY) .12f else 0f)
+        joy = ease(joy, (glad * (1 - .85f * sad.coerceAtMost(1f)) + .25f * (at(BOB) + at(GUN) + at(CHEEK) + at(TWIRL)) - .3f * (at(FOLD) + at(MOUTH))).coerceIn(0f, 1f) * much, 1.6f, dt)
+        sorrow = ease(sorrow, sad * (.72f - .25f * lift) * much, .9f, dt)
+        cool = ease(cool, (heavy * (.75f - .45f * lift) + at(FOLD) * .7f + at(POINT) * .2f).coerceAtMost(1f) * much, 1.6f, dt)
+        shy = ease(shy, at(MOUTH) * much, 3f, dt)
+        shut = ease(shut, if (until - step < .8 || away > .4f) 0f else shutTo * (if (move == BOB) 1f else smooth(1.4f * sin((until - step) * PI / 8).toFloat())) * much, 7f, dt)
+        // The brows go up with the first beat of a bar and, less, with the third.
+        brows = (hitOf(4.0) * .8f + hitOf(2.0) * .35f) * (.35f + .65f * lift) * (groove * .8f + lively + heavy * .5f) * much
+        wow = smoothPulse((time - wowAt).toFloat(), .14f, .4f, .5f) * much; laugh = smoothPulse((time - laughAt).toFloat(), .2f, 1.1f, .6f) * much
+        wink = 0f
+        if (!winkAt.isNaN()) { val t = (time - winkAt).toFloat(); wink = smoothPulse(t, .1f, .55f, .2f) * much; if (t > .9f) winkAt = Double.NaN }
+        dreamy = soft * much * (1 - away) * (.35f + .65f * smooth(.05f + .95f * sin(step * PI / 12).toFloat()))
+    }
+    private fun smoothPulse(t: Float, up: Float, stay: Float, down: Float) = if (t < 0) 0f else smooth(t / up) * (1 - smooth((t - up - stay) / down))
+    /** 1 on every [every]th beat, and short. */
+    private fun hitOf(every: Double) = (.5 + .5 * cos(step * 2 * PI / every)).toFloat().let { val x = it * it; x * x * x }
 
     /** 1 on every beat and 0 between two. */
     private fun hit(late: Double) = (.5 + .5 * cos((step - late) * 2 * PI)).toFloat()
@@ -127,8 +231,10 @@ internal class SaraDance(seed: Int) {
         // Sad and slow: one long swing over four beats. Otherwise from foot to foot with the beat.
         fun side(late: Double) = swing(late * 2, 2.0) * slow * 1.15f + swing(late) * (quick * .85f + low * .55f)
         val twist = swing(.25, 2.0) * (quick * .75f + low * .5f + slow * .35f)
-        pose.add(Bone.HIPS, 0f, twist * .07f, side(0.0) * .075f)
-        pose.add(Bone.SPINE, hit(.08) * (low * .05f + quick * .018f), twist * .03f, -side(.1) * .045f)
+        // Hips that are looked at do more: hands on them, arms folded, or her back to the person.
+        val hips = 1 + .9f * (weight[HIPS] + weight[FOLD] + weight[BACK] + .5f * weight[GUN] + .5f * weight[CHIN])
+        pose.add(Bone.HIPS, 0f, twist * .07f, side(0.0) * .075f * hips)
+        pose.add(Bone.SPINE, hit(.08) * (low * .05f + quick * .018f), twist * .03f, -side(.1) * .045f * hips)
         pose.add(Bone.CHEST, hit(.14) * (low * .055f + quick * .02f) + slow * .03f, -twist * .05f, -side(.18) * .05f)
         pose.add(Bone.UPPER_CHEST, -hit(.2) * quick * .018f, -twist * .06f, -side(.24) * .028f)
         pose.add(Bone.NECK, hit(.22) * (low * .075f + quick * .03f) + slow * .05f, twist * .03f, side(.34) * .035f)
@@ -140,6 +246,10 @@ internal class SaraDance(seed: Int) {
             pose.add(if (i == 0) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER, 0f, s * up * .5f, -s * up)
         }
         pose.shift += side(0.0) * .03f
+        // A turn goes through the whole figure. Her head stays with the person as long as it can and is back before the rest.
+        pose.spin = spin
+        val late = (if (back == 0f) -.62f * sin(spin) else 0f) - over * turnWay * 1.4f
+        pose.add(Bone.CHEST, 0f, late * .16f, 0f); pose.add(Bone.NECK, 0f, late * .38f, 0f); pose.add(Bone.HEAD, over * .05f, late * .46f, over * turnWay * .08f)
         pose.rise -= hit(.05) * (quick * .009f + low * .013f) + slow * .003f
     }
 
@@ -147,15 +257,27 @@ internal class SaraDance(seed: Int) {
     fun release(pose: VrmPose) {
         for (i in bend.indices) pose.fingerOffset[i] -= bend[i]
         for (i in thumb.indices) pose.thumbOpposition[i] -= thumb[i]
-        bend.fill(0f); thumb.fill(0f)
+        for (i in spread.indices) pose.fingerSpread[i] -= spread[i]
+        bend.fill(0f); thumb.fill(0f); spread.fill(0f)
     }
 
     /** Arms, hands and fingers over the way they hang. */
     fun arms(pose: VrmPose, much: Float) {
-        for (i in weight.indices) { val w = weight[i] * much; if (w > .004f) perform(i, w, pose) }
+        for (i in weight.indices) for (s in SIDES) { val w = weight[i] * much * (if (s > 0) lead[i] else 1 - lead[i]); if (w > .004f) perform(i, w, pose, s) }
         for (i in bend.indices) pose.fingerOffset[i] += bend[i]
         for (i in thumb.indices) pose.thumbOpposition[i] += thumb[i]
+        for (i in spread.indices) pose.fingerSpread[i] += spread[i]
     }
+
+    /** One arm between two places, as far as [t] says. */
+    private fun hold(pose: VrmPose, s: Float, w: Float, a: FloatArray, b: FloatArray = a, t: Float = 0f, grip: Float = -.08f) {
+        fun of(i: Int) = a[i] + (b[i] - a[i]) * t
+        arm(pose, s, w, of(0), of(1), of(2), of(3), of(4), of(5), of(6), of(7), of(8), grip)
+    }
+    /** The index finger straight while the others close. */
+    private fun index(s: Float, w: Float) { val k = if (s < 0) 0 else 1; for (j in 0..2) bend[k * 15 + 3 + j] -= .85f * w; thumb[k] += .3f * w }
+    /** Fingers wide apart. */
+    private fun wide(s: Float, w: Float) { val k = if (s < 0) 0 else 1; for (d in 1..4) spread[k * 5 + d] += (d - 2.4f) * .11f * w }
 
     /** [side]: -1 her left arm, 1 her right. Angles are for the right arm and mirrored; zero leaves it where it hangs. */
     private fun arm(pose: VrmPose, s: Float, w: Float, ax: Float, ay: Float, az: Float, fx: Float, fy: Float, fz: Float, hx: Float = 0f, hy: Float = 0f, hz: Float = 0f, grip: Float = 0f) {
@@ -177,8 +299,9 @@ internal class SaraDance(seed: Int) {
         thumb[k] += (.3f + .35f * shut) * w
     }
 
-    private fun perform(which: Int, w: Float, pose: VrmPose) {
-        val a = lead[which]; val b = -a; val p = power * extent
+    /** [a]: the side that leads. */
+    private fun perform(which: Int, w: Float, pose: VrmPose, a: Float) {
+        val b = -a; val p = power * extent; val m = p.coerceAtMost(1.1f)
         when (which) {
             // Arms hang and follow the body.
             0 -> for (s in SIDES) arm(pose, s, w * .5f, swing(.3, 2.0) * s * .10f, 0f, -.05f, 0f, .25f, 0f, 0f, 0f, 0f)
@@ -193,7 +316,7 @@ internal class SaraDance(seed: Int) {
             // Both forearms up and from side to side.
             5 -> for (s in SIDES) { val g = swing(.1) * p; arm(pose, s, w, -.05f, .36f + s * g * .16f, -.12f - s * g * .05f, -.12f, 1.35f - s * g * .22f, -.22f, 0f, s * g * .25f, g * s * .16f, .18f); ripple(pose, s, w, .1f) }
             // A wave that runs from the shoulder into the fingers.
-            6 -> { arm(pose, a, w, -.1f, .5f, -.42f + swing(0.0, 2.0) * .14f * p, 0f, .95f + swing(.5, 2.0) * .28f * p, -.25f + swing(.5, 2.0) * .2f * p, swing(.9, 2.0) * .35f * p, 0f, swing(.9, 2.0) * .38f * p, -.14f); ripple(pose, a, w, .4f, 2.0); arm(pose, b, w * .55f, 0f, .12f, -.06f, -.1f, .7f, 0f) }
+            6 -> { arm(pose, a, w, -.1f, .56f, -.36f + swing(0.0, 2.0) * .12f * p, 0f, .95f + swing(.5, 2.0) * .28f * p, -.25f + swing(.5, 2.0) * .2f * p, swing(.9, 2.0) * .35f * p, 0f, swing(.9, 2.0) * .38f * p, -.14f); ripple(pose, a, w, .4f, 2.0); arm(pose, b, w * .55f, 0f, .12f, -.06f, -.1f, .7f, 0f) }
             // Clapping on the beat.
             7 -> for (s in SIDES) { val open = (1 - hit(0.0)) * p; arm(pose, s, w, -.02f, .88f - open * .36f, -.02f - open * .08f, -.35f, 1.42f - open * .2f, -.12f, 0f, -.36f + open * .3f, 0f, -.18f) }
             // Both hands beside the head, bouncing.
@@ -210,13 +333,110 @@ internal class SaraDance(seed: Int) {
             13 -> { val g = hit(.1) * p; for (s in SIDES) arm(pose, s, w, if (s == a) -.06f else .06f, .5f, -.03f - g * .03f, -.1f, 1.72f, -.1f, 0f, .12f, 0f, .14f); pose.add(Bone.SPINE, 0f, 0f, a * .05f * w); pose.add(Bone.HEAD, 0f, 0f, -a * .05f * w) }
             // Shoulders only, hands at the waist.
             14 -> { for (s in SIDES) { val g = swing(.05, .5) * s * p; arm(pose, s, w, .18f, -.1f, -.42f, 0f, 1.75f, .62f, 0f, 0f, 0f, .2f); pose.add(if (s < 0) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER, 0f, g * s * .05f * w, -s * g * .05f * w) } }
+            // Hands on the hips, which do the dancing.
+            HIPS -> for (s in SIDES) hold(pose, s, w, HIP)
+            // A finger points past the person, drawn back and sent out again, the other hand on the hip.
+            POINT -> { hold(pose, a, w, NEAR, FAR, (.5f + .5f * swing(.05, 2.0)) * m, .55f); index(a, w); hold(pose, b, w, HIP) }
+            // A finger to the sky, the other palm low beside her.
+            SKY -> { hold(pose, a, w, SKY_LOW, SKY_HIGH, (.35f + .65f * hit(0.0)) * m, .55f); index(a, w); hold(pose, b, w, LOW); pose.add(Bone.CHEST, 0f, 0f, a * .06f * w) }
+            // Both hands at the cheek and a wink.
+            CHEEK -> { for (s in SIDES) hold(pose, s, w, CHEEK_HAND, grip = .12f); pose.add(Bone.HEAD, 0f, 0f, a * (.1f + swing(.1) * .03f) * w) }
+            // Small fists at the chest, from side to side with eyes that smile.
+            BOB -> for (s in SIDES) { val g = swing(.1) * s * m; hold(pose, s, w, FIST, CHEEK_HAND, .18f + g * .18f, .62f) }
+            // Open hands towards the person, one and then the other.
+            PAWS -> for (s in SIDES) { hold(pose, s, w, PAW_BACK, PAW_OUT, (.5f + .5f * s * swing(.05)) * m, .1f); wide(s, w) }
+            // Two palms weigh something, up and down against each other.
+            SCALES -> for (s in SIDES) hold(pose, s, w, SCALE_LOW, SCALE_HIGH, (.5f + .5f * s * a * swing(.1, 2.0)) * m, -.05f)
+            // Both hands up, swaying together.
+            UP -> for (s in SIDES) { hold(pose, s, w, UP_OUT, UP_IN, .5f + .5f * s * swing(.1) * m); wide(s, w * .6f); ripple(pose, s, w, .1f) }
+            // The forearms roll around each other.
+            ROLL -> for (s in SIDES) { val t = (step * .5 + (if (s == a) 0.0 else .5)).let { it - floor(it) } * 4; val i = t.toInt().coerceIn(0, 3); val f = smooth((t - i).toFloat()); hold(pose, s, w * (1 - f), ROLLS[i], grip = .45f); hold(pose, s, w * f, ROLLS[(i + 1) % 4], grip = .45f) }
+            // Shy: fingers before the mouth.
+            MOUTH -> { hold(pose, a, w, MOUTH_HAND, grip = -.02f); hold(pose, b, w, LOW, SCALE_LOW, (.5f + .5f * swing(.2, 2.0)) * .5f); pose.add(Bone.HEAD, .05f * w, a * .05f * w, -a * .07f * w) }
+            // From the heart to the person, over a bar.
+            GIVE -> { val g = smooth(.5f - .6f * swing(0.0, 2.0)); hold(pose, a, w, HEART, GIVEN, g); hold(pose, b, w * .8f, LOW); ripple(pose, a, w * g, .12f, 4.0) }
+            // The chin on a hand, that arm on the other.
+            CHIN -> { hold(pose, a, w, CHIN_HAND, grip = .3f); hold(pose, b, w, UNDER, grip = .08f); pose.add(Bone.HEAD, 0f, 0f, a * .08f * w) }
+            // Thumb and finger under the chin, and a wink.
+            GUN -> { hold(pose, a, w, GUN_HAND, grip = .6f); index(a, w); hold(pose, b, w, HIP); pose.add(Bone.HEAD, -.03f * w, 0f, -a * .09f * w) }
+            // A finger that keeps time, its elbow in the other hand.
+            TICK -> { hold(pose, a, w, TICK_HAND, grip = .55f); index(a, w); val k = if (a < 0) Bone.LEFT_HAND else Bone.RIGHT_HAND; pose.add(k, 0f, 0f, a * swing(.1) * .24f * m * w); hold(pose, b, w, UNDER, grip = .08f) }
+            FOLD -> for (s in SIDES) hold(pose, s, w, if (s == a) FOLDED else UNDER, grip = .1f)
+            // Both palms open low at the sides, shaking a little.
+            OPEN -> for (s in SIDES) { hold(pose, s, w, OPEN_LOW, OPEN_HIGH, (.4f + .6f * hit(.05)) * m, -.12f); wide(s, w); pose.add(if (s < 0) Bone.LEFT_HAND else Bone.RIGHT_HAND, 0f, 0f, s * swing(0.0, .5) * .08f * m * w) }
+            // A hand through her hair, slowly.
+            HAIR -> { hold(pose, a, w, HAIR_HIGH, HAIR_LOW, .5f - .5f * swing(.1, 4.0)); ripple(pose, a, w, .1f, 4.0); hold(pose, b, w * .7f, LOW); pose.add(Bone.HEAD, 0f, 0f, -a * .07f * w) }
+            // Hands up and close: arms held out would leave the picture half way round.
+            TWIRL -> for (s in SIDES) hold(pose, s, w, UP_OUT, FIST, .2f)
+            BACK -> for (s in SIDES) hold(pose, s, w, HIP)
         }
     }
 
     companion object {
-        private const val MOVES = 15
+        // Moves 0 to 14 are known by their number; the later ones have names.
+        private const val HIPS = 15
+        private const val POINT = 16
+        private const val SKY = 17
+        private const val CHEEK = 18
+        private const val BOB = 19
+        private const val PAWS = 20
+        private const val SCALES = 21
+        private const val UP = 22
+        private const val ROLL = 23
+        private const val MOUTH = 24
+        private const val GIVE = 25
+        private const val CHIN = 26
+        private const val GUN = 27
+        private const val TICK = 28
+        private const val FOLD = 29
+        private const val OPEN = 30
+        private const val HAIR = 31
+        private const val TWIRL = 32
+        private const val BACK = 33
+        private const val MOVES = 34
         private val SIDES = floatArrayOf(-1f, 1f)
-        private val SOFT = intArrayOf(0, 1, 2, 3, 6); private val GROOVE = intArrayOf(4, 5, 6, 14, 3, 10)
-        private val LIVELY = intArrayOf(7, 8, 9, 10, 5, 4); private val HEAVY = intArrayOf(11, 12, 13, 9, 14, 4)
+        /** How far round she is while she shows her back. */
+        private const val BACKWARD = 2.4f
+        private val SOFT = intArrayOf(0, 1, 2, 3, 6, GIVE, HAIR, MOUTH, CHIN, SCALES)
+        private val GROOVE = intArrayOf(4, 5, 6, 14, 10, HIPS, SCALES, CHIN, GUN, TICK, BOB, OPEN, HAIR, POINT, MOUTH)
+        private val LIVELY = intArrayOf(7, 8, 9, 10, 5, 4, SKY, CHEEK, BOB, PAWS, UP, ROLL, OPEN, POINT, GUN, HIPS)
+        private val HEAVY = intArrayOf(11, 12, 13, 9, 14, 4, FOLD, POINT, HIPS, TICK, GUN, PAWS)
+        /** For the first bars of a chorus. */
+        private val GRAND = intArrayOf(UP, SKY, PAWS, OPEN)
+        /** Moves of one leading hand that the other takes over half way. */
+        private val TWO_SIDED = setOf(1, 4, 6, 11, POINT, SKY, CHEEK, GIVE, GUN, HAIR, MOUTH)
+
+        // Places of her right arm: three turns each of the upper arm, the forearm and the hand, beside the way it hangs.
+        // They were solved on her own skeleton for where elbow and wrist are and which way fingers and palm point.
+        private val HIP = floatArrayOf(.43f, .01f, -.53f, .33f, 1.25f, .23f, -.56f, .03f, .15f)
+        private val LOW = floatArrayOf(.19f, .3f, -.22f, -.02f, .8f, -.4f, .77f, -.27f, -.35f)
+        private val FAR = floatArrayOf(-.53f, .45f, -.37f, -.19f, .87f, -.22f, .98f, -.2f, .33f)
+        private val NEAR = floatArrayOf(-.15f, .28f, -.34f, -.19f, 1.46f, -.21f, 1.01f, -.28f, .23f)
+        private val SKY_HIGH = floatArrayOf(-.8f, .4f, -.78f, -.38f, 1.39f, -.13f, .61f, -.31f, -.1f)
+        private val SKY_LOW = floatArrayOf(-.58f, .42f, -.58f, -.44f, 1.36f, -.21f, .72f, -.25f, -.28f)
+        private val CHEEK_HAND = floatArrayOf(-.39f, .13f, -.11f, .09f, 2.13f, -.07f, .08f, .24f, -.18f)
+        private val FIST = floatArrayOf(-.1f, .02f, -.13f, .1f, 1.81f, .08f, .17f, .68f, -.36f)
+        private val PAW_OUT = floatArrayOf(-.67f, .49f, -.31f, -.09f, 1.04f, -.26f, .88f, -.21f, -.55f)
+        private val PAW_BACK = floatArrayOf(-.29f, .28f, -.32f, -.15f, 1.51f, -.27f, .97f, -.19f, -.6f)
+        private val SCALE_HIGH = floatArrayOf(-.16f, .37f, -.25f, -.33f, 1.4f, -.48f, -1.1f, .03f, -.51f)
+        private val SCALE_LOW = floatArrayOf(-.02f, .09f, -.08f, -.23f, .98f, -.14f, -1.1f, .18f, -.04f)
+        private val UP_OUT = floatArrayOf(-.6f, .45f, -.96f, -.32f, 1.3f, -.35f, .47f, -.34f, -.24f)
+        private val UP_IN = floatArrayOf(-.62f, .62f, -1.03f, -.25f, 1.43f, -.3f, .6f, -.39f, -.19f)
+        private val MOUTH_HAND = floatArrayOf(-.39f, .23f, -.13f, .22f, 2.04f, -.17f, -1.02f, .05f, .43f)
+        private val HEART = floatArrayOf(.29f, .51f, -.4f, .16f, 1.86f, -.2f, -.59f, .01f, .6f)
+        private val GIVEN = floatArrayOf(-.52f, .44f, .01f, -.38f, .86f, -.1f, -1.1f, -.16f, .04f)
+        private val CHIN_HAND = floatArrayOf(-.31f, .38f, .06f, -.16f, 1.99f, -.02f, -1.03f, .06f, .54f)
+        private val UNDER = floatArrayOf(-.14f, .35f, -.23f, .44f, 1.44f, .05f, -.71f, 0f, .6f)
+        private val GUN_HAND = floatArrayOf(-.41f, .36f, -.58f, -.01f, 1.93f, -.15f, .05f, .37f, .6f)
+        private val TICK_HAND = floatArrayOf(-.51f, -.15f, -.02f, -.29f, 1.73f, -.07f, 1.01f, .1f, -.36f)
+        private val FOLDED = floatArrayOf(-.22f, .37f, -.25f, .44f, 1.69f, 0f, -.65f, -.32f, .6f)
+        private val OPEN_HIGH = floatArrayOf(-.13f, .07f, -.19f, -.34f, 1.24f, -.13f, .58f, .16f, -.6f)
+        private val OPEN_LOW = floatArrayOf(.03f, .18f, -.18f, -.37f, 1.04f, -.14f, .32f, .29f, -.6f)
+        private val HAIR_HIGH = floatArrayOf(-.33f, .35f, -.54f, -.19f, 2.13f, -.38f, -.38f, .19f, -.2f)
+        private val HAIR_LOW = floatArrayOf(-.06f, .28f, -.29f, -.14f, 1.88f, -.35f, -.36f, .52f, -.05f)
+        private val ROLLS = arrayOf(floatArrayOf(.01f, .56f, -.37f, .23f, 1.71f, -.25f, -.36f, -.19f, .6f),
+            floatArrayOf(-.06f, .66f, -.38f, .21f, 1.34f, -.22f, -.36f, .08f, .6f),
+            floatArrayOf(.15f, .62f, -.41f, .24f, 1.42f, -.17f, -.25f, .19f, .6f),
+            floatArrayOf(.2f, .5f, -.41f, .25f, 1.75f, -.14f, -.21f, -.01f, .6f))
     }
 }

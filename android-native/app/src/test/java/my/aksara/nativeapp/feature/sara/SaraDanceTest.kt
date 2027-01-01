@@ -45,15 +45,18 @@ class SaraDanceTest {
     private fun spot(rig: VrmRig, bone: String) = sara.bones.getValue(bone).let { rig.world.copyOfRange(it * 16 + 12, it * 16 + 15) }
     private fun far(a: FloatArray, b: FloatArray) = sqrt(a.indices.sumOf { (a[it] - b[it]).toDouble().let { d -> d * d } }).toFloat()
 
+    /** How far she was turned at every frame of the last [watch]. */
+    private val spins = ArrayList<Float>()
+
     /** Plays [songs] one after another, each for [seconds], and returns where [bones] were at every frame. */
-    private fun watch(seconds: Int, songs: List<Pair<Dance, SongBeat?>>, bones: List<String>, actor: SaraActor = SaraActor(3), rig: VrmRig = VrmRig(sara)): Map<String, List<FloatArray>> {
-        val seen = bones.associateWith { ArrayList<FloatArray>() }
+    private fun watch(seconds: Int, songs: List<Pair<Dance, SongBeat?>>, bones: List<String>, actor: SaraActor = SaraActor(3), rig: VrmRig = VrmRig(sara), each: (SaraActor) -> Unit = {}): Map<String, List<FloatArray>> {
+        val seen = bones.associateWith { ArrayList<FloatArray>() }; spins.clear()
         for ((kind, song) in songs) for (frame in 0 until seconds * 30) {
-            actor.music = true; actor.singing = true; actor.dance = kind; actor.beat = song?.at(frame * 1000L / 30) ?: Double.NaN; actor.strength = song?.strength(frame * 1000L / 30) ?: .7f
+            actor.music = true; actor.singing = true; actor.dance = kind; actor.beat = song?.at(frame * 1000L / 30) ?: Double.NaN; actor.strength = song?.strength(frame * 1000L / 30) ?: .7f; actor.part = song?.lift(frame * 1000L / 30) ?: Float.NaN
             rig.apply(actor.advance(DT), DT)
             assertTrue(rig.world.all { it.isFinite() })
             assertTrue("fingers stay within reach", actor.pose.fingerOffset.all { abs(it) < 1.4f })
-            seen.forEach { (bone, all) -> all += spot(rig, bone) }
+            seen.forEach { (bone, all) -> all += spot(rig, bone) }; spins += actor.pose.spin; each(actor)
         }
         return seen
     }
@@ -77,7 +80,11 @@ class SaraDanceTest {
                 val jerk = all.zipWithNext { a, b -> FloatArray(3) { (b[it] - a[it]) * 30 } }.zipWithNext { a, b -> far(a, b) }.max()
                 assertTrue("$kind $hand changes its speed by $jerk in a frame", jerk < .9f)
             }
-            val feet = seen.getValue("leftFoot"); assertTrue("her feet stay", feet.maxOf { it[0] } - feet.minOf { it[0] } < .012f)
+            // Her feet stay; in a turn they go round on the spot and come back to the same place.
+            val feet = seen.getValue("leftFoot"); val still = feet.indices.filter { spins[it] == 0f }.map { feet[it] }
+            assertTrue("her feet stay", still.maxOf { it[0] } - still.minOf { it[0] } < .012f)
+            fun out(a: FloatArray) = sqrt(a[0] * a[0] + a[2] * a[2])
+            assertTrue("a turn is on the spot", feet.maxOf { out(it) } < still.maxOf { out(it) } + .07f)
         }
     }
 
@@ -99,6 +106,56 @@ class SaraDanceTest {
         for (hand in listOf("leftHand", "rightHand")) assertTrue("$hand hangs at ${spot(rig, hand)[1]}, chest $chest", spot(rig, hand)[1] < chest - .1f)
         val again = watch(12, listOf(Dance.LIVELY to song), listOf("leftHand"), actor, rig).getValue("leftHand")
         assertTrue(again.zipWithNext { a, b -> far(a, b) }.max() < .09f); assertTrue(again.maxOf { it[1] } > chest - .1f)
+    }
+
+    private val parts = FloatArray(120) { if (it % 40 in 18..36) 1f else .5f }
+
+    @Test fun `verses and choruses are told apart and an even song has none`() {
+        val song = song(100f, loud = parts)
+        assertTrue(song.lift(28_000) > .9f); assertTrue(song.lift(8_000) < .2f)
+        for (ms in 0L..200_000L step 333) { assertTrue(song.lift(ms) in 0f..1f); assertTrue("no step", abs(song.lift(ms + 33) - song.lift(ms)) < .05f) }
+        assertTrue(song(100f).lift(20_000).isNaN()); assertTrue(song(100f, seconds = 30).lift(5_000).isNaN())
+    }
+
+    @Test fun `her hands stay in the picture whatever she dances`() {
+        for (kind in Dance.entries) for (seed in 4..5) {
+            val rig = VrmRig(sara); val half = .83f * rig.scale / 2
+            val seen = watch(60, listOf(kind to song(104f, loud = parts)), listOf("leftMiddleDistal", "rightMiddleDistal"), SaraActor(seed), rig)
+            for ((bone, all) in seen) { val wide = all.drop(60).maxOf { abs(it[0]) }; assertTrue("$kind $seed $bone reaches $wide of $half", wide < half * 1.1f) }
+        }
+    }
+
+    @Test fun `she turns round now and then and faces the person again without a jolt`() {
+        watch(120, listOf(Dance.LIVELY to song(118f, loud = parts)), emptyList()); val seen = spins.toList()
+        assertTrue("her back was seen", seen.any { abs(it) in 2.2f..4f })
+        // A whole round ends where it began: nought and a full turn are the same place.
+        fun apart(a: Float, b: Float) = abs(a - b).let { minOf(it, abs(it - 2 * PI.toFloat())) }
+        assertTrue("never quicker than a person", seen.zipWithNext { a, b -> apart(a, b) * 30 }.max() < 7.5f)
+        assertTrue("mostly she faces the person", seen.count { abs(it) < .01f } > seen.size * .6)
+        // A finger on her keeps her there.
+        val actor = SaraActor(3); actor.fingerX = .2f; actor.fingerY = .1f
+        watch(120, listOf(Dance.LIVELY to song(118f, loud = parts)), emptyList(), actor); assertTrue(spins.all { it == 0f })
+    }
+
+    @Test fun `her face follows the song`() {
+        fun face(kind: Dance, mood: Mood = Mood.CALM, from: Int, until: Int, shape: String): Double { var n = 0; var sum = 0.0; var frame = 0
+            val actor = SaraActor(3); actor.mood = mood
+            watch(40, listOf(kind to song(110f, loud = parts)), emptyList(), actor) { if (frame++ / 30 in from..until) { n++; sum += (it.pose.fine[shape] ?: 0f).toDouble() } }; return sum / n }
+        val verse = face(Dance.LIVELY, from = 6, until = 12, shape = "BRW_Joy"); val chorus = face(Dance.LIVELY, from = 24, until = 32, shape = "BRW_Joy")
+        assertTrue("a chorus is gladder: $verse $chorus", chorus > verse + .12)
+        val quiet = face(Dance.SOFT, Mood.SAD, 6, 12, "BRW_Sorrow"); assertTrue("a sad song is sad: $quiet", quiet > .4)
+        assertTrue(face(Dance.LIVELY, from = 6, until = 12, shape = "BRW_Sorrow") < .15)
+        assertTrue("a heavy one is cool", face(Dance.HEAVY, from = 6, until = 12, shape = "BRW_Angry") > .15)
+        // With nothing to sing her lips are closed but for a laugh; before they stood open all the time.
+        assertTrue(face(Dance.LIVELY, from = 6, until = 12, shape = "MTH_Joy") < .3)
+    }
+
+    @Test fun `she winks with one eye and sings with an open mouth`() {
+        var winks = 0; val actor = SaraActor(3)
+        watch(120, listOf(Dance.LIVELY to song(118f, loud = parts)), emptyList(), actor) { val f = it.pose.face; val l = f["blinkLeft"] ?: 0f; val r = f["blinkRight"] ?: 0f; assertTrue(l == 0f || r == 0f); if (maxOf(l, r) > .9f) winks++ }
+        assertTrue("$winks", winks in 15..400)
+        fun open(singing: Boolean): Float { val her = SaraActor(3); her.singing = singing; her.speaking = true; her.level = .4f; her.mouth[2] = .6f; repeat(30) { her.advance(DT) }; return SaraActor.VOWELS.sumOf { (her.pose.face[it] ?: 0f).toDouble() }.toFloat() }
+        assertTrue("${open(true)} and ${open(false)}", open(true) > open(false) + .2f)
     }
 
     @Test fun `no two rounds of a song are the same`() {
