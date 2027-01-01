@@ -411,7 +411,9 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(voice,/onClose=endSession/);
  assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
  assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking","paused"\),endSession\)/);
- assert.match(screen,/CortexMonitor\([^\n]*rememberCortexMetrics\(vm\.readySince\)\)/);
+ assert.match(screen,/val readySince=vm\?\.readySince \?: 0L/);
+ assert.match(screen,/CortexMonitor\([^\n]*rememberCortexMetrics\(readySince\)\)/);
+ assert.match(read(main+"feature/chat/AksaraSettings.kt"),/CortexMonitorSettings\(CortexSessionOwner\.peek\(\)\)/);
  assert.doesNotMatch(screen,/CortexCompactMetrics|val runtimeMetrics=/);
 });
 
