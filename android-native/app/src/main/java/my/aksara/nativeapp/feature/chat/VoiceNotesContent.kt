@@ -154,7 +154,7 @@ import java.util.Date
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.hasAudio)AksaraButton(if(listen.activeId==note.id)uiLabel("Stop","Henti") else uiLabel("Play","Mainkan"),{store.audio(note)?.let{listen.toggleFile(note.id,it)}},height=36.dp)
                     if(note.hasAudio)AksaraButton(uiLabel("Transcribe","Transkripsi"),{store.audio(note)?.let{transcribeFile(it)}},height=36.dp,enabled=idle)
-                    if(note.hasAudio&&IlmuVoiceConsent.selected(context))AksaraButton(uiLabel("ILMU (Cloud)","ILMU (Awan)"),{store.audio(note)?.let{transcribeFile(it,cloud=true)}},height=36.dp,enabled=idle)
+                    if(note.hasAudio&&IlmuVoiceConsent.selected(context))AksaraButton("ILMU",{store.audio(note)?.let{transcribeFile(it,cloud=true)}},height=36.dp,enabled=idle)
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     if(note.transcript.isNotBlank())AksaraButton(uiLabel("Use","Guna"),{listen.stop();transcript=note.transcript;onHistory(false)},height=36.dp)
@@ -205,7 +205,7 @@ import java.util.Date
     }
     if(recorder.file!=null&&recorder.phase=="idle"&&transcriptionJob==null&&transcript.isBlank())AksaraButton(uiLabel("Transcribe audio","Transkripsi audio"),{recorder.file?.let{transcribeFile(it)}},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(recorder.file!=null&&recorder.phase=="idle"&&transcriptionJob==null&&IlmuVoiceConsent.selected(context))
-        AksaraButton(uiLabel("Transcribe with ILMU (Cloud)","Transkripsi dengan ILMU (Awan)"),{recorder.file?.let{transcribeFile(it,cloud=true)}},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
+        AksaraButton(uiLabel("Transcribe with ILMU","Transkripsi dengan ILMU"),{recorder.file?.let{transcribeFile(it,cloud=true)}},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     BasicTextField(transcript,{transcript=it},Modifier.fillMaxWidth().heightIn(min=56.dp,max=112.dp),textStyle=AksaraTypography.style(13f,color=AksaraSemanticColour.primary),enabled=idle)
     if(recorder.file==null&&recorder.phase=="idle")AksaraButton(uiLabel("Dictate transcript","Dikte transkrip"),{request("dictate")},Modifier.fillMaxWidth(),height=36.dp,enabled=idle)
     if(speech.partial.isNotBlank())LiveTranscript(speech.partial)

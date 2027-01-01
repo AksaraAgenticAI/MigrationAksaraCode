@@ -89,7 +89,7 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
 
 test("Speech shows ILMU first with two offline engine choices and no model download action",()=>{
  const ui=read("VoiceModelsContent.kt").split('    }else AksaraSettingsCluster(readable=true){\n        LocalVoiceTranslation.languages.forEach')[0];
- assert.ok(ui.indexOf('SpeechEngineSelector("ILMU AI (Cloud)"') < ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"'));
+ assert.ok(ui.indexOf('SpeechEngineSelector("ILMU AI"') < ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"'));
  assert.ok(ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"') < ui.indexOf('SpeechEngineSelector("Android Speech Engine"'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.SHERPA)'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.ANDROID)'));
