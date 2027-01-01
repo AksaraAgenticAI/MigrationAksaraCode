@@ -41,7 +41,7 @@ class SettingsIconContractTest {
             assertFalse("Provider bypasses global icon ink: "+id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
         }
     }
-    /** Owner decision 2026-12-22: the thirteen Adaptive providers show their official geometry, in the shared ink. */
+    /** Owner decision 2026-12-22: the Adaptive providers show their official geometry, in the shared ink. */
     @Test fun adaptiveProvidersUseTheirOwnMarkInTheSharedInk(){
         for(id in my.aksara.nativeapp.feature.chat.ProviderConnectionStatus.expected){
             val asset=my.aksara.nativeapp.feature.chat.humanisticProviderArtwork.getValue(id)

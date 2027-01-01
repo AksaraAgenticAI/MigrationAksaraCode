@@ -155,13 +155,13 @@ test("knowledge matches the implemented product",()=>{
  const providers=registry.filter(p=>p.access!=="Aksara Gateway"),main=registry.filter(p=>p.access==="Aksara Gateway");
  assert.deepEqual(main.map(p=>p.name),["ILMU"]);assert.ok(section("ilmu-ai").text.startsWith(main[0].name));
  const names=Object.fromEntries(providers.map(p=>[p.id,p.name])),listed=providers.map(p=>p.id);
- assert.equal(listed.length,13);
+ assert.equal(listed.length,11);
  const spoken=listed.map(id=>names[id]);
  assert.ok(section("adaptive-providers").text.includes("menyenaraikan "+listed.length+" provider: "+spoken.slice(0,-1).join(", ")+" dan "+spoken.at(-1)+"."),"provider list");
  for(const id of M.CHAT_PROVIDERS)assert.ok(registry.some(p=>p.id===id),"describe new provider "+id);
  assert.ok(B.CORE.includes("("+listed.length+" provider)"));
  // How each one is reached, as labelled in Free Fallback.
- for(const label of ["API Key","IP Based","Anonymous"]){
+ for(const label of ["API Key","IP Based"]){
   const described=section("provider-access").text.match(new RegExp(label+" \\(([^)]*)\\)"))[1].split(/, | dan /);
   assert.deepEqual(described,providers.filter(p=>p.access===label).map(p=>p.name),label);
  }

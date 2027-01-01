@@ -25,7 +25,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** The thirteen provider rows and the Adaptive pages, on a real device. Fixtures only: no provider is contacted. */
+/** The eleven provider rows and the Adaptive pages, on a real device. Fixtures only: no provider is contacted. */
 class AdaptiveProvidersUiTest {
     @get:Rule val compose = createAndroidComposeRule<VisualTestActivity>()
     private val context: Context get() = compose.activity.applicationContext
@@ -66,7 +66,7 @@ class AdaptiveProvidersUiTest {
 
     @Test fun everyProviderRowShowsItsMarkLabelAndStatusInEveryTheme() {
         val names = ProviderConnectionStatus.expected.map { ProviderIdentity.of(it)!!.name }
-        assertEquals(13, names.size)
+        assertEquals(11, names.size)
         scene("default") { AksaraGlassSurface(Modifier.fillMaxWidth().testTag("list"), radius = 28.dp, role = LiquidGlassRole.Modal) {
                 Column(Modifier.padding(14.dp).verticalScroll(rememberScrollState())) { ProviderHealthContent(ChatState(loaded = true), {}, expandedId = "", onExpandedChange = {}) } } }
         for (look in listOf("light", "dark", "default")) {

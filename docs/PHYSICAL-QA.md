@@ -17,7 +17,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 1 | Pasang pada telefon tanpa `io.renaissance` | Nama Aksara, satu ikon, terus ke Main Chat | "App not installed", dua ikon, atau nama Preview |
 | 2 | Buka kali pertama dan tunggu 30 saat | Tiada dialog permission, tiada persetujuan provider, tiada "Allow All" | Sebarang dialog sebelum kau guna sesuatu fungsi |
 | 3 | Tanya satu soalan biasa | Jawapan sebenar mengalir masuk; nama provider ada pada mesej | "connection closed before an answer arrived", mesej kosong, atau jawapan berganda |
-| 4 | Core → Aksara Free Fallback | Tepat 13 provider, setiap satu dengan status sebenar | 8/13, butang activate, atau semua Offline ketika ada internet |
+| 4 | Core → Aksara Free Fallback | Tepat 11 provider, setiap satu dengan status sebenar | 8/13, butang activate, atau semua Offline ketika ada internet |
 | 5 | Minta jawapan panjang, tekan Stop | Berhenti serta-merta, teks separuh kekal, soalan berikutnya berfungsi | Teks terus bertambah, atau soalan berikutnya tersekat |
 | 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |

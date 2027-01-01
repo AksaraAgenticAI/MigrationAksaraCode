@@ -53,8 +53,8 @@ class PublicInferenceWireTest {
         val body=JSONObject(sent.body.readUtf8())
         assertEquals(setOf("model","messages","stream","temperature"),body.keys().asSequence().toSet())
         assertEquals("system",body.getJSONArray("messages").getJSONObject(0).getString("role"))
-        web.enqueue(sse(delta("ok"),finish));ask(provider("ai_horde"))
-        web.takeRequest().let{assertEquals("Bearer 0000000000",it.getHeader("Authorization"));assertEquals(1024,JSONObject(it.body.readUtf8()).getInt("max_tokens"))}
+        web.enqueue(sse(delta("ok"),finish));ask(provider().copy(maxOutputTokens=1_024))
+        web.takeRequest().let{assertNull(it.getHeader("Authorization"));assertEquals(1024,JSONObject(it.body.readUtf8()).getInt("max_tokens"))}
     }
     @Test fun endpointsThatIgnoreStreamingStillAnswer(){
         web.enqueue(MockResponse().setHeader("Content-Type","application/json").setBody("""{"model":"free-ai","choices":[{"message":{"content":"<think>private</think>Dua belas"},"finish_reason":"stop"}]}"""))
@@ -163,6 +163,28 @@ class PublicInferenceWireTest {
         web.enqueue(MockResponse().setBody("""{"data":[{"id":"kilo-auto/free"},{"id":"paid/model"}]}"""))
         assertEquals(listOf("kilo-auto/free"),wire.models(p).map{it.id})
         assertEquals("/v1/models",web.takeRequest().path)
+    }
+    @Test fun aQuestionStillOnItsWayOutIsNotSilence(){
+        java.net.ServerSocket().use{server->
+            server.receiveBufferSize=4_096;server.bind(java.net.InetSocketAddress("127.0.0.1",0))
+            val size=16L*1024*1024
+            kotlin.concurrent.thread(isDaemon=true){runCatching{server.accept().use{socket->
+                val input=socket.getInputStream();val answer=delta("sampai")+finish
+                Thread.sleep(1_500)
+                val buffer=ByteArray(256*1024);var left=size;while(left>0){val n=input.read(buffer);if(n<0)break;left-=n}
+                socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"+answer).toByteArray());socket.getOutputStream().flush()
+                while(input.read(buffer)>=0){}
+            }}}
+            val p=provider()
+            val client=OkHttpClient.Builder().writeTimeout(10,java.util.concurrent.TimeUnit.SECONDS).build()
+            val request=okhttp3.Request.Builder().url("http://127.0.0.1:${server.localPort}/").post(object:okhttp3.RequestBody(){
+                override fun contentType()=null
+                override fun contentLength()=size
+                override fun writeTo(sink:okio.BufferedSink){repeat((size/65_536).toInt()){sink.write(ByteArray(65_536))}}
+            }).build()
+            val events=runBlocking{withTimeout(15_000){PublicInferenceWire(client).stream(p,request,PublicInferenceWire.Patience(600,true)){t->ChatEvent.Done(t.text,p.id,emptyList())}.toList()}}
+            assertEquals("sampai",(events.last() as ChatEvent.Done).reply)
+        }
     }
     @Test fun resetHeadersAreReadInEveryPublishedForm(){
         val now=1_800_000_000_000L

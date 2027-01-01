@@ -271,7 +271,7 @@ test("owner-only defaults enable context and memory without first-use dialog or 
   const payload=fs.readFileSync(path.join(src,"ChatInferencePayloadBuilder.kt"),"utf8");
   assert.match(consent,/getBoolean\(KEY,true\)/);
   assert.doesNotMatch(screen,/proposal\.adaptivePool/);
-  // All thirteen providers are eligible from the start. Nothing asks, records or reads a provider choice.
+  // All eleven providers are eligible from the start. Nothing asks, records or reads a provider choice.
   const main=path.join(__dirname,"../android-native/app/src");
   const sources=["main","cortex"].flatMap(set=>fs.readdirSync(path.join(main,set,"java"),{recursive:true}).filter(name=>name.endsWith(".kt")).map(name=>path.join(main,set,"java",name)));
   for(const file of sources)

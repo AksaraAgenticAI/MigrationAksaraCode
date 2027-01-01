@@ -686,8 +686,8 @@
    },
    "ranked": [
     "provider-access",
-    "byok-adaptive",
     "execution-paid-media",
+    "byok-adaptive",
     "ilmu-ai"
    ]
   },
@@ -946,7 +946,8 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models"
+    "ai-models",
+    "adaptive-providers"
    ]
   },
   {
@@ -1218,7 +1219,7 @@
   },
   {
    "id": "owner-providers-ms",
-   "question": "Senaraikan semua 13 provider Aksara Free Fallback dan terangkan perbezaan API Key, IP Based dan Anonymous.",
+   "question": "Senaraikan semua 11 provider Aksara Free Fallback dan terangkan perbezaan API Key dan IP Based.",
    "expect": {
     "includes": [
      "adaptive-providers",
@@ -1283,8 +1284,8 @@
    },
    "ranked": [
     "reverse-gravity",
+    "adaptive-providers",
     "system-bridge",
-    "execution-lifecycle",
     "local-runtimes"
    ]
   },

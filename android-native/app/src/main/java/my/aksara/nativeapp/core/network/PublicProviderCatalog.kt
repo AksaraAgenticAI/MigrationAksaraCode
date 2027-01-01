@@ -17,8 +17,6 @@ internal object PublicProviderCatalog {
 
     data class Provider(
         val id:String,val base:String,
-        /** Documented public placeholder, identical for every caller. Not a secret. */
-        val publicBearer:String?=null,
         /** Second address of the same service, used only when the first cannot be reached at all. */
         val alternateBase:String?=null,
         /** False when prompts reach volunteers or further operators: such routes get standalone questions only. */
@@ -32,8 +30,7 @@ internal object PublicProviderCatalog {
         val maxBodyBytes:Int=2_000_000,
         val catalogTtlMs:Long=6L*HOUR,
         /** Usable before the live catalogue has been read. */
-        val seeds:List<Model> = emptyList(),
-        val headers:Map<String,String> = emptyMap()
+        val seeds:List<Model> = emptyList()
     ){
         val name:String get()=AdaptiveProviders.of(id)!!.name
         /** Enough requests for work of many steps or for a check that is not the owner's own question. */
@@ -79,15 +76,9 @@ internal object PublicProviderCatalog {
             alternateBase="https://api.freeapillm.com/v1",
             limits=listOf(Limit(1,1_000L)),dailyRequests=10_000,concurrency=2,
             seeds=listOf(Model("free-ai",32_000,16_000))),
-        Provider("llmfaucet","https://api.llmfaucet.dev/v1",publicBearer="free",
-            // Limits are counted per address for callers without a key, and reset at midnight UTC.
-            conversationContext=false,dailyRequests=20,concurrency=1,seeds=listOf(Model("auto"))),
         Provider("kilo","https://ai-gateway.kilo.ai/api/v1",
             // Documented as "per IP address" without a number; the number was given in the endpoint's own repository.
             limits=listOf(Limit(100,HOUR,basis=Basis.LOCAL_PACING)),maxBodyBytes=5_000_000,seeds=listOf(Model("kilo-auto/free"))),
-        Provider("ai_horde","https://oai.aihorde.net/v1",publicBearer="0000000000",
-            conversationContext=false,concurrency=1,maxInputTokens=4_096,maxOutputTokens=1_024,catalogTtlMs=10*MINUTE,
-            headers=mapOf("X-Title" to "Aksara")),
         Provider("ovhcloud","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
             limits=listOf(Limit(2,MINUTE,perModel=true)),
             // The catalogue does not say which models read images. These did, with a synthetic picture.
@@ -127,7 +118,6 @@ internal object PublicProviderCatalog {
         return when(provider){
             "kilo"->(row.opt("isFree") as? Boolean)?:(id=="kilo-auto/free"||id.endsWith(":free"))
             "blockrun"->row.optString("billing_mode")=="free"
-            "ai_horde"->(row.optJSONObject("x_horde")?.optInt("workers")?:0)>0
             else->true
         }
     }
@@ -165,7 +155,6 @@ internal object PublicProviderCatalog {
             tools=if(reported&&!unknown("tools"))all.any{it in setOf("tools","tool","tool_calling","tool_calls","function_calling","functions","function_call")} else null,
             vision="image" in inputs||capabilities.any{it in setOf("vision","image","image_input")},
             reasoning=if(reported&&!unknown("reasoning"))all.any{it in setOf("reasoning","include_reasoning","thinking","reasoning_effort")} else null,
-            queued=(row.optJSONObject("x_horde")?.opt("queued") as? Number)?.toDouble()?.takeIf{it>=0}?.toInt(),
             busy=row.opt("available")==false,
             temperature=if(parameters.isNotEmpty())"temperature" in parameters else null)
     }

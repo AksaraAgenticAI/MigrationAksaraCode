@@ -6,6 +6,9 @@ import my.aksara.nativeapp.core.network.AdaptiveProviders
 data class ProviderVisual(val id: String, val name: String, val icon: String)
 object ProviderIdentity {
     private val providers = AdaptiveProviders.all.associate { it.id to ProviderVisual(it.id, it.name, it.id) } + mapOf(
+        // No longer asked in Chat. Answers they already gave keep their name, and Horde still makes pictures in Studio.
+        "ai_horde" to ProviderVisual("ai_horde", "Horde", "ai_horde"),
+        "llmfaucet" to ProviderVisual("llmfaucet", "Faucet LLM", "network"),
         "aksara_local" to ProviderVisual("aksara_local", "Aksara Local", "aksara"),
         "chatgpt_plan" to ProviderVisual("chatgpt_plan","ChatGPT (Codex)","chatgpt"),
         "byok_openai" to ProviderVisual("byok_openai", "OpenAI (BYOK)", "chatgpt"),

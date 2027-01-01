@@ -22,12 +22,12 @@ class ProviderIdentityTest {
         assertEquals(listOf(
             "Nara Router" to "API Key", "Open Router" to "API Key", "Groq" to "API Key", "Gemini" to "API Key",
             "SEA Lion" to "API Key", "Cloud Flare" to "API Key", "Crow LLM" to "API Key", "ApisFree LLM" to "IP Based",
-            "Faucet LLM" to "IP Based", "Kilo" to "IP Based", "Horde" to "Anonymous", "OVH Cloud" to "IP Based",
+            "Kilo" to "IP Based", "OVH Cloud" to "IP Based",
             "Block Run" to "IP Based"
         ), ProviderConnectionStatus.expected.map { requireNotNull(ProviderIdentity.of(it)).name to providerAccessLabel(it) })
         // Every row shows its own service's mark, never a shared or neutral symbol.
         val marks = ProviderConnectionStatus.expected.map { AksaraVectorIcons.drawables[humanisticProviderArtwork.getValue(it)] }
-        assertFalse(marks.contains(null)); assertEquals(13, marks.toSet().size)
+        assertFalse(marks.contains(null)); assertEquals(11, marks.toSet().size)
     }
 
     @Test fun identifiesOnlyActualBackendFinalProvider() {
@@ -35,6 +35,8 @@ class ProviderIdentityTest {
             assertEquals(id, ProviderIdentity.of(id)?.id)
         }
         assertEquals("gemini", ProviderIdentity.normalize(" Gemini "))
+        // Answers given before these left Free Fallback keep the name of who wrote them.
+        assertEquals(listOf("Horde", "Faucet LLM"), listOf("ai_horde", "llmfaucet").map(ProviderIdentity::displayName))
         assertNull(ProviderIdentity.of(""))
         assertNull(ProviderIdentity.of("netlify"))
         assertNull(ProviderIdentity.of("local")) // never assume a fallback is genuinely local

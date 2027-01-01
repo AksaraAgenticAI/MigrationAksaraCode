@@ -4,15 +4,15 @@ const {spawnSync}=require("node:child_process");
 const root=path.resolve(__dirname,"..");
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 const registry=JSON.parse(read("contracts/aksara-providers.json")).providers;
-// ILMU is paid with a key only the gateway holds, so it is the main provider and never one of the thirteen fallbacks.
+// ILMU is paid with a key only the gateway holds, so it is the main provider and never one of the eleven fallbacks.
 const providers=registry.filter(p=>p.access!=="Aksara Gateway");
 const main="android-native/app/src/main/java/my/aksara/nativeapp/";
 
-test("the owner's thirteen providers keep their names, order and access",()=>{
+test("the owner's eleven providers keep their names, order and access",()=>{
  assert.deepEqual(providers.map(p=>p.name+" · "+p.access),["Nara Router · API Key","Open Router · API Key","Groq · API Key","Gemini · API Key",
-  "SEA Lion · API Key","Cloud Flare · API Key","Crow LLM · API Key","ApisFree LLM · IP Based","Faucet LLM · IP Based","Kilo · IP Based",
-  "Horde · Anonymous","OVH Cloud · IP Based","Block Run · IP Based"]);
- assert.deepEqual(registry.slice(0,registry.length-13).map(p=>p.name+" · "+p.access),["ILMU · Aksara Gateway"]);
+  "SEA Lion · API Key","Cloud Flare · API Key","Crow LLM · API Key","ApisFree LLM · IP Based","Kilo · IP Based",
+  "OVH Cloud · IP Based","Block Run · IP Based"]);
+ assert.deepEqual(registry.slice(0,registry.length-11).map(p=>p.name+" · "+p.access),["ILMU · Aksara Gateway"]);
  const r=spawnSync(process.execPath,[path.join(root,"scripts/sync-aksara-providers.cjs"),"--check"],{encoding:"utf8"});
  assert.equal(r.status,0,r.stderr);
 });

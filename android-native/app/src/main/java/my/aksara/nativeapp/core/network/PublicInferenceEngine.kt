@@ -90,7 +90,8 @@ internal class PublicInferenceEngine(
     private val clock:()->Long={System.currentTimeMillis()},
     internal val gatewayRoutes:GatewayRouteMemory?=null,
     /** Whether the paid main provider, which only the gateway can ask, can answer now. */
-    private val mainProvider:()->Boolean={gatewayRoutes?.mainAvailable()==true}
+    private val mainProvider:()->Boolean={gatewayRoutes?.mainAvailable()==true},
+    private val firstSignMs:Long=FIRST_SIGN_MS
 ){
     /** What one request needs from a model, derived from its structure and never from its wording. */
     private class Needs(
@@ -245,6 +246,7 @@ internal class PublicInferenceEngine(
         val skip=HashSet<String>()
         val tried=HashSet<String>()
         var refusals=0
+        var directSince:Long?=null
         var refusal:InferenceFailure?=null
         var gatewayFailure:IOException?=null
         var last:IOException?=null
@@ -257,7 +259,11 @@ internal class PublicInferenceEngine(
             var visible=false
             val events=when(route){
                 is Route.Gateway->timedGateway(gateway,needs.work==PublicInferenceAdmission.Work.CHAT)
-                is Route.Direct->turn(route,needs,refusals>0)
+                is Route.Direct->{
+                    val waited=monotonicMs()-(directSince?:monotonicMs().also{directSince=it})
+                    turn(route,needs,refusals>0,patience(route,needs,waited){
+                        next(needs,gatewayFirst,skip+key(route.provider,route.model),tried+route.provider.id,MAX_ROUTES-refusals-1){}})
+                }
             }
             try{
                 events.collect{event->
@@ -284,6 +290,16 @@ internal class PublicInferenceEngine(
         if(needs.task!=null)throw taskUnavailable((last as? RouteRefused)?.retryAfterSeconds)
         throw gatewayFailure?:(last as? RouteRefused)?.let{RoutesExhausted(it.status?:503,"No eligible Adaptive route could answer right now. Your message is kept; tap Retry.",it.retryAfterSeconds?.toString())}
             ?:last?:RoutesExhausted(503,"No eligible Adaptive route is available right now.")
+    }
+    /**
+     * How long a silent endpoint is waited for. It is left early only while somebody else can still answer, and never by work that
+     * belongs to one model. Together the silent ones take about as long as a single one may.
+     */
+    private fun patience(route:Route.Direct,needs:Needs,waited:Long,other:()->Route?):PublicInferenceWire.Patience?{
+        if(needs.task!=null||needs.bound||needs.work==PublicInferenceAdmission.Work.TASK)return null
+        val rest=SILENCE_MS-waited
+        val switches=rest>firstSignMs&&when(other()){null->false;is Route.Gateway->!gatewayPaused();is Route.Direct->true}
+        return if(switches)PublicInferenceWire.Patience(firstSignMs,true) else PublicInferenceWire.Patience(maxOf(rest,firstSignMs),false)
     }
     private fun taskUnavailable(retryAfter:Long?=null)=ApiFailure(503,"The model this task started with is not available now. Progress is kept; the task can continue on the same model later.",retryAfter?.toString())
     /**
@@ -335,12 +351,12 @@ internal class PublicInferenceEngine(
         }
     }
 
-    private fun turn(route:Route.Direct,needs:Needs,fallback:Boolean):Flow<ChatEvent> = flow{
+    private fun turn(route:Route.Direct,needs:Needs,fallback:Boolean,patience:PublicInferenceWire.Patience?):Flow<ChatEvent> = flow{
         var functions=!route.compact&&route.model.tools==true&&ProviderCompatibility.available(FUNCTIONS,route.provider.id,route.model.id)
         while(true){
             val negotiable=functions&&needs.actions.isNotEmpty()
             try{
-                ask(route,needs,functions,fallback).collect{emit(it)}
+                ask(route,needs,functions,fallback,patience).collect{emit(it)}
                 if(!functions&&route.model.tools==true&&!route.compact&&needs.actions.isNotEmpty())ProviderCompatibility.markUnsupported(FUNCTIONS,route.provider.id,route.model.id)
                 return@flow
             }catch(e:RouteRefused){
@@ -350,7 +366,7 @@ internal class PublicInferenceEngine(
             }
         }
     }
-    private fun ask(route:Route.Direct,needs:Needs,functions:Boolean,fallback:Boolean):Flow<ChatEvent>{
+    private fun ask(route:Route.Direct,needs:Needs,functions:Boolean,fallback:Boolean,patience:PublicInferenceWire.Patience?):Flow<ChatEvent>{
         val provider=route.provider
         val actions=if(route.compact)emptyList() else needs.actions
         val connectors=if(provider.conversationContext)needs.connectors else emptyList()
@@ -362,7 +378,7 @@ internal class PublicInferenceEngine(
         val request=wire.request(provider,route.model,system,needs.turns,needs.images,native,assets,connectors)
         if((request.body?.contentLength()?:0)>provider.maxBodyBytes)return flow{throw RouteRefused(413,"too_large")}
         val conversation=Conversation(route,offered,fallback,needs)
-        val events=exchange(route,request,needs,tentative=native.isNotEmpty()){conversation.done(it,request)}
+        val events=exchange(route,request,needs,tentative=native.isNotEmpty(),patience=patience){conversation.done(it,request)}
         return if(frame==null)events else NativeTurnProtocol.filtered(events,frame){conversation.framed(frame,it,request)}
     }
     /**
@@ -372,7 +388,7 @@ internal class PublicInferenceEngine(
      * Every transmission to a public endpoint passes here, follow-ups included, so this is where Context
      * Sharing is read: turning it off while an action runs stops the next request, not the next question.
      */
-    private fun exchange(route:Route.Direct,request:okhttp3.Request,needs:Needs?,tentative:Boolean=false,done:(PublicInferenceWire.Turn)->ChatEvent.Done):Flow<ChatEvent> = flow{
+    private fun exchange(route:Route.Direct,request:okhttp3.Request,needs:Needs?,tentative:Boolean=false,patience:PublicInferenceWire.Patience?=null,done:(PublicInferenceWire.Turn)->ChatEvent.Done):Flow<ChatEvent> = flow{
         val id=route.provider.id
         if(!health.acquire(route.provider,route.model.id)){
             // A follow-up can arrive inside a one-second pacing window; waiting it out keeps the conversation.
@@ -385,7 +401,7 @@ internal class PublicInferenceEngine(
         var spentFor:QuotaReset.Wait?=null
         try{
             if(needs!=null&&!permitted(route.provider,needs))throw SharingWithdrawn()
-            wire.stream(route.provider,request){turn->
+            wire.stream(route.provider,request,patience){turn->
                 spentFor=turn.spentFor
                 health.completed(id,route.model.id,!turn.truncated)
                 done(turn)
@@ -542,6 +558,9 @@ internal class PublicInferenceEngine(
         /** Attempts one question may use: enough for the gateway and every public provider to be asked once. */
         val MAX_ROUTES=PublicProviderCatalog.ids.size+1
         const val MAX_CONTINUATIONS=4
+        /** An accepted question without text, reasoning or a tool call for this long is taken to another route. */
+        private const val FIRST_SIGN_MS=25_000L
+        private const val SILENCE_MS=120_000L
         private const val COMPARABLE=0.8
         private const val PACING_MS=1_000L
         private const val ANSWER_TOKENS=2_048

@@ -5,12 +5,14 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import my.aksara.nativeapp.core.storage.SESSION_MESSAGE_MAX_CHARS
 import okhttp3.Call
 import okhttp3.Callback
@@ -80,6 +82,34 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         private var closed=false
         @Synchronized fun set(next:Call){call=next;if(closed)next.cancel()}
         @Synchronized fun close(){closed=true;call?.cancel()}
+        /** The question itself, a picture for example, is still on its way out. */
+        @get:Synchronized val sending get()=call?.let(Dispatch::neverSent)==true
+    }
+    /** How long an answer may show no sign of itself. [refuses]: that ends the attempt as a refusal, so another route may be asked. */
+    class Patience(val firstSignMs:Long,val refuses:Boolean)
+    /**
+     * When the endpoint last produced part of an answer: text, reasoning or a tool call. Keep-alive comments, empty frames and a
+     * lone role are none. Once it has run out nothing that still arrives is delivered.
+     */
+    private class Signs(private val firstMs:Long){
+        private var at=System.nanoTime()
+        private var begun=false
+        private var delivering=false
+        private var over=false
+        @Synchronized fun sign(deliver:Boolean=false){
+            if(over)throw CancellationException("The answer came too late.")
+            at=System.nanoTime();begun=true;delivering=deliver
+        }
+        /** Waiting starts once the endpoint has the whole question. */
+        @Synchronized fun sending(){if(!begun)at=System.nanoTime()}
+        /** Milliseconds left. Zero ends it, and no later sign is accepted. */
+        @Synchronized fun left():Long{
+            val limit=if(begun)IDLE_MS else firstMs
+            val rest=if(delivering)limit else limit-(System.nanoTime()-at)/1_000_000
+            if(rest<=0)over=true
+            return rest.coerceAtLeast(0)
+        }
+        @get:Synchronized val started get()=begun
     }
     private val jsonType="application/json".toMediaType()
     private val client=base.newBuilder()
@@ -115,12 +145,8 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         if(actions.isNotEmpty())PersonalToolSelection.applyActions(body,PublicProviderCatalog.WIRE,actions,assets,connectors)
         return build(provider,body)
     }
-    private fun headers(builder:Request.Builder,provider:PublicProviderCatalog.Provider)=builder.apply{
-        provider.publicBearer?.let{header("Authorization","Bearer $it")}
-        provider.headers.forEach{(name,value)->header(name,value)}
-    }
     private fun build(provider:PublicProviderCatalog.Provider,body:JSONObject):Request=
-        headers(Request.Builder().url(provider.base+"/chat/completions").header("Accept","text/event-stream, application/json"),provider)
+        Request.Builder().url(provider.base+"/chat/completions").header("Accept","text/event-stream, application/json")
             .post(body.toString().toRequestBody(jsonType)).build()
     /** The same conversation plus the proposal and Android's results. */
     fun continued(previous:Request,replay:JSONObject,observations:List<NativeActionTurn.Observation>,last:Boolean)=
@@ -128,24 +154,40 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     fun continuedText(previous:Request,assistant:String,user:String)=
         PersonalInferenceWire.textContinuation(previous,PublicProviderCatalog.WIRE,assistant,user)
 
-    fun stream(provider:PublicProviderCatalog.Provider,request:Request,done:(Turn)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
+    fun stream(provider:PublicProviderCatalog.Provider,request:Request,patience:Patience?=null,done:(Turn)->ChatEvent.Done):Flow<ChatEvent> = callbackFlow{
         val active=Active()
+        // Without patience only the socket's own limit applies: a follow-up and a task stay with the model they began on.
+        val signs=patience?.let{Signs(it.firstSignMs)}
+        /** The reader taking its time is not the endpoint's silence. */
+        suspend fun deliver(event:ChatEvent){signs?.sign(deliver=true);send(event);signs?.sign()}
         val worker=launch(Dispatchers.IO){
             try{
                 open(provider,request,active).use{response->
                     ProviderTelemetry.http(provider.id,response)
                     if(!response.isSuccessful)throw refusal(response)
                     val turn=if(response.header("Content-Type").orEmpty().contains("text/event-stream",true))
-                        readEvents(response){send(ChatEvent.Delta(it))}
-                    else readBuffered(response).also{if(it.text.isNotEmpty())send(ChatEvent.Delta(it.text))}
-                    send(done(turn))
+                        readEvents(response,{signs?.sign()}){deliver(ChatEvent.Delta(it))}
+                    else readBuffered(response).also{if(it.text.isNotEmpty())deliver(ChatEvent.Delta(it.text))}
+                    deliver(done(turn))
                 }
                 close()
             }catch(e:CancellationException){throw e}
             catch(e:Exception){ensureActive();close(if(e is IOException)e else IOException("The provider returned an unreadable answer.",e))}
         }
+        val watch=signs?.let{launch{
+            while(true){
+                if(active.sending){signs.sending();delay(minOf(SENDING_POLL_MS,patience.firstSignMs));continue}
+                val left=signs.left()
+                if(left<=0)break
+                delay(left)
+            }
+            val refused=patience.refuses&&!signs.started
+            // The old exchange is over before anyone else is asked.
+            worker.cancel();active.close();withTimeoutOrNull(1_000){worker.join()}
+            close(if(refused)RouteRefused(null,SILENT) else java.net.SocketTimeoutException("No sign of an answer"))
+        }}
         // Stop first, then the socket: the read that this breaks is not a failure of the provider.
-        awaitClose{worker.cancel();active.close()}
+        awaitClose{watch?.cancel();worker.cancel();active.close()}
     }.flowOn(Dispatchers.IO)
 
     /** Open the exchange. The alternate address is tried only when nothing was ever sent to the first one. */
@@ -160,7 +202,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
             attempt(request.newBuilder().url(request.url.toString().replaceFirst(provider.base,alternate)).build())
         }
     }
-    private suspend fun readEvents(response:Response,emit:suspend (String)->Unit):Turn{
+    private suspend fun readEvents(response:Response,sign:()->Unit,emit:suspend (String)->Unit):Turn{
         val source=response.body?.source()?:throw IOException("Empty provider response")
         val decoder=PersonalSseDecoder(PublicProviderCatalog.WIRE)
         val visible=ReasoningFilter()
@@ -170,6 +212,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         var closed=false
         SseEvents.read(source,{decoder.terminal||closed}){event->
             if(event.trim()=="[DONE]"&&!decoder.finishSeen){closed=true;return@read}
+            if(shows(event))sign()
             val unseen=text.isEmpty()&&decoder.tools.calls.isEmpty()
             show(visible.accept(try{
                 // An explicit failure report before any text is a refusal, not an interrupted answer.
@@ -187,6 +230,12 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         if(text.isBlank()&&decoder.tools.calls.isEmpty())throw RouteRefused(502,"empty_answer")
         if(!decoder.terminal&&!decoder.finishSeen&&!closed)throw AnswerInterrupted(true)
         return Turn(text.toString(),decoder.model,decoder.truncated,decoder.usage,decoder.tools,spent(response))
+    }
+    /** Whether this frame carries part of an answer or of the reasoning before it. */
+    private fun shows(event:String):Boolean{
+        val delta=runCatching{JSONObject(event)}.getOrNull()?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?:return false
+        fun filled(key:String)=when(val value=delta.opt(key)){is String->value.isNotBlank();is JSONArray->value.length()>0;else->false}
+        return listOf("content","reasoning_content","reasoning","reasoning_details","tool_calls").any(::filled)
     }
     /** Some endpoints ignore `stream` and answer with one JSON document. */
     private fun readBuffered(response:Response):Turn{
@@ -229,6 +278,11 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         most?.takeIf{given!=null&&given>it}}
     private fun spent(response:Response)=QuotaReset.read({response.header(it)},refused=false)
     companion object{
+        /** The request was accepted and nothing of an answer followed. */
+        const val SILENT="timeout"
+        /** Longest pause inside an answer, whatever keeps the connection open meanwhile. */
+        private const val IDLE_MS=120_000L
+        private const val SENDING_POLL_MS=500L
         /** The model never accepts a prompt as long as the shortest one Aksara sends. */
         const val PROMPT_LIMIT="prompt_limit"
         private const val SMALLEST_PROMPT_CHARS=10_000
@@ -239,7 +293,7 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
 
     suspend fun models(provider:PublicProviderCatalog.Provider):List<PublicProviderCatalog.Model>{
         suspend fun fetch(base:String):List<PublicProviderCatalog.Model> = suspendCancellableCoroutine{continuation->
-            val call=metadataClient.newCall(headers(Request.Builder().url("$base/models").header("Accept","application/json"),provider)
+            val call=metadataClient.newCall(Request.Builder().url("$base/models").header("Accept","application/json")
                 .get().build().let(Dispatch::track))
             continuation.invokeOnCancellation{call.cancel()}
             call.enqueue(object:Callback{

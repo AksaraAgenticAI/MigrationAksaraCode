@@ -39,8 +39,14 @@ class PublicInferenceEngineTest {
     private val gatewayRoutes=GatewayRouteMemory({clock})
     private lateinit var engine:PublicInferenceEngine
     private lateinit var create:(List<PublicProviderCatalog.Provider>)->PublicInferenceEngine
+    /** Nobody in the catalogue is limited to standalone questions or this small today; the rules for such a provider still hold. */
+    private val synthetic=listOf(
+        PublicProviderCatalog.Provider("standalone","https://standalone.invalid/v1",conversationContext=false,dailyRequests=20,concurrency=1,seeds=listOf(PublicProviderCatalog.Model("auto"))),
+        PublicProviderCatalog.Provider("narrow","https://narrow.invalid/v1",conversationContext=false,concurrency=1,maxInputTokens=4_096,maxOutputTokens=1_024))
+    private val known=PublicProviderCatalog.providers+synthetic
+    private fun provider(id:String)=known.first{it.id==id}
     /** Narrow the catalogue so a test observes one endpoint. */
-    private fun only(vararg ids:String){engine=create(ids.map(PublicProviderCatalog::provider))}
+    private fun only(vararg ids:String){engine=create(ids.map(::provider))}
 
     /** Whether the gateway's main provider can answer; null leaves it to what the gateway told this device. */
     private var mainProvider:Boolean?=false
@@ -49,7 +55,7 @@ class PublicInferenceEngineTest {
         web.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse{
             val host=request.path!!.split('/')[1]
             val raw=request.body.readUtf8()
-            val id=PublicProviderCatalog.providers.first{it.base.contains(host)||it.alternateBase?.contains(host)==true}.id
+            val id=known.first{it.base.contains(host)||it.alternateBase?.contains(host)==true}.id
             calls+=Call(id,JSONObject(raw),raw)
             return answer(id,calls.last().body)
         }}
@@ -86,7 +92,7 @@ class PublicInferenceEngineTest {
     }
     /** The synthetic gateway answers in no time; these tests are about something else than its speed. */
     private fun slowGateway()=repeat(12){health.success(PublicProviderHealth.GATEWAY,"m",60_000)}
-    private fun prove(vararg ids:String,firstTokenMs:Long=300)=ids.forEach{health.success(it,(catalogues[it]?.first()?:PublicProviderCatalog.provider(it).seeds.firstOrNull())?.id?:"served",firstTokenMs)}
+    private fun prove(vararg ids:String,firstTokenMs:Long=300)=ids.forEach{health.success(it,(catalogues[it]?.first()?:provider(it).seeds.firstOrNull())?.id?:"served",firstTokenMs)}
 
     @Test fun aQuestionTheGatewayRefusesDoesNotDemoteTheGateway(){
         only("kilo")
@@ -337,10 +343,10 @@ class PublicInferenceEngineTest {
         catalogues["kilo"]=(1..20).map{PublicProviderCatalog.Model("m$it:free")}
         prove("kilo");repeat(5){health.success("kilo","m1:free",100)}
         // A model that is gone says nothing about its siblings, so the provider itself stays available.
-        answer={id,_->if(id=="llmfaucet")reply("aku boleh") else status(404)}
+        answer={id,_->if(id=="apisfreellm")reply("aku boleh") else status(404)}
         assertEquals("aku boleh",run(failure=ApiFailure(503,"down")).reply)
         assertTrue("Within the stated bound",calls.size+gatewayCalls<=PublicInferenceEngine.MAX_ROUTES)
-        assertEquals(1,calls.count{it.provider=="llmfaucet"})
+        assertEquals(1,calls.count{it.provider=="apisfreellm"})
     }
     @Test fun visibleOrUncertainOutputIsNeverReplayed(){
         prove("kilo")
@@ -358,9 +364,9 @@ class PublicInferenceEngineTest {
         }
     }
     @Test fun volunteersAndAggregatorsReceiveOnlyStandaloneQuestions(){
-        only("llmfaucet","ai_horde")
-        catalogues["ai_horde"]=listOf(PublicProviderCatalog.Model("community",queued=0))
-        prove("llmfaucet","ai_horde")
+        only("standalone","narrow")
+        catalogues["narrow"]=listOf(PublicProviderCatalog.Model("community",queued=0))
+        prove("standalone","narrow")
         assertTrue(run().direct)
         calls.clear()
         for(extra in listOf<(JSONObject)->Unit>({it.put("history",history("nama kucing aku Comel","Comel!"))},{it.put("memoryNotes","nota pemilik")},{it.put("summary","ringkasan")})){
@@ -421,8 +427,8 @@ class PublicInferenceEngineTest {
             assertNull(name,PublicInferenceAdmission.gatewayOnly(NativeRequestPolicy.prepare(p)))
     }
     @Test fun maintenancePrefersTheGatewayAndIsRescuedByAContextProviderOnly()=runBlocking{
-        catalogues["ai_horde"]=listOf(PublicProviderCatalog.Model("community"))
-        prove("kilo","ai_horde","ovhcloud")
+        catalogues["narrow"]=listOf(PublicProviderCatalog.Model("community"))
+        only("kilo","narrow","ovhcloud");prove("kilo","narrow","ovhcloud")
         val summary=JSONObject().put("summarize",true).put("maintenancePool",true).put("history",history("nama kucing Comel","ok"))
         val own=JSONObject().put("summary","dari gateway").put("provider","groq")
         assertSame("The gateway's reply is not rewritten",own,engine.complete(summary){own});assertEquals(0,calls.size)
@@ -430,7 +436,7 @@ class PublicInferenceEngineTest {
         val rescued=engine.complete(summary){throw ApiFailure(503,"down")}
         assertEquals("ringkasan",rescued.getString("summary"));assertTrue(rescued.getBoolean("direct"))
         assertEquals("Neither volunteers nor a tiny allowance",listOf("kilo"),calls.map{it.provider})
-        only("ai_horde","llmfaucet","ovhcloud")
+        only("narrow","standalone","ovhcloud")
         assertThrows(IOException::class.java){runBlocking{engine.complete(summary){throw ApiFailure(503,"down")}}}
         assertEquals(1,calls.size)
     }
@@ -539,7 +545,7 @@ class PublicInferenceEngineTest {
     }
     private val link="https://github.com/AksaraAgenticAI/MigrationAksaraCode"
     @Test fun aLinkIsReadAndAMistakenCallNeverEndsTheQuestion(){
-        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("llmfaucet");slowGateway()
+        only("standalone");catalogues["standalone"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("standalone");slowGateway()
         fun page(d:NativeActionDirective)=ChatEvent.Done("A repository for Aksara.","aksara_local",listOf("GitHub" to link),toolsUsed=listOf(d.action),researchStatus="native_observation")
         val asked=mutableListOf<Pair<String,String>>()
         // The model first searches for the address, which a search refuses; it hears that, opens the page and answers.
@@ -554,11 +560,11 @@ class PublicInferenceEngineTest {
         assertEquals("Aku tak dapat buka.",converse("tengok $link"){null}.reply);assertTrue(asked.isEmpty())
     }
     @Test fun theReasonForTheRouteSurvivesAnAction(){
-        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("llmfaucet");slowGateway()
+        only("standalone");catalogues["standalone"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("standalone");slowGateway()
         answer={_,_->if(calls.size==1)toolCall("web.read",JSONObject().put("prompt",link).toString()) else reply("Ini repo Aksara.")}
         val done=converse("ni link repo github $link"){ChatEvent.Done("A repository.","aksara_local",emptyList(),toolsUsed=listOf(it.action),researchStatus="native_observation")}
         assertEquals("Ini repo Aksara.",done.reply);assertEquals(2,calls.size)
-        assertTrue(done.nativeAudit.toString(),done.nativeAudit["Routes compared"].orEmpty().startsWith("llmfaucet "))
+        assertTrue(done.nativeAudit.toString(),done.nativeAudit["Routes compared"].orEmpty().startsWith("standalone "))
     }
     @Test fun theReasonForTheRouteSurvivesAnActionThroughTheGateway(){
         only("kilo");prove("kilo",firstTokenMs=60_000);repeat(3){health.success(PublicProviderHealth.GATEWAY,"m",300)}
@@ -597,7 +603,7 @@ class PublicInferenceEngineTest {
         assertEquals("groq",row.getString("provider"));assertEquals(300,row.getInt("firstMs"));assertEquals(5_000,row.getInt("age"))
     }
     @Test fun aMalformedProposalInTextIsAnsweredNotEnded(){
-        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=false));prove("llmfaucet");slowGateway()
+        only("standalone");catalogues["standalone"]=listOf(PublicProviderCatalog.Model("auto",tools=false));prove("standalone");slowGateway()
         answer={_,_->if(calls.size==1)reply(Regex("\\[\\[AKSARA_ACTION_[0-9a-f]{32}]]").find(prompts.last())!!.value+JSONObject().put("action","web.read").put("prompt","bukan alamat").toString()) else reply("Bagi aku link penuh.")}
         val asked=mutableListOf<String>()
         assertEquals("Bagi aku link penuh.",converse("tengok laman tu"){asked+=it.action;null}.reply)
@@ -617,10 +623,10 @@ class PublicInferenceEngineTest {
         assertTrue(calls.single().raw.contains("aksara_web_search"))
     }
     @Test fun aStandaloneOnlyProviderNeverLearnsAboutTheDeviceThroughAnAction(){
-        only("ai_horde");catalogues["ai_horde"]=listOf(PublicProviderCatalog.Model("community",contextTokens=64_000,tools=true))
+        only("narrow");catalogues["narrow"]=listOf(PublicProviderCatalog.Model("community",contextTokens=64_000,tools=true))
         // Its published input ceiling is small; the rule under test does not depend on it.
         for(action in listOf("system.monitor","system.registry","linux.inventory","linux.probe","provider.health","today.github","memory.manage")){
-            val directive=NativeActionDirective(action,"","ai_horde","community")
+            val directive=NativeActionDirective(action,"","narrow","community")
             val o=NativeActionTurn.Observation("c","n","RAHSIA-PERANTI",false)
             assertFalse(action,ActionDisclosure.result(true,directive,o).content.contains("RAHSIA"))
             assertEquals("A provider allowed conversation context still gets the reading","RAHSIA-PERANTI",ActionDisclosure.result(false,directive,o).content)
@@ -635,9 +641,9 @@ class PublicInferenceEngineTest {
     }
     @Test fun theFilterHoldsAtTheTransmissionItselfWhateverTheCallerPasses(){
         slowGateway()
-        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("llmfaucet")
+        only("standalone");catalogues["standalone"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("standalone")
         answer={_,_->if(calls.size==1)toolCall("system.monitor") else reply("ok")}
-        val done=run(offering());assertEquals("llmfaucet",done.provider)
+        val done=run(offering());assertEquals("standalone",done.provider)
         continueWith(done,"RAHSIA-PERANTI bateri 80%")
         assertEquals(2,calls.size);assertFalse(calls[1].raw.contains("RAHSIA"));assertTrue(calls[1].raw.contains("not included here"))
         calls.clear();clock+=60_000
@@ -655,14 +661,14 @@ class PublicInferenceEngineTest {
         slowGateway();clock+=60_000;answer={_,_->reply("ok")};assertEquals("ovhcloud",run().provider)
     }
     @Test fun stoppingDuringAFollowUpReleasesTheProvider()=runBlocking{
-        only("llmfaucet");catalogues["llmfaucet"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("llmfaucet")
+        only("standalone");catalogues["standalone"]=listOf(PublicProviderCatalog.Model("auto",tools=true));prove("standalone")
         answer={_,_->if(calls.size==1)toolCall("today.crypto","{\"prompt\":\"BTC\"}") else MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.NO_RESPONSE)}
         val done=run(offering());val turn=done.actionTurn!!
         val job=launch(Dispatchers.IO){turn.resume!!(listOf(NativeActionTurn.Observation(turn.calls[0].id,turn.calls[0].name,"BTC",false))).collect{}}
         withTimeout(5_000){while(calls.size<2)delay(10)}
         withTimeout(5_000){job.cancelAndJoin()}
-        assertNotNull("Its only slot is free again",health.available(PublicProviderCatalog.provider("llmfaucet"),"auto"))
-        assertEquals("Stopping is not a failure of the provider","online",health.view("llmfaucet").status)
+        assertNotNull("Its only slot is free again",health.available(provider("standalone"),"auto"))
+        assertEquals("Stopping is not a failure of the provider","online",health.view("standalone").status)
     }
     @Test fun aFollowUpThatIsRefusedIsNotMovedToAnotherProvider(){
         prove("ovhcloud","kilo");repeat(4){health.success("ovhcloud","gpt-oss-20b",10)}
@@ -688,9 +694,9 @@ class PublicInferenceEngineTest {
     @Test fun oneSheetPerProviderAndNoneForSmallAllowances()=runBlocking{
         catalogues["kilo"]=listOf("kilo-auto/free","a:free").map{PublicProviderCatalog.Model(it)}
         answer={_,body->if(body.toString().contains("Answer every question"))reply("""{"a":34,"b":"Kumar","c":"Jumaat","d":10,"e":"ara","f":"perpustakaan","g":"no","h":[12,14,16],"i":"menyapu","j":"kereta"}""") else reply("12")}
-        prove("ovhcloud","llmfaucet");engine.probe("kilo");calls.clear()
+        prove("ovhcloud");engine.probe("kilo");calls.clear()
         assertEquals(1.0,engine.assess("kilo")!!.score,0.0);assertNull("Not again so soon",engine.assess("kilo"))
-        assertNull(engine.assess("ovhcloud"));assertNull(engine.assess("llmfaucet"));assertNull("Never answered yet",engine.assess("blockrun"))
+        assertNull(engine.assess("ovhcloud"));assertFalse(provider("standalone").sustained);assertNull("Never answered yet",engine.assess("blockrun"))
         clock+=7*3_600_000L
         engine.assess("kilo")
         assertEquals("Then the next model",listOf("kilo-auto/free","a:free"),calls.map{it.body.getString("model")})
@@ -706,9 +712,9 @@ class PublicInferenceEngineTest {
         assertTrue(calls.last().raw.contains("image_url"))
     }
     @Test fun smallContextWindowsGetACompactPromptOrAreSkipped(){
-        only("ai_horde")
-        catalogues["ai_horde"]=listOf(PublicProviderCatalog.Model("small"))
-        slowGateway();prove("ai_horde");run()
+        only("narrow")
+        catalogues["narrow"]=listOf(PublicProviderCatalog.Model("small"))
+        slowGateway();prove("narrow");run()
         assertTrue(prompts.last().startsWith("AKSARA COMPACT"))
         calls.clear()
         assertEquals("groq",run(payload("perkataan ".repeat(2_000))).provider)
@@ -752,7 +758,7 @@ class PublicInferenceEngineTest {
         assertEquals("auth error",engine.probe("blockrun").let{catalogues["blockrun"]=listOf(PublicProviderCatalog.Model("open/free"));clock+=3_600_000;engine.probe("blockrun")}.status)
     }
     @Test fun prepareProvesEveryProviderAtOnceAndASlowOneHoldsUpNobody()=runBlocking{
-        catalogues["blockrun"]=listOf(PublicProviderCatalog.Model("open/free"));catalogues["ai_horde"]=listOf(PublicProviderCatalog.Model("community"))
+        catalogues["blockrun"]=listOf(PublicProviderCatalog.Model("open/free"))
         answer={id,_->reply("12").apply{if(id=="apisfreellm")setHeadersDelay(1_500,java.util.concurrent.TimeUnit.MILLISECONDS)}}
         val finished=CopyOnWriteArrayList<String>()
         val probes={calls.filter{it.raw.contains("7 plus 5")}.map{it.provider}}
