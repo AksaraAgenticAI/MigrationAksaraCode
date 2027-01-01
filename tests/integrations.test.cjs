@@ -150,22 +150,19 @@ test('Browser incognito disables the shared glass only in its private process', 
   assert.match(layout, /AksaraLook\.iconInkFor\(baseColors\(\)\.surface\)/);
 });
 
-test('Stream fixed and automatic modes share the cream and neutral Material palette', () => {
+test('Stream always follows Aksara global appearance in Material palette', () => {
   const patch = read('android-native/integrations/newpipe/patches/0007-shared-material-appearance.patch');
   const palette = read('android-native/integrations/newpipe/overlay/shared/src/commonMain/kotlin/net/newpipe/app/aksara/Aksara.kt');
   const bridge = read('android-native/integrations/newpipe/overlay/shared/src/androidMain/kotlin/net/newpipe/app/aksara/Aksara.android.kt');
-  assert.match(patch, /^\+\s*AppearancePreferences\.THEME_LIGHT -> aksaraLightScheme$/m);
-  assert.match(patch, /^\+\s*AppearancePreferences\.THEME_DARK -> aksaraDarkScheme$/m);
-  assert.match(patch, /^\+\s*AppearancePreferences\.THEME_BLACK -> aksaraBlackScheme$/m);
-  assert.match(patch, /^\+\s*AksaraLook\.fixed = theme != AppearancePreferences\.THEME_AUTO_DEVICE$/m);
-  assert.match(patch, /^\+\s*else -> if \(AksaraLook\.current\.theme == AksaraLook\.Theme\.LIGHT\)/m);
+  assert.match(patch, /THEME_BLACK -> when \{/);
+  assert.match(patch, /^\+\s*AksaraLook\.fixed = false$/m);
+  assert.doesNotMatch(patch, /fixed = theme !=|THEME_LIGHT -> aksaraLightScheme|THEME_BLACK -> aksaraBlackScheme/);
   assert.doesNotMatch(patch, /^\+.*MODE_NIGHT_FOLLOW_SYSTEM/m);
   assert.match(bridge, /wallpaper\(MaterialTheme\.colorScheme\.background\)/);
   assert.match(palette, /background = HostPalette\.lightBackground/);
   assert.match(palette, /aksaraBlackScheme = aksaraDarkScheme\.copy\([\s\S]*surfaceContainerHigh = Color\(0xFF0B0B0B\)/);
   assert.match(palette, /surfaceTint = Color\.Transparent/);
 });
-
 test('Warden Material modals inherit the actual palette not stock M3 colors', () => {
   const patch = read('android-native/integrations/warden/patches/0006-global-material-containers.patch');
   for (const mapping of ['primaryContainer = surfaceVariant','secondaryContainer = surfaceVariant','tertiaryContainer = surfaceVariant','surfaceContainerLowest = flatPage','surfaceContainerLow = surface','surfaceContainer = surface','surfaceContainerHigh = surface','surfaceContainerHighest = surfaceVariant']) {

@@ -49,3 +49,15 @@ test("removed Explore workspaces leave no packaged attribution or assets",()=>{
  assert.ok(!fs.existsSync(path.join(root,"android-native/app/src/main/assets/world")));
  assert.ok(!fs.existsSync(path.join(root,"android-native/app/src/main/assets/licenses/EXPLORE-PORTS.txt")));
 });
+
+test("Journal refresh verifies licence and repository URL only, cache preserved on failure",()=>{
+ assert.match(page,/api\.github\.com\/repos\//);
+ assert.match(page,/If-None-Match/);
+ assert.match(page,/journalVerified\(app,htmlUrl,spdx\)/);
+ assert.doesNotMatch(page,/stargazers|forks_count|watchers/);
+ assert.match(page,/Atribusi ialah kewajipan\. Penghargaan ialah pilihan\./);
+ assert.match(page,/AksaraButton\("View Repo"/);
+ assert.match(page,/uiLabel\("Source","Sumber"\)/);
+ assert.match(page,/PageRefresh\.run\(\{refreshOpenSourceJournal\(context\)\}\)/);
+ assert.doesNotMatch(page,/LaunchedEffect[^\n]*refreshOpenSourceJournal/);
+});

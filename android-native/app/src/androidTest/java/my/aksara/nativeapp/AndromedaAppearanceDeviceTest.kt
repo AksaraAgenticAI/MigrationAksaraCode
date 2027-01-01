@@ -98,8 +98,8 @@ class AndromedaAppearanceDeviceTest {
         modules.forEach{openModule(app,it,"$theme-cold")}
     }
 
-    internal fun verifyColdSwatches(app:AppOnScreen){
-        modules.forEach{openModule(app,it,"swatch-restart")}
+    internal fun verifyColdAutomaticInk(app:AppOnScreen){
+        modules.forEach{openModule(app,it,"automatic-ink-restart")}
     }
 
     /** The pinned Mochy wizard is a multi-page local setup, not merely a
@@ -219,7 +219,7 @@ class AndromedaAppearanceDeviceTest {
         SystemClock.sleep(900)
         // Re-read after settling to avoid using a stale composition node.
         marker=candidates.firstNotNullOfOrNull(app::find)?:marker
-        val cold=phase=="swatch-restart"
+        val cold=phase=="automatic-ink-restart"
         capture(app,module.id,phase,checkNotNull(marker),!phase.startsWith("dark")&&!cold,expectedBlueInk=cold)
         if(module.id=="editor"&&phase=="dark")verifyEditorDarkCaption(app)
         if(cold){
@@ -331,21 +331,25 @@ class AndromedaAppearanceDeviceTest {
 /** Paired with the next test by Forge, which force-stops the disposable app in between.
  * No personal data or media. Ordinary preferences are written through the real owner. */
 class AppearanceColdRestartSetupTest {
-    @Test fun setSeparateOwnerSwatches()=AppOnScreen().use{app->
+    @Test fun setLegacyOwnerSwatches()=AppOnScreen().use{app->
         assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
         app.main{
             AksaraAppearanceController(app.app).apply{
                 reset()
                 theme("default") // explicit Ivory, not the new Dark default
-                assertTrue(colors("000000","79B9EF",customIconInk=true,customFontInk=true))
             }
+            // Simulate an older build's stored swatches awaiting migration.
+            assertTrue(app.app.getSharedPreferences("aksara_appearance_v1",0).edit()
+                .putString("icon","000000").putString("accent","79B9EF")
+                .putBoolean("custom_icon_ink",true).putBoolean("custom_font_ink",true)
+                .remove("automatic_ink_v1").commit())
         }
         assertTrue(app.app.getSharedPreferences("aksara_appearance_v1",0).edit()
             .putString("forge_appearance_receipt","cold-swatch").commit())
     }
 }
 class AppearanceColdRestartVerificationTest {
-    @Test fun realModuleColdStartInheritsSeparateSwatches()=AppOnScreen().use{app->
+    @Test fun realModuleColdStartClearsLegacySwatches()=AppOnScreen().use{app->
         assertEquals("Disposable emulator only","1",app.shell("getprop ro.kernel.qemu").trim())
         val prefs=app.app.getSharedPreferences("aksara_appearance_v1",0)
         assertEquals("cold-swatch",prefs.getString("forge_appearance_receipt",null))
@@ -353,10 +357,11 @@ class AppearanceColdRestartVerificationTest {
             val bundle=checkNotNull(app.app.contentResolver.call(
                 android.net.Uri.parse("content://${app.app.packageName}.appearance"),"snapshot",null,null))
             assertEquals(0xFF000000.toInt(),bundle.getInt("iconArgb"))
-            assertEquals(0xFF79B9EF.toInt(),bundle.getInt("textArgb"))
-            assertTrue(bundle.getBoolean("customFontInk"))
-            assertTrue(bundle.getBoolean("customIconInk"))
-            AndromedaAppearanceDeviceTest().verifyColdSwatches(app)
+            assertEquals(0xFF000000.toInt(),bundle.getInt("textArgb"))
+            assertFalse(bundle.getBoolean("customFontInk"))
+            assertFalse(bundle.getBoolean("customIconInk"))
+            assertFalse(prefs.contains("icon"));assertFalse(prefs.contains("accent"))
+            AndromedaAppearanceDeviceTest().verifyColdAutomaticInk(app)
         }finally{
             app.main{AksaraAppearanceController(app.app).reset()}
             prefs.edit().remove("forge_appearance_receipt").commit()

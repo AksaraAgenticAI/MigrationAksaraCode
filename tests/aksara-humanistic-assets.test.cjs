@@ -155,7 +155,7 @@ test("remaining embedded tool, template, terminal and notification artwork uses 
 });
 
 // Owner-authorized physical QA regression: white swatch is default; artwork is explicit.
-test("ordinary vector icons follow the selected swatch and protected identity marks retain authored color",()=>{
+test("ordinary vector icons follow automatic global ink and protected identity marks retain authored color",()=>{
   const p="android-native/app/src/main/java/my/aksara/nativeapp/";
   const design=read(p+"core/design/AksaraDesign.kt");
   const vector=read(p+"core/design/AksaraVectorIcons.kt");
@@ -170,11 +170,8 @@ test("ordinary vector icons follow the selected swatch and protected identity ma
   assert.match(vector,/!navigationInk \|\| !hasGlyph/);
   assert.doesNotMatch(renderer,/tintedIcon|tintedAsset|rememberHumanisticDetailMask/);
   const customize=read(p+"feature/chat/AksaraCustomize.kt");
-  assert.match(customize,/AksaraGroupLabel\(uiLabel\("Icon Color","Warna Ikon"\)\)\s*ColorEditor\(/);
-  assert.match(customize,/AksaraGroupLabel\(uiLabel\("Font Color","Warna Fon"\)\)\s*ColorEditor\(/);
-  // One editor draws both palettes; Reset to Default in Customize is the only reset.
-  assert.equal((customize.match(/ColorEditor\(/g)||[]).length,3,"its declaration and the two palettes");
-  assert.doesNotMatch(customize,/Theme default|onDefault|uiLabel\("White"/);
+  // Owner decision 2027-01-01: Colors/swatches removed; automatic global ink only.
+  assert.doesNotMatch(customize,/ColorEditor|appearancePresets|Icon Color|Font Color|"colors"/);
   assert.match(customize,/uiLabel\("Reset to Default"/);
 });
 
@@ -205,7 +202,7 @@ test("physical QA routes Cortex paste, monitor, SSH and voice model actions thro
 });
 
 
-test("authored resources remain intact and black is the automatic default swatch after migration",()=>{
+test("authored resources remain intact and retired swatches are cleared by migration",()=>{
   const slice=registry.slice(registry.indexOf("private val inkArtworkIds"),registry.indexOf("fun inkArtworkResources"));
   const actual=[...slice.matchAll(/"([^"]+)"/g)].map(x=>x[1]).sort();
   const expected=Object.entries(manifest.assets).filter(([,v])=>v.category==="ink").map(([id])=>id).sort();
@@ -214,15 +211,10 @@ test("authored resources remain intact and black is the automatic default swatch
   const p="android-native/app/src/main/java/my/aksara/nativeapp/";
   const appearance=read(p+"core/design/AksaraAppearance.kt");
   const customize=read(p+"feature/chat/AksaraCustomize.kt");
-  assert.ok(appearance.includes('putBoolean("custom_icon_ink",value.customIconInk)'));
-  assert.ok(appearance.includes("val customIconInk:Boolean=false"));
-  assert.ok(appearance.includes('else if(customInk==false || hex=="F4F7FB") "000000" to false'));
-  assert.ok(appearance.includes('putBoolean("ivory_ink_defaults_v1",true)'));
-  assert.ok(customize.includes("customIconInk=true"));
-  assert.doesNotMatch(appearance+customize,/defaultIconArtwork/);
-  // Each editor writes its own preference and leaves the other untouched.
-  assert.ok(customize.includes("controller.colors(it,controller.state.accentHex,customIconInk=true)"));
-  assert.ok(customize.includes("controller.colors(controller.state.iconHex,it,customFontInk=true)"));
+  assert.match(appearance,/retiredSwatchKeys=listOf\("icon","accent","custom_icon_ink","custom_font_ink"/);
+  assert.match(appearance,/clearRetiredSwatches\(prefs\.edit\(\)\)\.apply\(\)/);
+  assert.match(appearance,/putBoolean\("automatic_ink_v1",true\)/);
+  assert.doesNotMatch(appearance+customize,/defaultIconArtwork|fun colors\(|customIconInk=true|customFontInk=true/);
 });
 
 

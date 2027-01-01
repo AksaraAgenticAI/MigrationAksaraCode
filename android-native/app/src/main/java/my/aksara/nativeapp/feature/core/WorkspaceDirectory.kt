@@ -76,8 +76,11 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                 onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh,byok))
         }else WorkspaceHeaderRow{
             if(persona){
+                // Absolute Unified Header (owner decision 2027-01-01): back left,
+                // Bisik centre (WorkspaceHeaderRow), Settings right, no title.
                 WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
-                AksaraText("Persona.md",Modifier.weight(1f).padding(horizontal=8.dp),size=20f,weight=650)
+                Spacer(Modifier.weight(1f))
+                WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);navigation?.fromDirectory(destination,"settings")})
             }else{
                 WorkspaceHeaderIcon("menu","Dashboard",{AksaraFeedback.play(context,AksaraSound.DASHBOARD);navigation?.fromDirectory(destination,"dashboard")})
                 Spacer(Modifier.weight(1f))

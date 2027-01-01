@@ -31,8 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 
 /**
  * One group of related settings: a piece of glass of its own on an open page, a calm row of the enclosing glass inside a
@@ -62,10 +60,6 @@ import dev.chrisbanes.haze.hazeSource
         trailing?.invoke()
     }
 }
-/** The groups of wallpapers. Living ones are drawn as they are seen and answer to a finger, the time of day and music. */
-private val appearancePresets=listOf(
-    "000000","F4F7FB","79B9EF","9ED8B5","BBA3E6","EA8895","B2BEC9","EE9B58"
-)
 private val builtInWallpaperOptions=listOf(
     "the_stillness_of_ivory" to "The Stillness of Ivory",
     "a_parliament_of_kittens" to "A Parliament of Kittens",
@@ -79,7 +73,6 @@ private val liveWallpaperOptions=listOf(
 @Composable internal fun AksaraCustomizeTitle(page:String):String=when(page) {
     "themes"->uiLabel("Themes","Tema")
     "language"->uiLabel("Language","Bahasa")
-    "colors"->uiLabel("Colors","Warna")
     "wallpaper"->uiLabel("Wallpaper","Gambar Latar")
     "character"->uiLabel("Character","Watak")
     else->uiLabel("Customize","Personalisasi")
@@ -114,15 +107,6 @@ private val liveWallpaperOptions=listOf(
         "language"->AksaraSettingsCluster(readable=true) {
             AksaraSettingsChoice("English","language",appearance.language=="en",note="Ask Aksara Anything..."){controller.language("en")}
             AksaraSettingsChoice("Bahasa Melayu","globe",appearance.language=="ms",note="Tanya Aksara Apa Sahaja..."){controller.language("ms")}
-        }
-        "colors"->{
-            AppearancePreview()
-            // The automatic swatch follows the active backdrop; explicit choices remain independent.
-            val automaticSwatch=if(AksaraThemeState.foreground==Color.White)"F4F7FB" else "000000"
-            AksaraGroupLabel(uiLabel("Icon Color","Warna Ikon"))
-            ColorEditor(if(appearance.customIconInk)appearance.iconHex else automaticSwatch){controller.colors(it,controller.state.accentHex,customIconInk=true)}
-            AksaraGroupLabel(uiLabel("Font Color","Warna Fon"))
-            ColorEditor(if(appearance.customFontInk)appearance.accentHex else automaticSwatch){controller.colors(controller.state.iconHex,it,customFontInk=true)}
         }
         "wallpaper"->{
             val options=builtInWallpaperOptions+listOfNotNull(
@@ -163,7 +147,6 @@ private val liveWallpaperOptions=listOf(
                 AksaraSettingsRow(AksaraCustomizeTitle("character"),"person-outline",{onPage("character")})
                 AksaraSettingsRow(AksaraCustomizeTitle("themes"),"sun",{onPage("themes")})
                 AksaraSettingsRow(AksaraCustomizeTitle("wallpaper"),"image",{onPage("wallpaper")})
-                AksaraSettingsRow(AksaraCustomizeTitle("colors"),"palette",{onPage("colors")})
                 AksaraSettingsRow(AksaraCustomizeTitle("language"),"language",{onPage("language")})
             }
             AksaraSettingsCluster { AksaraSettingsRow(uiLabel("Reset to Default","Pulihkan Tetapan Asal"),"undo",{resetConfirm=true}) }
@@ -249,49 +232,4 @@ private val liveWallpaperOptions=listOf(
     }
     // The kittens hold on to the right edge, here too.
     bitmap?.let{Image(it,null,Modifier.fillMaxSize(),alignment=Alignment.CenterEnd,contentScale=ContentScale.Crop)}
-}
-@Composable private fun AppearancePreview() {
-    val previewBackdrop=remember{HazeState()}
-    Box(Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(26.dp))) {
-        ChatWallpaper(Modifier.fillMaxSize().hazeSource(previewBackdrop))
-        CompositionLocalProvider(LocalBackdrop provides previewBackdrop,LocalFluidityIme provides false){
-            Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    listOf("menu","search","grid","settings").forEach { AksaraIcon(it,Modifier.size(22.dp),AksaraColors.foregroundInk) }
-                }
-                // A passive preview of the live idle composer, not a second input or voice owner.
-                AksaraGlassSurface(Modifier.fillMaxWidth().heightIn(min=48.dp),radius=24.dp,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
-                    AdaptiveComposerLayout(draft="",style=AksaraTypography.style(16f,24f).copy(fontFamily=FluidityTypography.body),
-                        animate=false,inlineOnly=true,
-                        attachment={Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){
-                            AksaraIcon("attachment-plus",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
-                        }},
-                        editor={Box(Modifier.fillMaxWidth().padding(horizontal=3.dp,vertical=2.dp),contentAlignment=Alignment.Center){
-                            AksaraComposerPlaceholder(uiLabel("Ask Aksara Anything...","Tanya Aksara Apa Sahaja..."),fontSize=11f)
-                        }},
-                        actions={Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){
-                            AksaraIcon("mic",Modifier.size(21.dp),AksaraUnifiedGlass.primary)
-                        }})
-                }
-            }
-        }
-    }
-}
-@Composable private fun ColorEditor(current:String,onApply:(String)->Boolean) {
-    AksaraSettingsCluster {
-        Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            appearancePresets.chunked(4).forEach { row->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround) {
-                    row.forEach { preset->
-                        val color=appearanceColor(preset)?:Color.White
-                        Box(Modifier.size(48.dp).semantics{contentDescription="#"+preset;selected=current==preset}.aksaraBouncyClick {onApply(preset)},contentAlignment=Alignment.Center) {
-                            Box(Modifier.size(42.dp).clip(CircleShape).background(color),contentAlignment=Alignment.Center) {
-                                if(current==preset)AksaraIcon("confirm",Modifier.size(20.dp),if(color.luminance()<.4f)Color.White else Color(0xFF2B2520),directAsset=true)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }

@@ -188,21 +188,15 @@ test("chat IME uses one tail-follow owner and reader-scoped optical state",()=>{
   assert.doesNotMatch(s,/thinkingAnchorBottom|thinkingRootTop/);
 });
 
-test("appearance preview reuses the idle composer and current navigation labels",()=>{
- const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),o=read(main+"feature/chat/AksaraOverlay.kt"),x=require("./lib/ui-source.cjs").cortexWorkspace();
- const preview=c.slice(c.indexOf("fun AppearancePreview()"),c.indexOf("fun ColorEditor("));
- assert.match(preview,/ChatWallpaper\(Modifier.fillMaxSize\(\).hazeSource\(previewBackdrop\)/);
- assert.match(preview,/AdaptiveComposerLayout\(draft=""/);
- assert.match(preview,/AksaraIcon\("attachment-plus"[\s\S]*AksaraComposerPlaceholder\(uiLabel\("Ask Aksara Anything\.\.\."[\s\S]*AksaraIcon\("mic"/);
- assert.doesNotMatch(preview,/Adaptive AI|BasicTextField|ComposerVoiceButton/);
- assert.match(s,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
- assert.match(x,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
- assert.match(x,/else if\(title=="About Cortex"\)uiLabel\("About","Tentang"\)/);
- assert.match(read(main+"feature/dashboard/DashboardModules.kt"),/LITERATURE_ROUTE="library-shortcut"/);
- assert.match(read(main+"feature/chat/AksaraScreen.kt"),/overlay=="library"\) my\.aksara\.nativeapp\.feature\.library\.PoetryLibrary\(/);
- assert.doesNotMatch(o,/"library" ->/);
+test("Customize has no Colors preview or swatch editor (owner decision 2027-01-01)",()=>{
+  const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),x=require("./lib/ui-source.cjs").cortexWorkspace();
+  assert.doesNotMatch(c,/AppearancePreview|ColorEditor|appearancePresets|"colors"/);
+  assert.match(s,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+  assert.match(x,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+  assert.match(read(main+"feature/dashboard/DashboardModules.kt"),/LITERATURE_ROUTE="library-shortcut"/);
+  assert.match(read(main+"feature/chat/AksaraScreen.kt"),/overlay=="library"\) my\.aksara\.nativeapp\.feature\.library\.PoetryLibrary\(/);
+  assert.doesNotMatch(read(main+"feature/chat/AksaraOverlay.kt"),/"library" ->/);
 });
-
 test("global motion policy reaches in-flight page springs and switch draws",()=>{
  const p=read(main+"core/design/FluidPages.kt"),s=read(main+"feature/chat/AksaraScreen.kt"),c=read(main+"feature/crypto/CryptoExperience.kt"),m=read(main+"feature/chat/AksaraModeSegments.kt");
  assert.match(s,/LaunchedEffect\(overlay,thinkingMotionAllowed\)\{pages.move\(thinkingMotionAllowed\)\}/);

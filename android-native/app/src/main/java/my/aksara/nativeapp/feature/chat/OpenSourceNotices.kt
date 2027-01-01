@@ -9,8 +9,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import my.aksara.nativeapp.core.network.SharedHttp
+import okhttp3.Request
+import org.json.JSONObject
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.today.TodayShariahReference
 
@@ -74,28 +80,117 @@ private const val AKSARA_SOURCE="https://github.com/AksaraAgenticAI/MigrationAks
     }
 }
 
+/** Repository identity pinned in a Journal source URL, or null for non-repository sources. */
+internal fun journalRepository(source:String):Pair<String,String>? =
+    Regex("^https://github\\.com/([^/]+)/([^/]+)(?:/.*)?$").matchEntire(source.trim())
+        ?.let{it.groupValues[1] to it.groupValues[2]}
+
+/** SPDX identifiers GitHub may report for the licence stated in the Journal. */
+internal fun journalExpectedSpdx(license:String):Set<String> = when(license){
+    "GPL-3.0"->setOf("GPL-3.0","GPL-3.0-only","GPL-3.0-or-later")
+    "GPL-3.0-or-later"->setOf("GPL-3.0","GPL-3.0-only","GPL-3.0-or-later")
+    "AGPL-3.0-or-later"->setOf("AGPL-3.0","AGPL-3.0-only","AGPL-3.0-or-later")
+    "MPL-2.0"->setOf("MPL-2.0")
+    else->setOf(license)
+}
+
+/** A refresh verifies licence and repository URL only; it never rewrites attribution. */
+internal fun journalVerified(app:OpenSourceApplication,htmlUrl:String?,spdx:String?):Boolean {
+    val repo=journalRepository(app.source)?:return false
+    return htmlUrl?.trimEnd('/')=="https://github.com/${repo.first}/${repo.second}" &&
+        spdx!=null && spdx in journalExpectedSpdx(app.license)
+}
+
+/**
+ * Manual Journal refresh (owner decision 2027-01-01): unauthenticated GitHub
+ * repository checks for licence + URL only — no stars, forks or statistics.
+ * Conditional ETag requests, sequential, no retry on rate limit; the cached
+ * attribution stays exactly as shown unless every check succeeds.
+ */
+internal suspend fun refreshOpenSourceJournal(context:android.content.Context):Boolean =
+    withContext(Dispatchers.IO){
+        val file=File(context.filesDir,"open-source-journal-cache.json")
+        val cache=runCatching{JSONObject(file.readText())}.getOrElse{JSONObject()}
+        val next=JSONObject(cache.toString())
+        val client=SharedHttp.base.newBuilder()
+            .connectTimeout(10,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS)
+            .callTimeout(15,TimeUnit.SECONDS).build()
+        for(app in OpenSourceApplications){
+            val repo=journalRepository(app.source)?:return@withContext false
+            val etag=cache.optJSONObject(app.name)?.optString("etag")?.takeIf{it.isNotBlank()}
+            val request=Request.Builder()
+                .url("https://api.github.com/repos/${repo.first}/${repo.second}")
+                .header("Accept","application/vnd.github+json")
+                .header("User-Agent","Aksara")
+                .apply{if(etag!=null)header("If-None-Match",etag)}
+                .build()
+            val ok=runCatching{
+                client.newCall(request).execute().use{response->
+                    when(response.code){
+                        304->etag!=null
+                        200->{
+                            val body=JSONObject(response.body?.string().orEmpty())
+                            val htmlUrl=body.optString("html_url").takeIf{it.isNotBlank()}
+                            val spdx=body.optJSONObject("license")?.optString("spdx_id")?.takeIf{it.isNotBlank()}
+                            if(!journalVerified(app,htmlUrl,spdx))false else {
+                                next.put(app.name,JSONObject()
+                                    .put("etag",response.header("ETag")?:JSONObject.NULL)
+                                    .put("htmlUrl",htmlUrl).put("license",spdx)
+                                    .put("verifiedAt",System.currentTimeMillis()))
+                                true
+                            }
+                        }
+                        else->false // includes 403/429 rate limits: no retry, cache remains
+                    }
+                }
+            }.getOrDefault(false)
+            if(!ok)return@withContext false
+        }
+        runCatching{
+            val tmp=File(context.filesDir,"open-source-journal-cache.json.new")
+            tmp.writeText(next.toString())
+            check(tmp.renameTo(file))
+            true
+        }.getOrDefault(false)
+    }
+
 /** Open Source Journal: attribution for retained applications, in Core below E5-Small. */
 @Composable internal fun OpenSourceJournal(){
     val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var refreshing by remember{mutableStateOf(false)}
     fun open(url:String)=runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}
-    var refreshed by remember{mutableStateOf(0)}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
             AksaraText("Open Source Journal",Modifier.weight(1f),size=18f,weight=650)
-            WorkspaceHeaderIcon("refresh",uiLabel("Refresh","Muat Semula"),{refreshed++})
-        }
-        AksaraText("Attribution is an obligation. Appreciation is a choice.",size=12f,line=17f,color=AksaraUnifiedGlass.secondary)
-        // Refresh re-reads the built-in verified attribution cache; on any failure the cached entries remain.
-        key(refreshed){
-            for(app in OpenSourceApplications){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    Column(Modifier.weight(1f)){
-                        AksaraText(app.name,size=13f,line=18f,weight=600)
-                        AksaraText(app.origin+" · "+app.license,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+            WorkspaceHeaderIcon("refresh",uiLabel("Refresh","Muat Semula"),{
+                if(!refreshing){
+                    refreshing=true
+                    scope.launch{
+                        try{PageRefresh.run({refreshOpenSourceJournal(context)})}
+                        finally{refreshing=false}
                     }
-                    AksaraButton("View Repo",{open(app.source)},height=36.dp)
                 }
+            })
+        }
+        AksaraText(uiLabel("Attribution is an obligation. Appreciation is a choice.",
+            "Atribusi ialah kewajipan. Penghargaan ialah pilihan."),size=12f,line=17f,color=AksaraUnifiedGlass.secondary)
+        for(app in OpenSourceApplications){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Column(Modifier.weight(1f)){
+                    AksaraText(app.name,size=13f,line=18f,weight=600)
+                    AksaraText(app.origin+" · "+app.license,size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+                }
+                AksaraButton("View Repo",{open(app.source)},height=36.dp)
             }
+        }
+        // Non-repository data sources keep the Source label (owner decision 2027-01-01).
+        for((name,credit,link) in DataSources)Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Column(Modifier.weight(1f)){
+                AksaraText(name,size=13f,line=18f,weight=600)
+                AksaraText(uiLabel(credit.first,credit.second),size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+            }
+            AksaraButton(uiLabel("Source","Sumber"),{open(link)},height=36.dp)
         }
     }
 }

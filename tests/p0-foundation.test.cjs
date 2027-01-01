@@ -176,7 +176,7 @@ test("A-02 provider credentials never enter the interactive Cortex shell",()=>{
 test("A-06 synthetic probe and benchmark require a verified installation",()=>{
  const chat=read("gateway/netlify/functions/aksara-native-chat.js");
  assert.match(chat,/manualProbeAllowed\(Credentials\.env\(\)\)&&verified/);
- assert.match(chat,/purpose==="benchmark"&&!who\.installation/);
+ assert.match(chat,/purpose==="benchmark"&&who\.mode!=="off"&&!who\.installation/);
  const health=read("gateway/netlify/functions/lib/native-health.js");
  assert.match(health,/AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE==="true"/);
  assert.doesNotMatch(health,/AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE!=="false"/);

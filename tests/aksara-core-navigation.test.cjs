@@ -15,7 +15,8 @@ test("four root destinations reuse actual routes and Core has two cards",()=>{
  assert.match(read(app+"core/design/HumanisticArtwork.kt"),/"heart" to "react"/);
  assert.match(read(app+"core/design/AksaraVectorIcons.kt"),/"react" to listOf/);
  assert.match(core,/DashboardModule\("dreaming-memory","Dreaming Memory"/);
- assert.match(core,/AksaraText\("Persona.md"/); assert.doesNotMatch(core,/destination\.label/);
+ assert.doesNotMatch(core,/AksaraText\("Persona.md"/); assert.doesNotMatch(core,/destination\.label/);
+ assert.match(core,/if\(persona\)\{[\s\S]*?WorkspaceHeaderIcon\("arrow-left"[\s\S]*?Spacer\(Modifier\.weight\(1f\)\)[\s\S]*?WorkspaceHeaderIcon\("settings","Settings"/);
  assert.doesNotMatch(core,/Aksara(?:Text|GroupLabel|Button)\("AI Models"/);
  assert.match(core,/fromDirectory\(destination,"settings:core-memory"\)/);
  assert.match(core,/ExploreMenu\(title,modules/);

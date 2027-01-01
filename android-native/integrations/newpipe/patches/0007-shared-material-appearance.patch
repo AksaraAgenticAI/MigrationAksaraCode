@@ -9,25 +9,30 @@ diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/theme/Theme.kt b/share
  import net.newpipe.app.aksara.aksaraDarkScheme
  import net.newpipe.app.aksara.aksaraGlassScheme
  import net.newpipe.app.aksara.aksaraLightScheme
-@@ -128,14 +129,16 @@
+@@ -128,14 +129,21 @@
      )
 
      val nightScheme = when (nightTheme) {
 -        AppearancePreferences.THEME_BLACK -> blackScheme
 -        else -> darkScheme
-+        AppearancePreferences.THEME_BLACK -> aksaraBlackScheme
-+        else -> aksaraDarkScheme
++        // Stream has no night theme of its own; Aksara's global appearance decides.
++        else -> if (isAksaraGlass()) aksaraGlassScheme
++            else if (isAksaraLight()) aksaraLightScheme else aksaraDarkScheme
      }
 
      return when (theme) {
 -        AppearancePreferences.THEME_LIGHT -> lightScheme
 -        AppearancePreferences.THEME_DARK -> darkScheme
 -        AppearancePreferences.THEME_BLACK -> blackScheme
-+        // Explicit local choices retain their mode, not the upstream pink/red
-+        // Material palette. Use the same cream/neutral palettes as legacy View screens.
-+        AppearancePreferences.THEME_LIGHT -> aksaraLightScheme
-+        AppearancePreferences.THEME_DARK -> aksaraDarkScheme
-+        AppearancePreferences.THEME_BLACK -> aksaraBlackScheme
++        // A stored Stream theme choice is ignored: Aksara's global appearance
++        // decides every Stream screen (owner decision 2027-01-01).
++        AppearancePreferences.THEME_LIGHT,
++        AppearancePreferences.THEME_DARK,
++        AppearancePreferences.THEME_BLACK -> when {
++            isAksaraGlass() -> aksaraGlassScheme
++            isAksaraLight() -> aksaraLightScheme
++            else -> aksaraDarkScheme
++        }
          // The "automatic" theme is the one that is chosen in Aksara.
          else -> when {
              isAksaraGlass() -> aksaraGlassScheme
@@ -42,24 +47,24 @@ diff --git a/shared/src/androidMain/kotlin/net/newpipe/app/platform/AndroidAppea
  import org.koin.core.annotation.Singleton
 
  @Singleton(binds = [AppearanceActions::class])
-@@ -37,6 +38,10 @@
+@@ -37,6 +38,8 @@
      }
 
      override fun applyThemeChange(theme: String) {
-+        // Compose may recompose before the legacy Activity is recreated.
-+        // Resolve the same effective local/host choice immediately in both systems.
++        // Stream's former Theme setting is ignored; Aksara's global appearance
++        // decides. Resolve it immediately in both Compose and legacy Views.
 +        AksaraLook.refresh()
-+        AksaraLook.fixed = theme != AppearancePreferences.THEME_AUTO_DEVICE
++        AksaraLook.fixed = false
          AppCompatDelegate.setDefaultNightMode(
-             when (theme) {
-                 AppearancePreferences.THEME_LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-@@ -44,7 +49,8 @@
-                 AppearancePreferences.THEME_DARK,
-                 AppearancePreferences.THEME_BLACK -> AppCompatDelegate.MODE_NIGHT_YES
-
+-            when (theme) {
+-                AppearancePreferences.THEME_LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+@@ -44,7 +47,4 @@
+-                AppearancePreferences.THEME_DARK,
+-                AppearancePreferences.THEME_BLACK -> AppCompatDelegate.MODE_NIGHT_YES
+-
 -                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-+                else -> if (AksaraLook.current.theme == AksaraLook.Theme.LIGHT)
-+                    AppCompatDelegate.MODE_NIGHT_NO else AppCompatDelegate.MODE_NIGHT_YES
-             }
+-            }
++            if (AksaraLook.current.theme == AksaraLook.Theme.LIGHT)
++                AppCompatDelegate.MODE_NIGHT_NO else AppCompatDelegate.MODE_NIGHT_YES
          )
          settings.putBoolean(KEY_THEME_CHANGE, true)

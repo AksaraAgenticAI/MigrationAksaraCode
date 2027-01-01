@@ -68,7 +68,9 @@ class AksaraLook(
         var current by mutableStateOf(AksaraLook(Theme.DARK, "", 0) { null })
             private set
 
-        /** The app's own Theme setting is on a fixed theme, so Aksara's is not followed. */
+        /** A contextual fixed surface in an integrated app (for example Browser
+         * incognito or a Mochy skin) is not following Aksara. Stream never sets
+         * this: owner decision 2027-01-01 forces Stream to global appearance. */
         @JvmStatic
         var fixed by mutableStateOf(false)
 
@@ -91,7 +93,7 @@ class AksaraLook(
         }
 
         /** The actual artwork is decoded once on the existing IO worker. If the main sampler has
-         * not published yet, reconcile its automatic ink immediately; explicit swatches stay exact. */
+         * not published yet, reconcile its automatic ink immediately. */
         internal fun acceptDecodedLuminance(key:String,luminance:Float) {
             if(current.wallpaperKey!=key)return
             decodedKey=key;decodedDarkInk=luminance>=.30f
@@ -103,8 +105,7 @@ class AksaraLook(
             if(look.darkGlassInk==decodedDarkInk)return look
             val automatic=if(decodedDarkInk)Color.Black.toArgb() else Color.White.toArgb()
             return AksaraLook(look.theme,look.wallpaperKey,look.font,decodedDarkInk,look.headingFont,false,
-                if(look.customTextInk)look.textArgb else automatic,if(look.customIconInk)look.iconArgb else automatic,
-                look.customTextInk,look.customIconInk,look.loadWallpaper)
+                automatic,automatic,false,false,look.loadWallpaper)
         }
 
         @JvmStatic

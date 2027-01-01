@@ -118,7 +118,7 @@ index 2997f93..6cbaf3b 100644
          ThemeHelper.setDayNightMode(this);
 -        setTheme(ThemeHelper.isLightThemeSelected(this)
 +        setTheme(ThemeHelper.isGlass(this) ? R.style.RouterActivityThemeGlass
-+                : ThemeHelper.isLightThemeSelected(this)
++                : !ThemeHelper.isDeviceDarkThemeEnabled(this)
                  ? R.style.RouterActivityThemeLight : R.style.RouterActivityThemeDark);
  
          // Pass-through touch events to background activities
@@ -428,20 +428,19 @@ index 8f81e3c..1fa19d2 100644
          context.setTheme(getThemeForService(context, serviceId));
      }
  
-@@ -90,6 +93,29 @@ public final class ThemeHelper {
+@@ -90,6 +93,28 @@ public final class ThemeHelper {
                  && !isDeviceDarkThemeEnabled(context));
      }
  
 +    /**
-+     * The "automatic" theme is the one that is chosen in Aksara. Reads that choice, and tells
-+     * the glass whether it is followed.
++     * Stream always follows Aksara's global appearance (owner decision
++     * 2027-01-01). Its former Theme setting no longer selects a theme.
 +     *
 +     * @param context context to get the preference
 +     */
 +    private static void followAksara(final Context context) {
 +        AksaraLook.refresh();
-+        AksaraLook.setFixed(!getSelectedThemeKey(context)
-+                .equals(context.getString(R.string.auto_device_theme_key)));
++        AksaraLook.setFixed(false);
 +    }
 +
 +    /**
@@ -458,14 +457,16 @@ index 8f81e3c..1fa19d2 100644
      /**
       * Return a dialog theme styled according to the (default) selected theme.
       *
-@@ -98,6 +124,9 @@ public final class ThemeHelper {
+@@ -98,6 +123,10 @@ public final class ThemeHelper {
       */
      @StyleRes
      public static int getDialogTheme(final Context context) {
 +        if (isGlass(context)) {
 +            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassDialogThemeIvory : R.style.GlassDialogTheme;
 +        }
-         return isLightThemeSelected(context) ? R.style.LightDialogTheme : R.style.DarkDialogTheme;
+-        return isLightThemeSelected(context) ? R.style.LightDialogTheme : R.style.DarkDialogTheme;
++        return AksaraLook.getCurrent().getTheme() == AksaraLook.Theme.LIGHT
++                ? R.style.LightDialogTheme : R.style.DarkDialogTheme;
      }
  
 @@ -109,6 +138,9 @@ public final class ThemeHelper {
@@ -475,30 +476,44 @@ index 8f81e3c..1fa19d2 100644
 +        if (isGlass(context)) {
 +            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassDialogMinWidthThemeIvory : R.style.GlassDialogMinWidthTheme;
 +        }
-         return isLightThemeSelected(context) ? R.style.LightDialogMinWidthTheme
-                 : R.style.DarkDialogMinWidthTheme;
+-        return isLightThemeSelected(context) ? R.style.LightDialogMinWidthTheme
+-                : R.style.DarkDialogMinWidthTheme;
++        return AksaraLook.getCurrent().getTheme() == AksaraLook.Theme.LIGHT
++                ? R.style.LightDialogMinWidthTheme : R.style.DarkDialogMinWidthTheme;
      }
-@@ -123,6 +155,9 @@ public final class ThemeHelper {
+@@ -123,6 +155,15 @@ public final class ThemeHelper {
       */
      @StyleRes
      public static int getThemeForService(final Context context, final int serviceId) {
 +        if (isGlass(context)) {
 +            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassThemeIvory : R.style.GlassTheme;
 +        }
++        if (AksaraLook.getCurrent().getTheme() == AksaraLook.Theme.LIGHT) {
++            return R.style.LightTheme;
++        }
++        if (AksaraLook.getCurrent().getTheme() == AksaraLook.Theme.DARK) {
++            return R.style.DarkTheme;
++        }
          final Resources res = context.getResources();
          final String lightThemeKey = res.getString(R.string.light_theme_key);
          final String blackThemeKey = res.getString(R.string.black_theme_key);
-@@ -181,6 +216,9 @@ public final class ThemeHelper {
+@@ -181,6 +222,15 @@ public final class ThemeHelper {
  
      @StyleRes
      public static int getSettingsThemeStyle(final Context context) {
 +        if (isGlass(context)) {
 +            return AksaraLook.getUsesDarkGlassInk() ? R.style.GlassSettingsThemeIvory : R.style.GlassSettingsTheme;
 +        }
++        if (AksaraLook.getCurrent().getTheme() == AksaraLook.Theme.LIGHT) {
++            return R.style.LightSettingsTheme;
++        }
++        if (AksaraLook.getCurrent().getTheme() == AksaraLook.Theme.DARK) {
++            return R.style.DarkSettingsTheme;
++        }
          final Resources res = context.getResources();
          final String lightTheme = res.getString(R.string.light_theme_key);
          final String blackTheme = res.getString(R.string.black_theme_key);
-@@ -295,24 +333,14 @@ public final class ThemeHelper {
+@@ -295,24 +345,14 @@ public final class ThemeHelper {
      /**
       * Get the device theme
       * <p>
@@ -527,9 +542,13 @@ index 8f81e3c..1fa19d2 100644
      }
  
      public static void setDayNightMode(final Context context) {
-@@ -328,7 +356,9 @@ public final class ThemeHelper {
+@@ -328,7 +368,12 @@ public final class ThemeHelper {
                  || selectedThemeKey.equals(res.getString(R.string.black_theme_key))) {
-             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+-            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
++            // A stored Stream theme no longer overrides Aksara's global appearance.
++            AksaraLook.refresh();
++            AppCompatDelegate.setDefaultNightMode(isDeviceDarkThemeEnabled(context)
++                    ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
          } else {
 -            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
 +            AksaraLook.refresh();

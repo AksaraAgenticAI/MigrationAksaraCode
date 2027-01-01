@@ -20,9 +20,9 @@ internal object AksaraScreens : AksaraWindows() {
         shown[activity] = look(activity)
     }
 
-    /** What decides the theme: glass or not, and Aksara's theme while it is followed. */
+    /** What decides the theme: Aksara's global appearance, always. Stream has no theme of its own. */
     private fun look(activity: Activity) =
-        listOf(ThemeHelper.isGlass(activity), AksaraLook.current.theme.takeUnless { AksaraLook.fixed },
+        listOf(ThemeHelper.isGlass(activity), AksaraLook.current.theme,
             AksaraLook.usesDarkGlassInk, AksaraLook.textInkArgb(), AksaraLook.iconInkArgb(), AksaraLook.current.font)
 
     override fun onActivityResumed(activity: Activity) {

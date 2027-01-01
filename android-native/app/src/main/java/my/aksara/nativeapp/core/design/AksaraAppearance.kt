@@ -44,41 +44,24 @@ internal object AksaraThemeState {
 internal data class AksaraAppearance(
     val theme:String=defaultAppearanceTheme,
     val language:String="en",
-    val iconHex:String="000000",
-    val accentHex:String="000000",
     val wallpaper:String=defaultWallpaperId,
     val revision:Long=0L,
-    val customIconInk:Boolean=false,
-    val customFontInk:Boolean=false,
     /** Interaction sounds and in-app haptics; both default ON and are independent. */
     val soundEffects:Boolean=true,
     val hapticFeedback:Boolean=true,
 )
-/** Existing explicit swatches remain; legacy white default becomes theme-aware black on Ivory.
- * Old builds did not distinguish an explicitly selected white font from their white default. */
-internal fun restoreAppearanceInk(hex:String,customInk:Boolean?,ivoryDefaults:Boolean):Pair<String,Boolean> =
-    if(ivoryDefaults) hex to (customInk==true)
-    else if(customInk==false || hex=="F4F7FB") "000000" to false else hex to true
-
-/** One persisted interpretation for the host and all integrated process snapshots. */
-internal fun storedAppearanceInk(prefs:android.content.SharedPreferences,key:String,flag:String):Pair<String,Boolean> =
-    storedAppearanceInk(prefs.all,key,flag)
-internal fun storedAppearanceInk(values:Map<String,*>,key:String,flag:String):Pair<String,Boolean> {
-    if(!values.containsKey(key))return "000000" to false
-    val stored=values[key] as? String
-    val hex=if(values["color_tokens_v2"]==true) stored?.takeIf{appearanceColor(it)!=null} ?: "000000"
-        else migratedAppearanceHex(stored)
-    return restoreAppearanceInk(hex,values[flag] as? Boolean,values["ivory_ink_defaults_v1"]==true)
+/** Owner decision 2027-01-01 (Stage 4): free icon/font swatches are retired.
+ * Stored values from older builds are cleared once, idempotently; every other
+ * appearance preference is preserved. Automatic global ink is the only ink. */
+internal val retiredSwatchKeys=listOf("icon","accent","custom_icon_ink","custom_font_ink","color_tokens_v2","ivory_ink_defaults_v1","icon_default_white_v1")
+internal fun clearRetiredSwatches(editor:android.content.SharedPreferences.Editor):android.content.SharedPreferences.Editor {
+    retiredSwatchKeys.forEach{editor.remove(it)}
+    return editor.putBoolean("automatic_ink_v1",true)
 }
 internal fun automaticAppearanceForeground(theme:String,wallpaperLuminance:Float):Color =
     when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->if(wallpaperLuminance>=.30f)Color.Black else Color.White}
-internal fun appearanceForegroundForTheme(theme:String,wallpaperLuminance:Float,explicit:Pair<String,Boolean>,minimum:Float):Color {
-    val automatic=automaticAppearanceForeground(theme,wallpaperLuminance)
-    val chosen=explicit.takeIf{it.second}?.first?.let(::appearanceColor)?:return automatic
-    // Match the host's open glass role: preserve chosen hue; known flat surfaces correct for contrast.
-    return when(theme){"light"->readableAppearanceInk(chosen,AksaraVisualPolicy.lightBackground,minimum)
-        "dark"->readableAppearanceInk(chosen,Color.Black,minimum);else->chosen}
-}
+internal fun appearanceForegroundForTheme(theme:String,wallpaperLuminance:Float):Color =
+    automaticAppearanceForeground(theme,wallpaperLuminance)
 
 internal val LocalAksaraAppearance=staticCompositionLocalOf<AksaraAppearanceController?>{null}
 
@@ -115,17 +98,6 @@ internal val LocalAksaraWallpaperPhoto=compositionLocalOf { AksaraWallpaperPhoto
     }
     // A first import must not use the stale "missing" result from the previous revision.
     return if(!imported || cached.revision!=revision && cached.bitmap==null) AksaraWallpaperPhoto() else cached
-}
-internal fun appearanceColor(hex:String):Color? {
-    val clean=hex.trim().removePrefix("#").uppercase(java.util.Locale.ROOT)
-    if(!clean.matches(Regex("[0-9A-F]{6}")))return null
-    val color=Color((0xFF000000L or clean.toLong(16)).toInt())
-    // Keep text/icons legible against the shared dark glass base.
-    return color.takeIf{clean=="000000" || it.luminance()>=.32f}
-}
-internal fun migratedAppearanceHex(raw:String?):String {
-    val hex=raw?.trim()?.removePrefix("#")?.uppercase(java.util.Locale.ROOT)
-    return hex?.takeIf{it !in setOf("D6B56E","E6C58B") && appearanceColor(it)!=null} ?: "F4F7FB"
 }
 /** Packaged static wallpapers; supported Android system wallpapers are listed separately. */
 internal const val rainWallpaperId="when_the_rain_remembers"
@@ -192,25 +164,18 @@ internal class AksaraAppearanceController(context:Context) {
             prefs.edit().putString("wallpaper_luminance_key",key).putFloat("wallpaper_luminance",sampled).apply()
         return sampled?:cachedWallpaperLuminance(prefs,id,photo)
     }
-    private val ivoryDefaults=prefs.getBoolean("ivory_ink_defaults_v1",false)
-    private val iconPreference=storedAppearanceInk(prefs,"icon","custom_icon_ink")
-    private val fontPreference=storedAppearanceInk(prefs,"accent","custom_font_ink")
     var state by mutableStateOf(AksaraAppearance(
         theme=resolvedAppearanceTheme(prefs.getString("theme",null)),
         language=prefs.getString("language","en").takeIf{it=="ms"}?:"en",
-        iconHex=iconPreference.first,
-        accentHex=fontPreference.first,
         wallpaper=migratedWallpaperId(prefs.getString("wallpaper",defaultWallpaperId))?.takeIf{wallpaperSupported(it,photo)}?:defaultWallpaperId,
-        customIconInk=iconPreference.second,
-        customFontInk=fontPreference.second,
         soundEffects=prefs.getBoolean("sound_effects",true),
         hapticFeedback=prefs.getBoolean("haptic_feedback",true),
     ))
         private set
     init {
-        if(!ivoryDefaults) prefs.edit().putBoolean("ivory_ink_defaults_v1",true).putBoolean("color_tokens_v2",true)
-            .putString("icon",state.iconHex).putBoolean("custom_icon_ink",state.customIconInk)
-            .putString("accent",state.accentHex).putBoolean("custom_font_ink",state.customFontInk).apply()
+        // Idempotent migration: remove retired swatch values/flags only.
+        if(prefs.getBoolean("automatic_ink_v1",false)!=true || retiredSwatchKeys.any{prefs.contains(it)})
+            clearRetiredSwatches(prefs.edit()).apply()
         // Persist the resolved wallpaper when a retired wallpaper (its replacement) or a missing one (the default) is restored.
         // Existing supported selections and valid imported photos remain untouched.
         if(prefs.getString("wallpaper",null)!=state.wallpaper)
@@ -220,8 +185,7 @@ internal class AksaraAppearanceController(context:Context) {
         AksaraFeedback.setSound(state.soundEffects);AksaraFeedback.hapticEnabled=state.hapticFeedback
     }
     private fun apply(value:AksaraAppearance) {
-        prefs.edit().putBoolean("color_tokens_v2",true).putString("theme",value.theme).putString("language",value.language).putString("icon",value.iconHex)
-            .putBoolean("custom_icon_ink",value.customIconInk).putBoolean("custom_font_ink",value.customFontInk).putString("accent",value.accentHex).putString("wallpaper",value.wallpaper)
+        clearRetiredSwatches(prefs.edit()).putString("theme",value.theme).putString("language",value.language).putString("wallpaper",value.wallpaper)
             .putBoolean("sound_effects",value.soundEffects).putBoolean("haptic_feedback",value.hapticFeedback)
             .apply()
         if(value.wallpaper!=state.wallpaper || value.revision!=state.revision)
@@ -235,11 +199,6 @@ internal class AksaraAppearanceController(context:Context) {
     fun theme(value:String){if(value in setOf("default","light","dark"))apply(state.copy(theme=value))}
     /** User-selected local presentation mode, independent of provider and session. */
     fun language(value:String){if(value in setOf("en","ms")){apply(state.copy(language=value));my.aksara.nativeapp.AksaraHomeWidget.refreshAll(app)}}
-    fun colors(icon:String,accent:String,customIconInk:Boolean=state.customIconInk,customFontInk:Boolean=state.customFontInk):Boolean {
-        if(appearanceColor(icon)==null||appearanceColor(accent)==null)return false
-        apply(state.copy(iconHex=icon.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),accentHex=accent.trim().removePrefix("#").uppercase(java.util.Locale.ROOT),customIconInk=customIconInk,customFontInk=customFontInk))
-        return true
-    }
     fun wallpaper(value:String) {
         if(wallpaperSupported(value,photo))apply(state.copy(wallpaper=value))
     }
@@ -518,16 +477,10 @@ internal fun readableAppearanceInk(selected:Color,surface:Color,minimum:Float=4.
 private fun chosenInk(selected:Color,surface:Color?,minimum:Float):Color =
     if(surface==null&&AksaraThemeState.isDefault)selected else readableAppearanceInk(selected,surface?:AksaraThemeState.background,minimum)
 @Composable internal fun uiAccent():Color {
-    // Decorative chrome is independent of the font swatch.
+    // Decorative chrome uses automatic global ink.
     return AksaraThemeState.foreground
 }
-@Composable internal fun uiIconAccent():Color {
-    if(LocalAksaraMotionLocked.current||!LocalAksaraColorCustomization.current)return AksaraThemeState.foreground
-    val appearance=LocalAksaraAppearance.current?.state
-    // Explicit swatches stay explicit; automatic ink follows the wallpaper/theme.
-    val selected=appearance?.takeIf{it.customIconInk}?.iconHex?.let{appearanceColor(it)}
-    return selected?.let{chosenInk(it,LocalAksaraSurfaceColor.current,3f)}?:AksaraThemeState.foreground
-}
+@Composable internal fun uiIconAccent():Color = AksaraThemeState.foreground
 
 /** Preserve brand/status colors while keeping ordinary icons on the selected ink. */
 @Composable internal fun uiCustomIcon(default:Color):Color {
@@ -535,15 +488,14 @@ private fun chosenInk(selected:Color,surface:Color?,minimum:Float):Color =
     return uiIconAccent()
 }
 
-/** Source role colors stay distinct for typography and icon routing; ordinary rendered text follows the wallpaper until a font swatch is chosen. */
+/** Source role colors stay distinct for typography and icon routing; ordinary rendered text follows automatic global ink. */
 internal fun liquidGlassOrdinaryTextInk(ink:Color):Color =
     if(AksaraThemeState.isDefault && ordinaryAppearanceInk(ink)) AksaraThemeState.foreground else ink
 
-/** Resolve only ordinary text roles. Keep semantic and intentionally colored ink intact. */
-internal fun resolveAppearanceTextColor(default:Color,hex:String?,surface:Color?=null):Color {
+/** Resolve only ordinary text roles to automatic global ink. Semantic and
+ * intentionally colored content ink stays intact. */
+internal fun resolveAppearanceTextColor(default:Color,surface:Color?=null):Color {
     if(!ordinaryAppearanceInk(default))return default
-    val selected=hex?.let(::appearanceColor)
-    if(selected!=null)return chosenInk(selected,surface,4.5f)
     // Liquid Glass uses one high-contrast automatic foreground for ordinary roles.
     if(AksaraThemeState.isDefault)return liquidGlassOrdinaryTextInk(default)
     if(AksaraThemeState.isLight)return default
@@ -554,15 +506,14 @@ internal fun resolveAppearanceTextColor(default:Color,hex:String?,surface:Color?
 }
 @Composable internal fun uiTextColor(default:Color):Color {
     val surface=LocalAksaraSurfaceColor.current
-    val hex=LocalAksaraAppearance.current?.state?.takeIf{it.customFontInk}?.accentHex
     val target=if(LocalAksaraMotionLocked.current)default else
-        resolveAppearanceTextColor(default,if(LocalAksaraColorCustomization.current)hex else null,surface).let { ink ->
+        resolveAppearanceTextColor(default,surface).let { ink ->
             if(AksaraThemeState.isLight)AksaraVisualPolicy.readableNeutralInk(ink,surface?:AksaraThemeState.background) else ink
         }
     return target
 }
 @Composable internal fun uiExternalStatusTextColor(default:Color):Color =
-    resolveAppearanceTextColor(default,LocalAksaraAppearance.current?.state?.takeIf{it.customFontInk}?.accentHex,LocalAksaraSurfaceColor.current)
+    resolveAppearanceTextColor(default,LocalAksaraSurfaceColor.current)
 
 /** Optical shaders are deferred during the initial frames of a workspace transition. */
 internal val LocalWorkspaceOpticsReady=staticCompositionLocalOf { true }

@@ -17,7 +17,7 @@ Mandatory for every new or modified Android UI, including Chat, Linux/Cortex, Da
 - Reuse Attachment-style Liquid Glass: shared Floating/Modal optical material, light tint, transparency, minimal nested glass and no hard white outline.
 - Reuse Liquid Glass Focus and AksaraMotion/Spring Motion. Keep the active modal sharp, preserve focus across nested routes, and reverse on dismissal. Default wallpaper mode defocuses the wallpaper only and suppresses inactive foreground drawing without disposing state; Light/Dark restore the original foreground-scene optics so underlying content remains visible. Never sample the active modal into its own optical source. Main directories stay fixed; entered configuration pages and searchable result lists may scroll. Platform-native windows remain subject to Android compositor limits; camera controls use the live viewfinder rather than workspace wallpaper. Respect reduced motion, resource budget and platform blur limitations.
 - Use locked neutral Soft Light tokens for Light (#F5F5F5 background, #FFFFFF surface, #EAEAEA secondary surface, #DCDCDC selection, #171717 primary, #626262 secondary, #737373 muted); adapt neutral text to 4.5:1 on flat surfaces. Preserve Dark/default palettes; never gold, blue or indigo accents. Preserve the approved full-color Humanistic artwork and meaningful semantic status colours. Do not alter wallpaper when changing theme.
-- Use the existing shared AksaraIcon API and AksaraVectorIcons registry for ordinary navigation, module, tool and action icons, restoring the original 24-unit vector viewport, 1.5-unit rounded stroke and existing caller-owned size, padding and alignment. Each distinct semantic identity has its own vector geometry or dedicated local vector drawable. All ordinary icons resolve to a non-empty vector; unknown IDs show a visible diagnostic help vector and are logged, never blank. Direct IDs and aliases resolve through the same renderer. Keep the Global Icon Color palette, its eight swatches, persisted selected color, White (#F4F7FB) fresh/reset default and independent Font Color. Vectors follow the existing selected ink, readable theme contrast, semantic status and protected surface rules. Protected authored identity marks remain unchanged outside the owner-approved list-icon refinement. On-Device LLM, Agentic Cortex Engine agent rows, BYOK directory, Skill directory/results, MCP catalog and Connectors/Google Workspace navigation use the shared tintable local vectors; connector XML vectors retain transparent internal detail under monochrome tint. Preserve the existing 23dp provider optical size. About and About Cortex artwork remain unchanged. Launcher and splash identity, notification icon, wallpaper thumbnails and creative Humanistic illustration assets remain unchanged. Notification actions use local vector drawables; embedded Code Engine actions use local vector paths with currentColor. Keep the existing secondary/muted 50-unit optical font weight step, sizes, line heights, literary and monospace content, waveform, chart, focus, progress, animation and camera/OS presentation. The Code workspace (terminal and agent output) has no enclosing content surface: it renders directly over the shared wallpaper with Main Chat's wallpaper treatment, dimming and horizontal content inset (owner-approved Clean Workspace, 2026-12-21); preserve terminal input, scrolling, runtime and Main Chat behavior. No emoji, Unicode glyphs, redundant chevrons or remote URL-based icons as substitutes. No unrelated layout, typography, theme, provider, attachment, navigation or runtime changes.
+- Use the existing shared AksaraIcon API and AksaraVectorIcons registry for ordinary navigation, module, tool and action icons, restoring the original 24-unit vector viewport, 1.5-unit rounded stroke and existing caller-owned size, padding and alignment. Each distinct semantic identity has its own vector geometry or dedicated local vector drawable. All ordinary icons resolve to a non-empty vector; unknown IDs show a visible diagnostic help vector and are logged, never blank. Direct IDs and aliases resolve through the same renderer. Ordinary icon/font ink is automatic global ink (owner decision 2027-01-01, below). Vectors follow that automatic ink, readable theme contrast, semantic status and protected surface rules. Protected authored identity marks remain unchanged outside the owner-approved list-icon refinement. On-Device LLM, Agentic Cortex Engine agent rows, BYOK directory, Skill directory/results, MCP catalog and Connectors/Google Workspace navigation use the shared tintable local vectors; connector XML vectors retain transparent internal detail under monochrome tint. Preserve the existing 23dp provider optical size. About and About Cortex artwork remain unchanged. Launcher and splash identity, notification icon, wallpaper thumbnails and creative Humanistic illustration assets remain unchanged. Notification actions use local vector drawables; embedded Code Engine actions use local vector paths with currentColor. Keep the existing secondary/muted 50-unit optical font weight step, sizes, line heights, literary and monospace content, waveform, chart, focus, progress, animation and camera/OS presentation. The Code workspace (terminal and agent output) has no enclosing content surface: it renders directly over the shared wallpaper with Main Chat's wallpaper treatment, dimming and horizontal content inset (owner-approved Clean Workspace, 2026-12-21); preserve terminal input, scrolling, runtime and Main Chat behavior. No emoji, Unicode glyphs, redundant chevrons or remote URL-based icons as substitutes. No unrelated layout, typography, theme, provider, attachment, navigation or runtime changes.
 - Reuse global typography, header, back navigation, spacing, radius, scroll and sizing. No redundant back buttons or unnecessary explanations. English default; retain necessary permission, safety and data-disclosure text.
 - No second design, blur, or motion engine. Preserve existing functionality, accessibility, consent, input trapping, navigation and lifecycle.
 - Fullscreen camera/media surfaces and Android system pickers may have distinct functional presentation; their in-app controls still follow the icon, theme and motion contract. Native windows use the shared platform-focus helper where supported; never fake successful blur.
@@ -133,7 +133,7 @@ Owner-approved 2026-12-24 (Stream in Aksara's own look):
 - Every Stream screen follows Aksara's theme and wallpaper. Default is Liquid Glass 2.0 over the chosen wallpaper: rows, cards, bars, the mini player, dialogs and menus are the same lens, with white text, Aksara's font and the letter shadow. Light and Dark use Aksara's flat colours. A live wallpaper is shown as its artwork.
 - All services share one accent: white in Glass and Dark, green in Light only (owner-approved 2026-12-25). Upstream's red, orange and grey service bars are not used; the live badge stays red because it is a status.
 - Corners are 26 dp on banners, 22 dp on cards and settings rows and 14 to 18 dp on pictures. Video itself stays rectangular over black.
-- Stream keeps its own Theme setting: "Same as Aksara" is the default, and Light, Dark or Black fix it for Stream alone.
+- Stream has no Theme setting of its own (owner decision 2027-01-01, below): every Stream screen follows Aksara's global appearance.
 - Only the look and the layouts are Aksara's. Search, playback, subscriptions, playlists, downloads and settings are upstream's own code, and no function was removed.
 
 Owner-approved 2026-12-25 (Liquid Glass 2.0 in every integrated app and Weather). This supersedes earlier wording for the same surfaces:
@@ -186,7 +186,7 @@ Owner-approved 2026-12-25 (listening to replies, Voice Chat, live wallpapers):
 
 - A reply is listened to like a book: the sentence is lit in the text's own ink, a tap jumps to a sentence, the chat follows until the reader scrolls away, and the same kind of glass bar (previous, pause, next, speed, stop) stands above the composer. Pause and Speed left the message menu. Reading goes on outside the app with a media notification that shows nothing of the reply. The phone's voice is the only voice; no text goes to a cloud voice. Listening Mode begins at the first whole sentence.
 - Voice Chat shows Aksara's mark and one line of ink with the red seal at its end. The line is drawn from the real sound level and is straight and at rest in silence. With the kittens the page stands to the left of them; they look at the line while the person speaks and move softly while Aksara answers. One glass bar holds tune, microphone, end, speaker and captions; Personality, Thinking Mode and Volume are behind tune. No dark layer or edge lies above the bar.
-- Customize lists Character, Themes, Wallpaper, Colors and Language, in that order (owner decision 2026-12-28).
+- Customize lists Character, Themes, Wallpaper and Language, in that order (Colors removed by owner decision 2027-01-01, below).
 - Customize → Wallpaper: Live comes first, then Static. Every wallpaper is a tall still picture with its name below, two beside each other, and the chosen one says Selected. A chosen live wallpaper offers Use on Your Phone, which opens Android's own preview (Android 13 and later). There it draws only while it is seen. Battery Saver never turns a live wallpaper or the ink of Voice Chat into a still picture, in Aksara or on the phone; only Android's own Remove animations setting does.
 - An activity in the Dynamic Island without a logo of its own shows a local vector icon; its bubble is never empty.
 
@@ -300,3 +300,47 @@ Light Mode (cream with automatic dark text and icons) is the fresh-install and R
 ## 2026-12-31 · Core & navigation (owner-approved)
 
 The former header Chat | Code selector is replaced by a bottom destination bar: Chat, Code, Core (Layers), Explore. Chat's Dashboard retains Search, Pinned, Chats and New Chat; Cortex's Dashboard retains Search Tutorials and tutorial list. Explore Aksara and Explore Cortex use the original shared cards, original category artwork and original submenu routes in a separate directory. Core has two Explore-style cards: Persona.md and Dreaming Memory. Persona.md is an editable, owner-owned Markdown profile using Typewriter paper, lettering, mechanical sounds and key haptics (no strike-through rewriting of Markdown). Put the explanatory note before the bottom Edit action. Dreaming Memory keeps the existing memory interface and controls; its explanatory note is UI only. Default pinned chat titles are Random Thoughts and Crazy Ideas, ordinary editable/deletable conversations seeded once on fresh installs. Neither new directory changes optical material, theme, typography or execution ownership.
+
+## 2027-01-01 · Stage 4 owner decisions (superseding)
+
+- Customize → Colors is removed. There are no free icon/font swatches and no
+  arbitrary accent; ordinary text and icon ink is automatic global ink in the
+  host and every integrated process. Stored swatch values and flags from older
+  builds are cleared once by an idempotent migration that preserves theme,
+  language, wallpaper, sound and haptics; retired swatches are neither backed
+  up nor restored. This supersedes every earlier swatch/Colors approval above.
+- Stream is forced to inherit Aksara's global appearance. Its former Theme
+  setting (Light/Dark/Black) no longer selects a theme in legacy Views,
+  Compose Material, dialog/settings/service styles, router or day/night mode;
+  a stored choice is ignored. Contextual fixed surfaces in other integrated
+  apps (for example Browser incognito or a Mochy skin) are unchanged.
+- `Tone.GOLD` in AI-generated scenes is content colour, not UI chrome, and is
+  retained as an explicit content exception. The no-gold rule governs Aksara
+  chrome; semantic colours, syntax highlighting, media artwork and user
+  content remain as before. Liquid Glass kernel/AGSL and typography unchanged.
+
+## 2027-01-01 · Stage 5 owner decisions
+
+- Persona uses the absolute Unified Header: back at the left, Bisik centred in
+  the 72dp header, Settings at the right, and no "Persona.md" title.
+- Code's right-hand Settings remains **Cortex Settings**, not Global Settings:
+  it is the contextual exception for the Code destination and the only door to
+  System Monitor/About Cortex. No new entry point is created.
+- The IME/short-window header exception is retained: in Chat the header may
+  hide when the window is shorter than 480dp and the keyboard is open, so
+  messages and the composer keep the height. Everywhere else the header and
+  bottom navigation stay fixed while content scrolls beneath them.
+
+## 2027-01-01 · Stage 6 owner decisions
+
+- Open Source Journal Refresh is manual only and verifies each retained
+  application's licence and repository URL against GitHub; it shows no stars,
+  forks or other statistics and never rewrites the pinned attribution.
+  Conditional ETag requests are sequential and unauthenticated; a rate limit
+  or any failed check leaves the cached Journal exactly as shown, with the
+  failure reported through the Dynamic Island. There is no auto-refresh.
+- The Journal subtitle is localised: "Attribution is an obligation.
+  Appreciation is a choice." in English and "Atribusi ialah kewajipan.
+  Penghargaan ialah pilihan." in Malay.
+- Repository links are labelled "View Repo"; non-repository data sources keep
+  the "Source" label.

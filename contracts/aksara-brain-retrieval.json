@@ -427,8 +427,7 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch",
-    "customization"
+    "liquid-touch"
    ]
   },
   {
@@ -460,7 +459,8 @@
     "first": "liquid-touch"
    },
    "ranked": [
-    "liquid-touch"
+    "liquid-touch",
+    "dreaming-memory"
    ]
   },
   {
@@ -486,8 +486,7 @@
    },
    "ranked": [
     "liquid-touch",
-    "experience-design",
-    "customization"
+    "experience-design"
    ]
   },
   {
@@ -532,7 +531,6 @@
    },
    "ranked": [
     "reverse-gravity",
-    "customization",
     "liquid-touch"
    ]
   },
@@ -1856,8 +1854,8 @@
    },
    "ranked": [
     "experience-design",
-    "customization",
-    "document-intelligence"
+    "document-intelligence",
+    "customization"
    ]
   },
   {
