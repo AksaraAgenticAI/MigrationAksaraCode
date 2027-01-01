@@ -87,7 +87,10 @@ test('engineering tabs reuse one placement and System Monitor stays in Settings'
  assert.match(controller,/place\(state\(it\),null\)==place\(old,req\)/);
  assert.match(controller,/fun place\(s:CortexNativeState,r:CortexNativeRequest\?\)/);
  assert.doesNotMatch(screen,/CortexCompactMetrics/);
- assert.match(screen,/AksaraSettingsRow\("System Monitor","system-monitor",\{dialog="Settings:Runtime"\}/);
+ const settings=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt");
+ assert.match(settings,/AksaraSettingsRow\("System Monitor","system-monitor",\{expanded="System Monitor"\}/);
+ assert.match(settings,/CortexMonitorSettings\(CortexSessionOwner\.peek\(\)\)/);
+ assert.match(screen,/CortexMonitor\(vm\?\.activeCount \?: 0,MAX_CORTEX_SESSIONS/);
 });
 
 test('simple settings and storage icon keep advanced functionality opt-in',()=>{
