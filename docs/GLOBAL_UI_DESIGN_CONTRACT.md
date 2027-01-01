@@ -201,7 +201,7 @@ Owner-approved 2026-12-25 (Sara, the character):
 Owner-approved 2026-12-26 (Today, widgets and the kittens' eyes):
 
 - Today shows only what no other page shows: the five prayer times as a timeline with the next one large and its countdown, the date with its Hijri date, the next public holiday, and three crypto prices. The clock, the weather, GitHub and the map are gone. Weather has its own page, and maps, routes and navigation left the app together with their library and their saved offline maps.
-- Settings → Update has the only GitHub card: the latest change of Aksara, and whether it is installed, released or not released yet.
+- (Superseded 2027-01-01: the card is the first of the Open Source Journal.) Settings → Update has the only GitHub card: the latest change of Aksara, and whether it is installed, released or not released yet.
 - The five home-screen widgets share one quiet card without an outline, Aksara's own vector icons and Aksara's language, and follow the size the person gives them. Android does not let a widget draw Liquid Glass, so they do not imitate it.
 - Customize → Wallpaper and Character: Use on Your Phone is a centred button with an icon like Import video, without a line of explanation.
 - A kitten closes its eyes with its own fur. The lid keeps the shape of its rim while it travels, and the fur behind it stretches up to the brow and the cheek, so no second picture lies over the face. Where the lids meet is a soft shade that tapers before the corners, never a drawn line. Fur swings a little after a movement stops, and single hairs lean with their tuft.
@@ -357,3 +357,13 @@ Open Source Journal is an owner-authored read-only editorial directory, not the 
 ### Dynamic Island follows its words (owner decision 2027-01-01)
 
 This supersedes earlier wording on the width of the small island. The small Dynamic Island is as wide as what it says, for ambient lines as for work: a short line is a short island, a long one grows to the edge of the workspace (520 dp at most) and then wraps without clipping. Only the grown island and the details of a failure take the whole width. In Main Chat it floats under Bisik without a label of his name: messages pass behind it and nothing moves when it comes or goes. The first message keeps a fixed 32 dp free, which scrolls away with it, so an opened or spoken message does not begin under the island. Every other page still keeps the island's height free above its title. Material, motion, controls, timer and semantics are unchanged.
+
+Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; mockups of the Journal and of Today approved). Where it differs, this supersedes the earlier entries:
+
+- A tap never lights up a sharp rectangle. In Aksara a tap uses the shared bouncy click; a layer that only closes something uses `aksaraQuietClick`. In Stream, Mochy, Browser, Editor and Warden the shared look module draws a soft highlight with round corners (`aksaraTouch`). Stream's dashed outlines are soft fills, and its icons and the chosen tab use the ink of the window.
+- The Dynamic Island in an integrated app never covers its title. Room is made from where the content really begins, also where Android keeps the page below the status bar by itself.
+- The Open Source Journal shows everything that Aksara is made of. First the latest change on GitHub, credited "Shaiful Ridhwan · AGPL-3.0" (Update has no GitHub card any more). Then the same cards in groups: apps, models, engines, character and fonts, Linux workstation. Long lists (parts, Android libraries, Go and Rust modules, Ubuntu and Node.js packages) open on their own and can be searched. Data sources come last.
+- The build writes that inventory from `android-native/ci/license-rules.json`. No component is typed into the app.
+- Today shows no crypto; it has its own card in Explore. The weather card is larger: the temperature, the condition, four readings and the hours ahead.
+- In Light and Dark every selector has the same cream track, alone on a page or inside a group. In Glass it stays clear.
+- Sara dances. What Mochy measured of the song decides how (soft, groove, lively, heavy); the mood of the words only tips the scale. Moves follow the beat, change every two or four bars, never repeat at once and melt into each other. A new song bends her pace instead of restarting it; a pause lets her come to rest. In music her hands may move faster than the calm limits above; they still never jump.

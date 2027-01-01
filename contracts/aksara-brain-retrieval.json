@@ -615,7 +615,7 @@
     "customization",
     "experience-design",
     "settings-map",
-    "sara-character"
+    "feature-status"
    ]
   },
   {
@@ -1666,7 +1666,7 @@
    },
    "ranked": [
     "execution-editor-debugger",
-    "cortex-workstation"
+    "open-source-journal"
    ]
   },
   {
@@ -1863,7 +1863,8 @@
    "ranked": [
     "experience-design",
     "document-intelligence",
-    "customization"
+    "customization",
+    "dashboard-widgets"
    ]
   },
   {
@@ -2209,6 +2210,33 @@
     "games",
     "cortex-agents",
     "feature-status"
+   ]
+  },
+  {
+   "id": "sara-dance-ms",
+   "question": "Macam mana Sara menari ikut beat lagu Mochy?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "integrated-apps",
+    "retired-features",
+    "chat-actions"
+   ]
+  },
+  {
+   "id": "journal-lists-ms",
+   "question": "Mana senarai library Android dan pakej Ubuntu dalam Open Source Journal?",
+   "expect": {
+    "first": "open-source-journal"
+   },
+   "ranked": [
+    "open-source-journal",
+    "today-library",
+    "linux-agent",
+    "cortex-workstation",
+    "adaptive-providers"
    ]
   }
  ]

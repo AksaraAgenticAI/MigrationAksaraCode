@@ -119,7 +119,7 @@ Local, monochrome vectors only; nothing is loaded remotely. Names and marks belo
 
 ### Coin marks
 
-The Crypto page and Today show each coin with a local white mark. Names and marks belong to their owners and only identify the coin.
+The Crypto page shows each coin with a local white mark. Names and marks belong to their owners and only identify the coin.
 
 | Coins | Asset | Source and license |
 |---|---|---|

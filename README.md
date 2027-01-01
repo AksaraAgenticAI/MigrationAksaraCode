@@ -69,7 +69,7 @@ Ask in Chat or Voice Chat to open an app, search in it or save a draft, poem, St
 
 | Application | What it is for |
 | --- | --- |
-| Mochy | Music, with lyrics |
+| Mochy | Music, with lyrics; Sara dances to its beat |
 | Stream | Videos and channels |
 | Editor | Video projects |
 | Studio | Pictures from a description; video needs a compatible provider |
