@@ -10,6 +10,7 @@ import java.nio.FloatBuffer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
@@ -267,6 +268,16 @@ internal fun morph(g: VrmGeometry, weights: FloatArray, from: FloatArray, into: 
 
 /** A long lens straight in front of the figure, whichever way its file faces. */
 internal class SaraCamera(val lens: FloatArray, val view: FloatArray, val middle: Float, val high: Float, val wide: Float) {
+    /** The shadows on the floor as [SaraStage.floor] tells them: under her hips, and under each foot as long as it is near the floor. */
+    fun shades(rig: VrmRig): FloatArray {
+        val m = FloatArray(16); Mat.mul(m, 0, lens, 0, view, 0); val out = FloatArray(12); val s = rig.soles; val hip = rig.model.bones.getValue("hips") * 16 + 12
+        fun put(i: Int, x: Float, z: Float, size: Float, dark: Float) { val w = m[3] * x + m[11] * z + m[15]; if (w <= 0f) return
+            out[i] = .5f + (m[0] * x + m[8] * z + m[12]) / w / 2; out[i + 1] = .5f - (m[1] * x + m[9] * z + m[13]) / w / 2; out[i + 2] = size * rig.scale * lens[0] / w / 2; out[i + 3] = dark * wide }
+        val low = 1 - (min(s[2], s[5]) / (.25f * rig.scale)).coerceIn(0f, .5f)
+        put(0, (rig.world[hip] * 2 + s[0] + s[3]) / 4, (rig.world[hip + 2] * 2 + s[1] + s[4]) / 4, .52f, .62f * low)
+        for (i in 0..1) { val up = (s[i * 3 + 2] / (.10f * rig.scale)).coerceIn(0f, 1f); put(4 + i * 4, s[i * 3], s[i * 3 + 1], .19f + .10f * up, .95f * (1 - up) * (1 - up)) }
+        return out
+    }
     companion object {
         private const val FOV = 18f
         /** How far below the top of the picture her eyes are when [wide] of the way to the whole of her. */

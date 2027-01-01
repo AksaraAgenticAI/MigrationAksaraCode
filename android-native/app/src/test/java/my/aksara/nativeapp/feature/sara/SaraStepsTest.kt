@@ -106,6 +106,63 @@ class SaraStepsTest {
         actor.near = false; pass(12); assertTrue(actor.wide > .95f)
     }
 
+    /** A quiet Voice Chat: nobody speaks and the whole of her is seen. */
+    private fun rest(seconds: Int, seed: Int, each: (Int, SaraActor, VrmRig) -> Unit) { val actor = SaraActor(seed); val rig = VrmRig(sara); actor.room = true; actor.listening = true; for (frame in 0 until seconds * 30) { rig.apply(actor.advance(DT), DT); each(frame, actor, rig) } }
+    /** Where her weight is over the floor, from the parts of a body and what each weighs. */
+    private val parts = listOf(Triple("head", "head", .08f), Triple("hips", "neck", .50f)) + listOf("left", "right").flatMap { s -> listOf(Triple(s + "UpperLeg", s + "LowerLeg", .10f), Triple(s + "LowerLeg", s + "Foot", .047f), Triple(s + "Foot", s + "Toes", .014f), Triple(s + "UpperArm", s + "LowerArm", .027f), Triple(s + "LowerArm", s + "Hand", .022f)) }
+    private fun weight(rig: VrmRig): FloatArray { val sum = FloatArray(2); var all = 0f; for ((a, b, w) in parts) { val p = spot(rig, a); val q = spot(rig, b); sum[0] += w * (p[0] + q[0]) / 2; sum[1] += w * (p[2] + q[2]) / 2; all += w }; return FloatArray(2) { sum[it] / all } }
+
+    @Test fun `at rest her feet carry her`() {
+        val seen = HashSet<Stance>(); var hips = 0f; var knees = 0f; var moving = 0; var frames = 0
+        for (seed in 1..5) { var old: FloatArray? = null; var asked: FloatArray? = null
+            rest(75, seed) { frame, actor, rig -> seen += actor.feetNow; val s = rig.soles; val now = s.clone(); val pose = actor.pose
+                val off = FloatArray(2) { pose.feet[it * 5 + 1] }; assertTrue("$seed $frame both feet are off the floor", minOf(off[0], off[1]) < 1e-4f)
+                // Her weight is over the ground between the feet that stand, or over the only one.
+                val a = if (off[0] < .02f) 0 else 3; val b = if (off[1] < .02f) 3 else 0; val c = weight(rig); val dx = s[b] - s[a]; val dz = s[b + 1] - s[a + 1]; val l = dx * dx + dz * dz
+                val u = if (l < 1e-6f) 0f else (((c[0] - s[a]) * dx + (c[1] - s[a + 1]) * dz) / l).coerceIn(0f, 1f); val far = hypot(c[0] - s[a] - u * dx, c[1] - s[a + 1] - u * dz); assertTrue("$seed $frame ${actor.feetNow} she would fall: $far", far < .075f)
+                val place = FloatArray(6) { pose.feet[it / 3 * 5 + intArrayOf(0, 2, 4)[it % 3]] }
+                for (i in 0..1) if (off[i] < 1e-5f && abs(pose.feet[i * 5 + 3]) < .002f) asked?.let { o -> if ((0..2).all { abs(o[i * 3 + it] - place[i * 3 + it]) < 1e-5f }) old?.let { assertTrue("$seed $frame slid", hypot(now[i * 3] - it[i * 3], now[i * 3 + 1] - it[i * 3 + 1]) < .004f) } }
+                old = now; asked = place; frames++; if (maxOf(off[0], off[1]) > .002f) moving++
+                hips = maxOf(hips, abs(pose.turns[Bone.HIPS.ordinal * 3 + 2]))
+                for (side in listOf("left", "right")) { val t = spot(rig, side + "UpperLeg"); val k = spot(rig, side + "LowerLeg"); val f = spot(rig, side + "Foot"); 
+                    fun d(p: FloatArray, q: FloatArray) = kotlin.math.sqrt((0..2).sumOf { ((p[it] - q[it]) * (p[it] - q[it])).toDouble() }).toFloat()
+                    knees = maxOf(knees, 1 - d(t, f) / (d(t, k) + d(k, f))) }
+            } }
+        assertTrue("$seen", seen.size >= 7); assertTrue("hips $hips", hips > .10f); assertTrue("a knee gives $knees", knees > .02f)
+        assertTrue("steps are seldom: $moving of $frames", moving in frames / 50..frames / 6)
+    }
+
+    @Test fun `whatever interrupts her no joint jerks or bends too far`() {
+        val names = listOf("head", "hips", "leftHand", "rightHand")
+        fun cut(a: FloatArray, b: FloatArray) = FloatArray(3) { a[it] - b[it] }
+        fun length(a: FloatArray) = kotlin.math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+        fun angle(a: FloatArray, b: FloatArray) = Math.toDegrees(kotlin.math.acos(((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (length(a) * length(b))).coerceIn(-1f, 1f).toDouble()))
+        for (seed in 1..4) { val chance = kotlin.random.Random(seed); val actor = SaraActor(seed); val rig = VrmRig(sara); actor.room = true; var next = 0f; val at = HashMap<String, FloatArray>(); val speed = HashMap<String, FloatArray>()
+            for (frame in 0 until 60 * 80) { val t = frame / 60f
+                if (t > next) { next = t + .4f + chance.nextFloat() * 5; val k = chance.nextInt(8); actor.speaking = k == 1 || k == 6; actor.music = k == 2 || k == 3; actor.singing = k == 3; actor.listening = k == 0 || k == 4; actor.near = k == 4; actor.thinking = k == 5
+                    actor.mood = Mood.entries[chance.nextInt(Mood.entries.size)]; actor.dance = Dance.entries[chance.nextInt(4)]; actor.fingerX = if (k == 7) chance.nextFloat() * 2 - 1 else Float.NaN; actor.fingerY = if (k == 7) chance.nextFloat() * 2 - 1 else Float.NaN }
+                actor.level = if (actor.speaking) .3f + .3f * sin(t * 9) else 0f; actor.beat = if (actor.music) t * 1.9 else Double.NaN; actor.part = if (actor.music && t % 40 > 15) 1f else .2f
+                rig.apply(actor.advance(1 / 60f), 1 / 60f)
+                for (n in names) { val now = spot(rig, n); at[n]?.let { b -> val v = FloatArray(3) { (now[it] - b[it]) * 60 }; speed[n]?.let { assertTrue("$seed at $t: $n jerks ${length(cut(v, it))} m/s", length(cut(v, it)) < .9f) }; speed[n] = v }; at[n] = now }
+                for (s in listOf("left", "right")) { val elbow = angle(cut(spot(rig, s + "LowerArm"), spot(rig, s + "UpperArm")), cut(spot(rig, s + "Hand"), spot(rig, s + "LowerArm"))); assertTrue("$seed at $t: elbow $elbow", elbow < 153)
+                    val knee = angle(cut(spot(rig, s + "LowerLeg"), spot(rig, s + "UpperLeg")), cut(spot(rig, s + "Foot"), spot(rig, s + "LowerLeg"))); assertTrue("$seed at $t: knee $knee", knee < 120) }
+            } }
+    }
+
+    @Test fun `nothing of a shoe goes through the floor and the toes stay on it while the heel is up`() {
+        val rig = VrmRig(sara); val pose = VrmPose(); pose.stand = 1f; pose.rise = -.05f
+        val toe = sara.bones.getValue("leftToes"); val g = sara.geometries.first { g -> g.skin >= 0 && (0 until g.count * 4).any { g.weights[it] > .5f && sara.skins[g.skin].joints[g.joints[it].toInt()] == toe } }; val skin = sara.skins[g.skin]
+        val sole = (0 until g.count).filter { g.position[it * 3 + 1] < .03f }; val m = FloatArray(skin.joints.size * 16)
+        fun low(): Float { rig.joints(skin, m); return sole.minOf { v -> (0..3).sumOf { k -> val w = g.weights[v * 4 + k]; val o = g.joints[v * 4 + k] * 16; (w * (m[o + 1] * g.position[v * 3] + m[o + 5] * g.position[v * 3 + 1] + m[o + 9] * g.position[v * 3 + 2] + m[o + 13])).toDouble() }.toFloat() } }
+        rig.apply(pose, DT); val flat = low(); var before = spot(rig, "leftFoot")
+        for (i in 0..40) { pose.feet[3] = i * .025f; rig.apply(pose, DT); val y = low(); assertTrue("heel ${pose.feet[3]}: $y", y > flat - .003f); val now = spot(rig, "leftFoot"); assertTrue("no jump", hypot(now[1] - before[1], now[2] - before[2]) < .008f); before = now }
+        assertTrue("her heel is up", before[1] > spot(rig, "rightFoot")[1] + .03f)
+    }
+
+    @Test fun `her skirt covers her in every stance`() {
+        for (seed in 1..4) rest(60, seed) { frame, actor, rig -> if (frame % 15 == 0) assertEquals("$seed at $frame ${actor.feetNow}", 0, bare(rig)) }
+    }
+
     @Test fun `she comes back to both feet when the song ends`() {
         val actor = SaraActor(3); val rig = VrmRig(sara); val home = spot(VrmRig(sara), "leftFoot"); actor.music = true; actor.singing = true; actor.dance = Dance.LIVELY; actor.room = true
         for (frame in 0 until 900) { actor.beat = beats.at(frame * 1000L / 30); actor.part = 1f; rig.apply(actor.advance(DT), DT) }

@@ -78,9 +78,10 @@ internal fun coverLight(pixels: IntArray): FloatArray? {
         Canvas(Modifier.fillMaxSize()) {
             if (drawn.longValue < 0) return@Canvas
             // A soft shadow on the floor, or she would hang in the air.
-            val (x, y, wide, dark) = stage.floor
-            if (dark > .01f) { val r = this.size.width * wide / 2; val at = Offset(this.size.width * x, this.size.height * y)
-                scale(1f, .2f, at) { drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .30f * dark), .55f to Color.Black.copy(alpha = .16f * dark), 1f to Color.Transparent, center = at, radius = r), r, at) } }
+            val floor = stage.floor
+            // One under all of her, and a small dark one where each foot meets the floor: it pales as the foot goes up.
+            for (i in 0..2) { val x = floor[i * 4]; val y = floor[i * 4 + 1]; val wide = floor[i * 4 + 2]; val dark = floor[i * 4 + 3]; if (dark > .01f) { val r = this.size.width * wide / 2; val at = Offset(this.size.width * x, this.size.height * y)
+                scale(1f, .2f, at) { drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .30f * dark), .55f to Color.Black.copy(alpha = .16f * dark), 1f to Color.Transparent, center = at, radius = r), r, at) } } }
             stage.frame?.let { drawImage(it.asImageBitmap(), dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()), filterQuality = FilterQuality.Medium) }
         }
     }

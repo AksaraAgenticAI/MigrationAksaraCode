@@ -117,5 +117,10 @@ class SaraMienTest {
             sum / n }
         println("fingers in her dress: $all"); assertTrue("$all", all.values.all { it < LIMIT })
     }
+    @Test fun `at rest her hands do not go through her`() {
+        sort(); var sum = 0f; var n = 0
+        for (seed in 1..3) { val actor = SaraActor(seed); val rig = VrmRig(sara); actor.room = true; actor.listening = true; for (frame in 0 until 60 * 30) { rig.apply(actor.advance(DT), DT); if (frame % 15 == 0) { sum += sunk(rig); n++ } } }
+        println("fingers in her dress at rest: ${sum / n}"); assertTrue("${sum / n}", sum / n < LIMIT)
+    }
     private val LIMIT = .02f
 }

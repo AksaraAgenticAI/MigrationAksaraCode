@@ -5,6 +5,8 @@ battery, GPU, asset or clip count targets. Keep Bisik and Sara's identities,
 existing header geometry, real activity events, separate Dynamic Island and
 Ambient, Liquid Glass kernel, reduced-motion accessibility and lifecycle.
 
+Sara's later work, her origin and the current state of verification are in [Sara: origin, engine and evidence](SARA_ENGINE.md). This page records PR #355.
+
 ## Baseline and findings
 
 - MigrationAksaraCode main: `8f4af05151d8ec368dc30418c8ec09633a940eaa`.

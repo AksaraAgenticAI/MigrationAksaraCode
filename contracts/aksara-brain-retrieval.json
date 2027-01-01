@@ -336,7 +336,8 @@
     "first": "creator-philosophy"
    },
    "ranked": [
-    "creator-philosophy"
+    "creator-philosophy",
+    "sara-origin"
    ]
   },
   {
@@ -1528,7 +1529,34 @@
     "first": "sara-character"
    },
    "ranked": [
-    "sara-character"
+    "sara-character",
+    "sara-origin"
+   ]
+  },
+  {
+   "id": "sara-origin-ms",
+   "question": "Siapa cipta model asal Sara dan apa lesen dia?",
+   "expect": {
+    "first": "sara-origin"
+   },
+   "ranked": [
+    "sara-origin",
+    "sara-character",
+    "bisik-identity",
+    "open-source-journal"
+   ]
+  },
+  {
+   "id": "sara-origin-en",
+   "question": "Who made Sara's original model and what is its licence?",
+   "expect": {
+    "first": "sara-origin"
+   },
+   "ranked": [
+    "sara-origin",
+    "execution-editor-debugger",
+    "retired-features",
+    "creator-philosophy"
    ]
   },
   {
@@ -2220,9 +2248,9 @@
    },
    "ranked": [
     "sara-character",
+    "sara-origin",
     "integrated-apps",
-    "retired-features",
-    "chat-actions"
+    "retired-features"
    ]
   },
   {

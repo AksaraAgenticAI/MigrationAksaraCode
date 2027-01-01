@@ -29,6 +29,8 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 - **Dictation** (hold the voice button; its Microphone row is hidden from the Audio sheet for now), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit local engine choices remain respected. ILMU Voice Data is always on, with a read-only status in Privacy; microphone permission and active feature use still govern capture. Saved recordings stay local unless transcription to the cloud is explicitly requested.
 - **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 
+- **Sara** is the character of the voice, built on a CC0 VRoid sample model. Her face, lips, hands, steps, skirt and camera are driven by Aksara's own engine; see [origin, engine and evidence](SARA_ENGINE.md).
+
 ### Explore — Aksara
 
 Thirteen applications open from Explore. Discovery lists registered

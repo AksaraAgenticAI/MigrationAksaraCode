@@ -149,9 +149,11 @@ internal class VrmRig(val model: VrmModel) {
     }
 
     /** A leg of the model: its bones, where its ankle is at rest, and the ends of its sole before and behind that. */
-    private inner class Leg(val thigh: Int, val shin: Int, val foot: Int, toes: Int?) {
+    private inner class Leg(val thigh: Int, val shin: Int, val foot: Int, val toes: Int?) {
         val ankle = point(foot); val upper = (point(shin)-point(thigh)).length(); val lower = (point(foot)-point(shin)).length()
         val tip = (if (toes == null) .16f*span else abs(point(toes).z-ankle.z)+.045f*span); val heel = -.05f*span
+        /** Where the sole bends: the toes before it stay on the floor when the heel comes up. */
+        val ball = if (toes == null) tip else abs(point(toes).z-ankle.z)*.88f; val toe = toes?.let { point(it) }
     }
     private val legs = listOf("left","right").map { side ->
         val b = model.bones; val thigh = b[side+"UpperLeg"]; val shin = b[side+"LowerLeg"]; val foot = b[side+"Foot"]
@@ -191,24 +193,36 @@ internal class VrmRig(val model: VrmModel) {
         }
         spread()
     }
+    private var sunk = 0f; private val folds = FloatArray(2); private val toes = arrayOfNulls<ArmPoint>(2)
+    /** Where each foot is over the floor: across, ahead, and how high. */
+    val soles = FloatArray(6)
     /** Puts both feet where the pose wants them. Knees bend for it, and hips that are too high for both legs come down. */
-    private fun steer(pose: VrmPose) {
+    private fun steer(pose: VrmPose, seconds: Float) {
         val amount = pose.stand.coerceIn(0f,1f)
         if (amount < .001f || legs.any { it == null }) return
         val sign = if (model.first) 1f else -1f
         val goals = legs.mapIndexed { i, leg -> leg!!; val o = i*5
             val heel = pose.feet[o+3]; val way = pose.feet[o+4]; val c = cos(way); val s = sin(way)
             // On its toes or its heel a foot goes round that end of the sole, which stays on the floor.
+            // Its first part bends the sole at the ball, as long as the toes have a floor under them.
             val end = if (heel > 0) leg.tip else leg.heel
-            val along = end*(1-cos(heel))+leg.ankle.y*sin(heel)
-            val x = sign*leg.ankle.x; val z = sign*leg.ankle.z+along
-            val goal = ArmPoint(sign*(x*c+z*s+pose.feet[o]*span), leg.ankle.y*cos(heel)+end*sin(heel)+pose.feet[o+1]*span, sign*(z*c-x*s+pose.feet[o+2]*span))
+            val near = 1-(pose.feet[o+1]/.04f).coerceIn(0f,1f).let { it*it*(3-2*it) }
+            val fold = if (heel <= 0 || leg.toes == null || amount < .999f) 0f else FOLD*tanh(heel/FOLD)*near; val whole = heel-fold; folds[i] = fold
+            val f0 = leg.ball-leg.ball*cos(fold)+leg.ankle.y*sin(fold); val y0 = leg.ball*sin(fold)+leg.ankle.y*cos(fold)
+            fun place(across: Float, f: Float, y: Float): ArmPoint {
+                val x = sign*across; val z = sign*leg.ankle.z+end+(f-end)*cos(whole)+y*sin(whole)
+                return ArmPoint(sign*(x*c+z*s+pose.feet[o]*span), (end-f)*sin(whole)+y*cos(whole)+pose.feet[o+1]*span, sign*(z*c-x*s+pose.feet[o+2]*span))
+            }
+            leg.toe?.let { toes[i] = place(it.x,sign*(it.z-leg.ankle.z),it.y) }
+            val goal = place(leg.ankle.x,f0,y0)
             point(leg.foot).let { it+(goal-it)*amount }
         }
-        var low = 0f
+        var low = -9f
         legs.forEachIndexed { i, leg -> val d = goals[i]-point(leg!!.thigh); val most = (leg.upper+leg.lower)*.996f
             low = max(low,-d.y-sqrt(max(0f,most*most-d.x*d.x-d.z*d.z))) }
-        if (low > 0f) { place[bones[Bone.HIPS.ordinal]*3+1] -= low; spread() }
+        // Neither begins nor lets go with a jolt: knees give a little before a leg is straight, and hips that had to come down rise in their own time.
+        val soft = .008f*span; low = (low+sqrt(low*low+soft*soft))/2; sunk = max(low,sunk+(low-sunk)*(1-exp(-7*seconds.coerceIn(0f,.1f)))); low = sunk*amount
+        if (low > 1e-6f) { place[bones[Bone.HIPS.ordinal]*3+1] -= low; spread() }
         legs.forEachIndexed { i, leg -> leg!!; val o = i*5
             val off = (pose.feet[o+4]-pose.spin)*.6f*amount; val knee = pose.spin+off
             val root = point(leg.thigh)
@@ -220,8 +234,14 @@ internal class VrmRig(val model: VrmModel) {
             Rot.mul(q,0,r,0,tilt,0); Rot.mul(tilt,0,q,0,still,leg.foot*4)
             if (amount < 1f) { var dot = 0f; for (k in 0..3) dot += tilt[k]*spun[leg.foot*4+k]; for (k in 0..3) tilt[k] = spun[leg.foot*4+k]*(1-amount)+tilt[k]*amount*(if (dot < 0) -1 else 1); Rot.normalize(tilt,0) }
             val parent = model.parent[leg.foot]; Rot.inverse(q,0,spun,parent*4); Rot.mul(turn,leg.foot*4,q,0,tilt,0); Rot.normalize(turn,leg.foot*4); spread()
+            val toe = leg.toes; if (toe != null) {
+                if (folds[i] < 1e-4f) { model.place.copyInto(place,toe*3,toe*3,toe*3+3); model.turn.copyInto(turn,toe*4,toe*4,toe*4+4) }
+                else { back(leg.foot,toes[i]!!-point(leg.foot)).copyInto(place,toe*3)
+                    Rot.euler(tilt,0,sign*(pose.feet[o+3]-folds[i]),0f,0f); val flat = FloatArray(4); Rot.mul(flat,0,r,0,tilt,0); Rot.mul(tilt,0,flat,0,still,toe*4); Rot.inverse(q,0,spun,leg.foot*4); Rot.mul(turn,toe*4,q,0,tilt,0); Rot.normalize(turn,toe*4) }
+                spread() }
         }
         hang()
+        legs.forEachIndexed { i, leg -> val a = point(leg!!.foot); val b = leg.toes?.let(::point) ?: a; soles[i*3] = (a.x+b.x)/2; soles[i*3+1] = (a.z+b.z)/2; soles[i*3+2] = min(a.y-leg.ankle.y,leg.toe?.let { b.y-it.y } ?: 9f).coerceAtLeast(0f) }
     }
 
     private fun reach(side: String, amount: Float) {
@@ -259,7 +279,7 @@ internal class VrmRig(val model: VrmModel) {
             }
         }
         val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span; place[hip * 3] = model.place[hip * 3] + (if (model.first) pose.shift else -pose.shift) * span; place[hip * 3 + 2] = model.place[hip * 3 + 2] + (if (model.first) pose.ahead else -pose.ahead) * span
-        face(pose); spread(); steer(pose)
+        face(pose); spread(); steer(pose, seconds)
         reach("left", pose.reachWeight[0])
         reach("right", pose.reachWeight[1])
         val time = seconds.coerceIn(0f, .1f)
@@ -297,6 +317,8 @@ internal class VrmRig(val model: VrmModel) {
     private companion object {
         /** Against the stiffness of hair, about .5: the strongest gust turns a lock by about ten degrees. */
         const val WIND = .10f
+        /** As far as the sole of a shoe bends. */
+        const val FOLD = .32f
         /** How much of a thigh's movement a skirt takes over. */
         const val GIVE = .45f
         val WINKS = listOf("blinkLeft" to "EYE_Joy_L", "blinkRight" to "EYE_Joy_R")

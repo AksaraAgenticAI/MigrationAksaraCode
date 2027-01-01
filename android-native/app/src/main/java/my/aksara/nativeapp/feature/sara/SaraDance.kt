@@ -102,7 +102,8 @@ internal class SaraDance(seed: Int) {
     private var facing = 0f; private var facingSpeed = 0f; private var facingWay = 1f
     private var winkAt = Double.NaN; private var wowAt = -9.0; private var laughAt = -9.0; private var shutTo = 0f
 
-    private val feet = SaraSteps(); private var steps = Steps.HOME
+    /** Her feet, in a song and out of one. */
+    val feet = SaraSteps(); private var steps = Steps.HOME
     /** How far her arms are out of the smaller picture. */
     val outside get() = weight[WINGS] + weight[WING] + weight[ARCH]
     /** The song asks to see the whole of her: a chorus, or a turn. */
@@ -164,7 +165,8 @@ internal class SaraDance(seed: Int) {
         val soon = { beats: Double -> facing + facingSpeed * .3f + (if (turnAt.isNaN()) 0f else turnWay * angle(time - turnAt + beats / rate)) }
         // Her feet turn her round. Away from a song she stands.
         val now = when { much < .6f -> Steps.HOME; abs(soon(1.0) - spin - facing) > .12f -> Steps.TURN; move == TWIRL || move == BACK -> Steps.POP; else -> steps }
-        feet.advance(step, rate, now, if (side[move] > .5f) -1f else 1f, wide, spin + facing, soon)
+        // How long a step really takes: also while she catches up with the song.
+        feet.advance(step, rate + pull, now, if (side[move] > .5f) -1f else 1f, wide, spin + facing, soon)
         feel(dt, much, feels)
     }
 
@@ -523,7 +525,11 @@ internal class SaraDance(seed: Int) {
         private val STACK_HIGH = floatArrayOf(-.51f, .36f, -.75f, .22f, 1.86f, .24f, .08f, .29f, .18f)
         private val STACK_LOW = floatArrayOf(-.19f, .26f, -.52f, .37f, 1.50f, .35f, .66f, .42f, -.08f)
         private val SHELF_HAND = floatArrayOf(-.57f, .45f, -.76f, .42f, 1.83f, -.16f, .04f, .32f, .39f)
-        private val LAP = floatArrayOf(-.25f, -.46f, .15f, .26f, .16f, .47f, -.28f, -.28f, -.22f)
+        /** At rest: her hands joined behind her, the left one a little further out; her hands at her waist on the way there, so that they do not go through the skirt; a hand on the other elbow; and arms that hang loose, the elbows not straight. */
+        val BEHIND = floatArrayOf(.93f, .13f, -.26f, .37f, .93f, .74f, 1.07f, .44f, -.30f); val BEHIND_LEFT = floatArrayOf(.90f, .03f, -.34f, .45f, 1.26f, .69f, .79f, .43f, -.14f)
+        val ROUND = floatArrayOf(.80f, -.17f, -.75f, .39f, 1.45f, .26f, -.96f, -.70f, .13f)
+        val ACROSS = floatArrayOf(-.17f, .59f, -.07f, -.01f, 1.09f, .51f, -.28f, .18f, .58f); val LOOSE = floatArrayOf(.06f, 0f, -.05f, 0f, .38f, 0f, 0f, 0f, -.05f)
+        val LAP = floatArrayOf(-.25f, -.46f, .15f, .26f, .16f, .47f, -.28f, -.28f, -.22f)
         private val RUN_AHEAD = floatArrayOf(-.33f, .10f, .06f, -.35f, 1.47f, .25f, -.16f, .37f, -.06f)
         private val RUN_BEHIND = floatArrayOf(.60f, -.13f, 0f, -.32f, 1.48f, .15f, -.30f, .38f, .19f)
         private val PALM_OUT = floatArrayOf(-.16f, .07f, -.16f, .06f, 1.62f, -.48f, -.86f, .52f, -.40f)
