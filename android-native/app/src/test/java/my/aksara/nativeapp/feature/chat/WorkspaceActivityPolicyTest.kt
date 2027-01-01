@@ -135,9 +135,11 @@ class WorkspaceActivityPolicyTest {
         assertEquals("Running",active.single().status)
     }
     @Test fun voiceMenuOrderIsOwnerApproved(){
-        assertEquals(listOf("Microphone","Voice Chat","Voice Notes","Listening Mode","Live Translation"),voiceMenuItems.map{it.label})
-        assertEquals("voice-notes-signature",voiceMenuItems[2].icon)
-        org.junit.Assert.assertTrue(my.aksara.nativeapp.core.design.isKnownAksaraIcon(voiceMenuItems[2].icon))
+        assertEquals(listOf("Voice Chat","Voice Notes","Listening Mode","Live Translation"),voiceMenuItems.map{it.label})
+        assertEquals(listOf("waveform","voice-notes-signature"),voiceMenuItems.take(2).map{it.icon})
+        // Out of sight, not out of the app.
+        assertEquals("microphone",microphoneMenuItem.category)
+        org.junit.Assert.assertTrue(my.aksara.nativeapp.core.design.isKnownAksaraIcon(voiceMenuItems[1].icon))
     }
 
     @Test fun idleDreamingAppearsOnlyWhileWorkIsReported(){

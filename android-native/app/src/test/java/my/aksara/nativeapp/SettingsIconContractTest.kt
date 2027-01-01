@@ -97,19 +97,16 @@ class SettingsIconContractTest {
     @Test fun cameraAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera","Photos","Documents","Connector","Web Search","Smart Clipboard"),
+            listOf("Camera","Photos","Documents","Smart Clipboard"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("search-module",items[4].icon)
         assertEquals(items.size,items.map{it.icon}.toSet().size)
-        assertEquals("attachment-connector",items[3].icon)
-        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[3].icon))
+        assertEquals(listOf("attachment-connector","globe"),my.aksara.nativeapp.feature.dashboard.dashboardTools.map{it.icon})
+        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork("attachment-connector"))
         assertEquals("cortex-paste",items.last().icon)
         assertEquals("Camera",items[0].category)
         assertFalse(items.any{it.category=="RecordVideo"})
-        assertEquals("WebSearch",items[4].category)
-        assertEquals("Connectors",items[3].category)
         assertEquals("SmartClipboard",items.last().category)
     }
 }

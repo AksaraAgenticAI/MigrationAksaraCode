@@ -170,7 +170,7 @@ test("The Stillness of Ivory is the static default wallpaper",()=>{
 });
 
 
-test("Connectors are reachable via Attachment; Chat has no generic MCP or Skill catalogue",()=>{
+test("Connectors are reachable via the Dashboard; Chat has no generic MCP or Skill catalogue",()=>{
  const overlay=read("feature/chat/AksaraOverlay.kt");
  const mcp=read("feature/chat/McpAdaptiveContent.kt");
  const service=read("core/mcp/McpIntegrationService.kt");
@@ -179,8 +179,11 @@ test("Connectors are reachable via Attachment; Chat has no generic MCP or Skill 
  assert.doesNotMatch(overlay,/McpAdaptiveContent\(\)/);
  const connectors=read("feature/chat/AksaraConnectorsDialog.kt");
  const attachments=read("feature/chat/AttachmentsPopover.kt");
- assert.match(screen,/AttachmentsPopover\([^\n]*onConnectors=\{open\("connectors"\)\}/);
- assert.match(attachments,/"Connectors" -> onConnectors\(\)/);
+ const dashboard=read("feature/dashboard/DashboardPanel.kt");
+ assert.match(screen,/DashboardPanel\([^\n]*onNavigate=\{open\(it\)\}/);
+ assert.match(dashboard,/DashboardTool\("Connector","attachment-connector","connectors"\)/);
+ assert.match(dashboard,/DashboardToolRow\(tool\)\{onNavigate\(tool\.route\)\}/);
+ assert.doesNotMatch(attachments,/onConnectors/);
  assert.match(screen,/AksaraConnectorsDialog\(onClose=\{dismissOverlay\(\)\}\)/);
  assert.doesNotMatch(connectors,/AksaraButton\("MCP"/);
  assert.doesNotMatch(screen,/"plugins","mcp-plugins"/);

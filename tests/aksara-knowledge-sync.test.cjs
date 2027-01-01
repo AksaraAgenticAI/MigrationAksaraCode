@@ -190,7 +190,7 @@ test("knowledge matches the implemented product",()=>{
  for(const m of wallpapers.match(/val builtInWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/to "([^"]+)"/g))assert.ok(section("customization").text.includes(m[1]),m[1]);
  assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,2,"two separate Android system wallpapers retain actual services");
  const attachments=[...read(app+"feature/chat/AttachmentsPopover.kt").matchAll(/AttachmentMenuItem\("([^"]+)","[^"]+","[^"]+"\)/g)].map(m=>m[1]);
- assert.ok(attachments.length>=10);
+ assert.ok(attachments.length===4+5);
  for(const name of attachments)assert.ok(all.includes(name),name);
  const catalog=read(app+"core/mcp/McpConnectorCatalog.kt"),offered=section("connectors-catalogue").text;
  const entries=[...catalog.matchAll(/Entry\("(connector-[a-z]+)","([^"]+)"/g)];

@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -193,6 +195,8 @@ private val panelRadius=28.dp
     LazyVerticalGrid(GridCells.Fixed(columns),Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("dashboard-grid"),state=scroll,
         contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+14.dp,bottom=edge.bottom+12.dp),
         horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(0.dp)) {
+        items(dashboardTools,key={"tool-"+it.route},span={GridItemSpan(maxLineSpan)},contentType={"tool"}){tool->DashboardToolRow(tool){onNavigate(tool.route)}}
+        item("tools-divider",span=fullRow){DashboardDivider(Modifier.padding(horizontal=8.dp,vertical=10.dp))}
         if(pinned.isNotEmpty()) {
             item("pinned",span=fullRow){DashboardSection(uiLabel("Pinned","Disemat"),emphasized=true)}
             items(pinned,key={"pinned-"+it.startId},span={GridItemSpan(maxLineSpan)},contentType={"chat"}){session->
@@ -350,6 +354,18 @@ private const val LAUNCH_MS=130
     Row(Modifier.fillMaxWidth().heightIn(min=40.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
         AksaraText(label,Modifier.weight(1f).semantics{heading()},size=if(emphasized)16f else 12f,line=if(emphasized)20f else 16f,weight=600,color=if(emphasized)AksaraUnifiedGlass.primary else AksaraUnifiedGlass.secondary)
         if(onMore!=null)DashboardMore(uiLabel("Manage sessions","Urus sesi"),onMore)
+    }
+}
+
+internal data class DashboardTool(val label:String,val icon:String,val route:String)
+/** What serves every chat stands above the chats (owner decision 2027-01-01). */
+internal val dashboardTools=listOf(DashboardTool("Connector","attachment-connector","connectors"),DashboardTool("Web Search","globe","web-search-info"))
+
+@Composable private fun DashboardToolRow(tool:DashboardTool,onOpen:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("dashboard-tool-"+tool.route).semantics{role=Role.Button}.aksaraBouncyClick(onClick=onOpen)
+        .padding(horizontal=8.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        AksaraIcon(tool.icon,Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+        AksaraText(tool.label,size=15f,line=20f,weight=600,color=AksaraUnifiedGlass.primary)
     }
 }
 

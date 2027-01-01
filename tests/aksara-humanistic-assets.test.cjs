@@ -245,19 +245,23 @@ test("physical QA distinct account, import and message inspection actions",()=>{
 });
 
 
-test("Chat Connector has no Skill or MCP catalog routes and Attachment retains distinct connector and search icons",()=>{
+test("Chat Connector has no Skill or MCP catalog routes and the Dashboard keeps distinct connector and search icons",()=>{
  const p="android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/";
  const sheet=read(p+"AttachmentsPopover.kt");
  const connectors=read(p+"AksaraConnectorsDialog.kt");
  const screen=read(p+"AksaraScreen.kt");
  assert.doesNotMatch(sheet,/PluginHub|PluginsPopover|pluginMenuItems/);
  assert.ok(!sheet.includes('AttachmentMenuItem("Record Video"'));
- assert.ok(sheet.includes('AttachmentMenuItem("Web Search","WebSearch","search-module")'));
- assert.ok(sheet.includes('AttachmentMenuItem("Connector","Connectors","attachment-connector")'));
+ const dashboard=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/dashboard/DashboardPanel.kt");
+ assert.ok(dashboard.includes('DashboardTool("Connector","attachment-connector","connectors"),DashboardTool("Web Search","globe","web-search-info")'));
+ assert.doesNotMatch(sheet,/AttachmentMenuItem\("(Web Search|Connector)"/);
  assert.ok(!connectors.includes('icon="skills"'));
  assert.ok(!connectors.includes('icon="mcp-plugins"'));
  assert.ok(!/OfficialPluginsDialog|McpPluginsDialog|"mcp-plugins"/.test(screen));
- assert.ok(screen.includes('onWebSearch={open("web-search-info")}'));
+ // Back from either leads to the Dashboard. Dictation is out of the menu and still whole.
+ assert.ok(screen.includes('"web-search-info"->"dashboard"'));
+ assert.ok(screen.includes('it=="dashboard"->it;else->null'));
+ assert.ok(screen.includes('"microphone"->{closeOverlay();requestDictation()}'));
  assert.ok(sheet.includes('WebSearchInfoDialog'));
  assert.ok(sheet.includes('Always available'));
  assert.doesNotMatch(sheet,/onWebSearchChange|AksaraGlobalSelector/);

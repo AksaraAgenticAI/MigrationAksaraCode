@@ -141,7 +141,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 | F3 | Buka Account, Core → Aksara Free Fallback, dan setiap halaman Customize | Nama akaun, status setiap provider dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
-| F6 | Buka Attachment (+) | Camera, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
+| F6 | Buka Attachment (+) | Camera, Photos, Documents dan Smart Clipboard dalam satu senarai; Connector dan Web Search di atas Pinned dalam Dashboard; tiada Shared Workspace | Shared Workspace masih ada |
 | F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
 | F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |

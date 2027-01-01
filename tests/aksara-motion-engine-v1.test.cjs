@@ -84,7 +84,7 @@ const checks=[
     "Connector and clipboard navigation",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraScreen.kt",
     [
-      "onConnectors={open(\"connectors\")}",
+      "onNavigate={open(it)}",
       "onSmartClipboard={open(\"smart-clipboard\")}"
     ]
   ],
