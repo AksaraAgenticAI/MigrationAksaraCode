@@ -153,11 +153,7 @@ class VisualParityTest {
                 Box {
                     ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
                     when(screen){
-                        "main-settings"->AksaraScreen(ChatState(loaded=true),initialOverlay="settings")
-                        "cortex-settings"->CompositionLocalProvider(LocalBackdrop provides scene){
-                            val dialogs=remember{CortexDialogState(context.getSharedPreferences("visual_fixture",0),mutableStateOf(""))}
-                            CortexModal("Settings",onClose={}){dialogs.SettingsMenu()}
-                        }
+                        "main-settings","cortex-settings"->AksaraScreen(ChatState(loaded=true),initialOverlay="settings")
                         "cortex-dashboard"->CompositionLocalProvider(LocalBackdrop provides scene){
                             CortexDashboard(rememberLazyGridState(),null,{},onClose={},onOpen={},onTutorials={})
                         }

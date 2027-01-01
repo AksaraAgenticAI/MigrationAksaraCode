@@ -142,16 +142,16 @@ test("BYOK refresh lives in both headers and reloads the local vault",()=>{
  assert.doesNotMatch(providers,/AksaraSettingsLine\(uiLabel\("Refresh",/);
  assert.match(providers,/Refresh Balance/);
 });
-test("Stage 5: Persona absolute header, Code Cortex Settings, IME exception",()=>{
+test("Stage 5: Persona absolute header, Code Global Settings, IME exception",()=>{
  const core=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt");
  assert.doesNotMatch(core,/AksaraText\("Persona\.md"/);
  assert.match(core,/WorkspaceHeaderRow\{[\s\S]*?if\(persona\)\{[\s\S]*?"arrow-left"[\s\S]*?"settings","Settings"/);
  const code=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
- assert.match(code,/WorkspaceHeaderIcon\("settings","Settings",\{openFromHeader\("Settings"\)\}\)/);
+ assert.match(code,/WorkspaceHeaderIcon\("settings","Settings",\{[^\n]*navigation\?\.fromDirectory\(WorkspaceDestination\.CODE,"settings"\)/);
  const nav=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt");
  assert.match(nav,/WorkspaceHeaderHeight=72\.dp/);assert.match(nav,/WorkspaceBisikSize=64\.dp/);
  assert.match(nav,/return imeOpen&&height<480\.dp/);
  const contract=read("docs/GLOBAL_UI_DESIGN_CONTRACT.md");
- assert.match(contract,/Code's right-hand Settings remains \*\*Cortex Settings\*\*/);
+ assert.match(contract,/Code's right-hand Settings opens \*\*Global Settings\*\*/);
  assert.match(contract,/IME\/short-window header exception is retained/);
 });

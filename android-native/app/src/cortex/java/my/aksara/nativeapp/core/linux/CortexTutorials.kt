@@ -62,7 +62,7 @@ internal object CortexTutorials {
         CortexTutorial("find-your-way",start,b("Find your way in Cortex","Kenal ruang Cortex"),
             b("Two buttons and one line are enough.","Dua butang dan satu baris sudah cukup."),listOf(
                 s("The button at the top left opens the Dashboard: SSH, GitHub, Ubuntu, OpenCode, Projects, Backup, Packages, Doctor, Keyboard and Storage.","Butang kiri atas buka Dashboard: SSH, GitHub, Ubuntu, OpenCode, Projects, Backup, Packages, Doctor, Keyboard dan Storage."),
-                s("The button at the top right opens Settings, where OpenCode and “System Monitor” are.","Butang kanan atas buka Settings, tempat OpenCode dan “System Monitor”."),
+                s("The top-right button opens Global Settings, including System Monitor. OpenCode is in Explore.","Butang kanan atas membuka Global Settings termasuk System Monitor. OpenCode berada dalam Explore."),
                 s("The line at the bottom takes a command, or a task in your own words.","Baris di bawah menerima arahan, atau tugasan dengan ayat sendiri.")),
             b("If the line cannot be used, Ubuntu is not ready yet. Wait, or open Doctor.","Kalau baris itu tidak boleh digunakan, Ubuntu belum sedia. Tunggu, atau buka Doctor."),CortexTutorialPlace.TERMINAL),
         CortexTutorial("command-or-task",start,b("Command or task","Arahan atau tugasan"),

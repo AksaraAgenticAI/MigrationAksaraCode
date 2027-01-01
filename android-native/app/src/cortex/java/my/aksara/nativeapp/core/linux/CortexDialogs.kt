@@ -91,7 +91,8 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
                 DASHBOARD
             }
             dialogOrigin=="Explore"&&isCortexHubPage(dialog)->{dialogOrigin="";""}
-            dialog.startsWith("Settings:") -> "Settings"
+            dialog=="Saved Output" -> "Settings:Runtime"
+            dialog.startsWith("Settings:") -> ""
             else -> {
                 dialogOrigin=""
                 ""
@@ -114,11 +115,6 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
     val mainSelected=selectedSlot==CortexSlot.MAIN
     val project=vm.ssh.selected
     fun openRuntimeSetup(){dialog="";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN);if(vm.status !in setOf("Setup","Installing","Checking"))vm.checkRuntime()}
-    val transcriptStore=remember(context.applicationContext){my.aksara.nativeapp.core.storage.SessionStore(context.applicationContext)}
-    val transcriptScope=rememberCoroutineScope()
-    var transcriptBusy by remember {mutableStateOf(false)}
-    var transcriptNotice by remember {mutableStateOf("")}
-    var savedOutput by remember {mutableStateOf<my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint?>(null)}
     var outputSlot by remember {mutableStateOf(CortexSlot.MAIN)}
     var exportPath by rememberSaveable { mutableStateOf("") }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importDocument) }
@@ -219,20 +215,8 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                 "Tutorial Library" -> CortexTutorialLibrary(tutorialSubject){place->
                     if(place==CortexTutorialPlace.TERMINAL){dialog="";dialogOrigin="";vm.selectSlot(CortexSlot.MAIN)} else openFromTutorial(place)
                 }
-                "Settings" -> SettingsMenu()
                 "Account" -> LocalAccountSettings()
-                "Keyboard" -> AksaraSettingsCluster {
-                    AksaraSettingsSwitch("Terminal Extra Keys",extraKeys,{
-                        toggleExtraKeys()
-                        if(!extraKeys)vm.resetExtraModifiers()
-                    },icon="keyboard")
-                    // The very keys that stand above the keyboard, only to look at here.
-                    Column(Modifier.padding(top=2.dp,bottom=12.dp).graphicsLayer{alpha=if(extraKeys)1f else .55f}.clearAndSetSemantics{},verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                        terminalExtraKeys.forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                            row.filter{it!="Keyboard"}.forEach{key->AksaraGlassSurface(Modifier.weight(1f).height(36.dp),radius=12.dp,border=Color.Transparent){AksaraText(key,Modifier.align(Alignment.Center),size=11f,line=14f,weight=600,maxLines=1,softWrap=false)}}
-                        }}
-                    }
-                }
+                "Keyboard" -> CortexKeyboardSettings(extraKeys){toggleExtraKeys();if(!extraKeys)vm.resetExtraModifiers()}
                 "Ubuntu","OpenCode" -> {
                     val slot=if(dialog.substringAfter("Settings:")=="Ubuntu")CortexSlot.MAIN else CortexSlot.OPENCODE
                     if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
@@ -250,65 +234,15 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                 }
                 "Privacy" -> my.aksara.nativeapp.feature.chat.AksaraPrivacyDataControl(onErase=onEraseLocal,enabled=privacyEnabled)
                 "Report a Problem" -> AksaraReportIssuePage()
-                "About Cortex" -> CortexAbout{dialog="Settings:Licences"}
+                "About Cortex" -> my.aksara.nativeapp.feature.chat.AksaraAboutContent{dialog="Settings:Licences"}
                 "Licences" -> AksaraSettingsCluster(readable=true){Column(Modifier.padding(vertical=10.dp)){my.aksara.nativeapp.feature.chat.OpenSourceNotices()}}
                 "Smart Clipboard" -> {
                     my.aksara.nativeapp.feature.chat.SmartClipboardContent(clipboardItems,selectedSlot.label,
                         onPaste={item->setInput(item);closeDialog()},
                         onClear={CortexClipboardHistory.clear(context);clipboardItems=emptyList()})
                 }
-                "Runtime" -> {
-                    CortexMonitor(vm.activeCount,MAX_CORTEX_SESSIONS,vm.status,vm.readySince,vm.developerOverlayReady,rememberCortexMetrics(vm.readySince))
-                    AksaraSettingsCluster {
-                    if(!transcriptBusy && vm.session?.emulator!=null) AksaraSettingsRow("Save Output","save",{
-                        val output=vm.session?.emulator?.screen?.transcriptText
-                        if(output!=null) {
-                            val snapshot=my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint.capture(selectedSlot.name,output)
-                            transcriptBusy=true
-                            transcriptScope.launch {
-                                try {transcriptStore.saveTerminalOutput(snapshot);transcriptNotice="Output saved"}
-                                catch(e:CancellationException){throw e}
-                                catch(_:Exception){transcriptNotice="Save failed"}
-                                finally{transcriptBusy=false}
-                            }
-                        }
-                    })
-                    AksaraSettingsRow("Saved Output","archive",{
-                        if(!transcriptBusy){outputSlot=selectedSlot;savedOutput=null;transcriptNotice="";dialog="Saved Output"}
-                    })
-                    }
-                    if(transcriptNotice.isNotBlank()) Text(transcriptNotice,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
-                }
-                "Saved Output" -> {
-                    LaunchedEffect(outputSlot) {
-                        transcriptBusy=true
-                        try {savedOutput=transcriptStore.loadTerminalOutput(outputSlot.name)}
-                        catch(e:CancellationException){throw e}
-                        catch(_:Exception){transcriptNotice="Read failed"}
-                        finally{transcriptBusy=false}
-                    }
-                    Text(outputSlot.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
-                    val output=savedOutput
-                    if(transcriptBusy)Text(uiLabel("Loading…","Memuatkan…"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
-                    else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
-                    else {
-                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
-                        if(output.truncated)Text(uiLabel("Latest 65,536 characters","65,536 aksara terakhir"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
-                        androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(my.aksara.nativeapp.core.design.KeptFont(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
-                        }
-                        CortexModalAction("Delete Saved Output","trash") {
-                            transcriptBusy=true
-                            transcriptScope.launch {
-                                try {transcriptStore.deleteTerminalOutput(outputSlot.name);savedOutput=null;transcriptNotice=""}
-                                catch(e:CancellationException){throw e}
-                                catch(_:Exception){transcriptNotice="Delete failed"}
-                                finally{transcriptBusy=false}
-                            }
-                        }
-                        if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
-                    }
-                }
+                "Runtime" -> CortexMonitorSettings(vm){outputSlot=it;dialog="Saved Output"}
+                "Saved Output" -> CortexSavedOutputSettings(outputSlot)
                 "Doctor" -> CortexDoctorPanel(vm.status,command={command(it)},recheck={openRuntimeSetup()},
                     onInventory={dialog="Dependency Inventory"},onJournal={dialog="Runtime Event Journal"})
                 // Explicit, separate confirmation, opened from Ubuntu settings; nothing is removed from a list row itself.
@@ -349,41 +283,101 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
     }
 }
 
+// Shared content: Explore Keyboard and Global Settings use the same persisted setting.
 @Composable
-internal fun CortexDialogState.SettingsMenu() {
-    AksaraSettingsCluster { my.aksara.nativeapp.feature.chat.AksaraAccountCard { dialog="Settings:Account" } }
+internal fun CortexKeyboardSettings(extraKeys:Boolean,onToggle:()->Unit) {
     AksaraSettingsCluster {
-        AksaraSettingsRow("Ubuntu","ubuntu",{dialog="Settings:Ubuntu"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-        AksaraSettingsRow("OpenCode","opencode",{dialog="Settings:OpenCode"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-        AksaraSettingsRow("Keyboard","keyboard",{dialog="Settings:Keyboard"},iconColor=AksaraUnifiedGlass.primary)
-        AksaraSettingsRow("System Monitor","system-monitor",{dialog="Settings:Runtime"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-    }
-    AksaraSettingsCluster {
-        AksaraSettingsRow(uiLabel("Privacy","Privasi"),"privacy",{dialog="Settings:Privacy"},iconColor=AksaraUnifiedGlass.primary,navigationInk=true)
-        AksaraSettingsRow("Update","download",{dialog="Settings:Update"},iconColor=AksaraUnifiedGlass.primary)
-        AksaraSettingsRow(uiLabel("About","Tentang"),"info",{dialog="Settings:About Cortex"},iconColor=AksaraUnifiedGlass.primary)
-        AksaraSettingsRow(uiLabel("Report a Problem","Laporkan Masalah"),"report-issue",{dialog="Settings:Report a Problem"},iconColor=AksaraUnifiedGlass.primary)
+                    AksaraSettingsSwitch("Terminal Extra Keys",extraKeys,{
+                        onToggle()
+                    },icon="keyboard")
+                    // The very keys that stand above the keyboard, only to look at here.
+                    Column(Modifier.padding(top=2.dp,bottom=12.dp).graphicsLayer{alpha=if(extraKeys)1f else .55f}.clearAndSetSemantics{},verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        terminalExtraKeys.forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            row.filter{it!="Keyboard"}.forEach{key->AksaraGlassSurface(Modifier.weight(1f).height(36.dp),radius=12.dp,border=Color.Transparent){AksaraText(key,Modifier.align(Alignment.Center),size=11f,line=14f,weight=600,maxLines=1,softWrap=false)}}
+                        }}
+                    }
+                }
+}
+
+@Composable
+internal fun GlobalCortexKeyboardSettings() {
+    val context=LocalContext.current
+    val prefs=remember(context){context.getSharedPreferences("cortex_input",Context.MODE_PRIVATE)}
+    var extraKeys by remember{mutableStateOf(prefs.getBoolean("extra_keys",false))}
+    CortexKeyboardSettings(extraKeys){
+        extraKeys=!extraKeys
+        prefs.edit().putBoolean("extra_keys",extraKeys).apply()
+        if(!extraKeys)CortexSessionOwner.peek()?.resetExtraModifiers()
     }
 }
 
 @Composable
-private fun CortexAbout(onLicences:()->Unit) {
-    AksaraGlassSurface(Modifier.fillMaxWidth(),radius=26.dp,border=Color.Transparent,refractionScale=.7f,readable=true){
-        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=26.dp),verticalArrangement=Arrangement.spacedBy(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
-            Box(Modifier.size(84.dp),contentAlignment=Alignment.Center){
-                Image(
-                    painter=painterResource(R.drawable.humanistic_ubuntu),
-                    contentDescription="Ubuntu mark",
-                    contentScale=androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier=Modifier.size(72.dp)
-                )
-            }
-            AksaraText("AKSARA CORTEX",size=24f,weight=750,family=AksaraTypography.heading,color=AksaraUnifiedGlass.primary)
-            AksaraText("UNIFIED EXECUTION ENGINE",size=12f,weight=650,tracking=1.1f,color=AksaraColors.muted)
-            AksaraText("A native Linux environment for autonomous agents, software development and system execution on Android.",size=14f,line=21f,color=AksaraUnifiedGlass.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-            Spacer(Modifier.height(2.dp))
-            AksaraText("Part of the Aksara ecosystem",size=13f,weight=550,color=AksaraUnifiedGlass.primary)
-        }
-    }
-    AksaraSettingsCluster { AksaraSettingsRow(uiLabel("Open source licences","Lesen sumber terbuka"),"documents",onLicences) }
+internal fun CortexMonitorSettings(vm:CortexPreviewViewModel?,onSavedOutput:(CortexSlot)->Unit) {
+    val context=LocalContext.current
+    val transcriptStore=remember(context.applicationContext){my.aksara.nativeapp.core.storage.SessionStore(context.applicationContext)}
+    val transcriptScope=rememberCoroutineScope()
+    var transcriptBusy by remember {mutableStateOf(false)}
+    var transcriptNotice by remember {mutableStateOf("")}
+    val readySince=vm?.readySince ?: 0L
+                    CortexMonitor(vm?.activeCount ?: 0,MAX_CORTEX_SESSIONS,vm?.status ?: "Not Checked",readySince,vm?.developerOverlayReady,rememberCortexMetrics(readySince))
+                    AksaraSettingsCluster {
+                    if(!transcriptBusy && vm?.session?.emulator!=null) AksaraSettingsRow("Save Output","save",{
+                        val output=vm?.session?.emulator?.screen?.transcriptText
+                        if(output!=null) {
+                            val snapshot=my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint.capture((vm?.selectedSlot ?: CortexSlot.MAIN).name,output)
+                            transcriptBusy=true
+                            transcriptScope.launch {
+                                try {transcriptStore.saveTerminalOutput(snapshot);transcriptNotice="Output saved"}
+                                catch(e:CancellationException){throw e}
+                                catch(_:Exception){transcriptNotice="Save failed"}
+                                finally{transcriptBusy=false}
+                            }
+                        }
+                    })
+                    AksaraSettingsRow("Saved Output","archive",{
+                        if(!transcriptBusy)onSavedOutput(vm?.selectedSlot ?: CortexSlot.MAIN)
+                    })
+                    if(vm==null) AksaraSettingsRow("Saved Output · OpenCode","archive",{if(!transcriptBusy)onSavedOutput(CortexSlot.OPENCODE)})
+                    }
+                    if(transcriptNotice.isNotBlank()) Text(transcriptNotice,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
+
+}
+
+@Composable
+internal fun CortexSavedOutputSettings(outputSlot:CortexSlot) {
+    val context=LocalContext.current
+    val transcriptStore=remember(context.applicationContext){my.aksara.nativeapp.core.storage.SessionStore(context.applicationContext)}
+    val transcriptScope=rememberCoroutineScope()
+    var transcriptBusy by remember {mutableStateOf(false)}
+    var transcriptNotice by remember {mutableStateOf("")}
+    var savedOutput by remember {mutableStateOf<my.aksara.nativeapp.core.storage.TerminalOutputCheckpoint?>(null)}
+    LaunchedEffect(outputSlot) {
+                        transcriptBusy=true
+                        try {savedOutput=transcriptStore.loadTerminalOutput(outputSlot.name)}
+                        catch(e:CancellationException){throw e}
+                        catch(_:Exception){transcriptNotice="Read failed"}
+                        finally{transcriptBusy=false}
+                    }
+                    Text(outputSlot.label,color=uiTextColor(AksaraUnifiedGlass.primary),fontSize=12.sp)
+                    val output=savedOutput
+                    if(transcriptBusy)Text(uiLabel("Loading…","Memuatkan…"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
+                    else if(output==null)Text(transcriptNotice.ifBlank{"No saved output"},color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
+                    else {
+                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(output.savedAt)),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
+                        if(output.truncated)Text(uiLabel("Latest 65,536 characters","65,536 aksara terakhir"),color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=10.sp)
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(output.text,color=uiTextColor(AksaraUnifiedGlass.primary),fontFamily=FontFamily(my.aksara.nativeapp.core.design.KeptFont(R.font.jetbrains_mono_semibold)),fontSize=12.sp)
+                        }
+                        CortexModalAction("Delete Saved Output","trash") {
+                            transcriptBusy=true
+                            transcriptScope.launch {
+                                try {transcriptStore.deleteTerminalOutput(outputSlot.name);savedOutput=null;transcriptNotice=""}
+                                catch(e:CancellationException){throw e}
+                                catch(_:Exception){transcriptNotice="Delete failed"}
+                                finally{transcriptBusy=false}
+                            }
+                        }
+                        if(transcriptNotice.isNotBlank())Text(transcriptNotice,color=uiTextColor(AksaraUnifiedGlass.secondary),fontSize=11.sp)
+                    }
+
 }

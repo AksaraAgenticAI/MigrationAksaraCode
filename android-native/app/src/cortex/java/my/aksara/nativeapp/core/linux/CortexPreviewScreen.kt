@@ -158,7 +158,7 @@ fun CortexPreviewScreen(onBack: () -> Unit, onDialogVisibilityChange: (Boolean) 
         WorkspaceHeaderRow {
             WorkspaceHeaderIcon("menu","Dashboard",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();AksaraFeedback.play(context,AksaraSound.DASHBOARD);openFromHeader(CortexDialogState.DASHBOARD)})
             Spacer(Modifier.weight(1f))
-            WorkspaceHeaderIcon("settings","Settings",{openFromHeader("Settings")})
+            WorkspaceHeaderIcon("settings","Settings",{vm.dismissTerminalKeyboard();focus.clearFocus();keyboard?.hide();navigation?.fromDirectory(WorkspaceDestination.CODE,"settings")})
         }
         WorkspaceIslandSlot(true)
         // Clean Workspace: the terminal and agent output sit directly on the shared wallpaper (same treatment and

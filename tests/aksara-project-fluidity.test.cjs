@@ -192,7 +192,7 @@ test("Customize has no Colors preview or swatch editor (owner decision 2027-01-0
   const c=read(main+"feature/chat/AksaraCustomize.kt"),s=read(main+"feature/chat/AksaraSettings.kt"),x=require("./lib/ui-source.cjs").cortexWorkspace();
   assert.doesNotMatch(c,/AppearancePreview|ColorEditor|appearancePresets|"colors"/);
   assert.match(s,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
-  assert.match(x,/AksaraSettingsRow\(uiLabel\("About","Tentang"\),"info"/);
+  assert.doesNotMatch(x,/fun CortexDialogState\.SettingsMenu\(/);
   assert.match(read(main+"feature/dashboard/DashboardModules.kt"),/LITERATURE_ROUTE="library-shortcut"/);
   assert.match(read(main+"feature/chat/AksaraScreen.kt"),/overlay=="library"\) my\.aksara\.nativeapp\.feature\.library\.PoetryLibrary\(/);
   assert.doesNotMatch(read(main+"feature/chat/AksaraOverlay.kt"),/"library" ->/);

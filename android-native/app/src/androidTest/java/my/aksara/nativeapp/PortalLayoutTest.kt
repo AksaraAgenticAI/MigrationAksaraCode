@@ -271,8 +271,8 @@ class PortalLayoutTest {
         compose.onNodeWithTag("tutorial-edit-file").assertIsDisplayed()
         compose.onNodeWithTag("cortex-dashboard-search-close").performClick()
         compose.onNodeWithTag("cortex-dashboard-grid").assertIsDisplayed()
-        // The same Keyboard page opened from Settings returns to Settings.
-        compose.runOnIdle{dialogs.openFromHeader("Settings");dialogs.dialog="Settings:Keyboard";dialogs.closeDialog();assertEquals("Settings",dialogs.dialog)}
+        // Legacy direct Keyboard page closes without reopening a duplicate Settings root.
+        compose.runOnIdle{dialogs.openFromHeader("Settings");dialogs.dialog="Settings:Keyboard";dialogs.closeDialog();assertEquals("",dialogs.dialog)}
     }
 
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){

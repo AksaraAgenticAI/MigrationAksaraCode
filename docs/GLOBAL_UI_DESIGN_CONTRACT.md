@@ -323,9 +323,12 @@ The former header Chat | Code selector is replaced by a bottom destination bar: 
 
 - Persona uses the absolute Unified Header: back at the left, Bisik centred in
   the 72dp header, Settings at the right, and no "Persona.md" title.
-- Code's right-hand Settings remains **Cortex Settings**, not Global Settings:
-  it is the contextual exception for the Code destination and the only door to
-  System Monitor/About Cortex. No new entry point is created.
+- Code's right-hand Settings opens **Global Settings** (owner lock 2027-01-01).
+  Chat, Code, Core and Explore share Account; Usage/Notification; Customize/Audio/Chat;
+  Keyboard/System Monitor; Privacy/Update/About/Report a Problem. Ubuntu and OpenCode
+  remain in Explore. Keyboard in Explore shares the same persisted preference. About
+  combines Aksara and Cortex artwork and facts, with a single licences page. Back returns
+  to the origin workspace. This supersedes earlier contextual Cortex Settings decisions.
 - The IME/short-window header exception is retained: in Chat the header may
   hide when the window is shorter than 480dp and the keyboard is open, so
   messages and the composer keep the height. Everywhere else the header and

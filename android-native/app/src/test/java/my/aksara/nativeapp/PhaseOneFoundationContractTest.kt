@@ -20,6 +20,7 @@ class PhaseOneFoundationContractTest {
         AksaraThemeState.set("dark")
         assertEquals(Color.White,resolveAppearanceTextColor(AksaraUnifiedGlass.primary))
         assertEquals(Color.White,resolveAppearanceTextColor(AksaraUnifiedGlass.secondary))
+        assertTrue(my.aksara.nativeapp.core.design.AksaraVisualPolicy.contrastRatio(resolveAppearanceTextColor(AksaraUnifiedGlass.primary),AksaraThemeState.background)>=4.5f)
         assertEquals(AksaraUnifiedGlass.ready,resolveAppearanceTextColor(AksaraUnifiedGlass.ready))
         val warning=Color(0xffffb1a8)
         assertEquals(warning,resolveAppearanceTextColor(warning))

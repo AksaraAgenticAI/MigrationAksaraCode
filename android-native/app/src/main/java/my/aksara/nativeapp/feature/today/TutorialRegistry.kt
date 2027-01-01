@@ -106,7 +106,7 @@ internal object TutorialRegistry {
             l("data-control","Eksport & padam data","Urus arkib sesi dan privasi setempat.","Settings → Chat ada Eksport JSON dan Import JSON. Settings → Privacy ada pemadaman data. Eksport dahulu, dan baca skop dialog sebelum sahkan.","Local storage",trouble="Pemadaman tempatan bukan jaminan memadam rekod provider cloud atau fail eksport.")
         )),
         Category("diagnostics","Explorer & Diagnostics","diagnostics",listOf(
-            l("monitor","System Monitor","Snapshot RAM, storan, heap, bateri dan thermal.","Buka System Monitor dalam Settings Cortex atau taip status peranti.","Android sampler",native,listOf("status peranti"),""),
+            l("monitor","System Monitor","Snapshot RAM, storan, heap, bateri dan thermal.","Buka System Monitor dalam Global Settings atau taip status peranti.","Android sampler",native,listOf("status peranti"),""),
             l("explorer","Workspace Explorer","Semak senarai folder dan fail Linux.","Buka Storage dalam Cortex; status workspace hanya snapshot, bukan membaca semua kandungan.","File bridge",native,listOf("status workspace","senaraikan fail workspace")),
             l("runtime-status","Runtime & Native Bridge","Lihat capability dan prestasi yang dilaporkan.","Taip status native bridge; refresh provider jika perlu.","Runtime telemetry",native,listOf("status native bridge"),"Tiada sampel bermaksud belum diukur, bukan semestinya offline.")
         )),

@@ -14,7 +14,9 @@ class P3P4SettingsUiTest {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="settings") }
         compose.onNodeWithTag("aksara-glass-modal").assertExists()
         // These open from the Code selector, Attachment, Cortex, a message's Details and the Dashboard.
-        listOf("Cortex","Shared Workspace","System Monitor","Intelligence Inspector","Today","Browser","Literature").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Cortex","Shared Workspace","Intelligence Inspector","Today","Browser","Literature").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        compose.onNodeWithText("Keyboard").assertExists()
+        compose.onNodeWithText("System Monitor").assertExists()
         compose.onNodeWithText("Media Engine").assertDoesNotExist()
     }
 
