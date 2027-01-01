@@ -62,7 +62,9 @@ internal class SaraActor(seed: Int = 7) {
     private var glanceAt = 2.0; private var glanceX = 0f; private var glanceY = 0f; private var eyeX = 0f; private var eyeY = 0f
     private var gesture = 0; private var gestureUntil = 0.0; private var gestureAt = .3; private var lastGesture = 0
     private var side = 1f; private var sideAt = 0.0
-    private var sway = 0f; private var heard = 0f; private var touched = 0f
+    /** How much she dances, 0 to 1. */
+    @Volatile var sway = 0f; private set
+    private var heard = 0f; private var touched = 0f
     private val dancing = SaraDance(seed)
     /** Both arms as pendulums, sideways and forward: they want to hang straight whatever the body does, and arrive late. */
     private val hang = FloatArray(2); private val hangSpeed = FloatArray(2)

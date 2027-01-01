@@ -136,11 +136,11 @@ internal class VrmRenderer(private val model: VrmModel) {
     }
 
     /** Draws a frame of [width] by [height]. [light] is the colour of the light and [world] tells where it comes from, so she belongs to the wallpaper behind her. */
-    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, world: SaraWorld, fade: Float, wide: Float = 0f) {
+    fun draw(rig: VrmRig, width: Int, height: Int, shot: SaraShot, light: FloatArray, world: SaraWorld, fade: Float, wide: Float = 0f, arms: Float = 0f) {
         express(rig)
         GL.glViewport(0, 0, width, height); GL.glClearColor(0f, 0f, 0f, 0f); GL.glDepthMask(true); GL.glColorMask(true, true, true, true); GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
         GL.glUseProgram(program); GL.glEnable(GL.GL_DEPTH_TEST); GL.glDepthFunc(GL.GL_LEQUAL)
-        val aim = SaraCamera.of(rig, width.toFloat() / height, shot, wide)
+        val aim = SaraCamera.of(rig, width.toFloat() / height, shot, wide, arms)
         GL.glUniformMatrix4fv(at("camera"), 1, false, aim.lens, 0); GL.glUniformMatrix4fv(at("view"), 1, false, aim.view, 0)
         GL.glUniform3fv(at("toLight"), 1, world.toLight, 0); GL.glUniform3fv(at("rim"), 1, world.rim, 0); GL.glUniform1f(at("fall"), world.fall)
         // What an eye mirrors stays where the light is while the eye turns under it.
@@ -264,11 +264,12 @@ internal class SaraCamera(val lens: FloatArray, val view: FloatArray, val middle
         private const val FOV = 18f
         /** How far below the top of the picture her eyes are when [wide] of the way to the whole of her. */
         fun head(shot: SaraShot, wide: Float) = shot.head + (SaraShot.WHOLE.head - shot.head) * wide
-        private fun high(shot: SaraShot, aspect: Float) = shot.height * max(1f, shot.aspect / aspect)
-        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f): SaraCamera {
-            // A narrow picture steps back, so the arms stay in it.
+        /** The height of the picture in her metres. A narrow one steps back, so the arms stay in it; further for a dance ([arms]), which needs more room than a talk. */
+        private fun high(shot: SaraShot, aspect: Float, arms: Float) = shot.height * max(1f, (shot.aspect + (DANCE.getValue(shot) - shot.aspect) * arms) / aspect)
+        private val DANCE = mapOf(SaraShot.WAIST to 1f, SaraShot.BUST to SaraShot.BUST.aspect, SaraShot.WHOLE to .85f)
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f, arms: Float = 0f): SaraCamera {
             // Each moment of the way makes her smaller by the same part.
-            val high = rig.scale * high(shot, aspect) * (high(SaraShot.WHOLE, aspect) / high(shot, aspect)).pow(wide)
+            val high = rig.scale * high(shot, aspect, arms) * (high(SaraShot.WHOLE, aspect, arms) / high(shot, aspect, arms)).pow(wide)
             val far = high / 2 / kotlin.math.tan(FOV * Math.PI.toFloat() / 360)
             val y = rig.eyes - high * (.5f - head(shot, wide))
             val view = Mat.view(0f, y, far)

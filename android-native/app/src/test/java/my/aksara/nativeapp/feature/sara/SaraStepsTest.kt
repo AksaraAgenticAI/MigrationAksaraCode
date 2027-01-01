@@ -84,6 +84,17 @@ class SaraStepsTest {
         dance(Dance.LIVELY, 34, room = false) { _, actor, _ -> assertEquals(0f, actor.wide, 0f) }
     }
 
+    @Test fun `her hands stay in a narrow picture too`() {
+        val cut = ArrayList<String>()
+        for (aspect in listOf(.5f, .66f, 1f)) for (kind in Dance.entries) for (seed in 1..4) {
+            var most = 0f; var where = ""
+            dance(kind, 60, seed) { frame, actor, rig -> if (frame > 60) { val half = SaraCamera.of(rig, aspect, SaraShot.WAIST, actor.wide, actor.sway).high * aspect / 2
+                for (bone in listOf("leftMiddleDistal", "rightMiddleDistal")) { val x = abs(spot(rig, bone)[0]) / half; if (x > most) { most = x; where = "frame $frame, camera ${actor.wide}" } } } }
+            if (most >= 1.03f) cut += "$aspect $kind $seed reaches $most at $where"
+        }
+        assertTrue(cut.joinToString("\n"), cut.isEmpty())
+    }
+
     @Test fun `in a talk she is near while somebody speaks and whole when it is quiet`() {
         val actor = SaraActor(3); actor.room = true; fun pass(seconds: Int) { var last = actor.wide; repeat(seconds * 30) { actor.advance(DT); assertTrue("no jump", abs(actor.wide - last) < .04f); last = actor.wide } }
         pass(10); assertTrue("${actor.wide}", actor.wide > .95f)
