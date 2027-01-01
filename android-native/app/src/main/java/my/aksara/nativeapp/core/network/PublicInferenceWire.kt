@@ -210,7 +210,12 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
     private fun refusal(response:Response):RouteRefused{
         val wait=QuotaReset.read({response.header(it)},refused=true)
         // Only the classification is read from the body, which may echo the request and is not kept.
-        val relayed=runCatching{modelOnly(JSONObject(response.body?.boundedText(MAX_REFUSAL_CHARS).orEmpty()))}.getOrDefault(false)
+        val body=runCatching{JSONObject(response.body?.boundedText(MAX_REFUSAL_CHARS).orEmpty())}.getOrNull()
+        if(response.code==400)promptLimit(body)?.let{most->
+            // Some models take only a few words from callers without an account. Those can never hold an Aksara question.
+            return if(most<SMALLEST_PROMPT_CHARS)RouteRefused(400,PROMPT_LIMIT,modelOnly=true) else RouteRefused(413,"too_large")
+        }
+        val relayed=body?.let(::modelOnly)==true
         return RouteRefused(response.code,if(response.code==429)"rate_limit" else "http_"+response.code,wait?.seconds,wait?.confirmed==true,relayed)
     }
     /** An endpoint in front of many upstreams names the one that refused, or says that this free model is full. */
@@ -218,11 +223,18 @@ internal class PublicInferenceWire(base:OkHttpClient=SharedHttp.base){
         val error=row.optJSONObject("error")?:return false
         return error.optJSONObject("metadata")?.optString("provider_name").orEmpty().isNotBlank()||error.optString("code").startsWith("FREE_MODEL")
     }
+    /** The longest prompt the endpoint accepts for this model, when it says that this one was longer. */
+    private fun promptLimit(row:JSONObject?):Long?=row?.optJSONObject("info")?.let{info->
+        val most=(info.opt("max") as? Number)?.toLong()?.takeIf{it>0};val given=(info.opt("given") as? Number)?.toLong()
+        most?.takeIf{given!=null&&given>it}}
     private fun spent(response:Response)=QuotaReset.read({response.header(it)},refused=false)
-    private companion object{
-        const val MAX_REFUSAL_CHARS=16_000
+    companion object{
+        /** The model never accepts a prompt as long as the shortest one Aksara sends. */
+        const val PROMPT_LIMIT="prompt_limit"
+        private const val SMALLEST_PROMPT_CHARS=10_000
+        private const val MAX_REFUSAL_CHARS=16_000
         /** The value the Native Gateway sends, so the route does not decide how carefully a model writes. */
-        const val TEMPERATURE=0.35
+        private const val TEMPERATURE=0.35
     }
 
     suspend fun models(provider:PublicProviderCatalog.Provider):List<PublicProviderCatalog.Model>{

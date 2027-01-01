@@ -345,7 +345,7 @@ internal class PublicInferenceEngine(
                 return@flow
             }catch(e:RouteRefused){
                 // The endpoint rejected the request shape before running it: the same turn without functions.
-                if(e.status!=400||!negotiable)throw e
+                if(e.status!=400||!negotiable||e.reason==PublicInferenceWire.PROMPT_LIMIT)throw e
                 functions=false
             }
         }
@@ -403,7 +403,7 @@ internal class PublicInferenceEngine(
             // Too large is about this one request: the model still answers a smaller one. Only a 413 with a waiting time
             // is about an allowance, as endpoints that count tokens per minute send it.
             val oversized=e.status==413&&e.retryAfterSeconds==null&&!e.modelOnly
-            if(!(tentative&&e.status==400)&&!oversized)health.failure(id,route.model.id,e.status,e.reason,e.retryAfterSeconds,e.confirmedWait,e.modelOnly,images)
+            if(!(tentative&&e.status==400&&e.reason!=PublicInferenceWire.PROMPT_LIMIT)&&!oversized)health.failure(id,route.model.id,e.status,e.reason,e.retryAfterSeconds,e.confirmedWait,e.modelOnly,images)
             if(e.status in setOf(402,404,410))directory.refresh(route.provider,force=true)
             throw e
         }catch(e:IOException){

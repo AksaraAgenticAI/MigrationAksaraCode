@@ -21,7 +21,7 @@ test("A busy or silent Horde queue does not end a job that is still in it",async
  assert.equal(await ask(async()=>Response.json({faulted:true})),502);
 });
 
-test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id="solar-mini4:free";assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
+test("CrowLLM rejects a paid suffix and unknown metadata",()=>{const M=require("../netlify/functions/aksara-adaptive-mesh"),id=M.CROW_MODELS[0];assert.equal(M.crowZeroPrice({data:[{model_name:id,model_ratio:0,quota_type:0}]},id),true);for(const row of [{model_name:id,model_ratio:0.15},{model_name:id},{model_name:id,model_ratio:0,quota_type:1,model_price:1}])assert.equal(M.crowZeroPrice({data:[row]},id),false);});
 
 test("Shared Brain keeps current product architecture without overstating providers",()=>{
  assert.equal(B.REVISION,require("../../contracts/aksara-brain.json").revision);

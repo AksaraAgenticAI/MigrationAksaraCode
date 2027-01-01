@@ -274,7 +274,7 @@ async function complete({system,history,question,maxTokens=1500,timeoutMs=5500,b
    if(inline&&(!mediaRoute?.eligible||!mediaModel||control.signal.aborted))continue;
    if(inline&&provider.id==="nararouter")naraModel=mediaModel.id;
    const ownKind={structured:format==="json"||!!functionTask,project:taskInference&&!textSuffix,picture:!!inline||images.length>0};
-   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(ownKind):provider.model));
+   let model=mediaModel?.id||(pinnedMcp&&provider.id==="openrouter"?pinnedMcp.model:crowTool?Mesh.CROW_TOOL_MODEL:groqVision?"qwen/qwen3.8-27b":naraModel||(provider.id===Ilmu.ID?taskRoute?.model||pinnedMcp?.model||unifiedIntent?.model||Ilmu.modelFor(ownKind):provider.id==="crowllm"?Mesh.CROW_MODELS.includes(taskRoute?.model)?taskRoute.model:await Mesh.crowChatModel({signal:control.signal}):provider.model));
    if(provider.id===Ilmu.ID&&!Object.hasOwn(Ilmu.MODELS,model))continue;
    let taskCatalogModel=null;
    if(taskRoute){

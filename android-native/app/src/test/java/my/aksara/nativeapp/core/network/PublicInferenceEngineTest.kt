@@ -97,6 +97,23 @@ class PublicInferenceEngineTest {
         assertThrows(ApiFailure::class.java){run(failure=ApiFailure(500,"down",null))}
         assertNotNull(health.view(PublicProviderHealth.GATEWAY).retryAfterSeconds)
     }
+    /** One model of an endpoint takes 1,000 characters from callers without an account. */
+    @Test fun aModelThatHoldsNoQuestionIsAskedOnceAndNotAgainThatDay(){
+        catalogues["ovhcloud"]=listOf(PublicProviderCatalog.Model("tiny",262_144,tools=true),PublicProviderCatalog.Model("roomy",262_144,tools=true))
+        only("ovhcloud");run()
+        health.success("ovhcloud","tiny",100);health.success("ovhcloud","roomy",3_000)
+        calls.clear();slowGateway()
+        answer={_,body->if(body.getString("model")=="tiny")status(400).setBody("""{"message":"Prompt too long","info":{"given":19082,"max":1000}}""") else reply("ok")}
+        assertEquals("ok",run().reply)
+        assertEquals("Asked once, not again without functions",listOf("tiny","roomy"),calls.map{it.body.getString("model")})
+        clock+=3_600_000;calls.clear();slowGateway()
+        assertEquals("ok",run().reply);assertEquals(listOf("roomy"),calls.map{it.body.getString("model")})
+        // A limit that an ordinary question fits says nothing about the model.
+        answer={_,_->status(400).setBody("""{"info":{"given":90000,"max":60000}}""")}
+        runCatching{run(failure=ApiFailure(503,"down",null))}
+        clock+=120_000
+        assertNotNull("Only the published pace held it back",health.open(PublicProviderCatalog.provider("ovhcloud"),"roomy"))
+    }
     @Test fun aRequestThatIsTooLargeDoesNotPauseTheModel(){
         slowGateway();prove("kilo");prove("ovhcloud",firstTokenMs=4_000);repeat(3){health.success("kilo","kilo-auto/free",100)}
         answer={id,_->if(id=="kilo")status(413) else reply("ok")}
