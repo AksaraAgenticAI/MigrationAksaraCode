@@ -85,7 +85,7 @@ import my.aksara.nativeapp.feature.chat.*
                     BackupPart.CHAT->has?.let{"${it.chats} "+uiLabel("conversations, with names and pins","perbualan, dengan nama dan pin")}
                     BackupPart.MEMORY->has?.let{"${it.notes} "+uiLabel("notes","nota")}
                     BackupPart.WRITING->has?.let{"${it.drafts} "+uiLabel("Typewriter drafts","draf Typewriter")}
-                    BackupPart.SETTINGS->uiLabel("Theme, language, wallpaper, profile, voice","Tema, bahasa, wallpaper, profil, suara")
+                    BackupPart.SETTINGS->uiLabel("Theme, language, wallpaper, profile, voice, puzzle progress","Tema, bahasa, wallpaper, profil, suara, kemajuan puzzle")
                     BackupPart.VOICE_NOTES->has?.let{"${it.voiceNotes} · "+Formatter.formatShortFileSize(context,it.voiceBytes)}
                 }.orEmpty()
                 BackupChoice(partLabel(part),detail,part in parts){parts=if(part in parts)parts-part else parts+part}

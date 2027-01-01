@@ -49,7 +49,7 @@ still depend on availability, context settings and explicit approval.
 | Philosophy | Words of Wisdom: sourced quotations in eight categories, from Stoicism to Islamic Philosophy. |
 | Typewriter | A quiet page with a moving carriage, a bell and strike-over. Save or share editable DOCX and plain text without struck characters, or PDF with the paper appearance. Attach a DOCX to Chat to read its text. |
 | Literature | Puisi Gaya Bebas, free-verse poetry by Shaiful Ridhwan, and the novel *Antara Cahaya dan Gelap*. |
-| Games | A card with its own list, ready for more games. The first is Ordinary Puzzles: pull every number into a line as long as the number, cover every dot and let no lines cross. Five practice boards and 689 puzzles in four sizes, without the Internet. Progress stays on the phone and is not in a backup. |
+| Games | A card with its own list, ready for more games. The first is Ordinary Puzzles: pull every number into a line as long as the number, cover every dot and let no lines cross. Five practice boards and 689 puzzles in four sizes, without the Internet. Progress is kept on the phone and is part of Settings in a backup; Merge adds solved puzzles and removes none. |
 
 These applications are part of Aksara; nothing else needs installing. Mochy, Stream, Editor, Browser and Warden are built from open-source projects, listed with their exact versions in the [upstream registry](integrations/UPSTREAM_REGISTRY.md). What is present, limited or left out is in the [feature parity list](integrations/FEATURE_PARITY.md).
 
@@ -130,7 +130,7 @@ Adaptive weighs observed speed against observed quality: finished answers, valid
 
 **Shared Brain** is the single source of Aksara’s identity and product knowledge for every route, including your own API keys and voice. Each request carries a compact map of the whole app plus the few sections relevant to the question. It is separate from your personal memory.
 
-**Unified Memory** is local-first. On-device E5 retrieval finds related facts by meaning, and Dreaming Memory turns completed conversations into notes you can inspect while the device is idle. Notes from earlier AI answers are used only when a question is about them, marked as unverified, and never from a private, on-device or deleted chat. Context Sharing controls what saved context Adaptive AI can receive.
+**Unified Memory** is local-first. On-device E5 retrieval finds related facts by meaning, reading Malay chat shorthand such as "keje" or "mane" in full only while it searches, and Dreaming Memory turns completed conversations into notes you can inspect while the device is idle. Notes from earlier AI answers are used only when a question is about them, marked as unverified, and never from a private, on-device or deleted chat. Context Sharing controls what saved context Adaptive AI can receive.
 
 **Tool execution** stays under Android’s control. A model can propose an action in response to a natural-language request. Aksara checks the arguments, permissions and required approvals before running it. For example, if you ask how much RAM is available, Aksara can read System Monitor and send the measurement back to the same Adaptive provider when Context Sharing is on. Private connector responses and memory changes stay outside that automatic follow-up.
 

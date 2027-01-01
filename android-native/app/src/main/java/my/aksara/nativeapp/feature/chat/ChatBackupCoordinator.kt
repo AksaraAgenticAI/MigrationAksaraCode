@@ -194,7 +194,8 @@ internal class ChatBackupCoordinator(
                             val committed=try {
                                 if(BackupPart.CHAT in content.parts||BackupPart.MEMORY in content.parts)derivedContext.clearDerivedContext()
                                 withContext(Dispatchers.IO) {
-                                    val prefs=if(BackupPart.SETTINGS in content.parts&&replace)BackupSettings.undoSnapshot(::preferences) else "{}".toByteArray()
+                                    val prefs=if(BackupPart.SETTINGS !in content.parts)"{}".toByteArray()
+                                        else if(replace)BackupSettings.undoSnapshot(store=::preferences) else BackupSettings.undoSnapshot(setOf(BackupSettings.PUZZLES),::preferences)
                                     journal.prepare(RestoreRecovery.targetIds(content.parts,replace),prefs)
                                 }
                                 val committed=commit(content,replace,staging,stageKeys,writing,writeMarks)
@@ -312,6 +313,6 @@ internal class ChatBackupCoordinator(
         if(BackupPart.SETTINGS in content.parts&&replace){
             for(name in BackupArchive.pictures.keys)if(name in content.files)move(name,home(name))
             BackupSettings.write(content.settings,::preferences)
-        }
+        }else if(BackupPart.SETTINGS in content.parts)BackupSettings.merge(content.settings,::preferences)
     }
 }

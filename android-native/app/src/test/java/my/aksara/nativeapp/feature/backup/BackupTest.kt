@@ -60,7 +60,7 @@ class BackupTest {
         return BackupContent(1234,BackupPart.entries.toSet(),listOf(listOf(message("a",1),message("b",2)),listOf(message("c",3))),
             SessionMarks(listOf("c"),mapOf("a" to "Nama")),listOf(PendingDraft("p","draf",9)),
             SavedConversationContext(memoryNotes="Fakta: suka => kopi",learning=LearningLedger(skills=listOf(SkillRecord("kod","tulis test")))),
-            listOf(document("satu"),document("dua")),mapOf("aksara_appearance_v1" to mapOf("theme" to "dark","sound_effects" to false)),files.keys) to {name->File(folder.root,name.replace('/','_'))}
+            listOf(document("satu"),document("dua")),mapOf("aksara_appearance_v1" to mapOf("theme" to "dark","sound_effects" to false),BackupSettings.PUZZLES to mapOf("solved" to setOf("s1","m2"),"small.id" to "s3","small.moves" to "0,1,0,2;".repeat(80).dropLast(1))),files.keys) to {name->File(folder.root,name.replace('/','_'))}
     }
     private fun zip(content:BackupContent,file:(String)->File)=ByteArrayOutputStream().also{BackupArchive.write(content,it,file)}.toByteArray()
 
@@ -148,6 +148,10 @@ class BackupTest {
     @Test fun onlyKnownSettingsOfTheRightTypeAreTaken() {
         val json=org.json.JSONObject("""{"aksara_appearance_v1":{"theme":5,"language":"ms","secret":"x"},"aksara_vault":{"key":"y"},"aksara_writing":{"sound":"yes"}}""")
         assertEquals(mapOf("aksara_appearance_v1" to mapOf<String,Any>("language" to "ms")),BackupSettings.decode(json))
+        val puzzles=org.json.JSONObject("""{"aksara_puzzles":{"solved":["a","b"],"small.id":"s","small.moves":7,"other":"x"}}""")
+        assertEquals(mapOf(BackupSettings.PUZZLES to mapOf("solved" to setOf("a","b"),"small.id" to "s")),BackupSettings.decode(puzzles))
+        for(damaged in listOf("\"a\"","[1]","[\"${"x".repeat(101)}\"]"))
+            assertTrue(damaged,BackupSettings.decode(org.json.JSONObject("""{"aksara_puzzles":{"solved":$damaged}}""")).isEmpty())
         // Consent, credentials and connections are chosen again, never carried over.
         val names=BackupSettings.stores.flatMap{(store,keys)->listOf(store)+keys.keys}.joinToString(" ").replace("color_tokens_v2","").lowercase()
         for(word in listOf("vault","token","secret","consent","sharing","connector","provider","fallback"))assertFalse(word,names.contains(word))
