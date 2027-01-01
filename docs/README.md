@@ -23,6 +23,7 @@ Keep these correct when the behaviour they describe changes.
 | [CI pipeline](CI-PIPELINE-AUDIT.md) | Workflows, release stages and caches |
 | [Engineering modernization](ENGINEERING_MODERNIZATION.md) | Stage 0-9 programme ledger, security protocol and status |
 | [PR #352 Muse handover](ENGINEERING_HANDOVER_PR352.md) | Baseline evidence, workflow appendix and recovery checkpoint |
+| [PR #352 engineering recovery](ENGINEERING_RECOVERY_PR352.md) | Exact CI evidence, Forge routing fix and remaining workflow permissions |
 | [Andromeda implementation ledger](android-rebuild/ANDROMEDA-IMPLEMENTATION.md) | Approved stages, baseline provenance, verification and handoff |
 | [Build and device testing](android-rebuild/TESTING.md) | Building, automated checks and the phone checklist |
 | [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies, gateway installation identity and the ILMU trial |

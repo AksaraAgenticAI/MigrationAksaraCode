@@ -148,6 +148,30 @@ class AdaptiveProvidersUiTest {
         }
     }
 
+    @Test fun editorialJournalStatusFollowsTheNameInEveryThemeEvenInNarrowCards() {
+        scene("default") {
+            Column(Modifier.width(280.dp).verticalScroll(rememberScrollState()).testTag("journal")) {
+                OpenSourceJournal()
+            }
+        }
+        val entries=OpenSourceApplications.map{it.name to ("Integrated" to "Diintegrasi")}+
+            listOf("CoinGecko" to ("Reference" to "Rujukan"),"Securities Commission Malaysia" to ("Reference" to "Rujukan"))
+        for(look in listOf("light","dark","default")) {
+            compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
+            for((name,status) in entries) {
+                val primary=compose.onNodeWithText(name,useUnmergedTree=true).performScrollTo()
+                    .assertIsDisplayed().fetchSemanticsNode().placed()
+                val bounds=compose.onNodeWithTag("journal").fetchSemanticsNode().placed()
+                val labels=compose.onAllNodes(hasText(status.first) or hasText(status.second),useUnmergedTree=true).fetchSemanticsNodes().map{it.placed()}
+                assertTrue("$look $name: primary and status share a row within the card",
+                    labels.any{it.left>=primary.right-1f && it.right<=bounds.right+1f &&
+                        it.top>=primary.top-2f && it.top<primary.bottom && it.height<=primary.height})
+            }
+            compose.onNodeWithText("Mochy",useUnmergedTree=true).performScrollTo()
+            keep("journal-inline-$look",compose.onNodeWithTag("journal").captureToImage().asAndroidBitmap())
+        }
+    }
+
     @Test fun composerShowsOnlyThinkingStrategiesInEveryTheme(){
         var mode by mutableStateOf("adaptive")
         var dismissed by mutableIntStateOf(0)

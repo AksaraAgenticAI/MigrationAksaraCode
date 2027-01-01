@@ -335,7 +335,7 @@ class AppearanceColdRestartSetupTest {
         app.main{
             AksaraAppearanceController(app.app).apply{
                 reset()
-                theme("default") // explicit Ivory, not the new Dark default
+                theme("default") // explicit Ivory, not the default Light theme
             }
             // Simulate an older build's stored swatches awaiting migration.
             assertTrue(app.app.getSharedPreferences("aksara_appearance_v1",0).edit()
@@ -360,6 +360,11 @@ class AppearanceColdRestartVerificationTest {
             assertFalse(bundle.getBoolean("customFontInk"))
             assertFalse(bundle.getBoolean("customIconInk"))
             assertFalse(prefs.contains("icon"));assertFalse(prefs.contains("accent"))
+            assertFalse(prefs.contains("custom_icon_ink"));assertFalse(prefs.contains("custom_font_ink"))
+            assertTrue(prefs.getBoolean("automatic_ink_v1",false))
+            assertEquals("default",prefs.getString("theme",null))
+            assertEquals("default",bundle.getString("theme"))
+            assertEquals("cold-swatch",prefs.getString("forge_appearance_receipt",null))
             AndromedaAppearanceDeviceTest().verifyColdAutomaticInk(app)
         }finally{
             app.main{AksaraAppearanceController(app.app).reset()}

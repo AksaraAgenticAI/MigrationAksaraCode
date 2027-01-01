@@ -55,12 +55,12 @@ explanation is recorded as-is; no more specific cause is claimed.
 | 1 | Remove Video, Office, Learning, World | Implemented in code; APK absence check added; device verification pending. Old user data left inert (no destructive migration without explicit owner approval) |
 | 2 | Engineering agents, skills, Replica | Partially implemented: 10 roles, 3 skills with Forge routes, Replica prompt retargeted to Editor/Concat; client auto-discovery unverified |
 | 3 | Comprehensive audit + verified fixes | Partially implemented: A-02/A-06 and SEC-02/03/05/06/07 code fixes; SEC-01/04/06 workflow changes local-only (see Blocked); Gradle verification metadata, production auth enforce, token scopes, key rotation not done |
-| 4 | Global colour & appearance | Implemented in code (owner decisions 2027-01-01): Colors swatches removed, stored values cleared idempotently, automatic global ink host+integrated, Stream forced to global appearance; Tone.GOLD retained as AI-scene content exception; device verification pending |
-| 5 | Unified Header | Implemented in code (owner decisions 2027-01-01): 72dp header, 64dp Bisik, Dashboard left, Settings right, return-to-origin Core/Explore, Persona absolute header (back left, Settings right, no title); Code Settings remains Cortex Settings as contextual exception; IME/short-window header exception retained; device verification pending |
-| 6 | Open Source Journal in Core | Implemented in code (owner decisions 2027-01-01): Journal below E5-Small, localised subtitle, View Repo/Source labels, manual Refresh verifies licence+repository URL only with ETag cache and cache preserved on failure; device verification pending |
+| 4 | Global colour & appearance | Implemented in code (owner decisions 2027-01-01): Colors swatches removed, stored values cleared idempotently at owner startup/recovery and controller initialization, automatic global ink host+integrated, Stream forced to global appearance; Tone.GOLD retained as AI-scene content exception; device verification pending |
+| 5 | Unified Header | Implemented in code (owner decisions 2027-01-01): 72dp header, 64dp Bisik, Dashboard left, Settings right, return-to-origin Core/Explore, Persona absolute header (back left, Settings right, no title); Global Settings shared across Chat, Code, Core and Explore; Keyboard/System Monitor retained there, unified About; IME/short-window header exception retained; device verification pending |
+| 6 | Open Source Journal in Core | Implemented in code (owner decisions 2027-01-01): Journal below E5-Small, title and refresh only, editorial cards with inline provider-style status and uniform View Repo/Source controls, manual Refresh verifies licence+repository URL only with ETag cache and cache preserved on failure; device verification pending |
 | 7 | Unified Scroll Edge Effect | Implemented in code for Core, Explore Aksara/Cortex and Cortex agent/SSH panels using Dashboard parameters; device verification pending |
-| 8 | Shared Brain & runtime awareness | Implemented in code: Brain revision 62, retired workspaces only in retired-features, 22 Explore readers; gateway deployment of matching Brain is a production step requiring owner approval |
-| 9 | Verification & release governance | Partially implemented: root Node suite 645 tests, 638 pass, 0 fail, 7 skipped locally; CI/APK/device evidence pending at exact HEAD |
+| 8 | Shared Brain & runtime awareness | Implemented in code: Brain revision 64, canonical Android and gateway copies, accurate permanent chat/Journal/global appearance and settings routes, retired workspaces only in retired-features, 22 Explore readers; gateway deployment of matching Brain is a production step requiring owner approval |
+| 9 | Verification & release governance | Partially implemented: at 507d6b2, exact source, Forge, SBOM, native engines, Debug and Release PASS; device suites 1 and 3 FAIL. Corrective candidate requires fresh exact-head CI and owner physical validation |
 
 Evidence levels follow `forge/EVIDENCE.md`. Implemented, partially
 implemented, automated tests passed, physical-device verified, blocked and
@@ -73,8 +73,8 @@ device evidence.
 - Writing `.github/workflows/*` through the GitHub integration returns
   403 "Resource not accessible by integration". The SEC-01 SBOM job split,
   SEC-04 explicit-prepare workflow changes, SEC-06 voice pip flags and
-  scheduling `tests/aksara-security-regressions.test.cjs` in source-check
-  exist only in the local clone. They are not bypassed; an owner/admin
+  the original proposal to schedule `tests/aksara-security-regressions.test.cjs` in source-check
+  exist only in the local clone. Security regressions were subsequently folded into an already scheduled test suite; the four workflow changes remain blocked. They are not bypassed; an owner/admin
   must grant workflow permission or push those four files.
 - No Java/Android SDK in the Secure VM; Android compile, unit/device
   tests and APK artifacts come from GitHub Actions at the exact HEAD.

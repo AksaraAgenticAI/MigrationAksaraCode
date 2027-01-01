@@ -16,6 +16,18 @@ internal object DefaultPinnedChats {
     fun starters(at:Long)=names.map{(id,name)->Message(id,"assistant",name,at=at,provider="aksara_local",model=MODEL)}
     fun emptyArchive(snapshot:SessionSnapshot)=snapshot.messages.isEmpty()&&snapshot.damagedSessions==0
 
+    /** Empty permanent anchors are generated product data, not user history.
+     * Any additional message or noncanonical content/metadata is user data for
+     * restore confirmation. The real archive and backup still include anchors. */
+    fun isPlaceholderSession(session:List<Message>):Boolean {
+        val row=session.singleOrNull()?:return false
+        val name=title(row.id)?:return false
+        return row==Message(row.id,"assistant",name,at=row.at,provider="aksara_local",model=MODEL)
+    }
+
+    fun hasUserChatData(sessions:List<List<Message>>,hasPendingDrafts:Boolean):Boolean =
+        hasPendingDrafts||sessions.any{!isPlaceholderSession(it)}
+
     /** Preserve every existing message and boundary; append missing anchors exactly once. */
     fun ensure(snapshot:SessionSnapshot,at:Long):SessionSnapshot {
         if(snapshot.damagedSessions>0)return snapshot

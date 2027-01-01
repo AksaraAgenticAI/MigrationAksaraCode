@@ -5,6 +5,11 @@ const root=path.resolve(__dirname,"..");
 const git=(...args)=>require("node:child_process").execFileSync("git",args,{cwd:root,encoding:"utf8",maxBuffer:64*1024*1024});
 const hash=value=>createHash("sha256").update(Buffer.isBuffer(value)?value:JSON.stringify(value)).digest("hex");
 const visual=".agents/skills/aksara-visual-refinement/SKILL.md";
+const engineeringSkillPaths=[
+  ".agents/skills/aksara-ci-evidence/SKILL.md",
+  ".agents/skills/aksara-independent-review/SKILL.md",
+  ".agents/skills/aksara-upstream-adoption/SKILL.md"
+];
 const mandatory=["AGENTS.md","forge/CONSTITUTION.md","forge/README.md",
   ".agents/skills/aksara-engineering-orchestrator/SKILL.md","forge/EVIDENCE.md","forge/EVALUATION.md","forge/CLOSURE.md"];
 const uiContract="docs/GLOBAL_UI_DESIGN_CONTRACT.md";
@@ -117,7 +122,10 @@ function resolve(paths,r,task,files,safePath,ordered){
   const replicaRefs=replica?["forge/replica/README.md",
     ...paths.filter(p=>/^\.agents\/skills\/replica-[a-z-]+\/SKILL\.md$/.test(p)&&
       !unmatched.includes(p))].filter(p=>files.exists(p)):[];
-  const relevant=[...new Set([...skills.map(s=>s.path),...skills.flatMap(s=>s.refs),...replicaRefs])].filter(p=>!authority.includes(p));
+  // These owner-approved operational skills are explicit opt-in references too.
+  // Never infer authority from arbitrary .agents files or load an unmatched path.
+  const engineeringRefs=paths.filter(p=>engineeringSkillPaths.includes(p)&&!unmatched.includes(p));
+  const relevant=[...new Set([...skills.map(s=>s.path),...skills.flatMap(s=>s.refs),...replicaRefs,...engineeringRefs])].filter(p=>!authority.includes(p));
   const sources=[...authority,...relevant].map(p=>{
     const bytes=files.read(p);
     return {path:p,sha256:hash(bytes),bytes:bytes.length};
@@ -143,7 +151,7 @@ function resolve(paths,r,task,files,safePath,ordered){
     reasoning:{effort,ownerEffort:task.ownerEffort??null,why:[intent,risk,uncertain?"resolve scope":critical?"critical dependency":"bounded scope"],
       escalate:"Unresolved dependencies, repeated failures or new risk",reduce:"After resolving uncertainty; respect owner settings"},
     visual:ui?{approvedReference:task.reference??null,review:["source","compile","render","physical device"],status:"unverified"}:null,
-    verification:["All mandatory CI and affected tests",...(replica||paths.some(p=>p.startsWith("forge/"))?["node forge/forge.cjs validate","node --test forge/*.test.cjs"]:[]),
+    verification:["All mandatory CI and affected tests",...(replica||engineeringRefs.length||paths.some(p=>p.startsWith("forge/"))?["node forge/forge.cjs validate","node --test forge/*.test.cjs"]:[]),
       ...(replica?["python3 -B -m unittest discover -s forge/replica/tests","Review forge/replica/README.md and licence provenance"]:[]),
       ...(paths.some(p=>described.test(p))?[productKnowledge]:[]),
       ...(paths.some(p=>p.endsWith(".md"))?["node --test tests/documentation.test.cjs"]:[]),

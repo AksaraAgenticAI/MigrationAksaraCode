@@ -55,7 +55,7 @@ test("a question about several features carries each of them",()=>{
 test("a route that sends only the core can still tell the experience features apart",()=>{
  const core=systemFor("Apa itu Liquid Touch dan Reverse Gravity?",{knowledgeIds:[]});
  assert.ok(!core.includes("PENGETAHUAN PRODUK RELEVAN"));
- assert.match(core,/Dynamic Island, Fluidity, Liquid Glass, tema, warna, wallpaper pegun dalam aplikasi/);
+ assert.match(core,/Dynamic Island, Fluidity, Liquid Glass, tema, dakwat automatik, wallpaper pegun dalam aplikasi/);
  assert.doesNotMatch(core,/Liquid Touch|Reverse Gravity/);
  // Not knowing a feature is not evidence that it does not exist.
  assert.match(core,/kata belum pasti; jangan nafikan kewujudannya atau gantikan dengan fungsi lain/);

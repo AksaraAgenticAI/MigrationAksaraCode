@@ -78,3 +78,13 @@ test("Journal is an editorial card directory separate from legal notices",()=>{
  assert.match(journal,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\),radius=20\.dp/);
  assert.doesNotMatch(journal,/assets\.open\("licenses/);
 });
+
+
+test("Journal uses the provider inline primary/secondary hierarchy, allowing long names to wrap",()=>{
+ const journal=page.slice(page.indexOf("@Composable private fun JournalCard"));
+ const provider=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AdaptiveMenuContent.kt");
+ assert.match(provider,/AksaraText\(name,Modifier\.alignByBaseline\(\),size=15f,line=20f,weight=600/);
+ assert.match(journal,/Row\(Modifier\.fillMaxWidth\(\),horizontalArrangement=Arrangement\.spacedBy\(6\.dp\)\)\{\s*AksaraText\(name,Modifier\.weight\(1f,fill=false\)\.alignByBaseline\(\),size=15f,line=20f,weight=600\)\s*AksaraText\(status,Modifier\.alignByBaseline\(\),size=12f,line=17f,weight=AksaraTypeRole\.STATUS\.weight,\s*color=uiTextColor\(AksaraUnifiedGlass\.primary\)\.copy\(alpha=\.7f\)\)\s*\}/);
+ assert.match(provider,/size=12f,line=17f,weight=AksaraTypeRole\.STATUS\.weight,\s*color=uiTextColor\(AksaraUnifiedGlass\.primary\)\.copy\(alpha=\.7f\)/);
+ assert.doesNotMatch(journal,/AksaraText\(status,size=/);
+});

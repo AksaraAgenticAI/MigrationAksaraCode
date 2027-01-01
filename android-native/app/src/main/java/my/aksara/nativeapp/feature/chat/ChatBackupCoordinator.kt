@@ -125,9 +125,15 @@ internal class ChatBackupCoordinator(
 
     /** A new phone has nothing to keep, so there the whole backup is the natural choice. */
     override suspend fun isEmpty():Boolean {
+        if(!ready())return false
+        val state=mutable.value
+        // Fresh installations contain three permanent starter sessions. They do
+        // not constitute user history until a real message is added. Keep the
+        // actual archive/backup intact, and never silently replace pending drafts.
+        if(DefaultPinnedChats.hasUserChatData(conversations(state),state.pendingDrafts.isNotEmpty()))return false
         val existing=inventory()
         return withContext(Dispatchers.IO){
-            existing.chats==0&&existing.notes==0&&existing.drafts==0&&existing.unreadableDrafts==0&&
+            existing.notes==0&&existing.drafts==0&&existing.unreadableDrafts==0&&
                 existing.voiceNotes==0&&voiceFolder.listFiles().orEmpty().isEmpty()&&
                 BackupSettings.read(::preferences).isEmpty()&&BackupArchive.pictures.values.none{File(app.filesDir,it).exists()}
         }

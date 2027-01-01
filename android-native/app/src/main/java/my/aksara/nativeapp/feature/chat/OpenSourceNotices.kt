@@ -253,8 +253,12 @@ private suspend fun <T> journalResponse(call:Call,read:(Response)->T):T =
 ){
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,border=androidx.compose.ui.graphics.Color.Transparent,readable=true){
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            AksaraText(name,size=15f,line=20f,weight=650)
-            AksaraText(status,size=11f,line=15f,weight=550,color=AksaraUnifiedGlass.secondary)
+            // Match ProviderRow's inline typography; keep the long reference name readable.
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                AksaraText(name,Modifier.weight(1f,fill=false).alignByBaseline(),size=15f,line=20f,weight=600)
+                AksaraText(status,Modifier.alignByBaseline(),size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,
+                    color=uiTextColor(AksaraUnifiedGlass.primary).copy(alpha=.7f))
+            }
             AksaraText(description,size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 AksaraText(credit,Modifier.weight(1f),size=11f,line=16f,color=AksaraUnifiedGlass.secondary)

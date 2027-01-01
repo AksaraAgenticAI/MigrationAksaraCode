@@ -397,6 +397,10 @@ test("Stage 4: Colors removed, stored swatches cleared idempotently, automatic i
  const appearance=read(main+"core/design/AksaraAppearance.kt");
  assert.match(appearance,/retiredSwatchKeys=listOf\("icon","accent","custom_icon_ink","custom_font_ink"/);
  assert.match(appearance,/if\(prefs\.getBoolean\("automatic_ink_v1",false\)!=true \|\| retiredSwatchKeys\.any\{prefs\.contains\(it\)\}\)/);
+ const application=read(main+"AksaraApplication.kt");
+ assert.match(application,/if\(processSuffix\(\).isEmpty\(\)\) \{[\s\S]*?RestoreRecovery.start\(this\)[\s\S]*?if\(RestoreRecovery.state.value==RestoreRecovery.State.READY\)\s*migrateRetiredAppearanceSwatches\(this\)/);
+ const recovery=read(main+"feature/backup/RestoreRecovery.kt");
+ assert.match(recovery,/journal.rollback[\s\S]*?migrateRetiredAppearanceSwatches\(context\)[\s\S]*?mutable.value=State.READY/);
  assert.doesNotMatch(appearance,/fun colors\(|storedAppearanceInk|restoreAppearanceInk/);
  assert.match(appearance,/uiIconAccent\(\):Color = AksaraThemeState\.foreground/);
  const snapshot=read(main+"core/design/AppearanceSnapshotProvider.kt");

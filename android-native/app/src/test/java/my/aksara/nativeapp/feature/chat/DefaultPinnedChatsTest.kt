@@ -31,6 +31,24 @@ class DefaultPinnedChatsTest {
         assertEquals("Old chat",marks.titles["user"])
         assertEquals("Random Thoughts",marks.titles[starter.id])
     }
+    @Test fun onlyExactEmptyStarterSessionsAreNotUserHistory(){
+        val starters=DefaultPinnedChats.starters(123L)
+        assertTrue(starters.all{DefaultPinnedChats.isPlaceholderSession(listOf(it))})
+        val sessions=starters.map{listOf(it)}
+        assertFalse(DefaultPinnedChats.hasUserChatData(sessions,false))
+        assertFalse(DefaultPinnedChats.hasUserChatData(emptyList(),false))
+        assertTrue(DefaultPinnedChats.hasUserChatData(sessions,true))
+        val anchor=starters.first()
+        val actual=Message("real","user","keep this")
+        assertTrue(DefaultPinnedChats.hasUserChatData(listOf(listOf(anchor,actual))+sessions.drop(1),false))
+        assertTrue(DefaultPinnedChats.hasUserChatData(sessions+listOf(listOf(actual)),false))
+        assertFalse(DefaultPinnedChats.isPlaceholderSession(listOf(anchor,Message("real","user","keep this"))))
+        assertFalse(DefaultPinnedChats.isPlaceholderSession(listOf(anchor.copy(text="personal text"))))
+        assertFalse(DefaultPinnedChats.isPlaceholderSession(listOf(anchor.copy(model=null))))
+        assertFalse(DefaultPinnedChats.isPlaceholderSession(listOf(anchor.copy(incomplete=true))))
+        assertFalse(DefaultPinnedChats.isPlaceholderSession(listOf(Message("ordinary","assistant",anchor.text))))
+        assertFalse(DefaultPinnedChats.isPlaceholderSession(emptyList()))
+    }
     @Test fun damagedArchiveIsNeverModified(){
         val damaged=SessionSnapshot(emptyList(),damagedSessions=1)
         assertEquals(damaged,DefaultPinnedChats.ensure(damaged,123L))

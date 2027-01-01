@@ -55,6 +55,7 @@
    },
    "ranked": [
     "memory-retrieval",
+    "conversation-history",
     "aksara-dashboard"
    ]
   },
@@ -311,7 +312,8 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "aksara-dashboard"
+    "aksara-dashboard",
+    "conversation-history"
    ]
   },
   {
@@ -611,9 +613,9 @@
    },
    "ranked": [
     "customization",
-    "creator-philosophy",
     "experience-design",
-    "settings-map"
+    "settings-map",
+    "sara-character"
    ]
   },
   {
@@ -2105,6 +2107,45 @@
     "feature-status",
     "local-runtimes",
     "aksara-dashboard"
+   ]
+  },
+  {
+   "id": "journal-owner-lock-ms",
+   "question": "Apa itu Open Source Journal?",
+   "expect": {
+    "first": "open-source-journal"
+   },
+   "ranked": [
+    "open-source-journal",
+    "settings-map",
+    "explore-content"
+   ]
+  },
+  {
+   "id": "permanent-chat-welcome-en",
+   "question": "Can I delete Welcome to Aksara chat?",
+   "expect": {
+    "first": "conversation-history"
+   },
+   "ranked": [
+    "conversation-history",
+    "chat-actions",
+    "memory-control"
+   ]
+  },
+  {
+   "id": "automatic-icon-ink-en",
+   "question": "How to change icon colors in Aksara?",
+   "expect": {
+    "includes": [
+     "customization"
+    ]
+   },
+   "ranked": [
+    "bisik-identity",
+    "sara-character",
+    "customization",
+    "conversation-history"
    ]
   }
  ]

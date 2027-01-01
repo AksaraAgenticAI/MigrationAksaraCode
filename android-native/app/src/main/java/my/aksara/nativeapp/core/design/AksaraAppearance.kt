@@ -58,6 +58,13 @@ internal fun clearRetiredSwatches(editor:android.content.SharedPreferences.Edito
     retiredSwatchKeys.forEach{editor.remove(it)}
     return editor.putBoolean("automatic_ink_v1",true)
 }
+/** Owner-process migration; safe to repeat after startup or authenticated recovery. */
+internal fun migrateRetiredSwatches(prefs:android.content.SharedPreferences) {
+    if(prefs.getBoolean("automatic_ink_v1",false)!=true || retiredSwatchKeys.any{prefs.contains(it)})
+        clearRetiredSwatches(prefs.edit()).apply()
+}
+internal fun migrateRetiredAppearanceSwatches(context:Context) =
+    migrateRetiredSwatches(context.applicationContext.getSharedPreferences("aksara_appearance_v1",Context.MODE_PRIVATE))
 internal fun automaticAppearanceForeground(theme:String,wallpaperLuminance:Float):Color =
     when(theme){"light"->AksaraVisualPolicy.lightPrimary;"dark"->Color.White;else->if(wallpaperLuminance>=.30f)Color.Black else Color.White}
 internal fun appearanceForegroundForTheme(theme:String,wallpaperLuminance:Float):Color =
@@ -174,8 +181,7 @@ internal class AksaraAppearanceController(context:Context) {
         private set
     init {
         // Idempotent migration: remove retired swatch values/flags only.
-        if(prefs.getBoolean("automatic_ink_v1",false)!=true || retiredSwatchKeys.any{prefs.contains(it)})
-            clearRetiredSwatches(prefs.edit()).apply()
+        migrateRetiredSwatches(prefs)
         // Persist the resolved wallpaper when a retired wallpaper (its replacement) or a missing one (the default) is restored.
         // Existing supported selections and valid imported photos remain untouched.
         if(prefs.getString("wallpaper",null)!=state.wallpaper)

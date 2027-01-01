@@ -57,6 +57,35 @@ test("a change to the product asks for its description to be checked",()=>{
 test("skills read current sources, never the archive",()=>{
   for(const s of registry.skills)for(const p of s.refs)a.ok(!p.startsWith("docs/archive/"),s.id+" "+p);
 });
+test("selected engineering skills are safe fingerprinted references, not authority",()=>{
+  const {reader,compile,resolve}=require("./adaptive.cjs");
+  const paths=["aksara-ci-evidence","aksara-independent-review","aksara-upstream-adoption"]
+    .map(name=>".agents/skills/"+name+"/SKILL.md");
+  for(const p of paths){
+    const result=route({},[p]);
+    a.deepEqual(result.unmatched,[]);
+    a.ok(result.skills.some(s=>s.id==="validation"));
+    a.ok(result.skills.some(s=>s.id==="research-product"));
+    a.equal(result.skills.some(s=>s.id==="runtime-security"),p.includes("upstream-adoption"));
+    a.ok(result.relevant.includes(p));
+    a.ok(!result.authority.includes(p));
+    a.ok(result.changedContracts.includes(p));
+    a.ok(result.verification.includes("node --test forge/*.test.cjs"));
+    a.ok(result.sources.some(s=>s.path===p&&/^[a-f0-9]{64}$/.test(s.sha256)));
+  }
+  // No repository write: simulate changed instruction bytes behind the existing reader.
+  const files=reader(),selected=paths[0],ordered=compile(registry,files.exists);
+  const changed={...files,read:p=>p===selected?Buffer.concat([files.read(p),Buffer.from("\nchanged fixture")]):files.read(p)};
+  const result=resolve([selected],registry,{},changed,require("./forge.cjs").safePath,ordered);
+  a.notEqual(result.fingerprint,route({},[selected]).fingerprint);
+  const ordinary=route();
+  a.ok(paths.every(p=>!ordinary.relevant.includes(p)&&!ordinary.authority.includes(p)));
+  const unregistered=structuredClone(registry);
+  unregistered.routes=unregistered.routes.filter(r=>r.prefix!==selected);
+  const unknown=plan([selected],unregistered);
+  a.ok(unknown.unmatched.includes(selected));
+  a.ok(!unknown.sources.some(s=>s.path===selected));
+});
 test("source candidates are bounded; stale reports excluded",()=>{
   const commit="abc",p="nested/path/A.kt",q="other/B.kt";
   const reports={graph:{commit,kotlin:{nodes:[p,q],edges:[{from:q,to:p}]}},

@@ -194,8 +194,8 @@ class PortalLayoutTest {
         compose.setContent { CompositionLocalProvider(LocalWorkspaceNavigation provides navigation) {
             exploreDirectory()
         }}
-        compose.onNodeWithTag("explore-grid").performScrollToNode(hasTestTag("dashboard-module-literature"))
-        compose.onNodeWithTag("dashboard-module-literature").assertIsDisplayed().performClick()
+        val cards=availableModules(DashboardModules.all){moduleResolves(compose.activity,it)}.distinctBy{it.category}
+        openExploreCard("literature",cards.indexOfFirst{it.id=="literature"})
         awaitExploreOption("literature")
         compose.onNodeWithText("Puisi Gaya Bebas").assertIsDisplayed()
         compose.onNodeWithTag("explore-option-literature").assertIsDisplayed().performClick()
@@ -212,10 +212,8 @@ class PortalLayoutTest {
             exploreDirectory()
         }}
         compose.onNodeWithText("Cortex Ubuntu LTS").performClick()
-        val grid=compose.onNodeWithTag("explore-grid")
-        for(module in cortexDestinations){
-            grid.performScrollToNode(hasTestTag("dashboard-module-${module.id}"))
-            compose.onNodeWithTag("dashboard-module-${module.id}").assertIsDisplayed().performClick()
+        for((index,module) in cortexDestinations.withIndex()){
+            openExploreCard(module.id,index)
             awaitExploreOption(module.id)
             compose.onNodeWithTag("explore-option-${module.id}").performClick()
             compose.runOnIdle{
@@ -290,6 +288,23 @@ class PortalLayoutTest {
         compose.onNodeWithText("Jawapan contoh").assertIsDisplayed()
         compose.onAllNodesWithText("Aksara").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Aksara").assertCountEquals(0)
+    }
+
+    /** The edge-effect grid reaches behind fixed chrome. A semantic node being
+     * "displayed" therefore does not mean its touch target is unobstructed.
+     * Position the real item, verify it clears both fixed bars, then tap it. */
+    private fun openExploreCard(id:String,index:Int){
+        assertTrue("Missing Explore card $id",index>=0)
+        val grid=compose.onNodeWithTag("explore-grid")
+        val card=compose.onNodeWithTag("dashboard-module-$id")
+        grid.performScrollToIndex(index)
+        compose.waitForIdle()
+        val selectors=compose.onNodeWithTag("dashboard-module-category-aksara").getUnclippedBoundsInRoot()
+        val nav=compose.onNodeWithTag("workspace-nav-explore").getUnclippedBoundsInRoot()
+        val bounds=card.assertIsDisplayed().assertHasClickAction().getUnclippedBoundsInRoot()
+        assertTrue("$id must be below the fixed selector: $bounds / $selectors",bounds.top>=selectors.bottom)
+        assertTrue("$id must be above the fixed navigation: $bounds / $nav",bounds.bottom<=nav.top)
+        card.performTouchInput{click()}
     }
 
     private fun awaitExploreOption(id:String){
