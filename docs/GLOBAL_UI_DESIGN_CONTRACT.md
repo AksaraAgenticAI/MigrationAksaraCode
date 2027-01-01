@@ -348,3 +348,5 @@ The former header Chat | Code selector is replaced by a bottom destination bar: 
 ### Main Chat Dashboard refinement (owner decision 2027-01-01)
 
 Main Chat Dashboard uses 80% of window width, capped at the existing 760 dp; Cortex Dashboard retains its existing geometry and tutorial controls. Pinned and Chats are separated by a subtle divider. Sections have stronger headings, chat rows have 48 dp minimum height and the active session uses the shared selected surface. Session management uses the accessible long-press action; pinned sessions retain their pin mark and Chats retains its section management menu. Search Messages and the accessible icon-only New Chat share a fixed footer, using the existing dashboard control material. Search continues to read on-device message content and titles, with existing semantic matching and scroll-to-message behavior. Keep the shared ScrollEdge, global appearance, Fluidity and optical kernel unchanged.
+
+Owner clarification (2027-01-01): the Core card label is **Persona**. The underlying editable Markdown document remains `Persona.md`; its file name does not need to appear on the card.

@@ -200,7 +200,9 @@ test("Unified header and Settings use actual Back icon and no decorative arrows 
 });
 test("New Chat stays fixed in the Dashboard while Session management is reached through Memory & Privacy",()=>{
   const s=read(main+"feature/dashboard/DashboardPanel.kt"),p=read(main+"feature/chat/AksaraSettings.kt"),c=read(main+"feature/chat/AksaraScreen.kt"),v=read(main+"feature/chat/ChatViewModel.kt");
-  assert.match(s,/AksaraButton\(uiLabel\("New Chat","Chat Baharu"\),onNewChat/);
+  assert.match(s,/val newChatLabel=uiLabel\("New Chat","Chat Baharu"\)/);
+  assert.match(s,/AksaraButton\("",onNewChat,[^\n]*testTag\("dashboard-new-chat"\)[^\n]*contentDescription=newChatLabel/);
+  assert.match(s,/icon="new-message"[^\n]*enabled=state.loaded&&!state.busy/);
   assert.match(c,/onNewChat=\{startNewChat\(\)\}/);
   assert.doesNotMatch(s,/Manage Memory & Session|Urus Sesi & Memori/);
   assert.match(p,/AksaraSettingsLine\(uiLabel\("Session","Sesi"\),"history",null,Modifier\.aksaraBouncyClick\(enabled=canEdit,onClick=onSessions\),canEdit\)/);
@@ -438,7 +440,10 @@ test("Phase IV shares provider overview, contextual Listen and simplified displa
  assert.match(listen,/TextToSpeech\(app\)/);
  assert.match(listen,/abandonAudioFocusRequest/);
  assert.match(s,/cancelSpeech\(\);stopListening\(\)/);
- assert.ok(dashboard.indexOf('AksaraButton(uiLabel("New Chat"')>dashboard.indexOf('DashboardContent(state'));
+ const footer=dashboard.indexOf('testTag("dashboard-footer")');
+ assert.ok(footer>dashboard.indexOf('DashboardContent(state'));
+ assert.ok(dashboard.indexOf('testTag("dashboard-new-chat")')>footer);
+ assert.ok(dashboard.indexOf('testTag("dashboard-new-chat")')<dashboard.indexOf('fun ColumnScope.DashboardContent'));
  assert.match(c,/packageCountLabel\(count,group.packages.size\)/);
  assert.match(counts,/count==total\) total.toString\(\)/);
  assert.match(c,/shellEnv\["AKSARA_ANDROID_RELEASE"\]=android.os.Build.VERSION.RELEASE/);
