@@ -480,6 +480,57 @@ for marker in s.timeline_markers:
 clips={name:[2*(start-1)+1,2*finish] for name,(start,finish) in clips.items()}
 s.render.fps=32
 end*=2
+# Listen to a distant sound, investigate, settle, then rub a sleepy cheek.
+start=end+1
+end+=384
+clips['Idle']=[start,end]
+for ob in all_tools+props:
+    visible(ob,start,False)
+for f in range(start,end+1):
+    s.frame_set(f)
+    t=(f-start)/32
+    def beat(at,width):
+        return ease(1-abs(t-at)/width)
+    def cue(a,b,c,d):
+        return ease((t-a)/(b-a))*ease((d-t)/(d-c))
+    breath=sin(2*pi*t/4)+.17*sin(2*pi*t/3)
+    hear=cue(.85,1.28,2.35,3.2)
+    peek=cue(4.25,5.1,5.65,6.8)
+    rub=cue(7.55,8.35,9.45,10.4)
+    settle=beat(10.5,.78)
+    pose('body',f,1.65*breath+3*peek,2*hear-3*rub,3*peek)
+    pose('head',f,-5*hear+7*peek+5*rub+2*settle,8*hear-8*peek+10*rub,13*hear-16*peek)
+    pose('tail',f,0,5*breath+14*beat(2.6,.7)+11*beat(6.3,.8)-5*rub,6*peek)
+    for i in (-1,1):
+        for k,bone in enumerate(('ear','earMid','earTip')):
+            lag=.074*k
+            twitch=beat(.95+lag,.22)-.42*beat(1.25+lag,.19)+beat(5.75+lag,.19)
+            bend=(11 if i<0 else -39)*cue(.84+lag,1.31+lag,2.14+lag,3.10+lag)
+            bend+=(-17 if i<0 else -15)*peek+(-19 if i<0 else 12)*rub
+            bend+=i*(3*breath-12*twitch+7*beat(10.38+lag,.35))
+            pose(f'{bone}{i}',f,3*breath+4*twitch,bend*(1,.67,.39)[k],i*4*hear)
+        arm=rig.pose.bones[f'arm{i}']
+        lift=rub if i==1 else 0
+        pose(arm.name,f,-64*lift)
+        # Rotate about shoulder, then translate the paw to its cheek contact.
+        home=Vector((.43*i,-.46,.41))
+        target=home.lerp(Vector((.65,-.63,1.29+.048*sin(13*t))),lift)
+        target.x+=.22*sin(pi*lift)*i
+        target.z+=.025*breath
+        arm.location=(0,0,0)
+        b.context.view_layer.update()
+        current=arm.matrix @ arm.bone.matrix_local.inverted() @ home
+        arm.location=arm.parent.matrix.to_3x3().inverted() @ (target-current)
+        arm.keyframe_insert('location',frame=f)
+    close=max(beat(2.96,.15),beat(6.0,.14),beat(6.31,.13),cue(8.2,8.45,9.37,9.71),beat(11.22,.18))
+    for lid,glint in zip(lids,lights):
+        lid.value=close
+        lid.keyframe_insert('value',frame=f)
+        glint.scale=Vector((.035,.014,.034))*max(0,1-2*close)
+        glint.keyframe_insert('scale',frame=f)
+    for key in mouth_controls:
+        key.value=.83-.74*hear-.54*peek+.15*rub
+        key.keyframe_insert('value',frame=f)
 (out/'clips.json').write_text(json.dumps(clips,indent=2))
 
 b.ops.object.camera_add(location=(1,-10,2.95))
@@ -487,15 +538,20 @@ s.camera = b.context.object
 s.camera.data.type = 'ORTHO'
 s.camera.data.ortho_scale = 3.55
 s.camera.rotation_euler = (Vector((0,0,1.45))-s.camera.location).to_track_quat('-Z','Y').to_euler()
-for p,power in [((-3,-4,6),550),((3,1,4),350)]:
+for p,power in [((-3,-4,6),550),((3,1,4),350),((3,-3,2),95)]:
     b.ops.object.light_add(type='AREA',location=p)
     light = b.context.object
     light.data.energy, light.data.size = power, 4
+    if power == 95:
+        light.data.energy=0
+        light.data.keyframe_insert("energy",frame=start-1)
+        light.data.energy=95
+        light.data.keyframe_insert("energy",frame=start)
     light.rotation_euler = (Vector((0,0,1))-light.location).to_track_quat('-Z','Y').to_euler()
 s.frame_end = end
-for label,f in [('Idle',1),('Ambient',97),('Working',161)]:
+for label,f in [('Idle',start),('Ambient',97),('Working',161)]:
     s.timeline_markers.new(label,frame=f)
-s.frame_set(1)
+s.frame_set(start)
 s.render.filepath = '//frames/'
 b.ops.wm.save_as_mainfile(filepath=str(out/'Bisik.blend'))
 # Optional still/rig validation keeps full animation rendering the default.

@@ -37,6 +37,10 @@ internal class SaraActor(seed: Int = 7) {
 
     val pose = VrmPose()
     private var time = 0.0
+    private val idleRandom = Random(seed xor 19317)
+    private var idleAt = 3.6
+    private var idleSide = 0
+    private var idleLength = 3.8
     private val goal = FloatArray(Bone.entries.size * 3); private val speed = FloatArray(goal.size); private val at = FloatArray(goal.size)
     private val fingerGoal = floatArrayOf(.25f, .25f); private val fingerAt = floatArrayOf(.25f, .25f)
     private val handMotion = SaraHandMotion()
@@ -112,6 +116,27 @@ internal class SaraActor(seed: Int = 7) {
         stand()
         if (time > sideAt) { side = -side; sideAt = time + 5 + random.nextDouble() * 5 }
         hands()
+        // Offset the hands in time. Leave quiet pauses and yield to real cues.
+        if (speaking || listening || thinking || music || touch) idleAt = time + 3.6
+        if (time >= idleAt + idleLength) {
+            idleAt = time + 3.0 + idleRandom.nextDouble()*5.5
+            idleLength = 3.2 + idleRandom.nextDouble()*2.3
+            idleSide = 1-idleSide
+        }
+        val phase = ((time-idleAt)/idleLength).toFloat()
+        val idle = smooth(phase*3f)*smooth((1f-phase)*2.8f)
+        for (i in 0..1) {
+            val lift = if (i == idleSide) idle else 0f
+            pose.reachWeight[i] = ease(pose.reachWeight[i], lift, 6f)
+            if (lift > 0f) {
+                val sign = if (i == 0) -1f else 1f
+                lean(if (i == 0) Bone.LEFT_SHOULDER else Bone.RIGHT_SHOULDER,0f,sign*.055f*lift,-sign*.045f*lift)
+                lean(if (i == 0) Bone.LEFT_FOREARM else Bone.RIGHT_FOREARM,-.09f*lift,sign*.72f*lift,-sign*.08f*lift)
+                lean(if (i == 0) Bone.LEFT_HAND else Bone.RIGHT_HAND,-.28f*lift,sign*.16f*lift,sign*.12f*lift)
+                lean(Bone.CHEST, .014f*lift,sign*.04f*lift,0f)
+                fingerGoal[i] -= .15f*lift
+            }
+        }
         // The head: to one side when she listens, away and up when she thinks, a small nod with her own words.
         val nod = sin(time * 2.1).toFloat() * .035f * heard * (if (singing) .4f else 1f)
         val headX = when { thinking -> -.09f; listening -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod

@@ -43,7 +43,7 @@ Ambient, Liquid Glass kernel, reduced-motion accessibility and lifecycle.
 - [ ] Device playback of every clip and real Sara in Voice Chat, Dengar, music,
   touch, imported VRM and reduced motion mode. Review hand silhouette, clipping,
   gestures, shoulders and fingers in multiple camera positions.
-- [ ] If visual acceptance fails, refine gestures, add contact-aware arm/hand
+- [ ] Refine gestures and extend the idle arm solver to contact-aware hand
   inverse kinematics using actual VRM bone axes, limits and target geometry,
   and iterate with physical device recordings. No claim of complete IK yet.
 - [ ] Extend full-body animations with authored pose/contact sequences, secondary
@@ -66,3 +66,26 @@ Sara's pure motion and packaged-rig regression tests are in the existing Android
 JVM test tree. The local workspace cannot clone the full Git repository due to
 a certificate failure and has no Kotlin compiler/Android SDK; CI must establish
 compilation and tests. Device acceptance is explicitly outstanding.
+
+## Idle and rendering follow-up
+
+Bisik's 12-second Idle (384 frames at 32 fps) follows a distant sound, looks
+aside, rubs one cheek and rests. The Blender idle uses key, fill and rim lights
+and existing shape keys. Other packaged actions retain their existing lighting.
+
+Sara's native GLES 3 path keeps four-weight linear blend skinning, facial
+morph targets and derivative-based tangent-space normal maps when the model
+supplies them. A two-bone solver refines idle arm targets with the authored
+elbow plane and clamps unreachable targets. It does not implement kitten contact.
+The key casts a depth map with nine PCF samples for opaque and cutout geometry.
+The fill and back lights and GGX specular term preserve the existing toon
+base. Roughness is estimated by material role. An incomplete shadow framebuffer
+falls back to unshadowed rendering.
+
+For local mesh inspection, set either Android log tag before recreating the
+Sara renderer. Use adb shell setprop log.tag.SaraWire DEBUG for triangle
+edges over opaque surfaces or adb shell setprop log.tag.SaraUV DEBUG for a
+24-cell checker. Set the tag to WARN and reopen Sara to restore normal rendering.
+Neither diagnostic is shown by default. Inspect hair cutouts, finger contact,
+shadows, cheek motion and eye highlights on the actual device. The header
+plays baked images, so runtime mesh diagnostics apply only to Sara.

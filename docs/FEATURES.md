@@ -4,7 +4,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ## Features
 
-**Bisik** is the official mascot and product visual identity, not another AI model. Its header animation follows native activity and interaction states, with articulated ears and 32 fps clips produced from the original rig. Sara uses independent digit and thumb motion with wrist follow-through in the existing VRM actor. Sara is a separate voice avatar; Cortex retains its own logo. See [Bisik branding](BISIK_BRANDING.md).
+**Bisik** is the official mascot and product visual identity, not another AI model. Its header animation follows native activity and interaction states, with a 12-second idle, articulated ears and 32 fps clips produced from the original rig. Sara uses two-bone idle arm targeting, independent digit and thumb motion with wrist follow-through in the existing VRM actor. Sara is a separate voice avatar; Cortex retains its own logo. See [Bisik branding](BISIK_BRANDING.md).
 
 ### Chat and AI
 

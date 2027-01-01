@@ -21,6 +21,7 @@ internal class VrmPose {
     // Offsets are additive to the legacy whole-hand grip; absent detail stays neutral.
     val fingerOffset = FloatArray(30)
     val fingerSpread = FloatArray(10)
+    val reachWeight = FloatArray(2)
     val thumbOpposition = FloatArray(2)
     val face = HashMap<String, Float>()
     /** Brows, eyes and mouth apart, for a file that has them (VrmModel.FINE); empty when only whole faces are meant. */
@@ -88,6 +89,34 @@ internal class VrmRig(val model: VrmModel) {
         Rot.mul(turn, node * 4, q, 0, model.turn, node * 4)
     }
 
+    private fun reach(side: String, amount: Float) {
+        if (amount <= .0001f) return
+        val arm = model.bones[side+"UpperArm"] ?: return
+        val fore = model.bones[side+"LowerArm"] ?: return
+        val hand = model.bones[side+"Hand"] ?: return
+        fun point(i: Int) = ArmPoint(world[i*16+12],world[i*16+13],world[i*16+14])
+        val root = point(arm)
+        val wrist = point(hand)-root
+        val sign = if (model.first) 1f else -1f
+        val target = wrist + ArmPoint(-wrist.x*.55f,.048f*span,sign*.068f*span)*amount
+        val solution = solveArm(point(fore)-root,wrist,target) ?: return
+        fun align(node: Int, child: Int, end: ArmPoint) {
+            val a = (point(child)-point(node)).unit()
+            val b = (end-point(node)).unit()
+            Rot.between(q,0,a.x,a.y,a.z,b.x,b.y,b.z)
+            Rot.mul(r,0,q,0,spun,node*4)
+            val parent = model.parent[node]
+            if (parent >= 0) {
+                Rot.inverse(q,0,spun,parent*4)
+                Rot.mul(turn,node*4,q,0,r,0)
+            } else r.copyInto(turn,node*4)
+            Rot.normalize(turn,node*4)
+            spread()
+        }
+        align(arm,fore,root+solution.first)
+        align(fore,hand,root+solution.second)
+    }
+
     fun apply(pose: VrmPose, seconds: Float) {
         for (b in Bone.entries) { val node = bones[b.ordinal]; if (node >= 0 && b != Bone.LEFT_EYE && b != Bone.RIGHT_EYE) { val o = b.ordinal * 3; bend(node, pose.turns[o], pose.turns[o + 1], pose.turns[o + 2]) } }
         fingers.forEachIndexed { side, digits ->
@@ -109,6 +138,8 @@ internal class VrmRig(val model: VrmModel) {
         }
         val hip = bones[Bone.HIPS.ordinal]; place[hip * 3 + 1] = model.place[hip * 3 + 1] + pose.rise * span; place[hip * 3] = model.place[hip * 3] + (if (model.first) pose.shift else -pose.shift) * span
         face(pose); spread()
+        reach("left", pose.reachWeight[0])
+        reach("right", pose.reachWeight[1])
         val time = seconds.coerceIn(0f, .1f)
         if (!rested) { springs.forEach { it.rest() }; repeat(90) { step(1 / 60f) }; rested = true }
         else { var left = time; while (left > 1e-4f) { val part = min(left, 1 / 60f); step(part); left -= part } }

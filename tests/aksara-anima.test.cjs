@@ -3,7 +3,7 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
 const assets=path.join(__dirname,"../android-native/app/src/main/assets/bisik");
-const frames={Idle:96,Ambient:64,Greeting:64,Thinking:64,Waiting:96,Reading:64,Writing:64,Searching:64,Listening:64,Speaking:64,Translating:64,Dreaming:96,Sleeping:96,Remembering:64,Completed:64,Error:64,Cancelled:64,Open:36,Typing:64,Close:28};
+const frames={Idle:384,Ambient:64,Greeting:64,Thinking:64,Waiting:96,Reading:64,Writing:64,Searching:64,Listening:64,Speaking:64,Translating:64,Dreaming:96,Sleeping:96,Remembering:64,Completed:64,Error:64,Cancelled:64,Open:36,Typing:64,Close:28};
 test("all Bisik Anima clips retain state routing, canvas and wall-clock duration at 32 fps",()=>{
  const routes=JSON.parse(fs.readFileSync(path.join(assets,"states.json"),"utf8"));
  assert.equal(Object.keys(routes).length,31);
