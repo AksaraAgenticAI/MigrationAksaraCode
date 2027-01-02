@@ -23,6 +23,10 @@ To decide with it:
 - What happens when the earlier chat is deleted, or its data erased, while the session is still on. Deleted words must not come back through the session.
 - The Shared Brain, which today lets Aksara explain the loss as intended behaviour.
 
+## The Voice Chat caption shows formatting marks
+
+Seen in a screenshot of the same release: a heading in an answer appears in the caption with its asterisks, as `**2. Voice context**`. Small. Not examined.
+
 ## From Sentinel (07)
 
 See "Notes for project 08" in [AKSARA_SENTINEL.md](AKSARA_SENTINEL.md).
