@@ -3,6 +3,7 @@ package my.aksara.nativeapp.feature.voice
 import android.Manifest
 import android.app.NotificationManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
@@ -12,7 +13,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
+import androidx.test.uiautomator.UiObject2
 import java.io.File
 import my.aksara.engine.voice.VoiceRouteChoice
 import my.aksara.engine.voice.VoiceState
@@ -63,14 +64,35 @@ class VoiceSessionDeviceTest {
         }
     }
 
-    /** The emulator draws Sara in software, at times a second and a half for one frame, and can lose a tap meanwhile.
-     * A lost one is tapped again, as a person would. What has to appear is found by what only the next page has. */
-    private fun tapUntil(target:BySelector,next:BySelector):Boolean {
-        repeat(4){
-            device.findObject(target)?.click()
-            if(device.wait(Until.hasObject(next),15_000))return true
+    /** The emulator draws Sara in software, a second or more for one frame. The test can then keep an old copy of the
+     * page and never see what has opened (2027-01-02: the log shows the settings open, the search did not find them in
+     * twenty seconds). Every look therefore starts from a fresh copy. */
+    private fun seen(what:BySelector,ms:Long=30_000):UiObject2? {
+        val end=SystemClock.elapsedRealtime()+ms
+        while(true){
+            if(Build.VERSION.SDK_INT>=34)phone.uiAutomation.clearCache()
+            device.findObject(what)?.let{return it}
+            if(SystemClock.elapsedRealtime()>=end)return null
+            SystemClock.sleep(250)
         }
-        return false
+    }
+    private fun gone(what:BySelector):Boolean {
+        val end=SystemClock.elapsedRealtime()+30_000
+        while(seen(what,0)!=null){if(SystemClock.elapsedRealtime()>=end)return false;SystemClock.sleep(250)}
+        return true
+    }
+    /** What was on the screen and in its tree when something was missing. */
+    private fun missing(name:String):Nothing {
+        shot("missing");device.dumpWindowHierarchy(File(File(context.getExternalFilesDir(null),"evidence"),"voice-missing.xml"))
+        throw AssertionError("no $name")
+    }
+    /** Taps [target] until [next] is there; it is only tapped again while a fresh look still shows the old page. */
+    private fun tapUntil(target:BySelector,next:BySelector,name:String):UiObject2 {
+        repeat(3){
+            (seen(target)?:missing(name)).click()
+            seen(next)?.let{return it}
+        }
+        missing(name)
     }
 
     @Test fun theBarAndItsSettingsStandClearOfEachOther(){
@@ -83,21 +105,21 @@ class VoiceSessionDeviceTest {
             main{state=quiet;appearance=AksaraAppearanceController(context).apply{theme(theme)}}
             ActivityScenario.launch(VisualTestActivity::class.java).use{scenario->
                 scenario.onActivity{it.setContent{CompositionLocalProvider(LocalAksaraAppearance provides appearance){VoiceScreen(state)}}}
-                fun find(name:String)=checkNotNull(device.wait(Until.findObject(By.desc(name)),20_000)?:device.findObject(By.text(name))){"$theme: no $name"}
+                fun find(name:String)=seen(By.desc(name))?:missing("$name, $theme")
                 find("Mute microphone");SystemClock.sleep(6000);shot("$theme-bar")
                 if(theme=="light"){
                     main{state=quiet.copy(phase="paused",mic=false,micLevel=0f)}
                     SystemClock.sleep(1500);shot("$theme-muted");main{state=quiet}
                 }
-                find("Voice settings").click()
-                val row=checkNotNull(device.wait(Until.findObject(By.text("Audio Device")),20_000)){"$theme: no settings"}
+                tapUntil(By.desc("Voice settings"),By.text("Audio Device"),"settings, $theme")
                 SystemClock.sleep(3000);shot("$theme-settings")
+                val row=seen(By.text("Audio Device"))?:missing("settings, $theme")
                 assertTrue("the settings stand above the bar",row.visibleBounds.bottom<=find("Mute microphone").visibleBounds.top)
-                assertTrue("$theme: no devices",tapUntil(By.text("Audio Device"),By.text("Audio Diagnostics")))
+                tapUntil(By.text("Audio Device"),By.text("Audio Diagnostics"),"devices, $theme")
                 SystemClock.sleep(3000);shot("$theme-device")
                 if(theme=="light"){
                     find("Voice settings").click()
-                    assertTrue("the same button closes them",device.wait(Until.gone(By.text("Audio Diagnostics")),20_000))
+                    assertTrue("the same button closes them",gone(By.text("Audio Diagnostics")))
                 }
             }
         }
@@ -110,11 +132,10 @@ class VoiceSessionDeviceTest {
             main{appearance=AksaraAppearanceController(context).apply{theme("light")}}
             ActivityScenario.launch(VisualTestActivity::class.java).use{scenario->
                 scenario.onActivity{it.setContent{CompositionLocalProvider(LocalAksaraAppearance provides appearance){VoiceScreen(VoiceState(phase="listening",ready=true,capturingAudio=true))}}}
-                checkNotNull(device.wait(Until.findObject(By.desc("Voice settings")),20_000)).click()
-                assertTrue("$name: no settings",device.wait(Until.hasObject(By.text("Language")),20_000))
+                tapUntil(By.desc("Voice settings"),By.text("Language"),"settings, $name")
                 SystemClock.sleep(3000);shot("$name-settings")
-                val end=checkNotNull(device.findObject(By.desc("Mute microphone"))).visibleBounds
-                val title=checkNotNull(device.findObject(By.text("Language"))){"$name: no settings"}.visibleBounds
+                val end=(seen(By.desc("Mute microphone"))?:missing("microphone, $name")).visibleBounds
+                val title=(seen(By.text("Language"))?:missing("settings, $name")).visibleBounds
                 assertFalse("$name: settings over the bar",android.graphics.Rect.intersects(title,end))
             }
         }
