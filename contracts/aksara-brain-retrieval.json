@@ -1260,8 +1260,8 @@
    "ranked": [
     "product-history",
     "camera-media",
+    "selected-text",
     "memory-control",
-    "retired-features",
     "aksara-dashboard"
    ]
   },
@@ -1301,8 +1301,8 @@
    "ranked": [
     "offline-use",
     "integrated-apps",
-    "memory-retrieval",
-    "web-research"
+    "aksara-graph",
+    "memory-retrieval"
    ]
   },
   {
@@ -1541,8 +1541,7 @@
     "first": "bisik-identity"
    },
    "ranked": [
-    "bisik-identity",
-    "sara-character"
+    "bisik-identity"
    ]
   },
   {
@@ -1555,7 +1554,7 @@
     "sara-origin",
     "bisik-identity",
     "sara-dance",
-    "sara-character"
+    "open-source-journal"
    ]
   },
   {
@@ -1567,8 +1566,8 @@
    "ranked": [
     "sara-origin",
     "execution-editor-debugger",
-    "retired-features",
-    "creator-philosophy"
+    "creator-philosophy",
+    "retired-features"
    ]
   },
   {
@@ -2126,8 +2125,8 @@
     "live-translation",
     "dreaming-memory",
     "integrated-apps",
-    "document-intelligence",
     "today-library",
+    "document-intelligence",
     "voice-audio"
    ]
   },
@@ -2138,8 +2137,7 @@
     "first": "bisik-identity"
    },
    "ranked": [
-    "bisik-identity",
-    "sara-character"
+    "bisik-identity"
    ]
   },
   {

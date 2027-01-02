@@ -473,6 +473,17 @@ if '--brand' in args:
     s.render.filepath = str(out/'brand.png')
     b.ops.render.render(write_still=True)
     sys.exit()
+if '--web' in args:
+    # The moments of Graph, for bisik_web.py.
+    for ob in every: ob.hide_render = True
+    state = bisik_acts.still(); bisik_acts.simulate(bisik_acts.WEB,state,bisik_acts.WEB.seconds*2)
+    frames = bisik_acts.simulate(bisik_acts.WEB,state,bisik_acts.WEB.seconds)
+    (out/'web').mkdir(parents=True,exist_ok=True)
+    for n,at in enumerate(bisik_acts.WEB_MOMENTS):
+        stand('Idle',frames[at])
+        s.render.filepath = str(out/f'web/{n:02}.png')
+        b.ops.render.render(write_still=True)
+    sys.exit()
 for name,frames in made.items():
     if names and name not in names: continue
     act = name[:-2] if name.endswith('In') else name

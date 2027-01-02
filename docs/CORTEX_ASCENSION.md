@@ -77,39 +77,39 @@ QEMU results are from the workstation of release 844 with runtime 1.40.2, unless
 
 | Feature | Check | QEMU | ARM64 CI | PHONE |
 |---|---|---|---|---|
-| System calls: about 55, among them `mmap`, `mprotect`, signals, `fork`, `posix_spawn`, pipes, locks, sockets | `calls.c` | Pass; 3 fail on 1.30.11 | Not run | Not tested |
-| Workspace made under 1.30.11, opened under 1.40.2 | `migration.sh` | Pass, 7 of 7 | Not run | Not tested |
-| ELF loading: shebang scripts, static C and Go programs, damaged and foreign files | `elf_scripts`, `elf_static`, `elf_damaged` | Pass (1 + 11 + 2 s) | Not run | Not tested |
-| Program chains through shells, `env`, `xargs`, `find` | `exec_chain` | Pass (51 s) | Not run | Not tested |
-| Dynamic linking: shared libraries, `$ORIGIN`, a C extension of Python | `c_make`, `python_extension` | Pass (15 + 162 s) | Not run | Not tested |
-| Threads, processes and shared memory in Python and Node | `python_extension`, `node_workers` | Pass (162 + 10 s) | Not run | Not tested |
-| Hard links: content, size, rename, removal | `hard_links` | Pass (2 s) | Not run | Not tested |
-| Git: commit, branch, merge, local clone, worktree, `fsck` | `git_repository` | Pass (26 s) | Not run | Not tested |
-| Six programs writing one SQLite database | `sqlite_concurrent` | Pass (3 s) | Not run | Not tested |
-| C with Make | `c_make` | Pass (15 s) | Not run | Not tested |
-| C++ with CMake | `cpp_cmake` | Pass (46 s) | Not run | Not tested |
-| Rust with Cargo | `rust_cargo` | Pass (64 s) | Not run | Not tested |
-| Go module with tests | `go_module` | Pass (243 s) | Not run | Not tested |
-| Static Go program that makes calls Android refuses | `static_go_refusals` | Ran (75 s), but emulation does not refuse the calls | Not run; the base runtime must fail it | Not tested; 1.30.11 failed |
-| TypeScript 7.1.2: version, compile and run, type error | `typescript` | Pass (18 s), same limit | Not run; the base runtime must fail it | Not tested; 1.30.11 failed |
-| Java, compiled and run from a JAR | `java_jar` | Pass (62 s) | Not run | Not tested |
-| pnpm project with links | `pnpm_links` | Pass (51 s) | Not run | Not tested |
-| Packages: install, upgrade, remove, and upgrades interrupted part-way | `packages` | Pass (41 s) | Not run | Not tested |
-| Backup and restore, cut and damaged archives, existing files kept, hard links still shared | `backup` | Pass (20 s) | Not run | Not tested |
-| Archives with hostile paths and links | `hostile_archives` | Pass (3 s) | Not run | Not tested |
-| A full file system | `no_space` | Pass (3 s) | Not run | Not tested |
-| `tmux` session kept after its terminal closes | `tmux_persistence` | Pass (4 s) | Not run | Not tested |
-| OpenCode, `rg`, `jq`, `uv` start | `agent_tools` | Pass (5 s) | Not run | Not tested |
-| Debugger | `debugger` | Skipped: needs a real ARM64 processor | Not run | Not tested |
-| Cortex Doctor, full | `aksara-doctor-functional` | PASS 19, FAIL 0 (both runtimes) | Not run | Not tested |
-| OpenCode tasks: answer, approve, refuse, edit, outside the project, stop, start again | `agent.py` | Pass, 8 of 8, twice (see the note) | Not run | Not tested |
-| Load: 300 threads, 150 programs at once, a 256 MB file, nothing left behind | `stress.py` | Pass | Not run | Not tested |
+| System calls: about 55, among them `mmap`, `mprotect`, signals, `fork`, `posix_spawn`, pipes, locks, sockets | `calls.c` | Pass; 3 fail on 1.30.11 | Pass | Not tested |
+| Workspace made under 1.30.11, opened under 1.40.2 | `migration.sh` | Pass, 7 of 7 | Pass | Not tested |
+| ELF loading: shebang scripts, static C and Go programs, damaged and foreign files | `elf_scripts`, `elf_static`, `elf_damaged` | Pass (1 + 11 + 2 s) | Pass | Not tested |
+| Program chains through shells, `env`, `xargs`, `find` | `exec_chain` | Pass (51 s) | Pass | Not tested |
+| Dynamic linking: shared libraries, `$ORIGIN`, a C extension of Python | `c_make`, `python_extension` | Pass (15 + 162 s) | Pass | Not tested |
+| Threads, processes and shared memory in Python and Node | `python_extension`, `node_workers` | Pass (162 + 10 s) | Pass | Not tested |
+| Hard links: content, size, rename, removal | `hard_links` | Pass (2 s) | Pass | Not tested |
+| Git: commit, branch, merge, local clone, worktree, `fsck` | `git_repository` | Pass (26 s) | Pass | Not tested |
+| Six programs writing one SQLite database | `sqlite_concurrent` | Pass (3 s) | Pass | Not tested |
+| C with Make | `c_make` | Pass (15 s) | Pass | Not tested |
+| C++ with CMake | `cpp_cmake` | Pass (46 s) | Pass | Not tested |
+| Rust with Cargo | `rust_cargo` | Pass (64 s) | Pass | Not tested |
+| Go module with tests | `go_module` | Pass (243 s) | Pass | Not tested |
+| Static Go program that makes calls Android refuses | `static_go_refusals` | Ran (75 s), but emulation does not refuse the calls | Pass; the base runtime fails it, as it must | Not tested; 1.30.11 failed |
+| TypeScript 7.1.2: version, compile and run, type error | `typescript` | Pass (18 s), same limit | Pass; the base runtime fails it, as it must | Not tested; 1.30.11 failed |
+| Java, compiled and run from a JAR | `java_jar` | Pass (62 s) | Pass | Not tested |
+| pnpm project with links | `pnpm_links` | Pass (51 s) | Pass | Not tested |
+| Packages: install, upgrade, remove, and upgrades interrupted part-way | `packages` | Pass (41 s) | Pass | Not tested |
+| Backup and restore, cut and damaged archives, existing files kept, hard links still shared | `backup` | Pass (20 s) | Pass | Not tested |
+| Archives with hostile paths and links | `hostile_archives` | Pass (3 s) | Pass | Not tested |
+| A full file system | `no_space` | Pass (3 s) | Pass | Not tested |
+| `tmux` session kept after its terminal closes | `tmux_persistence` | Pass (4 s) | Pass | Not tested |
+| OpenCode, `rg`, `jq`, `uv` start | `agent_tools` | Pass (5 s) | Pass | Not tested |
+| Debugger | `debugger` | Skipped: needs a real ARM64 processor | Pass | Not tested |
+| Cortex Doctor, full | `aksara-doctor-functional` | PASS 19, FAIL 0 (both runtimes) | Pass | Not tested |
+| OpenCode tasks: answer, approve, refuse, edit, outside the project, stop, start again | `agent.py` | Pass, 8 of 8, twice (see the note) | Pass | Not tested |
+| Load: 300 threads, 150 programs at once, a 256 MB file, nothing left behind | `stress.py` | Pass | Pass | Not tested |
 
 Note on OpenCode: under emulation its first answer can take longer than the 15 seconds the bridge allows, and then the task ends with a time-out (2 of 5 tasks in one run). The result above was made with a longer limit; the shipped limit is unchanged and is what ARM64 CI uses.
 
 `hard_links` and `git_repository` fail on 1.30.11.
 
-CI results come from `Cortex runtime on ARM64` (`.github/workflows/cortex-runtime-arm64.yml`), which has not run yet.
+CI results come from `Cortex runtime on ARM64` (`.github/workflows/cortex-runtime-arm64.yml`), 98 of 98 passed, none skipped ([run](https://github.com/AksaraAgenticAI/MigrationAksaraCode/actions/runs/53307612053/job/165087310147)). The number counts parts, such as each group of `calls.c` and `stress.py`, so it is larger than the table.
 
 Differences from ordinary Ubuntu that are intended upstream: a file without execute permission becomes executable when it is started; an interpreter line that names another script by a relative path is not supported.
 
@@ -158,8 +158,6 @@ Installer stages and their recovery, working directory resolution, shell text re
 ## Not proven
 
 - Runtime 1.40.2 on a phone, and there: Android's own seccomp filter, SELinux, memory tagging, 16 KB pages, heat, battery, background limits, keyboards.
-- The debugger: emulation cannot trace a program. ARM64 CI runs it.
-- The download and attestation of the 1.40.2 package, until the workflow runs.
 - A real model provider. The agent was tested with a stand-in on the same machine.
 - `pnpm`, `cargo`, `go` and `pip` against their public registries; the checks work offline. TypeScript comes from two packages with fixed checksums.
 - Chromium, Playwright and desktop programs.

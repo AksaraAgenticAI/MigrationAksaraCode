@@ -691,7 +691,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         if(!proposal.memory){
                             AksaraText(proposal.server, size = 13f, weight = 600)
                             if(proposal.endpoint.isNotBlank())AksaraText(proposal.endpoint, size = if(proposal.save)13f else 10f, color = AksaraUnifiedGlass.secondary)
-                            AksaraText(proposal.tool, size = 12f)
+                            AksaraText(if(proposal.engineering)approvalScope(proposal.tool,uiLabel("en","ms")=="en") else proposal.tool, size = 12f)
                         }
                         var showExactData by remember(proposal.id){mutableStateOf(false)}
                         if(proposal.disclosure&&proposal.disclosureSummary.isNotBlank()){

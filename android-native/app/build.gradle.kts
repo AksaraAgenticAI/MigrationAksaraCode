@@ -291,12 +291,16 @@ abstract class OpenSourceInventory : DefaultTask() {
         val known = groovy.json.JsonSlurper().parse(rules.get().asFile) as Map<String, Any?>
         @Suppress("UNCHECKED_CAST") fun Any?.table() = this as Map<String, Map<String, Any?>>
         val target = output.get().asFile.resolve("open-source").apply { deleteRecursively(); mkdirs() }
+        fun rows(name: String) = lists.get().asFile.resolve(name).readLines().drop(1).filter(String::isNotBlank).map { it.split('\t') }
+        val ledger = rows("components.tsv").filter { it[0] == "APK" }
         val components = (known["components"].table() + known["on_request"].table()).values.mapNotNull { row ->
             @Suppress("UNCHECKED_CAST") val journal = row["journal"] as Map<String, String>? ?: return@mapNotNull null
-            mapOf("name" to row["name"], "version" to row["version"], "licence" to row["licence"], "source" to row["source"]) + journal
+            // The ledger names a work with what was packaged along: "Editor, from Concat".
+            val packed = ledger.firstOrNull { it[1] == row["name"] || it[1].startsWith("${row["name"]}, ") }
+            mapOf("name" to row["name"], "version" to row["version"], "licence" to row["licence"], "source" to row["source"],
+                "files" to (packed?.get(4)?.toLong() ?: 0L), "bytes" to (packed?.get(5)?.toLong() ?: 0L)) + journal
         }
-        fun rows(name: String) = lists.get().asFile.resolve(name).readLines().drop(1).filter(String::isNotBlank).map { it.split('\t') }
-        // One form for every list: name, version, licence, and where it belongs or comes from.
+        // One form for every list: name, version, licence, where it belongs or comes from, and its address where one is stated.
         val counts = linkedMapOf<String, Int>()
         fun save(name: String, rows: List<List<String>>) {
             counts[name] = rows.size
@@ -315,7 +319,7 @@ abstract class OpenSourceInventory : DefaultTask() {
             "Read the licence of each of these libraries and add it to library_overrides in ci/license-rules.json:\n" + unread.joinToString("\n")
         }
         @Suppress("UNCHECKED_CAST")
-        save("parts", (known["parts"] as List<Map<String, String>>).map { listOf(it.getValue("name"), "", it.getValue("licence"), it.getValue("inside")) })
+        save("parts", (known["parts"] as List<Map<String, String>>).map { listOf(it.getValue("name"), "", it.getValue("licence"), it.getValue("inside"), it.getValue("source")) })
         save("modules", rows("embedded-native.tsv").map { listOf(it[1], it[2], it[3], it[0]) })
         save("ubuntu", rows("ubuntu-packages.tsv").map { listOf(it[0], it[1], it[3], "") })
         save("workstation", rows("workstation-packages.tsv").map { listOf(it[1], it[2], it[3], it[0]) })

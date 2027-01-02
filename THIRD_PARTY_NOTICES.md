@@ -101,6 +101,10 @@ The Kuala Lumpur illustration in When the Rain Remembers was generated for Aksar
 
 A Parliament of Kittens and Rose in the Mist, with their depth, closed-eye and leaf pictures, were generated for Aksara on 2026-12-25 and are not photographs of a real place or of real animals. They were made with Z-Image Turbo (Apache-2.0) and its Qwen3-4B text encoder (Apache-2.0), measured with Depth Anything V2 Small (Apache-2.0) and enlarged with Real-ESRGAN (BSD-3-Clause). None of these programs or models is shipped. The AGSL shaders and the behaviour of the kittens are Aksara's own code.
 
+### Pictures in Graph
+
+The picture of Shaiful Ridhwan is theirs, and the picture of Jenna was supplied by the owner for Aksara; they are not covered by the licence of the source code. The picture of Sara is a crop of Aksara's own rendering of the model named under Sara. The lioness is a crop, made brighter, of a [photo by Mutebi Ivan Junior](https://wordpress.org/photos/photo/5046a2101d/) in the WordPress Photo Directory, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The web and the application tiles were drawn for Aksara.
+
 ## Free Fallback provider marks
 
 Local, monochrome vectors only; nothing is loaded remotely. Names and marks belong to their owners and are used solely to identify the service.

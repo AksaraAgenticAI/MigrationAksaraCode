@@ -143,12 +143,17 @@ test('A card never says its own name twice',()=>{
  for(const [,name,line] of cards)for(const word of name.split(' '))assert.ok(!line.split(' ').some(other=>stem(other)===stem(word)),`${name}: ${line}`);
 });
 
-test('every Explore logo is black and white', () => {
+// Owner, 2 January 2027: the tile of Cortex alone has a colour, and every tile has the same dark background.
+test('every Explore logo is black and white except Cortex, on one background', () => {
   const folder = path.join(__dirname, '..', 'android-native/app/src/main/res/drawable');
   const logos = fs.readdirSync(folder).filter(name => /^dashboard_.*\.xml$/.test(name));
-  assert.equal(logos.length, 23);
+  assert.equal(logos.length, 24);
   for (const name of logos) {
-    for (const [, hex] of fs.readFileSync(path.join(folder, name), 'utf8').matchAll(/"#(?:[0-9A-F]{2})?([0-9A-F]{6})"/gi)) {
+    const xml = fs.readFileSync(path.join(folder, name), 'utf8');
+    assert.equal(xml.split('M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z').length, 2, `${name} has one background`);
+    if (name === 'dashboard_cortex.xml') continue;
+    assert.match(xml, /startColor="#141518" android:endColor="#4A4C52"/, name);
+    for (const [, hex] of xml.matchAll(/"#(?:[0-9A-F]{2})?([0-9A-F]{6})"/gi)) {
       const channels = [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16));
       assert.ok(Math.max(...channels) - Math.min(...channels) <= 24, `${name} has the colour #${hex}`);
     }
@@ -163,8 +168,8 @@ test("Explore cards show a single category line above the original logo and defe
  assert.match(directory,/DashboardCard\(item,heights\[index\],fit\)[\s\S]*category=item.category/);
  assert.match(directory,/ExploreMenu\(title,modules,[\s\S]*openModule\(context,module\)/);
  // Owner, 2 January: a window over Explore or Core is in focus, and the page behind it is blurred like behind every other window.
- assert.match(directory,/windowOpen=category!=null\|\|openList!=null\|\|licences/);
- assert.match(directory,/DirectoryWindows\([^\n]*\n\s*openList\?\.let[\s\S]*?OpenSourceNoticesPage[\s\S]*?ExploreMenu\(/);
+ assert.match(directory,/windowOpen=category!=null\|\|openList!=null\|\|licences\|\|works/);
+ assert.match(directory,/DirectoryWindows\([^\n]*\n[\s\S]*?if\(list!=null\)OpenSourceListPage[\s\S]*?OpenSourceNoticesPage[\s\S]*?OpenSourceJournalPage[\s\S]*?ExploreMenu\(/);
  assert.match(directory,/fun DirectoryWindows\([\s\S]*?AksaraModalFocusLayer\(scene,focus/);
  assert.match(panel,/modules.filter\{it.category==title\}/);
 });

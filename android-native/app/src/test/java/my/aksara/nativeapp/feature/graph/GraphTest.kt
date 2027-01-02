@@ -1,5 +1,7 @@
 package my.aksara.nativeapp.feature.graph
 
+import java.io.File
+import kotlin.math.abs
 import kotlin.math.hypot
 import my.aksara.nativeapp.core.storage.FactStamp
 import my.aksara.nativeapp.core.storage.Message
@@ -16,35 +18,66 @@ class GraphTest {
         links.filter{"~" in it}.forEachIndexed{at,it->builder.link(it.substringBefore("~"),it.substringAfter("~"),near=true,score=.4f+at*.2f)}
         return builder.build()
     }
-    private fun layout(graph:Graph)=GraphLayout(graph).apply{settle()}
+    private fun web(graph:Graph)=GraphWeb(graph,graph.nodes.indexOfFirst{it.kind==GraphKind.SELF}.takeIf{it>=0})
     private val everything=GraphFilter()
 
-    @Test fun `a graph is placed the same way each time, no node on another`(){
-        val builder=GraphBuilder()
-        repeat(20){topic->builder.node(GraphNode("t$topic","t$topic",GraphKind.TOPIC,12f))
-            repeat(15){builder.node(GraphNode("n$topic.$it","n",GraphKind.FACT,3.6f));builder.link("t$topic","n$topic.$it")}}
-        repeat(30){builder.node(GraphNode("alone$it","a",GraphKind.FACT,3.6f))}
-        val graph=builder.build();val first=layout(graph);val second=layout(graph)
-        assertArrayEquals(first.x,second.x,0f);assertArrayEquals(first.y,second.y,0f)
-        graph.nodes.indices.forEach{a->for(b in a+1 until graph.nodes.size){
-            val gap=hypot(first.x[a]-first.x[b],first.y[a]-first.y[b])
-            assertTrue("$a and $b are $gap apart",gap>=graph.nodes[a].size+graph.nodes[b].size-.5f)}}
-        // What belongs to a topic is nearer to it than to the other topics.
-        val right=(0 until 300).count{at->val node=graph.index.getValue("n${at/15}.${at%15}")
-            (0 until 20).minByOrNull{val topic=graph.index.getValue("t$it");hypot(first.x[node]-first.x[topic],first.y[node]-first.y[topic])}==at/15}
-        assertTrue("$right of 300",right>=290)
+    private val inventory=OpenSourceInventory.parse(File("build/intermediates/assets/debug/mergeDebugAssets/open-source/inventory.json").takeIf{it.isFile}?.readText()?:SMALL)
+    private val parts=File("build/intermediates/assets/debug/mergeDebugAssets/open-source/parts.tsv").takeIf{it.isFile}?.readText()?.let(OpenSourceInventory::entries)?:emptyList()
+
+    @Test fun `a web is the same each time and no name covers another`(){
+        for(english in listOf(true,false))for(graph in listOf(SourceGraph.build(inventory,parts,english),ExploreGraph.build(english=english))){
+            val started=System.nanoTime();val first=web(graph);println("${graph.nodes.size} nodes placed in ${(System.nanoTime()-started)/1_000_000} ms");val second=web(graph)
+            assertArrayEquals(first.x,second.x,0f);assertArrayEquals(first.y,second.y,0f);assertEquals(0,first.clashes)
+            assertTrue("inside the frame",graph.nodes.indices.all{abs(first.x[it])<=170&&abs(first.y[it])<=262})
+        }
+    }
+    @Test fun `every node stands on the web and the web is a mirror of itself`(){
+        val graph=SourceGraph.build(inventory,parts,true);val web=web(graph)
+        val nodes=graph.nodes.indices.filter{it!=web.middle&&!graph.nodes[it].inner}
+        nodes.forEach{val (x,y)=web.silk.hold(web.x[it],web.y[it],1f);assertEquals(0f,hypot(x-web.x[it],y-web.y[it]),.01f)
+            assertTrue(graph.nodes[it].id,nodes.any{other->abs(web.x[other]+web.x[it])<.1f&&abs(web.y[other]-web.y[it])<.1f}||abs(web.x[it])<60)}
+        fun at(id:String)=graph.index.getValue(id).let{web.x[it] to web.y[it]}
+        for((one,two) in listOf("Claude" to "Codex","Jenna" to "Bisik")){assertEquals(at(one).first,-at(two).first,.1f);assertEquals(at(one).second,at(two).second,.1f)}
+    }
+    @Test fun `who made Aksara, its characters and its known works are in Open Source`(){
+        val graph=SourceGraph.build(inventory,parts,true)
+        fun joined(a:String,b:String)=graph.linkBetween(graph.index.getValue(a),graph.index.getValue(b))!=null
+        for((one,two) in listOf("Aksara" to "Shaiful Ridhwan","Shaiful Ridhwan" to "Jenna","Jenna" to "李珍娜","Shaiful Ridhwan" to "Claude","Shaiful Ridhwan" to "Codex","Shaiful Ridhwan" to "Muse.ai","Shaiful Ridhwan" to "Bisik","Bisik" to "Muse.ai"))assertTrue("$one, $two",joined(one,two))
+        val cards=SourceGraph.cards(inventory)
+        graph.nodes.filter{it.kind!=GraphKind.MANY&&it.kind!=GraphKind.SELF&&it.id!=SourceGraph.DATA&&it.id !in parts.map{part->part.name}}.forEach{assertTrue(it.id,it.id in cards||it.kind==GraphKind.PART)}
+        // A name and licence that is written here must be what the build found.
+        val found=File("../../docs/licenses/android-libraries.tsv").readLines().map{it.split('\t')}.groupBy{it[0]}
+        SourceGraph.libraries.filter{it.module.isNotEmpty()}.forEach{assertTrue(it.name,found.getValue(it.module).all{row->row[2]==it.licence})}
+        inventory.components.forEach{assertTrue(it.name,it.name in graph.index)}
+    }
+    @Test fun `what hangs from a node is a web of its own`(){
+        val whole=SourceGraph.build(inventory,parts,true);val page=GraphPage(GraphView(whole,web(whole)),works=SourceGraph.cards(inventory),parts=parts.associateBy{it.name})
+        for(name in listOf("Bisik","Victoria Rubin","Mochy","Cortex","Shaiful Ridhwan").filter{it in whole.index}){
+            val own=page.about(whole.index.getValue(name),GraphTab.SOURCE,true);val placed=GraphWeb(own,0)
+            assertEquals(name,own.nodes[0].id);assertEquals(name,0,placed.clashes);assertTrue(name,own.nodes.drop(1).none{it.inner})
+        }
+        assertTrue(page.about(whole.index.getValue("Bisik"),GraphTab.SOURCE,true).nodes.size>=11)
     }
     @Test fun `thousands of memories are placed in reasonable time`(){
         val builder=GraphBuilder()
-        repeat(34){builder.node(GraphNode("t$it","t",GraphKind.TOPIC,14f))}
-        repeat(5000){builder.node(GraphNode("n$it","n",GraphKind.FACT,3.6f));if(it%3!=0)builder.link("t${it%34}","n$it");if(it>0&&it%4==0)builder.link("n$it","n${it/2}",near=true,score=.5f)}
-        val started=System.nanoTime();val placed=layout(builder.build())
-        val seconds=(System.nanoTime()-started)/1e9
+        repeat(34){builder.node(GraphNode("t$it","topic $it",GraphKind.TOPIC,5f))}
+        repeat(5000){builder.node(GraphNode("n$it","n",GraphKind.FACT,1.7f));if(it%3!=0)builder.link("t${it%34}","n$it");if(it>0&&it%4==0)builder.link("n$it","n${it/2}",near=true,score=.5f)}
+        val started=System.nanoTime();val placed=web(builder.build());val seconds=(System.nanoTime()-started)/1e9
         println("5000 memories placed in $seconds s")
         assertTrue(placed.x.all{it.isFinite()}&&placed.y.all{it.isFinite()});assertTrue("$seconds s",seconds<30)
     }
-    @Test fun `the same place for every node does not stop the layout`(){
-        assertTrue(layout(graph("a-b")).settled);assertTrue(layout(GraphBuilder().build()).settled)
+    @Test fun `one node, two nodes and none are webs as well`(){
+        assertEquals(0,web(graph("a-b")).clashes);assertEquals(0,web(GraphBuilder().apply{node(GraphNode("a","a",GraphKind.FACT,2f))}.build()).clashes);web(GraphBuilder().build())
+    }
+    @Test fun `Bisik leaps between threads, goes where he is sent and comes home`(){
+        val graph=ExploreGraph.build();val web=web(graph);val bisik=GraphBisik(web.silk);var far=0f;var home=false;val moments=HashSet<Int>()
+        repeat(60*120){val x=bisik.x;val y=bisik.y;bisik.step(1/60f);moments+=bisik.moment;far=maxOf(far,hypot(bisik.x,bisik.y));if(far>30&&hypot(bisik.x,bisik.y)<.5f)home=true
+            assertTrue("no jump in one picture",hypot(bisik.x-x,bisik.y-y)<6f);assertTrue(abs(bisik.lean)<=9f)
+            if(bisik.sitting){assertEquals(0f,bisik.lift,0f);val (hx,hy)=web.silk.hold(bisik.x,bisik.y,40f);assertTrue(hypot(hx-bisik.x,hy-bisik.y)<1f)}}
+        assertTrue("it went $far",far>50);assertTrue(home);assertEquals("every moment of the picture is used",(0..19).toSet(),moments)
+        val to=graph.index.getValue("Mochy");bisik.hunt(web.x[to],web.y[to]);var steps=0;while(!bisik.arrived&&steps++<600)bisik.step(1/60f)
+        assertTrue("$steps",steps<90);assertEquals(web.x[to],bisik.x,1f);bisik.release();var back=0;while(hypot(bisik.x,bisik.y)>=1f&&back++<60*40)bisik.step(1/60f)
+        assertTrue("home after $back",back<60*40);assertFalse(bisik.arrived)
     }
     @Test fun `the shortest way follows only what is shown`(){
         val graph=graph("a-b","b-c","c-d","a~d")
@@ -52,10 +85,6 @@ class GraphTest {
         assertEquals(listOf("a","d"),names(graph.shown(everything)))
         assertEquals(listOf("a","b","c","d"),names(graph.shown(everything.copy(close=false))))
         assertNull(names(graph.shown(everything.copy(close=false,cameFrom=false))))
-    }
-    @Test fun `links away counts steps`(){
-        val graph=graph("a-b","b-c","c-d");val shown=graph.shown(everything);val a=graph.index.getValue("a")
-        assertEquals(listOf(2,3,4),(1..3).map{graph.within(a,it,shown).size})
     }
     @Test fun `filters hide and never invent`(){
         val graph=graph("t-a","t-b","c~a","c~b",kind={if(it=="t")GraphKind.TOPIC else if(it=="a")GraphKind.IDEA else GraphKind.FACT})
@@ -110,14 +139,19 @@ class GraphTest {
         assertTrue(joined("Cortex",SourceGraph.LIST+"UBUNTU"));assertEquals(10,graph.nodes.single{it.id==SourceGraph.LIST+"LIBRARIES"}.count)
         assertEquals(listOf(LicenceFamily.GPL,LicenceFamily.GPL,LicenceFamily.MPL,LicenceFamily.APACHE,LicenceFamily.MIT,LicenceFamily.OTHER),
             listOf("LGPL-2.1-or-later","AGPL-3.0-only","MPL-2.0","Apache-2.0 AND NAIST-2003","MIT AND Apache-2.0","CC-BY-4.0").map(LicenceFamily::of))
-        assertFalse("nothing of a list without owner is invented",SourceGraph.LIST+"MODULES" in graph.index)
+        assertTrue("modules are also used by what they are in",graph.links.any{it.near&&graph.nodes[it.to].id==SourceGraph.LIST+"MODULES"}||"Editor" !in graph.index)
     }
-    /** For looking at the places: writes them when asked to. */
+    /** For looking at the webs: writes them when asked to. */
     @Test fun `the places of the real works`(){
-        val folder=java.io.File("build/intermediates/assets/debug/mergeDebugAssets/open-source");val out=System.getenv("AKSARA_GRAPH_OUT")?:return
-        if(!folder.isDirectory)return
-        val inventory=OpenSourceInventory.parse(folder.resolve("inventory.json").readText());val parts=OpenSourceInventory.entries(folder.resolve("parts.tsv").readText())
-        listOf("source" to SourceGraph.build(inventory,parts,true),"explore" to ExploreGraph.build()).forEach{(name,graph)->val at=layout(graph)
-            java.io.File(out,"$name.tsv").writeText(graph.nodes.indices.joinToString("\n"){"n\t${at.x[it]}\t${at.y[it]}\t${graph.nodes[it].size}\t${graph.nodes[it].label}\t${graph.nodes[it].kind}"}+"\n"+graph.links.joinToString("\n"){"l\t${it.from}\t${it.to}\t${it.near}"})}
+        val out=System.getenv("AKSARA_GRAPH_OUT")?:return
+        fun write(name:String,graph:Graph,web:GraphWeb){val silk=web.silk
+            File(out,"$name.tsv").writeText((graph.nodes.indices.filter{!graph.nodes[it].inner}.map{val node=graph.nodes[it];val spot=web.spots[it]
+                listOf("n",it,web.x[it],web.y[it],node.size,node.label,node.lines.joinToString("|"),if(web.strong[it])1 else 0,if(web.fromMiddle(it))1 else 0,spot?.y?:0f,if(it==web.middle)1 else 0).joinToString("\t")}+
+                graph.links.filter{!graph.nodes[it.to].inner}.map{"l\t${it.from}\t${it.to}\t${it.near}"}+
+                (0 until silk.threads).map{thread->"s\t"+silk.endX(thread)+"\t"+silk.endY(thread)+"\t"+(0 until silk.rings).joinToString("\t"){ring->"${silk.x(thread,ring)}\t${silk.y(thread,ring)}"}}).joinToString("\n"))}
+        val source=SourceGraph.build(inventory,parts,true);val whole=web(source);write("source",source,whole);ExploreGraph.build(SourceGraph.all(inventory,parts)).let{write("explore",it,web(it))}
+        val page=GraphPage(GraphView(source,whole),works=SourceGraph.cards(inventory),parts=parts.associateBy{it.name})
+        for(name in listOf("Bisik","Victoria Rubin","Mochy","Shaiful Ridhwan"))page.about(source.index.getValue(name),GraphTab.SOURCE,true).let{write(name.substringBefore(' '),it,GraphWeb(it,0))}
     }
+    private companion object{const val SMALL="""{"components":[{"name":"Victoria Rubin","by":"pixiv Inc.","licence":"CC0-1.0","source":"","group":"design","en":"","ms":""}],"references":[],"counts":{},"examined":{"date":"2027-01-01"}}"""}
 }

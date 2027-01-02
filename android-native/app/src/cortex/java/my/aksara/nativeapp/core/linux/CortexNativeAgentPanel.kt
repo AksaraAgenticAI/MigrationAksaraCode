@@ -707,7 +707,7 @@ internal fun CortexSharedAgentApproval(slot:CortexSlot,controller:CortexNativeAg
             text={
                 Column(Modifier.heightIn(max=280.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     controller.projectApprovalLabel(slot)?.let{Text(it,color=uiTextColor(agentMuted),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                    if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
+                    if(approval.description.isNotBlank())Text(my.aksara.nativeapp.feature.chat.approvalScope(approval.description,uiLabel("en","ms")=="en"),color=uiTextColor(agentText),fontSize=12.sp)
                     SelectionContainer{Text(approval.command,color=uiTextColor(agentText),fontSize=12.sp,lineHeight=17.sp,fontFamily=FluidityTypography.mono,
                         modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AksaraUnifiedGlass.muted.copy(alpha=.14f)).padding(horizontal=8.dp,vertical=6.dp))}
                     if(s.approvalSending)Text(uiLabel("Sending decision…","Menghantar keputusan…"),color=uiTextColor(agentMuted),fontSize=11.sp)
