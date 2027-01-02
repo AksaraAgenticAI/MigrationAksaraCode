@@ -54,6 +54,7 @@ internal class ChatLocalEraseCoordinator(
                 app.cacheDir.listFiles().orEmpty().filter{it.name.startsWith("voice-note-")&&it.extension=="m4a"}.forEach{check(it.delete()||!it.exists())}
             }
             withContext(Dispatchers.IO){check(my.aksara.nativeapp.feature.core.PersonaProfile.reset(app)){"Persona deletion failed"}}
+            withContext(Dispatchers.IO) { my.aksara.nativeapp.core.network.InstallationToken.erase() }
             workspaceCheckpoint.erase()
             derivedContext.awaitPendingClear()
             derivedContext.clearDerivedContext()

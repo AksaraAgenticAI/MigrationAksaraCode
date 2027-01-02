@@ -19,7 +19,8 @@ internal object SharedHttp {
     private val gatewayLanguage = Interceptor { chain ->
         val request = chain.request()
         chain.proceed(if (request.url.host !in InstallationToken.gatewayHosts()) request
-            else request.newBuilder().header("Accept-Language", appText("en", "ms")).build())
+            // Voice brings its token itself; what it sends is proven here.
+            else InstallationToken.proven(request.newBuilder().header("Accept-Language", appText("en", "ms")).build()))
     }
     val base: OkHttpClient by lazy {
         OkHttpClient.Builder()
