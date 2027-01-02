@@ -42,6 +42,8 @@ object TranscriptEvidence {
 
     /** The chosen language can be mixed with names and words of another, but its own script carries the sentence. */
     private fun fits(text:String,language:String):Boolean {
+        // "你不能cost": two scripts inside one word is a recogniser that lost its way, not a borrowed word.
+        if(language!="zh"&&MIXED_WORD.containsMatchIn(text))return false
         var own=0;var other=0
         text.codePoints().forEach{c->
             if(Character.isLetter(c))when(Character.UnicodeScript.of(c)){
@@ -76,6 +78,7 @@ object TranscriptEvidence {
     private fun words(text:String)=text.lowercase().replace(HAN," $0 ").split(NOT_WORD).filter{it.isNotEmpty()}
 
     private val WHITE=Regex("""\s+""")
+    private val MIXED_WORD=Regex("""[\p{L}&&[^\p{IsLatin}]]\p{IsLatin}|\p{IsLatin}[\p{L}&&[^\p{IsLatin}]]""")
     private val HAN=Regex("""\p{IsHan}""")
     private val NOT_WORD=Regex("""[^\p{L}\p{N}]+""")
     /** FLEURS Malay speakers reach 15 letters a second; excited speech about 22. */

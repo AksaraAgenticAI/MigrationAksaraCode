@@ -18,7 +18,7 @@ Three smaller faults were found on the way: a transcript that never came left Ak
 ## How it works now
 
 ```
-AudioRecord 16 kHz (Android AEC, NS, AGC)
+AudioRecord 16 kHz (Android echo cancellation only)
   → SpeechGate: Silero VAD 6.3 on the phone, EchoGuard, start and end of speech
   → VoiceTurns: the only owner of turns
   → WebSocket (manual turns) → Netlify Server → ILMU ASR
@@ -37,6 +37,8 @@ AudioRecord 16 kHz (Android AEC, NS, AGC)
 - **Quiet connections** are kept open with 20 ms of silence every 25 seconds, which is cleared and so never transcribed.
 
 Settings → Audio shows it as **Silero Engine**. It is always on and is not one of the three engines to choose from, because it writes no words.
+
+- **Sound for a recogniser, not for an ear.** Noise suppression and automatic gain are off; echo cancellation stays. [Android's own advice](https://source.android.com/docs/core/audio/implement-pre-processing) is not to suppress noise for speech recognition. The microphone has a buffer of one second and a thread of its own, because sound that is read too late is lost silently. The diagnostics count such losses.
 
 If the detector cannot be loaded, Voice Chat says so and hold-to-talk still works.
 
@@ -60,7 +62,18 @@ Rooms: 560 recordings of ESC-50 (28 kinds, the half that was not used for choosi
 | Sentences split by a pause, clear / fan at 5 dB | 18% / 44% | 8% / 16% (joined again) |
 | Detector, per 32 ms of sound | – | about 0.13 ms |
 
-The detector was chosen by the same test on the other half of the recordings. The older Silero model of the offline recogniser let 23% of household sounds through with that recogniser's values, and 9% with stricter ones; version 6.3 let about 1% through. It costs 1.25 MB. RNNoise and WebRTC's audio processing were not added: a second noise suppressor after Android's changes the voice for the recogniser, and the detector alone reached the goal.
+What the treatment of the sound costs, in wrong words. 32 Malay sentences of the FLEURS test set, read by Aksara's offline Malay recogniser, with WebRTC's suppressor and gain standing in for the phone's (ILMU may react differently):
+
+| Sound | Wrong words |
+|---|---:|
+| Clean | 11.5% |
+| Bluetooth band (8 kHz) | 12.1% |
+| The same, suppressed twice and with automatic gain, as until 2 January | 15.1% |
+| Fan at 10 dB | 16.8% |
+| The same, suppressed twice and with automatic gain | 20.9% |
+| 120 ms lost about once a second | 21.3% |
+
+The detector was chosen by the same test on the other half of the recordings. The older Silero model of the offline recogniser let 23% of household sounds through with that recogniser's values, and 9% with stricter ones; version 6.3 let about 1% through. It costs 1.25 MB. RNNoise and WebRTC's audio processing were not added: a noise suppressor changes the voice for the recogniser, and the detector alone reached the goal.
 
 Regression tests (`engine/voice/src/test`) use the same code: a minute each of silence, fan, air conditioner, wind and household sound on three routes give no turn and no phase change; one sentence gives one turn in every room; twenty minutes of talk in a noisy room stay in order; interrupting, echo, stale results, and "hello, hello" that must never become a Mandarin sentence, an unrelated caption or an invented prompt.
 

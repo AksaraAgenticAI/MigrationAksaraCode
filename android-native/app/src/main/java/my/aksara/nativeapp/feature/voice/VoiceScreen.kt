@@ -299,8 +299,8 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         AksaraText(uiLabel("PCM MIC 16 kHz · output 48 kHz · frame ","PCM MIC 16 kHz · output 48 kHz · bingkai ")+state.captureFrameMs+"ms",
                             size=10f,color=AksaraColors.muted)
                         AksaraText("AEC "+(if(state.echoCancellation)"ON" else uiLabel("Unavailable","Belum tersedia"))+
-                            " · Noise "+(if(state.noiseSuppression)"ON" else uiLabel("Unavailable","Belum tersedia"))+
-                            " · AGC "+(if(state.automaticGainControl)"ON" else uiLabel("Unavailable","Tidak tersedia"))+
+                            " · Noise "+(if(state.noiseSuppression)"ON" else "OFF")+
+                            " · AGC "+(if(state.automaticGainControl)"ON" else "OFF")+
                             uiLabel(" · MIC level "," · Aras MIC ")+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
                         val trace=state.trace;val turns=trace.turns
@@ -310,6 +310,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         AksaraText(uiLabel("Heard / sent / asked","Didengar / dihantar / ditanya")+": "+turns.opened+" / "+turns.committed+" / "+turns.submitted,size=10f,color=AksaraColors.muted)
                         AksaraText(uiLabel("Not speech / doubtful text / late results","Bukan suara / teks diragui / keputusan lewat")+": "+turns.notSpeech+" / "+turns.doubtful+" / "+turns.stale,size=10f,color=AksaraColors.muted)
                         AksaraText(uiLabel("Interruptions / answers resumed / route changes","Pencelahan / jawapan disambung / tukar laluan")+": "+turns.held+" / "+turns.resumed+" / "+trace.routeChanges,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Sound lost / longest wait","Bunyi hilang / tunggu paling lama")+": "+trace.soundLost+" / "+trace.longestReadGapMs+" ms",size=10f,color=AksaraColors.muted)
                         trace.transitions.takeLast(8).let{recent->
                             val last=recent.lastOrNull()?.atMs?:0L
                             recent.forEach{AksaraText("-"+(last-it.atMs)+" ms · "+it.from.wire+" → "+it.to.wire+" · "+it.why.take(60),size=10f,color=AksaraColors.muted)}

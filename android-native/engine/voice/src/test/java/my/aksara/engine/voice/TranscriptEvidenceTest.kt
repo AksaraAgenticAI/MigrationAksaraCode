@@ -24,6 +24,9 @@ class TranscriptEvidenceTest {
     @Test fun mandarinIsWelcomeWhenItIsChosen() {
         assertEquals(Verdict.Said("你好，你好"),judge("你好，你好",language="zh"))
         assertEquals(Verdict.Said("帮我打开 WhatsApp"),judge("帮我打开 WhatsApp",1_400,"zh"))
+        // From the owner's phone: "aku cuma nak cakap test voice detection" in Malay came back as this.
+        assertEquals(Verdict.Doubtful(Doubt.OTHER_LANGUAGE),judge("你不能cost aku pengah cash vostu pixel",3_000))
+        assertEquals(Verdict.Said("打开WhatsApp"),judge("打开WhatsApp",1_400,"zh"))
         assertEquals("one borrowed word",Verdict.Said("apa maksud 加油 dalam bahasa Melayu"),judge("apa maksud 加油 dalam bahasa Melayu",2_200))
     }
     @Test fun shortMalayAnswersAreKept() {

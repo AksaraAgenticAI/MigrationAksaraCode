@@ -9,6 +9,7 @@ import android.media.audiofx.NoiseSuppressor
 import android.media.audiofx.AutomaticGainControl
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import okhttp3.*
 import java.io.IOException
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -64,7 +66,9 @@ data class VoiceTrace(
     val speechProbability:Float=0f,val noiseFloorDb:Float=-60f,
     /** Microphones and recogniser connections open in this process, and recordings Android reports. One each is right. */
     val captures:Int=0,val connections:Int=0,val androidRecordings:Int=0,
-    val routeChanges:Int=0,val deviceSampleRate:Int?=null
+    val routeChanges:Int=0,val deviceSampleRate:Int?=null,
+    /** The longest the microphone waited to be read, and how often that was longer than its buffer holds. */
+    val longestReadGapMs:Long=0,val soundLost:Int=0
 )
 
 /** A terminal GLM (or eligible Adaptive fallback) answer with its actual provider/model. */
@@ -623,7 +627,9 @@ class LiveVoiceClient(
         val input = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(16000)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
-            .setBufferSizeInBytes(maxOf(3200, minInput * 2)).build()
+            // Sound that is not read in time is lost without a word. Room for a second costs no delay: a read returns
+            // as soon as its own few milliseconds are there.
+            .setBufferSizeInBytes(maxOf(VoiceAudioPolicy.CAPTURE_BUFFER_BYTES, minInput * 2)).build()
         recorder = input // teardown owns even an uninitialized native handle
         liveCaptures.incrementAndGet()
         check(input.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord failed." }
@@ -634,12 +640,10 @@ class LiveVoiceClient(
             if(active(id))scope.launch{updateObservedRoute(id)}
         },Handler(Looper.getMainLooper()))
         if (AcousticEchoCanceler.isAvailable()) echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
-        if (NoiseSuppressor.isAvailable()) noise = runCatching { NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
-        if (AutomaticGainControl.isAvailable()) gain = runCatching {
-            AutomaticGainControl.create(input.audioSessionId)?.also { effect ->
-                try { effect.enabled = true } catch (e: Exception) { effect.release(); throw e }
-            }
-        }.getOrNull()
+        // Made for the ear of a caller. They thin out the consonants a recogniser needs, and a headset has already done
+        // it once. Android turns the suppressor on by itself for calls, so it is taken in order to turn it off.
+        if (NoiseSuppressor.isAvailable()) noise = runCatching { NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = false } }.getOrNull()
+        if (AutomaticGainControl.isAvailable()) gain = runCatching { AutomaticGainControl.create(input.audioSessionId)?.apply { enabled = false } }.getOrNull()
         mutable.value = mutable.value.copy(echoCancellation = echo?.enabled == true,
             noiseSuppression = noise?.enabled == true, automaticGainControl = gain?.enabled == true)
         val minOutput = AudioTrack.getMinBufferSize(IlmuVoiceTransport.OUTPUT_HZ, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -734,8 +738,14 @@ class LiveVoiceClient(
                 }
             }
         }
-        microphoneJob = scope.launch {
+        // A thread of its own, ahead of drawing and downloads: a microphone cannot wait its turn.
+        val captureThread = Executors.newSingleThreadExecutor { work ->
+            Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO); work.run() }, "AksaraVoiceCapture")
+        }.asCoroutineDispatcher()
+        microphoneJob = scope.launch(captureThread) {
             val frame = ByteArray(1920)
+            val bufferMs = input.bufferSizeInFrames / 16L
+            var readAt = 0L
             var rejected = 0
             var routeSampled = false
             var levelAt = 0L
@@ -757,6 +767,7 @@ class LiveVoiceClient(
                 val shouldCapture=selected.ready&&VoiceAudioPolicy.captureAllowed(selected.mic,selected.pushToTalk,selected.talkHeld)&&
                     !focusSuspended&&!correctionPending
                 if(!shouldCapture){
+                    readAt=0L
                     if(input.recordingState==AudioRecord.RECORDSTATE_RECORDING)runCatching{input.stop()}
                     mutable.update{if(active(id))it.copy(micLevel=0f,capturingAudio=false)else it}
                     // No periodic 20ms work while parked. State changes wake immediately;
@@ -775,6 +786,13 @@ class LiveVoiceClient(
                     catch(e:SecurityException){if(active(id))recover(id,"Microphone permission is unavailable.",false);break}
                     catch(e:Exception){if(active(id))recover(id,"Microphone disconnected.",true);break}
                 if (n < 0) { if (active(id)) recover(id, "AudioRecord read: " + n, true); break }
+                val readNow=clockMs()
+                val gapMs=if(readAt==0L)0L else readNow-readAt
+                readAt=readNow
+                if(gapMs>bufferMs||gapMs>state.value.trace.longestReadGapMs)mutable.update{
+                    it.copy(trace=it.trace.copy(longestReadGapMs=maxOf(it.trace.longestReadGapMs,gapMs),
+                        soundLost=it.trace.soundLost+(if(gapMs>bufferMs)1 else 0)))
+                }
                 // The headset's microphone takes a moment. Until then this is the phone's, and not what was chosen.
                 if(routeSettling&&!selected.pushToTalk){
                     if(state.value.capturingAudio)mutable.update{it.copy(capturingAudio=false,micLevel=0f)}
@@ -846,7 +864,7 @@ class LiveVoiceClient(
                     mutable.update { if(active(id))it.copy(capturingAudio=false,micLevel=0f) else it }
                 }
             } } finally { detector?.close() }
-        }
+        }.also{job->job.invokeOnCompletion{captureThread.close()}}
     }
 
     @Synchronized private fun recover(id: Int, why: String, retryable: Boolean, retryAfterSeconds: Long = 0L) {

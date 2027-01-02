@@ -156,6 +156,11 @@ test('Voice Chat: typed language selector, binary PCM and final transcript pipel
   // One microphone, one recogniser connection, one place that ends a turn and one that changes the phase.
   assert.equal(live.match(/AudioRecord\.Builder\(\)/g).length, 1);
   assert.equal(live.match(/transport\.openAsr\(/g).length, 1);
+  // Android: "do not enable the noise suppression" for recognition. And a second of room, read by its own thread.
+  assert.match(live, /NoiseSuppressor\.create\(input\.audioSessionId\)\?\.apply \{ enabled = false \}/);
+  assert.match(live, /AutomaticGainControl\.create\(input\.audioSessionId\)\?\.apply \{ enabled = false \}/);
+  assert.match(live, /CAPTURE_BUFFER_BYTES/);
+  assert.match(live, /microphoneJob = scope\.launch\(captureThread\)/);
   assert.match(live, /openAsr\(spokenLanguage,manual=true/);
   assert.equal(live.match(/SpeechGate\(/g).length, 1);
   assert.equal(live.match(/phase ?= ?to\.wire/g).length, 1);
