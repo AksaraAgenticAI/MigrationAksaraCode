@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
-import check_apk_secrets as check
+import check_apk_credentials as check
 
 
 class ApkSecretsTest(unittest.TestCase):

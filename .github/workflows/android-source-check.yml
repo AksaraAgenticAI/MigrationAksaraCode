@@ -123,7 +123,7 @@ jobs:
           node scripts/global-ui-audit.cjs
       - run: python3 android-native/tools/sync_local_knowledge.py --check
       - run: python3 android-native/ci/performance-contracts.py
-      - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py android-native/ci/test_check_e5_apk_assets.py android-native/ci/test_check_apk_secrets.py
+      - run: python3 -m unittest android-native/ci/test_release_payload_inventory.py android-native/ci/test_check_e5_apk_assets.py android-native/ci/test_check_apk_credentials.py
       - run: python3 -m unittest discover -s android-native/ci -p test_workstation_cache_recovery.py
       - run: python3 -m unittest android-native/ci/test_bootstrap_snapshot_check.py
       - run: python3 -m unittest android-native/ci/test_stage_online_workstation.py
@@ -406,7 +406,7 @@ jobs:
           python3 ci/check_release_manifest.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 ci/check_e5_apk_assets.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 ci/check_dex_linkage.py app/build/outputs/apk/release/app-release-unsigned.apk
-          python3 ci/check_apk_secrets.py app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 ci/check_apk_credentials.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 ci/check_e5_tokenizer_alignment.py app/build/outputs/apk/release/app-release-unsigned.apk
           bash ci/check_netlify_server_apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Test release signing and update acceptance with throwaway keys
