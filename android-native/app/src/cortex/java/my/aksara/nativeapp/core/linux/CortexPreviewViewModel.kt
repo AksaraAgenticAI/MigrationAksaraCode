@@ -802,6 +802,12 @@ class CortexPreviewViewModel(app: Application) : AndroidViewModel(app), Terminal
         }
         AksaraRuntimeService.stopTerminal = { stopSession() }
         checkRuntime()
+        // Another network has other name servers; programs already running read the file again at their next lookup.
+        viewModelScope.launch(Dispatchers.IO) {
+            CortexGuestNetwork.servers(app).collect {
+                if (CortexPreviewRuntime.installed(app)) CortexGuestNetwork.refresh(app, org.cortex.terminal.runtime.Environment.getCortexRoot(app))
+            }
+        }
     }
 
 }

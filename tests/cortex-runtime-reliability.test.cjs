@@ -16,18 +16,76 @@ const read=file=>fs.readFileSync(file,'utf8');
 const have=cmd=>spawnSync('bash',['-c',`command -v ${cmd}`]).status===0;
 const functional=path.join(foundation,'aksara-doctor-functional');
 
-test('one pinned upstream Cortex runtime: script, runtime revision and license agree',()=>{
-  const prepare=read(path.join(repo,'android-native/scripts/prepare-cortex-preview.sh'));
+test('two attested upstream pins: the base of the workstation image and the runtime of the application',()=>{
+  const base=read(path.join(repo,'android-native/scripts/prepare-cortex-preview.sh'));
+  const prepare=read(path.join(repo,'android-native/scripts/prepare-cortex-runtime.sh'));
   const runtime=read(linux+'CortexPreviewRuntime.kt');
   const license=read(path.join(repo,'android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt'));
   const pin=prepare.match(/^PIN=([0-9a-f]{40})$/m)[1];
-  assert.equal(prepare.match(/^TAG=(v[0-9.]+)$/m)[1],'v1.30.11');
+  assert.equal(base.match(/^TAG=(v[0-9.]+)$/m)[1],'v1.30.11');
+  assert.equal(prepare.match(/^TAG=(v[0-9.]+)$/m)[1],'v1.40.2');
   assert.match(runtime,new RegExp(`const val sourceRevision = "${pin}"`));
   assert.ok(license.includes(`ssfuisu/cortex/blob/${pin}/LICENSE`));
-  // The release is still fetched by tag, checked against the pin, checksummed and attestation-verified.
-  assert.match(prepare,/test "\$\(git -C "\$TEMP\/source" rev-parse HEAD\)" = "\$PIN"/);
-  assert.match(prepare,/sha256sum -c selected\.sha256/);
-  assert.match(prepare,/gh attestation verify "\$APK" --repo "\$UPSTREAM" --source-digest "\$PIN"/);
+  // Both are fetched by tag, checked against the pin, checksummed and attestation-verified.
+  for(const [script,file] of [[base,'"$APK"'],[prepare,'"$PACKAGE.zip"']]){
+    assert.ok(script.includes('test "$(git -C "$TEMP/source" rev-parse HEAD)" = "$PIN"'));
+    assert.match(script,/sha256sum -c selected\.sha256/);
+    assert.ok(script.includes(`gh attestation verify ${file} --repo "$UPSTREAM" --source-digest "$PIN"`));
+  }
+  // Every build of the application gets the runtime after the base; the workstation image is built from the base alone.
+  const release=read(path.join(repo,'.github/workflows/aksara-cortex-preview.yml'));
+  const [workstation,application]=release.split('\n  workstation:\n')[1].split('\n  cortex:\n');
+  assert.doesNotMatch(workstation,/run: bash .*prepare-cortex-runtime/);
+  for(const text of [application,read(path.join(repo,'android-native/ci/prepare_cortex_online.sh'))])
+    assert.match(text,/prepare-cortex-preview\.sh\s+bash (android-native\/)?scripts\/prepare-cortex-runtime\.sh/);
+  assert.doesNotMatch(read(path.join(repo,'android-native/ci/workstation_cache_recipe.py')),/prepare-cortex-runtime/);
+});
+
+test('the runtime replaces loader, libraries, tools and sources, and refuses a library Android would not load',()=>{
+  const script=`
+import importlib.util,struct,sys,tempfile,zipfile
+from pathlib import Path
+spec=importlib.util.spec_from_file_location('i',sys.argv[1]);i=importlib.util.module_from_spec(spec);spec.loader.exec_module(i)
+def elf(machine=183,align=16384,flags=5,stack=6):
+    head=b'\\x7fELF\\x02\\x01\\x01'+bytes(9)+struct.pack('<HHIQQQIHHHHHH',3,machine,1,0,64,0,0,64,56,2,0,0,0)
+    return head+struct.pack('<IIQQQQQQ',1,flags,0,0,0,9,9,align)+struct.pack('<IIQQQQQQ',0x6474e551,stack,0,0,0,0,0,16)
+with tempfile.TemporaryDirectory() as t:
+    t=Path(t);app=t/'s/app/src/main';out=t/'out'
+    for base,mark in ((app,'new'),(out,'old')):
+        java=base/'java/org/cortex/terminal'
+        for part in ('runtime','pty','documents'):(java/part).mkdir(parents=True)
+        for name in ('runtime/A.kt','pty/B.kt','documents/DocumentPaths.kt'):(java/name).write_text(mark)
+        (base/'assets/scripts').mkdir(parents=True);(base/'assets/scripts'/(mark+'.sh')).write_text(mark)
+    (t/'s/LICENSE').write_text('licence');(out/'assets/cortex-licenses').mkdir();(out/'jniLibs/arm64-v8a').mkdir(parents=True)
+    for target in i.LIBRARIES.values():(out/target).write_text('old')
+    (out/'assets/bootstrap-arm64.tar.zst').write_text('image');(out/'assets/devpkgs-arm64.tar').write_text('glibc')
+    def package(**k):
+        with zipfile.ZipFile(t/'p.zip','w') as z:
+            for name in i.LIBRARIES:z.writestr('d/jniLibs/arm64-v8a/'+name,elf(**k))
+            z.writestr('d/LICENSE.zstd','zstd')
+        i.install(t/'s',t/'p.zip','d',out)
+    for bad in (dict(machine=62),dict(align=4096),dict(flags=7),dict(stack=7)):
+        try:package(**bad);raise SystemExit('accepted '+str(bad))
+        except ValueError:pass
+        assert (out/'assets/scripts/old.sh').is_file(),'changed before it was checked'
+    package()
+    assert all((out/x).read_bytes()==elf() for x in i.LIBRARIES.values())
+    assert [p.name for p in (out/'assets/scripts').iterdir()]==['new.sh']
+    assert all(p.read_text()=='new' for p in out.rglob('*.kt'))
+    assert (out/'assets/bootstrap-arm64.tar.zst').read_text()=='image' and (out/'assets/devpkgs-arm64.tar').read_text()=='glibc'
+`;
+  const r=spawnSync('python3',['-c',script,path.join(repo,'android-native/ci/install_cortex_runtime.py')],{encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr+r.stdout);
+});
+
+test('an installed workspace gets the tools of a newer runtime and the name servers of the network in use',()=>{
+  const runtime=read(linux+'CortexPreviewRuntime.kt');
+  const installed=runtime.slice(runtime.indexOf('if (!installing) {'),runtime.indexOf('val developerReady = runCatching'));
+  const steps=['updateInstalledSystem(context)','ensureHookLibrary(context','refreshRuntimeTools(context)','CortexGuestNetwork.refresh(context'].map(s=>installed.indexOf(s));
+  assert.ok(steps.every((at,i)=>at>0&&(i===0||at>steps[i-1])),steps.join());
+  // Aksara's own scripts are put back after the runtime's.
+  assert.ok(runtime.indexOf('refreshRuntimeTools(context) }')<runtime.indexOf('        installFoundationScripts(context)\n        runCatching'));
+  assert.match(read(linux+'CortexPreviewViewModel.kt'),/CortexGuestNetwork\.servers\(app\)\.collect/);
 });
 
 test('an existing Ubuntu system receives the hook library of the app it runs with, before the probe',()=>{

@@ -487,7 +487,7 @@ test("Post-install dashboard, provider directory, notification glass and Linux G
   assert.doesNotMatch(today,/TodayMap|"GitHub"|TodayWeather/);
 
   const cortexRuntime=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewRuntime.kt");
-  assert.match(cortexRuntime,/const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"/);
+  assert.match(cortexRuntime,/const val sourceRevision = "50ccea5b22f029d576a6810d3dd0d4786424ebcf"/);
   assert.match(cortexRuntime,/"PATH=" \+ guestPath\(context, originalPath\)/);
   assert.match(cortexRuntime,/private fun guestPath\(context: Context, path: String\)/);
   assert.doesNotMatch(cortexRuntime,/aksara-path\.sh|AksaraLinuxRuntime/);
