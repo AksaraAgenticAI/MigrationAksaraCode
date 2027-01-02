@@ -178,8 +178,12 @@ internal enum class AksaraTypeRole(val size:Float,val line:Float,val weight:Int)
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 5.dp; val pageGroupGap = 11.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
-    overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false) {
-    BasicText(text, modifier, style = aksaraResolvedTextStyle(size,line,weight,color,tracking,family,readable,textAlign,tabularNums),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+    overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false,
+    /** The smallest size a label may take when its place is too narrow; it keeps its size without it. */
+    least:Float?=null) {
+    val style=aksaraResolvedTextStyle(size,line,weight,color,tracking,family,readable,textAlign,tabularNums)
+    BasicText(text, modifier, style = style,maxLines=maxLines,softWrap=softWrap,overflow=overflow,
+        autoSize=least?.let{androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize=it.sp,maxFontSize=style.fontSize,stepSize=.25f.sp)})
 }
 
 /** The same resolved typography is used by rendering and width measurement. */
