@@ -1,6 +1,7 @@
 "use strict";
 const {say,follow}=require("./lib/app-language");
 const Auth=require("./lib/aksara-auth");
+const {network}=require("./lib/aksara-network");
 
 const OWNER = "AksaraAgenticAI";
 const REPO = "MigrationAksaraCode";
@@ -32,6 +33,8 @@ function redact(value) {
     .replace(/<[^>]*>/g, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "[image omitted]")
     .replace(/\[([^\]]+)\]\((?:https?:\/\/)[^)]*\)/gi, "$1")
+    // The issue is public and written by nobody GitHub knows: a name in it must not notify the person who has that name there.
+    .replace(/@(?=[A-Za-z0-9])/g, "@\u200b")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ")
     .trim();
 }
@@ -43,7 +46,7 @@ function cleanText(value, max) {
 const HOUR_MS = 3600000;
 const sent = new Map();
 function limited(event, now = Date.now(), key = null) {
-  const ip = key || String(event.headers?.["x-nf-client-connection-ip"] || "unknown").split(",")[0];
+  const ip = key || network(event.headers?.["x-nf-client-connection-ip"]);
   for (const [key, times] of sent) if (now - times.at(-1) >= HOUR_MS) sent.delete(key);
   const times = (sent.get(ip) || []).filter(at => now - at < HOUR_MS);
   if (times.length >= 3) return true;
@@ -122,7 +125,7 @@ exports.handler = async event => {
   if (report.error) return response(400, { error: report.error });
   const token = process.env.AKSARA_GITHUB_ISSUES_TOKEN;
   if (!token) return response(503, { error: say("Reporting is not set up on the gateway.","Pelaporan belum dikonfigurasi pada backend.") });
-  const who = Auth.identify(event);
+  const who = await Auth.resolve(event);
   if (Auth.config().mode !== "off" && !who.installation)
     return response(401, { code: "INSTALLATION_TOKEN_REQUIRED", error: say("Installation token required.", "Token pemasangan diperlukan.") });
   if (limited(event, Date.now(), who.key)) return response(429, { error: say("Three reports an hour is the limit. Try again later.","Had tiga laporan sejam. Cuba lagi kemudian.") });

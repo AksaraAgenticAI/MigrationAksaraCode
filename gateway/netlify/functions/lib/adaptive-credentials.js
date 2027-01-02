@@ -66,7 +66,7 @@ async function scope(event,handler){
  delete payload.adaptiveCredentials;
  const continuity=payload.adaptiveRuntimeContinuity===true;
  delete payload.adaptiveRuntimeContinuity;
- if(!Object.keys(rows).length)return handler({...event,body:JSON.stringify(payload)});
+ if(!Object.keys(rows).length)return handler({...event,receivedBody:event.body,body:JSON.stringify(payload)});
  return context.run({env:Object.assign(Object.create(process.env),overrides),revisions:Object.fromEntries(Object.entries(rows).map(([id,row])=>[id,row.revision])),states:new Map(),observations:continuity?observationPartition(rows):null},async()=>{
   const secrets=Object.values(rows).map(row=>row.key).sort((a,b)=>b.length-a.length);
   const redact=text=>secrets.reduce((value,key)=>value.split(key).join("[redacted]"),text);
@@ -81,7 +81,7 @@ async function scope(event,handler){
     const output=safe.slice(0,safe.length-keep);pending=safe.slice(safe.length-keep);
     if(output)event.onDelta(output);
   };
-  const result=await handler({...event,body:JSON.stringify(payload),...(event.onDelta?{onDelta:delta}:{})});
+  const result=await handler({...event,receivedBody:event.body,body:JSON.stringify(payload),...(event.onDelta?{onDelta:delta}:{})});
   // A trailing possible secret prefix is suppressed, even on cancellation or upstream failure.
   const data=JSON.parse(result.body||"{}");
   data.adaptiveCredentialRevision=1;

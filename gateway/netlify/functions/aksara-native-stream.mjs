@@ -184,7 +184,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
     // Netlify supplies the client identity; never use a caller-supplied
     // x-nf-client-connection-ip on the new long-running route.
     if(serverRuntime)requestHeaders["x-nf-client-connection-ip"]=context.ip;
-    const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",headers:requestHeaders,body,
+    const answer=main.handler({aiBinding:cloudflareAI,publicEvidence,ownedPage,httpMethod:"POST",path:new URL(request.url).pathname,headers:requestHeaders,body,
       signal:abort.signal,streamDeadline,streamEnvelopeMs:envelopeMs,streamRuntime:runtime,onProviderTiming:trace,afterAnswer:work=>{bookkeeping=work;},
       onStage:phase=>{trace("stage",{phase});emit({type:"stage",phase});},
       onDelta:text=>{

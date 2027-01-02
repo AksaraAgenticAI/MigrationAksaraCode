@@ -10,7 +10,7 @@ async function reserve(event,cost,kind='image',deps={}){
  if(!store)throw failure(say('Studio\'s budget control is not connected.','Kawalan bajet Studio belum disambungkan.'));
  const now=deps.now||Date.now(),day=new Date(now).toISOString().slice(0,10),key='day/'+day;
  // A verified installation token keys the quota per installation; shared carrier IPs no longer share one allowance.
- const ip=Auth.identify(event,deps.env||process.env,now).key.slice(0,80);
+ const ip=(await Auth.resolve(event,deps.env||process.env,now)).key.slice(0,80);
  // The per-installation hash is salted with a dedicated secret; no provider credential is reused.
  const salt=String((deps.env||process.env).STUDIO_HASH_SALT||'');
  if(salt.length<16)throw failure(say('Studio\'s budget control is not set up (STUDIO_HASH_SALT).','Kawalan bajet Studio belum dikonfigurasi (STUDIO_HASH_SALT).'));
