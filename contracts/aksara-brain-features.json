@@ -143,6 +143,13 @@
    "core": true
   },
   {
+   "name": "Graph",
+   "section": "aksara-graph",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/graph/GraphScreen.kt"
+   ]
+  },
+  {
    "name": "E5-Small",
    "section": "askesis-memory",
    "source": [

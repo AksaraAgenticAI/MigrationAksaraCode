@@ -2,8 +2,6 @@ package my.aksara.nativeapp.feature.voice
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,9 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -107,26 +103,12 @@ internal enum class VoicePanelPage { VOICE,DEVICE,DIAGNOSTICS }
 /** A measure on one line, so that the settings stay low enough to see who speaks. [tick] marks the ordinary value. */
 @Composable private fun SliderRow(icon:String,title:String,shown:String,value:Float,description:String,tag:String,onValue:(Float)->Unit,
     steps:Int=0,tick:Float?=null,dim:Boolean=false,iconLabel:String="",onIcon:(()->Unit)?=null){
-    val latest by rememberUpdatedState(onValue)
-    val ink=uiAccent();val rest=AksaraUnifiedGlass.primary.copy(alpha=.22f);val mark=AksaraUnifiedGlass.primary.copy(alpha=.4f)
     Row(Modifier.fillMaxWidth().height(48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
         Box(Modifier.width(22.dp).height(44.dp).then(if(onIcon!=null)Modifier.aksaraBouncyClick(onClick=onIcon).semantics{contentDescription=iconLabel} else Modifier),contentAlignment=Alignment.Center){
             AksaraIcon(icon,Modifier.size(21.dp),AksaraUnifiedGlass.primary.copy(alpha=if(dim).4f else 1f),navigationInk=true)
         }
         AksaraText(title,Modifier.widthIn(min=88.dp),size=15f,line=20f,weight=550,color=AksaraUnifiedGlass.primary,maxLines=1,softWrap=false)
-        fun Float.along(width:Int,inset:Float)=((this-inset)/(width-2*inset).coerceAtLeast(1f)).coerceIn(0f,1f)
-        Canvas(Modifier.weight(1f).height(44.dp).semantics{
-            contentDescription=description;testTag=tag;stateDescription=shown
-            progressBarRangeInfo=ProgressBarRangeInfo(value.coerceIn(0f,1f),0f..1f,steps);setProgress{latest(it.coerceIn(0f,1f));true}
-        }.pointerInput(Unit){detectTapGestures{latest(it.x.along(size.width,8.dp.toPx()))}}
-            .pointerInput(Unit){detectHorizontalDragGestures(onDragStart={latest(it.x.along(size.width,8.dp.toPx()))}){change,_->change.consume();latest(change.position.x.along(size.width,8.dp.toPx()))}}){
-            val middle=size.height/2;val inset=8.dp.toPx().coerceAtMost(size.width/2);val end=size.width-inset;val thick=4.dp.toPx()
-            val thumb=inset+(end-inset)*value.coerceIn(0f,1f)
-            drawLine(rest,Offset(inset,middle),Offset(end,middle),thick,StrokeCap.Round)
-            if(tick!=null){val at=inset+(end-inset)*tick;drawLine(mark,Offset(at,middle-6.dp.toPx()),Offset(at,middle+6.dp.toPx()),2.dp.toPx(),StrokeCap.Round)}
-            drawLine(ink,Offset(inset,middle),Offset(thumb,middle),thick,StrokeCap.Round)
-            drawCircle(ink,inset,Offset(thumb,middle))
-        }
+        AksaraSlider(value,onValue,description,shown,tag,Modifier.weight(1f),steps,tick)
         AksaraText(shown,Modifier.width(42.dp),size=13f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.End,maxLines=1,tabularNums=true)
     }
 }

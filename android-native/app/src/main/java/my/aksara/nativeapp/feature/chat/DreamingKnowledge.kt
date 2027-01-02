@@ -86,12 +86,17 @@ internal object DreamingKnowledge {
     /** Ideas among the owner's own sentences. Nothing is taken from a request, a question or a long pasted text. */
     internal fun ideas(asked:Message,isIdea:(String)->Boolean):List<Entry> {
         if(asked.role!="user"||asked.incomplete||NativeSemanticRetrieval.isPrivate(asked.text))return emptyList()
-        val sentences=asked.text.lineSequence().flatMap{it.split(sentenceEnd)}.map{it.trim()}.filter{it.isNotEmpty()}.toList()
+        val sentences=asked.text.lineSequence().flatMap(::sentences).map{it.trim()}.filter{it.isNotEmpty()}.toList()
         if(sentences.size>PASTED_SENTENCES)return emptyList()
         return sentences.filter{text->text.split(' ').count{it.any(Char::isLetter)}>=4&&NativeMemoryIntegrity.eligibleNote(text)&&
             !NativeSemanticRetrieval.blocksMemory(text)&&isIdea(text)}.map{Entry(Kind.IDEA,it,asked.id,OWNER,asked.at)}
     }
-    private val sentenceEnd=Regex("(?<=[.!?])\\s+")
+    /** A sentence ends at its mark, where a space follows. */
+    private fun sentences(line:String):List<String> = buildList{
+        var from=0
+        for(at in 1 until line.length)if(line[at].isWhitespace()&&line[at-1] in ".!?"){add(line.substring(from,at));from=at}
+        add(line.substring(from))
+    }
     /** More than this in one message was not written for the chat. */
     private const val PASTED_SENTENCES=30
     /** Who an idea came from, where other rows name the provider of the answer. */

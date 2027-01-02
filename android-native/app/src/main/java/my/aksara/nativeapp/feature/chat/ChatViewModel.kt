@@ -106,6 +106,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         onEmbeddingPrepare = { mutable.update { it.copy(responsePhase = "embedding_prepare") } },
         onClearFailure = { mutable.update { it.copy(error = "The memory index could not be deleted yet. Try turning memory off again.") } }
     )
+    /** Which notes are close in meaning, for the Graph. */
+    suspend fun closeNotes(notes:String)=derivedContext.closeNotes(notes)
     private suspend fun clearDerivedContext() = derivedContext.clearDerivedContext()
     private val sessionMutations = ChatSessionMutationCoordinator(
         store, contextStore, archiveMutex, contextMutex, mutable,

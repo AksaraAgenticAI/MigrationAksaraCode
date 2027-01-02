@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -62,6 +63,16 @@ class VoiceSessionDeviceTest {
         }
     }
 
+    /** The emulator draws Sara in software, at times a second and a half for one frame, and can lose a tap meanwhile.
+     * A lost one is tapped again, as a person would. What has to appear is found by what only the next page has. */
+    private fun tapUntil(target:BySelector,next:BySelector):Boolean {
+        repeat(4){
+            device.findObject(target)?.click()
+            if(device.wait(Until.hasObject(next),15_000))return true
+        }
+        return false
+    }
+
     @Test fun theBarAndItsSettingsStandClearOfEachOther(){
         val routes=listOf(VoiceRouteChoice(1,"Phone speaker",2,false),VoiceRouteChoice(2,"Bluetooth headset",7,false))
         val quiet=VoiceState(phase="listening",ready=true,mic=true,micLevel=.12f,capturingAudio=true,volume=.8f,routes=routes)
@@ -82,8 +93,7 @@ class VoiceSessionDeviceTest {
                 val row=checkNotNull(device.wait(Until.findObject(By.text("Audio Device")),20_000)){"$theme: no settings"}
                 SystemClock.sleep(3000);shot("$theme-settings")
                 assertTrue("the settings stand above the bar",row.visibleBounds.bottom<=find("Mute microphone").visibleBounds.top)
-                row.click()
-                assertTrue("$theme: no devices",device.wait(Until.hasObject(By.text("Audio Diagnostics")),20_000))
+                assertTrue("$theme: no devices",tapUntil(By.text("Audio Device"),By.text("Audio Diagnostics")))
                 SystemClock.sleep(3000);shot("$theme-device")
                 if(theme=="light"){
                     find("Voice settings").click()

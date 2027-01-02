@@ -15,8 +15,9 @@ test("four root destinations reuse actual routes and Core has two cards",()=>{
  assert.match(read(app+"core/design/HumanisticArtwork.kt"),/"heart" to "react"/);
  assert.match(read(app+"core/design/AksaraVectorIcons.kt"),/"react" to listOf/);
  assert.match(core,/DashboardModule\("dreaming-memory","Dreaming Memory"/);
+ assert.match(core,/graphCard=DashboardModule\("graph","Graph","","graph"/);
  assert.doesNotMatch(core,/AksaraText\("Persona.md"/); assert.doesNotMatch(core,/destination\.label/);
- assert.match(core,/if\(persona\)\{[\s\S]*?WorkspaceHeaderIcon\("arrow-left"[\s\S]*?Spacer\(Modifier\.weight\(1f\)\)[\s\S]*?WorkspaceHeaderIcon\("settings","Settings"/);
+ assert.match(core,/if\(persona\|\|graph\)\{[\s\S]*?WorkspaceHeaderIcon\("arrow-left"[\s\S]*?Spacer\(Modifier\.weight\(1f\)\)[\s\S]*?WorkspaceHeaderIcon\("settings","Settings"/);
  assert.doesNotMatch(core,/Aksara(?:Text|GroupLabel|Button)\("AI Models"/);
  assert.match(core,/fromDirectory\(destination,"settings:core-memory"\)/);
  assert.match(core,/ExploreMenu\(title,modules/);
@@ -149,7 +150,7 @@ test("BYOK refresh lives in both headers and reloads the local vault",()=>{
 test("Stage 5: Persona absolute header, Code Global Settings, IME exception",()=>{
  const core=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt");
  assert.doesNotMatch(core,/AksaraText\("Persona\.md"/);
- assert.match(core,/WorkspaceHeaderRow\{[\s\S]*?if\(persona\)\{[\s\S]*?"arrow-left"[\s\S]*?"settings","Settings"/);
+ assert.match(core,/WorkspaceHeaderRow\{[\s\S]*?if\(persona\|\|graph\)\{[\s\S]*?"arrow-left"[\s\S]*?"settings","Settings"/);
  const code=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  assert.match(code,/WorkspaceHeaderIcon\("settings","Settings",\{[^\n]*navigation\?\.fromDirectory\(WorkspaceDestination\.CODE,"settings"\)/);
  const nav=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt");

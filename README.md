@@ -41,7 +41,7 @@ Later versions install from **Settings**, **Update**. Aksara looks for one only 
 
 **Chat | Code | Core | Explore**
 
-Open **Core** for Persona.md, Dreaming Memory, ILMU, Aksara Free Fallback, Askesis and E5. Change Thinking Mode in the Chat composer. Open **Explore** for Aksara Playground and Cortex Ubuntu LTS. The Chat dashboard holds conversations and the Code dashboard holds tutorials.
+Open **Core** for Persona.md, Dreaming Memory, Graph, ILMU, Aksara Free Fallback, Askesis and E5. Change Thinking Mode in the Chat composer. Open **Explore** for Aksara Playground and Cortex Ubuntu LTS. The Chat dashboard holds conversations and the Code dashboard holds tutorials.
 
 ### Chat and AI
 

@@ -544,7 +544,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
       } else if(page==WorkspaceDestination.CORE.page||page==WorkspaceDestination.EXPLORE.page) {
         CompositionLocalProvider(LocalBackdrop provides workspaceBackdrop) {
             WorkspaceDirectory(if(page==WorkspaceDestination.CORE.page)WorkspaceDestination.CORE else WorkspaceDestination.EXPLORE,
-                state=workspaceChatState,onRefresh={vm.refreshProviders(probe=true)},onMode=vm::setMode)
+                state=workspaceChatState,onRefresh={vm.refreshProviders(probe=true)},onMode=vm::setMode,closeNotes=vm::closeNotes)
         }
       } else {
         AksaraScreen(workspaceChatState, growingReply=growingReply, growingReplyLength=growingReplyLength, growingReplyChunks=growingReplyChunks, onSend = { q ->
