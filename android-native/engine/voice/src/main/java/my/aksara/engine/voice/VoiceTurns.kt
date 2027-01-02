@@ -159,7 +159,7 @@ internal class VoiceTurns(private val port:VoiceTurnPort) {
         if(said.isEmpty()){settle(doubt);return true}
         // Going on after a pause, before anything was answered, belongs to the same question.
         if(unansweredQuestion.isNotBlank())said.add(0,unansweredQuestion)
-        val question=said.joinToString("\n")
+        val question=said.joinToString(" ")
         counts=counts.copy(submitted=counts.submitted+1,joined=counts.joined+said.size-1)
         holding=false
         unansweredQuestion=question

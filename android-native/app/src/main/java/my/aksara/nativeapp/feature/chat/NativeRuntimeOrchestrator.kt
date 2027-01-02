@@ -40,7 +40,7 @@ internal object NativeRuntimeBus {
         mutable.update{old->
             val previous=old.latest[module]
             val signal=Signal(module,status,nowWall,elapsedMs.coerceAtLeast(0),
-                if(isActiveStatus(status)||module=="voice.live"&&status=="paused") previous?.takeIf{isActiveStatus(it.status)||module=="voice.live"&&it.status=="paused"}?.startedAtElapsedMs?.takeIf{it>0}?:nowElapsed else 0)
+                if(goesOn(module,status)) previous?.takeIf{goesOn(module,it.status)}?.startedAtElapsedMs?.takeIf{it>0}?:nowElapsed else 0)
             val metric=old.metrics[module]?:Metric()
             // Dynamic task/step IDs must not grow process-lifetime maps without bound.
             val latest=(old.latest-module)+(module to signal)
@@ -50,6 +50,8 @@ internal object NativeRuntimeBus {
                 metrics=metrics.filterKeys{it in bounded})
         }
     }
+    /** A voice conversation that rests is the same conversation, and its time runs on. */
+    private fun goesOn(module:String,status:String)=isActiveStatus(status)||module=="voice.live"&&status in setOf("paused","muted")
     private fun isActiveStatus(status:String)=status.lowercase(Locale.ROOT) in setOf(
         "running","active","queued","starting","connecting","reconnecting","listening","thinking","speaking",
         "recording","capturing","processing","installing","downloading","waiting-network","authorizing","verifying",

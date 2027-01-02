@@ -114,7 +114,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 
 ### Voice Chat: bunyi, giliran dan Bluetooth
 
-Belum diuji pada telefon. Buka Voice Chat → peranti audio → Diagnostik audio selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
+Belum diuji pada telefon. Buka Voice Chat → tetapan → Audio Device → Audio Diagnostics selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
@@ -130,6 +130,11 @@ Belum diuji pada telefon. Buka Voice Chat → peranti audio → Diagnostik audio
 | V10 | Dalam perbualan: sambung, matikan, kemudian hidupkan semula fon Bluetooth | Laluan bertukar sendiri; perbualan diteruskan | Tersangkut, senyap, atau mikrofon 2 |
 | V11 | Ulang dengan fon kepala Bluetooth lain dan fon berwayar | Sama seperti V9 | Sama seperti V9 |
 | V12 | Berbual 20 minit, termasuk tutup skrin, tukar aplikasi dan putuskan Internet sekejap | Pulih sendiri; hijau mikrofon padam apabila ditutup | Mikrofon kekal aktif, atau telefon panas |
+| V13 | Ketika berbual: Back ke Chat, tekan Home, buka aplikasi lain, kunci skrin; bercakap dalam setiap satu | Sara terus menjawab; island dan notifikasi ada Stop; sentuh island kembali ke Sara | Sesi mati, atau dia tidak lagi mendengar |
+| V14 | Tamatkan dengan Stop pada island, Stop pada notifikasi, dan buang Aksara dari Recents | Semua menamatkan sesi; notifikasi dan hijau mikrofon hilang | Mikrofon kekal aktif |
+| V15 | Terima panggilan telefon ketika berbual, kemudian letak | Dijeda, kemudian disambung sendiri | Sesi mati, atau kau didengar dalam panggilan |
+| V16 | Minta lagu dengan suara, kemudian buka semula Voice Chat | Lagu bermain dan Voice Chat menunggu; disambung apabila dibuka | Lagu dan Sara bertindih |
+| V17 | Potong jawapan panjang, kemudian kata "sambung tadi" | Disambung dari tempat ia dipotong | Bermula semula atau bertanya "sambung apa" |
 
 ## E. Update
 

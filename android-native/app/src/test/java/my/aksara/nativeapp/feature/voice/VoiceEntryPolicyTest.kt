@@ -11,6 +11,9 @@ class VoiceEntryPolicyTest {
             assertFalse(VoiceEntryPolicy.route(external,mic,cloud) in VoiceEntryPolicy.activeRoutes)
         }
         assertNull(VoiceEntryPolicy.externalVoiceRoute("voice"))
+        // The notification of a conversation that goes on leads back to it without a question.
+        assertEquals("voice",VoiceEntryPolicy.externalVoiceRoute(null,live=true))
+        assertNull(VoiceEntryPolicy.externalVoiceRoute("voice",live=true))
         assertNull(VoiceEntryPolicy.externalVoiceRoute("voice-audio"))
     }
 

@@ -1,7 +1,8 @@
 package my.aksara.engine.voice
 
 /**
- * Whether a transcript can be what the user said, judged from what was measured and not from a list of words.
+ * Whether a transcript can be what the user said, judged from what was measured. The one list of words is that of the
+ * sounds a body makes, which a recogniser spells out as if they had been said.
  * A recogniser writes something for every sound it is given; only text that fits the sound may start a turn.
  */
 object TranscriptEvidence {
@@ -16,6 +17,7 @@ object TranscriptEvidence {
         val text=withoutLabels(transcript)
         if(text.none(Char::isLetterOrDigit))
             return Verdict.Doubtful(if(transcript.any(Char::isLetterOrDigit))Doubt.SOUND_LABEL else Doubt.EMPTY)
+        if(!evidence.held&&onlyNoise(text,language,answer.isNotBlank()))return Verdict.Doubtful(Doubt.SOUND_LABEL)
         if(!fits(text,language))return Verdict.Doubtful(Doubt.OTHER_LANGUAGE)
         if(effort(text)>evidence.spanMs/1000f*LETTERS_PER_SECOND+SPARE_LETTERS)return Verdict.Doubtful(Doubt.MORE_THAN_SPOKEN)
         if(!evidence.held&&answer.isNotBlank()&&repeats(text,answer))return Verdict.Doubtful(Doubt.OWN_ANSWER)
@@ -38,6 +40,12 @@ object TranscriptEvidence {
         }
         // A mark that is never closed is an ordinary character, such as a multiplication sign.
         return kept.toString().replace(WHITE," ").trim()
+    }
+
+    /** "cough cough" is a cough. In English one such word alone can be an answer, as long as nobody is spoken over. */
+    private fun onlyNoise(text:String,language:String,overAnswer:Boolean):Boolean {
+        val said=words(text)
+        return said.all{it in NOISES}&&(overAnswer||language!="en"||said.size>1||said[0] !in NAMES)
     }
 
     /** The chosen language can be mixed with names and words of another, but its own script carries the sentence. */
@@ -77,6 +85,8 @@ object TranscriptEvidence {
     /** Chinese is written without spaces, so each character counts as a word. */
     private fun words(text:String)=text.lowercase().replace(HAN," $0 ").split(NOT_WORD).filter{it.isNotEmpty()}
 
+    private val NAMES=setOf("cough","coughs","coughing","sneeze","sneezes","sneezing","sniff","sniffs","sniffling")
+    private val NOISES=NAMES+setOf("ahem","ehem","achoo","hachoo","uhuk","hm","hmm","hmmm","mm","mmm","um","umm","uh","uhh","er","erm","咳","嗯")
     private val WHITE=Regex("""\s+""")
     private val MIXED_WORD=Regex("""[\p{L}&&[^\p{IsLatin}]]\p{IsLatin}|\p{IsLatin}[\p{L}&&[^\p{IsLatin}]]""")
     private val HAN=Regex("""\p{IsHan}""")

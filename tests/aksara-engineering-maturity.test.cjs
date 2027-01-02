@@ -240,10 +240,13 @@ test("Studio and Voice pickers have exclusive presentation state",()=>{
   assert.match(s,/AksaraDialogHeader\(uiLabel\("Image Templates","Templat Imej"\)/);
   assert.match(v,/var voiceDialog by remember/);
   assert.doesNotMatch(v,/var (modePicker|stylePicker|routePicker|captionEditor) by remember/);
-  assert.match(v,/fluidityBackProgress\(enabled=voiceDialog!=null/);
+  assert.match(v,/fluidityBackProgress\(enabled=voiceDialog!=null\|\|panel!=null/);
   assert.match(v,/LocalFluidityBackProgress provides pickerBack/);
-  // One red glass ends a session and stops a reading.
-  assert.match(v,/EditorialEnd\("end",endCallDescription,onClose,/);
+  // The microphone of the bar is red while it is muted; Stop in the island ends the session and is always there (owner decision 2027-01-02).
+  const bar=read(main+"feature/voice/VoiceBar.kt");
+  assert.match(bar,/if\(word==VoiceBarWord\.MUTED\)EditorialEnd\("mic",micLabel,onMic,/);
+  assert.doesNotMatch(bar,/End call|onEnd/);
+  assert.match(read(main+"feature/chat/AksaraWorkspaceNavigation.kt"),/val spoken=if\(allowVoiceStop&&!allowVoiceOpen\)operations\.firstOrNull\{it\.label=="Voice"\} else null\s+val primary=spoken \?: recoveryLabel/);
   assert.match(read(main+"feature/library/EditorialLayout.kt"),/fun EditorialEnd\([\s\S]{0,200}aksaraBouncyClick\(onClick=onClick\)/);
 });
 
@@ -322,7 +325,7 @@ test("V39 removes second header and moves voice and adaptive entry points withou
   assert.doesNotMatch(s,/testTagCompat\("conversation-head"\)/);
   assert.match(s,/ComposerVoiceButton\(voiceIndicator,motionVisible=overlay==null,onHoldState=[\s\S]*?onHoldFinished=[\s\S]*?\)\{open\("voice-menu"\)\}/);
   assert.match(s,/"voice"->open\("voice-permission"\)/); // local owner menu remains direct
-  assert.match(s,/VoiceEntryPolicy\.externalVoiceRoute\(overlay\)/);
+  assert.match(s,/VoiceEntryPolicy\.externalVoiceRoute\(overlay,my\.aksara\.nativeapp\.feature\.voice\.VoiceConversation\.live\.value\)/);
   const thinking=read(main+"feature/chat/NativeThinkingContent.kt");
   assert.match(s,/ComposerThinkingLabel\(state\.mode,ThinkingActivity\.awaitingFirstReply\(state\)\)\{\s*if\(composerThinkingOpen\|\|composerThinkingPending\)\{composerThinkingPending=false;dismissComposerThinking\(\)\}\s*else \{focus.clearFocus\(\);keyboard\?\.hide\(\);composerThinkingPending=true\}/);
   assert.match(s,/LaunchedEffect\(imeOpen,composerThinkingPending,screenActive,overlay\)\{\s*if\(!screenActive\|\|overlay!=null\)composerThinkingPending=false\s*else if\(composerThinkingPending&&!imeOpen\)\{\s*androidx\.compose\.runtime\.withFrameNanos \{ \}\s*composerThinkingOpen=true;composerThinkingPending=false/);
@@ -403,9 +406,19 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(chat,/VoiceEntryPolicy\.route\(requested,microphoneGranted,/);
  assert.match(entry,/microphoneGranted && cloudGranted && requested == "voice-permission" -> "voice"/);
  assert.match(entry,/requested == EXTERNAL_CONFIRM -> EXTERNAL_CONFIRM/);
- assert.match(voice,/onClose=endSession/);
- assert.match(voice,/if\(!ended\)\{ended=true;closeLive\(\);my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish\("voice.live","idle"\);latestClose\(\)\}/);
- assert.match(voice,/RegisterWorkspaceCancellation\("Voice",!ended&&state.phase in setOf\("connecting","reconnecting","listening","thinking","speaking","paused"\),endSession\)/);
+ // The conversation belongs to the process (owner decision 2027-01-02): a page that goes away does not end it.
+ const session=read(main+"feature/voice/VoiceConversation.kt"),service=read(main+"feature/voice/VoiceSessionService.kt");
+ assert.match(voice,/Lifecycle\.Event\.ON_STOP -> VoiceConversation\.visible\(page,false\)/);
+ assert.doesNotMatch(voice,/client\.close\(\)|LiveVoiceClient\(/);
+ assert.match(voice,/VoiceConversation\.ended\.collect\{if\(!ended\)\{ended=true;latestClose\(\)\}\}/);
+ assert.match(session,/NativeRuntimeBus\.cancellations\.register\("Voice",this\)\{end\(\)\}/);
+ assert.match(session,/NativeRuntimeBus\.publish\("voice\.live","idle"\)/);
+ assert.match(service,/onTaskRemoved\(rootIntent:Intent\?\)\{VoiceConversation\.end\(\)/);
+ assert.match(service,/FOREGROUND_SERVICE_TYPE_MICROPHONE/);
+ const manifest=read("android-native/app/src/main/AndroidManifest.xml");
+ assert.match(manifest,/\.feature\.voice\.VoiceSessionService" android:exported="false" android:foregroundServiceType="microphone" android:stopWithTask="false"/);
+ // Ending after silence is a choice and off until somebody makes it (owner decision 2027-01-02).
+ assert.match(session,/getBoolean\("end_after_silence",false\)/);
  assert.match(screen,/val readySince=vm\?\.readySince \?: 0L/);
  assert.match(screen,/CortexMonitor\([^\n]*rememberCortexMetrics\(readySince\)\)/);
  assert.match(read(main+"feature/chat/AksaraSettings.kt"),/CortexMonitorSettings\(CortexSessionOwner\.peek\(\)\)/);

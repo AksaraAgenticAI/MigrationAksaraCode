@@ -48,7 +48,7 @@ internal object BackupSettings {
         "aksara_appearance_v1" to mapOf("theme" to S,"language" to S,"wallpaper" to S,
             "sound_effects" to B,"haptic_feedback" to B),
         "aksara_local_account_v1" to mapOf("display_name" to S),
-        "aksara_voice" to mapOf("captions_visible" to B,"push_to_talk" to B,"spoken_language" to S),
+        "aksara_voice" to mapOf("captions_visible" to B,"push_to_talk" to B,"end_after_silence" to B,"spoken_language" to S),
         "aksara_persona" to mapOf("markdown" to S),
         "aksara_writing" to mapOf("sound" to B,"haptics" to B,"no-backspace" to B),
         "aksara_native_thinking" to mapOf("mode" to S),

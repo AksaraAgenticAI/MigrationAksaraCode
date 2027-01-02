@@ -83,9 +83,14 @@ test("locked minimal UI retains functionality without obsolete overview and sett
   assert.match(settings,/JSON eksport ialah teks biasa/);
   const voice=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceScreen.kt");
   assert.doesNotMatch(voice,/AksaraText\("MIC ·|AksaraText\("SUARA ·|AksaraButton\("Pilih"/);
-  assert.match(voice,/AksaraGlobalSelector\(labels,selected,vertical=true\)/);
-  assert.match(voice,/onAudioRoute\(devices.firstOrNull\{it.first==choice\}\?\.second\)/);
-  assert.match(voice,/ThinkingModeSelector\(mode,onMode=onMode\)/);
+  // The settings of a voice conversation rise from its bar (owner decision 2027-01-02).
+  const panel=readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceSettingsPanel.kt");
+  assert.match(panel,/\(listOf\(automatic to null\)\+devices\)\.forEach\{\(name,id\)->/);
+  assert.match(panel,/aksaraMotionClick\(selected=chosen\)\{onRoute\(id\)\}/);
+  assert.match(panel,/onMode\(thinkingModeIds\[modeLabels\.indexOf\(it\)\]\)/);
+  assert.match(panel,/AksaraDialogHeader\(uiLabel\("Audio Device","Peranti Audio"\)/);
+  assert.match(panel,/uiLabel\("Audio Diagnostics","Diagnostik Audio"\)/);
+  for(const source of [voice,panel,readUi("main/java/my/aksara/nativeapp/feature/voice/VoiceBar.kt")])assert.doesNotMatch(source,/chevron|arrow-right|"›"|">"/);
   assert.match(voice,/AksaraDialogHeader\(/);
   assert.match(voice,/onBack=\{closeDialog\(\)\}/);
   assert.match(voice,/var voiceDialog by remember/);
@@ -216,7 +221,7 @@ test("Ambient opens on fresh task entry and never enters the persisted transcrip
   assert.match(island,/if\(hideAmbientExit\)return@AnimatedVisibility/);
   assert.match(island,/else if\(!allowInteraction&&lastPrimary\?\.label=="Ambient"\)lastPrimary=null/);
   assert.match(island,/islandOccupiesSpace=active\|\|\(!hideAmbientExit && lastPrimary!=null/);
-  assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
+  assert.match(island,/aksaraBouncyClick\(enabled=interactive\|\|toVoice\|\|display.label=="Recovery"&&allowInteraction&&recovery!=null\)/);
   assert.match(island,/if\(display.label=="Recovery"&&recovery!=null&&allowInteraction\)/);
   assert.match(vm,/val question=rawQuestion\n/);
   assert.match(vm,/val user=Message\(UUID\.randomUUID\(\)\.toString\(\),"user",\(displayQuestion\?\.takeIf\{it\.isNotBlank\(\)\}\?:question\)\+ChatTurnAttachments\.note\(input\),\s*provider=privateModel\?\.let\{"aksara_local"\},model=privateModel,routingMode=mode\)/);

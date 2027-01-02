@@ -35,11 +35,11 @@ test("system speech fallback is on by default, disclosed, revocable and permissi
  assert.match(v,/speech.retryWithSystemRecognition\(purpose\)/);
 });
 test("Aksara uses ILMU Voice and the shared native conversation policy",()=>{
- const voice=read("feature/voice/VoiceContent.kt"),adapter=read("feature/voice/VoiceChatTurnAdapter.kt");
+ const voice=read("feature/voice/VoiceContent.kt"),session=read("feature/voice/VoiceConversation.kt"),adapter=read("feature/voice/VoiceChatTurnAdapter.kt");
  const prompt=read("core/network/NativePromptAssembler.kt");
- assert.match(voice,/LiveVoiceClient\(context,BuildConfig.API_ORIGIN/);
- assert.match(voice,/setTurnHandler/);
- assert.match(voice,/InstallationToken::current/);
+ assert.match(session,/LiveVoiceClient\(app,BuildConfig.API_ORIGIN/);
+ assert.match(session,/setTurnHandler/);
+ assert.match(session,/InstallationToken::current/);
  assert.match(adapter,/OneQuestion.api\(context\)/);
  assert.match(adapter,/AdaptiveContextSharing.allowed\(context\)/);
  assert.match(adapter,/put\("voiceTurn",true\)/);

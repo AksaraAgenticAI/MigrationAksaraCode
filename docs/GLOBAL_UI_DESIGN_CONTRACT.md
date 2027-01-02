@@ -382,3 +382,10 @@ Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; 
 - Her camera acts as well, only where there is room for all of her: at rest it comes near now and then for a look, goes close to her face for tears, moves slowly round her (less than fifteen degrees, never from below) and follows her hips. It stands straight in front of who speaks or touches her. In a chat with messages it stays still.
 - Her lips follow the sound that is heard, not the sound that was sent: the delay of a speaker or of Bluetooth is measured while she speaks. Reading aloud with the ILMU voice uses the real sound; only the phone's own voice follows the letters. Her fingers lie on her dress and not in it; `SaraMienTest` measures it for every kind of dance.
 - Bisik in the header is drawn at 80 dp (owner decision 2027-01-01, 68 dp before); his place stays 64 dp in the 72 dp header and nothing else moves. He works in loops with an entrance, rests in three ways and melts from one state into another. The splash shows a short performance with the magnifying glass in the same place and time. Launcher, adaptive and themed icon, splash, shortcuts, About, Voice and Update show the same Bisik as the header (owner decision 2027-01-01). His sculpt is unchanged. See [Bisik branding](BISIK_BRANDING.md#acting-pass-2027-01-01).
+
+### Voice Chat bar and settings (owner decision 2027-01-02)
+
+- The bar has three controls: settings, the sound, and the microphone, which turns red while it is muted. The middle has no icon. Its bars are the real sound of the person or of Aksara; muted it is a row of small dots and no word.
+- The settings rise from the bar, as wide as it, and the bar stays. Sara's camera comes near so that her face is seen above them. One page: two female voices, Language, Thinking Mode, volume, Captions, Audio Device. Devices and Audio Diagnostics have pages of their own; Audio Diagnostics has no icon.
+- There is no End call button. Stop in the Dynamic Island ends the conversation, and on the voice page the island always shows the conversation.
+- **No chevron `>` in Voice Chat.** A row that opens something shows its value or nothing.

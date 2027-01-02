@@ -421,7 +421,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     LaunchedEffect(launchLifecycle,navigation){
         launchLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED){
             ExploreLaunch.serve{module,given->
-                // A voice session ends where the app begins; its microphone does not stay open behind it.
+                // The app takes the screen from the voice page; the conversation goes on in the island.
                 if(workspaceChatOverlay.value in setOf("voice","voice-audio"))workspaceChatOverlay.value=null
                 ExploreLaunch.start(context,module,given){route->if(route=="today")navigation.today() else navigation.page(route)}
             }
@@ -595,7 +595,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 else beginAttachmentRead(listOf(uri))
             }else attachmentError="Finish pending attachments first"
         },
-        onMemory = vm::setMemory, onClearMemory=vm::clearMemory, onVoiceTurns = vm::acceptVoiceTurns, onClearAttachment = {
+        onMemory = vm::setMemory, onClearMemory=vm::clearMemory, onClearAttachment = {
             val selected=attachments
             attachments=emptyList()
             selected.mapNotNull { it.receipt }.forEach { receipt ->
@@ -662,11 +662,14 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             Box(Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top=if(modalActive)4.dp else headerTop)
                 .then(launchVeil).onSizeChanged{presentedHeight=it.height}) {
                 WorkspaceLiveActivity(page==linuxPage,workspaceChatState,vm::stop,forceVisible=true,allowInteraction=!modalActive,
-                    allowVoiceStop=voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it},
+                    allowVoiceStop=!registeredFocusVisible&&pendingMcp==null,allowVoiceOpen=!voicePresentation&&!registeredFocusVisible&&pendingMcp==null,onReserveSpaceChange={reserveIslandSpace=it},
                     expandedByHost=islandOpen,onCollapse={islandOpen=false},onBisikChange={headerBisik.value=it},onOpen={activity->
                         islandOpen=false
                         val target=activity.page
-                        if(target!=null)navigation.page(target)
+                        val from=WorkspaceDestination.entries.firstOrNull{it.page==page}
+                        // Back from the voice page returns to the workspace it was opened from.
+                        if(target=="voice"&&page!=chatPage&&from!=null)navigation.fromDirectory(from,target)
+                        else if(target!=null)navigation.page(target)
                         else my.aksara.nativeapp.feature.dashboard.dashboardModule(activity.module)?.let{my.aksara.nativeapp.feature.dashboard.openModule(context,it,onRoute=navigation::page)}
                     })
             }
@@ -768,7 +771,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     onEraseLocal: suspend()->Boolean = { false },
     onWorkspaceCheckpoint:(String,Int,Int,Boolean,Boolean)->Unit={_,_,_,_,_->},
     onAttachWorkspace:(Uri)->Unit={},
-    fixedTimestamp: Long? = null, onVoiceTurns:(List<my.aksara.engine.voice.VoiceContextTurn>)->Unit = {},
+    fixedTimestamp: Long? = null,
     onOverlayVisibilityChange:(Boolean)->Unit = {}, externalRequest:NativeLaunch?=null, onExternalConsumed:(String)->Unit={},onOpenLinux:()->Unit={},onOpenToday:()->Unit={},onContinueTask:(String)->Boolean={false},tutorialDraft:String?=null,onTutorialDraftConsumed:()->Unit={},screenActive:Boolean=true,
     onNewSession:()->Boolean={onClear();true},
     onSearchMeaning:suspend(String)->List<String> = {emptyList()},
@@ -827,7 +830,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     val thinkingFocusVisible=composerThinkingOpen||thinkingFocusShown
     LaunchedEffect(focusVisible,thinkingFocusVisible) { onOverlayVisibilityChange(focusVisible||thinkingFocusVisible) }
     DisposableEffect(Unit) { onDispose { sharedOverlay?.value=null;onOverlayVisibilityChange(false) } }
-    var voiceIndicator by remember { mutableStateOf(VoiceLinkState.IDLE) }
+    val voiceIndicator by my.aksara.nativeapp.feature.voice.VoiceConversation.link.collectAsStateWithLifecycle()
     var voiceFoundation by remember { mutableStateOf<String?>(null) }
     var finalizedDictation by remember { mutableStateOf("") }
     var confirmDictationOnResult by remember { mutableStateOf(false) }
@@ -1061,7 +1064,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             return
         }
         if(value in setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-external-confirm","voice-foundation-notes","voice-foundation-translation")){cancelSpeech();stopListening()}
-        if(value in setOf("voice","voice-audio")) {voiceIndicator=VoiceLinkState.CONNECTING}
         val voiceRoutes=setOf("voice","voice-audio","voice-permission","voice-permission-audio","voice-external-confirm","voice-foundation-notes","voice-foundation-translation")
         if(value in voiceRoutes&&overlay !in voiceRoutes)voiceParent=overlay
         if(value=="memory-session-manager")sessionsParent=overlay?.let{if(it=="settings"||it.startsWith("settings:"))"settings:Chat & Lampiran" else it}
@@ -1078,7 +1080,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
             editingId=null
         }
         when(request.target){
-            "voice"->my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.externalVoiceRoute(overlay)?.let(::open)
+            "voice"->my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.externalVoiceRoute(overlay,my.aksara.nativeapp.feature.voice.VoiceConversation.live.value)?.let(::open)
             "settings"->open("settings")
             // The Dashboard button in one of the integrated apps.
             "dashboard"->open("dashboard")
@@ -1096,7 +1098,6 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     }
     val fluidity=true // Shared visual tokens only; literary content access rules remain unchanged.
     fun dismissOverlay() {
-        if(overlay in setOf("voice","voice-audio")) voiceIndicator=VoiceLinkState.IDLE
         if(overlay=="message-actions"){messageActions=emptyList();messageActionId=null}
         if(overlay=="message-select-text")selectionMessageId=null
         if(overlay in setOf("tutorial-draft","undo-draft"))pendingTutorialDraft=null
@@ -1463,13 +1464,12 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                             AksaraButton(uiLabel("Replace","Gantikan"),{pendingTutorialDraft?.let{draft=it;editingId=null};pendingTutorialDraft=null;closeOverlay()},Modifier.weight(1f),height=38.dp)
                         }
                     }
-                }else AksaraOverlay(overlay, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onMemory=onMemory,onClearMemory=onClearMemory,onAsk={question->closeOverlay();submit(question);Unit},onVoiceTurns=onVoiceTurns,
+                }else AksaraOverlay(overlay, state, onClose={dismissOverlay()}, onNavigate={open(it)},onRefresh=onRefresh,onMode=onMode,onMemory=onMemory,onClearMemory=onClearMemory,onAsk={question->closeOverlay();submit(question);Unit},
                     onExportSessions=onExportSessions,onImportSessions=onImportSessions,
                     onExportSession=onExportSession,onDeleteSession=onDeleteSession,
                     composerDraft=draft,onSaveDraft=onSaveDraft,onRemoveDraft=onRemoveDraft,
                     onUseDraft={pending->draft=pending;editingId=null;closeOverlay();autoFollow=true},
                     onEraseLocal={onEraseLocal().also{if(it){draft="";editingId=null}}},
-                    onVoiceState={phase,ready->voiceIndicator=VoiceLinkState.from(phase,ready)},
                     selectedAnswer=state.messages.firstOrNull { it.id==selectedResponseId }?.let{if(it.incomplete)growingReply(it.id)?:it else it},
                     onAttachWorkspace={uri->closeOverlay();onAttachWorkspace(uri)})
                 }

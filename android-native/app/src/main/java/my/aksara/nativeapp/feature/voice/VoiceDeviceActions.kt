@@ -20,13 +20,13 @@ import my.aksara.nativeapp.feature.dashboard.dashboardModule
 /**
  * What a spoken request may do in the Explore apps and the players, from the capability list that Chat uses.
  *
- * A song or another app takes the sound and the screen, which ends a voice session. The answer is therefore spoken to its
- * end first, and only says what is about to happen. A save waits for a tap on the card Chat shows; a voice cannot give it.
+ * An opened app takes the screen and a song takes the sound, and the voice conversation goes on behind them: with a song
+ * it waits. The answer is therefore spoken to its end first, and only says what is about to happen. A save waits for a tap on the card Chat shows; a voice cannot give it.
  * Reading an app's contents stays in Chat.
  */
 internal object VoiceDeviceActions {
-    /** [endsSession]: the work takes the sound or the screen away from the voice session. */
-    class Work(val endsSession:Boolean,val run:suspend ()->ChatEvent.Done?)
+    /** [takesSound]: a song. The voice conversation waits while it plays. [tells]: the result is not plain to see. */
+    class Work(val takesSound:Boolean,val tells:Boolean,val run:suspend ()->ChatEvent.Done?)
     class Prepared(val spoken:String,val work:Work)
 
     fun offered(player:Boolean,songs:Boolean)=buildList{
@@ -55,9 +55,9 @@ internal object VoiceDeviceActions {
         val app=context.applicationContext
         fun label(en:String,ms:String)=backgroundUiLabel(app,en,ms)
         return Prepared(spoken,when(action.action){
-            "explore.open"->Work(true){ExploreActions.open(app,action,written,::label)}
-            "explore.save"->Work(false){ExploreActions.save(app,action,previous,::label){ChatRuntimeOwner.model(app as android.app.Application).awaitMcpApproval(it)}}
-            else->Work(true){play(action,bridge)}
+            "explore.open"->Work(false,false){ExploreActions.open(app,action,written,::label)}
+            "explore.save"->Work(false,true){ExploreActions.save(app,action,previous,::label){ChatRuntimeOwner.model(app as android.app.Application).awaitMcpApproval(it)}}
+            else->Work(true,false){play(action,bridge)}
         })
     }
     suspend fun play(action:NativeActionDirective,bridge:AksaraNativeSystemBridge):ChatEvent.Done? =
@@ -71,7 +71,7 @@ internal object VoiceDeviceActions {
         scope.launch{
             for(work in works){
                 val result=work.run()?:continue
-                if(!work.endsSession||result.researchStatus=="native_unavailable")
+                if(work.tells||result.researchStatus=="native_unavailable")
                     Toast.makeText(app,result.reply.replace("**",""),Toast.LENGTH_LONG).show()
             }
         }

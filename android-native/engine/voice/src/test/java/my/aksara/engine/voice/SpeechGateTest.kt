@@ -59,7 +59,7 @@ class SpeechGateTest {
         val talk=conversation{listOf("macam mana nak","masak nasi lemak")[it]}
         talk.thinkMs=8_000
         talk.hear(pause+two+VoiceSounds.quiet(1.2)+one+pause)
-        assertEquals("macam mana nak\nmasak nasi lemak",talk.questions.last())
+        assertEquals("macam mana nak masak nasi lemak",talk.questions.last())
         assertEquals(1,talk.turns.counts.joined)
     }
 

@@ -42,9 +42,28 @@ Settings → Audio shows it as **Silero Engine**. It is always on and is not one
 
 If the detector cannot be loaded, Voice Chat says so and hold-to-talk still works.
 
+## How long a conversation lives (owner decision 2027-01-02)
+
+Until 2 January the microphone, the connection and the sound belonged to the page, so leaving it ended the conversation. They now belong to the process (`VoiceConversation`), and the page is a window on them.
+
+| What happens | The conversation |
+|---|---|
+| Back to Chat, Code or Explore; Home; another app; the screen is locked | goes on |
+| Stop in the Dynamic Island or the notification, Aksara swiped away from the recent apps | ends |
+| A phone call | waits, and goes on after it |
+| Another app starts to play, or a song asked for by voice | waits without microphone and connection until you open Voice Chat again |
+| Five minutes of silence away from the page | ends only if **Settings → Audio → End After 5 Minutes of Silence** is on. It is off unless you choose it. |
+| The connection cannot be restored | ends and says so |
+
+Android lets the microphone go on behind other apps only for a foreground service with a notification (`VoiceSessionService`, type `microphone`), started while Aksara is on the screen. If Android refuses the service, the conversation ends within seconds of leaving Aksara instead of becoming deaf without a word. Chat, Thinking Mode and memory are read anew for each question. Another chat begins without the words of the one before.
+
+## What was heard counts
+
+An answer you speak over is kept up to the word that was really played, and ends with "…". The model sees that part, so "sambung tadi" goes on from there. A transcript of only a cough, "ahem" or "hmm" asks nothing, and the answer goes on. A single English "cough" with no answer playing is accepted as a word.
+
 ## Diagnostics
 
-Voice Chat → audio devices → Audio diagnostics. It shows open microphones, connections and Android recordings, the devices in use, voice likelihood, room noise, the headset's sample rate, turns heard, sent and asked, sounds refused, late results, interruptions, route changes, and the last phase changes with their reasons. These are counts, levels and times of the current conversation, held in memory. Words, sound and credentials are never part of them.
+Voice Chat → settings button → Audio Device → Audio Diagnostics. It shows open microphones, connections and Android recordings, the devices in use, voice likelihood, room noise, the headset's sample rate, turns heard, sent and asked, sounds refused, late results, interruptions, route changes, and the last phase changes with their reasons. These are counts, levels and times of the current conversation, held in memory. Words, sound and credentials are never part of them.
 
 ## Measurements
 

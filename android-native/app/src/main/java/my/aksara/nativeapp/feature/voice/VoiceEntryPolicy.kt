@@ -7,8 +7,9 @@ internal object VoiceEntryPolicy {
     val activeRoutes = setOf("voice", "voice-audio")
 
     /** A shortcut or Intent may navigate; only an in-app owner tap can start capture. */
-    fun externalVoiceRoute(currentRoute: String?): String? =
-        if (currentRoute in activeRoutes) null else EXTERNAL_CONFIRM
+    fun externalVoiceRoute(currentRoute: String?, live: Boolean = false): String? =
+        // A conversation that goes on was started by such a tap, so its notification leads back to it.
+        if (currentRoute in activeRoutes) null else if (live) "voice" else EXTERNAL_CONFIRM
 
     /** Internal actions can go directly to an already-authorized voice session; missing cloud
      * consent always enters a disclosure screen, even if Android microphone access is granted. */
