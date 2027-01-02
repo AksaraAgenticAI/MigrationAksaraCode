@@ -218,10 +218,32 @@ assert c.execute('select count(*) from t').fetchone()[0] == 400 and c.execute('p
 P
 }
 check_tmux_persistence() {
-  need tmux && export TMUX_TMPDIR="$WORK" && tmux -L w new-session -d -s s -x 100 -y 30 'bash --norc' && tmux -L w send-keys -t s 'X=kept; stty size > size; echo ready > up' Enter &&
-  for i in $(seq 100); do [ -s up ] && break; sleep .1; done; is "$(cat size)" "29 100" || is "$(cat size)" "30 100" || return 1
-  # A client comes, is killed without a word and another finds the same shell
-  (script -qec 'tmux -L w attach -t s' /dev/null >/dev/null 2>&1 < /dev/null & p=$!; sleep 1; kill -9 $p) 2>/dev/null
+  need tmux python3 || return 1
+  export TMUX_TMPDIR="$WORK"
+  tmux -L w new-session -d -s s -x 100 -y 30 'bash --norc' || return 1
+  tmux -L w send-keys -t s 'X=kept; stty size > size; echo ready > up' Enter || return 1
+  for i in $(seq 100); do [ -s up ] && break; sleep .1; done
+  case "$(cat size)" in "29 100"|"30 100") ;; *) cat size; return 1;; esac
+  # Keep stdin open. The script utility can forward EOF from /dev/null as Ctrl-D and log the shell out.
+  python3 - <<'CLIENT' || return 1
+import os, pty, signal, subprocess, time
+pid, master = pty.fork()
+if pid == 0:
+    os.execlp("tmux", "tmux", "-L", "w", "attach", "-t", "s")
+try:
+    for _ in range(100):
+        if subprocess.check_output(["tmux", "-L", "w", "list-clients", "-t", "s"]).strip():
+            break
+        time.sleep(.05)
+    else:
+        raise RuntimeError("tmux client never attached")
+finally:
+    os.kill(pid, signal.SIGKILL)
+    _, status = os.waitpid(pid, 0)
+    os.close(master)
+    if os.waitstatus_to_exitcode(status) != -signal.SIGKILL:
+        raise RuntimeError("tmux client exited before disconnect")
+CLIENT
   tmux -L w send-keys -t s 'echo $X > again' Enter && for i in $(seq 100); do [ -s again ] && break; sleep .1; done; out=$(cat again); tmux -L w kill-server; is "$out" kept
 }
 check_packages() {
