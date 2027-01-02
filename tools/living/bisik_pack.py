@@ -1,7 +1,8 @@
 """Check the drawn frames of bisik_rig.py and publish them as Android assets.
 
 python tools/living/bisik_pack.py [folder]   folder: where out/ is, default here
-Nothing is written to the app before every clip has passed.
+Nothing is written to the app before every clip has passed. A clip that was not drawn again stays as it is in the app;
+it must be there already and as long as the performance still is.
 """
 from PIL import Image
 import json
@@ -29,7 +30,10 @@ def pack(item):
 
 
 if __name__=='__main__':
-    with Pool(4) as pool: ready=pool.map(pack,clips.items(),chunksize=1)
+    drawn={name:count for name,count in clips.items() if (root/'frames'/name).is_dir()}
+    for name in clips.keys()-drawn.keys():
+        with Image.open(assets/(name+'.webp')) as kept: assert kept.n_frames==clips[name],(name,kept.n_frames,clips[name])
+    with Pool(4) as pool: ready=pool.map(pack,drawn.items(),chunksize=1)
     for path in ready:
         (assets/path.name).write_bytes(path.read_bytes())
         print(path.name,path.stat().st_size)

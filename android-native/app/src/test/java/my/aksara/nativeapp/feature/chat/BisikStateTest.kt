@@ -1,6 +1,8 @@
 package my.aksara.nativeapp.feature.chat
 
+import java.io.File
 import kotlin.random.Random
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,11 +38,45 @@ class BisikStateTest {
     }
 
     @Test fun aReactionEndsInARestThatChanges() {
-        val plan = clips("Completed", many = 40).map { it.clip }
+        val plan = clips("Completed", many = 160).map { it.clip }
         assertEquals("Completed", plan.first())
-        assertEquals(setOf("Idle", "IdleStretch", "IdlePlay"), plan.drop(1).toSet())
+        assertEquals(BISIK_PASTIMES.flatten().toSet() + "Idle", plan.drop(1).toSet())
         assertTrue(plan.zipWithNext().none { (a, b) -> a == b })
         assertEquals("Greeting", clips("Idle", greet = true).first().clip)
         assertEquals("Idle", clips("Idle").first().clip)
+    }
+
+    @Test fun noPastimeComesTwiceInARow() {
+        for (seed in 1..20) {
+            val plan = bisikPlan("Idle", laptop = false, greet = false, Random(seed)).take(200).map { it.clip }.toList()
+            assertTrue(plan.filterIndexed { i, _ -> i % 2 == 0 }.all { it == "Idle" })
+            val pastimes = plan.filterIndexed { i, _ -> i % 2 == 1 }
+            assertEquals(BISIK_PASTIMES.flatten().toSet(), pastimes.toSet())
+            // His first pastimes are still every second thing he does, each of them equally often.
+            for (first in listOf("IdleStretch", "IdlePlay")) assertEquals(first, 25, pastimes.count { it == first })
+            assertTrue(pastimes.zipWithNext().none { (a, b) -> a == b })
+        }
+    }
+
+    private fun folder() = listOf("src/main/assets/bisik", "app/src/main/assets/bisik").map(::File).first { it.isDirectory }
+
+    @Test fun everyClipOfARestIsPackaged() {
+        val folder = folder()
+        val lengths = JSONObject(File(folder, "clips.json").readText())
+        for (clip in BISIK_PASTIMES.flatten() + "Idle") {
+            assertTrue(clip, File(folder, "$clip.webp").length() > 0)
+            assertTrue(clip, lengths.getInt(clip) > 0)
+        }
+    }
+
+    @Test fun everyEarlierPerformanceCanStillBeSeen() {
+        val earlier = setOf("Idle", "IdleStretch", "IdlePlay", "Ambient", "Greeting", "Completed", "Error", "Cancelled", "Remembering", "Open", "Typing", "Close",
+            "Thinking", "ThinkingIn", "Waiting", "WaitingIn", "Reading", "ReadingIn", "Writing", "WritingIn", "Searching", "SearchingIn", "Listening", "ListeningIn",
+            "Speaking", "SpeakingIn", "Translating", "TranslatingIn", "Dreaming", "DreamingIn", "Sleeping", "SleepingIn")
+        val routes = JSONObject(File(folder(), "states.json").readText())
+        val seen = routes.keys().asSequence().map(routes::getString).toSet().flatMap { route ->
+            listOf(false, true).flatMap { laptop -> bisikPlan(route, laptop, greet = true, Random(3)).take(60).map { it.clip }.toList() }
+        }.toSet()
+        assertEquals(emptySet<String>(), earlier - seen)
     }
 }
