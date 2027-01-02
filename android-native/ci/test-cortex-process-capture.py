@@ -1,5 +1,6 @@
 """Real host process/pipe/deadline tests, not Android runtime acceptance."""
 import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -31,6 +32,17 @@ class ProcessCaptureTest(unittest.TestCase):
         self.assertEqual(23,result.returncode);self.assertEqual(23,result.process_exit)
         self.assertFalse(result.timed_out);self.assertEqual(['first\n','second\n'],list(result.iter_lines()))
         self.assertEqual(0o600,Path(result.log_path).stat().st_mode&0o777)
+
+    def test_a_supervised_program_starts_without_the_signals_android_blocks(self):
+        # As the application starts it: a loop that prints into a closed pipe ends only when SIGPIPE reaches it.
+        hidden={signal.SIGPIPE,signal.SIGQUIT,signal.SIGUSR1}
+        before=signal.pthread_sigmask(signal.SIG_BLOCK,hidden)
+        try:
+            result=subprocess.run([sys.executable,str(ASSETS/'aksara-supervisor.py'),'bash','-c',
+                'grep -E "Sig(Blk|Ign)" /proc/self/status; while :; do echo line; done | head -1; echo "${PIPESTATUS[0]}"'],
+                capture_output=True,text=True,timeout=20)
+        finally:signal.pthread_sigmask(signal.SIG_SETMASK,before)
+        self.assertEqual(['SigBlk:\t'+'0'*16,'SigIgn:\t'+'0'*16,'line','141'],result.stdout.splitlines())
 
     def test_deadline_terminates_child_and_grandchild_before_returning(self):
         marker=self.root/'pids'

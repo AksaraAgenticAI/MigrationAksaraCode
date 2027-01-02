@@ -114,6 +114,9 @@ def run(argv):
     interrupted=[None]
     def cancel(sig,frame):interrupted[0]=sig
     for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):signal.signal(sig,cancel)
+    # Android blocks SIGPIPE, SIGQUIT and SIGUSR1 in the application and a program inherits that:
+    # a loop that prints into a closed pipe would never end.
+    signal.pthread_sigmask(signal.SIG_SETMASK,())
     if not enable_subreaper():
         print('Subreaper unavailable; orphan tracking is limited to visible process ancestry.',file=sys.stderr)
     try:
