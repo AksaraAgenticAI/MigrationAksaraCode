@@ -61,6 +61,18 @@ test("the salt of a week is its own: the same phone sets another bit",async t=>{
  for(let i=0;i<6;i++){await Usage.record("answers","inst:same",{now:MONDAY+i*WEEK,env});bits.push(JSON.parse([...rows.values()].at(-1).value).seen);}
  assert.ok(new Set(bits).size>1);
 });
+test("small and large counts stay exact across a Malaysia Monday boundary",async t=>{
+ setup(t);
+ const boundary=Date.parse("2027-01-03T16:00:00Z");
+ await Usage.record("answers","inst:one",{now:boundary-1,amount:19,env});
+ for(const amount of [1000,999])await Usage.record("answers","inst:one",{now:boundary,amount,env});
+ const shown=await Usage.summary({now:boundary,env});
+ assert.equal(shown.since,"2026-12-28");
+ assert.equal(shown.previous.answers,19);
+ assert.equal(shown.week.answers,1999);
+ assert.equal(shown.total.answers,2018);
+ assert.deepEqual(Object.keys(shown.week).sort(),["answers","phones","pictures","speech","start"]);
+});
 test("the stream counts a question's answer once and nothing else, and the public route needs no token",async t=>{
  setup(t);const counted=[],record=Usage.record;Usage.record=async(...args)=>{counted.push(args[0]);};t.after(()=>{Usage.record=record;});
  const chat=require("../netlify/functions/aksara-native-chat"),handler=chat.handler;t.after(()=>{chat.handler=handler;});

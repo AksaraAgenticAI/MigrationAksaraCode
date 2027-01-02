@@ -59,3 +59,7 @@ The row in Settings, Privacy shows the word "On" and cannot be changed, while th
 ## From Sentinel (07)
 
 See "Notes for project 08" in [AKSARA_SENTINEL.md](AKSARA_SENTINEL.md).
+
+## Main Chat engineering approvals
+
+Owner decision for 08. Show **Always Allow**, **Allow Once**, **Deny** in that order. Use the existing card and Code permission path. Main Chat currently converts the decision to a Boolean in AutonomousCore and publishes once or deny. Carry a scoped choice through the full path before enabling persistence. Offer Always Allow only when the engine supplies a valid save scope. Show exactly what will be remembered and verify revocation, restarts and isolation across projects. Retain separate consent for external proposals, connectors, private data and paid actions. Ordinary player controls stay on the media route.

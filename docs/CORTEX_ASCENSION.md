@@ -2,6 +2,8 @@
 
 Baseline: `376fd6d` (`main`). Date: 2027-01-02. Scope: the Native ELF Loader, the Ubuntu 26.04 ARM64 runtime, the terminal, the agent, toolchains, packages, backup and recovery.
 
+See [the takeover record](CODEX_TAKEOVER_PR362.md) for subsequent ARM64 CI results and approval policy changes. The tables below describe the original audit.
+
 ## Kinds of evidence
 
 | Mark | Meaning |
@@ -52,7 +54,7 @@ The source is upstream, `ssfuisu/cortex`, Apache-2.0 in both versions (the licen
 | C7 | Medium | Android blocks SIGPIPE, SIGQUIT and SIGUSR1 in the application, and programs inherit that. In an agent's task a loop printing into a closed pipe never ended | `aksara-supervisor.py` unblocks them | HOST: endless without the repair. That Android blocks them is READ |
 | C8 | Low | Android's ignored signals reached the terminal, so a program could outlive its closed terminal and a shell could not trap the hang-up | `termux.c` starts programs with default signals | HOST, with a real pseudo-terminal |
 | C9 | Low, storage | Each OpenCode update kept a whole old executable (about 150 MB), although only the last can be restored | `aksara_binary_transaction.py` removes the others after a verified update | TEST |
-| C10 | High, agent permissions | The task left the choice of what to ask to the engine and the project | The bridge sets the session's rules: commands and anything outside the project ask through the existing card with the exact text; work inside the project does not. The person's own OpenCode settings and saved "Always" answers still count. A project gives its instructions and skills, not its settings | TEST; QEMU with the real OpenCode 2.4.0 |
+| C10 | High, agent permissions | The task left the choice of what to ask to the engine and the project | The bridge checks the full input and current permission for a limited set of local inspections. Other commands and outside paths still use the existing card. Sensitive file patterns require review. The person's own OpenCode settings and saved "Always" answers still count. A project gives its instructions and skills, not its settings | TEST; QEMU with the real OpenCode 2.4.0 |
 
 C3 to C10 are Aksara's own code; C1, C2 and C11 are the runtime's. Nothing was found that needs a change of the interface.
 
@@ -139,7 +141,7 @@ Hermes was removed on 2026-12-26 and is not brought back: it needed about 3 GB a
 | Ability | Hermes, as Aksara shipped it | Now |
 |---|---|---|
 | Run commands, edit files, search a repository | Yes | Yes. Approve, refuse, stop and continue ran with the real OpenCode and a stand-in model (QEMU) |
-| Approval before a command | Yes | Yes, and before files outside the project |
+| Approval before a command | Yes | Yes for commands beyond verified inspections and for files outside the project |
 | Plan without changing anything | Policy choices | Plan mode |
 | Resume a session | Yes | Yes. Interrupted work is shown, never replayed by itself |
 | Repository awareness | Project folder | Terminal folder, Git, installed tools, last exit status and running jobs are read when a task starts |

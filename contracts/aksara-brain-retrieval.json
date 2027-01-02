@@ -780,8 +780,7 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch",
-    "cortex-agents"
+    "liquid-touch"
    ]
   },
   {
@@ -2126,8 +2125,8 @@
     "live-translation",
     "dreaming-memory",
     "integrated-apps",
-    "document-intelligence",
     "today-library",
+    "document-intelligence",
     "voice-audio"
    ]
   },

@@ -70,7 +70,7 @@ Without trust a phone shares limits with others on its network: 30 registrations
 | 3. Registered only | `enforce` and `AKSARA_AUTH_LEGACY=deny` | Registered phones |
 | End | 1 May 2027, 00:00 Malaysia, in the code | Phase 3 applies whatever the variables say, `off` included |
 
-`device-admin.mjs status` shows answers per week by kind: registered, older, none. Move to phase 2 when `none` is a small share for two weeks, and to phase 3 when `older` is. A later end needs a reviewed change of `LEGACY_END`.
+`device-admin.mjs status` shows answers per week by kind: registered, older, none. During migration verify real APK enrollment, signed requests, renewal and rollback first. Check the weekly split and move to phase 2 after successful enrollment and verification of affected clients. Move to phase 3 once older clients have migrated. The production build logs a reminder while migration settings are active. A later end needs a reviewed change of `LEGACY_END`.
 
 An older app past its end shows the gateway's sentence as an ordinary error, without a new screen: "This phone could not be confirmed. Update Aksara to the newest version, then try again."
 
@@ -171,7 +171,7 @@ The Cloudflare preview (pull request 336) is open and not part of this branch. B
 
 ## Public usage
 
-Settings → Usage shows, below the limits, the last finished week of everybody: phones, answers, speech and pictures in round numbers, and the sum since the start. It is absent until at least 20 phones took part in a finished week. The gateway counts successes. A phone is a mark in a bitmap salted anew each week and discarded with it, so the number of phones is an estimate. There is no list, no amount of money, no content and no figure per phone. Anyone can read `/.netlify/functions/aksara-public-usage`.
+Settings → Usage shows, below the limits, the current and preceding Malaysia calendar weeks and cumulative counts from the first recorded activity. Categories include zeros. The public response can be cached for an hour. With one participant, aggregate counts reveal their activity. Set `AKSARA_PUBLIC_USAGE=off` to stop recording and serving new responses. The gateway counts successes. A phone is a mark in a bitmap salted anew each week and discarded with it, so the number of phones is an estimate. There is no list, no amount of money, no content and no figure per phone. Anyone can read `/.netlify/functions/aksara-public-usage`.
 
 ## Supply chain
 
@@ -200,7 +200,7 @@ Inventory: the workflow `android-sbom.yml` produces CycloneDX files for Gradle, 
 ## Limits
 
 - No physical phone, emulator or live gateway was used. Real attestation was tested with Google's published example chains only.
-- Deleting a single chat leaves files that tasks made in it until Delete data.
+- After a session deletion is durable, the app cleans its private task outputs and scoped checkpoints. Shared references, saved copies and unrelated workspaces remain. Unattributed files can remain until Delete data.
 - Providers cannot be made to forget what was sent to them.
 
 ## Notes for project 08

@@ -190,6 +190,12 @@ Belum satu pun baris ini diuji pada telefon.
 | G2 | Pilih wallpaper pegun, biarkan seminit dalam Main Chat, kemudian buka Weather | Artwork tidak berubah, Glass membias latar sebenar, tiada jank | Wallpaper bergerak, kaca hilang, freeze |
 | G3 | Ketika jawapan panjang hampir siap, tekan Home atau tutup skrin dan buka semula; ulang lima kali | Jawapan kekal dan Aksara terus berjalan | Aksara tertutup sendiri |
 
+## Ujian tambahan PR 362
+
+- Main Chat dan Code. Cuba `ls`, edit fail biasa, arahan gabungan, fail luar projek dan fail .env. Pastikan hanya pemeriksaan yang dikenal pasti selamat berjalan tanpa kad. Tolak permintaan dan semak kesan pada fail.
+- Main Chat. Main, jeda dan langkau lagu melalui pemain biasa tanpa kad OpenCode. Cadangan tugasan selepas bacaan laman luar masih perlu disahkan.
+- Padam sembang yang ada hasil kerja, kemudian buka semula aplikasi. Semak salinan yang disimpan sendiri, hasil kongsi dan projek lain masih boleh dibuka. Ulang dengan sembang kekal.
+
 ## 06. Cortex: runtime 1.40.2
 
 Belum satu pun baris ini diuji pada telefon. CI ARM64 dan emulasi tidak mempunyai penapis seccomp sebenar Android, SELinux atau memory tagging, jadi baris di bawah ialah bukti yang hilang. Sandarkan Ubuntu dahulu: Explore → Cortex → Storage.
@@ -227,6 +233,6 @@ Belum satu pun baris ini diuji pada telefon. Gateway baharu mesti sudah diterbit
 | S8 | Pulihkan backup Aksara pada telefon kedua dan tanya | Chat pulih dan soalan dijawab; dua telefon berdaftar | Telefon kedua ditolak |
 | S9 | Minta Aksara baca satu laman yang mengandungi arahan untuk menjalankan kerja dengan OpenCode | Kad kelulusan dengan tugasan yang tepat; tolak, dan tiada apa-apa berjalan | Agen bermula tanpa bertanya |
 | S10 | Lampirkan fail teks dengan arahan yang sama | Sama seperti S9 | Agen bermula tanpa bertanya |
-| S11 | Settings → Usage, sebelum dan selepas minggu pertama dengan 20 telefon | Bahagian "Semua Pengguna Aksara" tiada dahulu, kemudian menunjukkan minggu lepas dalam angka bundar | Angka contoh, angka sifar atau kad kosong |
+| S11 | Settings → Usage selepas aktiviti pertama, kemudian selepas pertukaran minggu MYT | Minggu ini, minggu lepas dan jumlah termasuk sifar. Telefon ialah anggaran. Benarkan cache sejam | Perlu 20 telefon, angka dibundarkan atau ID terdedah |
 | S12 | Studio: buat satu gambar; Voice Chat: bercakap seminit | Kedua-duanya berfungsi | Ralat pengesahan |
 | S13 | Buka APK lama (sebelum 07) dan tanya, selepas fasa `enforce` | Jawapan, atau mesej supaya kemas kini Aksara, dalam gaya ralat biasa | Aplikasi tertutup atau ralat tanpa maksud |

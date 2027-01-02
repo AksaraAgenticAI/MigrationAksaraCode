@@ -59,7 +59,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 ### Cortex
 
 - One **Terminal** for Bash commands and interactive programs on Ubuntu ARM64.
-- **OpenCode** for engineering requests in everyday language, with your approval. It works freely inside its project and asks before commands and before files outside it, showing the full command or path. It uses a project's instructions and skills, not its OpenCode settings.
+- **OpenCode** for engineering requests in everyday language, with your approval. Ordinary project edits and verified local inspections such as `ls` can proceed directly. Other commands, sensitive files and access outside the project can require a decision. The card shows the command or path. It uses a project's instructions and skills, not its OpenCode settings.
 - **SSH** workspaces with pinned host keys, and GitHub through its own command-line sign-in.
 - **Packages**, **Doctor**, **Keyboard** and **Storage** pages for the workspace.
 
@@ -78,7 +78,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 - There is no account. Each phone registers itself in the background with a key from its secure hardware and gets access to the gateway one hour at a time. How it works, and what it does not prove: [Aksara Sentinel](AKSARA_SENTINEL.md).
 - After Aksara has read a page, a search result, a connector or an attached file, a task for the coding agent waits for your approval of its exact text.
 - **Delete Local Chat Data** also removes the files made in chats and the phone's gateway key. It asks you to stop a running task first.
-- Settings → Usage shows the last finished week of all users in round numbers, once at least 20 phones took part. No content, amounts of money or figures per phone.
+- Settings → Usage shows this week, last week and cumulative activity from the first participating phone. Phone counts are estimates. In a small group public totals may reveal individual activity. No content, amounts of money or figures per phone.
 - **Vault** can lock the app with the device's own authentication.
 - Text sent to a cloud provider falls under that provider's policy. A JSON export is plain text.
 - **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal, shows the reason and offers Retry. After a fresh start the owner can also choose **Start without this data**: the parts being restored start empty, and both they and the undo copy stay on the phone, so old and new data are never mixed; portable backups still use the owner's passphrase and keep their existing format.
