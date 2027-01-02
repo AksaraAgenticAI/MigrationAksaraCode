@@ -142,6 +142,13 @@ class OpenCodeTransaction:
             return version
         finally: staged.unlink(missing_ok=True)
 
+    def prune(self,kept):
+        """Each copy is a whole executable, and only the recorded one can be restored: the others just fill the phone."""
+        for path in self.store.glob('*.bin'):
+            name=path.name[:-4]
+            if name!=kept and len(name)==64 and all(c in '0123456789abcdef' for c in name):
+                with contextlib.suppress(OSError): path.unlink()
+
     def publish(self,candidate):
         candidate=Path(candidate)
         if not regular(candidate): raise Failure('Candidate is missing')
@@ -172,6 +179,7 @@ class OpenCodeTransaction:
             os.replace(staged,self.target);published=True;sync_dir(self.bin)
             probe(self.target)
             self.write({**record,'phase':'published'})
+            self.prune(old_sha)
             return 'Published verified OpenCode; previous executable retained for explicit rollback'
         except (OSError,Failure) as exc:
             if published and record is not None:
