@@ -93,7 +93,7 @@ test("Speech shows ILMU as the first choice with two offline engine choices and 
  assert.ok(ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"') < ui.indexOf('SpeechEngineSelector("Android Speech Engine"'));
  // Silero detects a voice and writes no words: shown beside the engines, never offered as one.
  // Owner, 2 January: first in the list, by its name alone.
- assert.ok(ui.includes('AksaraSettingsLine("Silero Engine","voice",null)'));
+ assert.ok(ui.includes('AksaraSettingsLine("Silero Engine","mic",null)'));
  assert.ok(ui.indexOf('AksaraSettingsLine("Silero Engine"') < ui.indexOf('SpeechEngineSelector("ILMU AI"'));
  assert.ok(!ui.includes('SpeechEngineSelector("Silero'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.SHERPA)'));
