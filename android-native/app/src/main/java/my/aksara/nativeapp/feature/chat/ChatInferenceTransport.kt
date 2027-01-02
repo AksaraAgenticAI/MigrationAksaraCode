@@ -146,7 +146,7 @@ internal class ChatInferenceTransport(
             else if(incoming is ChatEvent.Done&&incoming.partial)partialText=incoming
             else consumeEvent(incoming)
         }
-        val turnRun=ActionTurnRun(label)
+        val turnRun=ActionTurnRun(label,readOutside=payload.optString("documentText").isNotBlank()||(payload.optJSONArray("media")?.length()?:0)>0)
         var recipient:String?=null
         // An ordinary direct provider stream is bounded by socket inactivity
         // and Stop, not by a second total collection timer. Buffered direct
@@ -311,14 +311,14 @@ internal class ChatInferenceTransport(
  * included) gets a result paired with its own id; metadata of executed results (generated Studio image, sources,
  * evidence links, tools, audit) survives the provider's continuation instead of being replaced by its text.
  */
-internal class ActionTurnRun(private val label:(english:String,malay:String)->String={english,_->english}) {
+internal class ActionTurnRun(private val label:(english:String,malay:String)->String={english,_->english},readOutside:Boolean=false) {
     class Executed(val call:NativeActionTurn.Call,val result:ChatEvent.Done?,val observation:NativeActionTurn.Observation,val repeated:Boolean)
     private val seen=HashMap<String,Executed>()
     val results=mutableListOf<ChatEvent.Done>()
     var audit:Map<String,String> = emptyMap()
     private val rows=JSONArray()
-    /** Words of somebody else (a page, a search result, a connector) are part of this turn. */
-    var readOutside=false
+    /** Words of somebody else (an attachment, a page, a search result, a connector) are part of this turn. */
+    var readOutside=readOutside
         private set
 
     private fun key(d:NativeActionDirective)=d.action+"\u0000"+d.prompt+"\u0000"+d.args
