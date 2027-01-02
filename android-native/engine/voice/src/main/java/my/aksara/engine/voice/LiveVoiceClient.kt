@@ -497,9 +497,12 @@ class LiveVoiceClient(
                                 val part=speech.next{queuedPackets.get()}?:break
                                 ensureActive()
                                 if(!current()||!state.value.speaker||state.value.volume<=0f||playbackGeneration.get()!=audioGeneration)break
-                                observeTiming(activeTiming){ttsRequest(part.codePointCount(0,part.length))}
+                                // The text keeps its emoji and marks; only the voice goes without them.
+                                val said=VoiceTtsText.live(part)
                                 heard.part(part)
-                                transport.speak(part,voice,language,speed,onMetrics={metrics->
+                                if(said.isEmpty()){heard.partDone();continue}
+                                observeTiming(activeTiming){ttsRequest(said.codePointCount(0,said.length))}
+                                transport.speak(said,voice,language,speed,onMetrics={metrics->
                                     observeTiming(activeTiming){gateway(metrics.admissionMs,metrics.upstreamFirstPcmMs,metrics.upstreamHeaderMs,metrics.completionMs)}
                                 }){bytes->
                                     var offset=0

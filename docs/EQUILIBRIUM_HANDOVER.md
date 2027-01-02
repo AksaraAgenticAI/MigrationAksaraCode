@@ -42,3 +42,11 @@ On by default, like Context Sharing. On: no request card. Off: no audio and no r
 
 - Notes for project 08 in [AKSARA_SENTINEL.md](AKSARA_SENTINEL.md): weekly counts by kind of phone, trust as a criterion of the budget, the cost of a registration, measured waits.
 - A sandbox for the programs an agent runs.
+
+## Voice Chat read emoji aloud
+
+The Listen button already left emoji out, but Voice Chat gave the reply to the voice as the model wrote it, so ILMU and the phone's engine said the names of emoji and could stumble on the marks of Markdown. `VoiceTtsText` now holds the one rule for both: `spoken` for Listen and `live` for Voice Chat. Only the voice goes without emoji; the caption, the chat and what was heard keep the text as it is. A part with nothing to say is not sent at all.
+
+## Names in Graph were blots
+
+A name is first cut out of the web with a thick stroke, then written. A measured line of Compose keeps the style it was last drawn in, so the letters were written with that stroke too. They are now asked for filled, and `GraphUiTest` compares the two drawings pixel by pixel.
