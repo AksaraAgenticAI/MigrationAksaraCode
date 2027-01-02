@@ -40,11 +40,11 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     if(tab=="Speech"){
         AksaraSettingsCluster {
         AksaraText(uiLabel("Selecting ILMU lets active microphone audio and selected reading text reach ILMU AI.","Memilih ILMU membenarkan audio mikrofon aktif dan teks bacaan terpilih dihantar kepada ILMU AI."),size=11f,line=16f)
+        // It hears that somebody speaks and writes no words, so it works beside the chosen engine and is no choice.
+        AksaraSettingsLine("Silero Engine","voice",null){}
         SpeechEngineSelector("ILMU AI",true,speechEngine==SpeechEngine.ILMU,!chatBusy,"waveform"){
             BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU
         }
-        // It hears that somebody speaks and writes no words, so it works beside the chosen engine and is no choice.
-        AksaraSettingsLine("Silero Engine","voice",null){}
         SpeechEngineSelector("Sherpa ONNX Engine",sherpaReady,speechEngine==SpeechEngine.SHERPA,!chatBusy,"microchip"){
             BundledSpeech.select(app,SpeechEngine.SHERPA);speechEngine=SpeechEngine.SHERPA
         }
@@ -113,8 +113,8 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         }
     }
     AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=16f,weight=600)
-    VoiceDiagnosticRow("ILMU AI",if(BundledSpeech.engine(app)==SpeechEngine.ILMU)"Selected" else "Available to select")
     VoiceDiagnosticRow("Silero Engine","Built-in")
+    VoiceDiagnosticRow("ILMU AI",if(BundledSpeech.engine(app)==SpeechEngine.ILMU)"Selected" else "Available to select")
     VoiceDiagnosticRow("Sherpa ONNX Engine",if(BundledSpeech.isAvailable(app)) {
         if(BundledSpeech.engine(app)==SpeechEngine.SHERPA)"Selected" else "Built-in"
     } else "Unavailable")

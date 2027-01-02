@@ -87,14 +87,14 @@ test("Bundled Malay translation uses two verified model directions without ML Ki
  assert.match(ui,/LocalVoiceTranslation\.prepareMalay\(context\)/);
 });
 
-test("Speech shows ILMU first with two offline engine choices and no model download action",()=>{
+test("Speech shows ILMU as the first choice with two offline engine choices and no model download action",()=>{
  const ui=read("VoiceModelsContent.kt").split('    }else AksaraSettingsCluster(readable=true){\n        LocalVoiceTranslation.languages.forEach')[0];
  assert.ok(ui.indexOf('SpeechEngineSelector("ILMU AI"') < ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"'));
  assert.ok(ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"') < ui.indexOf('SpeechEngineSelector("Android Speech Engine"'));
  // Silero detects a voice and writes no words: shown beside the engines, never offered as one.
- // Owner, 2 January: directly below ILMU, by its name alone.
- assert.ok(ui.indexOf('SpeechEngineSelector("ILMU AI"') < ui.indexOf('AksaraSettingsLine("Silero Engine","voice",null)'));
- assert.ok(ui.indexOf('AksaraSettingsLine("Silero Engine","voice",null)') < ui.indexOf('SpeechEngineSelector("Sherpa ONNX Engine"'));
+ // Owner, 2 January: first in the list, by its name alone.
+ assert.ok(ui.includes('AksaraSettingsLine("Silero Engine","voice",null)'));
+ assert.ok(ui.indexOf('AksaraSettingsLine("Silero Engine"') < ui.indexOf('SpeechEngineSelector("ILMU AI"'));
  assert.ok(!ui.includes('SpeechEngineSelector("Silero'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.SHERPA)'));
  assert.ok(ui.includes('BundledSpeech.select(app,SpeechEngine.ANDROID)'));
