@@ -142,7 +142,7 @@ internal class AksaraSpeechInput(private val context:Context){
         return true
     }
 
-    /** Failure before any PCM was sent can fall back to local; admitted data is never replayed. */
+    /** Recognition on this phone: with ILMU Voice Data off, or when ILMU failed before any PCM was sent. Admitted data is never replayed. */
     private fun startLocal(purpose:String,language:String,onResult:(String)->Unit):Boolean =
         if(BundledSpeech.isAvailable(context))startSherpa(purpose,onResult) else startAndroid(purpose,language,false,onResult)
 
@@ -219,7 +219,7 @@ internal class AksaraSpeechInput(private val context:Context){
             error="Microphone permission required";return false
         }
         if(!allowSystemRecognition&&BundledSpeech.engine(context)==SpeechEngine.ILMU)
-            return startIlmu(purpose,language,onResult)
+            return if(IlmuVoiceConsent.allowed(context))startIlmu(purpose,language,onResult) else startLocal(purpose,language,onResult)
         // App-owned audio routing for the Android recogniser needs API 33; older devices use the bundled engine.
         val bundled=!allowSystemRecognition&&(BundledSpeech.engine(context)==SpeechEngine.SHERPA||Build.VERSION.SDK_INT<33||
             (!AndroidAudioSource.supported(context)&&BundledSpeech.isAvailable(context)))

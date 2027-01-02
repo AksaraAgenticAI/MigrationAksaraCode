@@ -355,9 +355,9 @@ Owner clarification (2027-01-01): the Core card label is **Persona**. The underl
 
 Web Search and, below it, Connector stand at the top of this Dashboard as two plain rows, an icon and a name, with a divider before Pinned; back from either returns to the Dashboard (owner decision 2027-01-01). They have no heading, card, badge, chevron or description, and are no longer in Attachment.
 
-### Attachment and Audio (owner decision 2027-01-01)
+### Attachment and Audio (owner decisions 2027-01-01 and 2027-01-02)
 
-Both are the same floating sheet with the same header and four equal rows, as tall as their content, without cards, row backgrounds, subtitles or inner dividers. Attachment: Camera, Photos, Documents, Smart Clipboard. Audio (previously Voice & Audio): Voice Chat with the waveform icon, Voice Notes, Listening Mode, Live Translation. Microphone is hidden from the sheet for now; dictation itself is unchanged, and holding the voice button still dictates.
+Both are the same small menu of four equal rows, 198 dp wide and as tall as its rows, in the one shared modal: Attachment above the plus, at the left end of the composer, and Audio above the voice button, at its right end. No title and no back button; a tap beside it or Back closes it, and the whole background is blurred as behind every modal. The [locked mockups](mockups/attachment-menu.webp) show both. They have no cards, row backgrounds, subtitles or inner dividers. Attachment: Camera, Photos, Documents, Smart Clipboard. Audio (previously Voice & Audio): Voice Chat with the waveform icon, Voice Notes, Listening Mode, Live Translation. Microphone is hidden from the sheet for now; dictation itself is unchanged, and holding the voice button still dictates.
 
 Open Source Journal is an owner-authored read-only editorial directory, not the legal notices page. Each project uses a shared rounded card with description, developer credit, licence and integration status; data sources are labelled Reference. Name and Integrated/Reference status share one baseline-aligned header row, matching ProviderRow inline size, weight, ink and spacing; the long name may wrap without clipping. View Repo and Source use identical control dimensions and alignment. Refresh only verifies the repository URL and licence; no social features or live statistics.
 

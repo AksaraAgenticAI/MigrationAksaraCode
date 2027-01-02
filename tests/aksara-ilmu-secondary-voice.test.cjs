@@ -3,20 +3,24 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const root=path.join(__dirname,"../android-native/app/src/main/java/my/aksara/nativeapp");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 
-test("ILMU is the default, data policy always on, local engine selection remains effective, admitted microphone PCM is never replayed",()=>{
+test("ILMU is the default, its data switch is on by default and really stops it, local engine selection remains effective, admitted microphone PCM is never replayed",()=>{
  const speech=read("feature/voice/AksaraSpeechInput.kt"),models=read("feature/voice/BundledSpeech.kt"),wire=read("feature/voice/IlmuSecondaryVoice.kt");
  assert.match(models,/else->SpeechEngine\.ILMU/);
- assert.match(models,/const val cloudAllowed = true/);
- assert.match(wire,/fun allowed\([^\n]*\):Boolean = SpeechEngineSelection\.cloudAllowed/);
- assert.doesNotMatch(wire,/ilmu_cloud_voice_allowed_v1|fun set\(context/);
+ assert.match(wire,/KEY="ilmu_voice_data_v2"/);
+ assert.match(wire,/fun allowed\(context:Context\):Boolean=store\(context\)\.getBoolean\(KEY,true\)/);
+ assert.match(wire,/fun selected\(context: Context\) = [^\n]*&& allowed\(context\)/);
+ // The off choice of older versions does not come back.
+ assert.doesNotMatch(wire,/ilmu_cloud_voice_allowed_v1/);
  assert.doesNotMatch(models,/IlmuVoiceConsent\.set/);
  const privacy=read("feature/chat/AksaraPrivacyDataControl.kt"),overlay=read("feature/chat/AksaraOverlay.kt");
- assert.match(privacy,/AksaraSettingsLine\(uiLabel\("ILMU Voice Data"[\s\S]*?AksaraText\(on,size=12f/);
- assert.doesNotMatch(privacy,/IlmuVoiceConsent|AksaraCompactSelector\(uiLabel\("ILMU Voice Data"/);
+ assert.match(privacy,/AksaraCompactSelector\(uiLabel\("ILMU Voice Data"[^\n]*listOf\(on,off\),if\(ilmuVoice\)on else off/);
+ assert.match(privacy,/IlmuVoiceConsent\.set\(context,choice==on\)/);
+ // Voice Chat cannot work without ILMU: the person turns it on with a button, never the screen by itself.
+ assert.match(overlay,/if\(turnsOn\)my\.aksara\.nativeapp\.feature\.voice\.IlmuVoiceConsent\.set\(context,true\)/);
  assert.doesNotMatch(overlay,/Allow ILMU & Start|revoke ILMU Voice Data/);
- assert.match(overlay,/AksaraButton\(uiLabel\("Start","Mula"\)/);
- assert.ok(speech.indexOf("context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)")<speech.indexOf("return startIlmu(purpose,language,onResult)"));
- assert.match(speech,/BundledSpeech\.engine\(context\)==SpeechEngine\.ILMU\)\s*return startIlmu/);
+ assert.match(overlay,/else uiLabel\("Start","Mula"\),\{/);
+ assert.ok(speech.indexOf("context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)")<speech.indexOf("startIlmu(purpose,language,onResult) else startLocal"));
+ assert.match(speech,/BundledSpeech\.engine\(context\)==SpeechEngine\.ILMU\)\s*return if\(IlmuVoiceConsent\.allowed\(context\)\)startIlmu\(purpose,language,onResult\) else startLocal/);
  assert.match(speech,/!capture\.audioSent&&!stopping/);
  assert.match(wire,/IlmuVoiceTransport\(BackendRoutes\.configuredOrigin, SharedHttp\.base, InstallationToken::current, InstallationToken::rejected\)/);
  assert.match(wire,/session\.sendPcm\(bytes,count=count\)/);

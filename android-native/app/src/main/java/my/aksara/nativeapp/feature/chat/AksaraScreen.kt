@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -810,6 +812,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         }
     }
     val thinkingFocus=aksaraModalFocusProgress(composerThinkingOpen)
+    var composerBounds by remember{mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)}
     val pageScope=rememberCoroutineScope()
     val pages=remember{FluidPages(pageScope)}
     // Set by a page that closes, so that the page it uncovers does not arrive as a new one.
@@ -1286,7 +1289,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
-                    Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
+                    Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form").onGloballyPositioned{composerBounds=it.boundsInRoot()},
                     radius=composerRadius,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                     if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={cancelSpeech()},speech=speech,finalText=finalizedDictation,onDone={if(speech.owner=="dictation"){confirmDictationOnResult=true;speech.finish()} else if(finalizedDictation.isNotBlank()){appendSpeech(finalizedDictation);finalizedDictation="";voiceFoundation=null}else requestDictation()}) else AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),forceExpanded=composerExpanded,
@@ -1395,7 +1398,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         found=ChatFound(hit.messages.map{it.id}.ifEmpty{listOfNotNull(hit.target?.id)},hit.messages.lastIndex.coerceAtLeast(0),query).takeIf{it.ids.isNotEmpty()}
                         if(state.messages.none{it.id==found?.id}){cancelSpeech();stopListening();onRestoreSession(hit.session.startId)}
                     })
-                else if(overlay=="attachments") AttachmentsPopover(onDismiss={closeOverlay()},onPick=onPickAttachment,onCamera=onCamera,onSmartClipboard={open("smart-clipboard")},onSharedWorkspace={open("explorer")})
+                else if(overlay=="attachments") AttachmentsPopover(onDismiss={closeOverlay()},composer={composerBounds},onPick=onPickAttachment,onCamera=onCamera,onSmartClipboard={open("smart-clipboard")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }
@@ -1414,7 +1417,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         }
                     }
                 }
-                else if(overlay=="voice-menu") VoicePopover(onDismiss={closeOverlay()},onSelect={kind->
+                else if(overlay=="voice-menu") VoicePopover(onDismiss={closeOverlay()},composer={composerBounds},onSelect={kind->
                     when(kind){
                         "voice"->open("voice-permission")
                         "microphone"->{closeOverlay();requestDictation()}

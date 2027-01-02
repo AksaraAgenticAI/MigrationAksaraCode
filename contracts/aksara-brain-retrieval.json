@@ -1314,8 +1314,8 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "voice-audio",
-    "app-update"
+    "app-update",
+    "voice-audio"
    ]
   },
   {
@@ -2126,8 +2126,8 @@
     "live-translation",
     "dreaming-memory",
     "integrated-apps",
-    "document-intelligence",
     "today-library",
+    "document-intelligence",
     "voice-audio"
    ]
   },

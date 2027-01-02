@@ -104,16 +104,20 @@ import my.aksara.nativeapp.feature.library.NovelContent
             AksaraModalPages((if(wrapModal) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).then(Modifier.padding(if(compactVoiceConfirmation)18.dp else 16.dp)),enabled=voiceConfirmation) {
                 if(voiceConfirmation) {
                     val external=kind==my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.EXTERNAL_CONFIRM
+                    val context=androidx.compose.ui.platform.LocalContext.current
+                    // Voice Chat needs ILMU, so with ILMU Voice Data off this button is what turns it on.
+                    val turnsOn=!external&&!my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.allowed(context)
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
                         AksaraGlassSurface(Modifier.size(44.dp),radius=999.dp) { AksaraIcon("mic",Modifier.align(Alignment.Center).size(22.dp)) }
-                        AksaraText(if(external)uiLabel("Start Voice Chat","Mulakan Voice Chat") else uiLabel("Enable microphone","Aktifkan mikrofon"),size=17f,line=22.1f,weight=600,family=AksaraTypography.heading)
+                        AksaraText(if(external)uiLabel("Start Voice Chat","Mulakan Voice Chat") else if(turnsOn)uiLabel("Turn on ILMU Voice Data","Hidupkan Data Suara ILMU") else uiLabel("Enable microphone","Aktifkan mikrofon"),size=17f,line=22.1f,weight=600,family=AksaraTypography.heading)
                     }
                     Spacer(Modifier.height(17.dp))
                     AksaraText(uiLabel("Microphone audio and selected reading text go to ILMU AI through the Aksara gateway only when you use cloud voice. Nothing is sent just by opening this screen.","Audio mikrofon dan teks bacaan terpilih dihantar kepada ILMU AI melalui gateway Aksara hanya semasa kau menggunakan suara cloud. Tiada data dihantar dengan membuka skrin ini sahaja."),size=13f,line=21.45f,weight=500)
                     Spacer(Modifier.height(22.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         AksaraButton(uiLabel("Cancel","Batal"),onClose,Modifier.weight(.37f))
-                        AksaraButton(uiLabel("Start","Mula"),{
+                        AksaraButton(if(turnsOn)uiLabel("Turn On","Hidupkan") else uiLabel("Start","Mula"),{
+                            if(turnsOn)my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.set(context,true)
                             // The explicit in-app button is required for an external voice launch.
                             onNavigate(if(kind=="voice-permission-audio")"voice-audio" else "voice")
                         },Modifier.weight(.63f))
