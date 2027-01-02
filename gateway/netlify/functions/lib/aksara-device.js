@@ -14,7 +14,7 @@
 const {createHash,createHmac,createPublicKey,randomBytes,timingSafeEqual,verify:verifySignature}=require("node:crypto");
 const Attestation=require("./aksara-attestation"),Ilmu=require("./aksara-ilmu"),GlobalGuard=require("../aksara-global-guard-v5");
 
-const PROOF_HEADER="x-aksara-proof",STORE="aksara-device-auth-v1",REVOKED="revoked";
+const PROOF_HEADER="x-aksara-proof",STORE="aksara-device-auth-v1",REVOKED="revoked",UNPROVEN="unproven",TALLY="tally",UNPROVEN_PER_HOUR=2000;
 const TOKEN_SECONDS=3600,CHALLENGE_SECONDS=600,CLOCK_SECONDS=120,RENEW_CLOCK_SECONDS=600,LIST_MS=60000,RECORD_DAYS=400;
 const TRUST=Object.freeze({s:"strongbox",t:"tee",n:"none"}),ID=/^[A-Za-z0-9_-]{43}$/;
 const fail=(status,code)=>Object.assign(Error(code),{status,code});
@@ -88,13 +88,27 @@ function trustOf(body,key,now){
  return found==="strongbox"?"s":found==="tee"?"t":"n";
 }
 
+/** Over all networks together, so that invented phones can neither fill the storage nor hide behind many addresses. */
+async function room(blobs,now){
+ const hour=Math.floor(now/3600000);
+ return (await change(blobs,UNPROVEN,known=>known?.hour===hour?known.n>UNPROVEN_PER_HOUR?undefined:{hour,n:known.n+1}:{hour,n:1})).n<=UNPROVEN_PER_HOUR;
+}
+/** How many answers each week went to registered phones, to older ones and to requests without any: what decides when older ones can end. */
+async function tally(kind,{event,now=Date.now()}={}){
+ const week=new Date(Math.floor((now/DAY/1000+3)/7)*7*DAY*1000-3*DAY*1000).toISOString().slice(0,10);
+ await change(store(event),TALLY,known=>{
+  const weeks={...known?.weeks},row=weeks[week]||{registered:0,older:0,none:0};
+  weeks[week]={...row,[kind]:row[kind]+1};
+  return {weeks:Object.fromEntries(Object.entries(weeks).sort().slice(-12))};
+ });
+}
 async function enroll(body,{secrets,blobs,now,admit}){
  fresh(secrets,body.challenge,now);
  const key=publicKey(body.key),session=publicKey(body.session);
  if(!proven(key.key,statement("enroll",body.challenge,key.id,session.id),body.signature))throw fail(401,"DEVICE_PROOF_INVALID");
  const trust=trustOf(body,key,now);
  // Hardware that vouches for itself is not one of many invented devices, so a whole carrier network can enroll behind one address.
- if(trust==="n"&&!admit())throw fail(429,"DEVICE_ENROLLMENT_LIMIT");
+ if(trust==="n"&&(!admit()||!await room(blobs,now)))throw fail(429,"DEVICE_ENROLLMENT_LIMIT");
  const {epoch}=await revokedList(blobs);
  const row=await change(blobs,recordKey(key.id),known=>{
   if(known&&known.created>epoch){usable(known,epoch);return undefined;}
@@ -177,6 +191,10 @@ async function operator(body,{blobs,now,env,given}){
   await change(blobs,REVOKED,()=>({epoch:seconds(now),ids:{}}));cached={at:0};
   return {revokedBefore:seconds(now)};
  }
+ if(body.command==="status"){
+  const read=async key=>(await blobs.getWithMetadata(key,{type:"json",consistency:"strong"}))?.data;
+  return {answersByWeek:(await read(TALLY))?.weeks||{},unprovenThisHour:(await read(UNPROVEN).then(row=>row?.hour===Math.floor(now/3600000)?row.n:0)),devices:(await keys(blobs,"device/")).length};
+ }
  if(body.command==="prune"){
   const today=Math.floor(seconds(now)/DAY);let removed=0;
   for(const key of await keys(blobs,"device/")){
@@ -234,5 +252,5 @@ async function check(event,headers,given,secrets,env,now){
 }
 /** For tests: forget what this process remembers. */
 function reset(){cached={at:0};used.clear();}
-module.exports={PROOF_HEADER,STORE,TOKEN_SECONDS,challenge,enroll,renew,rotate,revoke,operator,authenticate,statement,requestStatement,hash,reset,
+module.exports={PROOF_HEADER,STORE,TOKEN_SECONDS,challenge,enroll,renew,rotate,revoke,operator,authenticate,tally,statement,requestStatement,hash,reset,
  openStore:event=>Ilmu.ledger.open(STORE,event)};

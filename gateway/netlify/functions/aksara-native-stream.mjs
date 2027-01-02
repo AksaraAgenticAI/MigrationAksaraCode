@@ -3,6 +3,7 @@ import main from "./aksara-native-chat.js";
 import language from "./lib/app-language.js";
 import Ilmu from "./lib/aksara-ilmu.js";
 import Auth from "./lib/aksara-auth.js";
+import Device from "./lib/aksara-device.js";
 import Usage from "./lib/aksara-public-usage.js";
 import * as blobs from "@netlify/blobs";
 Ilmu.ledger.library=()=>blobs;
@@ -57,7 +58,11 @@ async function count(body,response,headers){
  const data=response?.statusCode===200?JSON.parse(response.body||"{}"):{};
  if(!data.reply||data.nativeAction||data.provider==="aksara_local")return;
  const asked=JSON.parse(body);
- if(asked.nativePlan?.purpose==="chat"&&asked.nativeSynthesis!==true)await Usage.record("answers",(await Auth.resolve({headers})).key);
+ if(asked.nativePlan?.purpose==="chat"&&asked.nativeSynthesis!==true){
+  const who=await Auth.resolve({headers});
+  await Usage.record("answers",who.key);
+  if(Auth.configured())await Device.tally(who.trust?"registered":who.installation?"older":"none");
+ }
 }
 // Only the separately admitted Server adapter selects a long-running runtime.
 export function netlifyServerStream(request,context,preview=false){

@@ -2,13 +2,32 @@
 // Public, synthetic smoke requests only. No credentials, chat history or user data.
 const base="https://aksara-native-gateway.netlify.app";
 const origin=base;
-const assert=require("node:assert/strict");
+const assert=require("node:assert/strict"),crypto=require("node:crypto");
+const Device=require("../gateway/netlify/functions/lib/aksara-device");
 const expectedIdentity=require("../gateway/netlify/functions/aksara-shared-brain").REVISION;
 const contractOnly=process.argv.includes("--contract-only");
 const providers=[...require("../gateway/netlify/functions/aksara-adaptive-mesh").CHAT_PROVIDERS];
 const plan=(purpose)=>({purpose,task:purpose==="health"?"health":"general",effort:"low",providers,search:false,url:false,private:false});
+let device=null;
+const pair=()=>{const {privateKey,publicKey}=crypto.generateKeyPairSync("ec",{namedCurve:"P-256"}),spki=publicKey.export({type:"spki",format:"der"});return {privateKey,encoded:spki.toString("base64url"),id:Device.hash(spki)};};
+const sign=(key,text)=>crypto.sign("sha256",Buffer.from(text),key.privateKey).toString("base64url");
+/** Registers this run like a new phone, with keys that end with the process. */
+async function register(){
+ const key=pair(),session=pair(),step=async body=>JSON.parse((await post("aksara-installation",body)).body);
+ const {challenge,mode}=await step({action:"challenge"});
+ if(mode==="off")return;
+ const {token}=await step({action:"enroll",challenge,key:key.encoded,session:session.encoded,signature:sign(key,Device.statement("enroll",challenge,key.id,session.id))});
+ assert.match(String(token),/^v2\./,"The gateway gave no access token");
+ device={token,session};console.log("Automatic registration verified");
+}
+function proof(path,body){
+ if(!device)return {};
+ const at=String(Math.floor(Date.now()/1000)),nonce=crypto.randomBytes(16).toString("base64url"),{token,session}=device;
+ return {"X-Aksara-Installation":token,"X-Aksara-Proof":["p1",session.encoded,at,nonce,sign(session,Device.requestStatement({method:"POST",path,token,at,nonce,body}))].join(".")};
+}
 async function post(path,payload){
- const response=await fetch(base+"/.netlify/functions/"+path,{method:"POST",headers:{"Content-Type":"application/json","Origin":origin},body:JSON.stringify(payload),signal:AbortSignal.timeout(34000),redirect:"error"});
+ const sent=JSON.stringify(payload);
+ const response=await fetch(base+"/.netlify/functions/"+path,{method:"POST",headers:{"Content-Type":"application/json","Origin":origin,...proof("/.netlify/functions/"+path,sent)},body:sent,signal:AbortSignal.timeout(34000),redirect:"error"});
  const body=await response.text();
  if(!response.ok){
   let data={};try{data=JSON.parse(body);}catch(_){}
@@ -38,9 +57,11 @@ function checkReply(data){
  assert.equal(health.providerHealthRevision,3,"Unknown provider health contract");
  assert.equal(health.nativeParityRevision,3);
  assert.equal(health.postForgeRepairRevision,1,"Post-Forge gateway repair not yet deployed");
+ assert.equal(health.installationAuth?.configured,true,"Installation authentication is not configured on the gateway");
  assert.ok(Array.isArray(health.freeModels?.models),"OpenRouter catalogue contract missing");
  assert.ok(Array.isArray(health.providers),"Provider health contract missing");
  if(contractOnly){console.log("Native gateway release contract verified");return;}
+ await register();
  assert.ok(health.providers.some(p=>["ready","online"].includes(p.status)),"No configured provider");
  console.log("Native health: "+health.providers.map(p=>p.id+":"+p.status).join(", "));
  const payload={nativeProtocol:1,nativePlan:plan("chat"),question:"Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.",history:[],memoryNotes:"",summary:"",thoughtMode:"cahaya",contextFallback:false};

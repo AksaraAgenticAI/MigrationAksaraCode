@@ -1,6 +1,6 @@
 [build]
   publish = "public"
-  command = "npm ci --omit=dev"
+  command = "npm ci --omit=dev && node scripts/production-gate.cjs"
 [functions]
   directory = "entrypoints"
   node_bundler = "esbuild"

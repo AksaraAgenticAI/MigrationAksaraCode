@@ -125,7 +125,8 @@ exports.handler = async event => {
   if (report.error) return response(400, { error: report.error });
   const token = process.env.AKSARA_GITHUB_ISSUES_TOKEN;
   if (!token) return response(503, { error: say("Reporting is not set up on the gateway.","Pelaporan belum dikonfigurasi pada backend.") });
-  const who = await Auth.resolve(event);
+  const who = await Auth.resolve(event), denied = Auth.gate(who);
+  if (denied) return response(denied.status, { code: denied.code, error: denied.error });
   if (Auth.config().mode !== "off" && !who.installation)
     return response(401, { code: "INSTALLATION_TOKEN_REQUIRED", error: say("Installation token required.", "Token pemasangan diperlukan.") });
   if (limited(event, Date.now(), who.key)) return response(429, { error: say("Three reports an hour is the limit. Try again later.","Had tiga laporan sejam. Cuba lagi kemudian.") });

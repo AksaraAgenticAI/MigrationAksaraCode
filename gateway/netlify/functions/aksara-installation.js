@@ -17,7 +17,7 @@ const ACTIONS=Object.freeze({enroll:Device.enroll,renew:Device.renew,rotate:Devi
 async function handler(event,{now=Date.now(),env=process.env}={}){
  const json=(statusCode,body)=>({statusCode,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"},body:JSON.stringify(body)});
  if(event.httpMethod!=="POST")return json(405,{error:say("Use POST.","Gunakan POST.")});
- const ip=network(event.headers?.["x-nf-client-connection-ip"]),cfg=Auth.config(env),serverTime=Math.floor(now/1000);
+ const ip=network(event.headers?.["x-nf-client-connection-ip"]),cfg=Auth.config(env,now),serverTime=Math.floor(now/1000);
  let body={};
  if(typeof event.body==="string"&&event.body.trim()){
   if(event.body.length>MAX_BODY)return json(413,{error:say("The request is too large.","Permintaan terlalu besar.")});

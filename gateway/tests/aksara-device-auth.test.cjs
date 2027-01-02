@@ -2,7 +2,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),crypto=require("node:crypto"),fs=require("node:fs"),path=require("node:path");
 const Auth=require("../netlify/functions/lib/aksara-auth"),Device=require("../netlify/functions/lib/aksara-device"),Attestation=require("../netlify/functions/lib/aksara-attestation");
 const Guard=require("../netlify/functions/aksara-global-guard-v5"),Installation=require("../netlify/functions/aksara-installation"),{network}=require("../netlify/functions/lib/aksara-network");
-const secret="s".repeat(40),operatorSecret="o".repeat(40);
+const secret="fixture-installation-secret-at-least-32-bytes",operatorSecret="fixture-operator-secret-at-least-32-bytes";
 const env=(extra={})=>({AKSARA_AUTH_SECRET:secret,AKSARA_AUTH_MODE:"enforce",AKSARA_AUTH_OPERATOR_SECRET:operatorSecret,...extra});
 const PATH="/.netlify/functions/aksara-native-chat";
 
@@ -38,7 +38,7 @@ test("a registered phone is recognised by its key and only with a proof",async t
  const blobs=setup(t),{key,session,reply}=await enroll();
  assert.equal(reply.status,200);assert.equal(reply.device,key.id);assert.equal(reply.trust,"none");assert.equal(reply.expiresInSeconds,3600);assert.ok(reply.token.length<=200);
  const who=await Auth.resolve(request(reply.token,session),env());
- assert.equal(who.key,"inst:"+key.id);assert.equal(Auth.gate(who),null);
+ assert.equal(who.installation,key.id);assert.match(who.key,/^unproven:203\.0\.113\.7:[0-7]$/);assert.equal(Auth.gate(who),null);
  // The token by itself, as somebody would have it who read it from a log or a proxy.
  const stolen={httpMethod:"POST",path:PATH,body:"{}",headers:{"x-aksara-installation":reply.token}};
  assert.equal(Auth.gate(await Auth.resolve(stolen,env())).code,"DEVICE_PROOF_REQUIRED");
@@ -199,6 +199,14 @@ test("the shared store refuses a proof that another instance has seen",async()=>
  assert.equal(await Guard.claim("device.nonce",240,{env:store,fetchImpl}),false);
  assert.equal(await Guard.claim("device.nonce",240,{env:store,fetchImpl:async()=>{throw Error("down");}}),true);
  assert.equal(await Guard.claim("device.nonce",240,{env:{}}),true);
+});
+
+test("the gateway and the phone sign the same texts",()=>{
+ const contract=require("../../contracts/aksara-device-proof.json"),{statement:text,...request}=contract.request;
+ assert.equal(Device.requestStatement(request),text);
+ for(const {madeBy,key,signature} of contract.signatures)
+  assert.ok(crypto.verify("sha256",Buffer.from(text),crypto.createPublicKey({key:Buffer.from(key,"base64url"),type:"spki",format:"der"}),Buffer.from(signature,"base64url")),madeBy);
+ for(const row of contract.statements)assert.equal(Device.statement(row.action,...row.parts),row.statement);
 });
 
 test("every route of the deployed gateway takes a registered phone and refuses its token alone",async t=>{
