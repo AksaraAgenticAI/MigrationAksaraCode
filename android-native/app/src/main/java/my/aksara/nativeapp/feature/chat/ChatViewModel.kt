@@ -160,6 +160,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     my.aksara.nativeapp.feature.backup.RestoreRecovery.awaitReady(app)
                     runCatching { RetiredChatGptAccount.erase(app) }
                     runCatching { ChatBackupCoordinator.cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir) }
+                    runCatching { LeftoverFiles.clear(app.cacheDir,LeftoverFiles.processStart()) }
                 }
                 var freshArchive=false
                 val snapshot = withContext(Dispatchers.IO) {

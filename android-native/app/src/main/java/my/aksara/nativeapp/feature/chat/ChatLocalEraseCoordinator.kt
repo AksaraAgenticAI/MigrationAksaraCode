@@ -42,6 +42,10 @@ internal class ChatLocalEraseCoordinator(
     suspend fun eraseLocalData():Boolean = withContext(Dispatchers.Main.immediate) {
         if(!mutable.value.loaded || mutable.value.busy || archiveMutation() || !storageReadable() ||
             !contextReadable() || !pendingReadable())return@withContext false
+        if(AutonomousMediaService.activeId()!=null){
+            mutable.update{it.copy(error=appText("A task is still running. Stop it first, then delete the data.","Tugasan masih berjalan. Hentikan dahulu, kemudian padam data."))}
+            return@withContext false
+        }
         setArchiveMutation(true)
         incrementEraseEpoch()
         try {
@@ -51,7 +55,8 @@ internal class ChatLocalEraseCoordinator(
             withContext(Dispatchers.IO){
                 val notes=java.io.File(app.filesDir,"voice-notes")
                 check(!notes.exists()||notes.deleteRecursively()){"Voice Notes deletion failed"}
-                app.cacheDir.listFiles().orEmpty().filter{it.name.startsWith("voice-note-")&&it.extension=="m4a"}.forEach{check(it.delete()||!it.exists())}
+                LeftoverFiles.erase(app.cacheDir)
+                LeftoverFiles.eraseMadeInChat(app.filesDir,app.noBackupFilesDir)
             }
             withContext(Dispatchers.IO){check(my.aksara.nativeapp.feature.core.PersonaProfile.reset(app)){"Persona deletion failed"}}
             withContext(Dispatchers.IO) { my.aksara.nativeapp.core.network.InstallationToken.erase() }
