@@ -66,7 +66,7 @@ What Aksara's engine could do before PR #359: read and draw VRM files, breathe, 
 | Dancing after a finger while a song plays; she is back on the beat when it leaves. A tap and touch without a song are as before | `SaraDance.kt`, `SaraActor.kt` |
 | Six steps: walk, sweep, rock, prance, and two led by the finger | `SaraSteps.kt` |
 | Steps come back to the beat after half-beat steps; before, in some songs most landed between two beats until the end | `SaraDance.kt` |
-| A camera that moves round, above, along and nearer with another lens, in takes that change on a bar or with the chorus. In a talk it only drifts while she speaks. It never looks up at her and never stands below her hips | `SaraDirector.kt`, `VrmRenderer.kt` |
+| A camera that moves round, above, along and nearer with another lens, in takes that change on a bar or with the chorus. In a song it goes up to about 35 degrees to each side, some twenty on average, and shows her whole, from the knees or nearer, as far as her hands have room; her body stays where she dances and only head and eyes follow. In a talk it only drifts while she speaks. It never looks up at her and never stands below her hips | `SaraDirector.kt`, `VrmRenderer.kt` |
 
 The movements were studied in films chosen by the owner. No face, figure, clothes or film of theirs is in Aksara. Left out on purpose: lying down, wide open knees and anything about the body. A full crouch is left out because her thighs pass through the skirt.
 
