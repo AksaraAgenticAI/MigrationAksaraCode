@@ -1,6 +1,5 @@
 package my.aksara.nativeapp.feature.chat
 
-import android.content.Intent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -14,7 +13,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.io.File
@@ -36,6 +34,7 @@ import my.aksara.nativeapp.core.network.SharedHttp
 import okhttp3.Request
 import org.json.JSONObject
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.dashboard.openInBrowser
 import my.aksara.nativeapp.feature.today.TodayCommit
 import my.aksara.nativeapp.feature.today.TodayRepository
 import my.aksara.nativeapp.feature.today.TodayShariahReference
@@ -55,7 +54,7 @@ private const val AKSARA_AUTHOR="Shaiful Ridhwan"
 /** Licence, warranty and source notices that the GPL and AGPL require an interactive application to show. */
 @Composable internal fun OpenSourceNotices(){
     val context=LocalContext.current
-    fun open(url:String)=runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()))}
+    fun open(url:String)=runCatching{openInBrowser(context,url)}
     val inventory=rememberInventory()
     var reading by remember{mutableStateOf<String?>(null)}
     val text by produceState("",reading){
@@ -220,7 +219,8 @@ internal fun latestChange(commit:TodayCommit,installed:String):LatestChange {
 }
 
 /** What the Journal shows, kept while Core is open. */
-internal class OpenSourceJournalState(private val context:android.content.Context,private val scope:CoroutineScope) {
+internal class OpenSourceJournalState(private val page:android.content.Context,private val scope:CoroutineScope) {
+    private val context=page.applicationContext
     var inventory by mutableStateOf<OpenSourceInventory?>(null);private set
     var latest by mutableStateOf<TodayCommit?>(null);private set
     var loaded by mutableStateOf(false);private set
@@ -235,11 +235,11 @@ internal class OpenSourceJournalState(private val context:android.content.Contex
             finally{refreshing=false}
         }
     }
-    fun open(url:String){runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}}
+    fun open(url:String){runCatching{openInBrowser(page,url)}}
 }
 @Composable internal fun rememberOpenSourceJournal():OpenSourceJournalState {
-    val context=LocalContext.current.applicationContext;val scope=rememberCoroutineScope()
-    val journal=remember{OpenSourceJournalState(context,scope)}
+    val page=LocalContext.current;val scope=rememberCoroutineScope()
+    val journal=remember(page){OpenSourceJournalState(page,scope)}
     LaunchedEffect(journal){journal.read()}
     return journal
 }
