@@ -83,7 +83,7 @@ internal class SaraActor(seed: Int = 7) {
     /** How much she dances, 0 to 1. */
     @Volatile var sway = 0f; private set
     private var tense = 0f; private var air = 0.0; private var swaySpeed = 0f; private var song = 0f
-    private var heard = 0f; private var touched = 0f
+    private var heard = 0f; private var touched = 0f; private var resting = 0f
     private val dancing = SaraDance(seed)
     /** Both arms as pendulums, sideways and forward: they want to hang straight whatever the body does, and arrive late. */
     private val hang = FloatArray(2); private val hangSpeed = FloatArray(2)
@@ -171,7 +171,9 @@ internal class SaraActor(seed: Int = 7) {
         val fx = fingerX; val fy = fingerY; val touch = fx.isFinite() && fy.isFinite()
         val toX = if (touch) fx.coerceIn(-1f, 1f) else 0f; val toY = if (touch) fy.coerceIn(-1f, 1f) else 0f
         touching = touch; attention.step(dt, touch, toX, toY); touched = ease(touched, if (touch) 1f else 0f, 4f)
-        dancing.advance(dt, sway, dance, beat, strength, part, mood, touch, wide, far)
+        // A finger that rests on her in a song lets her arms come down; one that leads her keeps them up.
+        resting = ease(resting, if (touch && !dancing.follows) 1f else 0f, 2.4f)
+        dancing.advance(dt, sway, dance, beat, strength, part, mood, touch, wide, far, toX, toY)
         // A Voice Chat that is quiet still listens, but nobody speaks: then she is at rest.
         if (listening && (near || !room)) hearsUntil = time + 3; hears = listening && time < hearsUntil
         camera(dt, touch)
@@ -298,7 +300,7 @@ internal class SaraActor(seed: Int = 7) {
         }
         stir(dt)
         // Words said to her come first: a hand that greets or thinks is not pulled away by the music.
-        dancing.arms(pose, sway * (1 - smooth(touched)))
+        dancing.arms(pose, sway * (1 - smooth(resting)))
         // A hold that fades and a dance that begins add up: an elbow stops where an arm meets itself.
         for (b in listOf(Bone.LEFT_FOREARM, Bone.RIGHT_FOREARM)) { val i = b.ordinal * 3 + 1; val x = pose.turns[i]; val over = abs(x) - ELBOW; if (over > 0) pose.turns[i] = (if (x < 0) -1 else 1) * (ELBOW + .2f * tanh(over / .2f)) }
         eyes(dt, touch, toX, toY); face(dt)
@@ -557,7 +559,7 @@ internal class SaraActor(seed: Int = 7) {
         val smile = ((ease * .9f * (1 - mien[Look.POUT]) * (1 - mien[Look.WOW]) * (1 - mien[Look.NERVOUS]) * (1 - mien[Look.YAWN]) * (1 - mien[Look.GRIT]) * (1 - shock) * (1 - tired) * (1 - oops) * (1 - muse) * (1 - sly) + mien.smile * .65f) * (1 - sorrow) + joy * both(if (speaking) .9f else .35f, .95f) + (if (hears) .2f else 0f)).coerceAtMost(1f)
         val warm = smile * (.42f + .14f * mien[Look.BRIGHT]) * (1 - .55f * mien[Look.CURIOUS]) * (1 - wonder) * (1 - .4f * tease) * (1 - .3f * sly)
         want("BRW_Joy", (joy * .75f + dreams * .3f + mien.smile * .45f + giggle * .3f).coerceAtMost(1f)); want("BRW_Sorrow", (sorrow * .95f + dreams * .35f + d.shy * .5f + mien[Look.TENDER] * .32f + mien[Look.SHY] * .3f + nervous * .8f + yawn * .5f + tired * .5f + oops * .75f).coerceAtMost(1f)); want("BRW_Angry", maxOf(if (thinking) .15f else d.cool * .42f, mien[Look.PUZZLED] * .55f, pout * .45f, maxOf(grit * .9f, sly * .42f))); want("BRW_Surprised", (maxOf(wonder, wow, shock) * .9f + lifted).coerceAtMost(1f)); want("BRW_Fun", ease * .7f)
-        want("EYE_Joy", maxOf(maxOf(joy * both(.38f, .34f), warm) * (1 - d.wink), maxOf(d.shut, closed * beam, maxOf(giggle * .95f, cosy * .97f, grin * .5f)), laugh * .8f * (1 - d.wink))); want("EYE_Sorrow", maxOf(sorrow, pout * .35f)); want("EYE_Surprised", maxOf(wonder, mien[Look.CURIOUS] * .22f, maxOf(wow * .6f, shock * .9f, oops * .35f), maxOf(nervous * .3f, pose.lookUp.coerceIn(0f, 1f) * .25f * (1 - giggle) * (1 - cosy)))); want("EYE_Fun", ease * .3f); want("EYE_Angry", maxOf(if (thinking) .14f else d.cool * .3f * (1 - d.wink), maxOf(tease * .42f, sly * .55f)))
+        want("EYE_Joy", maxOf(maxOf(joy * both(.38f, .34f), warm) * (1 - .4f * d.wink), maxOf(d.shut, closed * beam, maxOf(giggle * .95f, cosy * .97f, grin * .5f)), laugh * .8f * (1 - d.wink))); want("EYE_Sorrow", maxOf(sorrow, pout * .35f)); want("EYE_Surprised", maxOf(wonder, mien[Look.CURIOUS] * .22f, maxOf(wow * .6f, shock * .9f, oops * .35f), maxOf(nervous * .3f, pose.lookUp.coerceIn(0f, 1f) * .25f * (1 - giggle) * (1 - cosy)))); want("EYE_Fun", ease * .3f); want("EYE_Angry", maxOf(if (thinking) .14f else d.cool * .3f * (1 - d.wink), maxOf(tease * .42f, sly * .55f)))
         // Glad words keep her corners up and sad ones down, whatever vowel lies between.
         val corners = if (speaking) 1 - lips.sum().coerceIn(0f, 1f) * .38f else quiet
         want("MTH_Fun", smile * corners * (1 - giggle) * (1 - .8f * grin)); want("MTH_Angry", maxOf(pout * .8f, muse * .7f) * quiet)

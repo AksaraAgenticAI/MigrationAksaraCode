@@ -14,7 +14,7 @@ internal enum class Act(val long: Float, val whole: Boolean = false) {
     /** Tired: she rubs an eye, strokes the hair from her forehead and holds out an open palm: "well". */
     RUB(7.4f),
     /** Hands before her eyes, two fingers part, and then a wide smile. */
-    PEEK(6.2f),
+    PEEK(4.7f),
     /** She turns away, looks back over her shoulder and waves. */
     SHOULDER(8.2f, true),
     /** Hands on her knees, bent towards something small on the floor, and up again to the person. */
@@ -36,6 +36,8 @@ internal class SaraActs(private val random: Random) {
     /** 1: her left side leads. */
     var side = 1f; private set
     private var next = 11.0; private val bag = ArrayList<Act>(); private var last: Act? = null
+    /** Hands before her face stay a rare thing, and only when somebody is close to it. */
+    private var peeks = 40.0
     /** How far round she stands, where she walks to in metres to her left, and how far she bends from the hips. */
     var turn = 0f; private set
     var roam = 0f; private set
@@ -59,13 +61,14 @@ internal class SaraActs(private val random: Random) {
         val act = now
         if (act != null) { t += dt; if (!free || t >= act.long || act.whole && !whole) { stop(); next = time + (if (free) 5 else 6) + random.nextDouble() * 8 } }
         else if (!free) next = maxOf(next, time + 5)
-        else if (visit && last != Act.PEEK && random.nextFloat() < dt * .9f) begin(Act.PEEK)
+        else if (visit && time > peeks && random.nextFloat() < dt * .5f) begin(Act.PEEK)
         else if (time > next && !visit) {
-            if (bag.none { whole || !it.whole }) bag += Act.entries.filter { it != Act.PEEK || !whole }
+            if (bag.none { whole || !it.whole }) bag += Act.entries.filter { it != Act.PEEK || !whole && time > peeks }
             // All of them come by before one comes again, and none follows itself.
             val some = bag.filter { (whole || !it.whole) && it != last }
             if (some.isEmpty()) bag.clear() else { val which = if (glad && Act.CURTSY in some) Act.CURTSY else some[random.nextInt(some.size)]; bag -= which; begin(which) }
         }
+        if (now == Act.PEEK && t == 0f) peeks = time + 110 + random.nextDouble() * 60
         mien.led = now != null; play(mien, whole); for (i in 0..1) up[i] = if (from[i] == null) 0f else (up[i] + dt / .45f).coerceAtMost(1f)
     }
     fun begin(act: Act) { now = act; last = act; t = 0f; shown = -1; side = if (random.nextBoolean()) 1f else -1f }
@@ -95,9 +98,9 @@ internal class SaraActs(private val random: Random) {
                     t < 6.9f -> { arm(l, WELL, closed = .08f); fan[i] = .6f; head[1] = side * .10f; head[2] = side * .11f } }
                 look(mien, 0, Look.TIRED, 3.4f); if (t > 4.5f) look(mien, 1, Look.GLANCE, 2.2f) }
             Act.PEEK -> { near = true
-                if (t < 4.3f) { val w = smooth((t - 1.7f) / .6f); arm(true, SaraDance.COVER, PEEK_HAND, w, .1f); arm(false, SaraDance.COVER, PEEK_HAND, w, .1f); covers = t < 1.7f
-                    val part = during(1.6f, 4.2f); for (i in 0..1) fan[i] = -part }
-                head[2] = side * .08f * during(1.8f, 4.2f); look(mien, 0, Look.SMILE, 1.7f); if (t > 1.75f) look(mien, 1, Look.CURIOUS, 2.2f); if (t > 4.1f) look(mien, 2, Look.GRIN, 2f) }
+                if (t < 3.1f) { val w = smooth((t - .95f) / .45f); arm(true, SaraDance.COVER, PEEK_HAND, w, .1f); arm(false, SaraDance.COVER, PEEK_HAND, w, .1f); covers = t < .95f
+                    val part = during(.9f, 3f); for (i in 0..1) fan[i] = -part }
+                head[2] = side * .08f * during(1f, 3.1f); look(mien, 0, Look.SMILE, 1f); if (t > 1f) look(mien, 1, Look.CURIOUS, 1.9f); if (t > 2.9f) look(mien, 2, Look.GRIN, 2f) }
             Act.SHOULDER -> { val m = during(.1f, 7.3f, 2.3f); turn = side * 1.85f * m; val back = during(1.5f, 6.6f, 1.1f)
                 // Turned to her left she has her right shoulder towards the person.
                 head[1] = -side * 1.22f * back; head[2] = side * .10f * back

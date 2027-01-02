@@ -3,7 +3,7 @@ package my.aksara.nativeapp.feature.sara
 import kotlin.math.*
 
 /** What her feet do to a move of the dance. */
-internal enum class Steps { HOME, SWAY, POP, TOUCH, VINE, BOUNCE, TIPTOE, MARCH, KICK, HEEL, CROSS, LUNGE, FLICK, STOMP, HOP, GIVE, TWIST, SHY, STRIDE, SWING, TURN, WALK }
+internal enum class Steps { HOME, SWAY, POP, TOUCH, VINE, BOUNCE, TIPTOE, MARCH, KICK, HEEL, CROSS, LUNGE, FLICK, STOMP, HOP, GIVE, TWIST, SHY, STRIDE, SWING, TURN, WALK, SWEEP, ROCK, PRANCE, LED, BEND }
 
 /** Where her arms are in a stance: loose, one hand on the hip that carries her, both, joined before or behind her, or one that holds the other elbow. */
 internal enum class Arms { LOOSE, HIP, HIPS, LAP, BEHIND, ACROSS }
@@ -66,6 +66,8 @@ internal class SaraSteps {
     var high = 0f; var swivel = 0f; var tap = 0f
     /** The free foot is to come down hard once. */
     var stamp = false
+    /** Where a finger leads her, -1 to 1 to her left. */
+    var led = 0f
     private var carry = 0f; private var sag = 0f; private var still = true; private var calm = 1f
 
     private val want = FloatArray(5); private var lean = 0f; private var dip = 0f
@@ -113,6 +115,17 @@ internal class SaraSteps {
             Steps.STRIDE -> { lean = first * (if (even) .8f else .45f); dip = if (even) .045f else .015f; put(s * (.08f + .20f * g), turn = s * .35f) }
             // A foot swings across before the other leg.
             Steps.SWING -> { lean = first * (if (even) 1f else .6f); dip = if (even) .01f else .03f; if (even && first == -s) put(-s * .07f, .22f, -s * .2f, .35f, .06f) else put(s * .075f, turn = s * .1f) }
+            // A leg goes out to the side, low and straight, on the side that leads first, and the other one carries her.
+            Steps.SWEEP -> { lean = -a * first * (if (even) 1f else .5f); dip = if (even) .02f else .04f; if (even && s == a * first) put(s * (.14f + .12f * g), .08f, s * .30f, -.30f, .035f) else if (even) false else put(s * .065f, turn = s * .12f) }
+            // From her heels to her toes, and a little from foot to foot.
+            Steps.ROCK -> { lean = .45f * first; dip = if (even) .022f else -.022f; put(s * .10f, turn = s * .2f, heel = if (even) 0f else .34f) }
+            // A knee comes up before her, and the same heel behind her.
+            Steps.PRANCE -> { lean = first; dip = .010f; if (s == -first) (if (even) put(s * .07f, .05f, 0f, .4f, .12f) else put(s * .065f, -.20f, 0f, .9f, .14f)) else if (even) put(s * .068f) else false }
+            // After a finger: both feet go where it leads, a little at a time, and her weight is over the one that is ahead.
+            Steps.LED -> { val x = (led * 5).roundToInt() / 5f; val to = if (led < 0f) -1f else 1f; lean = if (abs(x) > .15f) to * (if (even) .85f else .6f) else first * .5f; dip = if (even) .032f else .010f
+                // The foot on the side of the finger goes first, the other one follows.
+                if (even == (s == to)) put((.05f + .15f * g) * x + s * .085f, turn = s * .15f, heel = if (!even && abs(x) > .5f) .4f else 0f) else false }
+            Steps.BEND -> { lean = 0f; dip = .075f; put((.04f + .13f * g) * led + s * .095f, .0f, s * .25f) }
             // One foot past the other when she goes the way she faces; otherwise one to the side and the other beside it.
             Steps.WALK -> { lean = 0f; dip = .010f; put(s * .038f, turn = s * .06f) }
             Steps.TURN -> { lean = 0f; dip = .012f; if (even == (s > 0)) put(s * .07f, turn = s * .1f) else false }
@@ -149,6 +162,8 @@ internal class SaraSteps {
         // A foot that is still in the air from the last step, or a pace that is still that of a song, needs the whole beat.
         val length = if (kind == Steps.TURN && !quiet && rate < 2.6 && feet.none { it.now[4] > .01f } || kind == Steps.HOME && rate < 1.2) .5 else 1.0
         end = begin + length; while (end <= step) end += length
+        // After half a beat of turning or standing the next step lands on a beat again, not for ever between two.
+        if (length == 1.0 && !quiet && kind != Steps.HOME) { end = floor(end + .01); if (end - begin < .9 && (rate > 1.8 || feet.any { it.now[4] > .01f })) end += 1.0 }
         val k = if (length < 1) (end * 2).roundToInt() else end.roundToInt()
         hips.copyInto(hipFrom); val angle = ahead(end - step); val c = cos(angle); val n = sin(angle)
         // Which foot goes, and how far that takes her.
