@@ -59,6 +59,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 - [Performance V3 and ILMU voice refinement](android-rebuild/PERFORMANCE-V3-VOICE-REFINEMENT.md)
 - [Aksara Renaissance: global technical debt audit](android-rebuild/AKSARA-RENAISSANCE-TECHNICAL-DEBT-AUDIT.md)
 - [Cortex, OpenCode and terminal audit: checkpoint for an independent reviewer](android-rebuild/CORTEX-AUDIT-CHECKPOINT.md)
+- [Cortex Ascension (06): runtime 1.40.2, compatibility matrix and findings](CORTEX_ASCENSION.md)
 - [Physical failure baseline](archive/CONNECTOR-EXECUTION-REPAIR.md)
 - [Memory Summary regression audit (draft)](archive/MEMORY-SUMMARY-REGRESSION-AUDIT.md)
 - [Native regex and routing audit](archive/NATIVE-REGEX-ROUTING-AUDIT.md)

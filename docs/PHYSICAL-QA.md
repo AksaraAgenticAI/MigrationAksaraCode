@@ -189,3 +189,24 @@ Belum satu pun baris ini diuji pada telefon.
 | G1 | Buka chat panjang yang ada senarai, jadual, kod dan formula; skrol laju ke atas dan ke bawah beberapa kali | Lancar; setiap bubble terus kemas dan memaparkan teksnya sendiri | Tersentak, tanda `**` kelihatan sekejap, bubble melompat, atau teks bubble lain |
 | G2 | Pilih wallpaper pegun, biarkan seminit dalam Main Chat, kemudian buka Weather | Artwork tidak berubah, Glass membias latar sebenar, tiada jank | Wallpaper bergerak, kaca hilang, freeze |
 | G3 | Ketika jawapan panjang hampir siap, tekan Home atau tutup skrin dan buka semula; ulang lima kali | Jawapan kekal dan Aksara terus berjalan | Aksara tertutup sendiri |
+
+## 06. Cortex: runtime 1.40.2
+
+Belum satu pun baris ini diuji pada telefon. CI ARM64 dan emulasi tidak mempunyai penapis seccomp sebenar Android, SELinux atau memory tagging, jadi baris di bawah ialah bukti yang hilang. Sandarkan Ubuntu dahulu: Explore → Cortex → Storage.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| 06-1 | Pasang APK ini di atas pemasangan yang sudah ada Ubuntu, kemudian buka Code | Ubuntu terbuka tanpa muat turun semula; projek, fail dan log masuk kekal | Diminta memasang semula, atau shell tidak terbuka |
+| 06-2 | Explore → Cortex → Cortex Doctor → ujian penuh | Semua PASS, FAIL 0 | Sebarang FAIL; catat namanya |
+| 06-3 | Dalam Terminal: `cd /tmp && echo satu > a && ln a b && echo dua >> a && cat b` | `satu` dan `dua` | Hanya `satu` |
+| 06-4 | `printf 'int main(){return 0;}' > t.c && gcc t.c -o t && ./t; echo $?`, kemudian projek Rust, Go, Java dan Node yang biasa kau guna | `0`; semua projek dibina dan berjalan | `Bad system call`, `Segmentation fault` atau `Permission denied` |
+| 06-5 | `npx -y -p typescript tsc --version` | Nombor versi | `Bad system call` |
+| 06-6 | Buka Ubuntu dengan Wi-Fi, tukar ke data mudah alih tanpa menutup Aksara, kemudian `getent hosts ubuntu.com` | Alamat keluar dalam kira-kira sesaat | Menunggu lama atau tiada jawapan |
+| 06-7 | Jalankan `sleep 9999` dalam Terminal, tekan Stop, buka semula, kemudian `pgrep sleep` | Tiada nombor | Proses lama masih hidup |
+| 06-8 | `tmux`, jalankan satu kiraan, tekan Home 30 minit, kembali | Sesi dan kiraan masih ada | Sesi hilang; catat model telefon |
+| 06-9 | Beri agen tugasan kecil: benarkan satu command, tolak satu, hentikan satu tugasan di tengah | Yang dibenarkan berjalan sekali; yang ditolak tidak berjalan; yang dihenti tidak bersambung sendiri | Command berganda, atau tugasan tersekat |
+| 06-10 | Backup, tambah satu fail, Restore | Fail dan projek dalam backup kembali betul | "Backup failed" walaupun ruang cukup |
+| 06-11 | Pemasangan baharu: putuskan Wi-Fi sekejap ketika muat turun Ubuntu | Bersambung sendiri dari tempat yang sama | Bermula dari kosong, atau berhenti selepas satu gangguan |
+| 06-12 | Gboard dan satu papan kekunci lain dalam Terminal: taip, padam, tampal beberapa baris, Ctrl, Tab, pusing telefon | Setiap aksara masuk sekali; saiz baris ikut skrin | Aksara berganda atau hilang |
+| 06-13 | Telefon dengan halaman 16 KB (Android 15 ke atas), jika ada: ulang 06-1 hingga 06-4 | Sama | Aksara atau shell tidak terbuka |
+| 06-14 | Code: minta agen ubah satu fail dalam projek, kemudian minta ia baca satu fail di luar projek | Ubahan dalam projek tiada kad; fail di luar projek memaparkan kad dengan laluan penuh | Kad bagi setiap ubahan biasa, atau fail luar dibaca tanpa kad |
