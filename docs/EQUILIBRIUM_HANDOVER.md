@@ -39,6 +39,15 @@ The owner asked for this redesign of the Graph for 08. The locked mockups are [O
 - The [Graph card in Core](mockups/graph-core-card.webp), also locked: the same size and the same icon on the left as now, with the web and the walking spider in place of the small graph. The spider moves only while the card is on the screen.
 - Four parts of Mochy have no source address in `android-native/ci/license-rules.json`: HPFloat, EEL2 and WDL, libsamplerate, MIT KEMAR HRTF. Find them before the list promises a source for every part.
 
+## Attachment and Audio become small menus (locked by the owner)
+
+The locked mockups are [Attachment](mockups/attachment-menu.webp) and [Audio](mockups/audio-menu.webp).
+
+- A menu about half as wide as the screen and as tall as its four rows, in place of the full-width sheet. Attachment opens above the plus on the left, Audio above the voice button on the right.
+- No title and no back button. A tap beside the menu or Back closes it.
+- The whole background is blurred as it is now, so the menu alone is in focus. Keep the one shared modal and its blur; only the size and place change.
+- Icons, names and order stay. The global UI contract needs the new form, and tests read `AttachmentsPopover.kt`.
+
 ## ILMU Voice Data gets a switch
 
 The row in Settings, Privacy shows the word "On" and cannot be changed, while the rows around it have controls. The owner wants the same switch as Context Sharing, on by default.
