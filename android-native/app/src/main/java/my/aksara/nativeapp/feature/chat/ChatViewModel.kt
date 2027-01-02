@@ -757,6 +757,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             isCurrentRequest={turn.isCurrent},elapsedMs={stream.elapsedMs},
             inlineMemory=inlineMemory,
             adaptiveSharingAllowed={AdaptiveContextSharing.allowed(app)},
+            outsideTask={typedActions.allowOutsideTask(turn,it)},
             actionHandler={typedActions.run(turn,offer,it)})
         memory.proposal=outcome.inlineProposal
         val finished=outcome.finished?:return
