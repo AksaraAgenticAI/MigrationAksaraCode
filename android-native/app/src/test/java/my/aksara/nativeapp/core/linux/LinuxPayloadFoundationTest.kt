@@ -57,9 +57,10 @@ Status: install ok installed"""
     private val pinned = LinuxPayloadDownload.Manifest("https://example.com/payload",
         java.security.MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }, payload.size.toLong())
     /** A server whose every connection ends after [each] bytes; [status] may answer a request in its place. */
-    private fun server(each: Int, asked: MutableList<String?>, status: (Int) -> Int? = { null }) = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+    private fun server(each: Int, asked: MutableList<String?>, ranges: Boolean = true, size: (Int) -> Int = { each }, status: (Int) -> Int? = { null }) = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
         val range = chain.request().header("Range"); asked += range
-        val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+        val each = size(asked.size)
+        val from = range?.takeIf { ranges }?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
         val answer = okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).message("")
         status(asked.size)?.let { return@addInterceptor answer.code(it).body("".toResponseBody()).build() }
         val content = okio.Buffer().write(payload, from, minOf(each, payload.size - from))
@@ -85,6 +86,14 @@ Status: install ok installed"""
         asked.clear()
         assertThrows(IllegalStateException::class.java) { LinuxPayloadDownload.fetch(pinned, temp.newFolder(), server(1, asked) { 404 }, 0) { _, _ -> } }
         assertEquals(1, asked.size)
+    }
+
+    @Test fun aServerThatStartsAgainEachTimeIsNotAskedWithoutEnd() {
+        val asked = mutableListOf<String?>()
+        assertThrows(java.io.IOException::class.java) {
+            LinuxPayloadDownload.fetch(pinned, temp.newFolder(), server(0, asked, ranges = false, size = { if (it % 2 == 1) 100_000 else 80_000 }) { if (it > 50) 404 else null }, 0) { _, _ -> }
+        }
+        assertEquals(4, asked.size)
     }
 
     @Test fun whatArrivedStaysWhenTheNetworkIsGone() {

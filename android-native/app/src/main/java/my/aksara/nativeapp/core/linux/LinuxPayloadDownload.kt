@@ -50,14 +50,15 @@ internal object LinuxPayloadDownload {
         val remaining = manifest.bytes - partial.length()
         require(cache.usableSpace >= remaining + 64L * 1024 * 1024) { "Not enough storage for the Linux download" }
         var empty = 0
+        // A server that ignores the range starts again at nothing, so only more than ever before counts as progress.
+        var most = partial.length()
         while (partial.length() < manifest.bytes) {
-            val before = partial.length()
             val dropped = try { transfer(manifest, partial, client, onProgress); IOException("Download incomplete; retry to resume") }
                 catch (e: IOException) { e }
             if (partial.length() == manifest.bytes) break
             // Cancelled by the user; a timeout of the connection is the same type and is not that.
             if (Thread.currentThread().isInterrupted || dropped is InterruptedIOException && dropped !is SocketTimeoutException) throw dropped
-            if (partial.length() > before) empty = 0 else if (++empty >= EMPTY_ATTEMPTS) throw dropped
+            if (partial.length() > most) { most = partial.length(); empty = 0 } else if (++empty >= EMPTY_ATTEMPTS) throw dropped
             Thread.sleep(retryMs * (empty + 1))
         }
         if (!verify(partial, manifest)) {
