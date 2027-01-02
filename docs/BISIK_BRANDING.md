@@ -85,4 +85,16 @@ Kinds of evidence, kept apart:
 | Emulator | Launcher icon, shortcut menu and header (writing, at rest) seen in the pictures of commit `b6690e1`; its check of the artwork still expected the old size and was corrected after it |
 | Phone | Not yet seen with these clips |
 
+## Ears, give and four pastimes, 2027-01-02 (PR #361)
+
+Owner request: what he lacked against the owner's reference films, and nothing old taken away. All 33 clips are kept and 4 are new; 29 old ones are the same bytes. Greeting, Completed, Error and Cancelled were drawn again with the same gesture and length.
+
+| Now | Where |
+|---|---|
+| Ears lie flat one by one, fly up and arrive late; body and head give way and stretch in a hop; eyes grow and shrink; each toe moves by itself | `bisik_rig.py`, `bisik_acts.py` |
+| Four pastimes more: he nuzzles, startles and is relieved, peeks from behind his paws, and plays with his toes | `bisik_acts.py` |
+| The old pastimes (stretch, play) and the new take turns, so an old one is every second; nothing comes twice in a row in its own list | `BISIK_PASTIMES`, `bisikPlan` in `Bisik.kt` |
+
+Tests count that every old clip is still reached. The clips add about 5 MB to the APK. They have not been seen on a phone; at 80 dp the toes are hard to see.
+
 Limits: clips are films, so speaking follows no sound and no clip reacts to touch. The sculpt has no brows; ears and lids do their work.

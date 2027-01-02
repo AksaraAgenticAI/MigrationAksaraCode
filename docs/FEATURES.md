@@ -4,7 +4,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 
 ## Features
 
-**Bisik** is the official mascot and product visual identity, not another AI model. Its header animation follows native activity and interaction states, with loops and entrances of his own for every kind of work, three ways to rest, eyes that look and 32 fps clips produced from the original rig. Sara uses two-bone idle arm targeting, independent digit and thumb motion with wrist follow-through in the existing VRM actor. Sara is a separate voice avatar; Cortex retains its own logo. See [Bisik branding](BISIK_BRANDING.md).
+**Bisik** is the official mascot and product visual identity, not another AI model. Its header animation follows native activity and interaction states, with loops and entrances of his own for every kind of work, seven things he does at rest, ears that lie flat and swing late, a body that gives way in a hop, eyes that look, and 32 fps clips produced from the original rig. Sara uses two-bone idle arm targeting, independent digit and thumb motion with wrist follow-through in the existing VRM actor. Sara is a separate voice avatar; Cortex retains its own logo. See [Bisik branding](BISIK_BRANDING.md).
 
 ### Chat and AI
 
@@ -30,7 +30,7 @@ The [README](../README.md) introduces the app. This page has the detail: every f
 - **Dictation** (hold the voice button; its Microphone row is hidden from the Audio sheet for now), **Voice Notes**, **Listening Mode** and Gutenberg reading preserve their own audio lifecycles. ILMU ASR/TTS are the primary and default speech engines across these modules; Android Speech, bundled offline Sherpa recognition and local phone speech are secondary fallback/offline paths and explicit local engine choices remain respected. ILMU Voice Data is always on, with a read-only status in Privacy; microphone permission and active feature use still govern capture. Saved recordings stay local unless transcription to the cloud is explicitly requested.
 - **Live Translation** retains its local translation models and language packs; speech capture and supported spoken output use ILMU by default, respecting explicit local/private choices. Languages other than Malay and English need a downloaded pack for the offline translation path.
 
-- **Sara** is the character of the voice, built on a CC0 VRoid sample model. Her face, lips, hands, steps, skirt and camera are driven by Aksara's own engine; see [origin, engine and evidence](SARA_ENGINE.md).
+- **Sara** is the character of the voice, built on a CC0 VRoid sample model. Her face, lips, hands, steps, skirt and camera are driven by Aksara's own engine. In a song she dances single moves and whole phrases chosen by the kind of song and by verse or chorus, and follows a finger drawn over her: left, right, up for a hop, down to bend her knees, round to turn. When nobody needs her she plays on her own. The camera moves round, above and along with her; see [origin, engine and evidence](SARA_ENGINE.md).
 
 ### Explore — Aksara
 

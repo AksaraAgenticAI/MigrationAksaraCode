@@ -221,6 +221,14 @@
    ]
   },
   {
+   "name": "Menari ikut jari",
+   "section": "sara-dance",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/sara/SaraPhrases.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/sara/SaraDirector.kt"
+   ]
+  },
+  {
    "name": "Asal usul Sara",
    "section": "sara-origin",
    "source": [

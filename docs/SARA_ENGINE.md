@@ -57,6 +57,19 @@ What Aksara's engine could do before PR #359: read and draw VRM files, breathe, 
 | A shadow for her body and one for each foot | `VrmRenderer.kt`, `SaraFigure.kt`, `SaraStage.kt` |
 | Iris drawn 2 mm deeper, so that it does not show through the lower lid | `VrmShaders.kt` |
 
+| Added in PR #361, beside everything above | Where |
+|---|---|
+| Looser movement: fingers, brows, eyes and joints set out and settle one after another; holds keep living | `SaraActor.kt`, `SaraHandMotion.kt`, `VrmRig.kt` |
+| Eight looks (sly, shock, sidelong, cosy, tired, grin, oops, muse), 22 in all; irises shrink in a fright and widen for what she likes | `SaraMien.kt`, `SaraActor.kt` |
+| Nine things she does when nobody needs her: finger-by-finger wave, cheeks in hands, eye rub, peek, look over the shoulder, curtsy, a few steps and others. Words, touch or a song end them at once | `SaraActs.kt` |
+| Eighteen dance phrases of four or eight beats in which arms, steps, head and face belong together, for about a third of a dance | `SaraPhrases.kt`, `SaraDance.kt` |
+| Dancing after a finger while a song plays; she is back on the beat when it leaves. A tap and touch without a song are as before | `SaraDance.kt`, `SaraActor.kt` |
+| Six steps: walk, sweep, rock, prance, and two led by the finger | `SaraSteps.kt` |
+| Steps come back to the beat after half-beat steps; before, in some songs most landed between two beats until the end | `SaraDance.kt` |
+| A camera that moves round, above, along and nearer with another lens, in takes that change on a bar or with the chorus. In a talk it only drifts while she speaks. It never looks up at her and never stands below her hips | `SaraDirector.kt`, `VrmRenderer.kt` |
+
+The movements were studied in films chosen by the owner. No face, figure, clothes or film of theirs is in Aksara. Left out on purpose: lying down, wide open knees and anything about the body. A full crouch is left out because her thighs pass through the skirt.
+
 ## Audit of movement quality, 2027-01-01
 
 | Technique | State |
@@ -81,7 +94,8 @@ What Aksara's engine could do before PR #359: read and draw VRM files, breathe, 
 | [#311](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/311) | Light and wind of the wallpaper, iris fibres, the two maps |
 | [#342](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/342) | In-app wallpapers stand still; her surroundings follow |
 | [#355](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/355) | Single fingers, two-bone arms, lights and shadow map ([Anima](AKSARA_ANIMA.md)) |
-| [#359](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/359) | Everything in the table above |
+| [#359](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/359) | Everything in the first table above |
+| [#361](https://github.com/AksaraAgenticAI/MigrationAksaraCode/pull/361) | Everything in the second table above |
 
 ## What was verified, and how
 
@@ -92,6 +106,8 @@ What Aksara's engine could do before PR #359: read and draw VRM files, breathe, 
 | Shader compilation | The GLSL compiles and links in a desktop browser's OpenGL ES 3 | Pass |
 | Emulator | `SaraOnScreenTest` starts the real Voice Chat and Main Chat with the app's shaders and keeps pictures | Passed for commit `2cc4798`; the ten pictures were looked at: face, a stance with crossed arms, skirt, near and whole camera, dancing. They showed two faults, a hand's hard shadow on her nose and the floor shadow below the chat box. Both were repaired after it; the test passed again for `b6690e1`, whose pictures do not show them, though none of them repeats the same gesture |
 | Physical phone | How it looks, runs and keeps time on a real device | The owner found an earlier debug build of this PR smooth. The newest face, stances and lip timing have not been checked. Steps: [D20a to D20c](PHYSICAL-QA.md) |
+
+PR #361 was tested the same way: `SaraActsTest`, `SaraPhrasesTest` and `SaraCameraTest` are new, count that every earlier move, step, look and hold is still chosen, keep her face in the picture, and look at the skirt from every side the camera goes to. Its films were drawn on a computer. Smoothness, heat and the finger dance have not been tried on a phone: [D20d to D20f](PHYSICAL-QA.md).
 
 ## Known limits
 

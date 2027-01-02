@@ -398,3 +398,9 @@ Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; 
 - Nodes use warm earth tones that differ in lightness as well: topic, fact, knowledge, idea (muted plum), project and person. A chat, a shared engine and a counted list are rings. A dashed ring marks memories that disagree. A solid link says where something came from or what uses what; a dashed link says close in meaning or shared. Close in meaning is never shown as a fact.
 - A selected node, the filters and a path open as one sheet inside the page, above the bottom navigation; the graph stays in view over it. Names never cover each other or a large node.
 - Labels, legend, timeline, slider, search and switches are the shared controls and typography of Aksara.
+
+## Movement of Sara and Bisik (owner-approved 2027-01-02)
+
+- Every earlier movement, look, step and clip stays and is still seen in ordinary use. What is new comes beside it.
+- Nothing suggestive: no lying down, no wide open knees, no view or movement about the body. The skirt covers her from every side the camera goes to, and the camera never looks up at her.
+- The camera moves round, above and along with her, not only nearer and farther. Her face stays in the picture. Small stages and removed animations keep it calm.

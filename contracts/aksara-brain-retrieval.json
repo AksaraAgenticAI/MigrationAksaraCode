@@ -687,8 +687,8 @@
    },
    "ranked": [
     "provider-access",
-    "byok-adaptive",
     "execution-paid-media",
+    "byok-adaptive",
     "ilmu-ai"
    ]
   },
@@ -1553,8 +1553,8 @@
    "ranked": [
     "sara-origin",
     "bisik-identity",
-    "sara-character",
-    "retired-features"
+    "sara-dance",
+    "sara-character"
    ]
   },
   {
@@ -2285,9 +2285,9 @@
    },
    "ranked": [
     "sara-character",
+    "sara-dance",
     "sara-origin",
-    "integrated-apps",
-    "bisik-identity"
+    "integrated-apps"
    ]
   },
   {
@@ -2302,6 +2302,31 @@
     "linux-agent",
     "cortex-workstation",
     "adaptive-providers"
+   ]
+  },
+  {
+   "id": "sara-dance-ms",
+   "question": "Macam mana nak buat Sara menari ikut jari?",
+   "expect": {
+    "first": "sara-dance"
+   },
+   "ranked": [
+    "sara-dance",
+    "sara-character",
+    "bisik-identity",
+    "sara-origin"
+   ]
+  },
+  {
+   "id": "sara-dance-en",
+   "question": "How do I make Sara dance with my finger?",
+   "expect": {
+    "first": "sara-dance"
+   },
+   "ranked": [
+    "sara-dance",
+    "studio-antara",
+    "execution-local-media"
    ]
   }
  ]
