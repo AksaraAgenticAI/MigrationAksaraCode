@@ -37,6 +37,15 @@ class VoiceConversationTest {
         assertEquals(105,VoicePreferences.speed(104));assertEquals(100,VoicePreferences.speed(102))
         for(one in VoicePreferences.speeds)assertTrue(VoicePreferences.speed(one)/100.0 in my.aksara.engine.voice.IlmuVoiceTransport.SPEEDS)
     }
+    @Test fun herFaceIsSeenAboveTheSettings(){
+        for((top,height,panel) in listOf(Triple(110f,1250f,370f),Triple(160f,1200f,460f),Triple(110f,500f,600f))){
+            val (size,eyes)=checkNotNull(voiceAside(top,height,panel,144f))
+            assertTrue(size in .2f..1f)
+            assertTrue("her hair is below the island",eyes-CROWN*height*size>=top)
+            assertTrue("her chin is above the settings",eyes+CHIN*height*size<=panel+.01f)
+        }
+        assertNull("a small phone has no room for a face",voiceAside(110f,900f,200f,144f))
+    }
     @Test fun theBarShowsTheSoundOrSaysWhyThereIsNone(){
         assertNull(voiceBarWord(quiet))
         assertNull(voiceBarWord(quiet.copy(phase="speaking")))

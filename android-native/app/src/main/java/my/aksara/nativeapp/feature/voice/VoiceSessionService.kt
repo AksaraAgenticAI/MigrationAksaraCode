@@ -38,7 +38,12 @@ class VoiceSessionService:Service() {
 
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
-        if(intent?.action==STOP)VoiceConversation.end()
+        if(intent?.action==STOP){
+            // Showing the notification once more here could leave it behind after the service has gone.
+            VoiceConversation.end()
+            if(!VoiceConversation.live.value)stopSelf()
+            return START_NOT_STICKY
+        }
         UnifiedNotificationEngine.ensureChannel(this,CHANNEL,"Aksara · Voice Chat",NotificationManager.IMPORTANCE_LOW)
         val promoted=runCatching{startForeground(ID,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)}.isSuccess
         if(!promoted||!VoiceConversation.live.value){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY}
@@ -47,7 +52,7 @@ class VoiceSessionService:Service() {
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"aksara:voice")?.apply{setReferenceCounted(false);acquire()}
         if(watching==null)watching=scope.launch{
             VoiceConversation.client(this@VoiceSessionService).state.map(::voiceWorkspacePhase).distinctUntilChanged()
-                .collect{UnifiedNotificationEngine.notify(this@VoiceSessionService,ID,notification())}
+                .collect{if(VoiceConversation.live.value)UnifiedNotificationEngine.notify(this@VoiceSessionService,ID,notification())}
         }
         return START_NOT_STICKY
     }
@@ -73,6 +78,8 @@ class VoiceSessionService:Service() {
     override fun onDestroy(){
         running=false
         scope.cancel()
+        // A last change of state may have been shown after Android took the notification away with the service.
+        getSystemService(NotificationManager::class.java)?.cancel(ID)
         awake?.let{if(it.isHeld)it.release()};awake=null
         super.onDestroy()
     }

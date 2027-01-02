@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import java.io.File
@@ -18,6 +19,7 @@ import my.aksara.nativeapp.VisualTestActivity
 import my.aksara.nativeapp.core.design.AksaraAppearanceController
 import my.aksara.nativeapp.core.design.LocalAksaraAppearance
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,7 +38,10 @@ class VoiceSessionDeviceTest {
     private fun shot(name:String)=File(File(context.getExternalFilesDir(null),"evidence").apply{mkdirs()},"voice-$name.png").outputStream().use{
         checkNotNull(phone.uiAutomation.takeScreenshot()){"no screenshot"}.compress(Bitmap.CompressFormat.PNG,100,it)}
 
-    @After fun leave(){main{VoiceConversation.end()};shell("wm size reset");shell("wm density reset");SystemClock.sleep(1500)}
+    // The sound moves all the time, so the page is never idle; each look at it would wait ten seconds for that.
+    private val patience=Configurator.getInstance().waitForIdleTimeout
+    @Before fun look(){Configurator.getInstance().waitForIdleTimeout=500}
+    @After fun leave(){Configurator.getInstance().waitForIdleTimeout=patience;main{VoiceConversation.end()};shell("wm size reset");shell("wm density reset");SystemClock.sleep(1500)}
 
     @Test fun aConversationGoesOnBehindOtherAppsUntilStopIsTouched(){
         phone.uiAutomation.grantRuntimePermission(context.packageName,Manifest.permission.RECORD_AUDIO)
@@ -74,13 +79,14 @@ class VoiceSessionDeviceTest {
                     SystemClock.sleep(1500);shot("$theme-muted");main{state=quiet}
                 }
                 find("Voice settings").click();SystemClock.sleep(5000);shot("$theme-settings")
-                val row=checkNotNull(device.findObject(By.text("Audio Device"))){"$theme: no settings"}
+                val row=checkNotNull(device.wait(Until.findObject(By.text("Audio Device")),20_000)){"$theme: no settings"}
                 assertTrue("the settings stand above the bar",row.visibleBounds.bottom<=find("Mute microphone").visibleBounds.top)
-                row.click();SystemClock.sleep(3000);shot("$theme-device")
-                assertNotNull(device.findObject(By.text("Audio Diagnostics")))
+                row.click()
+                assertTrue("$theme: no devices",device.wait(Until.hasObject(By.text("Audio Diagnostics")),20_000))
+                SystemClock.sleep(3000);shot("$theme-device")
                 if(theme=="light"){
-                    find("Voice settings").click();SystemClock.sleep(1500)
-                    assertNull("the same button closes them",device.findObject(By.text("Audio Diagnostics")))
+                    find("Voice settings").click()
+                    assertTrue("the same button closes them",device.wait(Until.gone(By.text("Audio Diagnostics")),20_000))
                 }
             }
         }

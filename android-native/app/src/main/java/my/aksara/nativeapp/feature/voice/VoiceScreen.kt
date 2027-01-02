@@ -102,7 +102,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                 val world=remember(wallpaper,flatTheme){SaraWorld.of(context,wallpaper,flatTheme)}
                 // She stands beside the kittens. Room is kept for the words, so white letters never lie on a light dress and she does not move when they come.
                 SaraFigure(source,SaraShot.WAIST,.16f,world,if(character.imported)character.name else "Sara",
-                    Modifier.align(if(peeking)Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth(if(peeking).78f else 1f).fillMaxHeight().padding(bottom=if(captionsVisible&&!wide)108.dp else 0.dp),
+                    Modifier.align(if(peeking)Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth(if(peeking).78f else 1f).fillMaxHeight().padding(bottom=if(captionsVisible&&!wide)108.dp else 0.dp).voiceAside(panelPlace,panelShown),
                     instead={LaunchedEffect(Unit){bodiless=true}}){her->
                     val now=said
                     val workspace=voiceWorkspacePhase(now)
@@ -216,6 +216,27 @@ private fun Modifier.voiceBehind(panel:State<androidx.compose.ui.geometry.Rect>,
         if(risen>.002f&&own!=null)panel.value.translate(-own.left,-own.top).let{
             drawRoundRect(Color.Black,it.topLeft,it.size,androidx.compose.ui.geometry.CornerRadius(28.dp.toPx()),alpha=risen,blendMode=BlendMode.DstOut)
         }
+    }
+}
+/** Where her face goes while the settings are open: how large the picture still is and where her eyes are, or null without room for a face. */
+internal fun voiceAside(top:Float,height:Float,panelTop:Float,least:Float):Pair<Float,Float>? {
+    val room=panelTop-top
+    if(room<least||height<=0f)return null
+    val size=(room*.96f/((CROWN+CHIN)*height)).coerceAtMost(1f)
+    return size to panelTop-CHIN*height*size
+}
+/** From her eyes to the top of her hair and to below her chin, in parts of the picture when the camera is near. */
+internal const val CROWN=.18f
+internal const val CHIN=.14f
+/** She steps back and up as the settings rise, so that her face is seen above them. Only the finished picture is moved. */
+private fun Modifier.voiceAside(panel:State<androidx.compose.ui.geometry.Rect>,shown:State<Float>):Modifier=composed{
+    val own=remember{mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)}
+    val eyes=SaraShot.WAIST.head
+    onGloballyPositioned{own.value=it.boundsInRoot()}.graphicsLayer{
+        val risen=shown.value
+        val at=if(risen>.002f)voiceAside(own.value.top,own.value.height,panel.value.top,72.dp.toPx()) else null
+        transformOrigin=TransformOrigin(.5f,eyes)
+        if(at!=null){scaleX=1f+(at.first-1f)*risen;scaleY=scaleX;translationY=(at.second-own.value.top-own.value.height*eyes)*risen}
     }
 }
 private fun voiceRise(shown:State<Float>):Modifier=Modifier.graphicsLayer{
