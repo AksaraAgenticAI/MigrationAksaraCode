@@ -55,7 +55,8 @@ class GraphUiTest {
     }
     private fun graph(tab:String="Memory"){
         compose.onNodeWithTag("dashboard-module-graph").assertIsDisplayed().performClick()
-        if(tab!="Memory")compose.onNodeWithText(tab).performClick()
+        // "Explore" is also a page of the bar below, which carries a tag.
+        if(tab!="Memory")compose.onNode(hasText(tab) and hasClickAction() and hasTestTag("workspace-nav-explore").not()).performClick()
         compose.waitUntil(20_000){compose.onAllNodesWithTag("graph-canvas").fetchSemanticsNodes().isNotEmpty()}
         compose.waitForIdle()
     }
