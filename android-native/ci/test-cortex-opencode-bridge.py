@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import threading
@@ -117,13 +118,20 @@ class Test(unittest.TestCase):
             self.assertEqual(rc,0)
             self.assertEqual(any(e.get('subtype')=='cortex_approval' for _,e in events),card,command)
     def test_git_helpers_and_different_directories_require_review(self):
-        git=Path(self.tmp.name,'.git');git.mkdir()
+        git=Path(self.tmp.name,'.git');run=lambda *words:subprocess.run(['git','-C',self.tmp.name,*words],check=True,capture_output=True)
+        run('init')
         req=dict(action='shell',resources=['git diff'])
         inspect=lambda **kw:bridge.routine_inspection(req,dict(command='git diff',**kw),self.tmp.name)
         (git/'config').write_text('[core]\n filemode = true')
         self.assertTrue(inspect())
         self.assertFalse(inspect(workdir='..'))
         self.assertFalse(inspect(commandSuffix='other'))
+        hook=git/'hooks/post-index-change';hook.parent.mkdir(exist_ok=True);hook.write_text('#!/bin/sh\n')
+        self.assertFalse(inspect(),'refreshing the index runs this hook')
+        hook.unlink();self.assertTrue(inspect())
+        run('update-index','--add','--cacheinfo','160000,'+'1'*40+',inner')
+        self.assertFalse(inspect(),'a repository inside has settings of its own')
+        run('update-index','--force-remove','inner');self.assertTrue(inspect())
         (git/'config').write_text('[diff]\n external = helper')
         self.assertFalse(inspect())
     def test_the_card_shows_the_whole_command_and_the_file_behind_a_folder(self):

@@ -780,7 +780,8 @@
    },
    "ranked": [
     "linux-agent",
-    "liquid-touch"
+    "liquid-touch",
+    "cortex-agents"
    ]
   },
   {
@@ -1275,7 +1276,7 @@
     "liquid-touch",
     "feature-status",
     "local-runtimes",
-    "execution-editor-debugger"
+    "cortex-agents"
    ]
   },
   {
@@ -2125,8 +2126,8 @@
     "live-translation",
     "dreaming-memory",
     "integrated-apps",
-    "today-library",
     "document-intelligence",
+    "today-library",
     "voice-audio"
    ]
   },

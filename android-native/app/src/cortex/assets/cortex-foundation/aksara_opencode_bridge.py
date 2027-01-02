@@ -156,8 +156,12 @@ def routine_inspection(req,given,workspace):
                 if not re.fullmatch(r'\[(core|user|remote "[^"]+"|branch "[^"]+")\]',line):return False
             elif line.split('=',1)[0].strip() not in ('repositoryformatversion','filemode','bare','logallrefupdates',
                     'ignorecase','precomposeunicode','name','email','url','fetch','remote','merge'):return False
-        return True
-    except (OSError,UnicodeError):return False
+        # Reading refreshes the index, which runs a hook, and enters repositories inside this one with their settings.
+        hooks=root/'hooks'
+        if hooks.is_symlink() or hooks.exists() and any(not hook.name.endswith('.sample') for hook in hooks.iterdir()):return False
+        listed=subprocess.run(['git','-C',workspace,'ls-files','--stage','-z'],stdin=subprocess.DEVNULL,capture_output=True,timeout=20)
+        return listed.returncode==0 and not any(entry.startswith(b'160000 ') for entry in listed.stdout.split(b'\0'))
+    except (OSError,UnicodeError,subprocess.SubprocessError):return False
 
 def approval_fields(req,words=''):
     """The engine names a command by its parts and a file by its folder; [words] is the whole of it."""
@@ -347,7 +351,6 @@ def run(args):
             if kind=='session.tool.called' and isinstance(data.get('input'),dict):
                 key=(owner,data.get('id'))
                 written[key]=tool_words(data['input'])
-
             elif kind in ('session.tool.success','session.tool.failed'):
                 written.pop((owner,data.get('id')),None)
                 inspection_inputs.pop((owner,data.get('id')),None)

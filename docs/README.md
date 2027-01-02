@@ -200,4 +200,5 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 Extend an active document before creating a new one. List every new document here; `tests/documentation.test.cjs` fails on an unlisted document or a broken link. Work notes belong in the pull request.
 
+- [Codex handover of PR #362](CODEX_TAKEOVER_PR362.md) — approval scope, Usage, chat cleanup and ARM64 runs of 2 January 2027.
 - [Codex PR #352 independent review](CODEX_PR352_REVIEW.md) — commit ledger, workflow risks, test integrity and remaining verification.
