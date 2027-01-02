@@ -162,6 +162,10 @@ test("Explore cards show a single category line above the original logo and defe
  assert.doesNotMatch(card,/module.secondary/);
  assert.match(directory,/DashboardCard\(item,heights\[index\],fit\)[\s\S]*category=item.category/);
  assert.match(directory,/ExploreMenu\(title,modules,[\s\S]*openModule\(context,module\)/);
+ // Owner, 2 January: a window over Explore or Core is in focus, and the page behind it is blurred like behind every other window.
+ assert.match(directory,/windowOpen=category!=null\|\|openList!=null\|\|licences/);
+ assert.match(directory,/DirectoryWindows\([^\n]*\n\s*openList\?\.let[\s\S]*?OpenSourceNoticesPage[\s\S]*?ExploreMenu\(/);
+ assert.match(directory,/fun DirectoryWindows\([\s\S]*?AksaraModalFocusLayer\(scene,focus/);
  assert.match(panel,/modules.filter\{it.category==title\}/);
 });
 

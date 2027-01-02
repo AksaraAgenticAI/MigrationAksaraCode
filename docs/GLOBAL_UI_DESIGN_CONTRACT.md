@@ -343,6 +343,7 @@ The former header Chat | Code selector is replaced by a bottom destination bar: 
   or any failed check leaves the cached Journal exactly as shown, with the
   failure reported through the Dynamic Island. There is no auto-refresh.
 - The Journal header contains only “Open Source Journal” and the existing refresh icon on the same row. Cards begin directly underneath; no subtitle.
+- The menu of an Explore or Cortex card, the Journal's full lists and Licences & Notices stand in focus over the blurred page, header and navigation included (owner decision 2027-01-02).
 - Journal and Licences links open in Aksara's Browser (owner decision 2027-01-02). Repository links are labelled "View Repo";
   non-repository data sources keep the "Source" label.
 
