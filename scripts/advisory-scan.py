@@ -53,9 +53,9 @@ def packages(source):
     if "lockfileVersion" in data:
         return [("npm", row.get("name") or key.rsplit("node_modules/", 1)[1], row["version"])
                 for key, row in data["packages"].items() if key and "version" in row]
-    found, types = [], {"maven": "Maven", "cargo": "crates.io", "npm": "npm", "pypi": "PyPI"}
+    found, types = [], {"maven": "Maven", "golang": "Go", "cargo": "crates.io", "npm": "npm", "pypi": "PyPI"}
     for row in data.get("components", []):
-        match = re.match(r"pkg:(maven|cargo|npm|pypi)/", row.get("purl", ""))
+        match = re.match(r"pkg:(maven|golang|cargo|npm|pypi)/", row.get("purl", ""))
         if match:
             name = f"{row['group']}:{row['name']}" if match[1] == "maven" else row["name"]
             found.append((types[match[1]], name, row["version"]))
