@@ -117,7 +117,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 
 ### Voice Chat: bunyi, giliran dan Bluetooth
 
-Belum diuji pada telefon. Buka Voice Chat → tetapan → Audio Device → Audio Diagnostics selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
+Pemilik, 2 Januari 2027, Release 845 (94501): satu sesi stabil hampir 20 minit. Baris di bawah belum dilaporkan satu-satu. Buka Voice Chat → tetapan → Audio Device → Audio Diagnostics selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
