@@ -7,6 +7,7 @@ import Credentials from "../functions/lib/adaptive-credentials.js";
 import Security from "../functions/aksara-security-shield.js";
 import GlobalGuard from "../functions/aksara-global-guard-v5.js";
 import NativeRequest from "../functions/lib/native-request.js";
+import Usage from "../functions/lib/aksara-public-usage.js";
 import {readNativeBody} from "../functions/aksara-native-stream.mjs";
 
 export const ASR_PATH="/api/aksara-voice-asr",TTS_PATH="/api/aksara-voice-tts";
@@ -52,7 +53,7 @@ async function admit(request,event,deps){
 function defaultDeps(extra){
  return {env:process.env,upgrade:upgradeWebSocket,connect:key=>new WebSocket(ASR_URL,{headers:{Authorization:"Bearer "+key,"X-ILMU-No-Capture":"true"}}),
   fetchImpl:fetch,throttle:NativeRequest.throttle,guard:GlobalGuard.reserve,
-  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),renew:hold=>Ilmu.renew(hold),now:()=>Date.now(),metricNow:extra.now||(()=>performance.now()),...extra};
+  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),renew:hold=>Ilmu.renew(hold),count:Usage.record,now:()=>Date.now(),metricNow:extra.now||(()=>performance.now()),...extra};
 }
 function asrQuery(request){
  const query=new URL(request.url).searchParams;
@@ -104,7 +105,7 @@ export function bridgeAsr(client,settings,hold,event,deps,admissionMs=null){
   const seconds=unknown?Math.max(billed,measured):billed;
   hold.charged=!knownNoCharge&&seconds>0;
   if(hold.charged){hold.usage={seconds};hold.estimated=unknown;}
-  Promise.resolve().then(()=>Credentials.run(event,()=>deps.settle(hold))).catch(()=>{}).finally(resolveLifecycle);
+  Promise.resolve().then(()=>Credentials.run(event,()=>deps.settle(hold))).catch(()=>{}).then(()=>finalCount&&deps.count("speech",deps.caller,{amount:finalCount})).finally(resolveLifecycle);
   return lifecycle;
  }
  function protocolError(code="invalid_audio_frame"){
@@ -255,7 +256,7 @@ export async function handleAsr(request,context,extra={}){
   hold=await Credentials.run(event,()=>deps.reserve(ASR_MODEL,SESSION_MS/1000,deps.now()+ASR_LEASE_MS,undefined,who.key));
   if(request.signal.aborted)throw fail(499,"voice_cancelled");
   const {socket,response}=deps.upgrade(request);
-  const lifetime=bridgeAsr(socket,settings,hold,event,deps,elapsed(deps.metricNow(),ingress));
+  const lifetime=bridgeAsr(socket,settings,hold,event,{...deps,caller:who.key},elapsed(deps.metricNow(),ingress));
   // Keep ledger settlement alive until the socket closes. No artificial keepalive.
   try{context.waitUntil?.(lifetime);}catch(_){}
   return response;

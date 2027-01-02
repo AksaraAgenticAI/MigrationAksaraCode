@@ -2,6 +2,8 @@ import {randomUUID} from "node:crypto";
 import main from "./aksara-native-chat.js";
 import language from "./lib/app-language.js";
 import Ilmu from "./lib/aksara-ilmu.js";
+import Auth from "./lib/aksara-auth.js";
+import Usage from "./lib/aksara-public-usage.js";
 import * as blobs from "@netlify/blobs";
 Ilmu.ledger.library=()=>blobs;
 const {say,inLanguage}=language;
@@ -50,6 +52,13 @@ export async function readNativeBody(request,limit=MAX_BODY,timeoutMs=30000){
  finally{clearTimeout(timer);request.signal.removeEventListener("abort",stop);reader.releaseLock();}
 }
 export default (request,...grants)=>inLanguage(request.headers,()=>stream(request,...grants));
+/** An answer that a person asked for counts once; a step Aksara takes on its own, or an action that is still to run, does not. */
+async function count(body,response,headers){
+ const data=response?.statusCode===200?JSON.parse(response.body||"{}"):{};
+ if(!data.reply||data.nativeAction||data.provider==="aksara_local")return;
+ const asked=JSON.parse(body);
+ if(asked.nativePlan?.purpose==="chat"&&asked.nativeSynthesis!==true)await Usage.record("answers",(await Auth.resolve({headers})).key);
+}
 // Only the separately admitted Server adapter selects a long-running runtime.
 export function netlifyServerStream(request,context,preview=false){
  return inLanguage(request.headers,()=>stream(request,null,"",null,context,preview?"netlify-server-preview":"netlify-server"));
@@ -196,7 +205,7 @@ async function stream(request,cloudflareAI=null,publicEvidence="",ownedPage=null
       }});
     // The app closes the connection as soon as it has the final frame, and Stop closes it at any time. What was spent is still written.
     settled=answer.catch(()=>{}).then(()=>bookkeeping);
-    context?.waitUntil?.(settled);
+    context?.waitUntil?.(Promise.all([settled,answer.then(reply=>count(body,reply,requestHeaders)).catch(()=>{})]));
     try{response=await Promise.race([answer,stopped]);}
     finally{clearTimeout(timeout);}
     if(!response)return;
