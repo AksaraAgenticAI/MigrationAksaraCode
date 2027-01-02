@@ -16,6 +16,7 @@ object BackendRoutes {
     internal const val NETLIFY_PREVIEW_STREAM = "/api/aksara-native-stream-preview"
     const val MCP = "/.netlify/functions/aksara-native-mcp"
     const val LARGE_UPLOAD = "/.netlify/functions/aksara-large-upload"
+    internal const val PUBLIC_USAGE = "/.netlify/functions/aksara-public-usage"
     const val STUDIO_IMAGE = "/.netlify/functions/studio-image"
     const val STUDIO_ENHANCE = "/.netlify/functions/studio-enhance"
     val configuredOrigin: String get() = BuildConfig.API_ORIGIN

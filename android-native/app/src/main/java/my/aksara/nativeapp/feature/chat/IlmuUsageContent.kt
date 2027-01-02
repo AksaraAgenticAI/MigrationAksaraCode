@@ -21,6 +21,7 @@ import my.aksara.nativeapp.core.network.ChatApi
     var asked by mutableIntStateOf(0)
         private set
     var connection by mutableStateOf<IlmuConnection?>(null)
+    var everybody by mutableStateOf<PublicUsage?>(null)
     var checking by mutableStateOf(false)
     fun again(){if(!checking)asked++}
 }
@@ -36,7 +37,11 @@ import my.aksara.nativeapp.core.network.ChatApi
         catch(_:Exception){check.connection=IlmuConnection.UNREACHABLE}
         finally{check.checking=false}
     }
-    IlmuUsageBars(check.connection)
+    LaunchedEffect(check.asked){PublicUsage.read()?.let{check.everybody=it}}
+    Column(verticalArrangement=Arrangement.spacedBy(AksaraSpacing.pageGroupGap)){
+        IlmuUsageBars(check.connection)
+        check.everybody?.let{PublicUsageCounts(it)}
+    }
 }
 
 /** [connection] is null until the first answer. */

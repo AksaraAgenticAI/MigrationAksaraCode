@@ -51,6 +51,11 @@ internal class ChatTypedActions(private val host: ChatTurnHost, private val auto
         else -> null
     }
 
+    /** The exact task is shown first: a page or a connector may have written it, and the agent runs commands. */
+    suspend fun allowOutsideTask(turn: ChatTurn, action: NativeActionDirective): Boolean = turn.isCurrent && host.approve(McpChatTools.Approval(
+        java.util.UUID.randomUUID().toString(), "OpenCode", "Cortex", label("Task suggested after reading outside content", "Tugasan dicadangkan selepas membaca kandungan luar"),
+        action.prompt, engineering = true)) && turn.isCurrent
+
     private fun label(english: String, malay: String) = backgroundUiLabel(app, english, malay)
 
     private fun refused(english: String, malay: String) = refused(label(english, malay))

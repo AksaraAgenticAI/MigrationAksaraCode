@@ -16,18 +16,76 @@ const read=file=>fs.readFileSync(file,'utf8');
 const have=cmd=>spawnSync('bash',['-c',`command -v ${cmd}`]).status===0;
 const functional=path.join(foundation,'aksara-doctor-functional');
 
-test('one pinned upstream Cortex runtime: script, runtime revision and license agree',()=>{
-  const prepare=read(path.join(repo,'android-native/scripts/prepare-cortex-preview.sh'));
+test('two attested upstream pins: the base of the workstation image and the runtime of the application',()=>{
+  const base=read(path.join(repo,'android-native/scripts/prepare-cortex-preview.sh'));
+  const prepare=read(path.join(repo,'android-native/scripts/prepare-cortex-runtime.sh'));
   const runtime=read(linux+'CortexPreviewRuntime.kt');
   const license=read(path.join(repo,'android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt'));
   const pin=prepare.match(/^PIN=([0-9a-f]{40})$/m)[1];
-  assert.equal(prepare.match(/^TAG=(v[0-9.]+)$/m)[1],'v1.30.11');
+  assert.equal(base.match(/^TAG=(v[0-9.]+)$/m)[1],'v1.30.11');
+  assert.equal(prepare.match(/^TAG=(v[0-9.]+)$/m)[1],'v1.40.2');
   assert.match(runtime,new RegExp(`const val sourceRevision = "${pin}"`));
   assert.ok(license.includes(`ssfuisu/cortex/blob/${pin}/LICENSE`));
-  // The release is still fetched by tag, checked against the pin, checksummed and attestation-verified.
-  assert.match(prepare,/test "\$\(git -C "\$TEMP\/source" rev-parse HEAD\)" = "\$PIN"/);
-  assert.match(prepare,/sha256sum -c selected\.sha256/);
-  assert.match(prepare,/gh attestation verify "\$APK" --repo "\$UPSTREAM" --source-digest "\$PIN"/);
+  // Both are fetched by tag, checked against the pin, checksummed and attestation-verified.
+  for(const [script,file] of [[base,'"$APK"'],[prepare,'"$PACKAGE.zip"']]){
+    assert.ok(script.includes('test "$(git -C "$TEMP/source" rev-parse HEAD)" = "$PIN"'));
+    assert.match(script,/sha256sum -c selected\.sha256/);
+    assert.ok(script.includes(`gh attestation verify ${file} --repo "$UPSTREAM" --source-digest "$PIN"`));
+  }
+  // Every build of the application gets the runtime after the base; the workstation image is built from the base alone.
+  const release=read(path.join(repo,'.github/workflows/aksara-cortex-preview.yml'));
+  const [workstation,application]=release.split('\n  workstation:\n')[1].split('\n  cortex:\n');
+  assert.doesNotMatch(workstation,/run: bash .*prepare-cortex-runtime/);
+  for(const text of [application,read(path.join(repo,'android-native/ci/prepare_cortex_online.sh'))])
+    assert.match(text,/prepare-cortex-preview\.sh\s+bash (android-native\/)?scripts\/prepare-cortex-runtime\.sh/);
+  assert.doesNotMatch(read(path.join(repo,'android-native/ci/workstation_cache_recipe.py')),/prepare-cortex-runtime/);
+});
+
+test('the runtime replaces loader, libraries, tools and sources, and refuses a library Android would not load',()=>{
+  const script=`
+import importlib.util,struct,sys,tempfile,zipfile
+from pathlib import Path
+spec=importlib.util.spec_from_file_location('i',sys.argv[1]);i=importlib.util.module_from_spec(spec);spec.loader.exec_module(i)
+def elf(machine=183,align=16384,flags=5,stack=6):
+    head=b'\\x7fELF\\x02\\x01\\x01'+bytes(9)+struct.pack('<HHIQQQIHHHHHH',3,machine,1,0,64,0,0,64,56,2,0,0,0)
+    return head+struct.pack('<IIQQQQQQ',1,flags,0,0,0,9,9,align)+struct.pack('<IIQQQQQQ',0x6474e551,stack,0,0,0,0,0,16)
+with tempfile.TemporaryDirectory() as t:
+    t=Path(t);app=t/'s/app/src/main';out=t/'out'
+    for base,mark in ((app,'new'),(out,'old')):
+        java=base/'java/org/cortex/terminal'
+        for part in ('runtime','pty','documents'):(java/part).mkdir(parents=True)
+        for name in ('runtime/A.kt','pty/B.kt','documents/DocumentPaths.kt'):(java/name).write_text(mark)
+        (base/'assets/scripts').mkdir(parents=True);(base/'assets/scripts'/(mark+'.sh')).write_text(mark)
+    (t/'s/LICENSE').write_text('licence');(out/'assets/cortex-licenses').mkdir();(out/'jniLibs/arm64-v8a').mkdir(parents=True)
+    for target in i.LIBRARIES.values():(out/target).write_text('old')
+    (out/'assets/bootstrap-arm64.tar.zst').write_text('image');(out/'assets/devpkgs-arm64.tar').write_text('glibc')
+    def package(**k):
+        with zipfile.ZipFile(t/'p.zip','w') as z:
+            for name in i.LIBRARIES:z.writestr('d/jniLibs/arm64-v8a/'+name,elf(**k))
+            z.writestr('d/LICENSE.zstd','zstd')
+        i.install(t/'s',t/'p.zip','d',out)
+    for bad in (dict(machine=62),dict(align=4096),dict(flags=7),dict(stack=7)):
+        try:package(**bad);raise SystemExit('accepted '+str(bad))
+        except ValueError:pass
+        assert (out/'assets/scripts/old.sh').is_file(),'changed before it was checked'
+    package()
+    assert all((out/x).read_bytes()==elf() for x in i.LIBRARIES.values())
+    assert [p.name for p in (out/'assets/scripts').iterdir()]==['new.sh']
+    assert all(p.read_text()=='new' for p in out.rglob('*.kt'))
+    assert (out/'assets/bootstrap-arm64.tar.zst').read_text()=='image' and (out/'assets/devpkgs-arm64.tar').read_text()=='glibc'
+`;
+  const r=spawnSync('python3',['-c',script,path.join(repo,'android-native/ci/install_cortex_runtime.py')],{encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr+r.stdout);
+});
+
+test('an installed workspace gets the tools of a newer runtime and the name servers of the network in use',()=>{
+  const runtime=read(linux+'CortexPreviewRuntime.kt');
+  const installed=runtime.slice(runtime.indexOf('if (!installing) {'),runtime.indexOf('val developerReady = runCatching'));
+  const steps=['updateInstalledSystem(context)','ensureHookLibrary(context','refreshRuntimeTools(context)','CortexGuestNetwork.refresh(context'].map(s=>installed.indexOf(s));
+  assert.ok(steps.every((at,i)=>at>0&&(i===0||at>steps[i-1])),steps.join());
+  // Aksara's own scripts are put back after the runtime's.
+  assert.ok(runtime.indexOf('refreshRuntimeTools(context) }')<runtime.indexOf('        installFoundationScripts(context)\n        runCatching'));
+  assert.match(read(linux+'CortexPreviewViewModel.kt'),/CortexGuestNetwork\.servers\(app\)\.collect/);
 });
 
 test('an existing Ubuntu system receives the hook library of the app it runs with, before the probe',()=>{
@@ -288,4 +346,38 @@ print(json.dumps({"typed": summary(typed), "pasted": summary(pasted)}))`;
   // The quoted heredoc runs after the loop, keeps its indentation and is not expanded.
   assert.equal(pasted.heredoc,true);
   assert.equal(typed.heredoc,true);
+});
+
+test('a program in the terminal starts with default signals, whatever the application ignores',()=>{
+  // The PTY library itself, built for this machine with the few JNI types it names, on a real pseudo-terminal.
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-pty-'));
+  try{
+    fs.writeFileSync(path.join(dir,'jni.h'),`#pragma once
+#include <stddef.h>
+#define JNIEXPORT
+#define JNICALL
+typedef int jint,jsize;typedef void *jclass,*jobject,*jstring,*jobjectArray,*jintArray;typedef unsigned char jboolean;
+struct JNINativeInterface;typedef const struct JNINativeInterface *JNIEnv;
+struct JNINativeInterface{jclass(*FindClass)(JNIEnv*,const char*);jint(*ThrowNew)(JNIEnv*,jclass,const char*);jsize(*GetArrayLength)(JNIEnv*,void*);
+jobject(*GetObjectArrayElement)(JNIEnv*,jobjectArray,jsize);jboolean(*ExceptionCheck)(JNIEnv*);const char*(*GetStringUTFChars)(JNIEnv*,jstring,jboolean*);
+void(*ReleaseStringUTFChars)(JNIEnv*,jstring,const char*);void(*DeleteLocalRef)(JNIEnv*,jobject);void(*SetIntArrayRegion)(JNIEnv*,jintArray,jsize,jsize,const jint*);};`);
+    fs.writeFileSync(path.join(dir,'t.c'),`#define _GNU_SOURCE
+#include "${path.join(repo,'android-native/app/src/main/jni/termux/termux.c')}"
+#include <poll.h>
+int main(void){
+  signal(SIGHUP,SIG_IGN);signal(SIGPIPE,SIG_IGN);signal(SIGINT,SIG_IGN);
+  char*argv[]={"bash","--norc","-c","grep SigIgn /proc/self/status; stty size; trap 'echo hung up; exit 7' HUP; echo ready; read x",NULL};
+  char*env[]={"PATH=/usr/bin:/bin",NULL};
+  int pid=0,fd=create_subprocess(NULL,"/bin/bash","/",argv,env,&pid,33,101),n;
+  char b[4096];int sent=0;struct pollfd p={fd,POLLIN,0};
+  while(poll(&p,1,5000)>0&&(n=read(fd,b,sizeof b-1))>0){b[n]=0;fputs(b,stdout);if(!sent&&strstr(b,"ready")){sent=1;kill(pid,SIGHUP);}}
+  int exit=Java_com_termux_terminal_JNI_waitFor(NULL,NULL,pid);printf("exit %d\\n",exit);return 0;}`);
+    const built=spawnSync('gcc',['-w','-I',dir,path.join(dir,'t.c'),'-o',path.join(dir,'t')],{encoding:'utf8'});
+    assert.equal(built.status,0,built.stderr);
+    const ran=spawnSync(path.join(dir,'t'),[],{encoding:'utf8',timeout:30000});
+    const said=ran.stdout.replace(/\r/g,'');
+    assert.match(said,/SigIgn:\t0+\n/);
+    assert.match(said,/^33 101$/m);
+    assert.match(said,/hung up\nexit 7\n$/);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

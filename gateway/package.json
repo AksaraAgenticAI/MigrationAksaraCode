@@ -7,6 +7,6 @@
     "@netlify/server": "0.2.4"
   },
   "scripts": {
-    "test": "node --test tests/*.test.cjs"
+    "test": "AKSARA_GATEWAY_CONTEXT=test node --test tests/*.test.cjs"
   }
 }

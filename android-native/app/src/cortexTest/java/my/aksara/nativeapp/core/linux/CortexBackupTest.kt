@@ -99,6 +99,26 @@ class CortexBackupTest {
         assertTrue(CortexArchive.MEASURE_TIMEOUT_MS>=60_000)
         assertEquals(1024L,CortexArchive.measure(home.path,{ProcessBuilder("sh","-c","sleep 6; echo 'Total bytes written: 1024' >&2").start()}))
     }
+    @Test fun whatTarSaysLastIsReadAlsoWhenItArrivesAfterItsEnd(){
+        // The pipe looks empty, tar ends, and only then its last line is there.
+        val process=object:Process(){
+            @Volatile var ended=false
+            val said=ByteArrayInputStream("Total bytes written: 1024\n".toByteArray())
+            override fun getOutputStream()=ByteArrayOutputStream()
+            override fun getInputStream()=ByteArrayInputStream(ByteArray(0))
+            override fun getErrorStream()=object:java.io.InputStream(){
+                private var looked=false
+                override fun available()=if(!looked){looked=true;ended=true;0}else said.available()
+                override fun read()=said.read()
+            }
+            override fun waitFor():Int{while(!ended)Thread.sleep(1);return 0}
+            override fun waitFor(timeout:Long,unit:java.util.concurrent.TimeUnit)=waitFor()==0
+            override fun exitValue()=if(ended)0 else throw IllegalThreadStateException()
+            override fun isAlive()=!ended
+            override fun destroy(){ended=true}
+        }
+        assertEquals(1024L,CortexArchive.measure(home.path,{process}))
+    }
     @Test fun measurementRejectsFatalTarEvenWithTotals(){
         assertThrows(IOException::class.java){
             CortexArchive.measure(home.path,{ProcessBuilder("sh","-c","echo 'Total bytes written: 1024' >&2; exit 2").start()})

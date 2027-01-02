@@ -13,6 +13,10 @@ Tell us what is affected, how to reproduce it, and the version code from the rel
 
 Only the latest [release](https://github.com/AksaraAgenticAI/MigrationAksaraCode/releases) and the gateway that serves it. Fixes come in a new release.
 
+## What was examined
+
+[docs/AKSARA_SENTINEL.md](docs/AKSARA_SENTINEL.md) holds the last audit: threats, repairs with their evidence, where data is stored, what each provider says about it, and the limits.
+
 ## What this covers
 
 - The Android app, its Cortex workstation and the gateway in this repository.

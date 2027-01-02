@@ -7,6 +7,7 @@ import Credentials from "../functions/lib/adaptive-credentials.js";
 import Security from "../functions/aksara-security-shield.js";
 import GlobalGuard from "../functions/aksara-global-guard-v5.js";
 import NativeRequest from "../functions/lib/native-request.js";
+import Usage from "../functions/lib/aksara-public-usage.js";
 import {readNativeBody} from "../functions/aksara-native-stream.mjs";
 
 export const ASR_PATH="/api/aksara-voice-asr",TTS_PATH="/api/aksara-voice-tts";
@@ -28,20 +29,21 @@ const safeError=e=>deny(Number.isInteger(e?.status)&&e.status>=400&&e.status<=59
 // supplied by Android can alter a session. The current owner's auth mode remains
 // unchanged (enforce/observe/off) just like ordinary native chat.
 function identityEvent(request,context){
- return {headers:{"x-nf-client-connection-ip":context.ip,"x-aksara-installation":request.headers.get(Auth.HEADER)||""},signal:request.signal};
+ return {httpMethod:request.method,path:new URL(request.url).pathname,body:"",signal:request.signal,
+  headers:{"x-nf-client-connection-ip":context.ip,"x-aksara-installation":request.headers.get(Auth.HEADER)||"","x-aksara-proof":request.headers.get("x-aksara-proof")||""}};
 }
 async function admit(request,event,deps){
  const env=deps.env;
  if(!Security.flags(env).aiEnabled)throw fail(503,"ai_disabled");
  const origin=request.headers.get("origin");
  if(origin&&origin!==(env.ALLOWED_ORIGIN||ORIGIN))throw fail(403,"origin_denied");
- const who=Auth.identify(event,env),denied=Auth.gate(who);
+ const who=await Auth.resolve(event,env),denied=Auth.gate(who);
  if(denied)throw fail(denied.status,denied.code);
  if(!String(env.ILMU_API_KEY||"").trim())throw fail(503,"ilmu_not_configured");
  // Speech has a bounded ingress lane to avoid sentence synthesis starving chat.
  // The lane cannot grant an independent spending budget: daily/weekly/monthly/per-IP RM
  // caps and the concurrency of each lane are subsequently enforced by the spend ledger.
- if(deps.throttle(who.key,"voice"))throw fail(429,"voice_ingress_rate_limit",60);
+ if(deps.throttle(who.key,"voice")&&Auth.note(who,"voice"))throw fail(429,"voice_ingress_rate_limit",60);
  if(GlobalGuard.active(env)){
   try{await deps.guard({ip:who.key,purpose:"voice",env,signal:request.signal});}
   catch(e){throw fail(e.status===429?429:503,"voice_shared_guard",e.retryAfterSeconds||60);}
@@ -51,7 +53,7 @@ async function admit(request,event,deps){
 function defaultDeps(extra){
  return {env:process.env,upgrade:upgradeWebSocket,connect:key=>new WebSocket(ASR_URL,{headers:{Authorization:"Bearer "+key,"X-ILMU-No-Capture":"true"}}),
   fetchImpl:fetch,throttle:NativeRequest.throttle,guard:GlobalGuard.reserve,
-  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),renew:hold=>Ilmu.renew(hold),now:()=>Date.now(),metricNow:extra.now||(()=>performance.now()),...extra};
+  reserve:(...args)=>Ilmu.reserveSpeech(...args),settle:hold=>Ilmu.settle(hold),renew:hold=>Ilmu.renew(hold),count:Usage.record,now:()=>Date.now(),metricNow:extra.now||(()=>performance.now()),...extra};
 }
 function asrQuery(request){
  const query=new URL(request.url).searchParams;
@@ -103,7 +105,7 @@ export function bridgeAsr(client,settings,hold,event,deps,admissionMs=null){
   const seconds=unknown?Math.max(billed,measured):billed;
   hold.charged=!knownNoCharge&&seconds>0;
   if(hold.charged){hold.usage={seconds};hold.estimated=unknown;}
-  Promise.resolve().then(()=>Credentials.run(event,()=>deps.settle(hold))).catch(()=>{}).finally(resolveLifecycle);
+  Promise.resolve().then(()=>Credentials.run(event,()=>deps.settle(hold))).catch(()=>{}).then(()=>finalCount&&deps.count("speech",deps.caller,{amount:finalCount})).finally(resolveLifecycle);
   return lifecycle;
  }
  function protocolError(code="invalid_audio_frame"){
@@ -254,7 +256,7 @@ export async function handleAsr(request,context,extra={}){
   hold=await Credentials.run(event,()=>deps.reserve(ASR_MODEL,SESSION_MS/1000,deps.now()+ASR_LEASE_MS,undefined,who.key));
   if(request.signal.aborted)throw fail(499,"voice_cancelled");
   const {socket,response}=deps.upgrade(request);
-  const lifetime=bridgeAsr(socket,settings,hold,event,deps,elapsed(deps.metricNow(),ingress));
+  const lifetime=bridgeAsr(socket,settings,hold,event,{...deps,caller:who.key},elapsed(deps.metricNow(),ingress));
   // Keep ledger settlement alive until the socket closes. No artificial keepalive.
   try{context.waitUntil?.(lifetime);}catch(_){}
   return response;
@@ -358,7 +360,8 @@ export async function handleTts(request,context,extra={}){
  if(new URL(request.url).search)return deny(400,"invalid_tts_request");
  let input,hold;
  try{
-  input=ttsInput(JSON.parse(await readNativeBody(request,MAX_TTS_BODY,8000)));
+  event.body=await readNativeBody(request,MAX_TTS_BODY,8000);
+  input=ttsInput(JSON.parse(event.body));
   await admit(request,event,deps);
   hold=await Credentials.run(event,()=>deps.reserve(TTS_MODEL,input.characters,deps.now()+SESSION_MS));
   if(request.signal.aborted)throw fail(499,"voice_cancelled");

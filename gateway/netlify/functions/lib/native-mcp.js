@@ -95,9 +95,9 @@ async function handlePinnedMcp(event,{geminiCall=gemini,discover=adaptiveMcpRout
  const flags=flagsFor();
  if(!flags.aiEnabled||!flags.toolExecutionEnabled)return response(503,{error:"Protected MCP route unavailable."});
  if(event.signal?.aborted)return response(499,{error:"Cancelled."});
- const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
+ const who=await Auth.resolve(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
  if(denied)return response(denied.status,{code:denied.code,error:denied.error});
- if(throttleCall(ip,"chat"))return response(429,{error:"Native ingress rate limit.",retryAfterSeconds:60});
+ if(throttleCall(ip,"chat")&&Auth.note(who,"mcp"))return response(429,{error:"Native ingress rate limit.",retryAfterSeconds:60});
  if(GlobalGuard.active(Credentials.env())){
   try{await reserve({ip,purpose:"chat",signal:event.signal});}
   catch(e){return response(e.status===429?429:503,{error:"Native quota guard unavailable.",retryAfterSeconds:e.retryAfterSeconds||60});}

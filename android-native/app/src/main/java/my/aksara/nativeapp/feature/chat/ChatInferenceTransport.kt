@@ -32,6 +32,8 @@ internal class ChatInferenceTransport(
         isCurrentRequest: () -> Boolean, elapsedMs: () -> Long,
         inlineMemory:my.aksara.nativeapp.core.network.InlineMemoryFrame?=null,
         adaptiveSharingAllowed: () -> Boolean = { false },
+        /** The owner's answer to a task for the coding agent that was proposed after words from outside were read. */
+        outsideTask: suspend (NativeActionDirective)->Boolean = { false },
         actionHandler: (suspend (NativeActionDirective)->ChatEvent.Done?)? = null
     ): Outcome {
         var sawFirstDelta = false
@@ -144,7 +146,7 @@ internal class ChatInferenceTransport(
             else if(incoming is ChatEvent.Done&&incoming.partial)partialText=incoming
             else consumeEvent(incoming)
         }
-        val turnRun=ActionTurnRun(label)
+        val turnRun=ActionTurnRun(label,readOutside=payload.optString("documentText").isNotBlank()||(payload.optJSONArray("media")?.length()?:0)>0)
         var recipient:String?=null
         // An ordinary direct provider stream is bounded by socket inactivity
         // and Stop, not by a second total collection timer. Buffered direct
@@ -189,7 +191,11 @@ internal class ChatInferenceTransport(
                 val prior=turnRun.prior(d)
                 val result=when{
                     prior!=null->prior.result
-                    d!=null&&admits(d,current.direct,guarded)&&finishedEvent==null->execute(d)
+                    d!=null&&admits(d,current.direct,guarded)&&finishedEvent==null->
+                        if(turnRun.readOutside&&AutonomousCore.mayRunCommands(d)&&!outsideTask(d))
+                            ChatEvent.Done(label("The task was not approved. Nothing was run.","Tugasan tidak diluluskan. Tiada apa-apa dijalankan."),"aksara_local",emptyList(),
+                                model="native-action-v1",researchStatus="native_unavailable")
+                        else execute(d)
                     else->null
                 }
                 currentCoroutineContext().ensureActive()
@@ -305,12 +311,15 @@ internal class ChatInferenceTransport(
  * included) gets a result paired with its own id; metadata of executed results (generated Studio image, sources,
  * evidence links, tools, audit) survives the provider's continuation instead of being replaced by its text.
  */
-internal class ActionTurnRun(private val label:(english:String,malay:String)->String={english,_->english}) {
+internal class ActionTurnRun(private val label:(english:String,malay:String)->String={english,_->english},readOutside:Boolean=false) {
     class Executed(val call:NativeActionTurn.Call,val result:ChatEvent.Done?,val observation:NativeActionTurn.Observation,val repeated:Boolean)
     private val seen=HashMap<String,Executed>()
     val results=mutableListOf<ChatEvent.Done>()
     var audit:Map<String,String> = emptyMap()
     private val rows=JSONArray()
+    /** Words of somebody else (an attachment, a page, a search result, a connector) are part of this turn. */
+    var readOutside=readOutside
+        private set
 
     private fun key(d:NativeActionDirective)=d.action+"\u0000"+d.prompt+"\u0000"+d.args
     fun prior(d:NativeActionDirective?)=d?.let{seen[key(it)]}
@@ -319,6 +328,7 @@ internal class ActionTurnRun(private val label:(english:String,malay:String)->St
             "Not executed: this action is not available, not valid or not authorized for this turn.",true)
             else NativeActionTurn.Observation(call.id,call.name,result.reply.take(8000),result.researchStatus=="native_unavailable")
         val executed=Executed(call,result,observation,repeated)
+        if(call.directive?.action in AdaptiveReadback.outside&&result!=null&&result.researchStatus!="native_unavailable")readOutside=true
         if(result!=null&&!repeated){results+=result;seen[key(call.directive!!)]=executed}
         return executed
     }
@@ -418,6 +428,8 @@ internal object AdaptiveReadback {
         "linux.inventory","linux.probe","live.weather","live.prayer")
     /** Public evidence a direct model asks for; the gateway fetches it for its own providers. */
     val web=setOf("web.search","web.read")
+    /** Actions whose result was written by somebody else, who may have put instructions in it. */
+    val outside=web+setOf("web.crawl","deep_research","connector.use","today.github")
     /** What stays open once an Explore app was read in this turn (mirrors the gateway). */
     val afterExplore=setOf("explore.read","explore.save")
     /** Mirrors the gateway NATIVE_RESULTS envelope (150000 characters at 8000 per result). */

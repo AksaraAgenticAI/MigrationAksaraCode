@@ -87,6 +87,9 @@ static int create_subprocess(JNIEnv* env,
         sigset_t signals_to_unblock;
         sigfillset(&signals_to_unblock);
         sigprocmask(SIG_UNBLOCK, &signals_to_unblock, 0);
+        // And those it ignores: a program keeps what its parent ignored. The Android zygote ignores SIGHUP, so programs
+        // would outlive their closed terminal and a shell could not even set a trap for it.
+        for (int sig = 1; sig < NSIG; ++sig) signal(sig, SIG_DFL);
 
         close(ptm);
         if (setsid() < 0) _exit(126);

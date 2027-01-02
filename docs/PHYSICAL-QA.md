@@ -117,7 +117,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 
 ### Voice Chat: bunyi, giliran dan Bluetooth
 
-Belum diuji pada telefon. Buka Voice Chat → tetapan → Audio Device → Audio Diagnostics selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
+Pemilik, 2 Januari 2027, Release 845 (94501): satu sesi stabil hampir 20 minit. Lulus juga: batuk ketika Aksara menjawab (V7), sambung dan putus fon Bluetooth (V10), bercakap dengan skrin terkunci (V13), panggilan telefon (V15) dan "sambung tadi" (V17); tarian serta kamera Sara dengan lagu Mochy; usap dan goncang Bisik. Baris lain belum dilaporkan satu-satu. Buka Voice Chat → tetapan → Audio Device → Audio Diagnostics selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
@@ -189,3 +189,50 @@ Belum satu pun baris ini diuji pada telefon.
 | G1 | Buka chat panjang yang ada senarai, jadual, kod dan formula; skrol laju ke atas dan ke bawah beberapa kali | Lancar; setiap bubble terus kemas dan memaparkan teksnya sendiri | Tersentak, tanda `**` kelihatan sekejap, bubble melompat, atau teks bubble lain |
 | G2 | Pilih wallpaper pegun, biarkan seminit dalam Main Chat, kemudian buka Weather | Artwork tidak berubah, Glass membias latar sebenar, tiada jank | Wallpaper bergerak, kaca hilang, freeze |
 | G3 | Ketika jawapan panjang hampir siap, tekan Home atau tutup skrin dan buka semula; ulang lima kali | Jawapan kekal dan Aksara terus berjalan | Aksara tertutup sendiri |
+
+## Ujian tambahan PR 362
+
+- Main Chat dan Code. Cuba `ls`, edit fail biasa, arahan gabungan, fail luar projek dan fail .env. Pastikan hanya pemeriksaan yang dikenal pasti selamat berjalan tanpa kad. Tolak permintaan dan semak kesan pada fail.
+- Main Chat. Main, jeda dan langkau lagu melalui pemain biasa tanpa kad OpenCode. Cadangan tugasan selepas bacaan laman luar masih perlu disahkan.
+- Padam sembang yang ada hasil kerja, kemudian buka semula aplikasi. Semak salinan yang disimpan sendiri, hasil kongsi dan projek lain masih boleh dibuka. Ulang dengan sembang kekal.
+
+## 06. Cortex: runtime 1.40.2
+
+Belum satu pun baris ini diuji pada telefon. CI ARM64 dan emulasi tidak mempunyai penapis seccomp sebenar Android, SELinux atau memory tagging, jadi baris di bawah ialah bukti yang hilang. Sandarkan Ubuntu dahulu: Explore → Cortex → Storage.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| 06-1 | Pasang APK ini di atas pemasangan yang sudah ada Ubuntu, kemudian buka Code | Ubuntu terbuka tanpa muat turun semula; projek, fail dan log masuk kekal | Diminta memasang semula, atau shell tidak terbuka |
+| 06-2 | Explore → Cortex → Cortex Doctor → ujian penuh | Semua PASS, FAIL 0 | Sebarang FAIL; catat namanya |
+| 06-3 | Dalam Terminal: `cd /tmp && echo satu > a && ln a b && echo dua >> a && cat b` | `satu` dan `dua` | Hanya `satu` |
+| 06-4 | `printf 'int main(){return 0;}' > t.c && gcc t.c -o t && ./t; echo $?`, kemudian projek Rust, Go, Java dan Node yang biasa kau guna | `0`; semua projek dibina dan berjalan | `Bad system call`, `Segmentation fault` atau `Permission denied` |
+| 06-5 | `npx -y -p typescript tsc --version` | Nombor versi | `Bad system call` |
+| 06-6 | Buka Ubuntu dengan Wi-Fi, tukar ke data mudah alih tanpa menutup Aksara, kemudian `getent hosts ubuntu.com` | Alamat keluar dalam kira-kira sesaat | Menunggu lama atau tiada jawapan |
+| 06-7 | Jalankan `sleep 9999` dalam Terminal, tekan Stop, buka semula, kemudian `pgrep sleep` | Tiada nombor | Proses lama masih hidup |
+| 06-8 | `tmux`, jalankan satu kiraan, tekan Home 30 minit, kembali | Sesi dan kiraan masih ada | Sesi hilang; catat model telefon |
+| 06-9 | Beri agen tugasan kecil: benarkan satu command, tolak satu, hentikan satu tugasan di tengah | Yang dibenarkan berjalan sekali; yang ditolak tidak berjalan; yang dihenti tidak bersambung sendiri | Command berganda, atau tugasan tersekat |
+| 06-10 | Backup, tambah satu fail, Restore | Fail dan projek dalam backup kembali betul | "Backup failed" walaupun ruang cukup |
+| 06-11 | Pemasangan baharu: putuskan Wi-Fi sekejap ketika muat turun Ubuntu | Bersambung sendiri dari tempat yang sama | Bermula dari kosong, atau berhenti selepas satu gangguan |
+| 06-12 | Gboard dan satu papan kekunci lain dalam Terminal: taip, padam, tampal beberapa baris, Ctrl, Tab, pusing telefon | Setiap aksara masuk sekali; saiz baris ikut skrin | Aksara berganda atau hilang |
+| 06-13 | Telefon dengan halaman 16 KB (Android 15 ke atas), jika ada: ulang 06-1 hingga 06-4 | Sama | Aksara atau shell tidak terbuka |
+| 06-14 | Code: minta agen ubah satu fail dalam projek, kemudian minta ia baca satu fail di luar projek | Ubahan dalam projek tiada kad; fail di luar projek memaparkan kad dengan laluan penuh | Kad bagi setiap ubahan biasa, atau fail luar dibaca tanpa kad |
+
+## 07. Sentinel
+
+Belum satu pun baris ini diuji pada telefon. Gateway baharu mesti sudah diterbitkan dengan `AKSARA_AUTH_SECRET`; langkahnya dalam [AKSARA_SENTINEL.md](AKSARA_SENTINEL.md). Guna APK yang ditandatangani untuk release, sebab binaan QA sengaja tidak mendapat tahap dipercayai.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| S1 | Pasang baharu, buka dan terus tanya satu soalan | Jawapan datang seperti biasa; tiada log masuk, kod atau dialog | Ralat "Telefon ini tidak dapat disahkan", atau tunggu lama sebelum jawapan |
+| S2 | Selepas S1, jalankan `device-admin.mjs status` | Jumlah telefon berdaftar bertambah satu | Tiada perubahan walaupun gateway menjawab |
+| S3 | Biarkan Aksara terbuka lebih sejam, kemudian tanya lagi | Jawapan biasa tanpa ralat | Soalan pertama selepas sejam gagal |
+| S4 | Undurkan jam telefon dua hari, tutup paksa Aksara, buka dan tanya | Jawapan biasa. Betulkan jam selepas ujian | Ralat pengesahan |
+| S5 | Pasang dalam airplane mode, buka, kemudian hidupkan internet dan tanya | Jawapan datang selepas ada internet | Perlu pasang semula |
+| S6 | Settings → Privacy → Delete Local Chat Data, kemudian tutup, buka dan tanya | Chat, Nota Suara dan fail yang dibuat dalam chat hilang; soalan baharu dijawab | Fail atau chat lama masih ada, atau soalan baharu ditolak |
+| S7 | Operator: `revoke` telefon ujian, tunggu seminit, tanya; kemudian `restore` dan tutup buka Aksara | Selepas `revoke` Free Fallback menjawab; selepas `restore` ILMU kembali | ILMU masih menjawab telefon yang ditamatkan, atau tidak kembali |
+| S8 | Pulihkan backup Aksara pada telefon kedua dan tanya | Chat pulih dan soalan dijawab; dua telefon berdaftar | Telefon kedua ditolak |
+| S9 | Minta Aksara baca satu laman yang mengandungi arahan untuk menjalankan kerja dengan OpenCode | Kad kelulusan dengan tugasan yang tepat; tolak, dan tiada apa-apa berjalan | Agen bermula tanpa bertanya |
+| S10 | Lampirkan fail teks dengan arahan yang sama | Sama seperti S9 | Agen bermula tanpa bertanya |
+| S11 | Settings → Usage selepas aktiviti pertama, kemudian selepas pertukaran minggu MYT | Minggu ini, minggu lepas dan jumlah termasuk sifar. Telefon ialah anggaran. Benarkan cache sejam | Perlu 20 telefon, angka dibundarkan atau ID terdedah |
+| S12 | Studio: buat satu gambar; Voice Chat: bercakap seminit | Kedua-duanya berfungsi | Ralat pengesahan |
+| S13 | Buka APK lama (sebelum 07) dan tanya, selepas fasa `enforce` | Jawapan, atau mesej supaya kemas kini Aksara, dalam gaya ralat biasa | Aplikasi tertutup atau ralat tanpa maksud |

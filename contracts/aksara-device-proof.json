@@ -1,0 +1,63 @@
+{
+ "version": 1,
+ "about": "What a phone signs for the gateway. DeviceRegistration.kt and gateway/netlify/functions/lib/aksara-device.js must both make these texts and accept both signatures.",
+ "request": {
+  "method": "POST",
+  "path": "/api/aksara-native-stream",
+  "token": "v2.fixture.token",
+  "at": "1798800000",
+  "nonce": "AAECAwQFBgcICQoLDA0ODw",
+  "body": "{\"question\":\"Apa khabar? 你好\"}",
+  "statement": "aksara-request-1\nPOST\n/api/aksara-native-stream\n_WDfTyYlmPBbNUurhVmEB1bqq3MrM1DF5vQ_n6t3IbY\n1798800000\nAAECAwQFBgcICQoLDA0ODw\n-8TR_DKDSWWLe6eybvfyVAz_QfKTgBDutYDSTDys464"
+ },
+ "signatures": [
+  {
+   "madeBy": "java",
+   "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELRf-L4XXAtt2AbT1dCzJE4EBVmXrfWFguLepFuttUCGwwBRqKUVWEWzgV6SbMYlcrG2n1Pq5T8lwwT0wgCICnA",
+   "signature": "MEUCIAtFQmeHcVxM75E1rSjZUOrlWDFW0juSNB-uBN23PeWNAiEA6i-UBMabma6-BDYOdPlffoVpLNDyuBRGC4P5rNNTfew"
+  },
+  {
+   "madeBy": "node",
+   "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOoeOFrCnpH8gTplewo58Cr51Wwhx-Lgj0Cx3L5Xx41wx-du2dzcUhXg0njnKv_i3Ih9mKE1_ToL1fOvBHrRgLA",
+   "signature": "MEUCIHhY0LfTEFOrhKH7WiKKHqsS7pfXKOkJuq0EUcj8bW7OAiEA-2MBujuuASfB79etuKnZahOQy3WUTjoE55oMb3ImbPY"
+  }
+ ],
+ "statements": [
+  {
+   "action": "enroll",
+   "parts": [
+    "challenge",
+    "device",
+    "session"
+   ],
+   "statement": "aksara-enroll-1\nchallenge\ndevice\nsession"
+  },
+  {
+   "action": "renew",
+   "parts": [
+    "1798800000",
+    "device",
+    "session"
+   ],
+   "statement": "aksara-renew-1\n1798800000\ndevice\nsession"
+  },
+  {
+   "action": "rotate",
+   "parts": [
+    "challenge",
+    "old",
+    "new",
+    "session"
+   ],
+   "statement": "aksara-rotate-1\nchallenge\nold\nnew\nsession"
+  },
+  {
+   "action": "revoke",
+   "parts": [
+    "1798800000",
+    "device"
+   ],
+   "statement": "aksara-revoke-1\n1798800000\ndevice"
+  }
+ ]
+}

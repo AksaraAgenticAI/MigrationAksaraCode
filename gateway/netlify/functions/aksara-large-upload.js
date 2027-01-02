@@ -28,7 +28,7 @@ exports.handler=async event=>{
     return result(403,{error:say("This origin is not allowed.","Origin tidak dibenarkan.")});
   if(event.httpMethod==="OPTIONS")return {statusCode:204,headers:HEADER(),body:""};
   if(event.httpMethod!=="POST")return result(405,{error:say("Use POST.","POST sahaja.")});
-  const who=Auth.identify(event),denied=Auth.gate(who);
+  const who=await Auth.resolve(event),denied=Auth.gate(who);
   if(denied)return result(denied.status,{code:denied.code,error:denied.error});
   if(Buffer.byteLength(event.body||"","utf8")>5000)return result(413,{error:say("The upload request is not valid.","Permintaan upload tidak sah.")});
   let req;
@@ -38,7 +38,7 @@ exports.handler=async event=>{
   try{
     if(req.action==="start"){
       const file=spec(req);
-      if(rateLimit(who.key,file.sizeBytes))return result(429,{error:say("The upload limit is reached for now. Try again later.","Had sesi upload sementara dicapai. Cuba lagi kemudian.")});
+      if(rateLimit(who.key,file.sizeBytes)&&Auth.note(who,"upload"))return result(429,{error:say("The upload limit is reached for now. Try again later.","Had sesi upload sementara dicapai. Cuba lagi kemudian.")});
       const res=await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files",{
         method:"POST",headers:{"x-goog-api-key":key,"X-Goog-Upload-Protocol":"resumable",
           "X-Goog-Upload-Command":"start",

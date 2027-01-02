@@ -132,8 +132,8 @@ if [[ "$part" != capture ]]; then
     feature.backup.BackupRestoreTest RestoreRecoveryDeviceTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest feature.graph.GraphUiTest)
   # The suites are divided by how long they take. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
   # The water is drawn on the CPU here, so it goes after a short suite: right after boot Android itself is still busy.
-  second=(MusicNotificationTest VisualEffectsTest feature.graph.GraphUiTest)
-  third=(DashboardAppsOpenTest AndromedaAppearanceDeviceTest MochyAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdLightSetupTest AppearanceColdLightVerificationTest AppearanceColdDarkSetupTest AppearanceColdDarkVerificationTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest)
+  second=(MusicNotificationTest VisualEffectsTest feature.graph.GraphUiTest feature.voice.VoicePageLightTest feature.voice.VoicePageDarkAndGlassTest)
+  third=(DashboardAppsOpenTest AndromedaAppearanceDeviceTest MochyAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdLightSetupTest AppearanceColdLightVerificationTest AppearanceColdDarkSetupTest AppearanceColdDarkVerificationTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest feature.sara.SaraOnScreenTest)
   case "$part" in
     suites-1)
       first=()

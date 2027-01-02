@@ -59,7 +59,7 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 ### Cortex
 
 - One **Terminal** for Bash commands and interactive programs on Ubuntu ARM64.
-- **OpenCode** for engineering requests in everyday language, with your approval.
+- **OpenCode** for engineering requests in everyday language, with your approval. Ordinary project edits and verified local inspections such as `ls` can proceed directly. Other commands, sensitive files and access outside the project can require a decision. The card shows the command or path. It uses a project's instructions and skills, not its OpenCode settings.
 - **SSH** workspaces with pinned host keys, and GitHub through its own command-line sign-in.
 - **Packages**, **Doctor**, **Keyboard** and **Storage** pages for the workspace.
 
@@ -75,6 +75,10 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 ### Privacy
 
 - History, drafts and memory are encrypted on the device, and keys are protected by the Android Keystore.
+- There is no account. Each phone registers itself in the background with a key from its secure hardware and gets access to the gateway one hour at a time. How it works, and what it does not prove: [Aksara Sentinel](AKSARA_SENTINEL.md).
+- After Aksara has read a page, a search result, a connector or an attached file, a task for the coding agent waits for your approval of its exact text.
+- **Delete Local Chat Data** also removes the files made in chats and the phone's gateway key. It asks you to stop a running task first.
+- Settings → Usage shows this week, last week and cumulative activity from the first participating phone. Phone counts are estimates. In a small group public totals may reveal individual activity. No content, amounts of money or figures per phone.
 - **Vault** can lock the app with the device's own authentication.
 - Text sent to a cloud provider falls under that provider's policy. A JSON export is plain text.
 - **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal, shows the reason and offers Retry. After a fresh start the owner can also choose **Start without this data**: the parts being restored start empty, and both they and the undo copy stay on the phone, so old and new data are never mixed; portable backups still use the owner's passphrase and keep their existing format.
@@ -144,6 +148,8 @@ Adaptive weighs observed speed against observed quality: finished answers, valid
 Cortex runs Ubuntu 26.04 ARM64 with glibc through the Native ELF Loader, inside the Android app sandbox and without root access, PRoot or a virtual machine. The workstation includes C/C++, Rust, Go, Java, Python with scientific libraries, Node.js, SQLite, Git and FFmpeg.
 
 Commands run as Bash in the Terminal. Engineering requests written in everyday language go to an agent, which waits for your approval. **Cortex Doctor** runs functional checks for Runtime, Development, Package Management and Network, and reports problems without repairing them automatically.
+
+The app runs Ubuntu through the Cortex 1.40.2 loader. Hard links share one content, and an interrupted Ubuntu download continues where it stopped. What was checked, and where, is in [Cortex Ascension](CORTEX_ASCENSION.md).
 
 Android still sets the limits. There is no systemd, custom kernel or full container support, some system calls are blocked, and Android may stop processes when memory is low.
 

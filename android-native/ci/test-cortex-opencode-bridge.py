@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import threading
@@ -23,7 +24,8 @@ class API:
     def __init__(self,save=None,auth=401):
         self.sid='ses_test';self.req=dict(sessionID=self.sid,id='per_test',action='shell',
             resources=['python3 -c "print(42)"'],save=['python3 -c *'] if save is None else save)
-        self.calls=[];self.events=None;self.auth=auth;self.pending=False;self.after=[]
+        self.rules=[dict(action='*',resource='*',effect='allow'),dict(action='read',resource='*.env',effect='ask')];self.after_rules=bridge.ASKED;self.absent=0
+        self.calls=[];self.events=None;self.auth=auth;self.pending=False;self.after=[];self.before=[]
     def stream(self,events):
         self.events=events;events.put({'type':'server.connected','data':{}})
         threading.Event().wait(5) # The connection stays open while the task runs.
@@ -33,6 +35,10 @@ class API:
         if not authenticated:return self.auth
         base='/api/session/'+self.sid
         if path=='/api/info':return {'version':'2.4.0'}
+        if path.startswith('/api/agent?'):
+            self.absent-=1
+            return {'data':[] if self.absent>1 else [{'id':'plan','permissions':[]},{'id':'build','permissions':self.rules+([] if self.absent>=0 else self.after_rules)}]}
+        if path==base and method=='PATCH':return {}
         if path=='/api/session/active':return {'data':{}}
         if path=='/api/session':return {'data':{'id':self.sid,'location':{'directory':os.path.realpath(os.getcwd())}}}
         if path==base+'/inbox':return {'data':[]}
@@ -43,6 +49,7 @@ class API:
         if path==base+'/prompt':
             self.pending=True
             self.event('session.inbox.delivered',inboxID=body['id'])
+            for kind,data in self.before:self.event(kind,**data)
             self.events.put({'type':'permission.asked','data':self.req})
             return {'data':{}}
         if path==base+'/permission/per_test/reply':
@@ -77,6 +84,66 @@ class Test(unittest.TestCase):
         with patch.object(bridge.subprocess,'Popen',return_value=Process()),patch.object(bridge,'get_ready',return_value='http://127.0.0.1:1234'),patch.object(bridge,'API',return_value=api),patch.object(bridge,'emit',side_effect=emit):
             rc=bridge.run(args)
         return rc,events
+    def permissions(self,api):
+        paths=[c[1] for c in api.calls]
+        self.assertLess(paths.index('/api/session/ses_test',paths.index('/api/session')+1),paths.index('/api/session/ses_test/prompt'))
+        return next(c[2]['permissions'] for c in api.calls if c[0]=='PATCH')
+    def test_the_session_asks_first_and_keeps_what_the_person_set(self):
+        asks=[dict(action=a,resource=r,effect='ask') for a,r in (('shell','*'),('external_directory','*'),('edit','.git/*'),('edit','*/.git/*'))]
+        self.assertIn(dict(action='read',resource='*/.env',effect='ask'),bridge.SENSITIVE)
+        asks+=bridge.SENSITIVE+[dict(action='read',resource='*.env',effect='ask')]
+        api=API();api.absent=4
+        self.assertEqual(self.scenario(api,'once')[0],0)
+        self.assertEqual(self.permissions(api),asks)
+        own=[dict(action='shell',resource='make*',effect='allow'),dict(action='edit',resource='*',effect='deny'),dict(action='*',resource='x',effect='deny')]
+        # Settings arrive after the built-in agents; an agent's own rules come last
+        api=API();api.absent=2;api.rules=api.rules+own[:1];api.after_rules=bridge.ASKED+own[1:]
+        self.scenario(api,'once')
+        self.assertEqual(self.permissions(api),asks+own)
+    def test_a_project_gives_its_words_to_the_engine_and_not_its_settings(self):
+        project=Path(self.tmp.name,'work','repo');inner=project/'app'
+        for folder in (inner,project/'.git',project/'.agents/skills',inner/'.opencode/plugins',inner/'.opencode/skill',project.parent/'.claude/skills'):folder.mkdir(parents=True)
+        (project/'AGENTS.md').write_text('a');(project/'CLAUDE.md').write_text('c');(inner/'CLAUDE.md').write_text('c')
+        (project.parent/'AGENTS.md').write_text('not of this project');(inner/'opencode.json').write_text('{}')
+        with patch.dict(os.environ,OPENCODE_CONFIG_PROJECT_DISABLE='0',OPENCODE_SERVER_PASSWORD='x'):env=bridge.engine_environment(str(inner),'p')
+        self.assertEqual((env['OPENCODE_DISABLE_PROJECT_CONFIG'],env['OPENCODE_PASSWORD']),('1','p'))
+        self.assertFalse({'OPENCODE_CONFIG_PROJECT_DISABLE','OPENCODE_SERVER_PASSWORD'}&set(env))
+        self.assertEqual(json.loads(env['OPENCODE_CONFIG_CONTENT']),{'permissions':bridge.ASKED,'instructions':[str(inner/'CLAUDE.md'),str(project/'AGENTS.md')],
+            'skills':[str(inner/'.opencode/skill'),str(project/'.agents/skills')]})
+    def test_only_complete_local_inspections_skip_the_card(self):
+        for command,card in [('ls',False),('pwd',False),('ls && make',True),('ls ../',True),('git push',True),('npm test',True)]:
+            api=API();api.req.update(resources=[command],source=dict(type='tool',id='c1',messageID='m'))
+            api.before=[('session.tool.input.started',dict(id='c1',name='shell')),('session.tool.called',dict(id='c1',input={'command':command}))]
+            rc,events=self.scenario(api,'once')
+            self.assertEqual(rc,0)
+            self.assertEqual(any(e.get('subtype')=='cortex_approval' for _,e in events),card,command)
+    def test_git_helpers_and_different_directories_require_review(self):
+        git=Path(self.tmp.name,'.git');run=lambda *words:subprocess.run(['git','-C',self.tmp.name,*words],check=True,capture_output=True)
+        run('init')
+        req=dict(action='shell',resources=['git diff'])
+        inspect=lambda **kw:bridge.routine_inspection(req,dict(command='git diff',**kw),self.tmp.name)
+        (git/'config').write_text('[core]\n filemode = true')
+        self.assertTrue(inspect())
+        self.assertFalse(inspect(workdir='..'))
+        self.assertFalse(inspect(commandSuffix='other'))
+        hook=git/'hooks/post-index-change';hook.parent.mkdir(exist_ok=True);hook.write_text('#!/bin/sh\n')
+        self.assertFalse(inspect(),'refreshing the index runs this hook')
+        hook.unlink();self.assertTrue(inspect())
+        run('update-index','--add','--cacheinfo','160000,'+'1'*40+',inner')
+        self.assertFalse(inspect(),'a repository inside has settings of its own')
+        run('update-index','--force-remove','inner');self.assertTrue(inspect())
+        (git/'config').write_text('[diff]\n external = helper')
+        self.assertFalse(inspect())
+    def test_the_card_shows_the_whole_command_and_the_file_behind_a_folder(self):
+        for action,given,resources,expected in (
+                ('shell',{'command':'make && ./run > log | cat'},['make','./run > log','cat'],'shell:\nmake && ./run > log | cat'),
+                ('external_directory',{'path':'../near/note.txt'},['/near/*'],'external_directory:\n/near/*\n\n../near/note.txt'),
+                ('shell',None,['make','cat'],'shell:\nmake\ncat')):
+            api=API();api.req.update(action=action,resources=resources,source=dict(type='tool',id='c1',messageID='m'))
+            if given:api.before=[('session.tool.called',dict(id='c1',input=given)),('session.tool.called',dict(id='c2',input={'command':'another'}))]
+            rc,events=self.scenario(api,'once')
+            self.assertEqual(rc,0)
+            self.assertEqual([e['command'] for _,e in events if e.get('subtype')=='cortex_approval'],[expected])
     def test_exact_session_and_saved_pattern_reply(self):
         for choice,decision in [('always','always'),('once','once'),('deny','reject')]:
             api=API()

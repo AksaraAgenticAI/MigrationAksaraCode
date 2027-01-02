@@ -1,0 +1,82 @@
+name: Cortex runtime on ARM64
+# The application's loader and library with a published workstation, on a real ARM64 processor, as an ordinary user and
+# behind the system call refusals of an Android application. It is not Android: no SELinux and no linker namespaces.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android-native/ci/cortex-runtime/**'
+      - 'android-native/ci/install_cortex_runtime.py'
+      - 'android-native/scripts/prepare-cortex-*.sh'
+      - 'android-native/app/src/cortex/assets/cortex-foundation/**'
+      - '.github/workflows/cortex-runtime-arm64.yml'
+permissions:
+  contents: read
+  attestations: read
+concurrency:
+  group: cortex-runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Install the jail and let an ordinary user make one
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap zstd gcc libc6-dev
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Prepare the base and the application's attested runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          generated=android-native/app/build/generated/cortex
+          bash android-native/scripts/prepare-cortex-preview.sh
+          mkdir -p "$RUNNER_TEMP/base" "$RUNNER_TEMP/new"
+          install -m 755 "$generated/jniLibs/arm64-v8a/libcortex-exec.so" "$RUNNER_TEMP/base/"
+          bash android-native/scripts/prepare-cortex-runtime.sh
+          install -m 755 "$generated/jniLibs/arm64-v8a/libcortex-exec.so" "$RUNNER_TEMP/new/"
+          cp "$generated/assets/libcortex-hook-arm64.so" "$RUNNER_TEMP/new/libcortex-hook.so"
+          sha256sum "$RUNNER_TEMP"/{base,new}/*.so | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Download and unpack the newest published workstation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/payload" "$RUNNER_TEMP/cortex"
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '[.[]|select(.draft|not)|select(any(.assets[];.name=="bootstrap-arm64.tar.zst"))][0].tag_name')"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/payload" --pattern bootstrap-arm64.tar.zst --pattern SHA256SUMS.txt
+          cd "$RUNNER_TEMP/payload"
+          awk '$2=="bootstrap-arm64.tar.zst" || $2=="*bootstrap-arm64.tar.zst"' SHA256SUMS.txt > selected.sha256
+          test "$(wc -l < selected.sha256)" -eq 1
+          sha256sum -c selected.sha256
+          tar --zstd -xpf bootstrap-arm64.tar.zst -C "$RUNNER_TEMP/cortex"
+          rm bootstrap-arm64.tar.zst
+          echo "Workstation of $tag" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download the TypeScript 7 compiler
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cortex.sdcard" && cd "$RUNNER_TEMP/cortex.sdcard"
+          get() {
+            curl -fsSL --retry 3 -o "$1" "https://registry.npmjs.org/$2"
+            test "$(openssl dgst -sha512 -binary "$1" | base64 -w0)" = "$3"
+          }
+          get typescript.tgz typescript/-/typescript-7.1.2.tgz cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==
+          get typescript-linux-arm64.tgz @typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.1.2.tgz zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==
+      - name: Check the runtime
+        run: bash android-native/ci/cortex-runtime/check.sh "$RUNNER_TEMP/cortex" "$RUNNER_TEMP/base" "$RUNNER_TEMP/new" "$RUNNER_TEMP/result"
+      - name: Summarise
+        if: always()
+        run: |
+          { echo '```'; cat "$RUNNER_TEMP/result/summary.txt"; grep -hE '^(FAIL|skip|number) ' "$RUNNER_TEMP"/result/*.txt | cut -c1-400; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: Cortex-Runtime-ARM64
+          path: ${{ runner.temp }}/result/
+          retention-days: 30
+          if-no-files-found: error

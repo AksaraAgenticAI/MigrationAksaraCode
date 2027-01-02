@@ -8,13 +8,14 @@ import kotlinx.coroutines.withContext
 import org.cortex.terminal.runtime.BootstrapManager
 import org.cortex.terminal.runtime.Environment
 import org.cortex.terminal.runtime.DevPackages
+import org.cortex.terminal.runtime.ShellScriptsInstaller
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
 /** Dedicated Ubuntu runtime, isolated from the legacy Linux implementation and its state. */
 internal object CortexPreviewRuntime {
-    const val sourceRevision = "c3d3f4a10c046fd6c834c772b97f7578b46a04a0"
+    const val sourceRevision = "50ccea5b22f029d576a6810d3dd0d4786424ebcf"
     const val packageCommand = "sudo apt-get update && sudo apt-get install --no-remove -y git gh openssh-client python3 python3-venv python3-pip nodejs npm gcc g++ dpkg-dev cmake make rustc cargo ffmpeg curl wget nano vim tmux htop dnsutils"
     const val credentialCommand = "PATH=/usr/local/bin:/usr/bin:/bin gh auth setup-git --hostname github.com --force"
     const val trustCommand = "repo=\$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\\n' 'Not inside a Git repository. Open ~/projects, then clone with gh repo clone OWNER/REPO.'; exit 2; }; git config --global --add safe.directory \"\$repo\" && git -C \"\$repo\" status"
@@ -480,6 +481,16 @@ internal object CortexPreviewRuntime {
             throw (error as? InterruptedException ?: InterruptedException("Installation cancelled.").apply { initCause(error) })
     }
 
+    /** The runtime's own shell tools, once per runtime: an installation made by an earlier application has the older ones. */
+    private fun refreshRuntimeTools(context: Context) {
+        val root = Environment.getCortexRoot(context)
+        val marker = File(root, "opt/aksara/.runtime-tools")
+        if (runCatching { marker.readText().trim() }.getOrNull() == sourceRevision) return
+        ShellScriptsInstaller.ensureAptAutoUpdate(root, context)
+        BootstrapManager.ensureEssentialBinaries(root, Environment.getHomeDir(context), context)
+        if (marker.parentFile?.isDirectory == true || marker.parentFile?.mkdirs() == true) marker.writeText(sourceRevision + "\n")
+    }
+
     /** A bounded actual native process, never a static Ready flag. */
     @Synchronized
     fun verifyShell(context: Context): Boolean = verifyShell(context, installing = false)
@@ -496,6 +507,9 @@ internal object CortexPreviewRuntime {
             runCatching { BootstrapManager.updateInstalledSystem(context) }
                 .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Installed system update failed", it) }
             BootstrapManager.ensureHookLibrary(context, Environment.getCortexRoot(context))
+            runCatching { refreshRuntimeTools(context) }
+                .onFailure { rethrowInterrupt(it); android.util.Log.e("AksaraCortex", "Runtime tools update failed", it) }
+            CortexGuestNetwork.refresh(context, Environment.getCortexRoot(context))
         }
         // Repair both fresh and existing Ubuntu installations before the shell opens.
         val developerReady = runCatching { ensureDeveloperOverlay(context) }

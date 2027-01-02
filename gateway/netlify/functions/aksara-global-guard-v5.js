@@ -71,4 +71,17 @@ async function reserve({ip,purpose="chat",env=process.env,fetchImpl=fetch,now=Da
  }catch(e){if(e.status)throw e;throw fail(503,"Shared guard timed out");}
  finally{clearTimeout(timer);signal?.removeEventListener?.("abort",onAbort);}
 }
-module.exports={active,config,reserve};
+/** True when [value] is seen for the first time in [ttlSeconds], across all instances. Without the optional store, or while it does not
+ * answer, the caller's own memory decides alone. */
+async function claim(value,ttlSeconds,{env=process.env,fetchImpl=fetch,signal}={}){
+ let cfg;try{cfg=config(env);}catch(_){return true;}
+ if(!cfg.enabled)return true;
+ const key="aksara:v5:once:"+crypto.createHmac("sha256",cfg.salt).update(value).digest("hex").slice(0,40);
+ try{
+  const response=await fetchImpl(cfg.url,{method:"POST",headers:{"Authorization":"Bearer "+cfg.secret,"Content-Type":"application/json"},
+   body:JSON.stringify(["SET",key,"1","NX","EX",String(ttlSeconds)]),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(800)]):AbortSignal.timeout(800)});
+  const body=response.ok?await response.json():null;
+  return !body||body.result!==null;
+ }catch(_){return true;}
+}
+module.exports={active,config,reserve,claim};

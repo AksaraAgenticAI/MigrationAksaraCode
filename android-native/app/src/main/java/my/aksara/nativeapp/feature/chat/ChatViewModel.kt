@@ -115,7 +115,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         archiveMutation = { archiveMutation }, setArchiveMutation = { archiveMutation = it },
         readContext = { savedContext }, writeContext = { savedContext = it },
         derivedContext = derivedContext, clearAttachment = { activeAttachment = null },
-        clearAnswerDiagnostics = ::clearAnswerDiagnostics
+        clearAnswerDiagnostics = ::clearAnswerDiagnostics,
+        eraseOutputs = { removed, retained ->
+            my.aksara.nativeapp.core.storage.LeftoverFiles.eraseSession(app.filesDir, app.noBackupFilesDir, removed, retained)
+        }
     )
     private val sessionMarks = ChatSessionMarksCoordinator(store, mutable)
     private val inferencePayload = ChatInferencePayloadBuilder(app, mutable) { savedContext }
@@ -160,6 +163,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     my.aksara.nativeapp.feature.backup.RestoreRecovery.awaitReady(app)
                     runCatching { RetiredChatGptAccount.erase(app) }
                     runCatching { ChatBackupCoordinator.cleanupPreviousProcess(app.cacheDir,app.noBackupFilesDir) }
+                    runCatching { LeftoverFiles.clear(app.cacheDir,LeftoverFiles.processStart()) }
                 }
                 var freshArchive=false
                 val snapshot = withContext(Dispatchers.IO) {
@@ -757,6 +761,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             isCurrentRequest={turn.isCurrent},elapsedMs={stream.elapsedMs},
             inlineMemory=inlineMemory,
             adaptiveSharingAllowed={AdaptiveContextSharing.allowed(app)},
+            outsideTask={typedActions.allowOutsideTask(turn,it)},
             actionHandler={typedActions.run(turn,offer,it)})
         memory.proposal=outcome.inlineProposal
         val finished=outcome.finished?:return

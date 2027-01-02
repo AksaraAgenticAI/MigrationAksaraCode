@@ -18,6 +18,8 @@ Keep these correct when the behaviour they describe changes.
 | [Aksara Anima](AKSARA_ANIMA.md) | Bisik rig, Sara motion and renderer verification |
 | [Explore appearance regression](EXPLORE_APPEARANCE_REGRESSION.md) | Root cause, shared palette and all-theme visual evidence |
 | [Aksara Global UI Design Contract](GLOBAL_UI_DESIGN_CONTRACT.md) | Locked interface design. Read before any UI change |
+| [Aksara Sentinel](AKSARA_SENTINEL.md) | Security audit: threats, repairs with evidence, device authentication and operator steps, providers, storage, supply chain |
+| [Handover to Equilibrium](EQUILIBRIUM_HANDOVER.md) | Findings kept for project 08, not started |
 | [Permission inventory](PERMISSIONS.md) | Every Android permission: owner, moment of request, behaviour after refusal |
 | [Semakan telefon sebenar](PHYSICAL-QA.md) | What the owner checks on a real ARM64 phone, with expected results and signs of failure |
 | [Release signing](RELEASE_SIGNING.md) | Signing, owner checklist, update path and package size |
@@ -59,6 +61,7 @@ Dated evidence and design notes. They explain why something was built or repaire
 - [Performance V3 and ILMU voice refinement](android-rebuild/PERFORMANCE-V3-VOICE-REFINEMENT.md)
 - [Aksara Renaissance: global technical debt audit](android-rebuild/AKSARA-RENAISSANCE-TECHNICAL-DEBT-AUDIT.md)
 - [Cortex, OpenCode and terminal audit: checkpoint for an independent reviewer](android-rebuild/CORTEX-AUDIT-CHECKPOINT.md)
+- [Cortex Ascension (06): runtime 1.40.2, compatibility matrix and findings](CORTEX_ASCENSION.md)
 - [Physical failure baseline](archive/CONNECTOR-EXECUTION-REPAIR.md)
 - [Memory Summary regression audit (draft)](archive/MEMORY-SUMMARY-REGRESSION-AUDIT.md)
 - [Native regex and routing audit](archive/NATIVE-REGEX-ROUTING-AUDIT.md)
@@ -197,4 +200,5 @@ Dated evidence and design notes. They explain why something was built or repaire
 
 Extend an active document before creating a new one. List every new document here; `tests/documentation.test.cjs` fails on an unlisted document or a broken link. Work notes belong in the pull request.
 
+- [Codex handover of PR #362](CODEX_TAKEOVER_PR362.md) — approval scope, Usage, chat cleanup and ARM64 runs of 2 January 2027.
 - [Codex PR #352 independent review](CODEX_PR352_REVIEW.md) — commit ledger, workflow risks, test integrity and remaining verification.

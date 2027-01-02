@@ -149,7 +149,8 @@ The shipped `android-native/app/src/main/assets/licenses/CORTEX-WORKSTATION-UPST
 
 | Component | Source revision | Project license |
 |---|---|---|
-| Cortex 1.30.11 | [c3d3f4a](https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0) | Apache-2.0 |
+| Cortex 1.40.2 (application) | [50ccea5](https://github.com/ssfuisu/cortex/tree/50ccea5b22f029d576a6810d3dd0d4786424ebcf) | Apache-2.0 |
+| Cortex 1.30.11 (base of the Ubuntu image) | [c3d3f4a](https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0) | Apache-2.0 |
 | GitHub CLI 2.46.0 | [b54f7a3](https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58) | MIT |
 | OpenCode 2.4.0 | [44aed4f](https://github.com/anomalyco/opencode/tree/44aed4fd144611879046ae923c25541f913780ad) | MIT |
 | uv 0.13.5 | [0.13.5](https://github.com/astral-sh/uv/tree/0.13.5) | MIT or Apache-2.0 |

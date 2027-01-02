@@ -5,7 +5,7 @@ const Quota=require('./studio-quota');
 const Horde=require('./aksara-horde-queue');
 const {response,input,readLimited,imageInfo}=require('./studio-http');
 const {randomInt}=require('node:crypto');
-function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,timeout=45000}={}){
+function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,timeout=45000,count=async()=>{}}={}){
  return async event=>{
   let release,timer;
   try{
@@ -25,7 +25,7 @@ function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,ti
     const result=final.generations?.find(x=>!x.censored&&typeof x.img==='string');
     const encoded=result?.img||'';if(encoded.length>4700000||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return response(502,{error:say('AI Horde did not return a valid image.','AI Horde tidak memulangkan imej sah.')});
     const bytes=Buffer.from(encoded,'base64'),info=imageInfo(bytes);if(info.width!==512||info.height!==512)return response(502,{error:say('The Horde image has the wrong size.','Saiz imej Horde tidak sepadan.')});
-    return response(200,{ok:true,image:bytes.toString('base64'),...info,modelName:'AI Horde · '+String(result.model||'Queue').slice(0,80)});
+    await count(event);return response(200,{ok:true,image:bytes.toString('base64'),...info,modelName:'AI Horde · '+String(result.model||'Queue').slice(0,80)});
    }
    if(Object.keys(data).some(k=>!['prompt','style','model','ratio','quality','seed','hordeEdit'].includes(k)))return response(400,{error:say('A setting is not supported.','Ada tetapan yang tak disokong.')});
    let s;try{s=Config.settings(data);}catch(e){return response(400,{error:e.message});}
@@ -75,7 +75,7 @@ function createHandler({fetchImpl=fetch,reserve=Quota.reserve,env=process.env,ti
    const info=imageInfo(bytes);if(info.width>1920||info.height>1920||info.width<256||info.height<256)throw Error(say('The size of the result is not supported.','Dimensi hasil tak disokong.'));
    if(s.model==='klein'&&(info.width!==s.width||info.height!==s.height))throw Error(say('Cloudflare returned a different size from the one you set.','Cloudflare memulangkan saiz berbeza daripada tetapan. Hasil tak dianggap nisbah natif yang diminta.'));
    if(ovh&&(info.width!==1024||info.height!==1024))throw Error('OVHcloud Beta memulangkan saiz di luar spesifikasi 1024 × 1024.');
-   return response(200,{ok:true,image:bytes.toString('base64'),...info,settings:s,promptUsed,modelName:Config.models[s.model].name,durationMs:Date.now()-started,estimatedNeurons});
+   await count(event);return response(200,{ok:true,image:bytes.toString('base64'),...info,settings:s,promptUsed,modelName:Config.models[s.model].name,durationMs:Date.now()-started,estimatedNeurons});
   }catch(error){return response(error.status|| (error.name==='AbortError'?504:502),{error:error.name==='AbortError'?say('This took too long. You can try again.','Penjanaan terlalu lama. Kau boleh cuba lagi.'):error.message?.slice(0,240)||say('The connection failed.','Sambungan gagal.'),...(error.status===429?{scope:'studio'}:{})},error.retryAfter);}
   finally{clearTimeout(timer);if(release)await release();}
  };

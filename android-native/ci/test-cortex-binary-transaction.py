@@ -84,6 +84,19 @@ class BinaryTransactionTest(unittest.TestCase):
             self.assertEqual('published',self.transaction.read()['phase'])
             self.assertEqual(self.old_hash,sha(self.transaction.store/(self.old_hash+'.bin')))
 
+    def test_only_the_copy_that_can_be_restored_is_kept(self):
+        mine=self.transaction.store/'notes.bin'
+        with self.transaction.lock():
+            mine.write_text('not a managed copy')
+            for version in ('two','three','four'):
+                self.candidate.write_text('#!/bin/sh\necho '+version+'\n')
+                previous=sha(self.old);self.transaction.publish(self.candidate)
+                self.assertEqual({previous+'.bin','notes.bin'},{p.name for p in self.transaction.store.glob('*.bin')})
+            # A failed candidate removes nothing.
+            self.candidate.write_text('#!/bin/sh\nexit 9\n')
+            with self.assertRaises(Failure):self.transaction.publish(self.candidate)
+            self.assertEqual('three',self.transaction.restore(self.transaction.read(),'rolled-back'))
+
     def test_missing_previous_copy_is_explicit_not_fake_rollback(self):
         self.old.unlink()
         with self.transaction.lock():
