@@ -50,7 +50,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
             BundledSpeech.select(app,SpeechEngine.ANDROID);speechEngine=SpeechEngine.ANDROID
         }
         // It hears that somebody speaks and writes no words, so it works beside the engine chosen above and is no choice.
-        AksaraSettingsLine("Silero Engine","voice",uiLabel("Voice detection in Voice Chat · Always on","Pengesan suara dalam Voice Chat · Sentiasa aktif")){}
+        AksaraSettingsLine("Silero Engine","voice",null){}
         }
         speechSettings()
     }else AksaraSettingsCluster(readable=true){
