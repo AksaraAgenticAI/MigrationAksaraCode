@@ -5,6 +5,7 @@ import my.aksara.nativeapp.core.storage.PendingDraft
 import my.aksara.nativeapp.core.storage.OfflineDraftPolicy
 import my.aksara.nativeapp.core.storage.SavedConversationContext
 import my.aksara.nativeapp.core.storage.SessionMarks
+import my.aksara.nativeapp.feature.chat.DreamingKnowledge
 import my.aksara.nativeapp.feature.chat.NativeMemoryIntegrity
 
 /** "Merge" keeps everything this phone has and adds only what it lacks. */
@@ -49,14 +50,20 @@ internal object BackupMerge {
         val rows=phone.memoryNotes.lines().filter{it.isNotBlank()}
         val known=rows.mapNotNullTo(HashSet(),::topic)
         val same=rows.mapTo(HashSet()){it.trim()}
+        // The same words learned on both phones are one note, whichever answer they came from.
+        fun said(line:String)=DreamingKnowledge.decode(line)?.let{(it.kind==DreamingKnowledge.Kind.FICTION) to DreamingKnowledge.normalized(it.text)}
+        val learned=rows.mapNotNullTo(HashSet(),::said)
         phone.learning.factStamps.filter{it.forgotten}.mapTo(known){NativeMemoryIntegrity.topicKey(it.topic)}
         val gone=phone.learning.forgottenDreamingKnowledge.toSet()
         val added=backup.memoryNotes.lines().filter{line->line.isNotBlank()&&line.trim() !in same&&topic(line).let{it==null||it !in known}&&
-            my.aksara.nativeapp.feature.chat.DreamingKnowledge.deletedKeys(line,"").none{it in gone}}
+            said(line).let{it==null||learned.add(it)}&&
+            DreamingKnowledge.deletedKeys(line,"").none{it in gone}}
         val skills=phone.learning.skills.mapTo(HashSet()){it.topic.trim().lowercase(java.util.Locale.ROOT)}
         val stamps=phone.learning.factStamps.mapTo(HashSet()){NativeMemoryIntegrity.topicKey(it.topic)}
         val addedTopics=added.mapNotNullTo(HashSet(),::topic)
         return phone.copy(memoryNotes=(rows+added).joinToString("\n"),learning=phone.learning.copy(
+            topics=backup.learning.topics+phone.learning.topics,
+            pendingDreamingAnswers=(phone.learning.pendingDreamingAnswers+backup.learning.pendingDreamingAnswers).distinct(),
             skills=phone.learning.skills+backup.learning.skills.filter{it.topic.trim().lowercase(java.util.Locale.ROOT) !in skills},
             factStamps=phone.learning.factStamps+backup.learning.factStamps.filter{val key=NativeMemoryIntegrity.topicKey(it.topic);key !in stamps&&key in addedTopics}))
     }

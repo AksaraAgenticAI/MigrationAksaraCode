@@ -25,7 +25,7 @@ internal object MessageCodec {
                 .put("connectorWriteReceipts",JSONArray(if(it.role=="assistant")it.connectorWriteReceipts.filter(ConnectorWriteJournal::valid).take(32) else emptyList<String>()))
                 .put("intentPreflightMs",it.intentPreflightMs?:JSONObject.NULL).put("gatewayRoutingMs",it.gatewayRoutingMs?:JSONObject.NULL)
                 .put("failureClass",it.failureClass?:JSONObject.NULL)
-                .put("memoryUsed",it.memoryUsed?.let{refs->JSONArray(refs.take(LearningLedger.MAX_REFS))}?:JSONObject.NULL)
+                .put("memoryUsed",it.memoryUsed?.let{refs->JSONArray(refs)}?:JSONObject.NULL)
 
     fun decode(it: JSONObject): Message =
         Message(it.getString("id"), it.getString("role"),

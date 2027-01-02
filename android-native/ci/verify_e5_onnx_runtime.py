@@ -101,6 +101,12 @@ def main() -> int:
             print(f"  place {row['place']}: {row['question']!r} expected {row['expected']!r}, first {row['first']!r}")
     if problems:
         raise SystemExit("E5 memory recall: " + "; ".join(problems))
+    # Topics, ideas and which earlier answers go with a question.
+    import memory_meaning_fixtures as meaning
+    understood, problems = meaning.measure(embed)
+    print("E5 memory meaning:", json.dumps(understood))
+    if problems:
+        raise SystemExit("E5 memory meaning: " + "; ".join(problems))
     if len(sys.argv)==4:
         # A deliberately simple baseline, not a trained or calibrated classifier.
         # Reuses the exact bundled model and same normalized query embedding path.
@@ -121,7 +127,7 @@ def main() -> int:
                          "margin":margin,"correct":decision==expected})
         positive=[r for r in rows if r["expected"]=="SAVE"]
         negative=[r for r in rows if r["expected"]=="SKIP"]
-        result={"schema":2,"memory_recall":recall,"model_sha256":MODEL_SHA256,"tokenizer_sha256":TOKENIZER_SHA256,
+        result={"schema":2,"memory_recall":recall,"memory_meaning":understood,"model_sha256":MODEL_SHA256,"tokenizer_sha256":TOKENIZER_SHA256,
                 "fixtures_sha256":hashlib.sha256(json.dumps([stages.CASES,stages.ANCHORS],ensure_ascii=False).encode()).hexdigest(),
                 "method":"normalized nearest centroid, fixed zero margin, 8 anchors per class",
                 "positive_correct":sum(r["correct"] for r in positive),"positive_total":len(positive),

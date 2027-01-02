@@ -102,6 +102,10 @@ internal class VectorIndexStore(context: Context) : VectorIndex {
             else VectorMath.decodeStored(decryptRow(row.getBlob(1), sourceHash, modelVersion), row.getInt(0))
         }
 
+    override fun vector(sourceId: String, modelVersion: String): FloatArray? = digest(sourceId).let { hash ->
+        remembered(modelVersion, hash) ?: runCatching { stored(hash, modelVersion) }.getOrNull()?.also { remember(modelVersion, hash, it) }
+    }
+
     /** Every readable vector of one model. A row that cannot be decrypted is skipped here; [damaged] has it rebuilt. */
     private inline fun eachRow(modelVersion: String, action: (String, FloatArray) -> Unit) {
         val db = helper.readableDatabase

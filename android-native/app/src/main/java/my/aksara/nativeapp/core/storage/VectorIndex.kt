@@ -15,6 +15,8 @@ internal interface VectorIndex {
      * A key store or database that does not answer now is not damage. A readable vector is kept ready for the next search.
      */
     fun damaged(sourceHash: String, modelVersion: String): Boolean = false
+    /** One stored vector, or null when it is not there or cannot be read. */
+    fun vector(sourceId: String, modelVersion: String): FloatArray? = null
     fun search(query: FloatArray, modelVersion: String, limit: Int = 5): List<VectorMatch>
     fun deleteSource(sourceId: String): Int
     /** Removes the vectors of every other model. What is kept stays ready for the next search. */

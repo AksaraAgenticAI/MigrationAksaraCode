@@ -31,7 +31,8 @@ internal class ChatInferencePayloadBuilder(
         semanticFactTopics: List<String> = emptyList(),
         knowledgeIds: List<String> = emptyList(),
         actionOffer: SemanticNativeActions.Offer = SemanticNativeActions.Offer(personal=personalRoute!=null),
-        earlierQuestions: List<String> = emptyList()
+        earlierQuestions: List<String> = emptyList(),
+        nearAnswers: List<String>? = null
     ): JSONObject {
         // Only a user-initiated reply can carry a visible, ephemeral ambient opening.
         // Do not add it to persisted history, recall, summary or derived indexes.
@@ -57,7 +58,8 @@ internal class ChatInferencePayloadBuilder(
             ambientReply=ambientReply,
             semanticFactTopics=if(isolatedContext||!savedContext.memoryEnabled)emptyList() else semanticFactTopics,
             dreamingSources=if(isolatedContext||!savedContext.memoryEnabled)emptySet() else
-                DreamingKnowledge.shareableSources(inferenceMemoryNotes,mutable.value.archive,savedContext.learning.factStamps)
+                DreamingKnowledge.shareableSources(inferenceMemoryNotes,mutable.value.archive,savedContext.learning.factStamps),
+            nearAnswers=nearAnswers
         )
         val adaptiveContextAllowed=AdaptiveContextSharing.allowed(app)
         my.aksara.nativeapp.feature.core.PersonaProfile.customForInference(app,!isolatedContext&&!publicOnly&&(adaptiveContextAllowed||personalRoute!=null))

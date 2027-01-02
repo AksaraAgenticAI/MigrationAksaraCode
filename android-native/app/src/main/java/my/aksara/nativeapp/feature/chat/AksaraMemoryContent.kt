@@ -57,6 +57,7 @@ internal object MemoryPages {
     MemoryBook.Group.PROJECTS->uiLabel("Projects","Projek")
     MemoryBook.Group.KNOWLEDGE->uiLabel("Knowledge","Pengetahuan")
     MemoryBook.Group.DECISIONS->uiLabel("Decisions and Research","Keputusan dan Kajian")
+    MemoryBook.Group.IDEAS->uiLabel("Ideas","Idea")
     MemoryBook.Group.DISAGREE->uiLabel("Answers That Disagree","Jawapan Bercanggah")
     MemoryBook.Group.SKILLS->uiLabel("Aksara Skills","Kemahiran Aksara")
 }
@@ -66,6 +67,7 @@ private fun groupIcon(group:MemoryBook.Group)=when(group){
     MemoryBook.Group.PROJECTS->"chat-module"
     MemoryBook.Group.KNOWLEDGE->"documents"
     MemoryBook.Group.DECISIONS->"research"
+    MemoryBook.Group.IDEAS->"idea"
     MemoryBook.Group.DISAGREE->"warning"
     MemoryBook.Group.SKILLS->"skills"
 }
@@ -127,8 +129,8 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
                 reading->uiLabel("Dreaming","Sedang Dreaming");else->uiLabel("Resting","Sedang Rehat")},size=21f,line=27f,weight=650,family=AksaraTypography.heading)
             if(state.memoryEnabled)AksaraText(if(last==null)uiLabel("No dream yet","Belum pernah Dreaming") else uiLabel("Last dream ","Dreaming terakhir ")+moment(last.at),size=13f,line=18f)
             if(state.memoryEnabled)Row(Modifier.fillMaxWidth().padding(vertical=12.dp)){
-                DreamCount(entries.count{it.dream==null},uiLabel("About you","Tentang kau"),Modifier.weight(1f))
-                DreamCount(entries.count{it.dream!=null},uiLabel("From answers","Dari jawapan"),Modifier.weight(1f))
+                DreamCount(entries.count{it.dream==null||it.idea},uiLabel("About you","Tentang kau"),Modifier.weight(1f))
+                DreamCount(entries.count{it.dream!=null&&!it.idea},uiLabel("From answers","Dari jawapan"),Modifier.weight(1f))
                 DreamCount(state.learning.pendingSources,uiLabel("Waiting","Menunggu"),Modifier.weight(1f))
             }
         }
@@ -163,10 +165,16 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
     dream.read.toString()+uiLabel(" read"," dibaca"),dream.learned.toString()+uiLabel(" learned"," dipelajari"),dream.changed.toString()+uiLabel(" changed"," diubah"))
     .filterNot{it.startsWith("0 ")}.joinToString(" · ").ifBlank{uiLabel("Nothing new","Tiada yang baharu")}
 
+private const val LIST_STEP=60
+@Composable private fun MoreRows(left:Int,onMore:()->Unit){
+    if(left>0)AksaraSettingsRow(uiLabel("Show more","Tunjuk lagi")+" · "+left,"add",onMore)
+}
 @Composable private fun DreamHistory(state:ChatState,onPage:(String)->Unit){
     AksaraSettingsCluster {
         if(state.learning.dreams.isEmpty())AksaraSettingsLine(uiLabel("No dream yet","Belum pernah Dreaming"),"history",uiLabel("The first appears after a finished chat, when the app is quiet.","Yang pertama muncul selepas chat siap, masa app senyap."))
-        state.learning.dreams.asReversed().forEach{dream->AksaraSettingsRow(moment(dream.at),"dreaming-memory",{onPage(MemoryPages.dream(dream.at))})}
+        var shown by rememberSaveable{mutableStateOf(LIST_STEP)}
+        state.learning.dreams.asReversed().take(shown).forEach{dream->AksaraSettingsRow(moment(dream.at),"dreaming-memory",{onPage(MemoryPages.dream(dream.at))})}
+        MoreRows(state.learning.dreams.size-shown){shown+=LIST_STEP}
     }
 }
 
@@ -234,12 +242,18 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
     AksaraConfirmDialog("Forget This","Lupakan Ini",uiLabel("Aksara forgets this and does not learn it again from older chats.","Aksara lupakan ini dan tak belajar semula daripada chat lama."),
         uiLabel("Forget","Lupakan"),onCancel,onForget,destructive=true)
 
+/** The name of a topic in the language of the app, or null for a note without one. */
+@Composable internal fun subjectLabel(id:String?)=id?.let(MemoryMeaning::subject)?.let{uiLabel(it.english,it.malay)}
+
 @Composable private fun MemoryList(state:ChatState,group:MemoryBook.Group,entries:List<MemoryBook.Entry>,onPage:(String)->Unit){
+    // The page draws every row it holds, so a long list is opened piece by piece.
     @Composable fun cluster(rows:List<MemoryBook.Entry>)=AksaraSettingsCluster(readable=true){
-        rows.forEach{entry->
+        var shown by rememberSaveable(group){mutableStateOf(LIST_STEP)}
+        rows.take(shown).forEach{entry->
             // A person is a name here; the rest is on their page.
             if(entry.person!=null){MemoryTitle(entry,group){onPage(MemoryPages.entry(group,entry.line))};return@forEach}
             val about=when{
+                entry.idea->listOf(uiLabel("Your idea","Idea kau"),moment(entry.at,false))
                 entry.dream?.conflict==true->listOf(uiLabel("Another answer disagrees","Jawapan lain bercanggah"),moment(entry.at,false))
                 entry.dream!=null->listOf(uiLabel("From an AI answer","Dari jawapan AI"),moment(entry.at,false))
                 else->listOf(if(entry.topic.isBlank())uiLabel("Note","Nota") else topicLabel(entry.topic),moment(entry.at,false),
@@ -253,6 +267,7 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
                 }
             }
         }
+        MoreRows(rows.size-shown){shown+=LIST_STEP}
     }
     val (typed,learned)=entries.partition{it.typed}
     if(typed.isNotEmpty()){AksaraGroupLabelStart(uiLabel("You Wrote This","Kau Tulis Sendiri"));cluster(typed)}
@@ -286,13 +301,16 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
                 listOf(if(entry.typed)uiLabel("You wrote this","Kau tulis sendiri") else uiLabel("From your chats","Dari chat kau"),moment(entry.at)).filter{it.isNotBlank()}.joinToString(" · "))
             if(entry.changes>0)AksaraSettingsLine(uiLabel("Changed ${entry.changes}×","Diubah ${entry.changes}×"),"history",uiLabel("The newest one is used","Yang terbaru digunakan"))
         }else{
-            val asked=remember(dream.source,state.archive.size){state.archive.indexOfFirst{it.id==dream.source}.let{at->state.archive.getOrNull(at-1)?.takeIf{it.role=="user"}?.text}}
+            val asked=remember(dream.source,state.archive.size){state.archive.indexOfFirst{it.id==dream.source}.let{at->state.archive.getOrNull(if(entry.idea)at else at-1)?.takeIf{it.role=="user"}?.text}}
             val shared=remember(entry.line,state.archive.size,state.learning.factStamps){DreamingKnowledge.shareableSources(entry.line,state.archive,state.learning.factStamps).isNotEmpty()}
-            AksaraSettingsLine(uiLabel("From an AI answer","Dari jawapan AI"),"chat-module",listOfNotNull(moment(entry.at),asked?.let{uiLabel("you asked: ","kau tanya: ")+it.lineSequence().first().take(120)}).joinToString(" · "))
-            AksaraSettingsLine(uiLabel("Not checked","Belum disahkan"),"info",if(dream.kind==DreamingKnowledge.Kind.FICTION)uiLabel("Part of a story, not a fact","Sebahagian cerita, bukan fakta") else uiLabel("An AI said this. It is not a confirmed fact.","AI yang kata. Ia bukan fakta yang disahkan."))
+            if(entry.idea)AksaraSettingsLine(uiLabel("You said this in a chat","Kau cakap dalam chat"),"chat-module",moment(entry.at))
+            else AksaraSettingsLine(uiLabel("From an AI answer","Dari jawapan AI"),"chat-module",listOfNotNull(moment(entry.at),asked?.let{uiLabel("you asked: ","kau tanya: ")+it.lineSequence().first().take(120)}).joinToString(" · "))
+            if(entry.idea)AksaraSettingsLine(uiLabel("An idea","Satu idea"),"info",uiLabel("Not a fact and not a decision","Bukan fakta dan bukan keputusan"))
+            else AksaraSettingsLine(uiLabel("Not checked","Belum disahkan"),"info",if(dream.kind==DreamingKnowledge.Kind.FICTION)uiLabel("Part of a story, not a fact","Sebahagian cerita, bukan fakta") else uiLabel("An AI said this. It is not a confirmed fact.","AI yang kata. Ia bukan fakta yang disahkan."))
             AksaraSettingsLine(if(shared)uiLabel("Used in answers","Digunakan dalam jawapan") else uiLabel("Stays on this phone","Kekal dalam telefon ini"),if(shared)"memory" else "lock",
                 if(shared)uiLabel("When a question is about it","Bila soalan berkaitan") else uiLabel("Its chat was private, deleted or corrected","Chat asalnya peribadi, dipadam atau dibetulkan"))
         }
+        subjectLabel(state.learning.topics[MemoryBook.subjectRef(entry)])?.let{AksaraSettingsLine(it,"graph",uiLabel("Topic","Topik"))}
     }
     val rivals=MemoryBook.rivals(entries,entry)
     if(rivals.isNotEmpty()&&!editing){
@@ -366,7 +384,7 @@ internal fun AksaraMemoryContent(state:ChatState,page:String,onPage:(String)->Un
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)){
         AksaraText(label,size=12f,line=17f,weight=550)
         AksaraGlassSurface(Modifier.fillMaxWidth(),radius=14.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
-            BasicTextField(value,{onValue(it.take(MemoryBook.MAX_VALUE))},Modifier.fillMaxWidth().heightIn(min=44.dp).padding(horizontal=12.dp,vertical=12.dp).semantics{contentDescription=label},
+            BasicTextField(value,onValue,Modifier.fillMaxWidth().heightIn(min=44.dp).padding(horizontal=12.dp,vertical=12.dp).semantics{contentDescription=label},
                 enabled=enabled,singleLine=lines==1,maxLines=lines,textStyle=AksaraTypography.style(14f,20f,color=uiTextColor(AksaraUnifiedGlass.primary)),cursorBrush=SolidColor(uiAccent()))
         }
     }

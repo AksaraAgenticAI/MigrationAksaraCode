@@ -6,6 +6,8 @@ import java.util.Locale
 /** Build evidence units before ranking. A title has no independent truth value.
  * Keep the heading path, complete supporting sentences and internal punctuation. */
 internal object DreamingPassages {
+    /** Short sentences about one thing are read together up to here. A longer sentence stands on its own, whole. */
+    private const val JOINED_CHARS=420
     data class Passage(val path:List<String>,val body:String,val ordinal:Int) {
         val subject=path.joinToString(" / ")
         val text=if(subject.isEmpty())body else "$subject: $body"
@@ -64,9 +66,8 @@ internal object DreamingPassages {
                 if(end==BreakIterator.DONE)break
                 val sentence=body.substring(start,end).trim()
                 start=end
-                if(path.isEmpty()||chunk.length+sentence.length+prefixSize>420)flush()
-                if(sentence.length+prefixSize<=420)
-                    chunk=if(chunk.isEmpty())sentence else "$chunk $sentence"
+                if(path.isEmpty()||chunk.length+sentence.length+prefixSize>JOINED_CHARS)flush()
+                chunk=if(chunk.isEmpty())sentence else "$chunk $sentence"
             }
             flush()
         }
