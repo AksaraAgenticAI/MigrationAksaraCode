@@ -126,7 +126,7 @@ if [[ "$part" != capture ]]; then
   recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
   [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
   sleep 2
-  suites=(VisualHostLifecycleTest LiquidGlassOpticalGateTest NativeSessionPersistenceTest VoiceDetectorDeviceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest InteractiveMotionTest feature.chat.ChatEdgeUiTest feature.sara.SaraOnScreenTest feature.voice.VoiceSessionDeviceTest feature.chat.SheetsOnScreenTest
+  suites=(VisualHostLifecycleTest LiquidGlassOpticalGateTest NativeSessionPersistenceTest VoiceDetectorDeviceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest InteractiveMotionTest feature.chat.ChatEdgeUiTest feature.sara.SaraOnScreenTest feature.voice.VoiceSessionDeviceTest feature.voice.VoicePageLightTest feature.voice.VoicePageDarkAndGlassTest feature.chat.SheetsOnScreenTest
     PortalLayoutTest BisikBrandingDeviceTest ConcatAppearanceDeviceTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
     CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest AndromedaAppearanceDeviceTest MochyAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdLightSetupTest AppearanceColdLightVerificationTest AppearanceColdDarkSetupTest AppearanceColdDarkVerificationTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
     feature.backup.BackupRestoreTest RestoreRecoveryDeviceTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest feature.graph.GraphUiTest)
