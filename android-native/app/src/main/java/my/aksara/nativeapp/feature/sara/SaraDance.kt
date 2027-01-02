@@ -100,6 +100,9 @@ internal class SaraDance(seed: Int) {
     private var spin = 0f; private var over = 0f
     /** A move that is danced half sideways. */
     private var facing = 0f; private var facingSpeed = 0f; private var facingWay = 1f
+    /** At rest: how far she is to stand turned away, and how far she is. */
+    var aside = 0f
+    val turned get() = facing
     private var winkAt = Double.NaN; private var wowAt = -9.0; private var laughAt = -9.0; private var shutTo = 0f
 
     /** Her feet, in a song and out of one. */
@@ -138,7 +141,8 @@ internal class SaraDance(seed: Int) {
     fun advance(dt: Float, much: Float, wanted: Dance, song: Double, strength: Float, part: Float = Float.NaN, feels: Mood = Mood.CALM, watching: Boolean = false, wide: Float = 0f, far: Boolean = false) {
         time += dt
         // The clock: as fast as the song, and pulled to it a little at a time. A new song or a jump only bends its pace.
-        if (song.isNaN()) rate += (1 / 1.3 - rate) * (1 - exp(-1.2 * dt)) else if (!told.isNaN() && dt > 0) {
+        val goes = much < .1f && (aside != 0f || abs(facing) > .1f || feet.roams); feet.quiet = goes
+        if (song.isNaN()) rate += ((if (goes) 1.9 else 1 / 1.3) - rate) * (1 - exp((if (goes) -5.0 else -1.2) * dt)) else if (!told.isNaN() && dt > 0) {
             val now = (song - told) / dt
             if (now in .3..4.0) rate += (now - rate) * (1 - exp(-2.5 * dt))
         }
@@ -161,10 +165,10 @@ internal class SaraDance(seed: Int) {
             leading[i] = ease(leading[i], side[i], 3.8f, dt); lead[i] = ease(lead[i], leading[i], 3.8f, dt)
         }
         for (d in Dance.entries) style[d.ordinal] = ease(style[d.ordinal], if (d == wanted) 1f else 0f, 1.1f, dt)
-        turn(dt, watching)
+        turn(dt, watching, much)
         val soon = { beats: Double -> facing + facingSpeed * .3f + (if (turnAt.isNaN()) 0f else turnWay * angle(time - turnAt + beats / rate)) }
         // Her feet turn her round. Away from a song she stands.
-        val now = when { much < .6f -> Steps.HOME; abs(soon(1.0) - spin - facing) > .12f -> Steps.TURN; move == TWIRL || move == BACK -> Steps.POP; else -> steps }
+        val now = when { much < .6f -> if (!goes) Steps.HOME else if (feet.roams && abs(facing - aside) < .35f && (aside == 0f || abs(facing) > .9f)) Steps.WALK else if (abs(soon(1.0) - facing) > .12f) Steps.TURN else Steps.HOME; abs(soon(1.0) - spin - facing) > .12f -> Steps.TURN; move == TWIRL || move == BACK -> Steps.POP; else -> steps }
         // How long a step really takes: also while she catches up with the song.
         feet.advance(step, rate + pull, now, if (side[move] > .5f) -1f else 1f, wide, spin + facing, soon)
         feel(dt, much, feels)
@@ -198,7 +202,7 @@ internal class SaraDance(seed: Int) {
     }
 
     /** All the way round, or half way, a while with her back to the person and a look over the shoulder, and on. */
-    private fun turn(dt: Float, watching: Boolean) {
+    private fun turn(dt: Float, watching: Boolean, much: Float) {
         var look = 0f
         if (!turnAt.isNaN()) {
             val t = (time - turnAt).toFloat(); val whole = 2 * PI.toFloat()
@@ -214,7 +218,7 @@ internal class SaraDance(seed: Int) {
         }
         over = ease(over, look, 3.2f, dt)
         // Critically damped: neither starts nor stops with a jolt.
-        val side = if (turnAt.isNaN() && !watching && (move == SIDE || move == RUN)) facingWay * .85f else 0f
+        val side = if (turnAt.isNaN() && !watching && (move == SIDE || move == RUN)) facingWay * .85f else if (much < .1f) aside else 0f
         val e = exp(-3.2f * dt); val d = facing - side; val c = facingSpeed + 3.2f * d
         facing = side + (d + c * dt) * e; facingSpeed = (facingSpeed - 3.2f * c * dt) * e
     }
@@ -277,7 +281,7 @@ internal class SaraDance(seed: Int) {
         }
         // A turn goes through the whole figure. Her head stays with the person as long as it can and is back before the rest.
         pose.spin = spin + facing
-        val late = (if (back == 0f) -.62f * sin(spin) else 0f) - facing * .85f - over * turnWay * 1.4f
+        val late = (if (back == 0f) -.62f * sin(spin) else 0f) - facing * .85f * min(1f, much * 2) - over * turnWay * 1.4f
         pose.add(Bone.CHEST, 0f, late * .16f, 0f); pose.add(Bone.NECK, 0f, late * .38f, 0f); pose.add(Bone.HEAD, over * .05f, late * .46f, over * turnWay * .08f)
         pose.rise -= hit(.05) * (quick * .012f + low * .016f) + slow * .003f
     }

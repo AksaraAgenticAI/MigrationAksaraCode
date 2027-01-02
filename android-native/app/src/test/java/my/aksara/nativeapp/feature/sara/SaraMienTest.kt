@@ -2,7 +2,6 @@ package my.aksara.nativeapp.feature.sara
 
 import java.io.File
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.sqrt
 import org.junit.Assert.*
 import org.junit.Test
@@ -87,38 +86,17 @@ class SaraMienTest {
         assertEquals("iris and highlight", 2, rig.eyeballs.size)
     }
 
-    private class Spot(val g: VrmGeometry, val skin: VrmSkin, val v: Int) { val at = FloatArray(3); val out = FloatArray(3) }
-    /** How much of her fingers is inside her body or dress, 0 to 1. Hair and sleeves do not count: hands belong there. */
-    private val fingers = ArrayList<Spot>(); private val trunk = ArrayList<Spot>()
-    private fun sort() {
-        val names = sara.bones.entries.associate { it.value to it.key }; val digit = Regex("(left|right)(Thumb|Index|Middle|Ring|Little).*")
-        for (g in sara.geometries) if (g.skin >= 0) { val skin = sara.skins[g.skin]
-            for (v in 0 until g.count) { var best = 0; for (k in 1..3) if (g.weights[v * 4 + k] > g.weights[v * 4 + best]) best = k
-                val node = skin.joints[g.joints[v * 4 + best].toInt()]; var up = node; while (up >= 0 && up !in names) up = sara.parent[up]; val near = names[up] ?: ""
-                if (digit.matches(names[node] ?: "")) fingers += Spot(g, skin, v) else if (listOf("hips", "spine", "chest", "upperChest", "UpperLeg").any(near::endsWith)) trunk += Spot(g, skin, v) } }
-    }
-    private fun sunk(rig: VrmRig): Float {
-        val mats = HashMap<VrmSkin, FloatArray>(); val cell = .03f
-        for (s in fingers + trunk) { val m = mats.getOrPut(s.skin) { FloatArray(s.skin.joints.size * 16).also { rig.joints(s.skin, it) } }; s.at.fill(0f); s.out.fill(0f)
-            for (k in 0..3) { val w = s.g.weights[s.v * 4 + k]; if (w == 0f) continue; val o = s.g.joints[s.v * 4 + k] * 16
-                for (r in 0..2) { s.at[r] += w * (m[o + r] * s.g.position[s.v * 3] + m[o + 4 + r] * s.g.position[s.v * 3 + 1] + m[o + 8 + r] * s.g.position[s.v * 3 + 2] + m[o + 12 + r]); s.out[r] += w * (m[o + r] * s.g.normal[s.v * 3] + m[o + 4 + r] * s.g.normal[s.v * 3 + 1] + m[o + 8 + r] * s.g.normal[s.v * 3 + 2]) } } }
-        fun key(a: FloatArray, x: Int, y: Int, z: Int) = Triple(floor(a[0] / cell).toInt() + x, floor(a[1] / cell).toInt() + y, floor(a[2] / cell).toInt() + z)
-        val places = trunk.groupBy { key(it.at, 0, 0, 0) }; var n = 0
-        for (f in fingers) { var near = 1e9f; var deep = 0f
-            for (x in -1..1) for (y in -1..1) for (z in -1..1) places[key(f.at, x, y, z)]?.forEach { t -> val d = FloatArray(3) { f.at[it] - t.at[it] }; val far = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
-                if (far < near) { near = far; deep = (d[0] * t.out[0] + d[1] * t.out[1] + d[2] * t.out[2]) / sqrt(t.out[0] * t.out[0] + t.out[1] * t.out[1] + t.out[2] * t.out[2] + 1e-9f) } }
-            if (near < 1e8f && deep < -.003f) n++ }
-        return n / fingers.size.toFloat()
-    }
+    private val sight by lazy { SaraSight(sara) }
+    private fun sunk(rig: VrmRig) = sight.sunk(rig)
     @Test fun `her fingers lie on her dress and not in it`() {
-        sort(); val beats = SongBeat(IntArray(400) { it * 540 }, IntArray(20) { it * 4 }, FloatArray(200) { if (it % 40 in 12..34) 1f else .5f }, floatArrayOf(.6f, .6f, .5f, .4f, 0f))
+        val beats = SongBeat(IntArray(400) { it * 540 }, IntArray(20) { it * 4 }, FloatArray(200) { if (it % 40 in 12..34) 1f else .5f }, floatArrayOf(.6f, .6f, .5f, .4f, 0f))
         val all = Dance.entries.associateWith { kind -> val actor = SaraActor(3); val rig = VrmRig(sara); actor.music = true; actor.dance = kind; actor.room = true; var sum = 0f; var n = 0
             for (frame in 0 until 90 * 30) { val ms = frame * 1000L / 30; actor.beat = beats.at(ms); actor.strength = beats.strength(ms); actor.part = beats.lift(ms); rig.apply(actor.advance(DT), DT); if (frame % 15 == 0) { sum += sunk(rig); n++ } }
             sum / n }
         println("fingers in her dress: $all"); assertTrue("$all", all.values.all { it < LIMIT })
     }
     @Test fun `at rest her hands do not go through her`() {
-        sort(); var sum = 0f; var n = 0
+        var sum = 0f; var n = 0
         for (seed in 1..3) { val actor = SaraActor(seed); val rig = VrmRig(sara); actor.room = true; actor.listening = true; for (frame in 0 until 60 * 30) { rig.apply(actor.advance(DT), DT); if (frame % 15 == 0) { sum += sunk(rig); n++ } } }
         println("fingers in her dress at rest: ${sum / n}"); assertTrue("${sum / n}", sum / n < LIMIT)
     }

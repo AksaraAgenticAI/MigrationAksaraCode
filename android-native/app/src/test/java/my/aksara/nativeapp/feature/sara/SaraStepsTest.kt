@@ -5,15 +5,12 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.tan
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Sara's feet and legs: what stands stands still, what hangs on her hips covers her, and the camera knows when to show all of her. */
 class SaraStepsTest {
-    private companion object { val sara by lazy { VrmModel.read(File("src/main/assets/sara/sara.vrm").readBytes()) }; const val DT = 1 / 30f
-        /** The part of her file that is skin and not cloth. */
-        const val SKIN = 9 }
+    private companion object { val sara by lazy { VrmModel.read(File("src/main/assets/sara/sara.vrm").readBytes()) }; const val DT = 1 / 30f }
 
     private val beats = SongBeat(IntArray(400) { it * 540 }, IntArray(20) { it * 4 }, FloatArray(200) { if (it % 40 in 12..34) 1f else .5f }, floatArrayOf(.6f, .6f, .5f, .4f, 0f))
     private fun dance(kind: Dance, seconds: Int, seed: Int = 3, room: Boolean = true, each: (Int, SaraActor, VrmRig) -> Unit) {
@@ -48,31 +45,8 @@ class SaraStepsTest {
         }
     }
 
-    /** From straight in front and as high as her waist, as the camera of the app sees her. */
-    private fun bare(rig: VrmRig): Int {
-        val size = 90; val scale = rig.scale; val high = 1f * scale; val y0 = rig.hips - .25f * scale; val far = high / 2 / tan(Math.toRadians(9.0)).toFloat(); val f = size / high * far
-        val depth = FloatArray(size * size) { 1e9f }; val own = BooleanArray(size * size); val mats = sara.skins.map { FloatArray(it.joints.size * 16).also { o -> rig.joints(it, o) } }
-        for ((n, d) in sara.draws.withIndex()) {
-            // Her body and its clothes share a geometry; hair and face are far above the picture.
-            val g = sara.geometries[d.geometry]; if (d.geometry != sara.draws[SKIN].geometry) continue
-            val own0 = n == SKIN
-            val m = mats[g.skin]; val at = cache.getOrPut(d.geometry) { FloatArray(g.count * 3) }
-            for (v in 0 until g.count) for (r in 0..2) { var sum = 0f; for (k in 0..3) { val w = g.weights[v * 4 + k]; if (w == 0f) continue; val o = g.joints[v * 4 + k] * 16; sum += w * (m[o + r] * g.position[v * 3] + m[o + 4 + r] * g.position[v * 3 + 1] + m[o + 8 + r] * g.position[v * 3 + 2] + m[o + 12 + r]) }; at[v * 3 + r] = sum }
-            for (i in d.indices.indices step 3) {
-                val x = FloatArray(3); val y = FloatArray(3); val z = FloatArray(3); var hidden = own0
-                for (k in 0..2) { val v = d.indices[i + k]; z[k] = far + at[v * 3 + 2]; x[k] = size / 2f - at[v * 3] * f / z[k]; y[k] = size / 2f - (at[v * 3 + 1] - y0) * f / z[k]; if (g.position[v * 3 + 1] !in rig.hips - .14f * scale..rig.hips + .03f || abs(g.position[v * 3]) > .2f) hidden = false }
-                val area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (area == 0f || !sara.materials[d.material].twoSided && area > 0) continue
-                for (py in maxOf(0, y.min().toInt())..minOf(size - 1, y.max().toInt())) for (px in maxOf(0, x.min().toInt())..minOf(size - 1, x.max().toInt())) {
-                    val b1 = ((px + .5f - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (py + .5f - y[0])) / area; val b2 = ((x[1] - x[0]) * (py + .5f - y[0]) - (px + .5f - x[0]) * (y[1] - y[0])) / area; val b0 = 1 - b1 - b2
-                    // A point on the edge that two pieces share belongs to both: rounding must not leave a hole there.
-                    if (minOf(b0, b1, b2) < -1e-5f) continue
-                    val deep = b0 * z[0] + b1 * z[1] + b2 * z[2]; val o = py * size + px; if (deep < depth[o]) { depth[o] = deep; own[o] = hidden }
-                }
-            }
-        }
-        return own.count { it }
-    }
-    private val cache = HashMap<Int, FloatArray>()
+    private val sight by lazy { SaraSight(sara) }
+    private fun bare(rig: VrmRig) = sight.bare(rig)
 
     @Test fun `her skirt stays down whatever her legs do`() {
         // The check sees what it must: with a thigh straight up it finds something.
