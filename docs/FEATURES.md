@@ -75,6 +75,10 @@ These applications are part of Aksara; nothing else needs installing. Mochy, Str
 ### Privacy
 
 - History, drafts and memory are encrypted on the device, and keys are protected by the Android Keystore.
+- There is no account. Each phone registers itself in the background with a key from its secure hardware and gets access to the gateway one hour at a time. How it works, and what it does not prove: [Aksara Sentinel](AKSARA_SENTINEL.md).
+- After Aksara has read a page, a search result, a connector or an attached file, a task for the coding agent waits for your approval of its exact text.
+- **Delete Local Chat Data** also removes the files made in chats and the phone's gateway key. It asks you to stop a running task first.
+- Settings → Usage shows the last finished week of all users in round numbers, once at least 20 phones took part. No content, amounts of money or figures per phone.
 - **Vault** can lock the app with the device's own authentication.
 - Text sent to a cloud provider falls under that provider's policy. A JSON export is plain text.
 - **Backup recovery** keeps a device-encrypted undo generation while a restore changes multiple stores. An interruption before completion restores the previous generation before its data is opened. If recovery cannot finish, the app retains the journal, shows the reason and offers Retry. After a fresh start the owner can also choose **Start without this data**: the parts being restored start empty, and both they and the undo copy stay on the phone, so old and new data are never mixed; portable backups still use the owner's passphrase and keep their existing format.

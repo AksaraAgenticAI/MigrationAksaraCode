@@ -105,6 +105,7 @@ Every feature, its limits and the way a request is handled are in [Features and 
 
 ## Privacy
 
+- Aksara works right after installation, without an account. Each phone registers itself in the background with a key from its secure hardware, and gets access to the gateway one hour at a time.
 - Conversations, drafts and memory are encrypted on the phone, and keys are protected by the Android Keystore.
 - A question to a cloud model leaves the phone, with the parts of your history and memory that it needs. **Context Sharing** in Privacy turns that extra context off. The provider's own policy applies to what it receives.
 - A web search sends its search words to a search service.

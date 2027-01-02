@@ -687,8 +687,8 @@
    },
    "ranked": [
     "provider-access",
-    "execution-paid-media",
     "byok-adaptive",
+    "execution-paid-media",
     "ilmu-ai"
    ]
   },
@@ -896,6 +896,7 @@
    },
    "ranked": [
     "conversation-history",
+    "privacy-data",
     "memory-control"
    ]
   },
@@ -1115,8 +1116,8 @@
    },
    "ranked": [
     "execution-local-media",
-    "document-intelligence",
     "cortex-workstation",
+    "document-intelligence",
     "integrated-apps"
    ]
   },
@@ -1243,8 +1244,8 @@
    },
    "ranked": [
     "askesis-memory",
-    "offline-use",
     "memory-retrieval",
+    "offline-use",
     "dreaming-memory"
    ]
   },
@@ -1469,8 +1470,8 @@
    "ranked": [
     "app-update",
     "product-history",
-    "document-intelligence",
-    "retired-features"
+    "privacy-data",
+    "document-intelligence"
    ]
   },
   {
@@ -1679,8 +1680,8 @@
    },
    "ranked": [
     "memory-retrieval",
-    "privacy-data",
-    "byok-adaptive"
+    "byok-adaptive",
+    "privacy-data"
    ]
   },
   {
@@ -1812,7 +1813,8 @@
    },
    "ranked": [
     "android-ownership",
-    "retired-features"
+    "retired-features",
+    "byok-adaptive"
    ]
   },
   {
@@ -2200,6 +2202,7 @@
    "ranked": [
     "conversation-history",
     "chat-actions",
+    "privacy-data",
     "memory-control"
    ]
   },
@@ -2327,6 +2330,44 @@
     "sara-dance",
     "studio-antara",
     "execution-local-media"
+   ]
+  },
+  {
+   "id": "account-ms",
+   "question": "Perlu daftar akaun atau log masuk ke untuk guna Aksara?",
+   "expect": {
+    "first": "privacy-data"
+   },
+   "ranked": [
+    "privacy-data",
+    "cortex-ssh-ui",
+    "provider-access",
+    "settings-map"
+   ]
+  },
+  {
+   "id": "account-en",
+   "question": "Do I need to sign up for an account to use Aksara?",
+   "expect": {
+    "first": "privacy-data"
+   },
+   "ranked": [
+    "privacy-data",
+    "linux-agent",
+    "byok-adaptive",
+    "settings-map"
+   ]
+  },
+  {
+   "id": "public-usage-ms",
+   "question": "Berapa orang guna Aksara minggu ini?",
+   "expect": {
+    "first": "privacy-data"
+   },
+   "ranked": [
+    "privacy-data",
+    "provider-access",
+    "conversation-history"
    ]
   }
  ]
