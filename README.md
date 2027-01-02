@@ -93,7 +93,7 @@ Editor (Concat) handles video projects and Typewriter handles documents. The for
 
 ### Cortex
 
-Ubuntu 26.04 ARM64 runs inside the app's own sandbox, without root or a virtual machine. One terminal takes Bash commands, and **OpenCode** takes engineering tasks in everyday language after you approve them. It comes with C/C++, Rust, Go, Java, Python, Node.js, Git and FFmpeg, and has pages for SSH, GitHub, Projects, Backup, Packages, Doctor, Keyboard and Storage.
+Ubuntu 26.04 ARM64 runs inside the app's own sandbox, without root or a virtual machine. One terminal takes Bash commands, and **OpenCode** takes engineering tasks in everyday language after you approve them. It works freely inside its project and asks before commands and before files outside it. Ubuntu comes with C/C++, Rust, Go, Java, Python, Node.js, Git and FFmpeg, and has pages for SSH, GitHub, Projects, Backup, Packages, Doctor, Keyboard and Storage.
 
 Android still sets the limits: there is no systemd or full container support, and the system may stop processes when memory is low.
 
@@ -105,6 +105,7 @@ Every feature, its limits and the way a request is handled are in [Features and 
 
 ## Privacy
 
+- Aksara works right after installation, without an account. Each phone registers itself in the background with a key from its secure hardware, and gets access to the gateway one hour at a time.
 - Conversations, drafts and memory are encrypted on the phone, and keys are protected by the Android Keystore.
 - A question to a cloud model leaves the phone, with the parts of your history and memory that it needs. **Context Sharing** in Privacy turns that extra context off. The provider's own policy applies to what it receives.
 - A web search sends its search words to a search service.

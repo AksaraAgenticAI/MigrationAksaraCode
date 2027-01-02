@@ -18,6 +18,8 @@ Keep these correct when the behaviour they describe changes.
 | [Aksara Anima](AKSARA_ANIMA.md) | Bisik rig, Sara motion and renderer verification |
 | [Explore appearance regression](EXPLORE_APPEARANCE_REGRESSION.md) | Root cause, shared palette and all-theme visual evidence |
 | [Aksara Global UI Design Contract](GLOBAL_UI_DESIGN_CONTRACT.md) | Locked interface design. Read before any UI change |
+| [Aksara Sentinel](AKSARA_SENTINEL.md) | Security audit: threats, repairs with evidence, device authentication and operator steps, providers, storage, supply chain |
+| [Handover to Equilibrium](EQUILIBRIUM_HANDOVER.md) | Findings kept for project 08, not started |
 | [Permission inventory](PERMISSIONS.md) | Every Android permission: owner, moment of request, behaviour after refusal |
 | [Semakan telefon sebenar](PHYSICAL-QA.md) | What the owner checks on a real ARM64 phone, with expected results and signs of failure |
 | [Release signing](RELEASE_SIGNING.md) | Signing, owner checklist, update path and package size |

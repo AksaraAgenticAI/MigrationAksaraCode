@@ -395,6 +395,7 @@ jobs:
           mkdir -p delivery
           python3 android-native/ci/verify_local_generative_apk.py "$apk" > delivery/local-generative-apk.json
           python3 android-native/ci/prepare_bundled_speech.py verify "$apk" > delivery/speech-apk.txt
+          python3 android-native/ci/check_apk_credentials.py "$apk"
           cp "$apk" delivery/Aksara-unsigned.apk
           payload=(workstation-payload/bootstrap-arm64.tar.zst workstation-payload/workstation-manifest.json)
           if [[ "$PRIVATE_BUILD" == true ]]; then

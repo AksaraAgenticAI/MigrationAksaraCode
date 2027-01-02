@@ -28,6 +28,11 @@ test("redactor masks common provider and GitHub credentials", () => {
   assert.match(value, /REDACTED/);
   assert.doesNotMatch(value, /abcdefghijklmnopqrstuvwxyz1234567890|supersecret/);
 });
+test("a public report notifies nobody by name", () => {
+  const report = validate({ publicDisclosureConfirmed: true, title: "Please ask @octocat now", description: "Ping @some-team/security and (@another) about this please." });
+  assert.doesNotMatch(report.issueTitle + report.body, /@[A-Za-z0-9]/);
+  assert.match(report.body, /some-team\/security/);
+});
 test("handler rejects requests without confirmation before contacting GitHub", async () => {
   const result = await handler({ httpMethod: "POST", headers: {}, body: JSON.stringify({ title: "Aksara issue", description: "A sufficiently long report description." }) });
   assert.equal(result.statusCode, 400);

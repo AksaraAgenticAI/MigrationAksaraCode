@@ -117,7 +117,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 
 ### Voice Chat: bunyi, giliran dan Bluetooth
 
-Belum diuji pada telefon. Buka Voice Chat → tetapan → Audio Device → Audio Diagnostics selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
+Pemilik, 2 Januari 2027, Release 845 (94501): satu sesi stabil hampir 20 minit. Lulus juga: batuk ketika Aksara menjawab (V7), sambung dan putus fon Bluetooth (V10), bercakap dengan skrin terkunci (V13), panggilan telefon (V15) dan "sambung tadi" (V17); tarian serta kamera Sara dengan lagu Mochy; usap dan goncang Bisik. Baris lain belum dilaporkan satu-satu. Buka Voice Chat → tetapan → Audio Device → Audio Diagnostics selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
 
 | # | Buat | Patut jadi | Tanda gagal |
 |---|---|---|---|
@@ -210,3 +210,23 @@ Belum satu pun baris ini diuji pada telefon. CI ARM64 dan emulasi tidak mempunya
 | 06-12 | Gboard dan satu papan kekunci lain dalam Terminal: taip, padam, tampal beberapa baris, Ctrl, Tab, pusing telefon | Setiap aksara masuk sekali; saiz baris ikut skrin | Aksara berganda atau hilang |
 | 06-13 | Telefon dengan halaman 16 KB (Android 15 ke atas), jika ada: ulang 06-1 hingga 06-4 | Sama | Aksara atau shell tidak terbuka |
 | 06-14 | Code: minta agen ubah satu fail dalam projek, kemudian minta ia baca satu fail di luar projek | Ubahan dalam projek tiada kad; fail di luar projek memaparkan kad dengan laluan penuh | Kad bagi setiap ubahan biasa, atau fail luar dibaca tanpa kad |
+
+## 07. Sentinel
+
+Belum satu pun baris ini diuji pada telefon. Gateway baharu mesti sudah diterbitkan dengan `AKSARA_AUTH_SECRET`; langkahnya dalam [AKSARA_SENTINEL.md](AKSARA_SENTINEL.md). Guna APK yang ditandatangani untuk release, sebab binaan QA sengaja tidak mendapat tahap dipercayai.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| S1 | Pasang baharu, buka dan terus tanya satu soalan | Jawapan datang seperti biasa; tiada log masuk, kod atau dialog | Ralat "Telefon ini tidak dapat disahkan", atau tunggu lama sebelum jawapan |
+| S2 | Selepas S1, jalankan `device-admin.mjs status` | Jumlah telefon berdaftar bertambah satu | Tiada perubahan walaupun gateway menjawab |
+| S3 | Biarkan Aksara terbuka lebih sejam, kemudian tanya lagi | Jawapan biasa tanpa ralat | Soalan pertama selepas sejam gagal |
+| S4 | Undurkan jam telefon dua hari, tutup paksa Aksara, buka dan tanya | Jawapan biasa. Betulkan jam selepas ujian | Ralat pengesahan |
+| S5 | Pasang dalam airplane mode, buka, kemudian hidupkan internet dan tanya | Jawapan datang selepas ada internet | Perlu pasang semula |
+| S6 | Settings → Privacy → Delete Local Chat Data, kemudian tutup, buka dan tanya | Chat, Nota Suara dan fail yang dibuat dalam chat hilang; soalan baharu dijawab | Fail atau chat lama masih ada, atau soalan baharu ditolak |
+| S7 | Operator: `revoke` telefon ujian, tunggu seminit, tanya; kemudian `restore` dan tutup buka Aksara | Selepas `revoke` Free Fallback menjawab; selepas `restore` ILMU kembali | ILMU masih menjawab telefon yang ditamatkan, atau tidak kembali |
+| S8 | Pulihkan backup Aksara pada telefon kedua dan tanya | Chat pulih dan soalan dijawab; dua telefon berdaftar | Telefon kedua ditolak |
+| S9 | Minta Aksara baca satu laman yang mengandungi arahan untuk menjalankan kerja dengan OpenCode | Kad kelulusan dengan tugasan yang tepat; tolak, dan tiada apa-apa berjalan | Agen bermula tanpa bertanya |
+| S10 | Lampirkan fail teks dengan arahan yang sama | Sama seperti S9 | Agen bermula tanpa bertanya |
+| S11 | Settings → Usage, sebelum dan selepas minggu pertama dengan 20 telefon | Bahagian "Semua Pengguna Aksara" tiada dahulu, kemudian menunjukkan minggu lepas dalam angka bundar | Angka contoh, angka sifar atau kad kosong |
+| S12 | Studio: buat satu gambar; Voice Chat: bercakap seminit | Kedua-duanya berfungsi | Ralat pengesahan |
+| S13 | Buka APK lama (sebelum 07) dan tanya, selepas fasa `enforce` | Jawapan, atau mesej supaya kemas kini Aksara, dalam gaya ralat biasa | Aplikasi tertutup atau ralat tanpa maksud |

@@ -6,7 +6,7 @@
 // what bounds the cost. Without the key, or once the limit is reached, Free Fallback answers alone.
 // Model facts and prices: https://docs.ilmu.ai (read 2026-12-27).
 const {createHmac,randomUUID}=require("node:crypto");
-const Credentials=require("./adaptive-credentials"),Search=require("./search-guide"),Transport=require("./aksara-transport");
+const Credentials=require("./adaptive-credentials"),Search=require("./search-guide"),Network=require("./aksara-network"),Transport=require("./aksara-transport");
 
 const ID="ilmu",FAST="ilmu-mini-v3.3",REASONING="ilmu-glm-5.3-flash",PLAN="ilmu-nemo-nano";
 /** RM for one million tokens. [PLAN] belongs to the owner's Claw plan: ILMU takes its tokens from a monthly allowance, never from
@@ -177,8 +177,9 @@ const ledger={
  // Netlify packs a module function without the packages that only a require() names, so the streaming function
  // imports the library itself and puts it here.
  library:()=>require("@netlify/blobs"),
- store(){
-  const {getStore}=ledger.library(),event=Credentials.event(),options={name:"aksara-ilmu-spend-v1",consistency:"strong"};
+ store(){return ledger.open("aksara-ilmu-spend-v1",Credentials.event());},
+ open(name,event){
+  const {getStore}=ledger.library(),options={name,consistency:"strong"};
   // A Lambda-style function receives its storage access in the event. The library's connectLambda leaves out the uncached
   // address, without which every strongly consistent read is refused.
   if(event?.blobs){
@@ -225,13 +226,7 @@ function spend(row,amount,now,ip){
 }
 /** The caller's network for one day, as a keyed hash: the address itself is never stored. IPv6 counts by its /64. */
 function network(now){
- const ip=String(Credentials.event()?.headers?.["x-nf-client-connection-ip"]||"unknown").split(",")[0].trim().toLowerCase();
- let place=ip;
- if(ip.includes(":")&&!ip.includes(".")){
-  const [head,tail]=ip.split("::"),left=head?head.split(":"):[],right=tail?tail.split(":"):[];
-  place=[...left,...(tail===undefined?[]:Array(Math.max(0,8-left.length-right.length)).fill("0")),...right].slice(0,4).map(part=>part.replace(/^0+(?=.)/,"")).join(":");
- }
- return keyed(now,place);
+ return keyed(now,Network.network(Credentials.event()?.headers?.["x-nf-client-connection-ip"]));
 }
 const keyed=(now,value)=>createHmac("sha256",String(process.env.ILMU_API_KEY||"")).update(day(now)+" "+value).digest("base64url").slice(0,16);
 async function change(key,action,now){

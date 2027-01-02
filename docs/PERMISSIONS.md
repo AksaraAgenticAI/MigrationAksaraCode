@@ -70,3 +70,7 @@ Each asks for its own permissions, from its own screen, when its feature is used
 - `tests/aksara-storage-access.test.cjs`: launch contains no permission request; storage access stays in Cortex.
 - Packaged release manifest permission/export policy is verified in CI, not inferred from the main source manifest alone.
 - Dialog behaviour differs between manufacturers and still needs a check on a physical phone.
+
+## Without a permission
+
+The phone's registration with the Aksara gateway uses a key in the Android Keystore. It needs no permission and shows nothing. Android's attestation for it names the application, its signing certificate and the state of the system; Aksara does not ask for serial numbers or other device identifiers.

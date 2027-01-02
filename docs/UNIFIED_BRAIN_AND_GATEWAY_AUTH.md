@@ -64,13 +64,14 @@ the test fails when its source file disappears, its section stops naming it, or 
 notice a new feature inside an existing package that nobody adds to the inventory; reviewers must ask for the row.
 
 ## Installation identity (operator-funded gateway)
-- `POST /.netlify/functions/aksara-installation` returns a signed, anonymous token. Android attaches it as `X-Aksara-Installation`.
-- Environment: `AKSARA_AUTH_SECRET` (>= 32 characters) enables it; `AKSARA_AUTH_MODE` is `observe` (default once a secret exists:
-  per-installation limits, nothing rejected) or `enforce` (requests without a valid token get 401). Move to `enforce` only after
-  the first release carrying the token is the dominant client. `enforce` without a usable secret answers 503, and an unknown mode
-  counts as `enforce`. Large uploads are covered too; builds up to 800 do not send the token there.
-- This is not device attestation. Anyone can mint a token (rate limited per IP), so it narrows abuse from per-IP to per-installation.
-  Hardware-backed attestation (Play Integrity) needs a Google Cloud project and is not configured here.
+- Each phone registers by itself with a key of its Android Keystore and gets access for one hour. Requests carry it as
+  `X-Aksara-Installation`, with a proof for that one request in `X-Aksara-Proof`. Endpoint: `POST /.netlify/functions/aksara-installation`
+  (`challenge`, `enroll`, `renew`, `rotate`, `revoke`, `operator`; a request without an action still returns the older token until its end).
+  The texts both sides sign are in `contracts/aksara-device-proof.json`.
+- Environment: `AKSARA_AUTH_SECRET` (at least 32 characters) is required in production. Without it the production build stops, and a
+  running gateway answers protected routes with 503. `AKSARA_AUTH_MODE` is `observe` (default), `enforce` or `off`; an unknown mode counts as
+  `enforce`. `AKSARA_AUTH_LEGACY=deny` ends the older tokens. From 1 May 2027 both are ignored: only registered phones are served.
+- Phases, operator steps, rotation, rollback and what attestation proves: [AKSARA_SENTINEL.md](AKSARA_SENTINEL.md).
 - Shared guard: active automatically when `AKSARA_V5_REDIS_REST_URL` is set (`AKSARA_V5_GLOBAL_GUARD=false` opts out).
   `AKSARA_V5_PER_MINUTE` and the optional `AKSARA_V5_PER_DAY` apply per installation, falling back to IP.
 - Studio quota and `STUDIO_MAX_LEASES` (default 2, max 16) use the same identity.

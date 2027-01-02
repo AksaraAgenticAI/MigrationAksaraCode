@@ -117,7 +117,7 @@ async function handler(event){
  if(r.purpose==="health"){
   const target=p.probeProvider===undefined?"":p.probeProvider;
   if(target!==""&&(!PROVIDERS.includes(target)||p.probe!==true))return response(400,{error:"Invalid provider probe target."});
-  const healthIdentity=Auth.identify(event,Credentials.env());
+  const healthIdentity=await Auth.resolve(event,Credentials.env());
   const verified=Boolean(healthIdentity.installation);
   // Detailed diagnostics are for verified installations only. Unauthenticated
   // callers receive a minimal cached status and cannot trigger provider work,
@@ -149,12 +149,12 @@ async function handler(event){
    freeModels:{status:"unavailable",models:[],total:0},
    providers:snapshot.providers.map(row=>({id:row.id,status:row.status,...(row.model?{model:row.model}:{})}))
   };
-  return response(200,{...visible,ilmu:{...(rests?{state:"resting",reason:rests}:{state:Ilmu.state()}),...(left?{usage:left}:{})},providerCatalog:verified?providerCatalog:[],probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
+  return response(200,{...visible,installationAuth:{configured:Auth.configured(Credentials.env()),recognised:verified},ilmu:{...(rests?{state:"resting",reason:rests}:{state:Ilmu.state()}),...(left?{usage:left}:{})},providerCatalog:verified?providerCatalog:[],probeTarget:target,probeStatus:p.probe!==true?"not_requested":!probe?"restricted_or_rate_limited":(target?rows.some(row=>row.id===target):rows.length>0)?"completed":"no_eligible_provider"});
  }
  if(!flags.aiEnabled)return response(503,{code:"NATIVE_MAINTENANCE",error:"Native Gateway dalam penyelenggaraan."});
- const who=Auth.identify(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
+ const who=await Auth.resolve(event,Credentials.env()),ip=who.key,denied=Auth.gate(who);
  if(denied)return response(denied.status,{code:denied.code,error:denied.error});
- if(throttle(ip,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?say("Too many messages for now.","Had permintaan chat native sementara."):say("Too many background requests for now.","Had kerja tambahan native sementara."),retryAfterSeconds:60});
+ if(throttle(ip,r.purpose)&&Auth.note(who,r.purpose))return response(429,{code:"NATIVE_INGRESS_RATE_LIMIT",error:r.purpose==="chat"?say("Too many messages for now.","Had permintaan chat native sementara."):say("Too many background requests for now.","Had kerja tambahan native sementara."),retryAfterSeconds:60});
  if(GlobalGuard.active(Credentials.env())){try{await GlobalGuard.reserve({ip,purpose:r.purpose,signal:event.signal});}catch(e){return response(e.status===429?429:503,{code:e.status===429?"NATIVE_SHARED_RATE_LIMIT":"NATIVE_SHARED_GUARD_UNAVAILABLE",error:say("The limit is reached, or the quota check is unavailable.","Had atau kawalan kuota tidak tersedia."),retryAfterSeconds:e.retryAfterSeconds||60});}}
  // A tool-only invocation must never silently become model inference.
  if(p.calculatorOnly===true){

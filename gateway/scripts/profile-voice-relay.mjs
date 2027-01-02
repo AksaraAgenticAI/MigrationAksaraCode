@@ -17,6 +17,7 @@ await writeFile(baselineUrl,source,{flag:"wx"});
 try{
  const {handleTts:baseline}=await import(baselineUrl.href);
  const {handleTts:candidate}=await import("../netlify/server/voice.mjs");
+ process.env.AKSARA_GATEWAY_CONTEXT="test";
  const env={ILMU_API_KEY:"offline-fixture",AKSARA_AUTH_MODE:"enforce",AKSARA_AUTH_SECRET:"offline-profile-secret-at-least-32-bytes",AKSARA_V5_GLOBAL_GUARD:"false"};
  const token=Auth.mint(env).token;
  const samples=60,frameBytes=3840,frameCount=60; // 40ms frames, 2.4s PCM48 at pace not simulated here.

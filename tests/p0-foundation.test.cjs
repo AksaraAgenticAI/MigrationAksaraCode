@@ -206,7 +206,9 @@ test("JitPack admits the existing required modules individually and stays restri
 test("installation recovery joins an existing mint instead of losing the first request to its cooldown",()=>{
  const token=read("android-native/app/src/main/java/my/aksara/nativeapp/core/network/InstallationToken.kt");
  assert.match(token,/fun refreshAsync\(\) \{ beginMint\(\) \}/);
- assert.ok(token.indexOf("inFlight?.let { return@synchronized it }")<token.indexOf("now-lastAttempt<RETRY_AFTER_MS"));
- assert.match(token,/beginMint\(\)\?\.get\(20,TimeUnit.SECONDS\)/);
+ const joins=token.indexOf("inFlight?.let { return@synchronized it }"),cooldown=token.indexOf("now-lastAttempt in 0 until RETRY_AFTER_MS");
+ assert.ok(joins>0&&cooldown>joins);
+ assert.match(token,/beginMint\(\)\?\.get\(milliseconds,TimeUnit\.MILLISECONDS\)/);
+ assert.match(token,/val fresh = awaitToken\(REFUSED_WAIT_MS\)/);
  assert.match(token,/response.code == 401 && repeatable/);
 });

@@ -154,7 +154,8 @@ internal class PublicProviderHealth(
     private fun pause(id:String,http:Int?,reason:String,s:State,at:Long):Long=when(http){
         // Waiting out a silent model takes minutes, so it is not offered the very next question.
         null->if(reason=="timeout")2*MINUTE_MS else 20_000L
-        401,403->HOUR_MS
+        // The gateway means this phone, which registers in the background and is done in a moment.
+        401,403->if(id==GATEWAY&&http==401)20_000L else HOUR_MS
         // A model that asks for payment is never asked again today, whatever its catalogue said.
         402->DAY_MS
         404,410->6*HOUR_MS

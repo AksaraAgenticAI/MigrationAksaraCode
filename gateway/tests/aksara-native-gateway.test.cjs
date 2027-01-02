@@ -84,26 +84,33 @@ test("credential-free release verification keeps static contract but cannot invo
  }
 });
 
-test("the unchanged release verifier passes the real native health handler without credentials",()=>{
+test("the release verifier passes the real handlers without credentials, and only when a registered phone is recognised",()=>{
  const {spawnSync}=require("node:child_process"),path=require("node:path");
- const gateway=path.resolve(__dirname,"../netlify/functions/aksara-native-chat.js"),script=path.resolve(__dirname,"../../scripts/verify-native-gateway.cjs");
- const code=`
- const assert=require("node:assert/strict"),G=require(${JSON.stringify(gateway)});
- let count=0;
+ const at=name=>JSON.stringify(path.resolve(__dirname,"../netlify/functions/"+name)),script=path.resolve(__dirname,"../../scripts/verify-native-gateway.cjs");
+ const run=dropProof=>spawnSync(process.execPath,["-e",`
+ const assert=require("node:assert/strict"),G=require(${at("aksara-native-chat.js")}),I=require(${at("aksara-installation.js")}),D=require(${at("lib/aksara-device.js")});
+ const rows=new Map(),calls=[];
+ D.openStore=()=>({getWithMetadata:async key=>rows.has(key)?{data:rows.get(key),etag:"e"}:null,setJSON:async(key,value)=>{rows.set(key,value);return {modified:true};}});
  global.fetch=async(url,opts)=>{
-  assert.equal(url,"https://aksara-native-gateway.netlify.app/.netlify/functions/aksara-native-chat");
-  assert.equal(++count,1); assert.equal(opts.method,"POST");
-  assert.ok(!Object.keys(opts.headers).some(key=>key.toLowerCase()==="x-aksara-installation"||key.toLowerCase()==="authorization"));
-  const body=JSON.parse(opts.body);assert.equal(body.nativePlan.purpose,"health");assert.notEqual(body.probe,true);
-  const res=await G.handler({httpMethod:opts.method,headers:opts.headers,body:opts.body});
+  const {origin,pathname}=new URL(url),body=JSON.parse(opts.body);
+  assert.equal(origin,"https://aksara-native-gateway.netlify.app");assert.equal(opts.method,"POST");
+  const headers=Object.fromEntries(Object.entries(opts.headers).map(([key,value])=>[key.toLowerCase(),value]));
+  assert.ok(!headers.authorization);calls.push(body.action||body.nativePlan.purpose+(headers["x-aksara-proof"]?" with proof":""));
+  if(${dropProof})delete headers["x-aksara-proof"];
+  if(!body.action)assert.notEqual(body.probe,true);
+  const res=await (pathname.endsWith("/aksara-installation")?I:G).handler({httpMethod:opts.method,path:pathname,headers,body:opts.body});
   return new Response(res.body,{status:res.statusCode,headers:res.headers});
  };
+ process.on("exit",()=>console.log(calls.join(", ")));
  process.argv.push("--contract-only");require(${JSON.stringify(script)});
- `;
- const result=spawnSync(process.execPath,["-e",code],{encoding:"utf8",timeout:15_000,
+ `],{encoding:"utf8",timeout:15_000,
   env:{...process.env,AKSARA_AUTH_SECRET:"fixture-installation-secret-at-least-32-bytes",AKSARA_AUTH_MODE:"enforce",
    AKSARA_REQUIRE_NATIVE_REVISION:"5",AKSARA_NATIVE_ALLOW_SYNTHETIC_PROBE:"true",OPENROUTER_API_KEY:"fixture-not-a-real-key"}});
- assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/Native gateway release contract verified/);
+ const good=run(false);
+ assert.equal(good.status,0,good.stderr);assert.match(good.stdout,/Native gateway release contract verified/);
+ assert.match(good.stdout,/health, challenge, enroll, health with proof/);
+ const blind=run(true);
+ assert.equal(blind.status,1);assert.match(blind.stderr,/does not recognise a registered phone/);
 });
 
 test("plan fields the client no longer sends change nothing, with or without private context",()=>{

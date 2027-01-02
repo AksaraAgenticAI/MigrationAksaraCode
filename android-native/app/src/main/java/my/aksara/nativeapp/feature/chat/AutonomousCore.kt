@@ -47,6 +47,9 @@ internal object AutonomousCore {
             else->throw IllegalArgumentException("Task mode is not supported.")
         }
     }
+    /** Whether this proposal may end at the coding agent in Cortex, which runs commands. The other tasks only write a file. */
+    fun mayRunCommands(action:my.aksara.nativeapp.core.network.NativeActionDirective):Boolean=action.action=="task.run"&&
+        runCatching{typed(action.args.optString("mode"),action.prompt).agent in setOf(Agent.AUTO,Agent.MEDIA_AGENT,Agent.PROJECT_AGENT)}.getOrDefault(true)
     /** A fixed on-device conversion of the attached file; see [NativeExecutionIntent]. */
     fun onDevice(text:String):Task{
         val q=text.trim()
