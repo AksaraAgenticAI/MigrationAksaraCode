@@ -58,8 +58,6 @@ internal object Mat {
         out[o + 8] = 2 * (x * z + y * w) * sz; out[o + 9] = 2 * (y * z - x * w) * sz; out[o + 10] = (1 - 2 * (x * x + y * y)) * sz; out[o + 11] = 0f
         out[o + 12] = t[ti]; out[o + 13] = t[ti + 1]; out[o + 14] = t[ti + 2]; out[o + 15] = 1f
     }
-    /** Camera at ([x], [y], [z]) looking straight along -Z; allocates. */
-    fun view(x: Float, y: Float, z: Float): FloatArray = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, -x, -y, -z, 1f)
     fun perspective(fovDegrees: Float, aspect: Float, near: Float, far: Float): FloatArray {
         val f = 1 / tan(fovDegrees * PI.toFloat() / 360)
         return floatArrayOf(f / aspect, 0f, 0f, 0f, 0f, f, 0f, 0f, 0f, 0f, (far + near) / (near - far), -1f, 0f, 0f, 2 * far * near / (near - far), 0f)

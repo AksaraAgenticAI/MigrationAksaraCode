@@ -285,19 +285,28 @@ internal class SaraCamera(val lens: FloatArray, val view: FloatArray, val middle
         /** What is left of the height when the camera has come close. */
         private const val CLOSE = .64f
         /** Where her own camera stands now. */
-        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, her: SaraActor) = of(rig, aspect, shot, her.wide, her.sway, her.close, her.orbit, her.pan)
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, her: SaraActor) = of(rig, aspect, shot, her.wide, her.sway, her.close, her.orbit, her.pan, her.tilt, her.roll, her.lens, her.seen, her.drop, if (her.room) (her.wide / .6f).coerceAtMost(1f) else 0f)
+        fun head(shot: SaraShot, her: SaraActor) = head(shot, her.wide, her.close) + her.drop
         /** The height of the picture in her metres. A narrow one steps back, so the arms stay in it; further for a dance ([arms]), which needs more room than a talk. */
         private fun high(shot: SaraShot, aspect: Float, arms: Float) = shot.height * max(1f, (shot.aspect + (DANCE.getValue(shot) - shot.aspect) * arms) / aspect)
         private val DANCE = mapOf(SaraShot.WAIST to 1.05f, SaraShot.BUST to SaraShot.BUST.aspect, SaraShot.WHOLE to .85f)
-        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f, arms: Float = 0f, close: Float = 0f, orbit: Float = 0f, pan: Float = 0f): SaraCamera {
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f, arms: Float = 0f, close: Float = 0f, orbit: Float = 0f, pan: Float = 0f, tilt: Float = 0f, roll: Float = 0f, lens: Float = 1f, seen: Float = 1f, drop: Float = 0f, above: Float = 0f): SaraCamera {
             // Each moment of the way makes her smaller by the same part.
-            val high = rig.scale * high(shot, aspect, arms) * (high(SaraShot.WHOLE, aspect, arms) / high(shot, aspect, arms)).pow(wide) * CLOSE.pow(close * (1 - wide))
-            val far = high / 2 / kotlin.math.tan(FOV * Math.PI.toFloat() / 360)
-            val y = rig.eyes - high * (.5f - head(shot, wide, close))
+            val high = rig.scale * high(shot, aspect, arms) * (high(SaraShot.WHOLE, aspect, arms) / high(shot, aspect, arms)).pow(wide) * CLOSE.pow(close * (1 - wide)) * seen
+            // A wider lens stands nearer, so that she stays as large; what is behind and before her changes.
+            val angle = FOV * lens; val far = high / 2 / kotlin.math.tan(angle * Math.PI.toFloat() / 360)
+            val below = high * (.5f - head(shot, wide, close) - drop)
+            // [above]: it stands at least as high as her hips and looks down from there, however much of her it shows.
+            val down = max(tilt, above * ((rig.hips - rig.eyes + below) / far).coerceIn(0f, .2f)); val y = rig.eyes - below / cos(down)
             // Round her at the height where it stands: never from below. A file of version 0 faces the other way.
             val round = orbit + if (rig.model.first) 0f else PI.toFloat(); val c = cos(round); val s = sin(round); val view = FloatArray(16)
-            Mat.mul(view, 0, Mat.view(pan * rig.scale, y, far), 0, floatArrayOf(c, 0f, -s, 0f, 0f, 1f, 0f, 0f, s, 0f, c, 0f, 0f, 0f, 0f, 1f), 0)
-            return SaraCamera(Mat.perspective(FOV, aspect, far * .3f, far * 3), view, y, high, wide)
+            // Turned, sunk to the height it looks at, tilted down over her and slanted, and then as far away as it stands.
+            val ct = cos(down); val st = sin(down); val cr = cos(roll); val sr = sin(roll); val px = -pan * rig.scale
+            val x0 = c; val x2 = s; val y0 = st * s; val y2 = -st * c; val z0 = -ct * s; val z2 = ct * c
+            view[0] = cr * x0 - sr * y0; view[4] = -sr * ct; view[8] = cr * x2 - sr * y2; view[12] = cr * px + sr * ct * y
+            view[1] = sr * x0 + cr * y0; view[5] = cr * ct; view[9] = sr * x2 + cr * y2; view[13] = sr * px - cr * ct * y
+            view[2] = z0; view[6] = st; view[10] = z2; view[14] = -st * y - far; view[15] = 1f
+            return SaraCamera(Mat.perspective(angle, aspect, far * .3f, far * 3), view, y, high, wide)
         }
     }
 }

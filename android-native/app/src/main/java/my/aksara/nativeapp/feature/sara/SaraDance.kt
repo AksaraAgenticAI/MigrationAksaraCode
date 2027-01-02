@@ -131,6 +131,11 @@ internal class SaraDance(seed: Int) {
     /** She shows her back or is on the way: nobody can meet her eyes. */
     val away get() = abs(sin(spin / 2))
 
+    /** For the camera: the time of the dance and its pace, and which way she turns right now. */
+    val beat get() = step
+    val pace get() = rate
+    val turning get() = if (turnAt.isNaN()) 0f else turnWay
+
     private fun ease(now: Float, to: Float, r: Float, dt: Float) = now + (to - now) * (1 - exp(-r * dt))
 
     /**

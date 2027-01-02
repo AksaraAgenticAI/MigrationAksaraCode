@@ -37,6 +37,13 @@ internal class SaraActor(seed: Int = 7) {
     @Volatile var close = 0f; private set
     @Volatile var orbit = 0f; private set
     @Volatile var pan = 0f; private set
+    /** And what the director adds: how far it looks down, its slant, its lens, how much is seen, and how far her eyes come down. */
+    @Volatile var tilt = 0f; private set
+    @Volatile var roll = 0f; private set
+    @Volatile var lens = 1f; private set
+    @Volatile var seen = 1f; private set
+    @Volatile var drop = 0f; private set
+    internal val director = SaraDirector(Random(seed xor 90_001))
     private var round = 0f; private var follow = 0f; private var closeSpeed = 0f; private var orbitSpeed = 0f; private var panSpeed = 0f; private var visit = -9.0; private var angle = 0f; private var angleAt = 0.0; private var hears = false; private var hearsUntil = 0.0
     private var wideSpeed = 0f; private var far = false; private var farAt = -9.0; private var nearAt = -9.0
     /** How loud she speaks, 0 to 1. */
@@ -211,7 +218,7 @@ internal class SaraActor(seed: Int = 7) {
         val headX = when { thinking -> -.09f; hears -> .035f; mood == Mood.SAD -> .1f; else -> 0f } + nod + mien[Look.TENDER] * .05f + mien.away * .07f - mien[Look.BRIGHT] * .045f - mien[Look.LAUGH] * .08f - mien[Look.TEASE] * .05f + mien[Look.POUT] * .06f + acts.head[0] -
             // A wide vowel takes the head back a little, a shout in a chorus further.
             (if (speaking) (lips[0] + .5f * lips[4]) * (.03f + .05f * shout) else 0f)
-        val headY = if (thinking) side * .16f else attention.x * .22f + (if (touch) 0f else glanceX * .1f + mien.away * mien.side * .13f) - orbit * .45f - mien.side * (.17f * mien[Look.GLANCE] + .06f * mien[Look.SLY]) + acts.head[1]
+        val headY = if (thinking) side * .16f else attention.x * .22f + (if (touch) 0f else glanceX * .1f + mien.away * mien.side * .13f) - orbit * (.45f + .2f * sway) - mien.side * (.17f * mien[Look.GLANCE] + .06f * mien[Look.SLY]) + acts.head[1]
         val headZ = when { hears -> side * .12f; thinking -> side * .06f; mood == Mood.HAPPY -> side * .07f; else -> side * .02f } +
             mien.side * (.03f * mien[Look.SMILE] + .11f * mien[Look.CURIOUS] + .07f * mien[Look.TENDER] + .05f * mien[Look.SHY] + .07f * mien[Look.PUZZLED] + .1f * mien[Look.TEASE] + .09f * mien[Look.WINK] + .05f * mien[Look.LAUGH] + .06f * mien[Look.SLY] - .06f * mien[Look.MUSE]) + acts.head[2]
         // Somebody who listens nods now and then, once and a little again.
@@ -367,7 +374,11 @@ internal class SaraActor(seed: Int = 7) {
         glide(round, orbitSpeed, if (!room || touch || near || hears || speaking && !singing) 0f else angle * (if (sway > .5f) 1f else .7f), .55f).let { round = it.first; orbitSpeed = it.second }
         glide(follow, panSpeed, if (room) pose.shift * (if (dancing.feet.pace > .02f || acts.roam != 0f) .4f else .7f) else 0f, 1.6f).let { follow = it.first; panSpeed = it.second }
         // A dance seen from near fills the picture: there the camera keeps still.
-        val free = 1 - sway * (1 - wide); orbit = round * free; pan = follow * free
+        val free = 1 - sway * (1 - wide); 
+        director.step(dt, room && !touch, near || hears || thinking, speaking && !singing, sway, wide, far && wide > .88f, dancing.outside > .05f, dancing.beat, dancing.pace, dancing.open, dancing.laugh > .4f || dancing.wow > .4f, dancing.turning, acts.now, acts.side)
+        orbit = (round * free * (1 - .6f * sway) + director.round).coerceIn(-.62f, .62f); // Where a finger leads her, there the camera goes along, also near.
+        pan = follow * max(free, dancing.led) + director.side * free
+        tilt = director.tilt; roll = director.roll; lens = director.lens; seen = director.seen; drop = director.drop
     }
 
     private fun hands() {
@@ -506,7 +517,7 @@ internal class SaraActor(seed: Int = 7) {
         val down = smooth(bow * 1.4f - .35f) * (if (acts.head[0] > 0f) 1f else 0f); gaze += (down - gaze) * (1 - exp(-7 * dt))
         // A muse looks up and aside.
         val muse = mien[Look.MUSE]
-        pose.lookLeft = eyeX * (1 - gaze) + .55f * muse * mien.side - orbit * 2f - sum(1, Bone.HEAD) - dancing.turned * (1 - sway) + dancing.sidelong * .8f; pose.lookUp = eyeY * (1 - gaze) + .6f * muse + (sum(0, Bone.HEAD) + .8f * bow) * (1 - gaze) - .55f * gaze + .5f * mien[Look.SLY]
+        pose.lookLeft = eyeX * (1 - gaze) + .55f * muse * mien.side - orbit * 2f - sum(1, Bone.HEAD) - dancing.turned * (1 - sway) + dancing.sidelong * .8f; pose.lookUp = eyeY * (1 - gaze) + .6f * muse + tilt * 1.6f + (sum(0, Bone.HEAD) + .8f * bow) * (1 - gaze) - .55f * gaze + .5f * mien[Look.SLY]
         // Irises are small in a fright and wide for what she likes; a little slack, so they settle after every jump of the eyes.
         val fright = if (mood == Mood.SURPRISED) exp(-(time - feltAt) / 1.2).toFloat() else 0f
         val want = (1f + .13f * maxOf(mien[Look.CURIOUS], mien[Look.TENDER], maxOf(mien[Look.BRIGHT], mien[Look.GRIN], if (mood == Mood.HAPPY) .7f else 0f)) - .34f * maxOf(mien[Look.SHOCK], .8f * fright, .55f * mien[Look.WOW]) - .10f * maxOf(mien[Look.NERVOUS], mien[Look.OOPS], mien[Look.SLY])).coerceIn(.64f, 1.14f)
