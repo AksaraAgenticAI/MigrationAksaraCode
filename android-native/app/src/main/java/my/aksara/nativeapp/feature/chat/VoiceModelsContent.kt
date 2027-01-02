@@ -43,14 +43,14 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         SpeechEngineSelector("ILMU AI",true,speechEngine==SpeechEngine.ILMU,!chatBusy,"waveform"){
             BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU
         }
+        // It hears that somebody speaks and writes no words, so it works beside the chosen engine and is no choice.
+        AksaraSettingsLine("Silero Engine","voice",null){}
         SpeechEngineSelector("Sherpa ONNX Engine",sherpaReady,speechEngine==SpeechEngine.SHERPA,!chatBusy,"microchip"){
             BundledSpeech.select(app,SpeechEngine.SHERPA);speechEngine=SpeechEngine.SHERPA
         }
         SpeechEngineSelector("Android Speech Engine",androidReady,speechEngine==SpeechEngine.ANDROID,!chatBusy,"phone"){
             BundledSpeech.select(app,SpeechEngine.ANDROID);speechEngine=SpeechEngine.ANDROID
         }
-        // It hears that somebody speaks and writes no words, so it works beside the engine chosen above and is no choice.
-        AksaraSettingsLine("Silero Engine","voice",null){}
         }
         speechSettings()
     }else AksaraSettingsCluster(readable=true){
@@ -114,6 +114,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     }
     AksaraText(uiLabel("Speech Engine","Enjin pertuturan"),size=16f,weight=600)
     VoiceDiagnosticRow("ILMU AI",if(BundledSpeech.engine(app)==SpeechEngine.ILMU)"Selected" else "Available to select")
+    VoiceDiagnosticRow("Silero Engine","Built-in")
     VoiceDiagnosticRow("Sherpa ONNX Engine",if(BundledSpeech.isAvailable(app)) {
         if(BundledSpeech.engine(app)==SpeechEngine.SHERPA)"Selected" else "Built-in"
     } else "Unavailable")
@@ -124,7 +125,6 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
         BundledSpeech.engine(app)==SpeechEngine.ANDROID->"Selected"
         else->"Available to select"
     })
-    VoiceDiagnosticRow("Silero Engine","Built-in")
     VoiceDiagnosticRow(uiLabel("System Speech Fallback","Sandaran pertuturan sistem"),if(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(app))"On" else "Off")
     AksaraText(uiLabel("Translation","Terjemahan"),size=16f,weight=600)
     val malayPackaged=remember{LocalVoiceTranslation.isMalayPackaged(app)}
