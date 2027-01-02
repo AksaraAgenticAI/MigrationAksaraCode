@@ -154,7 +154,7 @@ internal fun AksaraSettings(
                                     VoiceModelsContent(state.busy){
                                         var fallbackAllowed by remember{mutableStateOf(my.aksara.nativeapp.feature.voice.SpeechFallbackConsent.allowed(context))}
                                         AksaraSettingsCluster {
-                                            AksaraCompactSelector(uiLabel("Microphone Mode","Mod mikrofon"),listOf("Hands-free","Push-to-Talk"),if(pushToTalk)"Push-to-Talk" else "Hands-free",icon="microphone"){choice->
+                                            AksaraCompactSelector(uiLabel("Microphone Mode","Mod mikrofon"),listOf("Hands-free","Push-to-Talk"),if(pushToTalk)"Push-to-Talk" else "Hands-free"){choice->
                                                 pushToTalk=choice=="Push-to-Talk"
                                                 preferences.edit().putBoolean("push_to_talk",pushToTalk).apply()
                                             }
