@@ -356,7 +356,7 @@ private fun month(at:Long,english:Boolean):String {
     AksaraText(value,Modifier.weight(1f).padding(vertical=5.dp),size=13f,line=18f,weight=550,textAlign=TextAlign.End)
 }
 @Composable private fun Buttons(vararg buttons:Pair<String,()->Unit>)=Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    buttons.forEach{(label,act)->AksaraButton(label,act,Modifier.weight(1f),size=14f,height=44.dp,radius=22.dp)}}
+    buttons.forEach{(label,act)->AksaraButton(label,act,Modifier.weight(1f),size=14f,height=44.dp,radius=22.dp,fit=true)}}
 
 @Composable private fun NodeSheet(tab:GraphTab,page:GraphPage,at:Int,steps:Int,onSteps:(Int)->Unit,count:Int,english:Boolean,actions:GraphActions,onConnect:()->Unit,onClose:()->Unit){
     val graph=page.graph;val node=graph.nodes[at];val context=LocalContext.current
@@ -418,7 +418,7 @@ private fun list(node:GraphNode)=OpenSourceList.entries.firstOrNull{SourceGraph.
             },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Mark(palette.of(node,false),ring(node.kind))
                 AksaraText(node.label,Modifier.weight(1f),size=13.5f,line=18f,weight=550,maxLines=1,overflow=TextOverflow.Ellipsis)
-                if(path!=null)AksaraText(if(link==null)uiLabel("start","mula") else if(!link.near)uiLabel("came from","datang dari") else if(link.score>=1f)uiLabel("disagrees","bercanggah") else uiLabel("close in meaning","maksud hampir"),size=12f,line=16f,color=AksaraUnifiedGlass.secondary)
+                if(path!=null)AksaraText(if(link==null)uiLabel("start","mula") else if(!link.near&&(node.kind==GraphKind.TOPIC||graph.nodes[rows[place-1]].kind==GraphKind.TOPIC))uiLabel("topic","topik") else if(!link.near)uiLabel("came from","datang dari") else if(link.score>=1f)uiLabel("disagrees","bercanggah") else uiLabel("close in meaning","maksud hampir"),size=12f,line=16f,color=AksaraUnifiedGlass.secondary)
             }
         }
         Buttons(uiLabel("Open Dreaming Memory","Buka Dreaming Memory") to actions.memory)

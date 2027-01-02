@@ -178,8 +178,12 @@ internal enum class AksaraTypeRole(val size:Float,val line:Float,val weight:Int)
 object AksaraSpacing { val shellSide = 7.dp; val shellBottom = 7.dp; val headerTop = 10.dp; val dialogPadding = 15.dp; val modalContentGap = 6.dp; val settingsClusterVertical = 5.dp; val pageGroupGap = 11.dp }
 @Composable fun AksaraText(text: String, modifier: Modifier = Modifier, size: Float = 14f, line: Float = size * 1.6f,
     weight: Int = 400, color: Color = AksaraColors.text, tracking: Float = 0f, family:FontFamily=if(LocalFluidityEnabled.current) FluidityTypography.body else AksaraTypography.body,readable:Boolean=false,maxLines:Int=Int.MAX_VALUE,softWrap:Boolean=true,
-    overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false) {
-    BasicText(text, modifier, style = aksaraResolvedTextStyle(size,line,weight,color,tracking,family,readable,textAlign,tabularNums),maxLines=maxLines,softWrap=softWrap,overflow=overflow)
+    overflow:androidx.compose.ui.text.style.TextOverflow=androidx.compose.ui.text.style.TextOverflow.Clip, textAlign:androidx.compose.ui.text.style.TextAlign=androidx.compose.ui.text.style.TextAlign.Start, tabularNums:Boolean=false,
+    /** The smallest size a label may take when its place is too narrow; it keeps its size without it. */
+    least:Float?=null) {
+    val style=aksaraResolvedTextStyle(size,line,weight,color,tracking,family,readable,textAlign,tabularNums)
+    BasicText(text, modifier, style = style,maxLines=maxLines,softWrap=softWrap,overflow=overflow,
+        autoSize=least?.let{androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize=it.sp,maxFontSize=style.fontSize,stepSize=.25f.sp)})
 }
 
 /** The same resolved typography is used by rendering and width measurement. */
@@ -403,7 +407,7 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
     CompositionLocalProvider(LocalGlassDepth provides 0,LocalOpticalBackdrop provides null,LocalOpenText provides true,LocalAksaraSurfaceColor provides null,content=content)
 
 @Composable fun AksaraButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null,
-    size: Float = 12f, height: Dp = 44.dp, radius: Dp = 13.dp, enabled: Boolean = true, contentColor: Color = AksaraColors.text, iconSize:Dp?=null, navigationInk:Boolean=false, dashboardControlSurface:Boolean=false) {
+    size: Float = 12f, height: Dp = 44.dp, radius: Dp = 13.dp, enabled: Boolean = true, contentColor: Color = AksaraColors.text, iconSize:Dp?=null, navigationInk:Boolean=false, dashboardControlSurface:Boolean=false, fit:Boolean=false) {
     val touch=if(icon=="new-message")rememberTouchMotion(enabled) else null
     val engine=icon=="code"||icon=="terminal"
     val controlRadius=if((icon!=null && label.isEmpty()) || label in setOf("×","‹")) 999.dp else maxOf(radius,17.dp)
@@ -418,7 +422,7 @@ internal fun Modifier.aksaraGlassRim(shape:Shape,strength:Float=1f):Modifier=dra
     AksaraGlassSurface(modifier.graphicsLayer { alpha=if(enabled)1f else .6f }.height(height).then(touch?.observer ?: Modifier).clip(controlShape).aksaraBouncyClick(enabled = enabled, onClick = onClick), controlRadius,blur=if(engine)8.dp else if(radius >= 100.dp) AksaraGlassTokens.capsuleBlur else 2.dp,brush=material,border=neutralEdge,shape=controlShape,saturation=if(engine)1.12f else if(icon=="brain"||icon=="sun"||icon=="moon"||icon=="send")1f else 1.1f,dashboardControlSurface=dashboardControlSurface) {
         Row(Modifier.align(Alignment.Center).then(touch?.magnet ?: Modifier).padding(horizontal = if(size<10f)6.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if(size<10f)4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) AksaraIcon(icon, Modifier.size(iconSize?:if(icon=="code")15.dp else if(icon=="terminal")17.dp else if(icon=="brain")23.dp else if(icon=="send")19.dp else if(icon=="voice"&&size<10)12.dp else if(size<10)15.dp else 18.dp), contentColor,navigationInk=navigationInk)
-            if (label.isNotEmpty()) AksaraText(label, size = size, line = size*1.4f, weight = 500, color = contentColor)
+            if (label.isNotEmpty()) AksaraText(label, size = size, line = size*1.4f, weight = 500, color = contentColor, maxLines = if(fit)1 else Int.MAX_VALUE, least = if(fit)10f else null)
         }
     }
 }

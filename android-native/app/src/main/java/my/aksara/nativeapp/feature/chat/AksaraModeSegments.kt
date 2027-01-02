@@ -71,7 +71,7 @@ internal fun AksaraGlobalSelector(labels:List<String>,selected:String,enabled:Bo
         Row(Modifier.fillMaxSize()){
             labels.forEach{label->
                 Box(Modifier.weight(1f).fillMaxHeight().aksaraMotionClick(enabled=enabled&&optionEnabled(label),selected=selected==label){onSelect(label)},contentAlignment=Alignment.Center){
-                    AksaraText(label,Modifier.padding(horizontal=4.dp),size=13f,line=16f,weight=if(selected==label)700 else 500,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    AksaraText(label,Modifier.padding(horizontal=4.dp),size=13f,line=16f,weight=if(selected==label)700 else 500,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,least=10f)
                 }
             }
         }
