@@ -121,8 +121,8 @@ class AdaptiveProvidersUiTest {
     }
 
     /** Core owns provider pages over the wallpaper; all details return to the directory. */
-    /** A model row of Core: the first card of the Journal below is also named Aksara. */
-    private fun modelRow(name: String) = hasText(name) and !hasAnyAncestor(hasTestTag("journal-latest-change"))
+    /** A model row of Core: the card of the Journal below also says Aksara, as a whole and inside. */
+    private fun modelRow(name: String) = hasText(name) and !hasTestTag("journal-latest-change") and !hasAnyAncestor(hasTestTag("journal-latest-change"))
     @Test fun everyAdaptivePageFitsAndReturns() {
         scene("default") { WorkspaceDirectory(WorkspaceDestination.CORE,ChatState(loaded=true,memoryEnabled=true)) }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }

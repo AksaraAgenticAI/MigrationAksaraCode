@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -228,6 +229,11 @@ private fun DrawScope.links(view:GraphView,shown:GraphShown,lit:BooleanArray?,pa
     if(path!=null&&path.size>1){val way=Path();path.zipWithNext().forEach{(a,b)->way.hang(view.screen(a),view.screen(b))};drawPath(way,ink,.85f,Stroke(1.5.dp.toPx(),cap=StrokeCap.Round))}
 }
 
+/** Takes the shape of a word, and a little round it, out of what was drawn before. */
+internal fun DrawScope.cutWord(line:TextLayoutResult,at:Offset,edge:Stroke)=drawText(line,Color.Black,at,drawStyle=edge,blendMode=BlendMode.DstOut)
+/** A measured line keeps the style it was last drawn in, so a word that was cut must be asked for filled. */
+internal fun DrawScope.writeWord(line:TextLayoutResult,ink:Color,at:Offset)=drawText(line,ink,at,drawStyle=Fill)
+
 /** Writes a name and the lines under it, or cuts their shape out of what was drawn before. */
 private fun DrawScope.name(view:GraphView,node:Int,text:Written,write:Float,ink:Color,quiet:Color,cut:Boolean){
     val spot=view.web.spots[node]?:return;val at=view.screen(node);val k=view.zoom*density
@@ -240,7 +246,7 @@ private fun DrawScope.name(view:GraphView,node:Int,text:Written,write:Float,ink:
         val wide=spot.wide*density
         (listOf(text.name)+if(near)text.lines else emptyList()).forEachIndexed{row,line->
             val x=if(near)(wide-line.size.width)/2 else -line.size.width/2f
-            if(cut)drawText(line,Color.Black,Offset(x,down),drawStyle=edge,blendMode=BlendMode.DstOut) else drawText(line,if(row==0)ink else quiet,Offset(x,down))
+            if(cut)cutWord(line,Offset(x,down),edge) else writeWord(line,if(row==0)ink else quiet,Offset(x,down))
             down+=line.size.height
         }
     }}

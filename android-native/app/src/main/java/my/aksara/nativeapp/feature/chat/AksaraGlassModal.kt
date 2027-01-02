@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -32,7 +33,7 @@ internal object AksaraModalStyle {
 }
 
 /** The bounds of a control in the window, and the [end] of it on which a small menu stands. */
-internal data class AksaraMenuAnchor(val control:()->androidx.compose.ui.geometry.Rect?,val end:Boolean)
+internal data class AksaraMenuAnchor(val name:String,val control:()->androidx.compose.ui.geometry.Rect?,val end:Boolean)
 private val MenuWidth=198.dp
 private val MenuGap=10.dp
 
@@ -126,6 +127,8 @@ internal fun AksaraGlassModal(
                     .aksaraMotionDismiss(closing)
                     .fluidityBackTransform()
                     .testTag("aksara-glass-modal")
+                    // The surface gathers what its rows say; a pane's name cannot be gathered, so it stands on the surface itself.
+                    .then(if(above!=null)Modifier.semantics{paneTitle=above.name} else Modifier)
                     .clickable(enabled = false) {},
                 radius = AksaraModalStyle.radius,
                 blur = AksaraModalStyle.blur,
