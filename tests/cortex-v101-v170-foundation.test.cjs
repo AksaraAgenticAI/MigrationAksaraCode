@@ -624,13 +624,19 @@ test('Gemini reference image generation shares paid single-post and image input 
  assert.ok(wire.indexOf('beforePost()')<wire.indexOf('var data=send(initial)'));
 });
 
-test('Explicit Chat approval reuses the Code inbox, is bound to an active turn and grants once only',()=>{
+test('Explicit Chat approval reuses the Code inbox, is bound to an active turn and remembers only what was offered',()=>{
  const main='android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/';
  const core=read(main+'AutonomousCore.kt'),inbox=read(main+'EngineeringApprovalInbox.kt'),screen=read(main+'AksaraScreen.kt'),progress=read(main+'AutonomousOpenCodeProgress.kt');
  assert.ok(core.includes('task.agent in setOf(Agent.AUTO,Agent.PROJECT_AGENT,Agent.MEDIA_AGENT)'));
  assert.ok(core.includes('while(caller.isActive&&!decision.isCompleted)'));
  assert.ok(core.includes('else pb.environment()["AKSARA_NATIVE_FINITE"]="1"'));
- assert.ok(core.includes('EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")'));
+ assert.ok(core.includes('EngineeringApprovalInbox.publish(context,approval,decision.wire)'));
+ assert.ok(core.includes('always=approval.alwaysAllowed'));
+ assert.ok(read(main+'ChatMcpApprovalCoordinator.kt').includes('if(choice==ApprovalChoice.ALWAYS&&!asked.always)return false'));
+ for(const card of [screen,panel]){
+  const at=['"Always Allow"','"Allow Once"','"Deny"'].map(x=>card.indexOf('uiLabel('+x));
+  assert.ok(at[0]>0&&at[0]<at[1],'order of the answers '+at);
+ }
  assert.ok(inbox.includes('record.optString("session_id")==approval.session'));
  // Android refuses hard links to apps, so the first decision is protected by one lock and an exclusive rename.
  assert.ok(inbox.includes('LinuxPublishOnce.publish(temp,target)'));

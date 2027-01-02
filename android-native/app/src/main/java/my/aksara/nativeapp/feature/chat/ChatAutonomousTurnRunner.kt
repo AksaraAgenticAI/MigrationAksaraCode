@@ -20,7 +20,7 @@ internal object ChatAutonomousTurnRunner {
         hasInlineMediaOrUploads: Boolean,
         progress: (String, String) -> Unit,
         markUnavailable: () -> Unit,
-        approve: (suspend (McpChatTools.Approval)->Boolean)?=null,
+        approve: (suspend (McpChatTools.Approval)->ApprovalChoice)?=null,
         /** A validated typed task; without one, [question] is a fixed on-device conversion. */
         typedTask:AutonomousCore.Task?=null
     ): Outcome {
@@ -60,7 +60,7 @@ internal object ChatAutonomousTurnRunner {
                 val endpoint=paid.endpoint
                 progress("autonomous.premium.approval","queued")
                 val accepted=approve?.invoke(McpChatTools.Approval(java.util.UUID.randomUUID().toString(),recipient,endpoint,
-                    if(paid.transcription)"Paid audio transcription (provider charges may apply)" else "Paid media generation (provider charges may apply)",params.toString()))==true
+                    if(paid.transcription)"Paid audio transcription (provider charges may apply)" else "Paid media generation (provider charges may apply)",params.toString()))?.allowed==true
                 if(!accepted)progress("autonomous.premium.approval","unavailable")
                 require(accepted){"Paid media was not authorized. No generation request was sent."}
                 progress("autonomous.premium.approval","returned")

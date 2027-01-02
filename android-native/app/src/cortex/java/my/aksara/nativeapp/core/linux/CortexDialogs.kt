@@ -221,6 +221,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                     if(vm.status!="Ready")CortexRuntimeRequired(vm.status){openRuntimeSetup()} else {
                     val idle={!vm.busy && !vm.rawActive(slot)&&!vm.nativeAgents.isBusy(slot)&&!vm.nativeAgents.queueRunning(slot)&&vm.nativeAgents.state(slot).pending==null}
                     CortexProfiles(slot,canChange=idle,onActivated={vm.nativeAgents.profileChanged(slot,it)},evidence=vm.nativeAgents.providerEvidence(slot))
+                    if(slot==CortexSlot.OPENCODE)CortexSavedApprovals()
                     CortexModalAction("Open "+slot.label,slot.icon){vm.selectSlot(slot);dialog="";dialogOrigin=""}
                     // Offered only while it can start; a running task would refuse it without a word.
                     if(slot!=CortexSlot.MAIN&&idle()) CortexModalAction("Test Connection","network"){

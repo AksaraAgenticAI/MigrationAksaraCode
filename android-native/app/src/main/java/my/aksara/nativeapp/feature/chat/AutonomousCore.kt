@@ -151,13 +151,13 @@ internal object AutonomousCore {
         progress("autonomous.scene","returned")
         return base.copy(scene=scene,backgroundArtifactId=task.backgroundArtifactId)
     }
-    suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit,steps:AutonomousRuntimeCatalog.Steps=AutonomousRuntimeCatalog.Steps(),approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File = coroutineScope {
+    suspend fun execute(context:Context,api:ChatApi,id:String,task:Task,progress:(String,String)->Unit,steps:AutonomousRuntimeCatalog.Steps=AutonomousRuntimeCatalog.Steps(),approve:(suspend (McpChatTools.Approval)->ApprovalChoice)?=null):File = coroutineScope {
         val caller=requireNotNull(currentCoroutineContext()[Job])
-        val scopedApproval:(suspend (McpChatTools.Approval)->Boolean)?=if(approve!=null&&task.agent in setOf(Agent.AUTO,Agent.PROJECT_AGENT,Agent.MEDIA_AGENT)) { proposal->
+        val scopedApproval:(suspend (McpChatTools.Approval)->ApprovalChoice)?=if(approve!=null&&task.agent in setOf(Agent.AUTO,Agent.PROJECT_AGENT,Agent.MEDIA_AGENT)) { proposal->
             withContext(Dispatchers.Main){coroutineScope{
-                if(!caller.isActive)return@coroutineScope false
+                if(!caller.isActive)return@coroutineScope ApprovalChoice.DENY
                 val decision=async{approve(proposal)}
-                try{while(caller.isActive&&!decision.isCompleted)delay(100);caller.isActive&&decision.isCompleted&&decision.await()}
+                try{while(caller.isActive&&!decision.isCompleted)delay(100);if(caller.isActive&&decision.isCompleted)decision.await() else ApprovalChoice.DENY}
                 finally{decision.cancel()}
             }}
         }else null
@@ -168,7 +168,7 @@ internal object AutonomousCore {
         }
     }
 
-    internal suspend fun dispatch(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?):File {
+    internal suspend fun dispatch(context:Context,api:ChatApi,id:String,task:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->ApprovalChoice)?):File {
         val planned=resolveAuto(api,task,emit)
         val warning=withContext(Dispatchers.IO){AutonomousRuntimeCatalog.setupWarning(context,planned)}
         require(warning==null){warning.orEmpty()}
@@ -186,7 +186,7 @@ internal object AutonomousCore {
         return matches.firstOrNull()?.also{require(it in 1..20){appText("A local PDF can have 1 to 20 requested pages.","PDF tempatan menyokong 1 hingga 20 halaman eksplisit.")}}
     }
 
-    internal suspend fun executeInline(context:Context,api:ChatApi,id:String,planned:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
+    internal suspend fun executeInline(context:Context,api:ChatApi,id:String,planned:Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->ApprovalChoice)?=null):File {
             val steps=currentCoroutineContext()[AutonomousRuntimeCatalog.Steps]
             require(planned.agent in setOf(Agent.GATEWAY,Agent.LOCAL,Agent.MEDIA_AGENT))
             return coroutineScope {
@@ -382,18 +382,18 @@ internal object AutonomousHeadlessAgent {
     private const val MAX_WORK_MS=6_600_000L
     /** Android may be short of memory for a moment; a started task is stopped only when that lasts. */
     private const val PRESSURE_LIMIT_MS=60_000L
-    suspend fun runMedia(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
+    suspend fun runMedia(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->ApprovalChoice)?=null):File {
         run(context,id,task,progress,approve)
         return requireNotNull(AutonomousVideo.file(context,id)){"The agent has not produced a verified MP4."}
     }
 
-    suspend fun runProject(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
+    suspend fun runProject(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->ApprovalChoice)?=null):File {
         run(context,id,task,progress,approve)
         return requireNotNull(AutonomousArtifacts.lookup(context,id)){"Project bundle is not available yet."}.file
     }
 
-    private class AskedApproval(val approval:EngineeringApproval,val sinceMs:Long,val decision:Deferred<Boolean>)
-    private suspend fun run(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?)=withContext(Dispatchers.IO){
+    private class AskedApproval(val approval:EngineeringApproval,val sinceMs:Long,val decision:Deferred<ApprovalChoice>)
+    private suspend fun run(context:Context,id:String,task:AutonomousCore.Task,progress:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->ApprovalChoice)?)=withContext(Dispatchers.IO){
         require(task.agent in setOf(AutonomousCore.Agent.MEDIA_AGENT,AutonomousCore.Agent.PROJECT_AGENT))
         require(UUID.fromString(id).toString()==id)
         require(NativeResourceGovernor.allowExtraWork(context)){"Device resources do not allow the agent right now."}
@@ -427,7 +427,7 @@ internal object AutonomousHeadlessAgent {
             val cortexCommand=listOf("bash","/usr/local/bin/aksara-agents","headless","opencode","run","--agent","build","--format","json","--",cortexPrompt)
             val pb=CortexAgentRuntime.builder(context,folder,cortexCommand).redirectOutput(stdout).redirectError(stderr)
             pb.environment()["AKSARA_NATIVE_JOB_ID"]=openCodeJob
-            // Only an active Chat turn can offer once/deny. Unattended tasks remain finite.
+            // Only an active Chat turn can ask its owner. Unattended tasks remain finite.
             pb.environment().remove("AKSARA_NATIVE_APPROVAL")
             pb.environment().remove("AKSARA_NATIVE_FINITE")
             if(approve!=null)pb.environment()["AKSARA_NATIVE_APPROVAL"]="1"
@@ -449,13 +449,13 @@ internal object AutonomousHeadlessAgent {
                 require(!events.unshownApproval){"The agent asked for a permission that could not be shown."}
                 events.takeApproval()?.let{approval->
                     // The agent is paused on this question; the loop goes on watching the process meanwhile.
-                    asked=AskedApproval(approval,SystemClock.elapsedRealtime(),async{approve?.invoke(McpChatTools.Approval(approval.nonce,approval.agent,"Local Cortex · "+approval.session,approval.description.ifBlank{"Command"},approval.command,engineering=true))==true})
+                    asked=AskedApproval(approval,SystemClock.elapsedRealtime(),async{approve?.invoke(McpChatTools.Approval(approval.nonce,approval.agent,"Local Cortex · "+approval.session,approval.description.ifBlank{"Command"},approval.command,engineering=true,always=approval.alwaysAllowed))?:ApprovalChoice.DENY})
                     progress("autonomous.approval","running")
                 }
                 asked?.takeIf{it.decision.isCompleted}?.let{answered->
                     val approval=answered.approval;val decision=answered.decision.await()
                     ensureActive()
-                    require(running.isAlive&&EngineeringApprovalInbox.publish(context,approval,if(decision)"once" else "deny")){"Approval delivery unverified"}
+                    require(running.isAlive&&EngineeringApprovalInbox.publish(context,approval,decision.wire)){"Approval delivery unverified"}
                     waitedMs+=SystemClock.elapsedRealtime()-answered.sinceMs
                     asked=null
                     progress("autonomous.approval","returned")

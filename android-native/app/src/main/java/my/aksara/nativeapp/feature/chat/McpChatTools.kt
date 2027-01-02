@@ -37,7 +37,9 @@ internal object McpChatTools {
                         /** A change to what Aksara remembers; [arguments] is the exact change in words. */
                         val memory:Boolean=false,
                         /** Something new in an Explore app: [server] is the app, [endpoint] its name there and [arguments] the exact text. */
-                        val save:Boolean=false)
+                        val save:Boolean=false,
+                        /** The local agent can remember the answer for its project; [tool] names what it will remember. */
+                        val always:Boolean=false)
     internal fun localReceiptSummary(rows:JSONArray):String=buildString {
         append("Connector returned results; model synthesis was unavailable.")
         for(i in 0 until rows.length()){

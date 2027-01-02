@@ -8,6 +8,12 @@ import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.core.linux.LinuxPublishOnce
 import org.json.JSONObject
 
+/** What the owner answered to a card. [ALWAYS] exists only where the engine offered a scope it can keep. */
+internal enum class ApprovalChoice(val wire:String) {
+    DENY("deny"),ONCE("once"),ALWAYS("always");
+    val allowed get()=this!=DENY
+}
+
 /** In-memory request-bound approval, never stored in history. */
 internal data class EngineeringApproval(val job:String,val nonce:String,val session:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean,val agent:String){
     override fun toString()="[Private engineering approval]"

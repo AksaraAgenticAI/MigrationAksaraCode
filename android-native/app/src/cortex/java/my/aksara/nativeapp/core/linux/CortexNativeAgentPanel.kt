@@ -707,18 +707,18 @@ internal fun CortexSharedAgentApproval(slot:CortexSlot,controller:CortexNativeAg
             text={
                 Column(Modifier.heightIn(max=280.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     controller.projectApprovalLabel(slot)?.let{Text(it,color=uiTextColor(agentMuted),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                    if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if(approval.description.isNotBlank())Text(approval.description,color=uiTextColor(agentText),fontSize=12.sp)
                     SelectionContainer{Text(approval.command,color=uiTextColor(agentText),fontSize=12.sp,lineHeight=17.sp,fontFamily=FluidityTypography.mono,
                         modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AksaraUnifiedGlass.muted.copy(alpha=.14f)).padding(horizontal=8.dp,vertical=6.dp))}
                     if(s.approvalSending)Text(uiLabel("Sending decision…","Menghantar keputusan…"),color=uiTextColor(agentMuted),fontSize=11.sp)
-                    else if(approval.alwaysAllowed)Text(uiLabel("Always also allows matching future commands.","Sentiasa turut membenarkan arahan sepadan pada masa depan."),color=uiTextColor(agentMuted),fontSize=11.sp)
+                    else if(approval.alwaysAllowed)Text(uiLabel("Always remembers only the patterns above, for this project.","Sentiasa hanya mengingati corak di atas, untuk projek ini."),color=uiTextColor(agentMuted),fontSize=11.sp)
                     if(s.diagnostic.isNotBlank())Text(s.diagnostic,color=agentRed,fontSize=11.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                 }
             },
-            confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically){
+            confirmButton={FlowRow(horizontalArrangement=Arrangement.spacedBy(2.dp,Alignment.End)){
+                if(approval.alwaysAllowed)TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"always")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Always Allow","Sentiasa Benarkan"),color=cortexActionInk(!s.approvalSending))}
                 TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"once")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Allow Once","Benarkan Sekali"),color=cortexActionInk(!s.approvalSending),fontWeight=FontWeight(AksaraVisualPolicy.opticalWeight(600)))}
-                if(approval.alwaysAllowed)TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"always")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Always","Sentiasa"),color=cortexActionInk(!s.approvalSending))}
-            }},
-            dismissButton={TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Deny","Tolak"),color=agentRed)}})
+                TextButton(enabled=!s.approvalSending,onClick={controller.respondApproval(slot,approval.nonce,"deny")},contentPadding=PaddingValues(horizontal=8.dp)){Text(uiLabel("Deny","Tolak"),color=agentRed)}
+            }})
     }
 }

@@ -235,7 +235,7 @@ internal object AutonomousWorkspace {
         }
         throw IllegalStateException("Step "+step.id+" failed after a verification attempt.",failure)
     }
-    suspend fun run(context:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->Boolean)?=null):File {
+    suspend fun run(context:Context,api:ChatApi,outputId:String,task:AutonomousCore.Task,emit:(String,String)->Unit,approve:(suspend (McpChatTools.Approval)->ApprovalChoice)?=null):File {
         if(task.agent==AutonomousCore.Agent.PROJECT_AGENT)return AutonomousHeadlessAgent.runProject(context,outputId,task,emit,approve)
         val resume=task.agent==AutonomousCore.Agent.PROJECT_RESUME
         val projectId=if(resume)task.objective.trim()else outputId

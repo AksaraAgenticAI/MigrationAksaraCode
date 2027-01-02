@@ -34,10 +34,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
     internal val mcpApproval = mcpApprovals.approval
-    internal fun resolveMcpApproval(id: String, approved: Boolean) {
-        mcpApprovals.resolve(id,approved)
+    internal fun resolveMcpApproval(id: String, choice: ApprovalChoice) {
+        mcpApprovals.resolve(id,choice)
     }
-    internal suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean = mcpApprovals.await(approval)
+    internal suspend fun awaitMcpApproval(approval: McpChatTools.Approval): ApprovalChoice = mcpApprovals.await(approval)
     private val store = SessionStore(app)
     private val contextStore = SessionContextStore(app)
     private val pendingStore = PendingDraftStore(app)
@@ -145,7 +145,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     }
     private val turnHost = ChatTurnHost(app, api, nativeBridge, mutable, { savedContext }, { savedContext = it },
         { contextReadable }, { storageReadable }, ::persistContext, ::persistArchive, ::commitOwnerMemory, derivedContext, contextMaintenance,
-        approve = ::awaitMcpApproval, checkpointConnectorWrite = ::checkpointConnectorWrite, productKnowledge = ::productKnowledge)
+        decide = ::awaitMcpApproval, checkpointConnectorWrite = ::checkpointConnectorWrite, productKnowledge = ::productKnowledge)
     private val onDeviceTurn = ChatOnDeviceTurn(turnHost)
     private val calculatorTurn = ChatCalculatorTurn(turnHost)
     private val nativeTurn = ChatNativeTurn(turnHost, ProviderDiagnosticReport(turnHost, providerRefresh))
