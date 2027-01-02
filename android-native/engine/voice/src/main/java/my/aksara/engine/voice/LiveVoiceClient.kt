@@ -422,7 +422,7 @@ class LiveVoiceClient(
         recentVoiceTurns.removeLast()
         recentVoiceTurns.addLast(last.copy(heard=heard+HeardAnswer.CUT))
     }
-    /** Another chat was opened: what was said in the one before does not follow into it. */
+    /** Something of the conversation was deleted: what is kept here could bring it back. */
     @Synchronized fun forgetConversation(){recentVoiceTurns.clear();answer=null;asrTurns.answered()}
 
     @Synchronized private fun interruptTurn(){

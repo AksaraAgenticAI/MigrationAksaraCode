@@ -279,7 +279,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private suspend fun commitOwnerMemory(before:SavedConversationContext,next:SavedConversationContext) =
         persistence.commitOwnerMemory(before,next){savedContext=it}
     private suspend fun persistArchive() = persistence.persistArchive()
-    fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
+    fun acceptVoiceTurns(turns: List<VoiceContextTurn>, saved:(Set<String>)->Unit = {}) {
         // Voice callbacks arrive off the main thread. Never store raw audio or
         // unfinished fragments; completed transcript turns are ordinary session history.
         val epoch=eraseEpoch
@@ -301,6 +301,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             try { withContext(NonCancellable) { persistArchive() } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutable.update { it.copy(error = "The voice transcript was not saved yet. The text stays on screen.") };return@launch }
+            saved(messages.mapTo(mutableSetOf()){it.id})
             // Natural owner statements only; never assistant output or raw recording.
             if(epoch==eraseEpoch&&!archiveMutation&&contextReadable&&savedContext.memoryEnabled&&!state.value.busy){
                 val old=savedContext

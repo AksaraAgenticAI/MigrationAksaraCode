@@ -22,5 +22,7 @@ class InkLineTest {
     }
     @Test fun aCaptionStartsAtAWord() {
         assertEquals("satu dua",voiceCaption(" satu dua ",20));assertEquals("tiga empat",voiceCaption("satu dua tiga empat",12))
+        assertEquals("2. Voice context Ia kekal 3 * 4",voiceCaption("**2. Voice context**\n\nIa *kekal* 3 * 4",130))
+        assertEquals("context** tamat. Seterusnya".replace("**",""),voiceCaption("context** tamat. **Seterusnya",130))
     }
 }

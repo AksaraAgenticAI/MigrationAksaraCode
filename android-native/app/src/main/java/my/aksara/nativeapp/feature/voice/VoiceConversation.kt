@@ -11,6 +11,7 @@ import my.aksara.engine.voice.LiveVoiceClient
 import my.aksara.engine.voice.VoiceState
 import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.backgroundUiLabel
+import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.feature.chat.*
 
 /** How long nobody asked and nothing was answered, while the voice page was out of sight. */
@@ -22,6 +23,29 @@ internal class VoiceQuiet(private val limitMs:Long=5*60_000L) {
         heard=state.lastHeard
     }
     fun over(nowMs:Long)=since!=0L&&nowMs-since>=limitMs
+}
+
+/**
+ * Which messages belong to the conversation of one voice session: every chat that was open when a question was spoken,
+ * and everything spoken since it began. Only their names are kept. The words are read from the chats each time, so a
+ * New Chat or another chat takes the conversation along, and a deleted message is gone from it too.
+ */
+internal class VoiceSessionContext {
+    private val known=mutableSetOf<String>()
+    data class Turn(val history:List<Message>,/** Something of it was deleted, so nothing may come from elsewhere. */val deleted:Boolean)
+    @Synchronized fun begin()=known.clear()
+    @Synchronized fun spoken(ids:Set<String>){known+=ids}
+    @Synchronized fun turn(open:List<Message>,archive:List<Message>):Turn {
+        val here=open.mapTo(HashSet()){it.id}
+        val elsewhere=if(known.all{it in here})emptyList() else archive.filter{it.id in known&&it.id !in here}
+        val deleted=known.size>known.count{it in here}+elsewhere.size
+        known.clear();known+=here;elsewhere.forEach{known+=it.id}
+        if(elsewhere.isEmpty())return Turn(open,deleted)
+        // In the order it was said. A question and its answer stay together.
+        val exchanges=mutableListOf<MutableList<Message>>()
+        for(rows in listOf(elsewhere,open))rows.forEachIndexed{i,row->if(i==0||row.role=="user")exchanges+=mutableListOf(row) else exchanges.last()+=row}
+        return Turn(exchanges.sortedBy{it.first().at}.flatten(),deleted)
+    }
 }
 
 internal object VoicePreferences {
@@ -52,7 +76,7 @@ internal object VoiceConversation {
     private var ticket:Any?=null
     private var watching:Job?=null
     private var page:Any?=null
-    @Volatile private var chatSeen=emptySet<String>()
+    private val said=VoiceSessionContext()
     private val liveFlow=MutableStateFlow(false)
     /** A conversation goes on, whether or not its page is on the screen. */
     val live=liveFlow.asStateFlow()
@@ -69,17 +93,15 @@ internal object VoiceConversation {
         LiveVoiceClient(app,BuildConfig.API_ORIGIN,
             my.aksara.nativeapp.core.network.SharedHttp.base,
             my.aksara.nativeapp.core.network.InstallationToken::current,
-            my.aksara.nativeapp.core.network.InstallationToken::rejected){chat.acceptVoiceTurns(it)}.also{live->
+            my.aksara.nativeapp.core.network.InstallationToken::rejected){chat.acceptVoiceTurns(it,said::spoken)}.also{live->
             live.setCaptureConsent{IlmuVoiceConsent.allowed(app)}
             live.setLocalFallbackAllowed{SpeechFallbackConsent.allowed(app)}
             // Chat, mode and memory are read at the start of each turn; a change does not interrupt an answer.
             live.setTurnHandler{question,voiceHistory,turnLanguage,onText,onCommittedText->
                 val now=chat.state.value
-                val ids=now.messages.mapTo(HashSet()){it.id}
-                val otherChat=chatSeen.isNotEmpty()&&ids.none{it in chatSeen}
-                if(otherChat)live.forgetConversation()
-                chatSeen=ids
-                turns.answer(question,now.messages,if(otherChat)emptyList() else voiceHistory,now.mode,turnLanguage,
+                val context=said.turn(now.messages,now.archive)
+                if(context.deleted)live.forgetConversation()
+                turns.answer(question,context.history,if(context.deleted)emptyList() else voiceHistory,now.mode,turnLanguage,
                     now.memoryEnabled,if(now.memoryEnabled)NativeMemoryIntegrity.voiceNotes(now.memoryNotes,now.learning) else "",
                     now.learning.factStamps,onText,onCommittedText)
             }
@@ -98,7 +120,7 @@ internal object VoiceConversation {
         }
         ticket=admission.admit()?:return false
         val mine=Any();session=mine
-        chatSeen=emptySet()
+        said.begin()
         val saved=VoicePreferences.of(app)
         client.setSpokenLanguage(ilmuVoiceLanguage(restoreVoiceSpokenLanguage(saved.getString("spoken_language",null))))
         client.setVoice(selectedIlmuVoice(app))
