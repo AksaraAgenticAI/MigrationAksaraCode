@@ -27,6 +27,16 @@ To decide with it:
 
 Seen in a screenshot of the same release: a heading in an answer appears in the caption with its asterisks, as `**2. Voice context**`. Small. Not examined.
 
+## Graph as a web (owner request, mockup not locked yet)
+
+The owner asked for this redesign of the Graph for 08. The mockups are in the conversation; build only after the owner locks one.
+
+- Tabs in this order: Open Source, Explore, Memory.
+- Removed: "Colour by", the "Direct integration" and "Shared dependency" key, the small play button with its date, the full screen button and every play button. The bars of Memory stay.
+- Aksara in the middle is a web and the other nodes sit on its threads. A spider walks along the threads at random by itself. It must not take touches, and it stands still with Reduce motion.
+- More information and a source for every part: licence and developer under each work, purpose and links under each part. A pressed node becomes the middle of its own web, and its card lists what it holds with the source of each.
+- Four parts of Mochy have no source address in `android-native/ci/license-rules.json`: HPFloat, EEL2 and WDL, libsamplerate, MIT KEMAR HRTF. Find them before the list promises a source for every part.
+
 ## From Sentinel (07)
 
 See "Notes for project 08" in [AKSARA_SENTINEL.md](AKSARA_SENTINEL.md).
