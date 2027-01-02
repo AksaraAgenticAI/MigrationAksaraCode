@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """OpenCode v2.4.0 private API client for Cortex's explicit native approvals.
 The normal noninteractive runner answers permission requests itself; do not run it alongside this client.
-No global permission overrides, no shared server attach, no automatic replay.
+The task's own session asks before shell commands and before anything outside the project; the person's own OpenCode
+settings and saved "Always" answers still count, the project's do not. No shared server attach, no automatic replay.
 """
 import argparse
 import base64
@@ -21,7 +22,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 JOB=re.compile(r'[a-f0-9]{32}')
 SID=re.compile(r'ses[A-Za-z0-9_.-]{1,156}')
@@ -126,14 +127,19 @@ def shown_length(value):
     """Android counts UTF-16 units; its limits are the ones a request has to fit."""
     return len(value.encode('utf-16-le','surrogatepass'))//2
 
-def approval_fields(req):
+def tool_words(given):
+    """The command or path a tool was called with, as the model wrote it."""
+    return next((given[key] for key in ('command','path','filePath') if isinstance(given.get(key),str) and given[key]),'')
+
+def approval_fields(req,words=''):
+    """The engine names a command by its parts and a file by its folder; [words] is the whole of it."""
     sid=req.get('sessionID');rid=req.get('id');action=req.get('action')
     resources=req.get('resources');save=req.get('save',[])
     if (not isinstance(sid,str) or not SID.fullmatch(sid) or not isinstance(rid,str) or not PID.fullmatch(rid)
         or not isinstance(action,str) or not action or not isinstance(resources,list) or not resources
         or not isinstance(save,list) or not all(isinstance(x,str) for x in resources+save)):
         raise ValueError('Unsupported permission request')
-    command=action+':\n'+'\n'.join(resources)
+    command=action+':\n'+(words if words and action=='shell' else '\n'.join(resources)+('\n\n'+words if words and action=='external_directory' else ''))
     description=('Saved permission patterns:\n'+'\n'.join(save)) if save else 'One-time permission only'
     if shown_length(command)>8000 or shown_length(description)>2000 or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\t' for c in command+description):
         raise ValueError('Permission cannot be displayed completely')
@@ -194,6 +200,41 @@ def get_ready(proc):
     if not isinstance(result,dict):raise BridgeError('Private server handshake failed')
     return result['url']
 
+ASKED=[dict(action=action,resource=resource,effect='ask') for action,resource in (('shell','*'),('external_directory','*'),
+    ('edit','.git/*'),('edit','*/.git/*'))] # Git's own settings name programs that Git runs.
+
+def engine_environment(workspace,password):
+    # A project's settings can hold plugins and servers that run as soon as the project is opened, and permissions of
+    # their own. None of that is read from the project; its instructions and skills are only text and stay.
+    here=Path(workspace);home=Path.home()
+    root=next((path for path in (here,*here.parents) if (path/'.git').exists()),here)
+    folders=[path for path in (here,*here.parents) if path==root or root in path.parents]
+    folders=[path for path in folders if path!=home or path==here]
+    notes=[next((path for path in (folder/'AGENTS.md',folder/'CLAUDE.md') if path.is_file()),None) for folder in folders]
+    skills=[folder/kind/name for folder in folders for kind in ('.opencode','.agents','.claude') for name in ('skill','skills')]
+    env=dict(os.environ,OPENCODE_PASSWORD=password,OPENCODE_DISABLE_PROJECT_CONFIG='1',OPENCODE_CONFIG_CONTENT=json.dumps({'permissions':ASKED,
+        'instructions':[str(path) for path in notes if path],'skills':[str(path) for path in skills if path.is_dir()]}))
+    for name in ('OPENCODE_SERVER_PASSWORD','OPENCODE_CONFIG_PROJECT_DISABLE'):env.pop(name,None)
+    return env
+
+def session_rules(api,workspace,agent,stop,patience=60):
+    """The session's rules are the last word before saved answers, also for its subagents: ask, then what the person's
+    own settings or the agent say about the same actions. The engine lists its agents before it has read the settings,
+    so the rules given to it in engine_environment show when they are all there."""
+    until=time.monotonic()+patience
+    while True:
+        rows=api.call('GET','/api/agent?'+urlencode({'location[directory]':workspace}))['data']
+        rules=next((row['permissions'] for row in rows if row.get('id')==agent),[])
+        given=next((at for at in range(len(rules)) if rules[at:at+len(ASKED)]==ASKED),None)
+        if given is not None:break
+        if stop[0] or time.monotonic()>until:raise BridgeError('Agent rules unavailable')
+        time.sleep(.2)
+    rules=rules[:given]+rules[given+len(ASKED):]
+    if rules[:1]==[dict(action='*',resource='*',effect='allow')]:rules=rules[1:] # The engine's own default
+    actions={rule['action'] for rule in ASKED}
+    return ASKED+[{key:rule[key] for key in ('action','resource','effect')} for rule in rules
+        if rule['action'] in actions or '*' in rule['action'] or '?' in rule['action']]
+
 def owned_session(api,root,sid,workspace):
     seen=set()
     while sid not in seen and len(seen)<16:
@@ -211,8 +252,7 @@ def run(args):
     finite=os.environ.get('AKSARA_NATIVE_FINITE')=='1'
     workspace=os.path.realpath(os.getcwd())
     password=secrets.token_urlsafe(32)
-    env=dict(os.environ,OPENCODE_PASSWORD=password)
-    env.pop('OPENCODE_SERVER_PASSWORD',None)
+    env=engine_environment(workspace,password)
     proc=subprocess.Popen(['opencode','serve','--stdio','--hostname','127.0.0.1','--port','0'],
         env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
     api=None;sid=None;admitted=False;settled=False
@@ -241,6 +281,7 @@ def run(args):
         if args.session:
             api.call('POST',base+'/agent',{'agent':args.agent})
             if args.model:api.call('POST',base+'/model',{'model':payload['model']})
+        api.call('PATCH',base,{'permissions':session_rules(api,workspace,args.agent,stop)})
         write_job(job,sid)
         emit('system',subtype='cortex_opencode_session',job_id=job,sessionID=sid)
         events=queue.Queue(256)
@@ -252,7 +293,7 @@ def run(args):
         # Subscribe first; a turn is attributable only after its exact inbox delivery event.
         admitted=True
         api.call('POST',base+'/prompt',{'id':mid,'text':args.prompt,'delivery':'steer'})
-        delivered=False;requests=[];seen=set();active=None;answered=False;worked=False;declined=False;calls={};problem=None;missed=0
+        delivered=False;requests=[];seen=set();active=None;answered=False;worked=False;declined=False;calls={};written={};wordless={};problem=None;missed=0
         # An attended task lasts until it settles, its owner stops it or its reader is gone.
         unattended=finite or os.environ.get('AKSARA_NATIVE_TEST')=='1'
         deadline=time.monotonic()+(6600 if finite else 1800) if unattended else float('inf')
@@ -271,6 +312,8 @@ def run(args):
             kind=event.get('type');data=event.get('data') or {};owner=data.get('sessionID')
             if kind=='permission.asked' and delivered and isinstance(owner,str) and owned_session(api,sid,owner,workspace):
                 ask(data)
+            if kind=='session.tool.called' and isinstance(data.get('input'),dict):written[owner,data.get('id')]=tool_words(data['input'])
+            elif kind in ('session.tool.success','session.tool.failed'):written.pop((owner,data.get('id')),None)
             if owner==sid:
                 if kind=='session.inbox.delivered' and data.get('inboxID')==mid and not delivered:
                     delivered=True
@@ -315,8 +358,12 @@ def run(args):
                 if unattended:
                     emit('system',subtype='cortex_opencode_permission_required',job_id=job,sessionID=sid,admission_id=mid)
                     raise BridgeError('Tool permission requires interactive Code; no approval granted')
-                req=requests.pop(0)
-                try:fields=approval_fields(req)
+                source=requests[0].get('source')
+                call=(requests[0].get('sessionID'),source.get('id') if isinstance(source,dict) else None)
+                # The poll can see a request before the event with the call's own words has been read.
+                if call[1] and call not in written and time.monotonic()-wordless.setdefault(call,time.monotonic())<2:continue
+                req=requests.pop(0);words=written.get(call,'')
+                try:fields=approval_fields(req,words)
                 except ValueError:
                     # What cannot be shown in full is refused with the reason, and the task goes on without it.
                     owner,rid=req.get('sessionID'),req.get('id')
@@ -328,18 +375,18 @@ def run(args):
                 if not owned_session(api,sid,owner,workspace):raise BridgeError('Unowned approval')
                 try:current=api.call('GET','/api/session/'+owner+'/permission/'+rid)['data']
                 except Gone:continue # An 'always' given to another request settled this one too.
-                if approval_fields(current)!=fields:raise BridgeError('Permission identity changed')
-                nonce=secrets.token_hex(16);active=(fields,nonce)
+                if approval_fields(current,words)!=fields:raise BridgeError('Permission identity changed')
+                nonce=secrets.token_hex(16);active=(fields,nonce,words)
                 emit('system',subtype='cortex_approval',job_id=job,nonce=nonce,sessionID=sid,prompt_id=rid,
                     command=fields[-2],description=fields[-1],always_allowed=bool(fields[4]))
             if active:
-                fields,n=active;owner,rid,*_=fields
+                fields,n,words=active;owner,rid,*_=fields
                 choice=read_decision(job,n)
                 if choice is not None:
                     if choice=='always' and not fields[4]:raise ValueError('Persistent approval not offered')
                     endpoint='/api/session/'+owner+'/permission/'+rid
                     try:
-                        if approval_fields(api.call('GET',endpoint)['data'])!=fields:raise BridgeError('Permission changed')
+                        if approval_fields(api.call('GET',endpoint)['data'],words)!=fields:raise BridgeError('Permission changed')
                         api.call('POST',endpoint+'/reply',{'decision':'reject' if choice=='deny' else choice})
                     except Gone:pass # Already settled; the session's own events say how it went on.
                     active=None;declined=declined or choice=='deny'
