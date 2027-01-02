@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import my.aksara.nativeapp.R
 import my.aksara.nativeapp.core.design.*
 
-@Composable internal fun AksaraAboutContent(onLicences:()->Unit){
+@Composable internal fun AksaraAboutContent(){
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=26.dp,border=Color.Transparent,readable=true){
         Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -44,7 +44,6 @@ import my.aksara.nativeapp.core.design.*
             AboutFact("Runtime","Native ELF Loader")
         }
     }
-    AksaraSettingsCluster { AksaraSettingsRow(uiLabel("Open source licences","Lesen sumber terbuka"),"documents",onLicences) }
 }
 
 @Composable private fun AboutFact(label:String,value:String){

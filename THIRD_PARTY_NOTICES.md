@@ -89,7 +89,9 @@ The Android tokenizer bridge is built from the pinned Rust crate graph in `andro
 
 The removed `LiquidShaders.kt` adapted the curl, vorticity, divergence, pressure and advection steps of [WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) (revision `a2d2929`, MIT License, Copyright (c) 2017 Pavel Dobryakov). The runtime and shader code are absent from the current app; the original attribution and license text remain in the repository at `LICENSES/WebGL-Fluid-Simulation-MIT.txt` for historical source. No package or corresponding APK asset is included.
 
-`assets/sara/sara.vrm` is "Victoria Rubin", a VRoid sample model by pixiv Inc. Source: `madjin/vrm-samples`, `vroid/beta/Victoria_Rubin.vrm`. Her file states the licence CC0 (`meta.licenseName`) and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. On 2026-12-27 fine fibres from a new iris picture were worked into her own, and two maps were added, one for what her eyes mirror and one for the metal and satin of her dress; the new pictures were made for Aksara by Codex from her own file and released under CC0 1.0. The renderer is Aksara's own and follows the public VRM 0.x, VRM 1.0 and MToon specifications. The official VRoid page was not reachable from the build environment; the statement was read from the file.
+`assets/sara/sara.vrm` is "Victoria Rubin", a VRoid sample model by pixiv Inc. Source: `madjin/vrm-samples`, `vroid/beta/Victoria_Rubin.vrm`. Her file states the licence CC0 (`meta.licenseName`) and allows use, change and commercial use by everyone. Her pictures were compressed again and two unused ones were left out; her shape is unchanged. On 2026-12-27 fine fibres from a new iris picture were worked into her own, and two maps were added, one for what her eyes mirror and one for the metal and satin of her dress; the new pictures were made for Aksara by Codex from her own file and released under CC0 1.0. The renderer and all of her movement are Aksara's own and follow the public VRM 0.x, VRM 1.0 and MToon specifications; the model is not Aksara's creation. Her origin, every change and the history are in [docs/SARA_ENGINE.md](docs/SARA_ENGINE.md). The official VRoid page was not reachable from the build environment; the statement was read from the file.
+
+Bisik, the fennec mascot (`assets/bisik` and the `bisik_*` pictures), is Aksara's own work, drawn with Blender from the owner's rig. The idea of a companion in the chat header came from Muse.ai; no picture, model, animation or code of Muse is included, and Muse.ai does not endorse Aksara. His origin and history are in [docs/BISIK_BRANDING.md](docs/BISIK_BRANDING.md#origin-and-attribution).
 
 [Matter.js](https://github.com/liabru/matter-js) (`b8ee71c`, MIT) and [Sandspiel](https://github.com/MaxBittker/sandspiel) (`9936e06`, MIT) were studied for their approach. No code from either was included; the original `GravityWorld.kt` implementation has also been removed.
 
@@ -113,15 +115,13 @@ Local, monochrome vectors only; nothing is loaded remotely. Names and marks belo
 | Cloudflare Workers AI | res/drawable/ic_provider_workers_ai.xml | Paths unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "cloudflare" |
 | CrowLLM | res/drawable/ic_provider_crowllm.xml | Paths unmodified from the official crowllm.com/favicon.svg, without its background tile |
 | APIsFreeLLM | res/drawable/ic_provider_apisfreellm.xml | Official apisfreellm.com/favicon.svg: a disc with the letter A. The file names Arial Bold; the cut-out uses the metric-compatible Liberation Sans Bold (SIL OFL 1.1) |
-| LLMFaucet | res/drawable/ic_provider_llmfaucet.xml | Traced from the official banner in github.com/llmfaucet/llmfaucet (MIT, Copyright (c) 2026 llmfaucet contributors), which publishes no vector |
 | Kilo | res/drawable/ic_provider_kilo.xml | Path unmodified (arc flags written apart, as Android requires) from @lobehub/icons-static-svg 1.107.0 (MIT), "kilocode", with a margin |
-| AI Horde | res/drawable/ic_provider_ai_horde.xml | Outline unmodified from github.com/Haidra-Org/haidra-assets (eb08468), haidra-logo/haidra-logo-path.svg, filled. That repository notes that its images may be trademarks of Haidra |
 | OVHcloud | res/drawable/ic_provider_ovhcloud.xml | Path unmodified from simple-icons 16.41.0 (CC0-1.0), "ovh"; upstream cites ovh.com/ca/en/newsroom |
 | BlockRun | res/drawable/ic_provider_blockrun.xml | Geometry of the official blockrun.ai/icon.svg |
 
 ### Coin marks
 
-The Crypto page and Today show each coin with a local white mark. Names and marks belong to their owners and only identify the coin.
+The Crypto page shows each coin with a local white mark. Names and marks belong to their owners and only identify the coin.
 
 | Coins | Asset | Source and license |
 |---|---|---|
@@ -162,7 +162,7 @@ Cortex's Apache-2.0 license applies to the Cortex project, not the entire Ubuntu
 
 Project Gutenberg book texts and cover images are requested from www.gutenberg.org by the user's device and kept in app-private storage; none is packaged in the APK. Project Gutenberg's own terms apply to them, and copyright status outside the United States depends on the reader's country. No clearance of individual cover images is claimed. The library hero, generated covers, weather scenes, typewriter artwork and typewriter sounds are drawn or synthesised by this repository's own code.
 
-The Crypto page requests prices from CoinGecko (credited with a link under About, Open source licences) and headlines from the public RSS feed of Cointelegraph, directly from the user's device. Only the headline, its time and its link are shown, with the publisher named; articles open on the publisher's own site. Headlines are not stored and not sent to an AI provider: Cointelegraph's terms, read on 26 December 2026, keep its content for personal use and away from AI systems.
+The Crypto page requests prices from CoinGecko (credited with a link in the Open Source Journal) and headlines from the public RSS feed of Cointelegraph, directly from the user's device. Only the headline, its time and its link are shown, with the publisher named; articles open on the publisher's own site. Headlines are not stored and not sent to an AI provider: Cointelegraph's terms, read on 26 December 2026, keep its content for personal use and away from AI systems.
 
 ## Maintainer release checklist
 

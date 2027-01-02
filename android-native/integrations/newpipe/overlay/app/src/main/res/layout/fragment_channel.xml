@@ -144,14 +144,14 @@
         android:layout_below="@id/app_bar_layout"
         android:orientation="vertical"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
-        <com.google.android.material.tabs.TabLayout
+        <org.schabi.newpipe.aksara.AksaraTabLayout
             android:id="@+id/tab_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/aksara_bar"
             app:tabGravity="fill"
             app:tabMode="scrollable"
-            app:tabRippleColor="?attr/colorControlHighlight"
+            app:tabRippleColor="@android:color/transparent"
             app:tabTextColor="?android:attr/textColorSecondary"
             app:tabIndicator="@drawable/aksara_tab"
             app:tabIndicatorFullWidth="true"

@@ -301,7 +301,7 @@ internal class VrmModel private constructor(val title: String, val author: Strin
         }
         /** Version 0 named the bones of the thumb one joint further out than version 1. */
         private val OLD_THUMBS = listOf("left", "right").flatMap { s -> listOf("${s}ThumbProximal" to "${s}ThumbMetacarpal", "${s}ThumbIntermediate" to "${s}ThumbProximal") }.toMap()
-        private val PART = Regex("Fcl_((?:BRW|EYE|MTH)_(?:Joy|Fun|Angry|Sorrow|Surprised|Up))$")
+        private val PART = Regex("Fcl_((?:BRW|EYE|MTH)_(?:Joy(?:_[LR])?|Fun|Angry|Sorrow|Surprised|Up))$")
         private val FINE = listOf("BRW_Joy", "BRW_Sorrow", "BRW_Surprised", "EYE_Joy", "EYE_Surprised", "MTH_Fun", "MTH_Sorrow")
         private val OLD_NAMES = mapOf("a" to "aa", "i" to "ih", "u" to "ou", "e" to "ee", "o" to "oh", "blink" to "blink", "blink_l" to "blinkLeft", "blink_r" to "blinkRight", "angry" to "angry", "fun" to "relaxed",
             "joy" to "happy", "sorrow" to "sad", "surprised" to "surprised", "lookup" to "lookUp", "lookdown" to "lookDown", "lookleft" to "lookLeft", "lookright" to "lookRight", "neutral" to "neutral")

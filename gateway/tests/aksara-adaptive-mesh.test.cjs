@@ -12,6 +12,16 @@ test("Groq image fallback requires confirmed free access",()=>{const P=require("
 
 test("capability selection is model-aware and image fallback stays on approved providers",()=>{const P=require("../netlify/functions/aksara-native-provider-potential");assert.equal(P.nativeFunctionProvider("crowllm",{}),true);assert.equal(P.nativeFunctionProvider("sealion",{}),false);assert.equal(P.nativeFunctionProvider("sealion",{SEALION_MODEL:M.SEA_INSTRUCT}),true);assert.equal(P.imageProvider("apisfreellm",{}),false);assert.equal(P.imageProvider("kilo",{}),false);});
 
+test("CrowLLM moves to the next approved model when a free one is retired or gets a price",async()=>{
+ const price=rows=>async()=>Response.json({data:rows.map(([model_name,model_ratio])=>({model_name,model_ratio,quota_type:0}))});
+ const [first,second,third]=M.CROW_MODELS;
+ assert.equal(await M.crowChatModel({fetchFn:price([[first,0],[second,0]]),now:2e6}),first);
+ assert.equal(await M.crowChatModel({fetchFn:price([[second,0],[third,0]]),now:3e6}),second);
+ assert.equal(await M.crowChatModel({fetchFn:price([[first,0.1],[second,0.1],[third,0]]),now:4e6}),third);
+ // Nothing approved is free: the usual name comes back and the price check refuses it.
+ const gone={fetchFn:price([["someone-else:free",0]]),now:5e6};
+ assert.equal(await M.crowFree(await M.crowChatModel(gone),gone),false);
+});
 test("CrowLLM pricing cache isolates tool model from ordinary free chat",async()=>{const chat=M.NEW_PROVIDERS.find(p=>p.id==="crowllm").model;const fetchFn=async()=>Response.json({data:[{model_name:chat,model_ratio:0},{model_name:M.CROW_TOOL_MODEL,model_ratio:1}]});assert.equal(await M.crowFree(chat,{fetchFn,now:900000}),true);assert.equal(await M.crowFree(M.CROW_TOOL_MODEL,{fetchFn,now:900000}),false);});
 test("Horde image editing accepts only bounded WebP and explicit mask",async()=>{const raw=Buffer.alloc(120);raw.write("RIFF",0);raw.write("WEBP",8);raw.write("VP8X",12);raw.writeUIntLE(511,24,3);raw.writeUIntLE(511,27,3);const image=raw.toString("base64");assert.throws(()=>H.editPayload({mode:"inpainting",image}));assert.throws(()=>H.editPayload({mode:"img2img",image:"https://example.com/private"}));const job=await H.submitImage("test",{env:{AIHORDE_API_KEY:"test"},edit:{mode:"inpainting",image,mask:image},fetchFn:async(url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.source_processing,"inpainting");assert.equal(body.source_mask,image);assert.equal(body.shared,false);return Response.json({id:"00000000-0000-0000-0000-000000000000"});}});assert.ok(job.id);});
 

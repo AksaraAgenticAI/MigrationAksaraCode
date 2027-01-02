@@ -4,10 +4,10 @@ const M=require("../netlify/functions/aksara-adaptive-mesh");
 const R=require("../netlify/functions/aksara-native-model-registry-v5");
 const Router=require("../netlify/functions/aksara-native-provider-router");
 test("NaraRouter fixed free catalogue and capability selection",()=>{
- assert.deepEqual(M.NARA_MODELS,["mistral-medium-free","glm-5.3-flash-free","muse-ember-1.1-free","subq-savant-1.4"]);
+ assert.deepEqual(M.NARA_MODELS,["mistral-medium-free","glm-5.3-flash-free"]);
  assert.ok(!M.CHAT_PROVIDERS.includes("kilo"));assert.ok(!M.CHAT_PROVIDERS.includes("ai_horde"));
  assert.ok(M.NARA_MODELS.includes(R.selectNaraModel("high")));
- assert.equal(new Set(Array.from({length:4},(_,i)=>R.selectNaraModel("high",true,false,false,1000+i))).size,4);
+ assert.equal(new Set(Array.from({length:M.NARA_MODELS.length},(_,i)=>R.selectNaraModel("high",true,false,false,1000+i))).size,M.NARA_MODELS.length);
  assert.equal(R.selectNaraModel("low",false,true),"mistral-medium-free");
  assert.equal(R.selectNaraModel("low",false,false,true),"glm-5.3-flash-free");
 });

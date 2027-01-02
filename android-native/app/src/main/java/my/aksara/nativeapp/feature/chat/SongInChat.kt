@@ -59,7 +59,7 @@ internal object SongOnStage {
         val wide=minOf(maxWidth*.58f,320.dp)
         val room=maxHeight-tall
         if(media.lyrics.isNotEmpty()&&room>=96.dp)Box(Modifier.width(wide).height(room).softEnds().padding(start=8.dp),contentAlignment=Alignment.CenterStart){SongWords(media,if(room>=230.dp)2 else if(room>=170.dp)1 else 0,23f,Modifier.wrapContentHeight(Alignment.CenterVertically,unbounded=true))}
-        if(tall>=120.dp)SaraSings(media,tall,Modifier.align(Alignment.BottomStart).offset(x=(-14).dp))
+        if(tall>=120.dp)SaraSings(media,tall,Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -85,15 +85,29 @@ internal object SongOnStage {
     val shine by produceState<FloatArray?>(null,cover){value=if(cover==null)null else withContext(Dispatchers.Default){runCatching{
         val small=android.graphics.Bitmap.createScaledBitmap(cover.copy(android.graphics.Bitmap.Config.ARGB_8888,false),24,24,true)
         coverLight(IntArray(24*24).also{small.getPixels(it,0,24,0,0,24,24)})}.getOrNull()}}
-    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){SaraWorld.of(context,wallpaper,flat)},if(character.imported)character.name else "Sara",modifier.size(tall*.73f,tall)){her->
+    SaraFigure(source,SaraShot.WAIST,.17f,remember(wallpaper,flat){SaraWorld.of(context,wallpaper,flat)},if(character.imported)character.name else "Sara",
+        // Her picture is as wide as it is high: a raised or open arm is not cut off. It starts where the chat does, which cuts
+        // whatever lies further left, and reaches past the room she takes on the right only.
+        modifier.size(tall*.9f,tall).wrapContentSize(Alignment.BottomStart,unbounded=true).size(tall)){her->
         her.cover=shine
-        val at=now.position(AksaraMonotonicClock.nowMillis())
-        val sings=now.playing&&!now.loading&&words.sings(at)
-        her.music=now.playing;her.singing=true
-        her.speaking=sings;her.level=if(sings)words.mouth(at,her.mouth).coerceAtLeast(.3f) else 0f
-        if(!sings)her.mouth.fill(0f)
-        her.mood=if(now.playing)words.mood else Mood.CALM
+        // Beside the words of a conversation she is too small to be shown whole.
+        her.room=tall>=220.dp;her.near=!now.moves
+        her.follow(now,words)
     }
+}
+
+/** She sings and dances to what plays now. A paused song, or one that still loads, lets her come to rest; the next one finds her there. */
+internal fun SaraActor.follow(now:IslandMedia,words:SaraSong){
+    val at=now.position(AksaraMonotonicClock.nowMillis())
+    val sings=now.playing&&!now.loading&&words.sings(at)
+    music=now.moves;singing=true
+    val feel=now.beat
+    dance=feel?.kind(words.mood)?:if(words.mood==Mood.SAD)Dance.SOFT else Dance.GROOVE
+    beat=if(now.moves)feel?.at(at)?:Double.NaN else Double.NaN
+    strength=feel?.strength(at)?:.7f;part=feel?.lift(at)?:Float.NaN
+    speaking=sings;level=if(sings)words.mouth(at,mouth).coerceAtLeast(.3f) else 0f
+    if(!sings)mouth.fill(0f)
+    mood=if(!now.moves)Mood.CALM else words.mood.takeIf{it!=Mood.CALM}?:if(feel?.sad==true)Mood.SAD else if(dance==Dance.LIVELY)Mood.HAPPY else Mood.CALM
 }
 
 /** Long lines that do not fit dissolve above and below instead of being cut. */

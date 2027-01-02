@@ -6,7 +6,7 @@
 // Names of server settings stay on the gateway; Android receives identities only.
 const fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,"..");
-const ACCESS={"Aksara Gateway":"GATEWAY","API Key":"API_KEY","IP Based":"IP_BASED","Anonymous":"ANONYMOUS"};
+const ACCESS={"Aksara Gateway":"GATEWAY","API Key":"API_KEY","IP Based":"IP_BASED"};
 const {providers}=JSON.parse(fs.readFileSync(path.join(root,"contracts/aksara-providers.json"),"utf8"));
 const fail=m=>{throw Error("aksara-providers contract: "+m);};
 const orders=providers.map(p=>p.gatewayOrder).filter(n=>n!==undefined).sort((a,b)=>a-b);
@@ -24,7 +24,7 @@ const kotlin=`package my.aksara.nativeapp.core.network
 /** The main provider and the Aksara Free Fallback providers in the owner's display order, which never influences routing. */
 internal object AdaptiveProviders {
     /** What a provider asks of a caller. */
-    enum class Access(val label:String){GATEWAY("Aksara Gateway"),API_KEY("API Key"),IP_BASED("IP Based"),ANONYMOUS("Anonymous")}
+    enum class Access(val label:String){GATEWAY("Aksara Gateway"),API_KEY("API Key"),IP_BASED("IP Based")}
     /** [gatewayOrder] is set when the Native Gateway serves the provider, and is its compatibility order there. */
     data class Identity(val id:String,val name:String,val access:Access,val gatewayOrder:Int?=null){
         val artwork:String get()=id.replace('_','-')

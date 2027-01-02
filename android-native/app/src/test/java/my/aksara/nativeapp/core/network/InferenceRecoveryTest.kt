@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -49,9 +50,11 @@ class InferenceRecoveryTest {
     /** Where a provider's address leads, when it is not the shared test server. */
     private val elsewhere=HashMap<String,String>()
     private var readTimeoutMs=0
+    private var firstSignMs=25_000L
+    @Volatile private var tick=0L
     private lateinit var engine:PublicInferenceEngine
     private lateinit var wire:PublicInferenceWire
-    private val first="kilo";private val second="llmfaucet"
+    private val first="kilo";private val second="blockrun"
 
     /** Reaches everything except port 9, where a connection attempt never completes. */
     private val sockets=object:SocketFactory(){
@@ -89,7 +92,7 @@ class InferenceRecoveryTest {
         health=PublicProviderHealth({clock})
         val directory=PublicModelDirectory({p->models[p.id]?:throw IOException("offline")},CoroutineScope(Dispatchers.Unconfined),{clock})
         engine=PublicInferenceEngine({_,_,_,_,_->"AKSARA"},health,directory,wire,
-            listOf(first,second).map(PublicProviderCatalog::provider),{0L},clock={clock})
+            listOf(first,second).map(PublicProviderCatalog::provider),{tick},clock={clock},firstSignMs=firstSignMs)
         repeat(12){health.success(first,"a:free",100);health.success(second,"b",900)}
         repeat(12){health.success(PublicProviderHealth.GATEWAY,"m",60_000)}
     }
@@ -202,6 +205,70 @@ class InferenceRecoveryTest {
         assertEquals(InferenceFailure.TIMEOUT,turn.kind);assertEquals("Not repeated by itself",1,asked.size)
         asked.clear();clock+=30_000
         assertEquals("The owner's Retry",second,ask().answer.provider);assertEquals(1,asked.size)
+    }
+    private fun drip(piece:String,times:Int,rest:String="")=(piece.repeat(times)+rest).let{sse(it).throttleBody(piece.toByteArray().size.toLong(),100,TimeUnit.MILLISECONDS)}
+    private val thinking="data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"fikir\"}}]}\n\n"
+    @Test fun anEndpointWithoutASignOfAnAnswerIsLeftForTheNext(){
+        firstSignMs=500
+        val role="data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\n"
+        val blank="data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"\",\"content\":null}}]}\n\n"
+        for((kind,response) in listOf("nothing at all" to MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE),
+            "keep-alive comments" to drip(": keep-alive\n\n",40,delta("lewat")+finish+done),"empty frames" to drip(role,40,delta("lewat")+finish+done),
+            "empty reasoning" to drip(blank,40,delta("lewat")+finish+done),"a late answer" to reply("lewat").setHeadersDelay(1_200,TimeUnit.MILLISECONDS))){
+            again();answers[first]={response};recovers(kind)
+            asked.clear();assertEquals("$kind: not offered the very next question",second,ask().answer.provider);assertEquals(1,asked.size)
+        }
+        again();answers[first]={MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)}
+        assertEquals(listOf(InferenceFailure.TIMEOUT),ask().events.filterIsInstance<ChatEvent.Stage>().map{it.refused})
+    }
+    @Test fun aModelThatIsThinkingOrAnsweringIsNeverLeft(){
+        firstSignMs=500
+        for((kind,response) in listOf("thinking" to drip(thinking,12,delta("Jawab")+finish+done),
+            "thinking, then a pause" to sse(thinking+": tunggu\n\n".repeat(12)+delta("Jawab")+finish+done).throttleBody(thinking.length.toLong(),300,TimeUnit.MILLISECONDS),
+            "a pause after the first words" to sse(delta("Ja")+": tunggu\n\n".repeat(40)+delta("wab")+finish+done).throttleBody(delta("Ja").length.toLong(),300,TimeUnit.MILLISECONDS))){
+            again();answers[first]={response}
+            val turn=ask()
+            assertNull("$kind: ${turn.failure}",turn.failure);assertEquals(kind,"Jawab",turn.answer.reply);assertEquals(kind,1,asked.size)
+        }
+    }
+    @Test fun theSilentConnectionIsClosedBeforeTheNextIsAsked(){
+        firstSignMs=500
+        ServerSocket(0,8,InetAddress.getLoopbackAddress()).use{server->
+            val closed=CompletableDeferred<Long>()
+            kotlin.concurrent.thread(isDaemon=true){runCatching{server.accept().use{socket->
+                val input=socket.getInputStream();val buffer=ByteArray(8_192)
+                while(runCatching{input.read(buffer)}.getOrDefault(-1)>=0){}
+                closed.complete(System.nanoTime())
+            }}}
+            proven();elsewhere[first]="http://127.0.0.1:${server.localPort}"
+            var next=0L
+            answers[second]={next=System.nanoTime();Thread.sleep(200);reply("Jawapan $second")}
+            val turn=ask()
+            assertEquals("Jawapan $second",turn.text)
+            val at=runBlocking{withTimeout(2_000){closed.await()}}
+            assertTrue("Closed ${(at-next)/1_000_000} ms after the next was asked",at-next<100_000_000)
+        }
+    }
+    @Test fun nobodyElseToAskMeansWaitingLonger(){
+        firstSignMs=500;proven()
+        health.failure(second,"b",429,"rate_limit",600);health.failure(PublicProviderHealth.GATEWAY,"",503,"http_503",600)
+        answers[first]={reply("Lambat").setHeadersDelay(1_200,TimeUnit.MILLISECONDS)}
+        assertEquals("Lambat",ask().answer.reply);assertEquals(1,asked.size)
+    }
+    @Test fun silentRoutesShareOneLimit(){
+        firstSignMs=500;proven()
+        answers[first]={tick=119_800;MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)}
+        answers[second]={MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)}
+        val turn=ask()
+        assertEquals(InferenceFailure.TIMEOUT,turn.kind)
+        assertEquals("The gateway was still free, the time was not",listOf("$first/a:free","$second/b"),asked.toList())
+    }
+    @Test fun aTaskOnOneModelIsWaitedForAsBefore(){
+        firstSignMs=500;proven()
+        answers[first]={reply("Langkah").setHeadersDelay(1_200,TimeUnit.MILLISECONDS)}
+        val task=question().put("adaptiveTaskInference",true).put("adaptiveTaskRoute",TaskInferenceRoute(first,"a:free",true).encode())
+        val done=runBlocking{withTimeout(20_000){engine.chat(task,unusedGateway).toList()}}.filterIsInstance<ChatEvent.Done>().single()
+        assertEquals("Langkah",done.reply);assertEquals(listOf("$first/a:free"),asked.toList())
     }
     @Test fun aConnectionThatBreaksAfterDeliveryIsNotRepeatedButRetryLooksElsewhere(){
         for(policy in listOf(SocketPolicy.DISCONNECT_AFTER_REQUEST,SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)){

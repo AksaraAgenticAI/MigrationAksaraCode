@@ -6,38 +6,75 @@
    "version": "0.13.5",
    "licence": "MIT OR Apache-2.0",
    "source": "https://github.com/astral-sh/uv",
-   "note": "Its licence texts are in assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt of the APK."
+   "note": "Its licence texts are in assets/licenses/CORTEX-WORKSTATION-UPSTREAM.txt of the APK.",
+   "journal": {
+    "group": "workstation",
+    "by": "Astral",
+    "en": "Installs Python packages.",
+    "ms": "Memasang pakej Python."
+   }
   },
   "opencode": {
    "name": "OpenCode",
    "version": "2.4.0",
    "licence": "MIT",
    "source": "https://github.com/anomalyco/opencode/tree/44aed4fd144611879046ae923c25541f913780ad",
-   "note": "A single Bun executable; the notices of its packages are not in it."
+   "note": "A single Bun executable; the notices of its packages are not in it.",
+   "journal": {
+    "group": "workstation",
+    "by": "Anomaly",
+    "en": "The coding agent in Code.",
+    "ms": "Ejen pengaturcaraan dalam Code."
+   }
   },
   "pnpm": {
    "name": "pnpm",
    "version": "10.34.7",
    "licence": "MIT",
-   "source": "https://github.com/pnpm/pnpm/tree/f2c3feb5e3464ed8353534536bf78bd4a3ee885a"
+   "source": "https://github.com/pnpm/pnpm/tree/f2c3feb5e3464ed8353534536bf78bd4a3ee885a",
+   "journal": {
+    "group": "workstation",
+    "by": "pnpm contributors",
+    "en": "Installs Node.js packages.",
+    "ms": "Memasang pakej Node.js."
+   }
   },
   "pptx": {
    "name": "python-pptx",
    "version": "1.0.2",
    "licence": "MIT",
-   "source": "https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be"
+   "source": "https://github.com/scanny/python-pptx/tree/278b47b1dedd5b46ee84c286e77cdfb0bf4594be",
+   "journal": {
+    "group": "workstation",
+    "by": "python-pptx contributors",
+    "en": "Creates presentations.",
+    "ms": "Membina persembahan."
+   }
   },
   "gh": {
    "name": "GitHub CLI built for Cortex",
    "version": "2.46.0",
    "licence": "MIT",
-   "source": "https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58"
+   "source": "https://github.com/cli/cli/tree/b54f7a3bde50df3c31fdd68b638a0c0378a0ad58",
+   "journal": {
+    "group": "workstation",
+    "by": "GitHub",
+    "en": "GitHub from the command line.",
+    "ms": "GitHub melalui baris arahan.",
+    "name": "GitHub CLI"
+   }
   },
   "cortex": {
    "name": "Cortex",
    "version": "1.30.11",
    "licence": "Apache-2.0",
-   "source": "https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0"
+   "source": "https://github.com/ssfuisu/cortex/tree/c3d3f4a10c046fd6c834c772b97f7578b46a04a0",
+   "journal": {
+    "group": "workstation",
+    "by": "ssfuisu",
+    "en": "The base of the Linux workstation.",
+    "ms": "Asas stesen kerja Linux."
+   }
   },
   "aksara": {
    "name": "Aksara",
@@ -55,7 +92,13 @@
    "name": "Pebble",
    "licence": "GPL-3.0-only",
    "source": "https://github.com/canonical/pebble",
-   "note": "CONDITION: GPL source must stay available. Part of the Ubuntu base image; Aksara does not use it."
+   "note": "CONDITION: GPL source must stay available. Part of the Ubuntu base image; Aksara does not use it.",
+   "journal": {
+    "group": "workstation",
+    "by": "Canonical",
+    "en": "Comes with the Ubuntu base. Aksara does not use it.",
+    "ms": "Datang bersama asas Ubuntu. Aksara tidak menggunakannya."
+   }
   },
   "ubuntu-generated": {
    "name": "Files Ubuntu generates or moves on installation",
@@ -74,146 +117,307 @@
    "name": "Warden",
    "licence": "GPL-3.0-only",
    "source": "https://github.com/sammyZi/warden/tree/cbdff3c7eb98589beb33b0b34bfa16508bc18ac4",
-   "note": "Its drawings: Phosphor (MIT) and 3dicons (CC0-1.0). Fonts: Rubik and Pixelify Sans (OFL-1.1)."
+   "note": "Its drawings: Phosphor (MIT) and 3dicons (CC0-1.0). Fonts: Rubik and Pixelify Sans (OFL-1.1).",
+   "journal": {
+    "group": "apps",
+    "by": "Warden contributors",
+    "en": "Inspect installed applications and their trackers.",
+    "ms": "Semak aplikasi terpasang dan penjejaknya."
+   }
   },
   "geo": {
    "name": "DB-IP Lite, Natural Earth and published network ranges",
    "licence": "CC-BY-4.0 AND public domain",
    "source": "https://db-ip.com",
-   "note": "CONDITION: DB-IP must be credited; Aksara does so in About."
+   "note": "CONDITION: DB-IP must be credited; Aksara does so in the Open Source Journal.",
+   "journal": {
+    "group": "engines",
+    "by": "DB-IP, Natural Earth",
+    "en": "Places IP addresses on a map in Warden.",
+    "ms": "Meletakkan alamat IP pada peta dalam Warden.",
+    "name": "DB-IP Lite and Natural Earth"
+   }
   },
   "firestack": {
    "name": "firestack",
    "version": "d3d530ea3e",
    "licence": "MPL-2.0",
    "source": "https://github.com/celzero/firestack",
-   "note": "Its Go modules: embedded-native.tsv."
+   "note": "Its Go modules: embedded-native.tsv.",
+   "journal": {
+    "group": "engines",
+    "by": "Celzero",
+    "en": "Filters network traffic in Warden.",
+    "ms": "Menapis trafik rangkaian dalam Warden."
+   }
   },
   "tor": {
    "name": "Tor for Android with OpenSSL, libevent and zlib",
    "version": "0.4.9.17",
    "licence": "BSD-3-Clause AND Apache-2.0 AND Zlib",
    "source": "https://github.com/guardianproject/tor-android",
-   "note": "The binary states that this build is covered by the GPL-3.0, which AGPL-3.0 permits."
+   "note": "The binary states that this build is covered by the GPL-3.0, which AGPL-3.0 permits.",
+   "journal": {
+    "group": "engines",
+    "by": "Guardian Project",
+    "en": "Connects through the Tor network.",
+    "ms": "Menyambung melalui rangkaian Tor.",
+    "name": "Tor for Android"
+   }
   },
   "mochy": {
    "name": "Mochy",
    "licence": "GPL-3.0-only",
    "source": "https://github.com/realidkroo/mochy-music/tree/2f5b168ebb3bd595570271712cf32a6af675c806",
-   "note": "Native effects: JamesDSP (GPL-3.0 / GPL-2.0 as Mochy states it), libusb and HPFloat (LGPL-2.1-or-later), libFLAC and libsamplerate (BSD). All texts: assets/licenses/third_party_notices.txt."
+   "note": "Native effects: JamesDSP (GPL-3.0 / GPL-2.0 as Mochy states it), libusb and HPFloat (LGPL-2.1-or-later), libFLAC and libsamplerate (BSD). All texts: assets/licenses/third_party_notices.txt.",
+   "journal": {
+    "group": "apps",
+    "by": "Mochy Music contributors",
+    "en": "Music playback and library management.",
+    "ms": "Mainkan muzik dan urus pustaka."
+   }
   },
   "ffmpeg-media3": {
    "name": "FFmpeg decoder for Media3, Jellyfin",
    "version": "1.9.0+1",
    "licence": "GPL-3.0-or-later",
    "source": "https://github.com/jellyfin/jellyfin-androidx-media",
-   "note": "CONDITION: GPL source must stay available."
+   "note": "CONDITION: GPL source must stay available.",
+   "journal": {
+    "group": "engines",
+    "by": "Jellyfin",
+    "en": "Decodes more audio formats in Mochy.",
+    "ms": "Membaca lebih banyak format audio dalam Mochy."
+   }
   },
   "kuromoji": {
    "name": "Kuromoji with the IPADIC dictionary",
    "licence": "Apache-2.0 AND NAIST-2003",
-   "source": "https://github.com/atilika/kuromoji"
+   "source": "https://github.com/atilika/kuromoji",
+   "journal": {
+    "group": "engines",
+    "by": "Atilika",
+    "en": "Reads Japanese lyrics in Mochy.",
+    "ms": "Membaca lirik Jepun dalam Mochy."
+   }
   },
   "stream": {
    "name": "Stream, from NewPipe",
    "licence": "GPL-3.0-or-later",
-   "source": "https://github.com/TeamNewPipe/NewPipe/tree/da0f329abcd316aa57122bc96034376ab0a8926f"
+   "source": "https://github.com/TeamNewPipe/NewPipe/tree/da0f329abcd316aa57122bc96034376ab0a8926f",
+   "journal": {
+    "group": "apps",
+    "by": "NewPipe contributors",
+    "en": "Stream media using the NewPipe integration.",
+    "ms": "Strim media melalui integrasi NewPipe.",
+    "name": "Stream"
+   }
   },
   "browser": {
    "name": "Browser, from Lightning Browser",
    "licence": "MPL-2.0",
    "source": "https://github.com/anthonycr/Lightning-Browser/tree/48b027b6c16a5faff5890925b3dbb7b270b45eb4",
-   "note": "Blocked hosts: StevenBlack/hosts (MIT). Search engine marks belong to their owners."
+   "note": "Blocked hosts: StevenBlack/hosts (MIT). Search engine marks belong to their owners.",
+   "journal": {
+    "group": "apps",
+    "by": "Lightning Browser contributors",
+    "en": "Browse the web using the Lightning Browser integration.",
+    "ms": "Layari web melalui integrasi Lightning Browser.",
+    "name": "Browser"
+   }
   },
   "editor": {
    "name": "Editor, from Concat",
    "licence": "AGPL-3.0-or-later",
    "source": "https://github.com/jub0t/concat/tree/08b59d72020972f5a4b31b2aa9c2ca268c5fdb25",
-   "note": "With FFmpeg (LGPL-2.1-or-later), whisper.cpp, Silero VAD, DeepFilterNet 3 and Beat This (MIT), Bungee (MPL-2.0) and fonts (OFL-1.1, Apache-2.0). Its crates: embedded-native.tsv."
+   "note": "With FFmpeg (LGPL-2.1-or-later), whisper.cpp, Silero VAD, DeepFilterNet 3 and Beat This (MIT), Bungee (MPL-2.0) and fonts (OFL-1.1, Apache-2.0). Its crates: embedded-native.tsv.",
+   "journal": {
+    "group": "apps",
+    "by": "Concat contributors",
+    "en": "Media editing using the Concat integration.",
+    "ms": "Sunting media melalui integrasi Concat.",
+    "name": "Editor"
+   }
   },
   "cxx": {
    "name": "LLVM C++ runtime",
    "licence": "Apache-2.0 WITH LLVM-exception",
-   "source": "https://github.com/llvm/llvm-project"
+   "source": "https://github.com/llvm/llvm-project",
+   "journal": {
+    "group": "engines",
+    "by": "LLVM Project",
+    "en": "The C++ base of the native engines.",
+    "ms": "Asas C++ untuk enjin native."
+   }
   },
   "jlatexmath": {
    "name": "JLaTeXMath with its fonts",
    "version": "0.2.0",
    "licence": "GPL-2.0-or-later WITH linking exception",
    "source": "https://github.com/noties/jlatexmath-android",
-   "note": "Fonts: Knuth licence, OFL-1.1 and the dsrom licence, in the assets."
+   "note": "Fonts: Knuth licence, OFL-1.1 and the dsrom licence, in the assets.",
+   "journal": {
+    "group": "engines",
+    "by": "JLaTeXMath contributors",
+    "en": "Draws mathematical formulas.",
+    "ms": "Melukis formula matematik."
+   }
   },
   "ordinary-puzzles": {
    "name": "Puzzles of Ordinary Puzzles",
    "licence": "MIT",
-   "source": "https://github.com/mmazzarolo/ordinary-puzzles-app/tree/d6bc2441cadadfd7f4a477d8ce4bee1fb7fdcf6a"
+   "source": "https://github.com/mmazzarolo/ordinary-puzzles-app/tree/d6bc2441cadadfd7f4a477d8ce4bee1fb7fdcf6a",
+   "journal": {
+    "group": "apps",
+    "by": "Matteo Mazzarolo",
+    "en": "A number logic game, rewritten for Aksara, with its generated puzzles.",
+    "ms": "Permainan logik nombor, ditulis semula untuk Aksara, dengan puzzle janaannya.",
+    "name": "Ordinary Puzzles"
+   }
   },
   "e5": {
    "name": "multilingual-e5-small",
    "licence": "MIT",
-   "source": "https://huggingface.co/intfloat/multilingual-e5-small"
+   "source": "https://huggingface.co/intfloat/multilingual-e5-small",
+   "journal": {
+    "group": "models",
+    "by": "intfloat",
+    "en": "Finds Memory by meaning, on this phone.",
+    "ms": "Mencari Memory ikut maksud, dalam telefon ini.",
+    "name": "E5-Small"
+   }
   },
   "hf-tokenizer": {
    "name": "Tokenizer bridge with Hugging Face tokenizers",
    "version": "0.22.1",
    "licence": "MIT AND Apache-2.0",
    "source": "https://github.com/huggingface/tokenizers",
-   "note": "All crates: assets/licenses/THIRD-PARTY-RUST-LICENSES.html."
+   "note": "All crates: assets/licenses/THIRD-PARTY-RUST-LICENSES.html.",
+   "journal": {
+    "group": "engines",
+    "by": "Hugging Face",
+    "en": "Splits text into pieces for the models on this phone.",
+    "ms": "Memecahkan teks untuk model dalam telefon ini.",
+    "name": "Hugging Face Tokenizers"
+   }
   },
   "llama": {
    "name": "llama.cpp",
    "licence": "MIT",
-   "source": "https://github.com/ggml-org/llama.cpp"
+   "source": "https://github.com/ggml-org/llama.cpp",
+   "journal": {
+    "group": "engines",
+    "by": "ggml-org",
+    "en": "Runs Askesis on this phone.",
+    "ms": "Menjalankan Askesis dalam telefon ini."
+   }
   },
   "sherpa": {
    "name": "sherpa-onnx with its speech bridge",
    "licence": "Apache-2.0",
-   "source": "https://github.com/k2-fsa/sherpa-onnx"
+   "source": "https://github.com/k2-fsa/sherpa-onnx",
+   "journal": {
+    "group": "engines",
+    "by": "k2-fsa",
+    "en": "Runs speech recognition on this phone.",
+    "ms": "Menjalankan pengecaman suara dalam telefon ini.",
+    "name": "sherpa-onnx"
+   }
   },
   "scicom": {
    "name": "Tiny Malaysian STT Transducer",
    "licence": "Apache-2.0",
-   "source": "https://huggingface.co/Scicom-intl/Tiny-Malaysian-STT-Transducer/tree/2468e86fe1110cf9ce546ec97a5923b30db9183e"
+   "source": "https://huggingface.co/Scicom-intl/Tiny-Malaysian-STT-Transducer/tree/2468e86fe1110cf9ce546ec97a5923b30db9183e",
+   "journal": {
+    "group": "models",
+    "by": "Scicom",
+    "en": "Turns Malay speech into text, on this phone.",
+    "ms": "Menukar pertuturan Melayu kepada teks, dalam telefon ini."
+   }
   },
   "silero": {
    "name": "Silero VAD",
    "licence": "MIT",
-   "source": "https://github.com/snakers4/silero-vad"
+   "source": "https://github.com/snakers4/silero-vad",
+   "journal": {
+    "group": "models",
+    "by": "Silero Team",
+    "en": "Hears when someone starts and stops speaking.",
+    "ms": "Mengesan bila seseorang mula dan berhenti bercakap."
+   }
   },
   "bergamot": {
    "name": "Bergamot translation models",
    "licence": "MPL-2.0",
-   "source": "https://github.com/mozilla/translations"
+   "source": "https://github.com/mozilla/translations",
+   "journal": {
+    "group": "models",
+    "by": "Mozilla",
+    "en": "Translates without a network.",
+    "ms": "Menterjemah tanpa rangkaian."
+   }
   },
   "translatekit": {
    "name": "DuckDuckGo TranslateKit",
    "version": "0.4.2",
    "licence": "Apache-2.0",
    "source": "https://github.com/duckduckgo",
-   "note": "NOTICE in assets/translation-licenses."
+   "note": "NOTICE in assets/translation-licenses.",
+   "journal": {
+    "group": "engines",
+    "by": "DuckDuckGo",
+    "en": "Runs the translation models.",
+    "ms": "Menjalankan model terjemahan."
+   }
   },
   "tessdata": {
    "name": "Tesseract language data",
    "version": "4.1.0",
    "licence": "Apache-2.0",
-   "source": "https://github.com/tesseract-ocr/tessdata_fast"
+   "source": "https://github.com/tesseract-ocr/tessdata_fast",
+   "journal": {
+    "group": "models",
+    "by": "Tesseract OCR",
+    "en": "Reads Malay and English text in pictures.",
+    "ms": "Membaca teks Melayu dan Inggeris dalam gambar."
+   }
   },
   "sara": {
    "name": "Victoria Rubin, the character Sara",
    "licence": "CC0-1.0",
    "source": "https://github.com/madjin/vrm-samples",
-   "note": "VRoid sample model by pixiv Inc. The licence is stated in the file itself."
+   "note": "VRoid sample model by pixiv Inc. The licence is stated in the file itself.",
+   "journal": {
+    "group": "design",
+    "by": "pixiv Inc.",
+    "en": "The character Sara.",
+    "ms": "Watak Sara.",
+    "name": "Victoria Rubin"
+   }
   },
   "fonts": {
    "name": "DM Sans, Inter, JetBrains Mono, Manrope and Space Grotesk",
    "licence": "OFL-1.1",
-   "source": "https://github.com/google/fonts"
+   "source": "https://github.com/google/fonts",
+   "journal": {
+    "group": "design",
+    "by": "Their designers",
+    "en": "The letters of the interface.",
+    "ms": "Huruf pada antara muka."
+   }
   },
   "brands": {
    "name": "Marks of providers and connectors",
    "licence": "MIT, CC0-1.0 or none stated; trademarks of their owners",
    "source": "https://github.com/lobehub/lobe-icons",
-   "note": "UNRESOLVED: a copyright licence is no trademark permission. Used to name the service only. Sources: THIRD_PARTY_NOTICES.md and assets/brand-notices."
+   "note": "UNRESOLVED: a copyright licence is no trademark permission. Used to name the service only. Sources: THIRD_PARTY_NOTICES.md and assets/brand-notices.",
+   "journal": {
+    "group": "design",
+    "by": "LobeHub, Simple Icons",
+    "en": "Marks that name a provider or connector. They belong to their owners.",
+    "ms": "Tanda yang menamakan penyedia atau penyambung. Ia milik pemilik masing-masing.",
+    "name": "Provider marks"
+   }
   },
   "licence-texts": {
    "name": "Licence texts",
@@ -325,7 +529,7 @@
    "component": "scicom"
   },
   {
-   "path": "^assets/speech/scicom-v1/(silero|SILERO)",
+   "path": "^assets/speech/(scicom-v1|silero-vad)/(silero|SILERO)",
    "component": "silero"
   },
   {
@@ -351,6 +555,10 @@
   {
    "path": "^res:[a-z]+/\\$?(ic_provider_|connector_|brand_)|^assets/brand-notices/",
    "component": "brands"
+  },
+  {
+   "path": "^assets/open-source/",
+   "component": "licence-texts"
   },
   {
    "path": "^assets/(licenses/|THIRD_PARTY_NOTICES)",
@@ -409,6 +617,321 @@
   "ru\\.noties:jlatexmath-android.*": "GPL-2.0-or-later WITH linking exception",
   "net\\.java\\.dev\\.jna:jna": "LGPL-2.1-or-later OR Apache-2.0",
   "com\\.github\\.TeamNewPipe:NewPipeExtractor": "GPL-3.0-or-later",
-  "org\\.jellyfin\\.media3:.*": "GPL-3.0-or-later"
+  "org\\.jellyfin\\.media3:.*": "GPL-3.0-or-later",
+  "androidx\\.media3:media3-transformer": "Apache-2.0"
+ },
+ "on_request": {
+  "smollm2": {
+   "name": "SmolLM2-135M-Instruct",
+   "licence": "Apache-2.0",
+   "source": "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF",
+   "journal": {
+    "group": "models",
+    "by": "Hugging Face",
+    "en": "The Askesis model. Downloaded only when you choose it.",
+    "ms": "Model Askesis. Dimuat turun hanya apabila anda memilihnya."
+   }
+  }
+ },
+ "parts": [
+  {
+   "inside": "Mochy",
+   "name": "ViviMusic",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/vivizzz007/vivi-music"
+  },
+  {
+   "inside": "Mochy",
+   "name": "Metrolist",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/mostafaalagamy/Metrolist"
+  },
+  {
+   "inside": "Mochy",
+   "name": "InnerTune",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/z-huang/InnerTune"
+  },
+  {
+   "inside": "Mochy",
+   "name": "SimpMusic",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/maxrave-dev/SimpMusic"
+  },
+  {
+   "inside": "Mochy",
+   "name": "RiMusic",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/fast4x/RiMusic"
+  },
+  {
+   "inside": "Mochy",
+   "name": "ArchiveTune",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/rukamori/ArchiveTune"
+  },
+  {
+   "inside": "Mochy",
+   "name": "Tryptify",
+   "licence": "GPL-3.0",
+   "source": "https://github.com/tryptz/Tryptify"
+  },
+  {
+   "inside": "Mochy",
+   "name": "JamesDSP",
+   "licence": "GPL-3.0 / GPL-2.0",
+   "source": "https://github.com/james34602/JamesDSPManager"
+  },
+  {
+   "inside": "Mochy",
+   "name": "JDSP4Linux",
+   "licence": "GPL-3.0 / GPL-2.0",
+   "source": "https://github.com/Audio4Linux/JDSP4Linux"
+  },
+  {
+   "inside": "Mochy",
+   "name": "libusb",
+   "licence": "LGPL-2.1-or-later",
+   "source": "https://github.com/libusb/libusb"
+  },
+  {
+   "inside": "Mochy",
+   "name": "HPFloat",
+   "licence": "LGPL-2.1-or-later",
+   "source": ""
+  },
+  {
+   "inside": "Mochy",
+   "name": "EEL2 and WDL",
+   "licence": "Zlib-style",
+   "source": ""
+  },
+  {
+   "inside": "Mochy",
+   "name": "sndfilter",
+   "licence": "MIT",
+   "source": "https://github.com/voidqk/sndfilter"
+  },
+  {
+   "inside": "Mochy",
+   "name": "libsamplerate",
+   "licence": "BSD-2-Clause",
+   "source": ""
+  },
+  {
+   "inside": "Mochy",
+   "name": "libFLAC",
+   "licence": "BSD-3-Clause",
+   "source": "https://github.com/xiph/flac"
+  },
+  {
+   "inside": "Mochy",
+   "name": "yt-dlp/ejs",
+   "licence": "Unlicense",
+   "source": "https://github.com/yt-dlp/ejs"
+  },
+  {
+   "inside": "Mochy",
+   "name": "astring",
+   "licence": "MIT",
+   "source": "https://github.com/davidbonnet/astring"
+  },
+  {
+   "inside": "Mochy",
+   "name": "meriyah",
+   "licence": "ISC",
+   "source": "https://github.com/meriyah/meriyah"
+  },
+  {
+   "inside": "Mochy",
+   "name": "MIT KEMAR HRTF",
+   "licence": "Free with attribution",
+   "source": ""
+  },
+  {
+   "inside": "Mochy",
+   "name": "AutoEq",
+   "licence": "MIT",
+   "source": "https://github.com/jaakkopasanen/AutoEq"
+  },
+  {
+   "inside": "Mochy",
+   "name": "Inter",
+   "licence": "OFL-1.1",
+   "source": "https://github.com/rsms/inter"
+  },
+  {
+   "inside": "Mochy",
+   "name": "BBH Bartle",
+   "licence": "OFL-1.1",
+   "source": "https://github.com/Studio-DRAMA/BBH"
+  },
+  {
+   "inside": "Editor",
+   "name": "FFmpeg",
+   "licence": "LGPL-2.1-or-later",
+   "source": "https://ffmpeg.org/download.html"
+  },
+  {
+   "inside": "Editor",
+   "name": "whisper.cpp",
+   "licence": "MIT",
+   "source": "https://github.com/ggml-org/whisper.cpp"
+  },
+  {
+   "inside": "Editor",
+   "name": "Whisper models, on request",
+   "licence": "MIT",
+   "source": "https://huggingface.co/ggerganov/whisper.cpp"
+  },
+  {
+   "inside": "Editor",
+   "name": "Parakeet TDT 0.6B v3, on request",
+   "licence": "CC-BY-4.0",
+   "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+  },
+  {
+   "inside": "Editor",
+   "name": "DeepFilterNet 3",
+   "licence": "MIT OR Apache-2.0",
+   "source": "https://github.com/Rikorose/DeepFilterNet"
+  },
+  {
+   "inside": "Editor",
+   "name": "Beat This!",
+   "licence": "MIT",
+   "source": "https://github.com/CPJKU/beat_this"
+  },
+  {
+   "inside": "Editor",
+   "name": "Bungee",
+   "licence": "MPL-2.0",
+   "source": "https://github.com/bungee-audio-stretch/bungee"
+  },
+  {
+   "inside": "Editor",
+   "name": "Eigen",
+   "licence": "MPL-2.0",
+   "source": "https://gitlab.com/libeigen/eigen"
+  },
+  {
+   "inside": "Editor",
+   "name": "PFFFT",
+   "licence": "FFTPACK",
+   "source": "https://bitbucket.org/jpommier/pffft"
+  },
+  {
+   "inside": "Browser",
+   "name": "StevenBlack/hosts",
+   "licence": "MIT",
+   "source": "https://github.com/StevenBlack/hosts"
+  },
+  {
+   "inside": "Warden",
+   "name": "Phosphor Icons",
+   "licence": "MIT",
+   "source": "https://github.com/phosphor-icons/core"
+  },
+  {
+   "inside": "Warden",
+   "name": "3dicons",
+   "licence": "CC0-1.0",
+   "source": "https://3dicons.co"
+  },
+  {
+   "inside": "Warden",
+   "name": "Rubik",
+   "licence": "OFL-1.1",
+   "source": "https://github.com/googlefonts/rubik"
+  },
+  {
+   "inside": "Warden",
+   "name": "Pixelify Sans",
+   "licence": "OFL-1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/pixelifysans"
+  },
+  {
+   "inside": "Android libraries",
+   "name": "Leptonica, in Tesseract",
+   "licence": "BSD-2-Clause",
+   "source": "https://github.com/DanBloomberg/leptonica"
+  }
+ ],
+ "references": [
+  {
+   "name": "CoinGecko",
+   "by": "Market data API",
+   "source": "https://www.coingecko.com/",
+   "en": "Crypto prices: Powered by CoinGecko API. Not investment advice.",
+   "ms": "Harga kripto: Powered by CoinGecko API. Bukan nasihat pelaburan."
+  },
+  {
+   "name": "CoinPaprika",
+   "by": "Market data API",
+   "source": "https://coinpaprika.com/",
+   "en": "Crypto prices in Chat.",
+   "ms": "Harga kripto dalam Chat."
+  },
+  {
+   "name": "Cointelegraph",
+   "by": "Public news feed",
+   "source": "https://cointelegraph.com/",
+   "en": "Crypto headlines.",
+   "ms": "Tajuk berita kripto."
+  },
+  {
+   "name": "Securities Commission Malaysia",
+   "by": "Official Shariah reference",
+   "source": "https://www.sc.com.my/digital-assets",
+   "en": "Shariah status, checked {checked}. It covers trading through registered exchanges.",
+   "ms": "Status Syariah, disemak {checked}. Ia meliputi dagangan melalui bursa berdaftar."
+  },
+  {
+   "name": "Open-Meteo",
+   "by": "Weather API",
+   "source": "https://open-meteo.com/",
+   "en": "Weather and forecast.",
+   "ms": "Cuaca dan ramalan."
+  },
+  {
+   "name": "JAKIM e-Solat",
+   "by": "Official prayer times",
+   "source": "https://www.e-solat.gov.my/",
+   "en": "Prayer times of Malaysia.",
+   "ms": "Waktu solat Malaysia."
+  },
+  {
+   "name": "solat.my",
+   "by": "Prayer time API",
+   "source": "https://solat.my/",
+   "en": "Delivers the JAKIM timetable.",
+   "ms": "Menghantar jadual JAKIM."
+  },
+  {
+   "name": "Waktu Solat",
+   "by": "Prayer time API",
+   "source": "https://waktusolat.app/",
+   "en": "Delivers the JAKIM timetable when solat.my cannot.",
+   "ms": "Menghantar jadual JAKIM apabila solat.my gagal."
+  },
+  {
+   "name": "Malaysia Holiday API",
+   "by": "Public holiday API",
+   "source": "https://malaysia-holiday.dydxsoft.my/",
+   "en": "Public holidays by state.",
+   "ms": "Cuti umum mengikut negeri."
+  },
+  {
+   "name": "Project Gutenberg",
+   "by": "Free books",
+   "source": "https://www.gutenberg.org/",
+   "en": "Books in the Library.",
+   "ms": "Buku dalam Library."
+  }
+ ],
+ "examined": {
+  "commit": "219b840e861e6dea7ee03972477a54c13e7ff67a",
+  "date": "2026-12-25",
+  "note": "The release whose Ubuntu, Node.js, Go and Rust packages docs/licenses lists. Change it together with those lists."
  }
 }

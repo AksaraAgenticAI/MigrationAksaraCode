@@ -15,37 +15,33 @@ internal data class AttachmentMenuItem(val label:String,val category:String,val 
 internal val attachmentMenuItems = listOf(
     AttachmentMenuItem("Camera","Camera","camera"),
     AttachmentMenuItem("Photos","Foto","attachment-gallery"),
-
     AttachmentMenuItem("Documents","Dokumen","attachment-folder-open"),
-    AttachmentMenuItem("Connector","Connectors","attachment-connector"),
-    AttachmentMenuItem("Web Search","WebSearch","search-module"),
     AttachmentMenuItem("Smart Clipboard","SmartClipboard","cortex-paste")
 )
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCamera:()->Unit,onConnectors:()->Unit,onSmartClipboard:()->Unit={},onWebSearch:()->Unit={},onSharedWorkspace:()->Unit={}) {
-    AksaraInteractionSheet("Attachment",attachmentMenuItems,3,onDismiss) { item ->
+internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCamera:()->Unit,onSmartClipboard:()->Unit={},onSharedWorkspace:()->Unit={}) {
+    AksaraInteractionSheet("Attachment",attachmentMenuItems,onDismiss) { item ->
         when(item.category) {
             "SmartClipboard" -> onSmartClipboard()
-            "Connectors" -> onConnectors()
             "Camera" -> { onDismiss(); onCamera() }
-            "WebSearch" -> onWebSearch()
             "SharedWorkspace" -> onSharedWorkspace()
             else -> { onDismiss(); onPick(item.category) }
         }
     }
 }
 
+/** Out of sight for now (owner decision 2027-01-01). Dictation itself is whole: put this back into [voiceMenuItems] to show it. */
+internal val microphoneMenuItem=AttachmentMenuItem("Microphone","microphone","mic")
 internal val voiceMenuItems=listOf(
-    AttachmentMenuItem("Microphone","microphone","mic"),
-    AttachmentMenuItem("Voice Chat","voice","voice"),
+    AttachmentMenuItem("Voice Chat","voice","waveform"),
     AttachmentMenuItem("Voice Notes","notes","voice-notes-signature"),
     AttachmentMenuItem("Listening Mode","listen","headphones"),
     AttachmentMenuItem("Live Translation","translation","live-translation")
 )
 
 @Composable internal fun VoicePopover(onDismiss:()->Unit,onSelect:(String)->Unit) {
-    AksaraInteractionSheet("Voice & Audio",voiceMenuItems,2,onDismiss) { onSelect(it.category) }
+    AksaraInteractionSheet("Audio",voiceMenuItems,onDismiss) { onSelect(it.category) }
 }
 
 /** Illustrated module artwork is distinct from the small action glyphs. */
@@ -54,36 +50,22 @@ internal val voiceMenuItems=listOf(
         "Camera"->"camera"
         "Foto"->"photos"
         "Dokumen"->"documents"
-        "Connectors"->"connectors"
-        "voice"->"voice"
         "notes"->"voice-notes"
         "listen"->"reading-mode"
         "translation"->"live-translation"
         else->null
     }
-    if(artwork!=null && artwork!="plugin") AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
+    if(artwork!=null) AksaraIcon(artwork,modifier,AksaraUnifiedGlass.primary,directAsset=true,navigationInk=true)
     else AksaraIcon(item.icon,modifier,AksaraUnifiedGlass.primary,navigationInk=true)
 }
 
-/** Shared modal shell; no drag handle or second blur owner. */
-@Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,primaryCount:Int,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
+/** Attachment and Audio: one sheet, one kind of row, as tall as its rows. No drag handle or second blur owner. */
+@Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
     AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true){
         AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AksaraDialogHeader(title,onBack=onDismiss)
-            if(primaryCount>0)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                items.take(primaryCount).forEach{item->
-                    AksaraGlassSurface(Modifier.weight(1f),radius=14.dp,role=LiquidGlassRole.Row,border=Color.Transparent){
-                        Column(Modifier.fillMaxWidth().heightIn(min=82.dp).semantics{role=Role.Button}
-                            .aksaraBouncyClick{onSelect(item)}.padding(horizontal=3.dp,vertical=10.dp),
-                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
-                            AttachmentArtwork(item,Modifier.size(26.dp))
-                            AksaraText(item.label,size=11f,line=15f,weight=550,textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=2)
-                        }
-                    }
-                }
-            }
-            items.drop(primaryCount).forEach{item->
-                Row(Modifier.fillMaxWidth().heightIn(min=44.dp).semantics{role=Role.Button}
+            items.forEach{item->
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).semantics{role=Role.Button}
                     .aksaraBouncyClick{onSelect(item)}.padding(horizontal=5.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
                     AttachmentArtwork(item,Modifier.size(23.dp))
@@ -94,7 +76,7 @@ internal val voiceMenuItems=listOf(
     }
 }
 
-/** Informational child of Attachment; the normal search capability is always available. */
+/** Informational child of the Dashboard; the normal search capability is always available. */
 @Composable internal fun WebSearchInfoDialog(onBack:()->Unit) {
     AksaraGlassModal(onClose=onBack,preferredHeight=Dp.Unspecified,border=Color.Transparent){
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),

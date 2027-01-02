@@ -5,7 +5,7 @@ package my.aksara.nativeapp.core.network
 /** The main provider and the Aksara Free Fallback providers in the owner's display order, which never influences routing. */
 internal object AdaptiveProviders {
     /** What a provider asks of a caller. */
-    enum class Access(val label:String){GATEWAY("Aksara Gateway"),API_KEY("API Key"),IP_BASED("IP Based"),ANONYMOUS("Anonymous")}
+    enum class Access(val label:String){GATEWAY("Aksara Gateway"),API_KEY("API Key"),IP_BASED("IP Based")}
     /** [gatewayOrder] is set when the Native Gateway serves the provider, and is its compatibility order there. */
     data class Identity(val id:String,val name:String,val access:Access,val gatewayOrder:Int?=null){
         val artwork:String get()=id.replace('_','-')
@@ -20,9 +20,7 @@ internal object AdaptiveProviders {
         Identity("workers_ai","Cloud Flare",Access.API_KEY,3),
         Identity("crowllm","Crow LLM",Access.API_KEY,6),
         Identity("apisfreellm","ApisFree LLM",Access.IP_BASED,7),
-        Identity("llmfaucet","Faucet LLM",Access.IP_BASED),
         Identity("kilo","Kilo",Access.IP_BASED),
-        Identity("ai_horde","Horde",Access.ANONYMOUS),
         Identity("ovhcloud","OVH Cloud",Access.IP_BASED),
         Identity("blockrun","Block Run",Access.IP_BASED)
     )

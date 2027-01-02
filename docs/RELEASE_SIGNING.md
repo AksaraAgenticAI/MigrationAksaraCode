@@ -99,7 +99,7 @@ Existing experimental installations have other application IDs and certificates.
 
 ## External accounts and the application identity
 
-Installing Aksara, Main Chat, the thirteen Adaptive providers, BYOK keys, Voice, Camera, Askesis and Cortex do not depend on any registration. No bundled integration is bound to the package name or the certificate.
+Installing Aksara, Main Chat, the eleven Adaptive providers, BYOK keys, Voice, Camera, Askesis and Cortex do not depend on any registration. No bundled integration is bound to the package name or the certificate.
 
 | Integration | Bound to | Owner action |
 |---|---|---|

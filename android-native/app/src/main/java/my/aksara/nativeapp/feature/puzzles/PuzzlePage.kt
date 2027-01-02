@@ -104,8 +104,8 @@ private const val LESSON="lesson"
                         if(open)uiLabel(" · continue"," · sambung") else "",done.toFloat()/set.size.coerceAtLeast(1),"puzzle-size-$size"){onPlay(size)}
                 }
             }
-            AksaraText(uiLabel("Based on Ordinary Puzzles by Matteo Mazzarolo (MIT). Works without Internet; progress stays on this phone.",
-                "Berdasarkan Ordinary Puzzles oleh Matteo Mazzarolo (MIT). Boleh dimain tanpa Internet; kemajuan kekal dalam telefon ini."),
+            AksaraText(uiLabel("Based on Ordinary Puzzles by Matteo Mazzarolo (MIT). Works without Internet; progress is kept on this phone and in your backups.",
+                "Berdasarkan Ordinary Puzzles oleh Matteo Mazzarolo (MIT). Boleh dimain tanpa Internet; kemajuan disimpan dalam telefon ini dan dalam backup anda."),
                 Modifier.padding(top=8.dp),size=11.5f,line=17f,color=AksaraUnifiedGlass.secondary)
         }
     }

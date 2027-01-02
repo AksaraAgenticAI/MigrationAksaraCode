@@ -55,6 +55,22 @@ class BackupUndoSettingsTest {
         }
         assertEquals("independent current value",appearance.values["not_backup_data"])
     }
+    @Test fun mergeAddsUpSolvedPuzzlesAndCanBeUndone() {
+        val stores=BackupSettings.stores.keys.associateWith{Preferences()}
+        val puzzles=stores.getValue(BackupSettings.PUZZLES)
+        puzzles.values.putAll(mapOf("solved" to setOf("a","b"),"small.id" to "here","small.moves" to "0,0,0,1"))
+        val before=puzzles.values.toMap()
+        val snapshot=BackupSettings.undoSnapshot(setOf(BackupSettings.PUZZLES)){stores.getValue(it).api}
+        BackupSettings.merge(mapOf("aksara_appearance_v1" to mapOf("theme" to "dark"),BackupSettings.PUZZLES to
+            mapOf("solved" to setOf("b","c"),"small.id" to "there","small.moves" to "","large.id" to "l","large.moves" to "1,1,0,2"))){stores.getValue(it).api}
+        assertEquals(mapOf("solved" to setOf("a","b","c"),"small.id" to "here","small.moves" to "0,0,0,1","large.id" to "l","large.moves" to "1,1,0,2"),puzzles.values.toMap())
+        assertTrue("Merge keeps this phone's settings",stores.getValue("aksara_appearance_v1").values.isEmpty())
+        BackupSettings.undo(snapshot){stores.getValue(it).api}
+        assertEquals(before,puzzles.values.toMap())
+        // An older backup has no puzzles: nothing changes.
+        BackupSettings.merge(emptyMap()){stores.getValue(it).api}
+        assertEquals(before,puzzles.values.toMap())
+    }
     @Test fun failedPreferenceCommitCanRetryTheSameImmutableUndoSnapshot() {
         val stores=BackupSettings.stores.keys.associateWith{Preferences()}
         val appearance=stores.getValue("aksara_appearance_v1")

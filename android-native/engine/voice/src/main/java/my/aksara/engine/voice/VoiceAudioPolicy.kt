@@ -13,6 +13,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object VoiceAudioPolicy {
     const val PARKED_CONSENT_RECHECK_MS = 1_000L
+    /** One second of 16 kHz PCM16 mono. */
+    const val CAPTURE_BUFFER_BYTES = 32_000
 
     /** Wait for actual readiness, with a slow watchdog for revoked off-flow permission. */
     internal suspend fun awaitCaptureChange(state:StateFlow<VoiceState>, permitted:(VoiceState)->Boolean){

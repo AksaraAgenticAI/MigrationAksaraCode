@@ -1,43 +1,36 @@
-"""Validate rendered RGBA clips and publish Android assets."""
-from PIL import Image, ImageDraw
+"""Check the drawn frames of bisik_rig.py and publish them as Android assets.
+
+python tools/living/bisik_pack.py [folder]   folder: where out/ is, default here
+Nothing is written to the app before every clip has passed.
+"""
+from PIL import Image
 import json
 import sys
+from multiprocessing import Pool
 from pathlib import Path
-root=Path('out')
+root=Path(sys.argv[1] if len(sys.argv)>1 else '.')/'out'
+assets=Path(__file__).resolve().parents[2]/'android-native/app/src/main/assets/bisik'
 clips=json.loads((root/'clips.json').read_text())
-assets=root/'bisik'
-assets.mkdir(exist_ok=True)
-aliases=dict(Planning='Thinking',Browsing='Searching',Analyzing='Thinking',Creating='Writing',Rendering='Working',Executing='Working',Observing='Searching',Verifying='Reading',Downloading='Working',Uploading='Working',Reconnecting='Waiting',Coding='Working',Learning='Reading')
-states={k:k for k in list(clips)[:18]}
-states.update(aliases)
-assert len(states)==31
-(assets/'states.json').write_text(json.dumps(states,indent=2))
-board=Image.new('RGB',(6*144,3*174),'#171717')
-draw=ImageDraw.Draw(board)
-for idx,(name,(a,b)) in enumerate(clips.items()):
-    if '--ready' in sys.argv and not all((root/f'frames/{n:04}.png').exists() for n in range(a,b+1)):
-        continue
-    frames=[]
-    for n in range(a,b+1):
-        im=Image.open(root/f'frames/{n:04}.png').convert('RGBA')
-        assert im.getchannel('A').getextrema()==(0,255)
-        frames.append(im)
-    if idx<18:
-        x,y=idx%6*144,idx//6*174
-        im=frames[len(frames)//2-3].resize((144,144),Image.Resampling.LANCZOS)
-        board.paste(im,(x,y),im)
-        draw.text((x+72,y+149),name,fill='white',anchor='mt')
-    if name=='Working':
-        continue
-    path=assets/(name+'.webp')
-    frames[0].save(path,save_all=True,append_images=frames[1:],duration=[31,31,31,32]*(len(frames)//4),loop=0 if name in ('Typing','Idle','Sleeping','Dreaming','Waiting','Listening','Speaking','Reading','Writing','Searching','Thinking','Translating') else 1,quality=88)
-    with Image.open(path) as test:
-        assert test.n_frames>1
-        elapsed=0
-        for f in range(test.n_frames):
-            test.seek(f)
-            test.load()
-            elapsed+=test.info['duration']
-        assert elapsed==len(frames)*31.25,(name,elapsed)
-    print(name,path.stat().st_size)
-board.save(root/'Poses.png')
+LOOPS={'Typing'}|{name[:-2] for name in clips if name.endswith('In')}
+
+
+def pack(item):
+    name,count=item
+    frames=[Image.open(root/f'frames/{name}/{n:04}.png').convert('RGBA') for n in range(count)]
+    for n,im in enumerate(frames):
+        alpha=im.getchannel('A')
+        assert alpha.getextrema()==(0,255),(name,n)
+        # Ears and paws stay in the picture; only a tool may come from below.
+        for edge in ((0,0,1,256),(255,0,256,256),(0,0,256,1)):
+            assert alpha.crop(edge).getextrema()[1]<48,(name,n,edge)
+    path=root/(name+'.webp')
+    frames[0].save(path,save_all=True,append_images=frames[1:],duration=[31,31,31,32]*(count//4)+[31]*(count%4),loop=0 if name in LOOPS else 1,quality=84,method=6)
+    return path
+
+
+if __name__=='__main__':
+    with Pool(4) as pool: ready=pool.map(pack,clips.items(),chunksize=1)
+    for path in ready:
+        (assets/path.name).write_bytes(path.read_bytes())
+        print(path.name,path.stat().st_size)
+    (assets/'clips.json').write_text(json.dumps(clips,indent=1)+'\n')

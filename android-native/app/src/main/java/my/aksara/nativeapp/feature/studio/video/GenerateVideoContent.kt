@@ -218,7 +218,7 @@ fun GenerateVideoContent() {
                 Spacer(Modifier.height(7.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AksaraGlassSurface(Modifier.width(64.dp).aspectRatio(9f / 16f), radius = 10.dp, border = Color.Transparent, role = LiquidGlassRole.Row) {
-                        referenceBitmap?.let { Image(it.asImageBitmap(), uiLabel("Reference image", "Imej rujukan"), Modifier.fillMaxSize().clickable { dialog = "reference" }, contentScale = ContentScale.Crop) }
+                        referenceBitmap?.let { Image(it.asImageBitmap(), uiLabel("Reference image", "Imej rujukan"), Modifier.fillMaxSize().aksaraBouncyClick { dialog = "reference" }, contentScale = ContentScale.Crop) }
                             ?: AksaraIcon("image", Modifier.align(Alignment.Center).size(22.dp), AksaraUnifiedGlass.primary)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -274,7 +274,7 @@ fun GenerateVideoContent() {
                         group.forEach { job ->
                             AksaraGlassSurface(Modifier.weight(1f), radius = 15.dp, blur = 5.dp) {
                                 Column(Modifier.padding(7.dp)) {
-                                    VideoThumb(job, Modifier.fillMaxWidth().clickable { selectedId = job.id; dialog = "fullscreen" })
+                                    VideoThumb(job, Modifier.fillMaxWidth().aksaraBouncyClick { selectedId = job.id; dialog = "fullscreen" })
                                     AksaraText(job.width.toString() + "×" + job.height + " · " + formatClock(job.durationMs), size = 10f, color = AksaraColors.muted)
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         AksaraButton(uiLabel("Open", "Buka"), { selectedId = job.id; page = VideoPage.CANVAS.name }, Modifier.weight(1f), height = 29.dp, size = 10f)
@@ -330,7 +330,7 @@ fun GenerateVideoContent() {
                 Column(Modifier.heightIn(max = 580.dp).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(uiLabel("Video Templates", "Templat Video"), { dialog = null })
                     VideoTemplates.all.forEach { t ->
-                        AksaraGlassSurface(Modifier.fillMaxWidth().clickable { prompt = t.prompt; mode = t.mode; dialog = null; page = VideoPage.CANVAS.name }, radius = 12.dp, blur = 4.dp) {
+                        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { prompt = t.prompt; mode = t.mode; dialog = null; page = VideoPage.CANVAS.name }, radius = 12.dp, blur = 4.dp) {
                             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 AksaraIcon(t.artwork, Modifier.size(24.dp), AksaraUnifiedGlass.primary)
                                 Column { AksaraText(t.title, size = 12f, weight = 650, color = AksaraColors.foregroundInk); AksaraText(t.prompt, size = 10.5f, line = 15f, color = AksaraColors.muted) }
@@ -349,7 +349,7 @@ fun GenerateVideoContent() {
                         VideoPromptIdeas.categories.forEach { c -> AksaraButton(c, { category = c }, Modifier.weight(1f), height = 32.dp, size = 10f, contentColor = if (category == c) AksaraColors.foregroundInk else AksaraColors.text) }
                     }
                     VideoPromptIdeas.all.filter { category == "All" || it.category == category }.forEach { idea ->
-                        AksaraGlassSurface(Modifier.fillMaxWidth().clickable { prompt = idea.prompt; dialog = null; page = VideoPage.CANVAS.name }, radius = 12.dp, blur = 4.dp) {
+                        AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick { prompt = idea.prompt; dialog = null; page = VideoPage.CANVAS.name }, radius = 12.dp, blur = 4.dp) {
                             Column(Modifier.padding(10.dp)) { AksaraText(idea.title, size = 12f, weight = 650, color = AksaraColors.foregroundInk); AksaraText(idea.prompt, size = 10.5f, line = 15f, color = AksaraColors.muted) }
                         }
                     }

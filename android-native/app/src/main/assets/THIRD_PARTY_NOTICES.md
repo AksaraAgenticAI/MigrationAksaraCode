@@ -28,13 +28,11 @@ One-ink vectors bundled with the app; nothing is loaded remotely. Names and mark
 - Cloudflare Workers AI: Paths unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), "cloudflare".
 - CrowLLM: Paths unmodified from the official crowllm.com/favicon.svg, without its background tile.
 - APIsFreeLLM: Official apisfreellm.com/favicon.svg: a disc with the letter A. The file names Arial Bold; the cut-out uses the metric-compatible Liberation Sans Bold (SIL OFL 1.1).
-- LLMFaucet: Traced from the official banner in github.com/llmfaucet/llmfaucet (MIT, Copyright (c) 2026 llmfaucet contributors), which publishes no vector.
 - Kilo: Path unmodified from @lobehub/icons-static-svg 1.107.0 (MIT), "kilocode", with a margin.
-- AI Horde: Outline unmodified from github.com/Haidra-Org/haidra-assets (eb08468), haidra-logo/haidra-logo-path.svg, filled. That repository notes that its images may be trademarks of Haidra.
 - OVHcloud: Path unmodified from simple-icons 16.41.0 (CC0-1.0), "ovh"; upstream cites ovh.com/ca/en/newsroom.
 - BlockRun: Geometry of the official blockrun.ai/icon.svg.
 
-The LobeHub MIT text ships at `licenses/LobeHub-Brand-Icons-MIT.txt`; the LLMFaucet MIT text is the same license with the copyright line above.
+The LobeHub MIT text ships at `licenses/LobeHub-Brand-Icons-MIT.txt`.
 
 ## Coin marks
 

@@ -41,6 +41,18 @@ class IntegratedActivityTest {
         assertEquals(2,asked)
     }
 
+    @Test fun theBeatOfASongIsAskedForOnceAndNeverLeftOverForTheNext() {
+        val beats=SongBeats();var asked=0;var readings=0
+        val beat=my.aksara.nativeapp.feature.sara.SongBeat(IntArray(0),IntArray(0),FloatArray(0),FloatArray(5))
+        fun read(song:String?,playing:Boolean,answeredFor:String?=null,known:Boolean=true,seconds:Int=150)=beats.of(song,playing,answeredFor,seconds,{readings++;beat.takeIf{known}}){asked++}
+        assertNull(read(null,true));assertNull(read("a",false));assertEquals(0,asked)
+        read("a",true);read("a",true);assertEquals(1,asked)
+        assertSame(beat,read("a",true,"a"));assertSame("a paused song keeps it",beat,read("a",false,"a"));assertEquals("read once",1,readings)
+        read("a",true,"a",seconds=212);read("a",true,"a",seconds=212);assertEquals("all of the song, when Mochy has read it",2,readings)
+        assertNull("never the beat of the song before",read("b",true,"a"));assertEquals(2,asked)
+        assertNull("a song that could not be read",read("b",true,"b",false));assertEquals(2,asked)
+    }
+
     @Test fun musicPausedAMomentAgoStaysSoItCanGoOn() {
         val paused=PausedMedia(20_000)
         assertFalse("never played here",paused.held("mochy_playback",false,1_000))

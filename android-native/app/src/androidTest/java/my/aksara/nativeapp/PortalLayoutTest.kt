@@ -275,8 +275,29 @@ class PortalLayoutTest {
 
     @Test fun attachmentChoicesFitWithoutScrollingOnStandardScreen(){
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
-        listOf("Camera","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach { label ->
+        listOf("Camera","Photos","Documents","Smart Clipboard").forEach { label ->
             compose.onNodeWithText(label).assertIsDisplayed()
+        }
+        listOf("Connector","Web Search").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    /** Web Search and Connector stand above the chats, and back from either leads to the Dashboard and its open chat. */
+    @Test fun dashboardOpensConnectorAndWebSearchAndComesBack(){
+        val chat=listOf(Message("a1","user","Resipi rendang"),Message("a2","assistant","Rendang perlukan kerisik."))
+        val marks=my.aksara.nativeapp.core.storage.SessionMarks().withPinned("a1",true)
+        compose.setContent { AksaraScreen(ChatState(loaded=true,messages=chat,sessionStarts=listOf("a1"),sessionMarks=marks),initialOverlay="dashboard") }
+        fun top(text:String)=compose.onNodeWithText(text).assertIsDisplayed().getUnclippedBoundsInRoot().top
+        val order=listOf("Web Search","Connector","Pinned","Chats").map(::top)
+        assertEquals(order.sorted(),order)
+        for(route in listOf("connectors","web-search-info")){
+            compose.onNodeWithTag("dashboard-tool-$route").assertHasClickAction().performClick()
+            compose.waitForIdle()
+            if(route=="web-search-info")compose.onNodeWithText("Always available").assertIsDisplayed()
+            compose.onNodeWithTag("dashboard-grid").assertDoesNotExist()
+            compose.runOnUiThread{compose.activity.onBackPressedDispatcher.onBackPressed()}
+            compose.waitUntil(5_000L){compose.onAllNodesWithTag("dashboard-grid").fetchSemanticsNodes().isNotEmpty()}
+            compose.waitForIdle()
+            compose.onNodeWithTag("dashboard-tool-$route").assertIsDisplayed()
         }
     }
 

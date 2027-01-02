@@ -85,7 +85,6 @@ internal class CortexDialogState(private val inputPreferences:SharedPreferences,
             dialog in setOf("Runtime Event Journal","Dependency Inventory") ->
                 if(dialogOrigin in setOf(DASHBOARD,"Explore")) "Doctor" else "Settings:Doctor"
             dialog=="Uninstall Ubuntu" -> "Settings:Ubuntu"
-            dialog=="Settings:Licences" -> "Settings:About Cortex"
             dialogOrigin==DASHBOARD && isCortexHubPage(dialog) -> {
                 dialogOrigin=""
                 DASHBOARD
@@ -234,8 +233,7 @@ internal fun CortexDialogState.CortexDialogs(vm:CortexPreviewViewModel,dashboard
                 }
                 "Privacy" -> my.aksara.nativeapp.feature.chat.AksaraPrivacyDataControl(onErase=onEraseLocal,enabled=privacyEnabled)
                 "Report a Problem" -> AksaraReportIssuePage()
-                "About Cortex" -> my.aksara.nativeapp.feature.chat.AksaraAboutContent{dialog="Settings:Licences"}
-                "Licences" -> AksaraSettingsCluster(readable=true){Column(Modifier.padding(vertical=10.dp)){my.aksara.nativeapp.feature.chat.OpenSourceNotices()}}
+                "About Cortex" -> my.aksara.nativeapp.feature.chat.AksaraAboutContent()
                 "Smart Clipboard" -> {
                     my.aksara.nativeapp.feature.chat.SmartClipboardContent(clipboardItems,selectedSlot.label,
                         onPaste={item->setInput(item);closeDialog()},

@@ -5,8 +5,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -54,7 +59,7 @@ internal fun coverLight(pixels: IntArray): FloatArray? {
             // She looks at a finger, wherever on the screen it is.
             val at = WorkspacePointerOrigin.at
             actor.fingerX = if (at == null) Float.NaN else ((at.x - place.left) / place.wide * 2 - 1).coerceIn(-1f, 1f)
-            actor.fingerY = if (at == null) Float.NaN else (shot.head - (at.y - place.top) / place.high).times(2).coerceIn(-1f, 1f)
+            actor.fingerY = if (at == null) Float.NaN else (SaraCamera.head(shot, actor.wide, actor.close) - (at.y - place.top) / place.high).times(2).coerceIn(-1f, 1f)
             tell(actor)
         }) { if (made.failed) failed = true else drawn.longValue++ }
         made
@@ -73,6 +78,12 @@ internal fun coverLight(pixels: IntArray): FloatArray? {
             world.x = b.center.x; world.y = b.top + b.height * shot.head; world.width = window.width.toFloat(); world.height = window.height.toFloat() }) {
         Canvas(Modifier.fillMaxSize()) {
             if (drawn.longValue < 0) return@Canvas
+            // A soft shadow on the floor, or she would hang in the air.
+            val floor = stage.floor
+            // One under all of her, and a small dark one where each foot meets the floor: it pales as the foot goes up.
+            // When the camera is near, the floor is below the picture, and what stands there is not hers to shade.
+            clipRect { for (i in 0..2) { val x = floor[i * 4]; val y = floor[i * 4 + 1]; val wide = floor[i * 4 + 2]; val dark = floor[i * 4 + 3] * ((1.03f - y) / .03f).coerceIn(0f, 1f); if (dark > .01f) { val r = this.size.width * wide / 2; val at = Offset(this.size.width * x, this.size.height * y)
+                scale(1f, .2f, at) { drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = .30f * dark), .55f to Color.Black.copy(alpha = .16f * dark), 1f to Color.Transparent, center = at, radius = r), r, at) } } } }
             stage.frame?.let { drawImage(it.asImageBitmap(), dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()), filterQuality = FilterQuality.Medium) }
         }
     }

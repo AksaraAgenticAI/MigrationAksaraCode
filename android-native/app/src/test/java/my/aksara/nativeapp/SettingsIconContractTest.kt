@@ -41,7 +41,7 @@ class SettingsIconContractTest {
             assertFalse("Provider bypasses global icon ink: "+id,AksaraVectorIcons.preserveIdentity(asset,directAsset=true,navigationInk=true))
         }
     }
-    /** Owner decision 2026-12-22: the thirteen Adaptive providers show their official geometry, in the shared ink. */
+    /** Owner decision 2026-12-22: the Adaptive providers show their official geometry, in the shared ink. */
     @Test fun adaptiveProvidersUseTheirOwnMarkInTheSharedInk(){
         for(id in my.aksara.nativeapp.feature.chat.ProviderConnectionStatus.expected){
             val asset=my.aksara.nativeapp.feature.chat.humanisticProviderArtwork.getValue(id)
@@ -97,19 +97,16 @@ class SettingsIconContractTest {
     @Test fun cameraAndSkillPluginsFollowLockedAttachmentOrder() {
         val items = my.aksara.nativeapp.feature.chat.attachmentMenuItems
         assertEquals(
-            listOf("Camera","Photos","Documents","Connector","Web Search","Smart Clipboard"),
+            listOf("Camera","Photos","Documents","Smart Clipboard"),
             items.map { it.label }
         )
         assertEquals("camera", items[0].icon)
-        assertEquals("search-module",items[4].icon)
         assertEquals(items.size,items.map{it.icon}.toSet().size)
-        assertEquals("attachment-connector",items[3].icon)
-        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork(items[3].icon))
+        assertEquals(listOf("globe","attachment-connector"),my.aksara.nativeapp.feature.dashboard.dashboardTools.map{it.icon})
+        assertTrue(my.aksara.nativeapp.core.design.hasUniqueAksaraIconArtwork("attachment-connector"))
         assertEquals("cortex-paste",items.last().icon)
         assertEquals("Camera",items[0].category)
         assertFalse(items.any{it.category=="RecordVideo"})
-        assertEquals("WebSearch",items[4].category)
-        assertEquals("Connectors",items[3].category)
         assertEquals("SmartClipboard",items.last().category)
     }
 }

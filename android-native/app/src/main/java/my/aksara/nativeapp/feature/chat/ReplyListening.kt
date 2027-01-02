@@ -64,6 +64,7 @@ internal object ReplyListener:ReadAloud {
     val error:String? get()=voice?.error
     /** The words that are heard now; null while the voice waits. */
     val saying get()=voice?.saying
+    fun mouth(out:FloatArray):Float=voice?.mouth(out)?:0f.also{out.fill(0f)}
     override val active:Boolean get()=messageId!=null
     override val piece:Int get()=voice?.piece?:0
     override val paused:Boolean get()=voice?.paused!=false
@@ -247,8 +248,7 @@ internal suspend fun BringIntoViewRequester.showSpoken(top:Float,bottom:Float,wi
             val said=ReplyListener.saying
             her.speaking=said!=null
             her.mood=said?.mood?:Mood.CALM
-            her.level=said?.mouth(her.mouth)?:0f
-            if(said==null)her.mouth.fill(0f)
+            her.level=ReplyListener.mouth(her.mouth)
         }
     }
 }

@@ -4,10 +4,13 @@ const CHAT_PROVIDERS=Object.freeze(require("./lib/aksara-providers.generated.jso
 const SEA_REASONING="aisingapore/Llama-SEA-LION-v3.5-70B-R";
 const SEA_INSTRUCT="aisingapore/Qwen-SEA-LION-v4.5-27B-IT";
 function seaModel(env=process.env){return env.SEALION_MODEL===SEA_INSTRUCT?SEA_INSTRUCT:SEA_REASONING;}
-const NARA_MODELS=Object.freeze(["mistral-medium-free","glm-5.3-flash-free","muse-ember-1.1-free","subq-savant-1.4"]);
+const NARA_MODELS=Object.freeze(["mistral-medium-free","glm-5.3-flash-free"]);
+// Approved free CrowLLM chat models, steadiest first. CrowLLM adds and retires free models without notice, so the first one its
+// live price list still offers at zero is used; a single fixed name would silently take the whole provider out of service.
+const CROW_MODELS=Object.freeze(["laguna-xs-2.1:free","nemotron-3.5-super-vl-120b-a12b:free","glm-5.3-flash:free"]);
 const NEW_PROVIDERS=Object.freeze([
  {id:"sealion",key:"SEALION_API_KEY",allow:null,url:"https://api.sea-lion.ai/v1/chat/completions",model:seaModel()},
- {id:"crowllm",key:"CROWLLM_API_KEY",allow:null,url:"https://crowllm.com/v1/chat/completions",model:"solar-mini4:free"},
+ {id:"crowllm",key:"CROWLLM_API_KEY",allow:null,url:"https://crowllm.com/v1/chat/completions",model:CROW_MODELS[0]},
  {id:"apisfreellm",key:null,authMode:"anonymous",accessMode:"anonymous_free",allow:null,url:"https://api.apisfreellm.com/v1/chat/completions",model:"free-ai"},
  {id:"nararouter",key:"NARA_API_KEY",allow:null,url:"https://router.bynara.id/v1/chat/completions",model:NARA_MODELS[0]}
 ]);
@@ -27,7 +30,8 @@ function applyBody(id,body,level){
 }
 // A :free suffix alone is not evidence of a zero price. Fail closed on unknown
 // metadata, nonzero token ratios, fixed-price models or inaccessible pricing.
-const CROW_TOOL_MODEL="caw/glm-5.3-flash:free";
+const CROW_TOOL_MODEL="glm-5.3-flash:free";
+const CROW_APPROVED=Object.freeze([...new Set([...CROW_MODELS,CROW_TOOL_MODEL])]);
 const priceCache=new Map();
 let pricePending=null;
 function crowZeroPrice(payload,model){
@@ -40,10 +44,10 @@ function crowZeroPrice(payload,model){
  return numericZero(row.model_ratio);
 }
 async function crowFree(model,{fetchFn=fetch,signal,now=Date.now()}={}){
- if(![NEW_PROVIDERS.find(p=>p.id==="crowllm").model,CROW_TOOL_MODEL].includes(model))return false;
+ if(!CROW_APPROVED.includes(model))return false;
  const old=priceCache.get(model);if(old&&now>=old.at&&now-old.at<60000)return old.allowed;
  if(signal?.aborted)return false;
- // One public price document supplies both known aliases. Coalesce concurrent
+ // One public price document supplies every approved model. Coalesce concurrent
  // callers; a single cancelled chat cannot cancel another caller's lookup.
  if(!pricePending){
   const pending=(async()=>{
@@ -55,7 +59,7 @@ async function crowFree(model,{fetchFn=fetch,signal,now=Date.now()}={}){
   })();
   pricePending=pending;
   pending.then(payload=>{
-   for(const id of [NEW_PROVIDERS.find(p=>p.id==="crowllm").model,CROW_TOOL_MODEL])
+   for(const id of CROW_APPROVED)
     priceCache.set(id,{at:now,allowed:crowZeroPrice(payload,id)});
    if(pricePending===pending)pricePending=null;
   });
@@ -63,4 +67,9 @@ async function crowFree(model,{fetchFn=fetch,signal,now=Date.now()}={}){
  await pricePending;
  return !signal?.aborted&&priceCache.get(model)?.allowed===true;
 }
-module.exports={NARA_MODELS,CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,crowZeroPrice,crowFree};
+// The first approved chat model that costs nothing now. None: the usual name, which the price check then refuses.
+async function crowChatModel(options){
+ for(const model of CROW_MODELS)if(await crowFree(model,options))return model;
+ return CROW_MODELS[0];
+}
+module.exports={NARA_MODELS,CROW_MODELS,crowChatModel,CROW_TOOL_MODEL,SEA_REASONING,SEA_INSTRUCT,seaModel,CHAT_PROVIDERS,NEW_PROVIDERS,effort,budget,applyBody,crowZeroPrice,crowFree};

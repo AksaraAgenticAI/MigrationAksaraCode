@@ -144,16 +144,16 @@ class AttributionAndLiteUiTest {
         var picked = ""
         compose.setContent { AksaraScreen(ChatState(loaded = true),initialOverlay = "attachments",
             onPickAttachment = { picked = it }) }
-        listOf("Camera","Photos","Documents","Connector","Web Search","Smart Clipboard").forEach {
+        listOf("Camera","Photos","Documents","Smart Clipboard").forEach {
             compose.onNodeWithText(it).assertExists()
         }
-        listOf("Record Video","Video","Audio","Kod").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("Record Video","Video","Audio","Kod","Connector","Web Search").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Documents").performClick()
         compose.runOnIdle { assertEquals("Dokumen",picked) }
     }
 
     @Test fun connectorOwnsSkillAndMcpDirectory() {
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithText("Skills").assertDoesNotExist()
         compose.onNodeWithText("Connector").performClick()
         compose.onNodeWithText("Skill").assertExists()
@@ -162,8 +162,8 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithText("MCP Plugins").assertDoesNotExist()
     }
 
-    @Test fun attachmentWebSearchOpensInformationalDialogWithoutSelector() {
-        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="attachments") }
+    @Test fun dashboardWebSearchOpensInformationalDialogWithoutSelector() {
+        compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="dashboard") }
         compose.onNodeWithText("On").assertDoesNotExist()
         compose.onNodeWithText("Off").assertDoesNotExist()
         compose.onNodeWithText("Web Search").performClick()

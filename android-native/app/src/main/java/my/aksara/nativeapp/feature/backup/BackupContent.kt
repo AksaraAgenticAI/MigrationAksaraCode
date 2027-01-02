@@ -41,6 +41,9 @@ internal data class BackupContent(
 /** The settings that travel, by name and type. Anything else, consent included, is chosen again on the new phone. */
 internal object BackupSettings {
     private const val B='b';private const val I='i';private const val S='s'
+    /** A longer text and a set of names: how far a game is. */
+    private const val T='t';private const val N='n'
+    const val PUZZLES="aksara_puzzles"
     val stores:Map<String,Map<String,Char>> = mapOf(
         "aksara_appearance_v1" to mapOf("theme" to S,"language" to S,"wallpaper" to S,
             "sound_effects" to B,"haptic_feedback" to B),
@@ -49,7 +52,8 @@ internal object BackupSettings {
         "aksara_persona" to mapOf("markdown" to S),
         "aksara_writing" to mapOf("sound" to B,"haptics" to B,"no-backspace" to B),
         "aksara_native_thinking" to mapOf("mode" to S),
-        "aksara_today_prayer_zone" to mapOf("manual_zone" to S)
+        "aksara_today_prayer_zone" to mapOf("manual_zone" to S),
+        PUZZLES to mapOf("solved" to N)+my.aksara.nativeapp.feature.puzzles.PuzzleLibrary.sizes.flatMap{listOf("$it.id" to S,"$it.moves" to T)}
     )
     fun read(store:(String)->SharedPreferences):Map<String,Map<String,Any>> = stores.mapValues{(name,keys)->
         val all=store(name).all
@@ -58,14 +62,22 @@ internal object BackupSettings {
     fun write(values:Map<String,Map<String,Any>>,store:(String)->SharedPreferences) {
         for((name,entries) in values){
             val editor=store(name).edit()
-            entries.forEach{(key,value)->when(value){is Boolean->editor.putBoolean(key,value);is Int->editor.putInt(key,value);is String->editor.putString(key,value)}}
+            entries.forEach{(key,value)->when(value){is Boolean->editor.putBoolean(key,value);is Int->editor.putInt(key,value);is String->editor.putString(key,value);is Set<*>->editor.putStringSet(key,value.filterIsInstance<String>().toSet())}}
             if(!editor.commit())throw IOException("Settings unavailable")
         }
     }
-    /** Exact undo values for allowlisted keys only. Preserve absent keys and
+    /** "Merge" keeps this phone's settings. Only solved puzzles are added up, and a game left open where this phone has none. */
+    fun merge(values:Map<String,Map<String,Any>>,store:(String)->SharedPreferences) {
+        val saved=values[PUZZLES]?:return
+        val here=read(store)[PUZZLES].orEmpty()
+        val open=my.aksara.nativeapp.feature.puzzles.PuzzleLibrary.sizes.filter{"$it.id" !in here}.flatMap{listOf("$it.id","$it.moves")}
+        val solved=(here["solved"] as? Set<*>).orEmpty()+(saved["solved"] as? Set<*>).orEmpty()
+        write(mapOf(PUZZLES to saved.filterKeys{it in open}+(if(solved.isEmpty())emptyMap() else mapOf("solved" to solved))),store)
+    }
+    /** Exact undo values for allowlisted keys only, in [names]. Preserve absent keys and
      * legacy preference types without copying credentials or consent settings. */
-    fun undoSnapshot(store:(String)->SharedPreferences):ByteArray = JSONObject().apply {
-        stores.forEach{(name,keys)->
+    fun undoSnapshot(names:Set<String> = stores.keys,store:(String)->SharedPreferences):ByteArray = JSONObject().apply {
+        stores.filterKeys{it in names}.forEach{(name,keys)->
             val all=store(name).all
             put(name,JSONObject().apply{keys.keys.forEach{key->
                 if(all.containsKey(key))all[key]?.let{value->
@@ -97,9 +109,12 @@ internal object BackupSettings {
     }
     fun decode(json:JSONObject):Map<String,Map<String,Any>> = stores.mapNotNull{(name,keys)->
         val saved=json.optJSONObject(name)?:return@mapNotNull null
-        name to keys.mapNotNull{(key,type)->saved.opt(key)?.takeIf{matches(it,type)}?.let{key to it}}.toMap()
+        name to keys.mapNotNull{(key,type)->saved.opt(key)?.let{if(type==N)names(it) else it}?.takeIf{matches(it,type)}?.let{key to it}}.toMap()
     }.toMap().filterValues{it.isNotEmpty()}
-    private fun matches(value:Any,type:Char)=when(type){B->value is Boolean;I->value is Int;else->value is String&&value.length<=200}
+    private fun matches(value:Any,type:Char)=when(type){B->value is Boolean;I->value is Int;T->value is String&&value.length<=64*1024
+        N->value is Set<*>&&value.size<=10_000&&value.all{it is String&&it.length<=100}
+        else->value is String&&value.length<=200}
+    private fun names(value:Any):Any?=(value as? JSONArray)?.let{rows->(0 until rows.length()).map(rows::opt).toSet()}
 }
 
 internal data class BackupPreview(

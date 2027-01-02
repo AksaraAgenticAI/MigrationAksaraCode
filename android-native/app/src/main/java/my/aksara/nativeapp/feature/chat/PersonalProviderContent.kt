@@ -184,7 +184,7 @@ import my.aksara.nativeapp.core.network.ProviderTelemetry
                 PersonalProviderField("Search Models",filter,{filter=it;visibleCount=8},enabled=!busy)
                 val matches=models.filter{it.id.contains(filter,true)||PersonalProviderCatalog.displayName(provider.id,it.id).contains(filter,true)}
                 matches.take(visibleCount).forEach{m->
-                    AksaraGlassSurface(Modifier.fillMaxWidth().clickable(enabled=!busy){model=m.id},radius=10.dp,role=LiquidGlassRole.Row,
+                    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick(enabled=!busy){model=m.id},radius=10.dp,role=LiquidGlassRole.Row,
                         border=if(model==m.id)AksaraUnifiedGlass.primary else androidx.compose.ui.graphics.Color.Transparent){
                         Column(Modifier.fillMaxWidth().padding(9.dp)){
                             val display=PersonalProviderCatalog.displayName(provider.id,m.id)

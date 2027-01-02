@@ -180,7 +180,8 @@
                             android:layout_marginTop="13dp"
                             android:layout_marginEnd="18dp"
                             android:src="@drawable/ic_expand_more"
-                            tools:ignore="ContentDescription" />
+                            tools:ignore="ContentDescription"
+                            app:tint="?attr/colorControlNormal" />
                     </FrameLayout>
                     <!-- LOADING INDICATOR-->
                     <ProgressBar
@@ -318,7 +319,8 @@
                                     android:layout_height="@dimen/video_item_detail_like_image_height"
                                     android:layout_below="@id/detail_view_count_view"
                                     android:contentDescription="@string/detail_likes_img_view_description"
-                                    android:src="@drawable/ic_thumb_up" />
+                                    android:src="@drawable/ic_thumb_up"
+                                    app:tint="?attr/colorControlNormal" />
                                 <org.schabi.newpipe.views.NewPipeTextView
                                     android:id="@+id/detail_thumbs_up_count_view"
                                     android:layout_width="wrap_content"
@@ -341,7 +343,8 @@
                                     android:layout_toRightOf="@id/detail_thumbs_up_count_view"
                                     android:contentDescription="@string/detail_dislikes_img_view_description"
                                     android:src="@drawable/ic_thumb_down"
-                                    tools:ignore="RtlHardcoded" />
+                                    tools:ignore="RtlHardcoded"
+                                    app:tint="?attr/colorControlNormal" />
                                 <org.schabi.newpipe.views.NewPipeTextView
                                     android:id="@+id/detail_thumbs_down_count_view"
                                     android:layout_width="wrap_content"
@@ -569,7 +572,7 @@
                 android:layout_height="match_parent"
                 android:paddingBottom="60dp"
                 app:layout_behavior="@string/appbar_scrolling_view_behavior" />
-            <com.google.android.material.tabs.TabLayout
+            <org.schabi.newpipe.aksara.AksaraTabLayout
                 android:id="@+id/tab_layout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -581,7 +584,7 @@
                 app:tabIndicatorGravity="stretch"
                 app:tabIndicator="@drawable/aksara_tab"
                 app:tabIndicatorFullWidth="true"
-                app:tabRippleColor="?attr/colorControlHighlight" />
+                app:tabRippleColor="@android:color/transparent" />
         </org.schabi.newpipe.views.FocusAwareCoordinator>
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/relatedItemsLayout"

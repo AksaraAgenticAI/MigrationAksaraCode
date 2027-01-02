@@ -143,9 +143,9 @@ internal fun StudioChatImage(id:String) {
     var full by remember(id){mutableStateOf<Bitmap?>(null)}
     val scope=rememberCoroutineScope()
     if(thumb!=null){
-        Image(thumb!!.asImageBitmap(),uiLabel("Studio image in Chat","Imej Studio dalam chat"),Modifier.fillMaxWidth().heightIn(max=320.dp).padding(10.dp).clip(RoundedCornerShape(12.dp)).clickable{
+        Image(thumb!!.asImageBitmap(),uiLabel("Studio image in Chat","Imej Studio dalam chat"),Modifier.fillMaxWidth().heightIn(max=320.dp).padding(10.dp).aksaraBouncyClick{
             scope.launch{full=store.list().firstOrNull{it.id==id}?.let{store.bitmap(it)}}
-        },contentScale=ContentScale.Fit)
+        }.clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Fit)
         AksaraText(uiLabel("Tap to view full image","Sentuh untuk lihat penuh"),Modifier.padding(horizontal=12.dp,vertical=5.dp),size=10f,color=AksaraColors.muted)
     }else AksaraText(uiLabel("Preview unavailable or image deleted.","Pratonton belum tersedia atau imej telah dipadam."),Modifier.padding(12.dp),size=10f,color=AksaraColors.muted)
     full?.let{StudioViewer(it){full=null}}
@@ -166,7 +166,7 @@ private fun StudioIdeas(onPick:(String)->Unit,onClose:()->Unit) {
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){group.forEach{c->AksaraButton(uiLabel(studioIdeaCategoryEnglish(c),c),{category=c;round=0},Modifier.weight(1f),height=32.dp,size=10f,contentColor=if(category==c)AksaraColors.foregroundInk else AksaraColors.text)}}
                 }
                 visible.forEach{idea->
-                    AksaraGlassSurface(Modifier.fillMaxWidth().clickable{onPick(idea.prompt)},radius=12.dp,blur=4.dp){
+                    AksaraGlassSurface(Modifier.fillMaxWidth().aksaraBouncyClick{onPick(idea.prompt)},radius=12.dp,blur=4.dp){
                         Column(Modifier.padding(10.dp)){AksaraText(uiLabel(studioIdeaTitleEnglish(idea.title),idea.title),size=12f,weight=650,color=AksaraColors.foregroundInk);AksaraText(idea.prompt,size=10.5f,line=15f,color=AksaraColors.muted)}
                     }
                 }
@@ -311,7 +311,7 @@ fun StudioContent() {
         StudioPage.GENERATE.name->{
             AksaraGlassSurface(Modifier.fillMaxWidth().height(230.dp),radius=22.dp,blur=5.dp,border=Color.Transparent,role=LiquidGlassRole.Row){
                 val item=preview
-                if(item!=null)Image(item.bitmap.asImageBitmap(),uiLabel("Studio canvas","Kanvas Studio"),Modifier.fillMaxSize().padding(4.dp).clip(RoundedCornerShape(18.dp)).clickable{studioDialog="viewer"},contentScale=ContentScale.Fit)
+                if(item!=null)Image(item.bitmap.asImageBitmap(),uiLabel("Studio canvas","Kanvas Studio"),Modifier.fillMaxSize().padding(4.dp).aksaraBouncyClick{studioDialog="viewer"}.clip(RoundedCornerShape(18.dp)),contentScale=ContentScale.Fit)
                 else Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
                     AksaraIcon("image",Modifier.size(40.dp),AksaraUnifiedGlass.primary)
                     AksaraText(if(busy)uiLabel("Generating image…","Sedang menjana imej…") else uiLabel("Empty canvas","Kanvas kosong"),size=16f,weight=650)
@@ -385,7 +385,7 @@ fun StudioContent() {
                     AksaraGlassSurface(Modifier.weight(1f),radius=15.dp,blur=5.dp){
                         Column(Modifier.padding(7.dp)){
                             val thumb by produceState<Bitmap?>(null,record.id){value=store.thumbnail(record)}
-                            if(thumb!=null)Image(thumb!!.asImageBitmap(),uiLabel("Image","Karya")+" "+record.model,Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).clickable{open(record)},contentScale=ContentScale.Crop)else Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
+                            if(thumb!=null)Image(thumb!!.asImageBitmap(),uiLabel("Image","Karya")+" "+record.model,Modifier.fillMaxWidth().aspectRatio(1f).aksaraBouncyClick{open(record)}.clip(RoundedCornerShape(10.dp)),contentScale=ContentScale.Crop)else Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                             AksaraText(record.model,size=10f,weight=650,color=AksaraColors.foregroundInk)
                             AksaraText(record.width.toString()+"×"+record.height,size=10f,color=AksaraColors.muted)
                             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){AksaraButton(uiLabel("Open","Buka"),{open(record)},Modifier.weight(1f),height=29.dp,size=10f);AksaraButton(uiLabel("Delete","Padam"),{confirmDelete=record.id;studioDialog="delete"},Modifier.weight(1f),height=29.dp,size=10f)}

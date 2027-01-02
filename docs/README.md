@@ -13,7 +13,8 @@ Keep these correct when the behaviour they describe changes.
 | [Repository development instructions](../AGENTS.md) | Rules for everyone who changes this repository, people and agents alike |
 | [Aksara Forge](../forge/README.md) | Development governance, evidence rules and the change planner |
 | [Features and how they work](FEATURES.md) | Every feature, how a request is handled, and how Cortex runs |
-| [Bisik product identity](BISIK_BRANDING.md) | Approved branding, runtime identity, mask safety and dashboard pill acceptance |
+| [Bisik product identity](BISIK_BRANDING.md) | Origin and attribution, approved branding, how he is animated, mask safety and dashboard pill acceptance |
+| [Sara: origin, engine and evidence](SARA_ENGINE.md) | Model author and licence, what Aksara changed and built, PR history, what is verified and what is not |
 | [Aksara Anima](AKSARA_ANIMA.md) | Bisik rig, Sara motion and renderer verification |
 | [Explore appearance regression](EXPLORE_APPEARANCE_REGRESSION.md) | Root cause, shared palette and all-theme visual evidence |
 | [Aksara Global UI Design Contract](GLOBAL_UI_DESIGN_CONTRACT.md) | Locked interface design. Read before any UI change |
@@ -30,6 +31,7 @@ Keep these correct when the behaviour they describe changes.
 | [Unified Brain and gateway installation identity](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md) | Shared Brain source, generated copies, gateway installation identity and the ILMU trial |
 | [Session storage v2 and E5-first episodic recall](SESSION_STORAGE_AND_EPISODIC_RECALL.md) | Conversation storage format and recall |
 | [Aksara Ambient Intelligence](AMBIENT_INTELLIGENCE.md) | Dynamic Island ambient messages |
+| [Voice Chat: microphone, turns and Bluetooth](VOICE_CHAT.md) | How speech is told from noise, turn order, headset routes, diagnostics and measurements |
 | [Android Speech: continuous capture (root-cause fix)](ANDROID_SPEECH_CONTINUOUS_CAPTURE.md) | Continuous Android speech capture |
 | [Provider-first action contract (post PR #258 repair)](android-rebuild/PROVIDER-FIRST-ACTION-CONTRACT.md) | How a model proposes an action and Android decides |
 | [Bundled Sherpa speech recognition](android-rebuild/SHERPA-BUNDLED-SPEECH.md) | Offline speech recognition bundle |

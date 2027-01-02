@@ -109,6 +109,27 @@ class ChatPipelineBoundaryTest {
         assertEquals(listOf(""),device.probes)
         assertEquals(mapOf("groq" to "ready","apisfreellm" to "ready","kilo" to "online"),state.value.providerHealth!!.providers.associate{it.id to it.status})
     }
+    /** The phone's own check ends while the gateway's report is still being read: what the check found stays. */
+    @Test fun olderReadingOfTheDeviceNeverReplacesItsNewerProbe() = runTest {
+        val state=MutableStateFlow(ChatState());val reading=kotlinx.coroutines.CompletableDeferred<Unit>();var status="unverified"
+        val device=object:DirectProviderStatus{
+            override val ids=setOf("kilo")
+            override fun rows():List<ProviderHealthDetail>{
+                val before=status
+                reading.complete(Unit)
+                // A slow reader on another thread leaves the check all the time it needs.
+                if(!Thread.currentThread().name.contains("Test worker"))Thread.sleep(150)
+                return listOf(ProviderHealthDetail("kilo","kilo",before,"m",null,null,"",emptyList()))
+            }
+            override fun capabilities()=listOf(ProviderCapabilityGroup("kilo",emptyList()))
+            override suspend fun probe(target:String){reading.await();status="online"}
+        }
+        val owner=ChatProviderRefreshCoordinator(this,state,{ JSONObject().put("providers",JSONArray()
+            .put(JSONObject().put("id","groq").put("status","ready").put("http",200))) },{testScheduler.currentTime},direct=device)
+        owner.refreshProviders(true).join()
+        assertEquals("online",state.value.providerHealth!!.providers.single{it.id=="kilo"}.status)
+        assertEquals("online",state.value.providers.toMap()["kilo"])
+    }
     @Test fun directProbeNeverAsksTheGatewayAndSurvivesItsOutage() = runTest {
         val state=MutableStateFlow(ChatState());val device=DeviceRows();var gateway=0
         val owner=ChatProviderRefreshCoordinator(this,state,{ gateway++;throw java.io.IOException("Backend unreachable") },{testScheduler.currentTime},

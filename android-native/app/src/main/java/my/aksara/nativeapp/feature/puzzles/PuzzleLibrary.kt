@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 
-/** The packaged puzzles and how far the player is. Everything stays on this phone. */
+/** The packaged puzzles and how far the player is. Nothing is sent anywhere; progress leaves the phone only inside a backup the owner makes. */
 internal object PuzzleLibrary {
     val sizes=listOf("small","medium","large","extraordinary")
     private const val ASSET="ordinary-puzzles.txt"

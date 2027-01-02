@@ -1,0 +1,39 @@
+A tap area without a shape of its own lit up as a sharp rectangle. It now gets the shared soft touch of Aksara's look module.
+
+diff --git a/core-design/src/main/java/dev/warden/design/Glow.kt b/core-design/src/main/java/dev/warden/design/Glow.kt
+index ef71414..a386b99 100644
+--- a/core-design/src/main/java/dev/warden/design/Glow.kt
++++ b/core-design/src/main/java/dev/warden/design/Glow.kt
+@@ -7,15 +7,20 @@ import androidx.compose.foundation.IndicationNodeFactory
+ import androidx.compose.foundation.interaction.InteractionSource
+ import androidx.compose.foundation.interaction.PressInteraction
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.CornerRadius
+ import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Rect
++import androidx.compose.ui.geometry.RoundRect
+ import androidx.compose.ui.geometry.isSpecified
+ import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Path
+ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+-import androidx.compose.ui.graphics.drawscope.clipRect
++import androidx.compose.ui.graphics.drawscope.clipPath
+ import androidx.compose.ui.node.DelegatableNode
+ import androidx.compose.ui.node.DrawModifierNode
+ import kotlinx.coroutines.launch
++import my.aksara.look.touchRadius
+ import kotlin.math.hypot
+ import kotlin.math.max
+ 
+@@ -61,7 +66,9 @@ private class GlowNode(private val source: InteractionSource, private val color:
+         if (a <= 0f) return
+         val o = if (origin.isSpecified) origin else center
+         val reach = max(1f, hypot(max(o.x, size.width - o.x), max(o.y, size.height - o.y)) * spread.value)
+-        clipRect {
++        // Most rows are not clipped, and a rectangle would show its sharp corners.
++        val shape = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(touchRadius(size, this@draw)))) }
++        clipPath(shape) {
+             drawCircle(
+                 Brush.radialGradient(listOf(color.copy(alpha = 0.26f * a), color.copy(alpha = 0.10f * a)), o, reach),
+                 radius = reach,

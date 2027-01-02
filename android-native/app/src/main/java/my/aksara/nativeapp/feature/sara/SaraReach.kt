@@ -26,3 +26,15 @@ internal fun solveArm(elbow: ArmPoint, wrist: ArmPoint, target: ArmPoint): Pair<
     if (normal.length() < 1e-6f) return null
     return (direction*along + normal.unit()*high) to (direction*distance)
 }
+
+/** The same for a leg, which may be quite straight: [forward] is where its knee points. */
+internal fun solveLeg(upper: Float, lower: Float, target: ArmPoint, forward: ArmPoint): Pair<ArmPoint,ArmPoint>? {
+    val length = target.length()
+    if (min(upper,lower) < 1e-5f || length < 1e-5f) return null
+    val direction = target * (1f/length)
+    val distance = length.coerceIn(abs(upper-lower)+1e-4f,(upper+lower)*.9995f)
+    val along = (upper*upper-lower*lower+distance*distance)/(2f*distance)
+    val normal = forward - direction*direction.dot(forward)
+    if (normal.length() < 1e-4f) return null
+    return (direction*along + normal.unit()*sqrt(max(0f,upper*upper-along*along))) to (direction*distance)
+}

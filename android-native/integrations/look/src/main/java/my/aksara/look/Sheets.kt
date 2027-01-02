@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -150,7 +151,13 @@ fun aksaraSwitchThumb(): (@Composable () -> Unit)? {
 
 /** Let the shared lens behind adaptive switches show through the Material track. */
 @Composable
-fun aksaraSwitchColors(): SwitchColors = if (!AksaraLook.isGlass) SwitchDefaults.colors() else SwitchDefaults.colors(
+fun aksaraSwitchColors(): SwitchColors = if (!AksaraLook.isGlass) {
+    // On a light page a switch that is on is the shared cream with the dark ink.
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) SwitchDefaults.colors(
+        checkedTrackColor = AksaraPalette.lightSelectedSurface,
+        checkedThumbColor = AksaraPalette.lightPrimary,
+    ) else SwitchDefaults.colors()
+} else SwitchDefaults.colors(
     checkedThumbColor = Color.Transparent,
     checkedTrackColor = Color(0x20FFFFFF),
     checkedBorderColor = Color.Transparent,

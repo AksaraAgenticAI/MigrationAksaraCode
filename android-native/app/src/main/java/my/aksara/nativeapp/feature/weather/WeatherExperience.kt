@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -187,24 +188,44 @@ private fun degrees(value:Double)="${value.roundToInt()}°"
     val celsius=current?.celsius?:hour?.celsius
     val today=timeline?.let{line->line.forecast.days.firstOrNull{it.date==line.localNow(now).toLocalDate().toString()}}
     val muted=AksaraUnifiedGlass.secondary
-    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        if(celsius==null) {
-            AksaraIcon("weather",Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
-            AksaraText(when{
-                !allowed->uiLabel("Tap to see the weather where you are.","Tekan untuk melihat cuaca di tempat anda.")
-                model.loading||model.current==null&&model.located!=false->uiLabel("Loading weather…","Memuatkan cuaca…")
-                else->uiLabel("Weather unavailable. Tap for details.","Cuaca tidak tersedia. Tekan untuk butiran.")
-            },Modifier.weight(1f),size=11.5f,line=17f,color=muted)
-        } else {
-            AksaraText(degrees(celsius),size=38f,line=44f,weight=650,tabularNums=true)
-            Column(Modifier.weight(1f)) {
-                AksaraText(conditionLabel(skyCondition(current?.code?.takeIf{it>=0}?:hour?.code)),size=14f,line=18f,weight=650)
-                AksaraText(city?:uiLabel("Current location","Lokasi semasa"),size=11f,line=15f,weight=600,color=muted)
+    if(celsius==null)Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        AksaraIcon("weather",Modifier.size(22.dp),AksaraUnifiedGlass.primary,navigationInk=true)
+        AksaraText(when{
+            !allowed->uiLabel("Tap to see the weather where you are.","Tekan untuk melihat cuaca di tempat anda.")
+            model.loading||model.current==null&&model.located!=false->uiLabel("Loading weather…","Memuatkan cuaca…")
+            else->uiLabel("Weather unavailable. Tap for details.","Cuaca tidak tersedia. Tekan untuk butiran.")
+        },Modifier.weight(1f),size=11.5f,line=17f,color=muted)
+    } else Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            AksaraText(degrees(celsius),size=62f,line=66f,weight=650,tracking=-2f,tabularNums=true)
+            Column(Modifier.weight(1f),horizontalAlignment=Alignment.End) {
+                AksaraText(conditionLabel(skyCondition(current?.code?.takeIf{it>=0}?:hour?.code)),size=17f,line=22f,weight=650,textAlign=TextAlign.End)
+                AksaraText(city?:uiLabel("Current location","Lokasi semasa"),size=11f,line=15f,weight=600,color=muted,textAlign=TextAlign.End)
+                if(today!=null)AksaraText(degrees(today.high)+" / "+degrees(today.low),size=12.5f,line=18f,weight=600,tabularNums=true)
                 if(listOfNotNull(model.current,model.forecast).any{it.freshness==TodayFreshness.STALE})AksaraText(uiLabel("Stale data","Data lama"),size=10f,line=13f,color=muted)
             }
-            if(today!=null)Column(horizontalAlignment=Alignment.End) {
-                AksaraText(degrees(today.high)+" / "+degrees(today.low),size=12.5f,line=17f,weight=600,tabularNums=true)
-                AksaraText(uiLabel("Rain ","Hujan ")+"${today.rain}%",size=11f,line=15f,weight=600,color=muted,tabularNums=true)
+        }
+        // Only what the response holds; a missing reading leaves no empty place.
+        val readings=listOfNotNull(
+            (today?.rain?:hour?.rain)?.let{"$it%" to uiLabel("Rain","Hujan")},
+            (current?.humidity?:hour?.humidity)?.let{"$it%" to uiLabel("Humidity","Kelembapan")},
+            (current?.windKmh?:hour?.windKmh)?.let{"${it.roundToInt()} "+uiLabel("km/h","km/j") to uiLabel("Wind","Angin")},
+            (current?.feelsLike?:hour?.feels)?.let{degrees(it) to uiLabel("Feels like","Terasa")})
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            readings.forEach{(value,label)->Column(Modifier.weight(1f)) {
+                AksaraText(value,size=13.5f,line=18f,weight=650,tabularNums=true,maxLines=1,softWrap=false)
+                AksaraText(label,size=10.5f,line=14f,weight=600,color=muted,maxLines=1,softWrap=false)
+            }}
+        }
+        val ahead=timeline?.ahead(now,6)?:IntRange.EMPTY
+        if(timeline!=null&&ahead.count()>1)Row(Modifier.fillMaxWidth()) {
+            ahead.forEach{index->
+                val at=timeline.hour(index);val time=timeline.time(index)
+                if(at!=null&&time!=null)Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    AksaraText(if(index==ahead.first)uiLabel("Now","Kini") else String.format(Locale.US,"%02d",time.hour),size=10.5f,line=14f,weight=600,color=muted,tabularNums=true,maxLines=1)
+                    AksaraIcon(skyIcon(skyCondition(at.code),time.hour),Modifier.size(20.dp),AksaraUnifiedGlass.primary)
+                    AksaraText(degrees(at.celsius),size=13f,line=17f,weight=650,tabularNums=true,maxLines=1)
+                }
             }
         }
     }

@@ -3,6 +3,7 @@
  */
 package net.newpipe.app.aksara
 
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,10 @@ expect fun aksaraTextInk(surface: Color): Color
 
 @Composable
 expect fun aksaraIconInk(surface: Color): Color
+
+/** Touch feedback with soft corners. */
+@Composable
+expect fun aksaraTouch(): Indication
 
 /** One entry of a list, on glass of its own. */
 @Composable
@@ -118,15 +123,15 @@ internal val aksaraBlackScheme = aksaraDarkScheme.copy(
     surfaceContainerHighest = Color(0xFF202020),
 )
 internal val aksaraLightScheme: ColorScheme = lightColorScheme(
-    primary = Color(0xFF155D55),
+    primary = HostPalette.lightPrimary,
     onPrimary = HostPalette.lightSurface,
     primaryContainer = HostPalette.lightBackground,
     onPrimaryContainer = HostPalette.lightPrimary,
-    secondary = Color(0xFF155D55),
+    secondary = HostPalette.lightPrimary,
     onSecondary = HostPalette.lightSurface,
     secondaryContainer = HostPalette.lightSelectedSurface,
     onSecondaryContainer = HostPalette.lightPrimary,
-    tertiary = Color(0xFF155D55),
+    tertiary = HostPalette.lightPrimary,
     onTertiary = HostPalette.lightSurface,
     tertiaryContainer = HostPalette.lightSelectedSurface,
     onTertiaryContainer = HostPalette.lightPrimary,

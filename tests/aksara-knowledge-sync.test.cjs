@@ -155,13 +155,13 @@ test("knowledge matches the implemented product",()=>{
  const providers=registry.filter(p=>p.access!=="Aksara Gateway"),main=registry.filter(p=>p.access==="Aksara Gateway");
  assert.deepEqual(main.map(p=>p.name),["ILMU"]);assert.ok(section("ilmu-ai").text.startsWith(main[0].name));
  const names=Object.fromEntries(providers.map(p=>[p.id,p.name])),listed=providers.map(p=>p.id);
- assert.equal(listed.length,13);
+ assert.equal(listed.length,11);
  const spoken=listed.map(id=>names[id]);
  assert.ok(section("adaptive-providers").text.includes("menyenaraikan "+listed.length+" provider: "+spoken.slice(0,-1).join(", ")+" dan "+spoken.at(-1)+"."),"provider list");
  for(const id of M.CHAT_PROVIDERS)assert.ok(registry.some(p=>p.id===id),"describe new provider "+id);
  assert.ok(B.CORE.includes("("+listed.length+" provider)"));
  // How each one is reached, as labelled in Free Fallback.
- for(const label of ["API Key","IP Based","Anonymous"]){
+ for(const label of ["API Key","IP Based"]){
   const described=section("provider-access").text.match(new RegExp(label+" \\(([^)]*)\\)"))[1].split(/, | dan /);
   assert.deepEqual(described,providers.filter(p=>p.access===label).map(p=>p.name),label);
  }
@@ -190,7 +190,7 @@ test("knowledge matches the implemented product",()=>{
  for(const m of wallpapers.match(/val builtInWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/to "([^"]+)"/g))assert.ok(section("customization").text.includes(m[1]),m[1]);
  assert.equal([...wallpapers.match(/val liveWallpaperOptions=listOf\(([\s\S]*?)\n\)/)[1].matchAll(/ to "/g)].length,2,"two separate Android system wallpapers retain actual services");
  const attachments=[...read(app+"feature/chat/AttachmentsPopover.kt").matchAll(/AttachmentMenuItem\("([^"]+)","[^"]+","[^"]+"\)/g)].map(m=>m[1]);
- assert.ok(attachments.length>=10);
+ assert.ok(attachments.length===4+5);
  for(const name of attachments)assert.ok(all.includes(name),name);
  const catalog=read(app+"core/mcp/McpConnectorCatalog.kt"),offered=section("connectors-catalogue").text;
  const entries=[...catalog.matchAll(/Entry\("(connector-[a-z]+)","([^"]+)"/g)];

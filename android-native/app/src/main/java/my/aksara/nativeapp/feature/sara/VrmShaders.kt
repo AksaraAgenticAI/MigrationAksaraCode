@@ -24,11 +24,16 @@ uniform float outline;
 uniform int widthChannel;
 uniform mat4 lightMatrix;
 uniform bool depthPass;
+uniform vec4 face;
+uniform float behind; // Metres that an iris and what it mirrors lie deeper than drawn, so a lid that rises covers them.
+uniform float puff; // Cheeks full of air.
+uniform float twist; // The mouth pulled to her left, or to her right below zero.
 uniform bool wire;
 out vec4 lightClip;
 out vec3 vNormal;
 out vec3 vPosition;
 out vec2 vUv;
+out vec3 vRest;
 mat4 bone(uint i) { int y = int(i); return mat4(texelFetch(bones, ivec2(0, y), 0), texelFetch(bones, ivec2(1, y), 0), texelFetch(bones, ivec2(2, y), 0), texelFetch(bones, ivec2(3, y), 0)); }
 void main() {
   mat4 m = place;
@@ -36,14 +41,19 @@ void main() {
     vec4 w = weights / max(weights.x + weights.y + weights.z + weights.w, 1e-5);
     m = bone(joints.x) * w.x + bone(joints.y) * w.y + bone(joints.z) * w.z + bone(joints.w) * w.w;
   }
-  vec4 p = m * vec4(position, 1.0);
+  vec3 at = position;
+  if (face.w != 0.0 && puff > 0.0) { vec2 d = (vec2(abs(position.x - face.x), position.y - face.z) / face.y - vec2(0.92, -1.02)) / vec2(0.52, 0.50); at += normal * face.y * 0.34 * puff * exp(-dot(d, d)); }
+  if (face.w != 0.0 && twist != 0.0) { vec2 d = vec2(position.x - face.x, position.y - face.z) / face.y - vec2(0.0, -1.58); at += vec3(face.w * twist, 0.25 * abs(twist), 0.0) * face.y * 0.20 * exp(-3.2 * dot(d, d)); }
+  vec4 p = m * vec4(at, 1.0);
   vec3 n = normalize(mat3(m) * normal);
   if (outline > 0.0) { vec4 t = textureLod(widthMap, uv, 0.0); p.xyz += n * outline * (widthChannel == 1 ? t.g : t.r); }
   vNormal = mat3(view) * n;
   vPosition = (view * p).xyz;
   vUv = uv;
+  vRest = position;
   lightClip = lightMatrix * p;
   gl_Position = depthPass ? lightClip : camera * view * p;
+  if (behind > 0.0 && !depthPass) { vec4 b = camera * (view * p - vec4(0.0, 0.0, behind, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w; }
   if (wire) gl_Position.z -= 0.00025 * gl_Position.w;
 }
 """
@@ -58,6 +68,9 @@ uniform highp sampler2D shadowMap;
 in vec3 vNormal;
 in vec3 vPosition;
 in vec2 vUv;
+in vec3 vRest;
+uniform vec4 face; // Where her eyes are at rest: middle, half of the way between them, height; and 1 or -1 for the way she faces. 0: no face.
+uniform vec4 mien; // Blush, tears, and how far the tear of each eye has run.
 uniform sampler2D baseMap;
 uniform sampler2D shadeMap;
 uniform sampler2D glowMap;
@@ -93,6 +106,23 @@ vec4 eye(vec4 window, vec4 map) {
   c = (c * (1.0 - deep) + vec4(vec3(0.30, 0.78, 0.86) * deep, deep)) * map.a;
   c = c * (1.0 - window.a) + vec4(window.rgb * window.a, window.a);
   return vec4(c.rgb / max(c.a, 1e-4), c.a);
+}
+// Warmth under the skin, strongest below the eyes, and a little over the nose when there is much of it.
+float blush(vec2 q) {
+  vec2 d = (vec2(abs(q.x), q.y) - vec2(1.22, -0.72)) / vec2(0.50, 0.26);
+  return clamp(mien.x * (exp(-dot(d, d)) + 0.35 * mien.x * exp(-d.y * d.y * 1.6 - q.x * q.x * 1.5)), 0.0, 1.0) * (1.0 - smoothstep(-0.50, -0.34, q.y));
+}
+// A drop that runs from the lower lid down the cheek with a wet way behind it.
+vec2 tear(vec2 q) {
+  float run = q.x > 0.0 ? mien.z : mien.w;
+  float on = mien.y * smoothstep(0.0, 0.12, run) * (1.0 - smoothstep(0.80, 1.0, run));
+  float top = -0.40, low = top - 1.05 * run * run;
+  float x = abs(q.x) - 1.0 - 0.10 * sin((q.y - top) * 2.2);
+  vec2 d = vec2(x, q.y - low) / vec2(0.072, q.y > low ? 0.13 : 0.072);
+  float drop = 1.0 - smoothstep(0.75, 1.0, length(d));
+  float way = (1.0 - smoothstep(0.016, 0.034, abs(x))) * step(low, q.y) * (1.0 - smoothstep(top - 0.03, top, q.y));
+  vec2 s = (vec2(x, q.y - low) - vec2(-0.018, 0.015)) / 0.022;
+  return vec2(max(drop * 0.75, way * 0.35), drop * exp(-dot(s, s))) * on;
 }
 float visibility(vec3 n) {
   if (!shadows) return 1.0;
@@ -138,6 +168,8 @@ void main() {
   float lit = clamp((dot(n, toLight) - edge.x) / max(edge.y - edge.x, 1e-4), 0.0, 1.0);
   vec3 c = mix(texture(shadeMap, vUv).rgb * shade, t.rgb, lit) * light;
   float key = visibility(n);
+  // A hand before her face would leave a hard spot on her nose, as no drawn face has it. Her fringe still shades her forehead.
+  if (face.w != 0.0) key = mix(key, 1.0, 0.85 * (1.0 - smoothstep(0.45, 0.95, (vRest.y - face.z) / face.y)));
   vec3 fillDir = normalize(vec3(0.8,0.15,0.5));
   vec3 backDir = normalize(vec3(0.45,0.65,-0.65));
   c *= 0.68 + 0.28 * key;
@@ -159,6 +191,11 @@ void main() {
   // Light from behind lies only on the edge that is turned to it.
   c += t.rgb * rim * smoothstep(0.45, 0.85, 1.0 - abs(n.z)) * smoothstep(0.0, 0.6, dot(n.xy, normalize(toLight.xy)));
   c += texture(glowMap, vUv).rgb * glow;
+  if (face.w != 0.0 && !line) {
+    vec2 q = vec2((vRest.x - face.x) * face.w, vRest.y - face.z) / face.y;
+    c *= mix(vec3(1.0), vec3(1.0, 0.54, 0.57), blush(q));
+    if (mien.y > 0.0) { vec2 w = tear(q); c = mix(c, vec3(0.62, 0.80, 0.95) * light, w.x) + w.y; }
+  }
   if (line) c = lineColour.rgb * mix(vec3(1.0), c, lineColour.a);
   if (checker && !line) c = mix(vec3(0.08),vec3(0.85),mod(dot(floor(vUv*24.0),vec2(1)),2.0));
   if (wire) c = vec3(0.02,0.72,0.48);

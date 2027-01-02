@@ -29,6 +29,9 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     // Provider details are a child of Core, not a Chat overlay. Leaving Core closes the detail.
     var modelPage by remember{mutableStateOf("")}
     fun backFromModel(){modelPage=AdaptiveMenuRoutes.parent(modelPage)}
+    val journal=if(core)rememberOpenSourceJournal() else null
+    var licences by remember{mutableStateOf(false)}
+    var openList by remember{mutableStateOf<OpenSourceList?>(null)}
     val ilmu=remember{IlmuCheck()}
     val byok=remember{ByokCheck()}
     var cortex by rememberSaveable{mutableStateOf(false)}
@@ -66,7 +69,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             returning=null
         }
     }
-    BackHandler(enabled=category==null){
+    BackHandler(enabled=category==null&&openList==null&&!licences){
         if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=margins.horizontal)
@@ -114,14 +117,14 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                     if(core)item(key="core-ai-models",span={GridItemSpan(maxLineSpan)}) {
                         AdaptiveMenuContent(state,showThinking=false,onOpen={modelPage=it})
                     }
-                    if(core)item(key="core-open-source-journal",span={GridItemSpan(maxLineSpan)}) {
-                        OpenSourceJournal()
-                    }
+                    if(journal!=null)openSourceJournal(journal,{licences=true}){openList=it}
                 }
             }
         }
         WorkspaceBottomNavigation(destination)
     }
+    openList?.let{OpenSourceListPage(it,{openList=null})}
+    if(licences)OpenSourceNoticesPage{licences=false}
     category?.let { title->
         ExploreMenu(title,modules,{category=null}){module->
             launchCard=cards.firstOrNull{it.category==title}?.id

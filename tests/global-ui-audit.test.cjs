@@ -95,8 +95,8 @@ test("Dashboard detail sections and tiles use borderless non-optical rows",()=>{
   assert.match(screen,/radius=19\.dp,role=LiquidGlassRole\.Row,border=Color\.Transparent/);
   assert.match(detail,/radius=16\.dp,role=LiquidGlassRole\.Row,\s*border=Color\.Transparent/);
   assert.doesNotMatch(detail,/AksaraModalStyle\.border|border=if\(date==selected\)/);
-  const update=read(main+"feature/update/UpdatePage.kt");
-  assert.match(update,/private fun LatestChange[\s\S]*?AksaraSettingsCluster\(readable=true\)\{\s*AksaraSettingsLine\(uiLabel\("Latest on GitHub"/);
+  // The selectors share one cream track, whether they stand alone or inside a page.
+  assert.match(read(main+"feature/chat/AksaraModeSegments.kt"),/surfaceTint=if\(AksaraThemeState\.isDefault\)null else AksaraThemeState\.secondarySurface/);
 });
 
 test("Post-release refinement keeps fixed directories, direct setup and shared provider icons",()=>{
@@ -388,6 +388,10 @@ test("Inventory Android optical routes including native layouts and integration 
   const overlay="android-native/integrations/newpipe/overlay/app/src/main/";
   assert.match(read(overlay+"res/drawable/aksara_tab.xml"),/org\.schabi\.newpipe\.aksara\.GlassDrawable/);
   assert.match(read(overlay+"java/org/schabi/newpipe/aksara/GlassDrawable.kt"),/indicator.callback = strip/);
+  // The selected tab is the shared cream in Light; white lay unseen on its white strip.
+  assert.match(read(overlay+"res/drawable/aksara_tab.xml"),/app:glassColor="\?attr\/aksaraSelection"/);
+  assert.match(read(overlay+"res/values/aksara.xml"),/name="aksara_tab_color_light">#D1C6B8</);
+  assert.match(read("android-native/integrations/newpipe/patches/0009-light-cream.patch"),/^\+\s*<item name="aksaraSelection">@color\/aksara_tab_color_light</m);
   for(const key of ["main","cortex","look","newpipe","mochy","browser","warden","concat"])
     assert.ok(domains.get(key)?.shared>0,"No shared glass reference in "+key);
 });
@@ -428,4 +432,18 @@ test("Stage 4: Stream forced to global appearance in overlay and patches",()=>{
  assert.match(contract,/Tone\.GOLD.*content colour, not UI chrome/s);
  const brain=JSON.parse(read("contracts/aksara-brain.json"));
  assert.doesNotMatch(JSON.stringify(brain),/lapan swatch|tetapan Theme di dalamnya boleh menetapkan/);
+});
+
+test("No tap in Aksara flashes a sharp rectangle",()=>{
+  // A bare clickable draws the platform's square highlight over whatever shape is under it.
+  const bare=[];
+  for(const file of require("node:child_process").execFileSync("git",["ls-files","-co","--exclude-standard",main],{cwd:path.resolve(__dirname,".."),encoding:"utf8"}).split("\n")){
+    if(!file.endsWith(".kt")||file.endsWith("AksaraMotion.kt"))continue;
+    read(file).split("\n").forEach((line,i)=>{if(/\.(?:clickable|combinedClickable)\s*[({]/.test(line)&&!/indication\s*=\s*null|MutableInteractionSource\(\) \}, null\)|enabled\s*=\s*false/.test(line))bare.push(file+":"+(i+1));});
+  }
+  assert.deepEqual(bare,[]);
+  for(const app of ["browser","concat","mochy"]){
+    const dir="android-native/integrations/"+app+"/patches/",name=require("node:fs").readdirSync(path.resolve(__dirname,"..",dir)).find(f=>f.endsWith("soft-touch.patch"));
+    assert.match(read(dir+name),/LocalIndication provides/,app);assert.match(read(dir+name),/aksaraTouch\(\)/,app);
+  }
 });

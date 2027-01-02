@@ -8,9 +8,13 @@
 
     <!-- The flat surface of a card, bar or dialog. Liquid Glass draws the wallpaper through a lens instead. -->
     <attr name="aksaraSurface" format="color" />
+    <!-- The flat selection behind a tab. -->
+    <attr name="aksaraSelection" format="color" />
     <attr name="aksaraPreserveForeground" format="boolean" />
 
     <color name="aksara_tab_color">#40FFFFFF</color>
+    <!-- White was not seen on the white strip of Light: this is the cream of every other selection. -->
+    <color name="aksara_tab_color_light">#D1C6B8</color>
     <color name="aksara_glass_primary">#F4F7FB</color>
     <color name="aksara_glass_secondary">#F4F7FB</color>
     <color name="aksara_glass_accent">#F4F7FB</color>
@@ -26,6 +30,9 @@
     <style name="AksaraDialogType" parent="Theme.AppCompat.DayNight.Dialog" />
 
     <style name="AksaraBase" parent="AksaraType">
+        <item name="aksaraSelection">@color/aksara_tab_color</item>
+        <!-- Android's own is a sharp rectangle. -->
+        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="alertDialogTheme">@style/AksaraAlert.Dark</item>
         <item name="android:alertDialogTheme">@style/AksaraAlert.Dark</item>
@@ -61,6 +68,8 @@
     </style>
 
     <style name="AksaraAlert" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <!-- Android's own is a sharp rectangle. -->
+        <item name="selectableItemBackground">@drawable/aksara_row_touch</item>
         <item name="viewInflaterClass">org.schabi.newpipe.aksara.AksaraViewInflater</item>
         <item name="android:windowBackground">@drawable/aksara_dialog</item>
         <item name="buttonBarButtonStyle">@style/AksaraDialogButton</item>

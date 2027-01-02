@@ -95,7 +95,7 @@ import my.aksara.nativeapp.feature.library.NovelContent
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h=maxHeight
-        Box(Modifier.fillMaxSize().clickable(onClick=requestClose))
+        Box(Modifier.fillMaxSize().aksaraQuietClick(requestClose))
         val wrapModal=voiceConfirmation
         val height=when(kind){"response-details"->minOf(600.dp,h-36.dp);"voice-permission","voice-permission-audio","voice-external-confirm"->280.594.dp;"studio","studio-video"->minOf(800.dp,h-24.dp);"novel"->minOf(750.dp,h-32.dp);else->minOf(650.dp,h-60.dp)}
         val side=(if(compactVoiceConfirmation)15.dp else 17.dp)+4.dp

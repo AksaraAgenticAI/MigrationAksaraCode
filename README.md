@@ -2,7 +2,7 @@
 
 <img src="android-native/app/src/main/res/drawable-nodpi/bisik_brand.webp" width="112" alt="Bisik, Aksara’s official cream and caramel fennec fox mascot">
 
-**Bisik** is Aksara’s official mascot and primary visual identity. Its header animations reflect native activity states; Sara remains the separate voice character, and Cortex retains its own identity. [Branding and runtime identity](docs/BISIK_BRANDING.md).
+**Bisik** is Aksara’s official mascot and primary visual identity. His animations in the header follow what Aksara is really doing: he reads, searches, writes, listens, stretches and yawns. He is Aksara’s own character, drawn in Blender from the owner’s rig; the idea of a companion in the chat header came from Muse.ai. Sara remains the separate [voice character](docs/SARA_ENGINE.md), and Cortex retains its own identity. [Origin, branding and animation](docs/BISIK_BRANDING.md).
 
 Aksara is a native Android app that brings AI, personal memory, voice, creative tools, reading and software development into one place. **Chat** is for conversation, documents, images and research. **Code** is an Ubuntu workspace on the same phone.
 
@@ -46,7 +46,7 @@ Open **Core** for Persona.md, Dreaming Memory, ILMU, Aksara Free Fallback, Askes
 ### Chat and AI
 
 - **ILMU by YTL AI Labs, Malaysia** answers first, with nothing to set up. It is on trial: part of it is paid, with a spending limit shared by everyone, and part comes from the monthly tokens of its Claw Free plan. Settings → Usage shows how much is left.
-- **Aksara Free Fallback** takes over when ILMU cannot answer: 13 free providers, chosen by how well and how fast they have been answering.
+- **Aksara Free Fallback** takes over when ILMU cannot answer: 11 free providers, chosen by how well and how fast they have been answering.
 - **Thinking Mode**: Quick Thinking, Autonomous or Deep Reasoning. It changes the depth of an answer, not the personality.
 - **Web Search** for current facts, and **Deep Research** for a report with its sources.
 - **Files and pictures**: attach photos, PDF, DOCX and tables, or ask for a PDF, document, slides, spreadsheet, web page or picture.
@@ -63,13 +63,15 @@ Aksara keeps facts and preferences on the phone, across conversations and provid
 
 Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference that is spoken from its first sentence, Malay (default), English and Mandarin language selection, and five catalogue voices, **Voice Notes**, **Listening Mode** and on-device translation between ten languages. ILMU AI is the default speech recognition and synthesis engine across speech input, Voice Notes, Voice Chat, Listening Mode, book narration and Live Translation; Android Speech and Sherpa remain offline/fallback options.
 
+**Sara**, a 3D character, gives the voice a face: her lips follow the sound, her face and body follow the mood, and she dances to Mochy's songs. Her model is "Victoria Rubin", a CC0 VRoid sample model by pixiv Inc.; the engine that moves, draws and films her is Aksara's own. [Origin, engine and what has been verified](docs/SARA_ENGINE.md).
+
 ### Explore Aksara
 
 Ask in Chat or Voice Chat to open an app, search in it or save a draft, poem, Studio prompt or empty video project. A save is shown first and needs your tap.
 
 | Application | What it is for |
 | --- | --- |
-| Mochy | Music, with lyrics |
+| Mochy | Music, with lyrics; Sara dances to its beat |
 | Stream | Videos and channels |
 | Editor | Video projects |
 | Studio | Pictures from a description; video needs a compatible provider |

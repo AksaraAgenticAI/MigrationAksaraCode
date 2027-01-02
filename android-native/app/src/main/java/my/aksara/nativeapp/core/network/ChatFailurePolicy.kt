@@ -34,6 +34,7 @@ enum class InferenceFailure{
                 "unreachable"->CONNECTION
                 "empty_answer"->EMPTY_ANSWER
                 "malformed"->MALFORMED
+                PublicInferenceWire.SILENT->TIMEOUT
                 "too_large"->UNSUPPORTED
                 "local_allowance","rate_limit"->RATE_LIMITED
                 else->status(error.status,PROVIDER_FAILED)

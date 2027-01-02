@@ -20,6 +20,7 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.ChatWallpaper
 import my.aksara.engine.voice.VoiceState
 import androidx.compose.ui.platform.LocalContext
+import my.aksara.nativeapp.feature.chat.follow
 import my.aksara.nativeapp.feature.sara.*
 
 internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
@@ -86,6 +87,11 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     val said by rememberUpdatedState(state)
     val feeling by rememberUpdatedState(mood)
     val lips by rememberUpdatedState(mouth)
+    // A song that plays during the session: she dances to it while nobody speaks.
+    val song=if(embodied&&character.sing)my.aksara.nativeapp.feature.chat.SongOnStage.song else null
+    val playing by rememberUpdatedState(song)
+    val lyrics=remember(song?.lyrics){SaraSong(song?.lyrics.orEmpty())}
+    val sung by rememberUpdatedState(lyrics)
     BoxWithConstraints(Modifier.fillMaxSize()){
         ChatWallpaper(Modifier.fillMaxSize().hazeSource(voiceBackdrop))
         // Sara renders its own character material; ordinary voice chrome still inherits the global swatches.
@@ -107,8 +113,14 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                     Modifier.align(if(peeking)Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth(if(peeking).78f else 1f).fillMaxHeight().padding(bottom=if(captionsVisible&&!wide)108.dp else 0.dp),
                     instead={LaunchedEffect(Unit){bodiless=true}}){her->
                     val now=said
+                    val workspace=voiceWorkspacePhase(now)
+                    // The whole of her while it is quiet; whoever speaks sees her face from near.
+                    her.room=!wide;her.near=now.phase=="thinking"||now.phase=="speaking"||workspace=="listening"&&now.micLevel>.15f
+                    val tune=playing?.takeIf{it.moves&&!her.near}
+                    if(tune!=null){her.listening=false;her.thinking=false;her.follow(tune,sung);return@SaraFigure}
+                    her.music=false;her.singing=false;her.beat=Double.NaN
                     her.speaking=now.phase=="speaking"&&now.speaker&&now.volume>0f
-                    her.listening=voiceWorkspacePhase(now)=="listening"
+                    her.listening=workspace=="listening"
                     her.thinking=now.phase=="thinking"
                     her.mood=feeling
                     val open=if(her.speaking)lips?.invoke(her.mouth)?:0f else 0f
@@ -124,7 +136,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         if(words&&state.lastSpoken.isNotBlank())AksaraText(voiceCaption(state.lastSpoken,if(wide)70 else 130),size=if(wide)15f else 18f,line=if(wide)21f else 25f,weight=600,color=AksaraColors.text)
                         if(words&&state.lastHeard.isNotBlank())Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                             AksaraText(uiLabel("You","Kau")+" · "+voiceCaption(state.lastHeard,110),Modifier.weight(1f),size=12f,line=17f,color=AksaraColors.muted)
-                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable{captionDraft=state.lastHeard;voiceDialog="caption"}.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
+                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.aksaraBouncyClick{captionDraft=state.lastHeard;voiceDialog="caption"}.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
                         warning.forEach{AksaraText(it,size=11f,line=15f,color=AksaraSemanticColour.warning)}
                         if(failure.isNotBlank())AksaraText(failure,size=12f,line=17f,color=AksaraSemanticColour.error)
@@ -142,7 +154,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         if(state.lastSpoken.isNotBlank())AksaraText(voiceCaption(state.lastSpoken,if(wide)70 else 130),size=if(wide)15f else 19f,line=if(wide)21f else 27f,weight=600,color=AksaraColors.text,textAlign=side)
                         if(state.lastHeard.isNotBlank()) {
                             AksaraText(uiLabel("You","Kau")+" · " + voiceCaption(state.lastHeard,110),size=12f,line=17f,color=AksaraColors.muted,textAlign=side)
-                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.clickable {
+                            AksaraText(uiLabel("Correct","Betulkan"),Modifier.aksaraBouncyClick {
                                 captionDraft=state.lastHeard;voiceDialog="caption"
                             }.padding(vertical=6.dp),size=12f,line=17f,weight=600,color=AksaraColors.foregroundInk)
                         }
@@ -209,7 +221,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
         } // Voice scene ends before the picker.
         val focused=AksaraModalFocusLayer(voiceScene,voiceFocus,Modifier.fillMaxSize())
         if(voiceDialog!=null)CompositionLocalProvider(LocalBackdrop provides voiceScene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides pickerBack){
-        Box(Modifier.fillMaxSize().clickable{voiceDialog=null},contentAlignment=Alignment.Center){
+        Box(Modifier.fillMaxSize().aksaraQuietClick{voiceDialog=null},contentAlignment=Alignment.Center){
             AksaraGlassSurface(Modifier.padding(24.dp).widthIn(max=600.dp).fillMaxWidth().heightIn(max=540.dp).aksaraModalEntrance().fluidityBackTransform(),radius=28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent){
                 my.aksara.nativeapp.feature.chat.AksaraModalPages(Modifier.fillMaxWidth().heightIn(max=500.dp).then(if(tuning || modePicker || routePicker || languagePicker || voicePicker)Modifier.wrapContentHeight() else Modifier.height(if(captionEditor) 310.dp else 450.dp)).padding(18.dp),enabled=!modePicker||wide){
                     my.aksara.nativeapp.feature.chat.AksaraDialogHeader(
@@ -287,10 +299,22 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
                         AksaraText(uiLabel("PCM MIC 16 kHz · output 48 kHz · frame ","PCM MIC 16 kHz · output 48 kHz · bingkai ")+state.captureFrameMs+"ms",
                             size=10f,color=AksaraColors.muted)
                         AksaraText("AEC "+(if(state.echoCancellation)"ON" else uiLabel("Unavailable","Belum tersedia"))+
-                            " · Noise "+(if(state.noiseSuppression)"ON" else uiLabel("Unavailable","Belum tersedia"))+
-                            " · AGC "+(if(state.automaticGainControl)"ON" else uiLabel("Unavailable","Tidak tersedia"))+
+                            " · Noise "+(if(state.noiseSuppression)"ON" else "OFF")+
+                            " · AGC "+(if(state.automaticGainControl)"ON" else "OFF")+
                             uiLabel(" · MIC level "," · Aras MIC ")+(state.micLevel*100).toInt()+"%",
                             size=10f,color=AksaraColors.muted)
+                        val trace=state.trace;val turns=trace.turns
+                        AksaraText(uiLabel("Turns · this conversation","Giliran · perbualan ini"),size=12f,weight=600)
+                        AksaraText(uiLabel("Microphones / connections / recordings on this phone","Mikrofon / sambungan / rakaman pada telefon")+": "+trace.captures+" / "+trace.connections+" / "+trace.androidRecordings,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Voice likelihood / room noise / device rate","Kemungkinan suara / bunyi bilik / kadar peranti")+": "+(trace.speechProbability*100).toInt()+"% / "+trace.noiseFloorDb.toInt()+" dBFS / "+(trace.deviceSampleRate?.let{"$it Hz"}?:uiLabel("Unavailable","Tiada ukuran")),size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Heard / sent / asked","Didengar / dihantar / ditanya")+": "+turns.opened+" / "+turns.committed+" / "+turns.submitted,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Not speech / doubtful text / late results","Bukan suara / teks diragui / keputusan lewat")+": "+turns.notSpeech+" / "+turns.doubtful+" / "+turns.stale,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Interruptions / answers resumed / route changes","Pencelahan / jawapan disambung / tukar laluan")+": "+turns.held+" / "+turns.resumed+" / "+trace.routeChanges,size=10f,color=AksaraColors.muted)
+                        AksaraText(uiLabel("Sound lost / longest wait","Bunyi hilang / tunggu paling lama")+": "+trace.soundLost+" / "+trace.longestReadGapMs+" ms",size=10f,color=AksaraColors.muted)
+                        trace.transitions.takeLast(8).let{recent->
+                            val last=recent.lastOrNull()?.atMs?:0L
+                            recent.forEach{AksaraText("-"+(last-it.atMs)+" ms · "+it.from.wire+" → "+it.to.wire+" · "+it.why.take(60),size=10f,color=AksaraColors.muted)}
+                        }
                         val latency=state.latency
                         val asr=state.asrMetrics
                         val unavailable=uiLabel("Unavailable","Tiada ukuran")

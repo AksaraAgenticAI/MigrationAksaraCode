@@ -1,0 +1,62 @@
+Light had a green accent of its own, and its selected tab was white on white. What is selected or filled is now Aksara's cream
+with dark ink. Checkboxes, switches and cursors stand on a light page themselves, so they take the ink.
+
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -34,6 +34,8 @@
+         <item name="android:textColorPrimary">@color/aksara_light_primary</item>
+         <item name="android:textColorSecondary">@color/aksara_light_secondary</item>
+         <item name="aksaraSurface">@color/light_card_item_background_color</item>
++        <item name="aksaraSelection">@color/aksara_tab_color_light</item>
++        <item name="colorControlActivated">?attr/colorAccent</item>
+         <item name="alertDialogTheme">@style/AksaraAlert.Light</item>
+         <item name="android:alertDialogTheme">@style/AksaraAlert.Light</item>
+         <item name="windowBackground">@color/light_background_color</item>
+diff --git a/app/src/main/res/values/styles_misc.xml b/app/src/main/res/values/styles_misc.xml
+--- a/app/src/main/res/values/styles_misc.xml
++++ b/app/src/main/res/values/styles_misc.xml
+@@ -15,7 +15,7 @@
+         <item name="colorPrimaryDark">@color/light_youtube_primary_color</item>
+         <item name="colorAccent">@color/light_settings_accent_color</item>
+ 
+-        <item name="actionColor">@color/white</item>
++        <item name="actionColor">@color/aksara_light_primary</item>
+         <item name="nnf_toolbarTheme">@style/ToolbarTheme</item>
+ 
+         <item name="android:windowBackground">@color/light_background_color</item>
+diff --git a/shared/src/commonMain/kotlin/net/newpipe/app/composable/SwitchPreference.kt b/shared/src/commonMain/kotlin/net/newpipe/app/composable/SwitchPreference.kt
+--- a/shared/src/commonMain/kotlin/net/newpipe/app/composable/SwitchPreference.kt
++++ b/shared/src/commonMain/kotlin/net/newpipe/app/composable/SwitchPreference.kt
+@@ -11,11 +11,13 @@
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Switch
++import androidx.compose.material3.SwitchDefaults
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.alpha
++import androidx.compose.ui.graphics.luminance
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.semantics.clearAndSetSemantics
+ import androidx.compose.ui.tooling.preview.PreviewLightDark
+@@ -69,7 +71,16 @@
+                 .clearAndSetSemantics {},
+             checked = checked,
+             onCheckedChange = onCheckedChange,
+-            enabled = enabled
++            enabled = enabled,
++            // In Light the accent is the dark ink: a switch that is on is cream, like every other selection.
++            colors = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
++                SwitchDefaults.colors(
++                    checkedTrackColor = MaterialTheme.colorScheme.secondaryContainer,
++                    checkedThumbColor = MaterialTheme.colorScheme.onSecondaryContainer
++                )
++            } else {
++                SwitchDefaults.colors()
++            }
+         )
+     }
+ }

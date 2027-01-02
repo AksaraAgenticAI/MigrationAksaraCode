@@ -171,22 +171,24 @@ object AksaraNativeInk {
     @JvmStatic
     fun tabs(view: com.google.android.material.tabs.TabLayout) {
         if (view.context.contextual()) return
-        // Only the unselected foreground belongs to the scene; selected ink belongs to the selection.
+        // The chosen tab has a clear lens under it, on the same wallpaper: its ink is the ink of the others.
         val selected = intArrayOf(android.R.attr.state_selected)
+        fun selectedInk(old: ColorStateList?, ordinaryInk: Int): Int =
+            if (AksaraLook.isGlass) ordinaryInk else old?.getColorForState(selected, old.defaultColor) ?: ordinaryInk
         val oldIcons = view.tabIconTint
         val oldText = view.tabTextColors
-        val selectedFallback = if (AksaraLook.usesDarkGlassInk) android.graphics.Color.WHITE else android.graphics.Color.BLACK
-        fun selectedInk(old: ColorStateList?, ordinaryInk: Int): Int {
-            val existing = old?.getColorForState(selected, old.defaultColor)
-            if (!AksaraLook.isGlass) return existing ?: ordinaryInk
-            return existing?.takeIf { it != old?.defaultColor } ?: selectedFallback
-        }
         val iconInk = iconInk(view.context)
         val textInk = textInk(view.context)
         view.tabIconTint = ColorStateList(arrayOf(selected, intArrayOf()),
             intArrayOf(selectedInk(oldIcons, iconInk), iconInk))
         view.tabTextColors = ColorStateList(arrayOf(selected, intArrayOf()),
             intArrayOf(selectedInk(oldText, textInk), textInk))
+    }
+
+    /** Material masks the touch of a tab with a rectangle; this one has the shape of the lens that moves under it. */
+    @JvmStatic
+    fun tabTouch(view: View) {
+        view.foreground = androidx.core.content.ContextCompat.getDrawable(view.context, R.drawable.aksara_tab_touch)
     }
 
     @JvmStatic

@@ -52,7 +52,7 @@ class RestoreRecoveryDeviceTest {
             val oldAudio=voice.audio(oldVoice)!!.readBytes()
             val picture=File(context.filesDir,"aksara_wallpaper.jpg").apply{writeBytes(byteArrayOf(1,2,3,4))}
             check(prefs("aksara_appearance_v1").edit().putString("theme","light").putString("accent","79B9EF").commit())
-            val undoSettings=BackupSettings.undoSnapshot(::prefs)
+            val undoSettings=BackupSettings.undoSnapshot(store=::prefs)
             val journal=RestoreRecovery.journal(context)
             journal.lock().use {
                 journal.prepare(RestoreRecovery.targetIds(BackupPart.entries.toSet(),true),undoSettings)

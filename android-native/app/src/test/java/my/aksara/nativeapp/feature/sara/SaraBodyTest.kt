@@ -74,8 +74,8 @@ class SaraBodyTest {
     }
 
     @Test fun `she blinks and never through a smile`() {
-        val rig = VrmRig(sara); val actor = SaraActor(); val face = sara.expressions.getValue("blink").shapes[0]; var blinks = 0; var shut = false
-        repeat(30 * 40) { rig.apply(actor.advance(1 / 30f), 1 / 30f); val w = rig.shapes.getValue(face.mesh)[face.target]; if (w > .9f && !shut) { blinks++; shut = true }; if (w < .3f) shut = false; assertTrue(w <= 1f) }
+        val rig = VrmRig(sara); val actor = SaraActor(); val face = sara.expressions.getValue("blink").shapes[0]; val glad = sara.expressions.getValue("EYE_Joy").shapes[0]; var blinks = 0; var shut = false
+        repeat(30 * 40) { rig.apply(actor.advance(1 / 30f), 1 / 30f); val w = rig.shapes.getValue(face.mesh)[face.target] + rig.shapes.getValue(glad.mesh)[glad.target]; if (w > .9f && !shut) { blinks++; shut = true }; if (w < .5f) shut = false; assertTrue("lids $w", w <= 1.001f) }
         assertTrue("$blinks", blinks in 6..24)
         val pose = VrmPose(); pose.face["happy"] = 1f; pose.face["blink"] = 1f; rig.apply(pose, .03f)
         assertEquals(0f, rig.shapes.getValue(face.mesh)[face.target], 0f)
@@ -209,13 +209,15 @@ class SaraBodyTest {
     }
 
     @Test fun `singing is as slow as everything else`() {
-        val rig = VrmRig(sara); val actor = SaraActor(3); actor.music = true; actor.singing = true; var before: FloatArray? = null; var fastest = 0f; var open = 0f
+        val rig = VrmRig(sara); val actor = SaraActor(3); actor.music = true; actor.singing = true; var before: FloatArray? = null; var fastest = 0f; var open = 0f; var turned = 0f
         for (frame in 0 until 30 * 60) {
             val at = frame * 1000L / 30 % 24_000
             actor.speaking = song.sings(at); actor.level = if (actor.speaking) song.mouth(at, actor.mouth).coerceAtLeast(.3f) else 0f; if (!actor.speaking) actor.mouth.fill(0f)
             val pose = actor.advance(1 / 30f); rig.apply(pose, 1 / 30f); open = maxOf(open, pose.face["aa"]!!)
             val now = rig.world.copyOfRange(sara.bones.getValue("head") * 16 + 8, sara.bones.getValue("head") * 16 + 11)
-            before?.let { b -> fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - b[it]) * 30.0).let { d -> d * d } }).toFloat()) }; before = now
+            // A turn on the spot is meant to be quick; her head is slow before, after and apart from it.
+            val still = pose.spin == 0f && turned == 0f; turned = pose.spin
+            before?.let { b -> if (still) fastest = maxOf(fastest, sqrt(now.indices.sumOf { ((now[it] - b[it]) * 30.0).let { d -> d * d } }).toFloat()) }; before = now
         }
         assertTrue("fastest $fastest", fastest < .55f); assertTrue("mouth $open", open > .5f)
     }
@@ -240,9 +242,10 @@ class SaraBodyTest {
         for (dancing in listOf(false, true)) {
             val rig = VrmRig(sara); val actor = SaraActor(3); actor.music = dancing
             val seen = listOf("hips", "chest", "leftHand", "leftFoot").associateWith { ArrayList<FloatArray>() }
-            repeat(30 * 40) { frame -> rig.apply(actor.advance(1 / 30f), 1 / 30f); if (frame > 90) seen.forEach { (bone, all) -> all += spot(rig, bone) } }
+            repeat(30 * 40) { frame -> rig.apply(actor.advance(1 / 30f), 1 / 30f); if (frame > 90 && actor.pose.spin == 0f) seen.forEach { (bone, all) -> all += spot(rig, bone) } }
             assertTrue("hips", span(seen.getValue("hips"), 0) > .015f); assertTrue("chest", span(seen.getValue("chest"), 0) > .015f); assertTrue("arms hang loose", span(seen.getValue("leftHand"), 0) > .025f)
-            assertTrue("foot ${span(seen.getValue("leftFoot"), 0)}", span(seen.getValue("leftFoot"), 0) < .008f)
+            // What they do in a dance is in SaraStepsTest.
+            if (!dancing) assertTrue("foot ${span(seen.getValue("leftFoot"), 0)}", span(seen.getValue("leftFoot"), 0) < .008f)
         }
     }
     @Test fun `a turn of the head goes through the neck and the back and no joint arrives with another`() {

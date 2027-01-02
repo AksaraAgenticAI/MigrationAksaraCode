@@ -325,7 +325,6 @@
    "ranked": [
     "product-history",
     "linux-agent",
-    "bisik-identity",
     "aksara-dashboard"
    ]
   },
@@ -336,7 +335,8 @@
     "first": "creator-philosophy"
    },
    "ranked": [
-    "creator-philosophy"
+    "creator-philosophy",
+    "sara-origin"
    ]
   },
   {
@@ -615,7 +615,7 @@
     "customization",
     "experience-design",
     "settings-map",
-    "sara-character"
+    "feature-status"
    ]
   },
   {
@@ -686,8 +686,8 @@
    },
    "ranked": [
     "provider-access",
-    "byok-adaptive",
     "execution-paid-media",
+    "byok-adaptive",
     "ilmu-ai"
    ]
   },
@@ -946,7 +946,8 @@
     "first": "ai-models"
    },
    "ranked": [
-    "ai-models"
+    "ai-models",
+    "adaptive-providers"
    ]
   },
   {
@@ -1099,8 +1100,8 @@
    },
    "ranked": [
     "execution-paid-media",
-    "provider-access",
     "cortex-agents",
+    "provider-access",
     "camera-media"
    ]
   },
@@ -1112,8 +1113,8 @@
    },
    "ranked": [
     "execution-local-media",
-    "cortex-workstation",
     "document-intelligence",
+    "cortex-workstation",
     "integrated-apps"
    ]
   },
@@ -1218,7 +1219,7 @@
   },
   {
    "id": "owner-providers-ms",
-   "question": "Senaraikan semua 13 provider Aksara Free Fallback dan terangkan perbezaan API Key, IP Based dan Anonymous.",
+   "question": "Senaraikan semua 11 provider Aksara Free Fallback dan terangkan perbezaan API Key dan IP Based.",
    "expect": {
     "includes": [
      "adaptive-providers",
@@ -1257,7 +1258,7 @@
     "product-history",
     "camera-media",
     "memory-control",
-    "bisik-identity",
+    "retired-features",
     "aksara-dashboard"
    ]
   },
@@ -1283,8 +1284,8 @@
    },
    "ranked": [
     "reverse-gravity",
+    "adaptive-providers",
     "system-bridge",
-    "execution-lifecycle",
     "local-runtimes"
    ]
   },
@@ -1468,7 +1469,7 @@
     "app-update",
     "product-history",
     "document-intelligence",
-    "bisik-identity"
+    "retired-features"
    ]
   },
   {
@@ -1527,7 +1528,45 @@
     "first": "sara-character"
    },
    "ranked": [
+    "sara-character",
+    "sara-origin"
+   ]
+  },
+  {
+   "id": "bisik-origin-ms",
+   "question": "Bisik tu siapa dan dari mana idea maskot rubah ni datang?",
+   "expect": {
+    "first": "bisik-identity"
+   },
+   "ranked": [
+    "bisik-identity",
     "sara-character"
+   ]
+  },
+  {
+   "id": "sara-origin-ms",
+   "question": "Siapa cipta model asal Sara dan apa lesen dia?",
+   "expect": {
+    "first": "sara-origin"
+   },
+   "ranked": [
+    "sara-origin",
+    "bisik-identity",
+    "sara-character",
+    "open-source-journal"
+   ]
+  },
+  {
+   "id": "sara-origin-en",
+   "question": "Who made Sara's original model and what is its licence?",
+   "expect": {
+    "first": "sara-origin"
+   },
+   "ranked": [
+    "sara-origin",
+    "execution-editor-debugger",
+    "retired-features",
+    "creator-philosophy"
    ]
   },
   {
@@ -1665,7 +1704,7 @@
    },
    "ranked": [
     "execution-editor-debugger",
-    "cortex-workstation"
+    "open-source-journal"
    ]
   },
   {
@@ -1862,7 +1901,8 @@
    "ranked": [
     "experience-design",
     "document-intelligence",
-    "customization"
+    "customization",
+    "dashboard-widgets"
    ]
   },
   {
@@ -2032,7 +2072,7 @@
     "voice-audio",
     "retired-features",
     "listening",
-    "explore-actions"
+    "sara-character"
    ]
   },
   {
@@ -2044,7 +2084,8 @@
    "ranked": [
     "voice-audio",
     "execution-lifecycle",
-    "listening"
+    "listening",
+    "sara-character"
    ]
   },
   {
@@ -2079,12 +2120,12 @@
     "experience-design",
     "feature-status",
     "retired-features",
-    "voice-audio",
     "live-translation",
     "dreaming-memory",
     "integrated-apps",
     "document-intelligence",
-    "today-library"
+    "today-library",
+    "voice-audio"
    ]
   },
   {
@@ -2108,8 +2149,7 @@
    },
    "ranked": [
     "feature-status",
-    "local-runtimes",
-    "aksara-dashboard"
+    "local-runtimes"
    ]
   },
   {
@@ -2208,6 +2248,33 @@
     "games",
     "cortex-agents",
     "feature-status"
+   ]
+  },
+  {
+   "id": "sara-dance-ms",
+   "question": "Macam mana Sara menari ikut beat lagu Mochy?",
+   "expect": {
+    "first": "sara-character"
+   },
+   "ranked": [
+    "sara-character",
+    "sara-origin",
+    "integrated-apps",
+    "bisik-identity"
+   ]
+  },
+  {
+   "id": "journal-lists-ms",
+   "question": "Mana senarai library Android dan pakej Ubuntu dalam Open Source Journal?",
+   "expect": {
+    "first": "open-source-journal"
+   },
+   "ranked": [
+    "open-source-journal",
+    "today-library",
+    "linux-agent",
+    "cortex-workstation",
+    "adaptive-providers"
    ]
   }
  ]

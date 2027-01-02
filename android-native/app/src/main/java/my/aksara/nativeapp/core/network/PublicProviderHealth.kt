@@ -158,7 +158,8 @@ internal class PublicProviderHealth(
         // A model that asks for payment is never asked again today, whatever its catalogue said.
         402->DAY_MS
         404,410->6*HOUR_MS
-        400,413,422->10*MINUTE_MS
+        // A limit that no question fits is not worth asking about again today.
+        400,413,422->if(reason==PublicInferenceWire.PROMPT_LIMIT)DAY_MS else 10*MINUTE_MS
         429->{
             val provider=PublicProviderCatalog.providers.firstOrNull{it.id==id}
             when{

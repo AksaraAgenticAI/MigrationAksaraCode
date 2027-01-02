@@ -9,6 +9,7 @@ import android.media.audiofx.NoiseSuppressor
 import android.media.audiofx.AutomaticGainControl
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import okhttp3.*
 import java.io.IOException
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -53,7 +55,20 @@ data class VoiceState(
     val spokenTurns:Int=0,
     val playbackLevel: Float = 0f,
     val latency:VoiceLatency=VoiceLatency(),
-    val asrMetrics:VoiceAsrMetrics=VoiceAsrMetrics(null,null,null,null,null,null)
+    val asrMetrics:VoiceAsrMetrics=VoiceAsrMetrics(null,null,null,null,null,null),
+    val trace:VoiceTrace=VoiceTrace()
+)
+
+/** What the engine itself observed in this conversation: counts, levels and times. Never words, sound or storage. */
+data class VoiceTrace(
+    val session:Int=0,val turn:Long=0,val turns:VoiceTurnCounts=VoiceTurnCounts(),
+    val phaseChanges:Int=0,val transitions:List<VoiceTransition> = emptyList(),
+    val speechProbability:Float=0f,val noiseFloorDb:Float=-60f,
+    /** Microphones and recogniser connections open in this process, and recordings Android reports. One each is right. */
+    val captures:Int=0,val connections:Int=0,val androidRecordings:Int=0,
+    val routeChanges:Int=0,val deviceSampleRate:Int?=null,
+    /** The longest the microphone waited to be read, and how often that was longer than its buffer holds. */
+    val longestReadGapMs:Long=0,val soundLost:Int=0
 )
 
 /** A terminal GLM (or eligible Adaptive fallback) answer with its actual provider/model. */
@@ -71,6 +86,9 @@ class LiveVoiceClient(
     sharedHttp: OkHttpClient? = null,
     private val installationToken:()->String?={null},
     onAuthRejected:(String)->Unit={},
+    private val speechDetector:()->SpeechProbability={
+        SileroSpeechDetector(context.assets.open(SileroSpeechDetector.ASSET).use{it.readBytes()})
+    },
     private val onCompletedTurns:(List<VoiceContextTurn>)->Unit={}
 ) : AutoCloseable {
     private val transport=IlmuVoiceTransport(origin,sharedHttp,installationToken,onAuthRejected)
@@ -88,7 +106,46 @@ class LiveVoiceClient(
     private var authRetryUsed=false
     private var completedTurn=false
     private val recentVoiceTurns=ArrayDeque<VoiceContextTurn>()
-    private val asrTurns=VoiceAsrTurnOrder()
+    private val phases=VoicePhaseLog()
+    private val echoGuard=EchoGuard()
+    private val asrTurns:VoiceTurns=VoiceTurns(object:VoiceTurnPort{
+        override fun send(pcm:ByteArray,offset:Int,count:Int)=socket?.sendPcm(pcm,offset,count)==true
+        override fun commit():Boolean {
+            val id=epoch.get();val socketId=asrGeneration.get()
+            scope.launch{
+                delay(VoiceTurns.OVERDUE_MS+200)
+                synchronized(this@LiveVoiceClient){
+                    if(socketActive(id,socketId)&&asrTurnsOverdue())renewAsr(id,"ILMU did not return the transcript.",true)
+                }
+            }
+            return socket?.commit()==true
+        }
+        override fun clear(){socket?.clear()}
+        override fun answering()=this@LiveVoiceClient.answering()
+        override fun spokenNow()=if(localSpeaking||echoGuard.recent(clockMs()))state.value.lastSpoken else ""
+        override fun language()=spokenLanguage
+        override fun hold()=holdAnswer()
+        override fun release()=resumeAnswer()
+        override fun transcribing()=enter(VoicePhase.THINKING,"Transcribing speech…","speech ended")
+        override fun listening(doubt:TranscriptEvidence.Doubt?)=enter(VoicePhase.LISTENING,when(doubt){
+            null -> "Listening. You can speak."
+            TranscriptEvidence.Doubt.OTHER_LANGUAGE -> "That sounded like another language. Choose it in the voice menu."
+            else -> "No speech was recognized."
+        },if(doubt==null)"no speech" else "transcript refused: "+doubt.name.lowercase())
+        override fun submit(question:String,speechEndMs:Long){
+            this@LiveVoiceClient.speechEndMs=speechEndMs
+            submitTurn(epoch.get(),question)
+        }
+    })
+    private fun asrTurnsOverdue():Boolean=asrTurns.overdue(clockMs())
+    /** The answer waits while the user may be asking something else. */
+    @Volatile private var held=false
+    @Volatile private var answerHeard=false
+    /** The chosen microphone is not in use yet: what is captured meanwhile comes from another one. */
+    @Volatile private var routeSettling=false
+    private val gateResets=AtomicInteger(0)
+    private var routeJob:Job?=null
+    private var ownedRoute:AudioDeviceInfo?=null
     @Volatile private var correctionPending=false
     private var socket:IlmuAsrSession?=null
     @Volatile private var spokenLanguage="ms"
@@ -102,6 +159,15 @@ class LiveVoiceClient(
     private var gatewayAsrFinalMs:Long?=null
     private data class ActiveTiming(val generation:Int,val trace:VoiceTurnTiming,@Volatile var initialUnderruns:Int?=null)
     @Volatile private var timing:ActiveTiming?=null
+    /** The only place that changes the phase, so that what is shown is what the engine does, and why is known. */
+    @Synchronized private fun enter(to:VoicePhase,message:String?,why:String,also:(VoiceState)->VoiceState={it}){
+        val from=VoicePhase.of(state.value.phase)
+        if(!phases.allows(from,to))return
+        phases.add(clockMs(),from,to,why)
+        mutable.update{current->also(current).let{next->next.copy(phase=to.wire,message=message?:next.message,
+            trace=next.trace.copy(session=epoch.get(),turn=turnGeneration,turns=asrTurns.counts,
+                phaseChanges=phases.total,transitions=if(from==to)next.trace.transitions else phases.recent()))}}
+    }
     private fun clockMs()=System.nanoTime()/1_000_000L
     private fun observeTiming(active:ActiveTiming,update:VoiceTurnTiming.()->VoiceLatency) {
         if(timing!==active||playbackGeneration.get()!=active.generation)return
@@ -141,12 +207,9 @@ class LiveVoiceClient(
     private var packetQueue = Channel<Pair<Int, ByteArray>>(32)
     private var recorder: AudioRecord? = null
     private var outputTrack: AudioTrack? = null
-    private val lips = VoiceLips(IlmuVoiceTransport.OUTPUT_HZ)
+    private val lips = HeardLips(IlmuVoiceTransport.OUTPUT_HZ)
     /** The mouth of the voice that is heard now (a, i, u, e, o), and how open it is. Any thread; zeros when nothing plays. */
-    fun mouth(out: FloatArray): Float {
-        val head = runCatching { outputTrack?.playbackHeadPosition }.getOrNull() ?: run { out.fill(0f, 0, 5); return 0f }
-        return lips.read(head.toLong() and 0xFFFFFFFFL, out)
-    }
+    fun mouth(out: FloatArray): Float = lips.read(outputTrack, out)
     private var echo: AcousticEchoCanceler? = null
     private var noise: NoiseSuppressor? = null
     private var gain: AutomaticGainControl? = null
@@ -168,13 +231,13 @@ class LiveVoiceClient(
         if(!captureConsent()){
             running.set(false)
             finishLease()
-            mutable.update{it.copy(phase="error",message="ILMU Voice Data is off.",ready=false)}
+            enter(VoicePhase.ERROR,"ILMU Voice Data is off.","consent"){it.copy(ready=false)}
             return
         }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             running.set(false)
             finishLease()
-            mutable.value = mutable.value.copy(phase = "error", message = "Microphone permission is needed.", ready = false)
+            enter(VoicePhase.ERROR,"Microphone permission is needed.","permission"){it.copy(ready=false)}
             return
         }
         if (!supervisor.isActive) {
@@ -185,18 +248,20 @@ class LiveVoiceClient(
         authRetryUsed=false
         focusSuspended = false
         recentVoiceTurns.clear()
-        asrTurns.reset()
-        mutable.value = mutable.value.copy(phase = "connecting", message = "Connecting to ILMU Voice…", startedAt = null, ready = false,
+        asrTurns.startOver()
+        phases.startOver()
+        enter(VoicePhase.CONNECTING,"Connecting to ILMU Voice…","start"){it.copy(startedAt = null, ready = false, trace = VoiceTrace(),
             lastHeard = "", lastSpoken = "", transcriptWarning = "",latency=VoiceLatency(),
             microphoneDevice = "Not verified", outputDevice = "Not verified", routeWarning = "",
             routes = emptyList(), selectedRouteId = null, talkHeld = false, micLevel = 0f,
-            echoCancellation = false, noiseSuppression = false, automaticGainControl = false)
+            echoCancellation = false, noiseSuppression = false, automaticGainControl = false)}
         connect()
     }
 
     /** Reconfiguration only replaces speech recognition. An admitted GLM/TTS turn stays on its route. */
     @Synchronized private fun reconfigure(reason:String){
         val id=epoch.get()
+        retryJob?.cancel()
         closeAsr()
         attempts=0
         mutable.update{it.copy(ready=false,message=reason)}
@@ -214,18 +279,18 @@ class LiveVoiceClient(
     @Synchronized private fun openAsr(id:Int){
         if(!active(id))return
         val socketId=asrGeneration.incrementAndGet()
-        asrTurns.reset()
+        asrTurns.disconnected()
+        gateResets.incrementAndGet()
         micBytes=0
         speechEndMs=null;gatewayAsrFinalMs=null
         mutable.update{it.copy(asrMetrics=VoiceAsrMetrics(null,null,null,null,null,null))}
-        mutable.update{if(answering())it.copy(ready=false,reconnectAttempt=attempts)
-            else it.copy(phase=if(it.startedAt==null)"connecting" else "reconnecting",
-                message=if(it.startedAt==null)"Connecting to ILMU Voice…" else "Reconnecting voice…",
-                ready=false,reconnectAttempt=attempts)}
+        if(answering())mutable.update{it.copy(ready=false,reconnectAttempt=attempts)}
+        else if(state.value.startedAt==null)enter(VoicePhase.CONNECTING,"Connecting to ILMU Voice…","connect"){it.copy(ready=false,reconnectAttempt=attempts)}
+        else enter(VoicePhase.RECOVERING,"Reconnecting voice…","connect"){it.copy(ready=false,reconnectAttempt=attempts)}
         connectJob=scope.launch{
             try{
                 if(!captureConsent()){endWithError("ILMU Voice Data is off.");return@launch}
-                val session=transport.openAsr(spokenLanguage,state.value.pushToTalk,onMetrics={observeAsrMetrics(id,socketId,it)}){consume(it,id,socketId)}
+                val session=transport.openAsr(spokenLanguage,manual=true,onMetrics={observeAsrMetrics(id,socketId,it)}){consume(it,id,socketId)}
                 synchronized(this@LiveVoiceClient){
                     if(socketActive(id,socketId))socket=session else session.close()
                 }
@@ -243,9 +308,8 @@ class LiveVoiceClient(
                     prepareAudio(id)
                     synchronized(this@LiveVoiceClient){
                         if(socketActive(id,socketId)){
-                            mutable.update{if(answering())it.copy(ready=true)
-                                else it.copy(phase="listening",message="Listening. You can speak.",
-                                    startedAt=it.startedAt?:System.currentTimeMillis(),ready=true)}
+                            mutable.update{it.copy(ready=true)}
+                            startListening("recogniser ready")
                         }
                     }
                     delay(30_000)
@@ -253,34 +317,18 @@ class LiveVoiceClient(
                 }catch(e:CancellationException){throw e}
                 catch(e:Exception){recover(id,"Audio could not be started: "+(e.message?:"unavailable"),false)}
             }
-            is IlmuAsrEvent.SpeechStarted -> if(state.value.ready&&state.value.mic&&!focusSuspended&&!correctionPending){
-                asrTurns.expect(event.itemId)
-                speechEndMs=null;gatewayAsrFinalMs=null
-                interruptTurn()
-                mutable.update{it.copy(phase="listening",message="Listening to you…")}
-            }
-            is IlmuAsrEvent.SpeechStopped, is IlmuAsrEvent.Committed -> {
-                if(event is IlmuAsrEvent.SpeechStopped){asrTurns.expect(event.itemId);speechEndMs=clockMs()}
-                if(event is IlmuAsrEvent.Committed){asrTurns.expect(event.itemId,event.previousItemId);if(speechEndMs==null)speechEndMs=clockMs()}
-                micBytes=0
-                if(!focusSuspended&&!correctionPending&&state.value.mic&&!answering())
-                    mutable.update{it.copy(phase="thinking",message="Transcribing speech…")}
-            }
-            is IlmuAsrEvent.Transcript -> if(state.value.ready&&state.value.mic&&!focusSuspended&&!correctionPending){
-                asrTurns.complete(event.itemId,event.text)?.let{transcript->
-                    if(transcript.isNotBlank())submitTurn(id,transcript)
-                    else if(!answering())mutable.update{it.copy(phase="listening",message="No speech was recognized.")}
-                }
-            }
-            is IlmuAsrEvent.Failure -> if(event.code=="asr_transcription_failed"){
-                event.itemId?.let{asrTurns.complete(it,"")}?.takeIf{it.isNotBlank()}?.let{submitTurn(id,it)}
-                if(!answering())mutable.update{it.copy(phase="listening",message="Speech could not be recognized. Please speak again.")}
+            // The phone ends every turn itself, so the recogniser only acknowledges and transcribes.
+            is IlmuAsrEvent.SpeechStarted, is IlmuAsrEvent.SpeechStopped -> Unit
+            is IlmuAsrEvent.Committed -> asrTurns.committed(event.itemId)
+            is IlmuAsrEvent.Transcript -> if(!focusSuspended&&!correctionPending)asrTurns.transcript(event.itemId,event.text)
+            is IlmuAsrEvent.Failure -> if(event.code=="asr_transcription_failed"||event.code.endsWith("commit_empty")){
+                asrTurns.failed(event.itemId)
             }else if(event.code=="asr_http_401"&&!authRetryUsed){
                 authRetryUsed=true
                 closeAsr()
                 retryJob?.cancel()
-                mutable.update{if(answering())it.copy(transcriptWarning="Refreshing voice installation identity…")else
-                    it.copy(phase="reconnecting",message="Refreshing voice installation identity…")}
+                if(answering())mutable.update{it.copy(transcriptWarning="Refreshing voice installation identity…")}
+                else enter(VoicePhase.RECOVERING,"Refreshing voice installation identity…","identity")
                 retryJob=scope.launch{
                     val refreshed=withTimeoutOrNull(20_000L){
                         while(installationToken()==null){delay(250)}
@@ -301,7 +349,8 @@ class LiveVoiceClient(
         connectJob?.cancel();connectJob=null
         socket?.close();socket=null
         micBytes=0
-        asrTurns.reset()
+        asrTurns.disconnected()
+        gateResets.incrementAndGet()
         mutable.update{it.copy(ready=false,capturingAudio=false,micLevel=0f)}
     }
 
@@ -313,12 +362,12 @@ class LiveVoiceClient(
         retryJob?.cancel()
         val listening=VoiceAudioPolicy.captureAllowed(state.value.mic,state.value.pushToTalk,state.value.talkHeld)&&!focusSuspended
         if(!retryable||!listening||attempts>=3){
-            mutable.update{current->if(answering())current.copy(transcriptWarning=reason)
-                else current.copy(phase="paused",message=if(retryable)"Voice is paused. Enable the microphone or hold to speak." else reason)}
+            if(answering())mutable.update{it.copy(transcriptWarning=reason)}
+            else enter(VoicePhase.PAUSED,if(retryable)"Voice is paused. Enable the microphone or hold to speak." else reason,"recogniser: "+reason)
             return
         }
         val next=++attempts
-        if(!answering())mutable.update{it.copy(phase="reconnecting",message=reason,reconnectAttempt=next)}
+        if(!answering())enter(VoicePhase.RECOVERING,reason,"recogniser: "+reason){it.copy(reconnectAttempt=next)}
         retryJob=scope.launch{
             delay(VoiceRecoveryPolicy.backoffMs(next,Random.nextLong(0,250)))
             if(active(id))openAsr(id)
@@ -331,15 +380,41 @@ class LiveVoiceClient(
         drainJob?.cancel();drainJob=null
         completedTurn=false
         correctionPending=false
+        held=false
+        answerHeard=false
         invalidatePlayback()
         runCatching{outputTrack?.pause();outputTrack?.flush();if(!focusSuspended)outputTrack?.play()}
         writtenFrames.set(runCatching{outputTrack?.playbackHeadPosition}.getOrNull()?.toLong()?.and(0xFFFFFFFFL)?:0L)
     }
 
+    /** Speaking over the answer silences it at once. It is given up only when a question was really asked. */
+    private fun holdAnswer(){
+        if(localSpeaking){interruptTurn();enter(VoicePhase.LISTENING,"Listening to you…","interrupted");return}
+        held=true
+        runCatching{outputTrack?.pause()}
+        enter(VoicePhase.LISTENING,"Listening to you…","interrupted"){it.copy(playbackWriting=false,playbackLevel=0f)}
+    }
+    private fun resumeAnswer(){
+        held=false
+        if(!focusSuspended)runCatching{outputTrack?.play()}
+        if(!answering()){startListening("nothing was asked");return}
+        if(answerHeard||queuedPackets.get()>0)enter(VoicePhase.SPEAKING,"Aksara tengah jawab…","nothing was asked")
+        else enter(VoicePhase.THINKING,"Aksara is preparing the reply…","nothing was asked")
+    }
+    /** Listening is shown once the recogniser and the chosen microphone are both there. */
+    @Synchronized private fun startListening(why:String){
+        if(!running.get()||answering()||focusSuspended||!state.value.ready)return
+        if(routeSettling&&VoiceAudioPolicy.captureAllowed(state.value.mic,state.value.pushToTalk,state.value.talkHeld)){
+            mutable.update{it.copy(message="Connecting the headset microphone…")}
+            return
+        }
+        enter(VoicePhase.LISTENING,"Listening. You can speak.",why){it.copy(startedAt=it.startedAt?:System.currentTimeMillis())}
+    }
+
     @Synchronized private fun submitTurn(id:Int,question:String){
         if(!captureConsent())return
         val handler=turnHandler
-        if(handler==null){mutable.update{it.copy(phase="listening",lastHeard=question,message="The voice chat adapter is unavailable.")};return}
+        if(handler==null){enter(VoicePhase.LISTENING,"The voice chat adapter is unavailable.","no adapter"){it.copy(lastHeard=question)};return}
         val speechEnd=speechEndMs
         val gatewayFinal=gatewayAsrFinalMs
         speechEndMs=null;gatewayAsrFinalMs=null
@@ -353,7 +428,7 @@ class LiveVoiceClient(
         // One language/voice snapshot for this admitted turn, even if the menu changes while GLM is working.
         val language=spokenLanguage
         val overlapAllowed=state.value.speaker&&state.value.volume>0f
-        mutable.update{it.copy(phase="thinking",message="Aksara is preparing the reply…",lastHeard=question,lastSpoken="",transcriptWarning="",latency=activeTiming.trace.snapshot())}
+        enter(VoicePhase.THINKING,"Aksara is preparing the reply…","question"){it.copy(lastHeard=question,lastSpoken="",transcriptWarning="",latency=activeTiming.trace.snapshot())}
         turnJob=scope.launch{
             fun current()=active(id)&&turnGeneration==generation&&!focusSuspended&&captureConsent()
             try{
@@ -386,7 +461,7 @@ class LiveVoiceClient(
                                         count.incrementAndGet()
                                         try{queue.send(audioGeneration to packet)}catch(e:Exception){count.decrementAndGet();throw e}
                                         offset=end
-                                        synchronized(this@LiveVoiceClient){if(current())mutable.update{if(it.phase=="speaking")it else it.copy(phase="speaking",message="Aksara tengah jawab…")}}
+                                        if(state.value.phase!="speaking"&&!held)synchronized(this@LiveVoiceClient){if(current()&&!held)enter(VoicePhase.SPEAKING,"Aksara tengah jawab…","first sound")}
                                     }
                                 }
                             }
@@ -414,6 +489,8 @@ class LiveVoiceClient(
                             mutable.update{it.copy(lastSpoken=answer.text,transcriptWarning=if(answer.partial)"The answer is incomplete." else "")}
                             if(!answer.partial){
                                 val completed=VoiceContextSync.completedTurns(question,answer.text,answer.provider,answer.model)
+                                // It is in the history now, so a question that follows is not joined to it.
+                                asrTurns.answered()
                                 completed.forEach{recentVoiceTurns.addLast(it)}
                                 while(recentVoiceTurns.size>24)recentVoiceTurns.removeFirst()
                                 if(completed.isNotEmpty())runCatching{onCompletedTurns(completed)}
@@ -433,11 +510,13 @@ class LiveVoiceClient(
                             val failed=synthesis.await()
                             if(failed!=null){
                                 if(receivedPrimaryAudio||!current()||!state.value.speaker||!localFallbackAllowed())throw failed
+                                while(held)delay(20)
+                                if(!current())return@coroutineScope
                                 localSpeaking=true
                                 mutable.update{it.copy(transcriptWarning="ILMU speech unavailable; using installed offline voice.")}
                                 try{
                                     if(!OfflineVoicePlayback.speak(context,answer.text,language,state.value.volume){speaking->
-                                        synchronized(this@LiveVoiceClient){if(current())mutable.update{it.copy(phase=if(speaking)"speaking" else "thinking",playbackWriting=speaking)}}
+                                        synchronized(this@LiveVoiceClient){if(current()){if(speaking)asrTurns.answered();enter(if(speaking)VoicePhase.SPEAKING else VoicePhase.THINKING,null,"offline voice"){it.copy(playbackWriting=speaking)}}}
                                     })throw failed
                                 }finally{localSpeaking=false}
                             }
@@ -454,6 +533,7 @@ class LiveVoiceClient(
                 synchronized(this@LiveVoiceClient){
                     if(current()){
                         completedTurn=true
+                        asrTurns.answered()
                         mutable.update{it.copy(transcriptWarning="Voice reply interrupted; any completed text is kept.")}
                         finishPlaybackIfReady(id)
                     }
@@ -486,9 +566,13 @@ class LiveVoiceClient(
                     }
                     completedTurn=false
                     correctionPending=false
-                    mutable.update{current->if(!focusSuspended&&current.phase!="paused")
-                        current.copy(spokenTurns=current.spokenTurns+1,phase=if(current.ready)"listening" else "paused",
-                            message=if(current.ready)"Listening." else "Speech paused. Enable the microphone or hold to speak.") else current}
+                    asrTurns.answered()
+                    if(!focusSuspended&&state.value.phase!="paused"){
+                        val done={it:VoiceState->it.copy(spokenTurns=it.spokenTurns+1)}
+                        if(!state.value.ready)enter(VoicePhase.PAUSED,"Speech paused. Enable the microphone or hold to speak.","answer heard",done)
+                        else if(asrTurns.transcribing)enter(VoicePhase.THINKING,"Transcribing speech…","answer heard",done)
+                        else enter(VoicePhase.LISTENING,"Listening.","answer heard",done)
+                    }
                 }
             }
         }
@@ -513,16 +597,20 @@ class LiveVoiceClient(
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if(active(id)) {
                         focusSuspended = true
-                        synchronized(this@LiveVoiceClient){interruptTurn();socket?.clear();asrTurns.discardPending();micBytes=0}
+                        synchronized(this@LiveVoiceClient){interruptTurn();asrTurns.discard();gateResets.incrementAndGet();micBytes=0}
                         runCatching { outputTrack?.pause(); outputTrack?.flush() }
-                        mutable.value = mutable.value.copy(phase="paused",
-                            message="Audio is paused by a call or another app.",micLevel=0f,capturingAudio=false)
+                        enter(VoicePhase.PAUSED,"Audio is paused by a call or another app.","audio focus lost"){it.copy(micLevel=0f,capturingAudio=false)}
                     }
                     AudioManager.AUDIOFOCUS_GAIN -> if(active(id) && focusSuspended) {
                         focusSuspended = false
                         runCatching { outputTrack?.play() }
-                        mutable.value = mutable.value.copy(phase="listening",
-                            message="Audio restored. You can speak.")
+                        enter(VoicePhase.LISTENING,"Audio restored. You can speak.","audio focus back")
+                        // A long call outlasts the recogniser's connection.
+                        synchronized(this@LiveVoiceClient){
+                            if(socket==null&&connectJob?.isActive!=true&&state.value.mic&&!state.value.pushToTalk){
+                                retryJob?.cancel();attempts=0;authRetryUsed=false;openAsr(id)
+                            }
+                        }
                         refreshAudioRoute()
                     }
                 }
@@ -530,24 +618,32 @@ class LiveVoiceClient(
         check(manager.requestAudioFocus(focus!!) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { "Audio focus ditolak." }
         previousMode = manager.mode
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
-        selectCommunicationRoute()
+        echoGuard.forget()
+        routeSettling = true // Decided by the first route request, right after this.
+        route(id,0)
         registerRouteMonitors(id)
         val minInput = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minInput > 0) { "The 16 kHz microphone format is not supported." }
         val input = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(16000)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
-            .setBufferSizeInBytes(maxOf(3200, minInput * 2)).build()
+            // Sound that is not read in time is lost without a word. Room for a second costs no delay: a read returns
+            // as soon as its own few milliseconds are there.
+            .setBufferSizeInBytes(maxOf(VoiceAudioPolicy.CAPTURE_BUFFER_BYTES, minInput * 2)).build()
         recorder = input // teardown owns even an uninitialized native handle
+        liveCaptures.incrementAndGet()
         check(input.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord failed." }
         preferMatchedMicrophone()
+        input.addOnRoutingChangedListener(AudioRouting.OnRoutingChangedListener{
+            // Another microphone took over by itself. Half a sentence from each is not a sentence.
+            if(active(id)&&!routeSettling)synchronized(this){asrTurns.cut();gateResets.incrementAndGet()}
+            if(active(id))scope.launch{updateObservedRoute(id)}
+        },Handler(Looper.getMainLooper()))
         if (AcousticEchoCanceler.isAvailable()) echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
-        if (NoiseSuppressor.isAvailable()) noise = runCatching { NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = true } }.getOrNull()
-        if (AutomaticGainControl.isAvailable()) gain = runCatching {
-            AutomaticGainControl.create(input.audioSessionId)?.also { effect ->
-                try { effect.enabled = true } catch (e: Exception) { effect.release(); throw e }
-            }
-        }.getOrNull()
+        // Made for the ear of a caller. They thin out the consonants a recogniser needs, and a headset has already done
+        // it once. Android turns the suppressor on by itself for calls, so it is taken in order to turn it off.
+        if (NoiseSuppressor.isAvailable()) noise = runCatching { NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = false } }.getOrNull()
+        if (AutomaticGainControl.isAvailable()) gain = runCatching { AutomaticGainControl.create(input.audioSessionId)?.apply { enabled = false } }.getOrNull()
         mutable.value = mutable.value.copy(echoCancellation = echo?.enabled == true,
             noiseSuppression = noise?.enabled == true, automaticGainControl = gain?.enabled == true)
         val minOutput = AudioTrack.getMinBufferSize(IlmuVoiceTransport.OUTPUT_HZ, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -566,14 +662,16 @@ class LiveVoiceClient(
         playbackJob = scope.launch {
             var routeSeenAt:Long?=null
             var firstWriteGeneration:Int?=null
+            var refused=0
             for ((packetGeneration, bytes) in transportQueue) {
                 if (!active(id)) break
                 try {
                     if (packetGeneration == playbackGeneration.get() && state.value.speaker && !focusSuspended) {
                         var offset = 0
                         while (offset < bytes.size && active(id) && packetGeneration == playbackGeneration.get() && state.value.speaker && !focusSuspended) {
+                            if(held){delay(20);continue}
                             mutable.update { current ->
-                                if(active(id) && packetGeneration==playbackGeneration.get() && current.speaker && !focusSuspended)
+                                if(active(id) && packetGeneration==playbackGeneration.get() && current.speaker && !focusSuspended && !held)
                                     current.copy(playbackWriting=true)
                                 else current
                             }
@@ -581,10 +679,14 @@ class LiveVoiceClient(
                             val beforeHead=if(first)runCatching{playback.playbackHeadPosition}.getOrNull() else null
                             if(first)timing?.takeIf{it.generation==packetGeneration}?.initialUnderruns=runCatching{playback.underrunCount}.getOrNull()
                             val count = playback.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)
-                            if (count <= 0) throw IOException("AudioTrack write: " + count)
+                            // A track that is paused or flushed during the write takes nothing; that is not a failure.
+                            if (count < 0 || count == 0 && ++refused >= 50) throw IOException("AudioTrack write: " + count)
+                            if(count==0){delay(10);continue}
+                            refused=0
                             if(packetGeneration==playbackGeneration.get()){
                                 if(first){
                                     firstWriteGeneration=packetGeneration
+                                    synchronized(this@LiveVoiceClient){if(packetGeneration==playbackGeneration.get()){answerHeard=true;asrTurns.answered()}}
                                     val observed=timing?.takeIf{it.generation==packetGeneration}
                                     if(observed!=null){
                                         observeTiming(observed){nativeWrite()}
@@ -602,10 +704,11 @@ class LiveVoiceClient(
                                     }
                                 }
                                 writtenFrames.addAndGet(count.toLong()/2)
-                                lips.push(bytes, offset, count, runCatching { playback.playbackHeadPosition }.getOrDefault(0).toLong() and 0xFFFFFFFFL, playback.bufferSizeInFrames)
+                                lips.push(playback, bytes, offset, count)
                             }
                             if(offset==0) {
                                 val level=VoiceAudioPolicy.rms(bytes,count)
+                                echoGuard.played(level*state.value.volume,clockMs())
                                 mutable.update { current ->
                                     if(active(id) && packetGeneration==playbackGeneration.get() && current.speaker && !focusSuspended)
                                         current.copy(playbackLevel=level)
@@ -635,25 +738,23 @@ class LiveVoiceClient(
                 }
             }
         }
-        scope.launch {
-            delay(300)
-            if (active(id)) updateObservedRoute(id)
-            delay(1100) // Bluetooth hands-free negotiation is not instantaneous.
-            if (active(id)) updateObservedRoute(id)
-            delay(1600)
-            if (active(id)) {
-                // One explicit retry after the accessory finishes call-mode negotiation.
-                selectCommunicationRoute()
-                preferMatchedMicrophone()
-                updateObservedRoute(id)
-            }
-        }
-        microphoneJob = scope.launch {
+        // A thread of its own, ahead of drawing and downloads: a microphone cannot wait its turn.
+        val captureThread = Executors.newSingleThreadExecutor { work ->
+            Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO); work.run() }, "AksaraVoiceCapture")
+        }.asCoroutineDispatcher()
+        microphoneJob = scope.launch(captureThread) {
             val frame = ByteArray(1920)
+            val bufferMs = input.bufferSizeInFrames / 16L
+            var readAt = 0L
             var rejected = 0
             var routeSampled = false
             var levelAt = 0L
-            while (active(id) && isActive) {
+            var sentAt = clockMs()
+            var gate:SpeechGate? = null
+            var detector:SpeechProbability? = null
+            var resets = gateResets.get()
+            val silence = ByteArray(640)
+            try { while (active(id) && isActive) {
                 if(!captureConsent()){
                     if(active(id))recover(id,"ILMU Voice Data is off.",false)
                     break
@@ -666,6 +767,7 @@ class LiveVoiceClient(
                 val shouldCapture=selected.ready&&VoiceAudioPolicy.captureAllowed(selected.mic,selected.pushToTalk,selected.talkHeld)&&
                     !focusSuspended&&!correctionPending
                 if(!shouldCapture){
+                    readAt=0L
                     if(input.recordingState==AudioRecord.RECORDSTATE_RECORDING)runCatching{input.stop()}
                     mutable.update{if(active(id))it.copy(micLevel=0f,capturingAudio=false)else it}
                     // No periodic 20ms work while parked. State changes wake immediately;
@@ -684,6 +786,18 @@ class LiveVoiceClient(
                     catch(e:SecurityException){if(active(id))recover(id,"Microphone permission is unavailable.",false);break}
                     catch(e:Exception){if(active(id))recover(id,"Microphone disconnected.",true);break}
                 if (n < 0) { if (active(id)) recover(id, "AudioRecord read: " + n, true); break }
+                val readNow=clockMs()
+                val gapMs=if(readAt==0L)0L else readNow-readAt
+                readAt=readNow
+                if(gapMs>bufferMs||gapMs>state.value.trace.longestReadGapMs)mutable.update{
+                    it.copy(trace=it.trace.copy(longestReadGapMs=maxOf(it.trace.longestReadGapMs,gapMs),
+                        soundLost=it.trace.soundLost+(if(gapMs>bufferMs)1 else 0)))
+                }
+                // The headset's microphone takes a moment. Until then this is the phone's, and not what was chosen.
+                if(routeSettling&&!selected.pushToTalk){
+                    if(state.value.capturingAudio)mutable.update{it.copy(capturingAudio=false,micLevel=0f)}
+                    continue
+                }
                 if (n > 0 && !routeSampled) {
                     routeSampled = true
                     updateObservedRoute(id)
@@ -697,19 +811,41 @@ class LiveVoiceClient(
                         mutable.update { current ->
                             if(active(id) && VoiceAudioPolicy.captureAllowed(current.mic,current.pushToTalk,current.talkHeld) &&
                                 !focusSuspended && !correctionPending)
-                                current.copy(micLevel=level,captureFrameMs=frameBytes/32)
+                                current.copy(micLevel=level,captureFrameMs=frameBytes/32,trace=current.trace.copy(turns=asrTurns.counts,
+                                    speechProbability=gate?.probability?:0f,noiseFloorDb=gate?.noiseFloorDb?:-60f))
                             else current
                         }
                     }
-                    // On an open loudspeaker without AEC, avoid transcribing our own playback;
-                    // push-to-talk still offers explicit interruption. Headsets remain duplex.
+                    val clock=clockMs()
+                    val events=if(selected.pushToTalk)emptyList() else {
+                        if(gate==null)try{
+                            detector=speechDetector()
+                            gate=SpeechGate(detector,echoGuard)
+                        }catch(e:CancellationException){throw e}
+                        catch(_:Throwable){if(active(id))recover(id,"Speech detection could not be started. Hold to speak still works.",false);break}
+                        val asked=gateResets.get()
+                        if(asked!=resets){resets=asked;gate.reset()}
+                        if(localSpeaking)echoGuard.played(.1f*state.value.volume,clock)
+                        gate.accept(frame,n-n%2,clock)
+                    }
+                    // Push to talk sends what is said while the button is held. Otherwise only speech leaves the phone.
                     val sent = synchronized(this@LiveVoiceClient) {
                         val current=state.value
-                        val feedbackRisk=runCatching{manager.communicationDevice?.type}.getOrNull()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER&&
-                            !current.echoCancellation&&current.phase=="speaking"&&!current.pushToTalk
                         if(!active(id)||!current.ready||!VoiceAudioPolicy.captureAllowed(current.mic,current.pushToTalk,current.talkHeld)||
-                            focusSuspended||correctionPending||feedbackRisk) null
-                        else socket?.sendPcm(frame,0,n-n%2)?.also{if(it)micBytes+=n-n%2}==true
+                            focusSuspended||correctionPending||current.pushToTalk!=selected.pushToTalk) null
+                        else if(current.pushToTalk)socket?.sendPcm(frame,0,n-n%2)?.also{if(it)micBytes+=n-n%2}==true
+                        // What was measured before the connection or the microphone changed belongs to neither.
+                        else if(resets!=gateResets.get())null
+                        else {
+                            if(asrTurns.busy)sentAt=clock
+                            var delivered=events.all{asrTurns.heard(it,clock)}
+                            // Both the gateway and ILMU close a connection that is silent for long.
+                            if(delivered&&!asrTurns.busy&&clock-sentAt>=KEEP_OPEN_MS){
+                                sentAt=clock
+                                delivered=socket?.sendPcm(silence)==true&&socket?.clear()==true
+                            }
+                            delivered
+                        }
                     }
                     if(sent==null){
                         mutable.update{if(active(id))it.copy(capturingAudio=false,micLevel=0f)else it}
@@ -719,15 +855,16 @@ class LiveVoiceClient(
                         val capturing=sent && VoiceAudioPolicy.captureAllowed(current.mic,current.pushToTalk,current.talkHeld) && !focusSuspended && !correctionPending
                         if(!active(id)||current.capturingAudio==capturing)current else current.copy(capturingAudio=capturing)
                     }
-                    if (sent) rejected = 0 else if (++rejected >= 3) {
+                    // A sentence with a piece missing is not transcribed as if it were whole.
+                    if (sent) rejected = 0 else if (++rejected >= (if(selected.pushToTalk)3 else 1)) {
                         renewAsr(id,"ILMU is not receiving microphone audio.",true)
                         rejected=0
                     }
                 } else if(active(id) && state.value.capturingAudio) {
                     mutable.update { if(active(id))it.copy(capturingAudio=false,micLevel=0f) else it }
                 }
-            }
-        }
+            } } finally { detector?.close() }
+        }.also{job->job.invokeOnCompletion{captureThread.close()}}
     }
 
     @Synchronized private fun recover(id: Int, why: String, retryable: Boolean, retryAfterSeconds: Long = 0L) {
@@ -738,7 +875,7 @@ class LiveVoiceClient(
         attempts = next
         val invalidated = epoch.incrementAndGet()
         tearDownTransport()
-        mutable.value = mutable.value.copy(phase = "reconnecting", message = why, ready = false, reconnectAttempt = next)
+        enter(VoicePhase.RECOVERING,why,"audio: "+why){it.copy(ready = false, reconnectAttempt = next)}
         val base = VoiceRecoveryPolicy.backoffMs(next, Random.nextLong(0, 250))
         // Honor server Retry-After; never switch credentials to bypass quota.
         val delayMs = maxOf(base, retryAfterSeconds.coerceAtLeast(0L).coerceAtMost(86_400L) * 1000L)
@@ -752,15 +889,15 @@ class LiveVoiceClient(
     @Synchronized private fun endWithError(why: String) {
         val previous=state.value
         close()
-        mutable.value = mutable.value.copy(phase="error",message=why,ready=false,lastHeard=previous.lastHeard,lastSpoken=previous.lastSpoken,
-            transcriptWarning=previous.transcriptWarning)
+        enter(VoicePhase.ERROR,why,why){it.copy(ready=false,lastHeard=previous.lastHeard,lastSpoken=previous.lastSpoken,
+            transcriptWarning=previous.transcriptWarning)}
     }
 
     @Synchronized private fun tearDownTransport() {
         closeAsr()
         interruptTurn()
         microphoneJob?.cancel(); microphoneJob = null
-        runCatching { recorder?.stop() }; runCatching { recorder?.release() }; recorder = null
+        runCatching { recorder?.stop() }; recorder?.let { runCatching { it.release() };liveCaptures.decrementAndGet() }; recorder = null
         runCatching { echo?.release() }; echo = null
         runCatching { noise?.release() }; noise = null
         runCatching { gain?.release() }; gain = null
@@ -773,6 +910,8 @@ class LiveVoiceClient(
         queuedPackets.set(0)
         runCatching { focus?.let { manager.abandonAudioFocusRequest(it) } }; focus = null
         focusSuspended = false
+        routeJob?.cancel(); routeJob = null
+        routeSettling = false
         runCatching { unregisterRouteMonitors() }
         runCatching { restoreRouting() }
         completedTurn = false
@@ -782,8 +921,9 @@ class LiveVoiceClient(
     }
 
     /** Call-mode route is duplex. Never force speakerphone while Bluetooth is attached. */
-    private fun selectCommunicationRoute() {
+    private fun selectCommunicationRoute():Boolean {
         routeError = ""
+        var changed = false
         try {
             val options = manager.availableCommunicationDevices
             val explicit = desiredRouteId?.let { wanted -> options.firstOrNull { it.id == wanted } }
@@ -798,8 +938,14 @@ class LiveVoiceClient(
                     it.id == manager.communicationDevice?.id }
                     ?: options.firstOrNull { it.type == target }
             }
-            if (selected != null && !manager.setCommunicationDevice(selected)) {
-                routeError = "Android refused the selected audio route. Check the earphone connection."
+            // Asking again for the route in use makes some phones drop and reopen the Bluetooth link.
+            if (selected != null && (ownedRoute?.id != selected.id || manager.communicationDevice?.id != selected.id)) {
+                changed = true
+                if (manager.setCommunicationDevice(selected)) ownedRoute = selected
+                else {
+                    ownedRoute = null
+                    routeError = "Android refused the selected audio route. Check the earphone connection."
+                }
             }
             if (selectedType == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
                 val mediaOnlyBluetooth = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -812,6 +958,54 @@ class LiveVoiceClient(
             routeError = "Bluetooth permission is needed to use the earphone microphone."
         } catch (e: Exception) {
             routeError = "Android could not select the audio route: " + (e.message ?: "unavailable").take(75)
+        }
+        return changed
+    }
+
+    /**
+     * The one owner of route changes. A newer request replaces the one before it, so that a headset that announces
+     * itself as several devices is connected once. Until its own microphone delivers, nothing is listened to.
+     */
+    @Synchronized private fun route(id:Int,afterMs:Long){
+        routeJob?.cancel()
+        routeJob=scope.launch{
+            delay(afterMs)
+            val waits=synchronized(this@LiveVoiceClient){
+                if(!active(id))return@launch
+                val changed=selectCommunicationRoute()
+                preferMatchedMicrophone()
+                val waits=(changed||routeSettling)&&VoiceAudioRoute.settles(ownedRoute?.type)
+                if(changed){
+                    echoGuard.forget()
+                    asrTurns.cut();gateResets.incrementAndGet()
+                    mutable.update{it.copy(trace=it.trace.copy(routeChanges=it.trace.routeChanges+1))}
+                }
+                routeSettling=waits
+                if(!waits&&state.value.phase in setOf("connecting","reconnecting"))startListening("microphone ready")
+                waits
+            }
+            if(waits){
+                val from=clockMs()
+                var asked=false
+                while(active(id)){
+                    val waited=clockMs()-from
+                    val input=runCatching{recorder?.routedDevice?.type}.getOrNull()
+                    if(VoiceAudioRoute.settled(ownedRoute?.type,input,waited))break
+                    if(!asked&&waited>=VoiceAudioRoute.SETTLE_MS/2)synchronized(this@LiveVoiceClient){
+                        asked=true
+                        if(active(id)){selectCommunicationRoute();preferMatchedMicrophone()}
+                    }
+                    delay(100)
+                }
+            } else delay(300)
+            synchronized(this@LiveVoiceClient){
+                if(!active(id))return@launch
+                if(routeSettling){routeSettling=false;gateResets.incrementAndGet()}
+                if(state.value.phase in setOf("connecting","reconnecting","paused"))startListening("microphone ready")
+            }
+            updateObservedRoute(id)
+            delay(1_200)
+            updateObservedRoute(id)
         }
     }
 
@@ -827,7 +1021,9 @@ class LiveVoiceClient(
             manager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
         }.getOrDefault(emptyList())
         val micType = VoiceAudioRoute.preferredMicrophoneType(outputType, inputs.map { it.type })
-        val microphone = inputs.firstOrNull { it.type == micType } ?: return
+        val microphone = inputs.firstOrNull { it.type == micType }
+        // A headset that left must not stay the wanted microphone of the next route.
+        if (microphone == null) { capture.setPreferredDevice(null); return }
         if (!capture.setPreferredDevice(microphone)) {
             routeError = "Android refused the accessory's microphone. Check the microphone in use below."
         }
@@ -856,10 +1052,14 @@ class LiveVoiceClient(
             else -> ""
         }
         val available=runCatching { manager.availableCommunicationDevices }.getOrDefault(emptyList())
-        mutable.value = mutable.value.copy(microphoneDevice=displayInput,
+        val recordings = runCatching { manager.activeRecordingConfigurations.size }.getOrDefault(0)
+        val rate = runCatching { recorder?.activeRecordingConfiguration?.format?.sampleRate }.getOrNull()
+        mutable.update { it.copy(microphoneDevice=displayInput,
             outputDevice=displayOutput,routeWarning=warning,selectedRouteId=desiredRouteId,
             routes=available.map { device -> VoiceRouteChoice(device.id,deviceLabel(device),device.type,
-                communication?.id == device.id) })
+                communication?.id == device.id) },
+            trace=it.trace.copy(captures=liveCaptures.get(),connections=IlmuAsrSession.live.get(),
+                androidRecordings=recordings,deviceSampleRate=rate)) }
     }
 
     private fun registerRouteMonitors(id: Int) {
@@ -884,16 +1084,8 @@ class LiveVoiceClient(
         manager.addOnCommunicationDeviceChangedListener(context.mainExecutor,listener)
     }
 
-    private fun onChangedAudioDevices(id: Int) {
-        scope.launch {
-            delay(350)
-            if (!active(id)) return@launch
-            selectCommunicationRoute()
-            preferMatchedMicrophone()
-            delay(450)
-            if (active(id)) updateObservedRoute(id)
-        }
-    }
+    /** Several devices of one headset appear within a moment of each other. */
+    private fun onChangedAudioDevices(id: Int) = route(id,350)
 
     private fun unregisterRouteMonitors() {
         audioDeviceCallback?.let { runCatching { manager.unregisterAudioDeviceCallback(it) } }
@@ -915,6 +1107,7 @@ class LiveVoiceClient(
         runCatching { manager.clearCommunicationDevice() }
         previousMode?.let { oldMode -> runCatching { manager.mode = oldMode } }
         previousMode = null
+        ownedRoute = null
         routeError = ""
     }
 
@@ -922,7 +1115,7 @@ class LiveVoiceClient(
     @Synchronized fun sendCaptionCorrection(value:String):Boolean {
         val corrected=value.trim()
         if(corrected.isBlank()||corrected.length>32_000||!running.get()||!state.value.ready)return false
-        socket?.clear();asrTurns.discardPending();micBytes=0
+        asrTurns.discard();asrTurns.answered();gateResets.incrementAndGet();micBytes=0
         speechEndMs=null;gatewayAsrFinalMs=null
         submitTurn(epoch.get(),corrected)
         correctionPending=true
@@ -933,16 +1126,18 @@ class LiveVoiceClient(
     @Synchronized fun selectAudioDevice(deviceId: Int?) {
         desiredRouteId=deviceId
         if(!running.get() || previousMode==null)return
-        val id=epoch.get()
-        selectCommunicationRoute()
-        preferMatchedMicrophone()
-        scope.launch { delay(400);if(active(id))updateObservedRoute(id) }
+        route(epoch.get(),0)
     }
 
     @Synchronized fun setPushToTalk(enabled:Boolean) {
         if(state.value.pushToTalk==enabled)return
+        asrTurns.cut();gateResets.incrementAndGet()
+        if(micBytes>0){socket?.clear();micBytes=0}
         mutable.update{it.copy(pushToTalk=enabled,talkHeld=false,micLevel=0f,capturingAudio=false)}
-        if(running.get())reconfigure("Updating microphone mode…")
+        // The same connection serves both ways of speaking; one that was parked is opened again.
+        if(running.get()&&!enabled&&socket==null&&connectJob?.isActive!=true&&state.value.mic){
+            retryJob?.cancel();attempts=0;authRetryUsed=false;openAsr(epoch.get())
+        }
     }
 
     @Synchronized fun setTalkHeld(pressed:Boolean){
@@ -959,12 +1154,12 @@ class LiveVoiceClient(
         }
         if(!was&&pressed&&state.value.mic){
             interruptTurn()
-            socket?.clear();asrTurns.discardPending();micBytes=0
-            mutable.update{it.copy(phase="listening",message="You can speak.")}
+            asrTurns.discard();micBytes=0
+            enter(VoicePhase.LISTENING,"You can speak.","talk held")
         }
         mutable.update{it.copy(talkHeld=pressed,micLevel=if(pressed)it.micLevel else 0f,capturingAudio=pressed&&it.capturingAudio)}
         if(was&&!pressed&&micBytes>0){
-            if(micBytes>=3_200){speechEndMs=clockMs();socket?.commit()} else socket?.clear()
+            if(micBytes>=3_200)asrTurns.released(micBytes/32L,clockMs()) else socket?.clear()
             micBytes=0
         }
     }
@@ -972,10 +1167,9 @@ class LiveVoiceClient(
     @Synchronized fun setMic(enabled:Boolean){
         mutable.update{it.copy(mic=enabled,micLevel=if(enabled)it.micLevel else 0f,capturingAudio=enabled&&it.capturingAudio)}
         if(!enabled){
-            socket?.clear();asrTurns.discardPending();micBytes=0
             closeAsr()
             retryJob?.cancel()
-            if(!answering()&&running.get())mutable.update{it.copy(phase="paused",message="Microphone muted.")}
+            if(!answering()&&running.get())enter(VoicePhase.PAUSED,"Microphone muted.","muted")
         }else if(running.get()&&socket==null){retryJob?.cancel();attempts=0;authRetryUsed=false;openAsr(epoch.get())}
     }
     @Synchronized fun setSpeaker(enabled: Boolean) {
@@ -1015,13 +1209,18 @@ class LiveVoiceClient(
         supervisor.cancel()
         attempts = 0
         recentVoiceTurns.clear()
-        asrTurns.reset()
+        asrTurns.startOver()
         desiredRouteId = null
-        mutable.value = mutable.value.copy(phase = "idle", message = "Sesi ditamatkan.",
-            startedAt = null, ready = false, reconnectAttempt = 0,
+        enter(VoicePhase.IDLE,"Sesi ditamatkan.","closed"){it.copy(startedAt = null, ready = false, reconnectAttempt = 0,
             lastHeard = "", lastSpoken = "", transcriptWarning = "",
             microphoneDevice="Not verified",outputDevice="Not verified",routeWarning="",
             routes=emptyList(),selectedRouteId=null,talkHeld=false,micLevel=0f,
-            echoCancellation=false,noiseSuppression=false,automaticGainControl=false)
+            echoCancellation=false,noiseSuppression=false,automaticGainControl=false)}
+    }
+
+    private companion object {
+        /** Shorter than the gateway's 55 seconds and ILMU's 120. */
+        const val KEEP_OPEN_MS=25_000L
+        val liveCaptures=AtomicInteger(0)
     }
 }

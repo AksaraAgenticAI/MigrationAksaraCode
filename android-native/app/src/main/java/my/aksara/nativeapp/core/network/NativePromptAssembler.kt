@@ -61,10 +61,8 @@ internal object NativePromptAssembler {
         if(prepared.optBoolean("summarize"))append("\nSummarize the conversation decisions and corrections in at most 160 words.")
         prepared.optString("inlineMemoryNonce").takeIf{InlineMemoryFrame.validNonce(it)&&InlineMemoryFrame.eligible(prepared)}
             ?.let{append("\n").append(InlineMemoryFrame.guidance(it))}
-        // Deterministic device clock, last so the stable prefix above stays cacheable.
-        if(plan.optString("purpose")=="chat")append("\nCurrent time (Asia/Kuala_Lumpur): ")
-            .append(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).withSecond(0).withNano(0).toOffsetDateTime().toString())
-            .append(". Use it for date, day or time questions.")
+        // The device's own clock, last so the stable prefix above stays cacheable.
+        if(plan.optString("purpose")=="chat")append("\n").append(UserClock.note())
     }
 
     /** Mirrors the gateway's composeTurn(). */

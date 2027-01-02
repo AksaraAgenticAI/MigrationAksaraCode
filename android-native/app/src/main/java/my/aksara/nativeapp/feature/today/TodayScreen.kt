@@ -34,12 +34,9 @@ import my.aksara.nativeapp.feature.chat.AksaraGlassModal
 import my.aksara.nativeapp.feature.chat.AksaraDialogHeader
 import my.aksara.nativeapp.feature.chat.PageRefresh
 import my.aksara.nativeapp.feature.chat.RefreshScroll
-import my.aksara.nativeapp.feature.crypto.CoinLogo
-import my.aksara.nativeapp.feature.crypto.CryptoExperience
 import my.aksara.nativeapp.feature.weather.WeatherExperience
 import my.aksara.nativeapp.feature.weather.WeatherSummary
 import my.aksara.nativeapp.feature.weather.WeatherViewModel
-import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
@@ -52,10 +49,6 @@ private val todayMuted get()=AksaraUnifiedGlass.secondary
 private val todayHighlight get()=AksaraUnifiedGlass.highlightInk
 private val malay=Locale("ms","MY")
 private val malaysiaZone=ZoneId.of("Asia/Kuala_Lumpur")
-private fun money(value:Double):String=NumberFormat.getCurrencyInstance(Locale.US).apply {
-    maximumFractionDigits=when{value<1.0->4;value<1000.0->2;else->0}
-}.format(value)
-
 internal fun nextPrayer(prayer:TodayPrayer?,now:LocalTime,english:Boolean=false):Pair<String,String>? {
     if(prayer==null)return null
     val next=prayer.times.firstOrNull { (_,time) ->
@@ -85,19 +78,6 @@ internal fun prayerTimelineProgress(prayer:TodayPrayer?, now:LocalTime):Float? {
     val tomorrow=prayer.nextDaySubuh?.let { runCatching { LocalTime.parse(it).toSecondOfDay()/60+1440 }.getOrNull() }
     val next=minutes.firstOrNull { it>current } ?: tomorrow ?: return null
     return if(next>previous) ((current-previous).toFloat()/(next-previous)).coerceIn(0f,1f) else null
-}
-
-private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cached)TodayFreshness.CACHED else TodayFreshness.LIVE):String {
-    val time=at?.let {
-        Instant.ofEpochMilli(it).atZone(malaysiaZone)
-            .format(DateTimeFormatter.ofPattern("dd MMM, HH:mm",malay))
-    } ?: "time unavailable"
-    return when(freshness) {
-        TodayFreshness.LIVE -> "Dikemas kini "+time
-        TodayFreshness.CACHED -> "Dikemas kini "+time
-        TodayFreshness.STALE -> "Data lama • "+time
-        TodayFreshness.UNAVAILABLE -> "Data unavailable"
-    }
 }
 
 /** All Today tiles use one glass material and the same press interaction. */
@@ -208,7 +188,6 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         consumedRefreshEpoch=runEpoch
         var placed=true
         suspend fun read()=kotlinx.coroutines.coroutineScope {
-        launch { dashboard.crypto=repo.crypto(force=forceReload) }
         if(permissionLocation) {
             val now=System.currentTimeMillis()
             val shouldLocate=TodayRefreshCoordinator.needsLocation(
@@ -245,7 +224,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
         if(forceReload)PageRefresh.run {
             read()
             // Without permission or a zone there was nothing to ask for.
-            placed&&dashboard.crypto?.freshness==TodayFreshness.LIVE&&(!permissionLocation||weather.live)&&
+            placed&&(!permissionLocation||weather.live)&&
                 (!permissionLocation&&manualPrayerZone==null||dashboard.prayer?.freshness==TodayFreshness.LIVE)
         } else read()
     }
@@ -347,31 +326,6 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                         }
                     }
                 }
-                TodayCard(Modifier.fillMaxWidth(),uiLabel("Crypto market","Pasaran kripto"),onClick={ detailWindow="crypto" }) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        AksaraText(uiLabel("Crypto Market · USD","Pasaran Kripto · USD"),size=12.5f,line=16f,
-                            weight=600,color=AksaraUnifiedGlass.primary)
-                        val coins=dashboard.crypto?.value.orEmpty().associateBy{it.symbol}
-                        val missingPriceDescription=uiLabel("Price change unavailable","Perubahan harga tidak tersedia")
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            listOf("BTC","ETH","SOL").forEach { symbol ->
-                                val coin=coins[symbol]
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        CoinLogo(symbol,14.dp)
-                                        AksaraText(symbol,size=11f,line=15f,weight=600,color=todayMuted)
-                                    }
-                                    AksaraText(coin?.usd?.let(::money)?:"—",size=15f,line=19f,weight=650,tabularNums=true,maxLines=1,softWrap=false)
-                                    if(coin!=null)CryptoChangeText(coin.change24h,size=10.5f)
-                                    else AksaraText("—",Modifier.semantics{contentDescription=missingPriceDescription},size=10.5f,color=todayMuted)
-                                }
-                            }
-                        }
-                        if(dashboard.crypto?.freshness==TodayFreshness.STALE)AksaraText(updatedLabel(dashboard.crypto?.updatedAt,
-                            dashboard.crypto?.fromCache==true,dashboard.crypto?.freshness ?: TodayFreshness.UNAVAILABLE),
-                            size=10f,line=13f,color=todayMuted)
-                    }
-                }
             }
             }
             } // Today modal
@@ -384,7 +338,6 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
             val focused=AksaraModalFocusLayer(scene,detailFocus,Modifier.fillMaxSize())
             if(active && detailWindow!=null) CompositionLocalProvider(LocalBackdrop provides scene,LocalFocusedGlassBackdrop provides focused,LocalFluidityBackProgress provides backProgress) {
             if(detailWindow=="weather")WeatherExperience(onClose={closeDetail()})
-            else if(detailWindow=="crypto")CryptoExperience(onClose={closeDetail()})
             else if(!showLocationDialog) {
                 TodayDetailWindow(
                     kind=detailWindow!!,onClose={closeDetail()},clock=clock,
@@ -415,7 +368,7 @@ private fun updatedLabel(at:Long?,cached:Boolean,freshness:TodayFreshness=if(cac
                         }
                         AksaraText(uiLabel("Location finds your prayer zone and the public holidays of your state, and the weather.","Lokasi digunakan untuk mencari zon solat, cuti umum negeri anda, dan cuaca."),
                             size=12.5f,line=19f)
-                        AksaraText(uiLabel("You may decline: choose a prayer zone by hand, and the crypto market still works. Coordinates are sent only to the prayer zone and weather services, when they are used.","Izin boleh ditolak: pilih zon solat sendiri, dan pasaran kripto masih berfungsi. Koordinat dihantar hanya kepada servis zon solat dan cuaca, apabila digunakan."),
+                        AksaraText(uiLabel("You may decline: choose a prayer zone by hand. Coordinates are sent only to the prayer zone and weather services, when they are used.","Izin boleh ditolak: pilih zon solat sendiri. Koordinat dihantar hanya kepada servis zon solat dan cuaca, apabila digunakan."),
                             size=10.5f,line=17f,color=todayMuted)
                         Row(Modifier.fillMaxWidth(),
                             horizontalArrangement=Arrangement.spacedBy(9.dp)) {

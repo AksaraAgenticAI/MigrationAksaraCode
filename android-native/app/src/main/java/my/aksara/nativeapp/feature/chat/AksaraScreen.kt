@@ -1067,7 +1067,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         if(value=="memory-session-manager")sessionsParent=overlay?.let{if(it=="settings"||it.startsWith("settings:"))"settings:Chat & Lampiran" else it}
         if(value=="connection")connectionParent=overlay?.takeIf{it=="thinking"||it=="settings"||it.startsWith("settings:")}
         else connectionParent=null
-        if(value=="connectors") connectorsParent=overlay?.let{when{it=="settings"||it.startsWith("settings:")->"settings:privacy";it=="attachments"->it;else->null}}
+        if(value=="connectors") connectorsParent=overlay?.let{when{it=="settings"||it.startsWith("settings:")->"settings:privacy";it=="dashboard"->it;else->null}}
         overlay = value
     }
     val composerFocusRequester=remember { androidx.compose.ui.focus.FocusRequester() }
@@ -1102,7 +1102,8 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         if(overlay in setOf("tutorial-draft","undo-draft"))pendingTutorialDraft=null
         returning[0]=true
         overlay = when(overlay){
-            "smart-clipboard","web-search-info"->"attachments"
+            "smart-clipboard"->"attachments"
+            "web-search-info"->"dashboard"
             "connectors"->connectorsParent.also{connectorsParent=null}
             "connection"->connectionParent.also{connectionParent=null}
             "voice","voice-audio","voice-permission","voice-permission-audio","voice-external-confirm","voice-foundation-notes","voice-foundation-translation"->voiceParent.also{voiceParent=null}
@@ -1393,7 +1394,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         found=ChatFound(hit.messages.map{it.id}.ifEmpty{listOfNotNull(hit.target?.id)},hit.messages.lastIndex.coerceAtLeast(0),query).takeIf{it.ids.isNotEmpty()}
                         if(state.messages.none{it.id==found?.id}){cancelSpeech();stopListening();onRestoreSession(hit.session.startId)}
                     })
-                else if(overlay=="attachments") AttachmentsPopover(onDismiss={closeOverlay()},onPick=onPickAttachment,onCamera=onCamera,onConnectors={open("connectors")},onSmartClipboard={open("smart-clipboard")},onWebSearch={open("web-search-info")},onSharedWorkspace={open("explorer")})
+                else if(overlay=="attachments") AttachmentsPopover(onDismiss={closeOverlay()},onPick=onPickAttachment,onCamera=onCamera,onSmartClipboard={open("smart-clipboard")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }

@@ -78,14 +78,13 @@ internal class ChatProviderRefreshCoordinator(
             }
             val healthMs=nowMs()-started
             val parsed = withContext(Dispatchers.Default) {
-                val providerHealth = ProviderHealthParser.parse(response).let{if(direct==null)it else it.withDirect(direct)}
+                val providerHealth = ProviderHealthParser.parse(response)
                 val rows = response.optJSONArray("providers")
                     ?: throw java.io.IOException("Provider health returned invalid JSON.")
                 val entries = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                     .filter { it.optString("id") in ProviderConnectionStatus.served && it.optString("id") !in direct?.ids.orEmpty() }.distinctBy { it.optString("id") }
                 val statuses = entries.map { it.optString("id") to ProviderConnectionStatus.state(
-                    it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) } +
-                    direct?.rows().orEmpty().map{it.id to it.status}
+                    it.optString("status", "unknown"), it.optInt("http"), it.optString("reason")) }
                 val details = entries.associate { provider ->
                     val reason = provider.optString("reason").takeIf { it.isNotBlank() && it != "null" }
                     val pool = provider.optJSONArray("pool")
@@ -104,14 +103,17 @@ internal class ChatProviderRefreshCoordinator(
                 }
                 ParsedHealth(providerHealth, statuses, details)
             }
-            val (providerHealth, statuses, details) = parsed
             if (providerRefreshGate.isCurrent(requestId)) mutable.update { current ->
+                // The device's own rows are read here, at the moment they are shown. Read earlier, beside the gateway's
+                // report, they could be older than a check that ended meanwhile and put its result back.
+                val providerHealth=parsed.providerHealth.let{if(direct==null)it else it.withDirect(direct)}
+                val statuses=parsed.statuses+direct?.rows().orEmpty().map{it.id to it.status}
                 val recentId=current.lastProvider.takeIf{current.completedRequests>completedAtStart}
                 val wallNow=System.currentTimeMillis()
                 val resolvedHealth=providerHealth.withConcurrentChatEvidence(current.providerHealth,recentId,wallNow)
                 val resolvedStatuses=statuses.map{(id,status)->id to (resolvedHealth.providers.firstOrNull{it.id==id}?.status?:status)}
                 current.copy(
-                providers = resolvedStatuses, providerDetails = details,
+                providers = resolvedStatuses, providerDetails = parsed.details,
                 providerHealth = resolvedHealth.withRetainedChatEvidence(current.providerHealth,wallNow), healthRoundTripMs=healthMs) }
             // Refreshing ends when both sides have reported.
             directCheck?.join()

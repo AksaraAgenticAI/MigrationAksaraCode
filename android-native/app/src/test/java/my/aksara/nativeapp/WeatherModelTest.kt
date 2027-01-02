@@ -22,6 +22,17 @@ class WeatherModelTest {
         assertEquals(14,timeline.nowIndex(Instant.parse("2026-12-23T06:59:00Z")))
         assertNull(timeline.nowIndex(Instant.parse("2026-12-30T06:00:00Z")))
     }
+    @Test fun theNextHoursStopWhereTheForecastStops(){
+        assertEquals(14..19,timeline.ahead(Instant.parse("2026-12-23T06:59:00Z"),6))
+        assertEquals("the last hours of the forecast",45..47,timeline.ahead(Instant.parse("2026-12-24T13:10:00Z"),6))
+        assertTrue("an old forecast has no next hours",timeline.ahead(Instant.parse("2026-12-30T06:00:00Z"),6).isEmpty())
+    }
+    @Test fun aClearNightHasAMoonAndEveryConditionAMark(){
+        assertEquals("sun",skyIcon(SkyCondition.CLEAR,12));assertEquals("moon",skyIcon(SkyCondition.CLEAR,22));assertEquals("moon",skyIcon(SkyCondition.CLEAR,5))
+        assertNotEquals("no sun behind a cloud at night",skyIcon(SkyCondition.PARTLY,12),skyIcon(SkyCondition.PARTLY,23))
+        assertEquals("sky-thunder",skyIcon(SkyCondition.THUNDER,23));assertEquals("an unknown hour is a day","sun",skyIcon(SkyCondition.CLEAR,null))
+        SkyCondition.entries.forEach{assertTrue(skyIcon(it,12).isNotBlank())}
+    }
     @Test fun daysOpenAtTheSameHourAndTodayAtNow(){
         assertEquals(24..47,timeline.hoursOf("2026-12-24"))
         assertEquals(24+9,timeline.openDay(1,9,14));assertEquals(14,timeline.openDay(0,30,14))

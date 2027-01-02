@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
+import my.aksara.nativeapp.feature.sara.SongBeat
 
 /** What a player reports about itself through its media session. */
 internal data class IslandMedia(val title:String,val artist:String="",val playing:Boolean=true,val durationMs:Long=0,
@@ -44,7 +45,9 @@ internal data class IslandMedia(val title:String,val artist:String="",val playin
     /** Reading aloud can also be ended from here; a player of its own app is only paused. */
     val canStop:Boolean=false,val canSeek:Boolean=false,
     /** Asked to play and still loading: nothing is heard yet and its time stands still. */
-    val loading:Boolean=false) {
+    val loading:Boolean=false,
+    /** Its beat and feeling, once Mochy has read them. */
+    val beat:SongBeat?=null) {
     /** Whether [other], read later, says nothing new: the same song, going on as this already does. */
     fun foretells(other:IslandMedia,now:Long)=moves&&kotlin.math.abs(position(now)-other.position(now))<150L&&copy(positionMs=other.positionMs,updatedAtMs=other.updatedAtMs)==other
     /** The same song, gone to [target]: shown at once, before the player has said so itself. */

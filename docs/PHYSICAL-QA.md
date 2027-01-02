@@ -17,7 +17,7 @@ Keperluan: ARM64, Android 12 ke atas, Wi-Fi, dan kira-kira 10 GB kosong untuk Co
 | 1 | Pasang pada telefon tanpa `io.renaissance` | Nama Aksara, satu ikon, terus ke Main Chat | "App not installed", dua ikon, atau nama Preview |
 | 2 | Buka kali pertama dan tunggu 30 saat | Tiada dialog permission, tiada persetujuan provider, tiada "Allow All" | Sebarang dialog sebelum kau guna sesuatu fungsi |
 | 3 | Tanya satu soalan biasa | Jawapan sebenar mengalir masuk; nama provider ada pada mesej | "connection closed before an answer arrived", mesej kosong, atau jawapan berganda |
-| 4 | Core → Aksara Free Fallback | Tepat 13 provider, setiap satu dengan status sebenar | 8/13, butang activate, atau semua Offline ketika ada internet |
+| 4 | Core → Aksara Free Fallback | Tepat 11 provider, setiap satu dengan status sebenar | 8/13, butang activate, atau semua Offline ketika ada internet |
 | 5 | Minta jawapan panjang, tekan Stop | Berhenti serta-merta, teks separuh kekal, soalan berikutnya berfungsi | Teks terus bertambah, atau soalan berikutnya tersekat |
 | 6 | Buka airplane mode dan tanya; tutup airplane mode dan tekan Retry | Soalan kekal, mesej offline jelas, Retry menjawab soalan yang sama sekali sahaja | Soalan hilang, berganda, atau Retry tidak buat apa-apa |
 | 7 | Tekan Microphone, tolak, kemudian cuba lagi dan benarkan | Permission ditanya ketika itu sahaja; dictation berfungsi selepas dibenarkan | Tersekat selepas menolak |
@@ -88,6 +88,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 | D2 | Pin, tukar nama, eksport dan padam satu chat; tutup paksa dan buka semula | Perubahan kekal | Pin atau nama hilang |
 | D3 | Guna bar bawah Chat → Code → Core → Explore. Buka Browser, Literature dan Today melalui kategori Aksara Playground | Setiap aplikasi terbuka dan Back kembali ke tempat asal | Destinasi tersalah atau skrin kosong |
 | D3c | Semak Bisik di empat destinasi utama. Buka Settings atau senarai chat dan kembali | Bisik di tengah header apabila kembali. Aktiviti semasa dan Stop kekal tepat | Bisik hilang selepas kembali atau menindih kawalan |
+| D3d | Biarkan Main Chat rehat selama satu minit, kemudian tanya soalan yang perlukan carian web | Bisik (80 dp) memandang, menguap atau main ekor; alat masuk sekali dan kerja bergelung tanpa kembali ke pose kosong; pertukaran lembut | Gambar terpotong atau berkelip, telinga atau kaki terpotong, Bisik menindih ikon atau mesej |
 | D3d | Pada profil ujian baharu, semak tema awal. Pilih Dark, buka semula aplikasi, kemudian cuba Reset to Default | Light krim pada mula dan selepas reset. Pilihan Dark kekal sebelum reset | Tema tersalah atau pilihan hilang tanpa reset |
 | D3a | Browser: buka laman berita, buka tab kedua, simpan bookmark, muat turun satu fail, kemudian Incognito | Iklan disekat, muat turun siap, sejarah Incognito kosong selepas ditutup | Laman putih, iklan masih penuh, browser tertutup |
 | D3b | Mochy: mainkan lagu, tekan Home, tarik panel notifikasi, kemudian buka Aksara | Kawalan lagu ada dalam panel dan Dynamic Island menunjukkan Playing | Tiada kawalan atau island kosong |
@@ -105,8 +106,30 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Kelas setiap fungsi 
 | D18 | Biarkan Aksara di latar satu jam tanpa membuka aplikasi bersepadu | Tiada servis atau notifikasi daripada modul itu | Bateri susut atau notifikasi muncul |
 | D19 | Mochy: cari dan mainkan lagu, import satu playlist dari servis lain, buka lirik, kunci skrin, sambung fon kepala, muat turun satu lagu | Kebanyakan lagu import dipadankan; lirik bergerak ikut lagu; main di latar; Back kembali ke Aksara; lagu muat turun main tanpa internet | Senyap, crash, notifikasi hilang |
 | D20 | Mochy: tukar profil, pulihkan fail transfer; kemudian semak chat, Memory dan Cortex Aksara | Hanya data Mochy berubah | **Data Aksara hilang: hentikan ujian dan lapor segera** |
+| D20a | Voice Chat dengan speaker telefon, kemudian dengan fon kepala Bluetooth; tekan Dengar pada satu jawapan | Bibir Sara kena dengan suara dalam ketiga-tiga cara, bibir rapat pada b, m dan p | Bibir mendahului atau ketinggalan |
+| D20b | Biarkan Voice Chat sunyi dua minit | Riak muka dan tangan Sara silih berganti dengan lembut, mata ikut senyum, kamera mendekat dan menjauh | Wajah bertukar mendadak, jari menembusi muka atau baju, kamera melompat |
+| D20c | Voice Chat sunyi, seluruh badan Sara kelihatan, dua minit | Sara bertukar postur: berat pada sebelah kaki, pinggul dan bahu berlawan arah, lutut bengkok, tangan di pinggang, depan atau belakang badan; bayang ikut setiap kaki | Tapak tergelincir atau terapung, lutut patah, skirt terselak, tangan menembusi skirt |
 | D21 | Mainkan Mochy, Stream atau audiobook, kemudian kembali ke chat | Dynamic Island memaparkan gambar dan tajuk; jeda dan main berfungsi; sentuh pill dan ia membesar di tempatnya dengan artis, masa, lagu sebelum dan seterusnya; sentuh gambar membuka aplikasi itu | Island kosong atau tajuk lama kekal |
 | D22 | Eksport video dalam Editor ketika Warden hidup, kemudian kembali ke chat | Island memaparkan peratus sebenar; notifikasi Warden dan Editor kedua-duanya ada | Satu notifikasi menggantikan yang lain |
+
+### Voice Chat: bunyi, giliran dan Bluetooth
+
+Belum diuji pada telefon. Buka Voice Chat → peranti audio → Diagnostik audio selepas setiap ujian dan semak: mikrofon dan sambungan mesti 1.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| V1 | Tanpa Bluetooth: diam dua minit dalam bilik sunyi | Kekal Listening; tiada caption | Caption muncul, atau Thinking |
+| V2 | Ulang V1 dengan kipas kuat, kemudian aircond | Kekal Listening; "Dihantar" tidak naik | Bertukar Listening dan Thinking |
+| V3 | Kipas hidup, tanya soalan dengan suara biasa, kemudian perlahan | Satu soalan, satu jawapan, caption betul | Perlu menjerit, atau soalan terputus |
+| V4 | Cakap "hello, hello" sahaja | Caption "hello, hello" | Ayat Mandarin, caption lain, atau arahan yang tidak disebut |
+| V5 | Jawab pendek: "ya", "tak", "okay" | Diterima | Diabaikan berulang kali |
+| V6 | Berhenti seketika di tengah ayat, kemudian sambung | Dijawab sebagai satu soalan | Separuh soalan hilang |
+| V7 | Ketika Aksara menjawab: batuk, kemudian tanya soalan baharu | Batuk: jawapan bersambung. Soalan: jawapan berhenti dan soalan baharu dijawab | Jawapan hilang kerana batuk, atau tidak boleh dicelah |
+| V8 | Speaker telefon, volume tinggi, biar Aksara menjawab panjang | Aksara tidak menjawab suaranya sendiri | Giliran baharu tanpa kau bercakap |
+| V9 | Sambung fon Bluetooth, kemudian buka Voice Chat; ulang V1–V7 | Mikrofon yang dipaparkan ialah mikrofon fon; tiada pertukaran laju | Listening dan Thinking berselang-seli, atau mikrofon telefon digunakan tanpa amaran |
+| V10 | Dalam perbualan: sambung, matikan, kemudian hidupkan semula fon Bluetooth | Laluan bertukar sendiri; perbualan diteruskan | Tersangkut, senyap, atau mikrofon 2 |
+| V11 | Ulang dengan fon kepala Bluetooth lain dan fon berwayar | Sama seperti V9 | Sama seperti V9 |
+| V12 | Berbual 20 minit, termasuk tutup skrin, tukar aplikasi dan putuskan Internet sekejap | Pulih sendiri; hijau mikrofon padam apabila ditutup | Mikrofon kekal aktif, atau telefon panas |
 
 ## E. Update
 
@@ -141,7 +164,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026.
 | F3 | Buka Account, Core → Aksara Free Fallback, dan setiap halaman Customize | Nama akaun, status setiap provider dan pilihan semasa ada di dalam halaman itu | Maklumat hilang terus |
 | F4 | Settings → Audio, dan Settings → Chat; tukar satu pilihan, tutup paksa dan buka semula | Tajuk halaman Audio dan Chat; semua pilihan lama kekal | Pilihan kembali ke asal |
 | F5 | Settings → Chat → Session, kemudian Back | Kembali ke halaman Chat | Kembali ke Main Chat, atau halaman kosong |
-| F6 | Buka Attachment (+) | Camera, Photos, Documents, Connector, Web Search dan Smart Clipboard; tiada Shared Workspace | Shared Workspace masih ada |
+| F6 | Buka Attachment (+) | Camera, Photos, Documents dan Smart Clipboard dalam satu senarai; Web Search, kemudian Connector, di atas Pinned dalam Dashboard; tiada Shared Workspace | Shared Workspace masih ada |
 | F7 | Tekan lama satu jawapan → Details | "This message" dengan provider, model dan masa jawapan itu | Jawapan yang salah |
 | F8 | Dari F7, tukar antara Inspector, Evaluation dan Benchmark berulang kali | "Whole app" pada Evaluation dan Benchmark; bilangan permintaan dan sampel tidak berubah | Ujian bermula sendiri, atau bilangan bertambah |
 | F9 | Taip `benchmark thinking` dalam Chat dengan Memory ON, kemudian buka bahagian Benchmark | Sampel baharu ada dalam Benchmark history | Sejarah tidak berubah |

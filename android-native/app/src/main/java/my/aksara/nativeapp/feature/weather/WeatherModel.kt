@@ -25,6 +25,21 @@ internal fun skyCondition(code:Int?):SkyCondition = when(code) {
     else->SkyCondition.UNKNOWN
 }
 
+/** The mark of a condition. At night a clear sky has a moon; a cloud looks the same at every hour. */
+internal fun skyIcon(condition:SkyCondition,hour:Int?):String {
+    val dark=hour!=null&&(hour<7||hour>=19)
+    return when(condition){
+        SkyCondition.CLEAR->if(dark)"moon" else "sun"
+        SkyCondition.PARTLY->if(dark)"sky-cloudy" else "sky-partly"
+        SkyCondition.FOG->"sky-fog"
+        SkyCondition.DRIZZLE->"sky-drizzle"
+        SkyCondition.RAIN->"sky-rain"
+        SkyCondition.SNOW->"sky-snow"
+        SkyCondition.THUNDER->"sky-thunder"
+        SkyCondition.CLOUDY,SkyCondition.UNKNOWN->"sky-cloudy"
+    }
+}
+
 /** Hours and days of one real forecast response, addressed by the place's own clock. */
 internal class ForecastTimeline(val forecast:TodayForecast) {
     private val times=forecast.hours.map{runCatching{LocalDateTime.parse(it.time)}.getOrNull()}
@@ -37,6 +52,11 @@ internal class ForecastTimeline(val forecast:TodayForecast) {
     }
     fun time(index:Int):LocalDateTime?=times.getOrNull(index)
     fun hour(index:Int):TodayForecastHour?=forecast.hours.getOrNull(index)
+    /** This hour and the ones after it, as far as the response reaches. */
+    fun ahead(now:Instant,count:Int):IntRange {
+        val first=nowIndex(now)?:return IntRange.EMPTY
+        return first..minOf(first+count-1,forecast.hours.lastIndex)
+    }
     /** Contiguous hour indices of one calendar day; empty for a day beyond the hourly range. */
     fun hoursOf(date:String):IntRange {
         val first=forecast.hours.indexOfFirst{it.time.startsWith(date)}

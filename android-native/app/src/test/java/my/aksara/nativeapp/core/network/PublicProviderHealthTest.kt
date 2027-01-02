@@ -7,7 +7,8 @@ class PublicProviderHealthTest {
     private var clock=86_400_000L*20_000
     private var saved=""
     private fun health(restored:String?=null)=PublicProviderHealth({clock},{saved=it},restored)
-    private fun p(id:String)=PublicProviderCatalog.provider(id)
+    private val small=PublicProviderCatalog.Provider("standalone","https://standalone.invalid/v1",dailyRequests=20,concurrency=1)
+    private fun p(id:String)=if(id==small.id)small else PublicProviderCatalog.provider(id)
     private fun PublicProviderHealth.use(id:String,model:String="m"):Boolean=acquire(p(id),model).also{if(it)release(id)}
 
     @Test fun publishedAllowancesAreRespectedPerProviderAndPerModel(){
@@ -20,10 +21,10 @@ class PublicProviderHealthTest {
         repeat(10){assertTrue(h.use("blockrun","m$it"))}
         assertFalse("Shared by every model",h.use("blockrun","another"))
         assertEquals("rate limited",h.view("blockrun").status)
-        repeat(20){assertTrue(h.use("llmfaucet"))}
-        assertFalse(h.use("llmfaucet"))
+        repeat(20){assertTrue(h.use("standalone"))}
+        assertFalse(h.use("standalone"))
         clock+=86_400_000
-        assertTrue("Resets at midnight UTC",h.use("llmfaucet"))
+        assertTrue("Resets at midnight UTC",h.use("standalone"))
     }
     @Test fun oneSecondPacingIsNotShownAsALimitedProvider(){
         val h=health();h.success("apisfreellm","free-ai",400)
@@ -32,10 +33,10 @@ class PublicProviderHealthTest {
     }
     @Test fun concurrencyIsBoundedAndReleased(){
         val h=health()
-        assertTrue(h.acquire(p("llmfaucet"),"auto"))
-        assertFalse(h.acquire(p("llmfaucet"),"auto"))
-        h.release("llmfaucet")
-        assertTrue(h.acquire(p("llmfaucet"),"auto"))
+        assertTrue(h.acquire(p("standalone"),"auto"))
+        assertFalse(h.acquire(p("standalone"),"auto"))
+        h.release("standalone")
+        assertTrue(h.acquire(p("standalone"),"auto"))
     }
     @Test fun refusalScopeFollowsWhatTheEndpointSaid(){
         val h=health()
