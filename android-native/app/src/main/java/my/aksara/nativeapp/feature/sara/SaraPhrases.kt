@@ -21,6 +21,7 @@ internal class Count(val beats: Int, val lead: Hand, val other: Hand, val step: 
  */
 internal class Phrase(val name: String, val kinds: Set<Dance>, val twice: Boolean, val roomy: Boolean, val part: Int, val counts: List<Count>, val next: String? = null, val opens: Boolean = true) {
     val round = counts.sumOf { it.beats }; val beats = round * (if (twice) 2 else 1)
+    val reach get() = SaraPhrases.REACH.getValue(name)
     /** The beat on which each count arrives. */
     val at = IntArray(counts.size).also { var sum = 0; for (i in counts.indices) { it[i] = sum; sum += counts[i].beats } }
 }
@@ -90,7 +91,7 @@ internal object SaraPhrases {
         Phrase("cakar", heavy + groove + lively, false, false, 0, listOf(Count(1, h(SaraDance.PAW_BACK, .25f, Fingers.CLAW), h(SaraDance.PAW_BACK, .25f, Fingers.CLAW), Steps.POP, tilt = .08f), Count(1, h(SaraDance.PAW_OUT, .1f, Fingers.CLAW), h(SaraDance.PAW_BACK, .25f, Fingers.CLAW), Steps.POP, nod = .05f, tilt = .08f), Count(1, h(SaraDance.PAW_BACK, .25f, Fingers.CLAW), h(SaraDance.PAW_OUT, .1f, Fingers.CLAW), Steps.POP, nod = .05f, tilt = -.08f), Count(1, h(SaraDance.PAW_OUT, .1f, Fingers.CLAW), h(SaraDance.PAW_OUT, .1f, Fingers.CLAW), Steps.POP, flash = Flash.LAUGH),
             Count(1, h(RING_TOP), hip, Steps.LUNGE, turn = .05f), Count(1, h(SaraDance.OPEN_HIGH), hip, Steps.LUNGE, turn = .10f), Count(1, h(SaraDance.SCALE_LOW), hip, Steps.LUNGE, turn = .08f), Count(1, h(SaraActs.WELL, -.1f, Fingers.WIDE), hip, Steps.LUNGE, tilt = .08f))),
         // A palm to the person, both palms aside with her face turned away, and hands crossed before it that open to a look.
-        Phrase("tolak", heavy + groove, false, false, 0, listOf(Count(2, h(PUSH, -.1f, Fingers.WIDE), hip, Steps.STOMP, nod = .04f), Count(2, h(ASIDE_NEAR), h(ASIDE_OVER), Steps.CROSS, turn = -.30f, tilt = .08f, flash = Flash.SHUT),
+        Phrase("tolak", heavy + groove, false, false, 0, listOf(Count(2, h(PUSH, -.1f, Fingers.WIDE), hip, Steps.STOMP, nod = .04f), Count(2, h(ASIDE_NEAR), h(ASIDE_OVER), Steps.CROSS, turn = -.20f, tilt = .08f, flash = Flash.SHUT),
             Count(2, h(FACE_X), h(FACE_X2), Steps.CROSS, nod = .08f), Count(2, fan, fan, Steps.POP, nod = -.04f, flash = Flash.WINK))),
         // Arms open low, together at her heart, a hand before her mouth, and a finger at her lips.
         Phrase("rahsia", groove + soft, false, false, -1, listOf(Count(2, h(SaraDance.OPEN_LOW), h(SaraDance.OPEN_LOW), Steps.TOUCH), Count(2, h(SaraDance.CROSS_OUTER), h(SaraDance.CROSS_INNER), Steps.SWAY, nod = .07f, flash = Flash.SHUT),
@@ -109,4 +110,6 @@ internal object SaraPhrases {
             Count(2, h(SaraDance.COVER, .05f), h(SaraDance.COVER, .05f), Steps.CROSS, nod = .07f, flash = Flash.SHUT), Count(2, h(SaraDance.OPEN_HIGH, -.12f, Fingers.WIDE), h(SaraDance.OPEN_HIGH, -.12f, Fingers.WIDE), Steps.LUNGE, nod = -.05f, tilt = .10f, flash = Flash.WINK)), opens = false)
     )
     val named = all.associateBy { it.name }
+    /** How far to each side her hands come in each, as in [SaraDance.REACH]. */
+    val REACH = mapOf("anak panah" to .69f, "bingkai" to .48f, "cakar" to .66f, "dagu" to .48f, "isyarat" to .56f, "lilit" to .44f, "persembahan 1" to .92f, "persembahan 2" to .88f, "persembahan 3" to .78f, "persembahan 4" to .75f, "rahsia" to .57f, "sapu mata" to .52f, "sapuan" to .65f, "selendang" to .60f, "tabik" to .47f, "telinga" to .47f, "timbang" to .55f, "tolak" to .54f)
 }

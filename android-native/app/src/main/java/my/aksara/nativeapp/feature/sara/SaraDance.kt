@@ -109,6 +109,10 @@ internal class SaraDance(seed: Int) {
     val feet = SaraSteps(); private var steps = Steps.HOME
     /** How far her arms are out of the smaller picture. */
     val outside get() = weight[WINGS] + weight[WING] + weight[ARCH] + (if (phrase?.roomy == true && present > .1f) weight[PHRASE] else 0f)
+    /** How far to each side the hands of what she dances now come (metres), and how far the camera lets the next move bring them. */
+    val outmost: Float get() { var most = 0f; for (i in weight.indices) if (weight[i] > .08f || i == move) most = max(most, if (i == PHRASE) spans else REACH[i]); return most }
+    var within = 1f; private var spans = 0f
+    private fun fits(i: Int) = REACH[i] <= within
     /** The song asks to see the whole of her: a chorus, or a turn. */
     val open get() = !quiet || !turnAt.isNaN()
 
@@ -178,26 +182,39 @@ internal class SaraDance(seed: Int) {
         val now = when { much < .6f -> if (!goes) Steps.HOME else if (feet.roams && abs(facing - aside) < .35f && (aside == 0f || abs(facing) > .9f)) Steps.WALK else if (abs(soon(1.0) - facing) > .12f) Steps.TURN else Steps.HOME; abs(soon(1.0) - spin - facing) > .12f -> Steps.TURN; move == TWIRL || move == BACK -> Steps.POP; move == LED -> leads(); else -> stepsNext() }
         // How long a step really takes: also while she catches up with the song.
         if (move == LED) feet.led = ledX
-        feet.advance(step, rate + pull, now, if (now == Steps.LED) sign(ledX) else stepSide, wide, spin + facing, soon)
+        // Where the camera is near she steps smaller, or she would dance out of the picture.
+        val ground = if (much < .1f || move == LED) 1f else ((within - .28f) / .36f).coerceIn(.3f, 1f)
+        feet.advance(step, rate + pull, now, if (now == Steps.LED) sign(ledX) else stepSide, wide * ground, spin + facing, soon)
         feel(dt, much, feels)
     }
 
+    /** One of three, whichever she has not danced for longer: what only fits a far picture has its turn when there is one. */
+    private fun old(some: List<Int>): Int { val a = some[random.nextInt(some.size)]; if (present < .1f) return a; var one = a; repeat(2) { val b = some[random.nextInt(some.size)]; if (cameAt[b] < cameAt[one]) one = b }; return one }
+    /** She has not opened her arms as far as they go for a while and wants the room for it. */
+    val longs get() = time - openedAt > 40
+    private var openedAt = -20.0
+    private val cameAt = DoubleArray(MOVES) { -1e9 }
+
     private fun choose(wanted: Dance, free: Boolean, roomy: Boolean) {
         // Arms held far out are only for the picture that shows all of her.
-        val all = when (wanted) { Dance.SOFT -> SOFT; Dance.GROOVE -> GROOVE; Dance.LIVELY -> LIVELY; Dance.HEAVY -> HEAVY }.filter { roomy || it !in ROOMY }
+        val all = when (wanted) { Dance.SOFT -> SOFT; Dance.GROOVE -> GROOVE; Dance.LIVELY -> LIVELY; Dance.HEAVY -> HEAVY }.filter { (roomy || it !in ROOMY) && fits(it) }
         val turns = free && turnAt.isNaN() && time - turnedAt > (if (grand) 14 else 24)
         // Half of what she dances she has learned as a whole: a few phrases, none that she has danced lately.
-        val known = if (weight[PHRASE] < .01f && (asked != null || random.nextFloat() < .28f)) learned(wanted, roomy) else null
+        val often = if (present < .1f) .28f else if (within > .84f) .5f else .36f
+        val known = if (weight[PHRASE] < .01f && (asked != null || random.nextFloat() < often)) learned(wanted, roomy) else null
         // A chorus opens with something large; at other times a turn is a surprise.
         val next = when {
             turns && asked == null && (grand && random.nextFloat() < .6f || random.nextFloat() < .22f) -> if (random.nextFloat() < (if (wanted == Dance.SOFT) .35f else .5f)) TWIRL else BACK
             known != null -> PHRASE
-            grand && wanted != Dance.SOFT -> GRAND.filter { it != move && (roomy || it !in ROOMY) }.let { it[random.nextInt(it.size)] }
-            else -> all.filter { it != move && it !in lately }.let { it[random.nextInt(it.size)] }
+            grand && wanted != Dance.SOFT -> GRAND.filter { it != move && (roomy || it !in ROOMY) && fits(it) }.ifEmpty { all.filter { it != move } }.let(::old)
+            // What needs much room has its turn while there is room.
+            within > .96f && present > .1f && random.nextFloat() < .4f && all.any { REACH[it] > .84f && it != move } -> old(all.filter { REACH[it] > .84f && it != move })
+            within > BIG && present > .1f && random.nextFloat() < .65f && all.any { REACH[it] > BIG && it != move && it !in lately } -> old(all.filter { REACH[it] > BIG && it != move && it !in lately })
+            else -> all.filter { it != move && it !in lately }.ifEmpty { all.filter { it != move } }.let(::old)
         }
         lately += move; while (lately.size > 4) lately.removeFirst()
         if (grand) { wowAt = time; laughAt = time + .55 }
-        grand = false; move = next; kind = wanted
+        grand = false; move = next; kind = wanted; cameAt[move] = time; if ((if (known != null && move == PHRASE) span(known) else REACH[move]) > .84f) openedAt = time
         // The leading hand of a move that still fades out stays what it was.
         if (weight[move] < .02f) { side[move] = if (random.nextBoolean()) 1f else 0f; leading[move] = side[move]; lead[move] = side[move] }
         val may = STEPS[move]; steps = may.filter { it != steps }.ifEmpty { may.toList() }.let { it[random.nextInt(it.size)] }
@@ -209,10 +226,10 @@ internal class SaraDance(seed: Int) {
         until -= AHEAD
         swapAt = if (move in TWO_SIDED && until - step > 7) start + 4 else Double.MAX_VALUE
         if (move == TWIRL || move == BACK) { turnAt = time + .5; turnWay = if (random.nextBoolean()) 1f else -1f; turnTime = (4 / rate).toFloat().coerceIn(1.9f, 2.8f); back = if (move == BACK) (6 / rate).toFloat().coerceIn(3f, 4.2f) else 0f }
-        if (move == PHRASE) { slower = if (rate > (if (known!!.roomy) 1.95 else 2.05)) 2 else 1; phraseAt = -1e9; follow(known, start); var routine = false; var all = known.beats; var last: Phrase = known
+        if (move == PHRASE) { after = null; slower = if (rate > (if (known!!.roomy) 1.95 else 2.05)) 2 else 1; phraseAt = -1e9; follow(known, start); var routine = false; var all = known.beats; var last: Phrase = known
             while (last.next != null) { last = SaraPhrases.named.getValue(last.next!!); all += last.beats; routine = true }
             // One that is no routine is mostly followed by another.
-            if (!routine && all * slower < 16 && random.nextFloat() < .6f) learned(wanted, roomy)?.takeIf { it.next == null }?.let { after = it; all += it.beats }
+            if (!routine && all * slower < 16 && random.nextFloat() < .6f) learned(wanted, roomy)?.takeIf { it.next == null }?.let { after = it; spans = max(spans, span(it)); all += it.beats }
             until = start + all * slower - .6; swapAt = Double.MAX_VALUE }
         facingWay = if (random.nextBoolean()) 1f else -1f
         if (move == GUN || move == CHEEK) winkAt = time + 2 / rate
@@ -233,13 +250,16 @@ internal class SaraDance(seed: Int) {
         asked?.let { return SaraPhrases.named.getValue(it) }
         val some = SaraPhrases.all.filter { wanted in it.kinds && it.opens && (roomy || !it.roomy) && (it.part == 0 || it.part == (if (lift > .5f) 1 else -1)) }
         // What she danced last has to wait, as long as there is enough besides.
-        val fresh = some.filter { it.name !in danced.takeLast(max(some.size / 2, min(some.size - 1, 4))) }
+        val fresh = some.filter { span(it) <= within && it.name !in danced.takeLast(max(some.size / 2, min(some.size - 1, 4))) }
+        val large = if (within > .84f && present > .1f && random.nextFloat() < .6f) fresh.filter { span(it) > BIG } else emptyList(); if (large.isNotEmpty()) return large[random.nextInt(large.size)]
         return if (fresh.isEmpty()) null else fresh[random.nextInt(fresh.size)]
     }
+    /** How far out her hands come in a phrase and all that always follows it. */
+    private fun span(p: Phrase): Float { var most = p.reach; var one = p; while (one.next != null) { one = SaraPhrases.named.getValue(one.next!!); most = max(most, one.reach) }; return most }
     private fun follow(last: Phrase, at: Double) {
         val now = if (phraseAt < -1e8) last else last.next?.let { SaraPhrases.named.getValue(it) } ?: after ?: last
         if (now === after) after = null
-        lastBeats = last.counts.last().beats; phrase = now; phraseAt = at; danced += now.name; while (danced.size > 6) danced.removeFirst()
+        lastBeats = last.counts.last().beats; phrase = now; spans = max(span(now), after?.let(::span) ?: 0f); phraseAt = at; danced += now.name; while (danced.size > 6) danced.removeFirst()
         side[PHRASE] = if (asked != null) (if (askedSide > 0) 1f else 0f) else if (now.opens) (if (random.nextBoolean()) 1f else 0f) else side[PHRASE]; leading[PHRASE] = side[PHRASE]; lead[PHRASE] = side[PHRASE]; asked = null
         if (weight[PHRASE] < .01f) counted = null
     }
@@ -599,6 +619,14 @@ internal class SaraDance(seed: Int) {
         private const val SOFT_HAND = 20f
         private const val AHEAD = 1.0
         private const val MOVES = 47
+        /** How far to each side the hands of each move come from where she stands (metres), seen from anywhere up to 35 degrees round her. A test measures them. */
+        val REACH = floatArrayOf(
+            .44f, .42f, .49f, .56f, .70f, .65f, .75f, .68f, .50f, .46f,
+            .40f, .51f, .39f, .33f, .27f, .41f, .68f, .65f, .31f, .34f,
+            .50f, .76f, .60f, .42f, .60f, .67f, .38f, .37f, .47f, .35f,
+            .70f, .58f, .44f, .35f, 1f, .26f, .50f, .31f, .42f, .36f,
+            .55f, .43f, .55f, .36f, .96f, .00f, .80f)
+        private const val BIG = .5f
         private val ROOMY = setOf(WINGS, WING, ARCH)
         /** What the feet may do to each move. */
         private val STEPS = arrayOf(

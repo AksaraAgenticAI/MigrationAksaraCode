@@ -147,7 +147,9 @@ internal class SaraSteps {
         for (f in feet) {
             val p = round((u - f.start) / (f.end - f.start)); val up = sin(PI.toFloat() * p)
             for (i in 0..4) f.now[i] = f.from[i] + (f.to[i] - f.from[i]) * p
-            f.now[4] += up * f.arc; if (f.arc > 0 && leap == 0f) f.now[3] += up * .22f
+            // In a turn a foot goes round close to the floor and its heel stays lower, so that no knee lifts the skirt while it swings.
+            f.now[4] += up * f.arc; if (f.arc > 0 && leap == 0f) f.now[3] += up * (if (f.arc <= LOW) .05f else .22f)
+            f.now[3] = f.now[3].coerceAtMost(1.2f - .96f * abs(sin(spin / 2)))
             // A foot that stands while she turns goes round on its ball as far as a leg cannot twist.
             f.now[2] = spin + (f.now[2] - spin).coerceIn(-.75f, .75f)
         }
@@ -194,7 +196,7 @@ internal class SaraSteps {
                     // The one that carries her weight takes its place first.
                     stays.stay(); lean = stays.s * .8f }
             }
-            for (f in feet) f.arc = if (f.goes && !f.rises && !f.lands) (.02f + .16f * hypot(f.to[0] - f.from[0], f.to[1] - f.from[1])).coerceAtMost(.07f) else 0f
+            for (f in feet) f.arc = if (f.goes && !f.rises && !f.lands) (.02f + .16f * hypot(f.to[0] - f.from[0], f.to[1] - f.from[1])).coerceAtMost(if (kind == Steps.TURN && !quiet) LOW else .07f) else 0f
         }
         if (kind == Steps.TURN && quiet) { val stays = if (l.goes == r.goes) null else if (l.goes) r else l; if (stays != null) { lean = stays.s * .9f; for (f in feet) if (f !== stays) f.start = .42f } }
         // Her hips go over the foot that carries her.
@@ -237,5 +239,5 @@ internal class SaraSteps {
         }
         pose.shift += hips[0]; pose.ahead += hips[1]; pose.rise += hips[2] + .040f * high
     }
-    private companion object { const val STRIDE = .24f; const val HOME = .05f; const val BALL = .11f; const val HOP = .05f; const val LEAP_FROM = .3f; const val LEAP_TO = .95f }
+    private companion object { const val STRIDE = .24f; const val LOW = .010f; const val HOME = .05f; const val BALL = .11f; const val HOP = .05f; const val LEAP_FROM = .3f; const val LEAP_TO = .95f }
 }

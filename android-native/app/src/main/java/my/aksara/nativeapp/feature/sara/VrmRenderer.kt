@@ -285,14 +285,19 @@ internal class SaraCamera(val lens: FloatArray, val view: FloatArray, val middle
         /** What is left of the height when the camera has come close. */
         private const val CLOSE = .64f
         /** Where her own camera stands now. */
-        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, her: SaraActor) = of(rig, aspect, shot, her.wide, her.sway, her.close, her.orbit, her.pan, her.tilt, her.roll, her.lens, her.seen, her.drop, if (her.room) (her.wide / .6f).coerceAtMost(1f) else 0f)
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, her: SaraActor) = of(rig, aspect, shot, her.wide, her.sway, her.close, her.orbit, her.pan, her.tilt, her.roll, her.lens, her.seen, her.drop, if (her.room) (her.wide / .6f).coerceAtMost(1f) else 0f, her.reach)
         fun head(shot: SaraShot, her: SaraActor) = head(shot, her.wide, her.close) + her.drop
         /** The height of the picture in her metres. A narrow one steps back, so the arms stay in it; further for a dance ([arms]), which needs more room than a talk. */
         private fun high(shot: SaraShot, aspect: Float, arms: Float) = shot.height * max(1f, (shot.aspect + (DANCE.getValue(shot) - shot.aspect) * arms) / aspect)
+        /** A little room beside her hands. */
+        private const val ARMS = 1.03f
         private val DANCE = mapOf(SaraShot.WAIST to 1.05f, SaraShot.BUST to SaraShot.BUST.aspect, SaraShot.WHOLE to .85f)
-        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f, arms: Float = 0f, close: Float = 0f, orbit: Float = 0f, pan: Float = 0f, tilt: Float = 0f, roll: Float = 0f, lens: Float = 1f, seen: Float = 1f, drop: Float = 0f, above: Float = 0f): SaraCamera {
+        fun of(rig: VrmRig, aspect: Float, shot: SaraShot, wide: Float = 0f, arms: Float = 0f, close: Float = 0f, orbit: Float = 0f, pan: Float = 0f, tilt: Float = 0f, roll: Float = 0f, lens: Float = 1f, seen: Float = 1f, drop: Float = 0f, above: Float = 0f, reach: Float = .95f): SaraCamera {
             // Each moment of the way makes her smaller by the same part.
-            val high = rig.scale * high(shot, aspect, arms) * (high(SaraShot.WHOLE, aspect, arms) / high(shot, aspect, arms)).pow(wide) * CLOSE.pow(close * (1 - wide)) * seen
+            val near = high(shot, aspect, arms) * (seen + arms * ((seen + .94f + kotlin.math.sqrt((seen - .94f) * (seen - .94f) + .004f)) / 2 - seen)); val calm = high(SaraShot.WHOLE, aspect, 0f) * seen
+            // In a dance as high as the take wants it, or as the room for her hands needs; one goes softly over into the other.
+            val want = SaraShot.WHOLE.height * seen; val need = 2 * ARMS * reach / aspect; val dance = (want + need + kotlin.math.sqrt((want - need) * (want - need) + .01f)) / 2
+            val high = rig.scale * near * (calm * (dance / calm).pow(arms) / near).pow(wide) * CLOSE.pow(close * (1 - wide))
             // A wider lens stands nearer, so that she stays as large; what is behind and before her changes.
             val angle = FOV * lens; val far = high / 2 / kotlin.math.tan(angle * Math.PI.toFloat() / 360)
             val below = high * (.5f - head(shot, wide, close) - drop)

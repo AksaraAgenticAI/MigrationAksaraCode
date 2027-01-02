@@ -7,7 +7,7 @@ import org.junit.Test
 
 /** The camera round Sara: it moves in takes, and whatever it does she stays in the picture, covered, and looks at who is there. */
 class SaraCameraTest {
-    private companion object { val sara by lazy { VrmModel.read(File("src/main/assets/sara/sara.vrm").readBytes()) }; const val DT = 1 / 30f; val WHOLE = setOf(Take.ARC, Take.TRACK, Take.SIDE, Take.COUNTER) }
+    private companion object { val sara by lazy { VrmModel.read(File("src/main/assets/sara/sara.vrm").readBytes()) }; const val DT = 1 / 30f; val WHOLE = setOf(Take.ARC, Take.PULL, Take.COUNTER, Take.WIDE) }
     private val beats = SongBeat(IntArray(400) { it * 540 }, IntArray(20) { it * 4 }, FloatArray(200) { if (it % 40 in 12..34) 1f else .5f }, floatArrayOf(.6f, .6f, .5f, .4f, 0f))
     private fun spot(rig: VrmRig, bone: String) = sara.bones.getValue(bone).let { rig.world.copyOfRange(it * 16 + 12, it * 16 + 15) }
     private fun dance(kind: Dance, seconds: Int, seed: Int, each: (Int, SaraActor, VrmRig) -> Unit) {
@@ -27,12 +27,12 @@ class SaraCameraTest {
                 val face = cam.seen(spot(rig, "head"), .06f * rig.scale); most("face aside", abs(face[0]) - .80f); most("face high", cam.seen(spot(rig, "head"), .21f * rig.scale)[1] - 1f); most("face low", -face[1] - .1f)
                 for (hand in listOf("leftMiddleDistal", "rightMiddleDistal")) { val at = cam.seen(spot(rig, hand)); most("hand aside", abs(at[0]) - 1.05f); most("hand high", at[1] - 1.06f) }
                 // The takes that are there to show all of her, once the one before has gone.
-                if (actor.wide > .97f && actor.seen > .92f && actor.drop < .035f && actor.director.take in WHOLE) for (foot in listOf("leftFoot", "rightFoot")) { val at = cam.seen(spot(rig, foot), -.06f * rig.scale); most("foot low", -at[1] - 1f); most("foot aside", abs(at[0]) - 1f) }
+                if (actor.wide > .97f && actor.seen > .92f && actor.drop < .01f && actor.director.take in WHOLE) for (foot in listOf("leftFoot", "rightFoot")) { val at = cam.seen(spot(rig, foot), -.06f * rig.scale); most("foot low", -at[1] - 1f); most("foot aside", abs(at[0]) - 1f) }
                 // Never below her hips and never looking up at her, in any picture that shows them.
                 assertTrue("camera at ${cam.height()} of ${rig.hips}", actor.wide < .6f || cam.height() > rig.hips - .02f * rig.scale); assertTrue(actor.tilt >= 0f) } }
             worst.filterValues { it.first > 0 }.forEach { (what, v) -> out += "$kind $seed $what $v" } }
         assertTrue(out.joinToString("\n"), out.isEmpty())
-        for (take in Take.entries.filter { it.ordinal <= Take.VERSE_NEAR.ordinal }) assertTrue("$take is never seen: $takes", take in takes)
+        for (take in Take.entries.filter { it.dances }) assertTrue("$take is never seen: $takes", take in takes)
     }
 
     @Test fun `wherever a finger leads her her face stays in the picture`() {
@@ -60,13 +60,33 @@ class SaraCameraTest {
                 if (order.lastOrNull() != actor.director.take) { order += actor.director.take; beat += frame / 30.0 }
                 old?.let { o -> val v = FloatArray(7) { (now[it] - o[it]) * 30 }; for (i in 0..6) assertTrue("$kind $frame number $i goes at ${v[i]}", abs(v[i]) < .75f); speed?.let { s -> for (i in 0..6) assertTrue("$kind $frame number $i jolts ${v[i] - s[i]}", abs(v[i] - s[i]) < .09f) }; speed = v }; old = now
                 left = maxOf(left, now[0]); right = minOf(right, now[0]); high = maxOf(high, now[1]); near = minOf(near, now[4]); lens = maxOf(lens, now[3]); long = minOf(long, now[3]) }
-            assertTrue("$kind $left $right", left > .40f && right < -.40f && left < .63f && right > -.63f); assertTrue("$kind high $high", high > .12f); assertTrue("$kind near $near", near < .82f); assertTrue("$kind lens $long $lens", lens > 1.25f && long < .97f)
+            assertTrue("$kind $left $right", left > .56f && right < -.56f && left < .66f && right > -.66f); assertTrue("$kind high $high", high > .12f); assertTrue("$kind near $near", near < .62f); assertTrue("$kind lens $long $lens", lens > 1.25f && long < .97f)
             assertTrue("$kind $order", order.size >= 18); assertTrue("$kind stays ${beat.zipWithNext { a, b -> b - a }.drop(1).average()}", beat.zipWithNext { a, b -> b - a }.drop(1).average() > 3) }
+    }
+
+    @Test fun `in a song she is really seen from the side and from far and near`() {
+        for (kind in Dance.entries) { var n = 0; var aside = 0; var far = 0; var chorus = 0; var small = 0; var near = 0; var body = 0f; var sum = 0f; var old = 0f; var quick = 0f
+            for (seed in 1..3) dance(kind, 200, seed) { frame, actor, rig -> if (frame > 150) { n++; val round = abs(actor.orbit); sum += round; if (round > .35f) aside++; if (round > .5f) far++; quick = maxOf(quick, abs(actor.orbit - old) * 30)
+                val cam = SaraCamera.of(rig, .5625f, SaraShot.WAIST, actor); val l = spot(rig, "leftUpperArm"); val r = spot(rig, "rightUpperArm"); val d = FloatArray(3) { l[it] - r[it] }
+                // Her shoulders stay turned away from the camera: her body does not follow it round.
+                body += kotlin.math.atan2(abs(cam.view[2] * d[0] + cam.view[6] * d[1] + cam.view[10] * d[2]), abs(cam.view[0] * d[0] + cam.view[4] * d[1] + cam.view[8] * d[2]))
+                if (actor.wide > .95f) { chorus++; val size = (cam.seen(spot(rig, "head"), .21f * rig.scale)[1] - minOf(cam.seen(spot(rig, "leftFoot"))[1], cam.seen(spot(rig, "rightFoot"))[1])) / 2; if (size < .55f) small++; if (size > .85f) near++ } }; old = actor.orbit }
+            assertTrue("$kind stands on average ${sum / n} round her", sum / n > .28f); assertTrue("$kind $aside $far of $n", aside > n * .4 && far > n * .1); assertTrue("$kind shoulders ${body / n}", body / n > .2f)
+            assertTrue("$kind small $small near $near of $chorus", small < chorus * .35 && near > chorus * .07); assertTrue("$kind $quick", quick < .62f) }
+    }
+
+    @Test fun `her hands come no farther out than each move says`() {
+        val out = HashMap<String, Float>()
+        for (kind in Dance.entries) for (seed in 1..2) dance(kind, 200, seed) { _, actor, rig -> val dance = actor.javaClass.getDeclaredField("dancing").also { it.isAccessible = true }.get(actor) as SaraDance
+            val weight = SaraDance::class.java.getDeclaredField("weight").also { it.isAccessible = true }.get(dance) as FloatArray; val move = weight.indices.maxByOrNull { weight[it] }!!
+            if (dance.turning == 0f && weight[move] > .95f) for (hand in listOf("leftMiddleDistal", "rightMiddleDistal")) for (round in listOf(-.6f, 0f, .6f)) { val p = spot(rig, hand); val far = abs((p[0] * kotlin.math.cos(round) + p[2] * kotlin.math.sin(round)) / rig.scale + actor.pan - actor.director.side)
+                val over = far - (if (move == SaraDance.PHRASE) dance.phrase!!.reach else SaraDance.REACH[move]); val name = if (move == SaraDance.PHRASE) dance.phrase!!.name else "$move"; if (over > .06f) out.merge(name, over, ::maxOf) } }
+        assertTrue("$out", out.isEmpty())
     }
 
     @Test fun `her skirt covers her from every side it is seen from`() {
         val sight = SaraSight(sara)
-        for (kind in Dance.entries) dance(kind, 60, 6) { frame, _, rig -> if (frame % 20 == 0) for (round in listOf(-.62f, -.3f, .3f, .62f)) assertEquals("$kind at $frame from $round", 0, sight.bare(rig, round)) }
+        for (kind in Dance.entries) for (seed in listOf(2, 6, 8)) dance(kind, 100, seed) { frame, _, rig -> if (frame % 10 == 0) for (round in listOf(-.66f, 0f, .66f)) assertEquals("$kind $seed at $frame from $round", 0, sight.bare(rig, round)) }
     }
 
     @Test fun `in a talk it drifts while she speaks and stands straight for who speaks to her`() {

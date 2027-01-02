@@ -207,6 +207,7 @@ internal class VrmRig(val model: VrmModel) {
         }
         spread()
     }
+    private var spunTo = 0f; private val hipAt = FloatArray(3)
     private var sunk = 0f; private val folds = FloatArray(2); private val toes = arrayOfNulls<ArmPoint>(2)
     /** Where each foot is over the floor: across, ahead, and how high. */
     val soles = FloatArray(6)
@@ -297,6 +298,10 @@ internal class VrmRig(val model: VrmModel) {
         reach("left", pose.reachWeight[0])
         reach("right", pose.reachWeight[1])
         val time = seconds.coerceIn(0f, .1f)
+        val round = (pose.spin - spunTo).let { it - 2 * PI.toFloat() * round(it / (2 * PI.toFloat())) }; spunTo = pose.spin
+        val hip3 = bones[Bone.HIPS.ordinal] * 16 + 12; val part = abs(sin(pose.spin / 2)) * CARRY
+        if (rested && round != 0f) springs.forEach { it.carry(round, hipAt[0], hipAt[2], (world[hip3] - hipAt[0]) * part, (world[hip3 + 1] - hipAt[1]) * part, (world[hip3 + 2] - hipAt[2]) * part) }
+        for (k in 0..2) hipAt[k] = world[hip3 + k]
         if (!rested) { springs.forEach { it.rest() }; repeat(90) { step(1 / 60f) }; rested = true }
         else { var left = time; while (left > 1e-4f) { val part = min(left, 1 / 60f); step(part); left -= part } }
         widen(pose.iris)
@@ -336,6 +341,8 @@ internal class VrmRig(val model: VrmModel) {
         const val FOLD = .32f
         /** How much of a thigh's movement a skirt takes over. */
         const val GIVE = .45f
+        /** How much of the way her hips go in a turn her skirt makes with them at once. */
+        const val CARRY = .7f
         val WINKS = listOf("blinkLeft" to "EYE_Joy_L", "blinkRight" to "EYE_Joy_R")
         val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry")
     }
@@ -382,6 +389,11 @@ internal class VrmRig(val model: VrmModel) {
             push[0] = if (model.first) side else -side
             push[1] = force * .30f * sin(air * 2.2 + own * 1.3).toFloat()
             push[2] = force * .25f * sin(air * 1.7 + own * .7).toFloat()
+        }
+        /** The skirt goes round with her in a turn: left behind it would open on the side it comes from. */
+        fun carry(way: Float, x: Float, z: Float, mx: Float, my: Float, mz: Float) {
+            if (within.isEmpty()) return; val c = cos(way); val s = sin(way)
+            for (a in listOf(now, before)) for (i in 0 until count) { val dx = a[i * 3] - x; val dz = a[i * 3 + 2] - z; a[i * 3] = x + c * dx + s * dz + mx; a[i * 3 + 1] += my; a[i * 3 + 2] = z - s * dx + c * dz + mz }
         }
         fun step(seconds: Float) {
             feel()
