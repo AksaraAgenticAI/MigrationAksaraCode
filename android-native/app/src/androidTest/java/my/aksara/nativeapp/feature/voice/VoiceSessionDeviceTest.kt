@@ -78,8 +78,9 @@ class VoiceSessionDeviceTest {
                     main{state=quiet.copy(phase="paused",mic=false,micLevel=0f)}
                     SystemClock.sleep(1500);shot("$theme-muted");main{state=quiet}
                 }
-                find("Voice settings").click();SystemClock.sleep(5000);shot("$theme-settings")
+                find("Voice settings").click()
                 val row=checkNotNull(device.wait(Until.findObject(By.text("Audio Device")),20_000)){"$theme: no settings"}
+                SystemClock.sleep(3000);shot("$theme-settings")
                 assertTrue("the settings stand above the bar",row.visibleBounds.bottom<=find("Mute microphone").visibleBounds.top)
                 row.click()
                 assertTrue("$theme: no devices",device.wait(Until.hasObject(By.text("Audio Diagnostics")),20_000))
@@ -100,7 +101,8 @@ class VoiceSessionDeviceTest {
             ActivityScenario.launch(VisualTestActivity::class.java).use{scenario->
                 scenario.onActivity{it.setContent{CompositionLocalProvider(LocalAksaraAppearance provides appearance){VoiceScreen(VoiceState(phase="listening",ready=true,capturingAudio=true))}}}
                 checkNotNull(device.wait(Until.findObject(By.desc("Voice settings")),20_000)).click()
-                SystemClock.sleep(5000);shot("$name-settings")
+                assertTrue("$name: no settings",device.wait(Until.hasObject(By.text("Language")),20_000))
+                SystemClock.sleep(3000);shot("$name-settings")
                 val end=checkNotNull(device.findObject(By.desc("Mute microphone"))).visibleBounds
                 val title=checkNotNull(device.findObject(By.text("Language"))){"$name: no settings"}.visibleBounds
                 assertFalse("$name: settings over the bar",android.graphics.Rect.intersects(title,end))

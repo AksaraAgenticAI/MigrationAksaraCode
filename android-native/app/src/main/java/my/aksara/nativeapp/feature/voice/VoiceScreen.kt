@@ -215,6 +215,9 @@ private fun Modifier.voiceBehind(panel:State<androidx.compose.ui.geometry.Rect>,
         val own=place[0]?.takeIf{it.isAttached}?.boundsInRoot()
         if(risen>.002f&&own!=null)panel.value.translate(-own.left,-own.top).let{
             drawRoundRect(Color.Black,it.topLeft,it.size,androidx.compose.ui.geometry.CornerRadius(28.dp.toPx()),alpha=risen,blendMode=BlendMode.DstOut)
+            // Nor is the hem of her dress seen between the settings and the bar.
+            val below=it.top+28.dp.toPx()
+            if(below<size.height)drawRect(Color.Black,androidx.compose.ui.geometry.Offset(0f,below),androidx.compose.ui.geometry.Size(size.width,size.height-below),alpha=risen,blendMode=BlendMode.DstOut)
         }
     }
 }
