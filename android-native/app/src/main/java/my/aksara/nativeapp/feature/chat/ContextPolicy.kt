@@ -219,7 +219,7 @@ object ContextPolicy {
             " => "+line.substringAfter(" => ").trim().replace(whitespace," ")
     }
 
-    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false,dreamingSources:Set<String> = emptySet(),earlier:List<String> = emptyList()):String {
+    fun selectMemory(notes:String,question:String,ledger:my.aksara.nativeapp.core.storage.LearningLedger?=null,semanticTopics:List<String> = emptyList(),enabled:Boolean=true,semanticFactTopics:List<String> = emptyList(),availableChars:Int?=null,localOnly:Boolean=false,dreamingSources:Set<String> = emptySet(),earlier:List<String> = emptyList(),nearAnswers:List<String>?=null):String {
         if(!enabled||NativeSemanticRetrieval.isPrivate(question))return ""
         val questionTokens=tokens(question)+tokens(MalaySlang.spelled(question))
         val target=expandConceptTokens(questionTokens)
@@ -315,7 +315,7 @@ object ContextPolicy {
         }.filter{it.third>0}.sortedWith(compareByDescending<Triple<Int,String,Int>>{it.third}.thenBy{it.first})
             .forEach{add(it.second)}
         // Last, so an earlier AI answer never takes the place of something the owner said.
-        if(dreamingSources.isNotEmpty())DreamingKnowledge.relevant(notes,question,dreamingSources).forEach(::add)
+        if(dreamingSources.isNotEmpty())DreamingKnowledge.relevant(notes,question,dreamingSources,nearAnswers).forEach(::add)
         return selected.joinToString("\n")
     }
 }

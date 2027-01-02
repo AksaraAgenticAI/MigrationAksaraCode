@@ -347,6 +347,8 @@ def outside(p):
             p = back @ ((q/d if d < 1 else q)+centre)
     return p
 
+FLAT = {-1:-58,1:22}
+
 def stand(name,c):
     """Put him into one moment of an act."""
     body = rig.pose.bones['body']
@@ -354,7 +356,9 @@ def stand(name,c):
     turn('body',c['bp'],c['br'],c['bt'])
     air = c['breath']*c['air']
     lift = c['hipz']
-    body.scale = (1+.008*air-.35*lift,1+.016*air-.35*lift,1+.012*air+.7*lift)
+    give = c['squash']
+    body.scale = (1+.008*air-.35*lift+.10*give,1+.016*air-.35*lift+.06*give,1+.012*air+.7*lift-.13*give)
+    rig.pose.bones['head'].scale = (1+.045*give,1,1-.065*give)
     turn('head',c['hp']-.5*air,c['hr'],c['ht'])
     tool = rig.pose.bones['tool']
     turn('tool',0,c['toolr'],0)
@@ -363,6 +367,8 @@ def stand(name,c):
     for i,k in ((-1,'L'),(1,'R')):
         base,mid,tip = c['ear'+k]*-i,c['mid'+k],c['tip'+k]
         base *= .55 if i < 0 else 1
+        # Laid flat, the upright ear goes down to its side and the floppy one comes close to the cheek.
+        base += FLAT[i]*c['fold'+k]
         turn(f'ear{i}',c['flap'+k]*1.2,base,c['swivel'+k])
         turn(f'earMid{i}',c['flap'+k]*1.4,.55*mid+.5*(mid-base),0)
         turn(f'earTip{i}',c['flap'+k]*1.6,.35*mid+.9*(tip-mid),0)
@@ -370,7 +376,7 @@ def stand(name,c):
         turn(f'foot{i}',-f,-i*(4+.3*f),i*.2*f)
         for d in (-1,0,1):
             turn(f'foot{i}_toe{d}',-c['toes'+k]-.25*f,d*(2+.35*abs(c['toes'+k])),0)
-            turn(f'wrist{i}_toe{d}',c['curl'+k]*(1-.12*abs(d)),d*(1+9*c['spread'+k]),0)
+            turn(f'wrist{i}_toe{d}',c['curl'+k]*(1-.12*abs(d))+c[f'd{d+1}{k}'],d*(1+9*c['spread'+k]),0)
         turn(f'wrist{i}',c['wrist'+k],0,i*5*c['spread'+k])
     turn('tail',0,.45*c['tail0']+c['tailup'],0)
     for n in range(1,6):
@@ -413,8 +419,10 @@ def stand(name,c):
             keys[key].value = v
         lx,lz = c['lookx'],c['lookz']
         eyes[0 if k=='L' else 1].location = (x+.036*lx,-.646+.010*abs(lx),1.64+.026*lz)
+        size = 1+(.16 if c['bead']>0 else .34)*c['bead']
+        eyes[0 if k=='L' else 1].scale = (.152*size,.086,.172*size)
         glint.location = (x-.044+.088*lx,-.727+.018*abs(lx)+.010*abs(lz),1.695+.058*lz-.05*c['half']*open_)
-        bright = max(0,1-2*max(shut,happy))*(1+.22*c['wide']+.3*c['sad'])
+        bright = max(0,1-2*max(shut,happy))*(1+.22*c['wide']+.3*c['sad'])*(1+(.3 if c['bead']>0 else .25)*c['bead'])
         glint.scale = Vector((.035,.014,.034))*max(1e-4,bright)
     for cheek,glow in zip(cheeks,glows):
         w = min(1,max(0,c['blush']))

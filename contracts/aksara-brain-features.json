@@ -143,6 +143,13 @@
    "core": true
   },
   {
+   "name": "Graph",
+   "section": "aksara-graph",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/graph/GraphScreen.kt"
+   ]
+  },
+  {
    "name": "E5-Small",
    "section": "askesis-memory",
    "source": [
@@ -211,6 +218,14 @@
    "source": [
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/sara/SaraStage.kt",
     "android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/SaraPage.kt"
+   ]
+  },
+  {
+   "name": "Menari ikut jari",
+   "section": "sara-dance",
+   "source": [
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/sara/SaraPhrases.kt",
+    "android-native/app/src/main/java/my/aksara/nativeapp/feature/sara/SaraDirector.kt"
    ]
   },
   {

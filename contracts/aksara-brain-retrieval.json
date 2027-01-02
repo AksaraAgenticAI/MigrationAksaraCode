@@ -67,9 +67,9 @@
    },
    "ranked": [
     "dreaming-memory",
+    "aksara-graph",
     "memory-control",
-    "askesis-memory",
-    "memory-retrieval"
+    "askesis-memory"
    ]
   },
   {
@@ -202,7 +202,8 @@
     "first": "connectors-catalogue"
    },
    "ranked": [
-    "connectors-catalogue"
+    "connectors-catalogue",
+    "aksara-graph"
    ]
   },
   {
@@ -712,7 +713,7 @@
     "askesis-memory",
     "local-runtimes",
     "offline-use",
-    "dreaming-memory"
+    "aksara-graph"
    ]
   },
   {
@@ -734,6 +735,7 @@
    "ranked": [
     "dreaming-memory",
     "askesis-memory",
+    "aksara-graph",
     "memory-control"
    ]
   },
@@ -1311,8 +1313,8 @@
    "ranked": [
     "offline-use",
     "aksara-overview",
-    "app-update",
-    "voice-audio"
+    "voice-audio",
+    "app-update"
    ]
   },
   {
@@ -1322,9 +1324,7 @@
     "first": "offline-use"
    },
    "ranked": [
-    "offline-use",
-    "askesis-memory",
-    "execution-lifecycle"
+    "offline-use"
    ]
   },
   {
@@ -1389,7 +1389,8 @@
     ]
    },
    "ranked": [
-    "askesis-memory"
+    "askesis-memory",
+    "aksara-graph"
    ]
   },
   {
@@ -1552,8 +1553,8 @@
    "ranked": [
     "sara-origin",
     "bisik-identity",
-    "sara-character",
-    "open-source-journal"
+    "sara-dance",
+    "sara-character"
    ]
   },
   {
@@ -2153,6 +2154,31 @@
    ]
   },
   {
+   "id": "graph-memory-ms",
+   "question": "Macam mana nak tengok graf memori dan bagaimana dua ingatan bersambung?",
+   "expect": {
+    "first": "aksara-graph"
+   },
+   "ranked": [
+    "aksara-graph",
+    "integrated-apps",
+    "askesis-memory",
+    "memory-control"
+   ]
+  },
+  {
+   "id": "graph-explore-en",
+   "question": "What does the memory graph show and how do memories connect?",
+   "expect": {
+    "first": "aksara-graph"
+   },
+   "ranked": [
+    "aksara-graph",
+    "memory-retrieval",
+    "memory-control"
+   ]
+  },
+  {
    "id": "journal-owner-lock-ms",
    "question": "Apa itu Open Source Journal?",
    "expect": {
@@ -2161,6 +2187,7 @@
    "ranked": [
     "open-source-journal",
     "settings-map",
+    "aksara-graph",
     "explore-content"
    ]
   },
@@ -2258,9 +2285,9 @@
    },
    "ranked": [
     "sara-character",
+    "sara-dance",
     "sara-origin",
-    "integrated-apps",
-    "bisik-identity"
+    "integrated-apps"
    ]
   },
   {
@@ -2275,6 +2302,31 @@
     "linux-agent",
     "cortex-workstation",
     "adaptive-providers"
+   ]
+  },
+  {
+   "id": "sara-dance-ms",
+   "question": "Macam mana nak buat Sara menari ikut jari?",
+   "expect": {
+    "first": "sara-dance"
+   },
+   "ranked": [
+    "sara-dance",
+    "sara-character",
+    "bisik-identity",
+    "sara-origin"
+   ]
+  },
+  {
+   "id": "sara-dance-en",
+   "question": "How do I make Sara dance with my finger?",
+   "expect": {
+    "first": "sara-dance"
+   },
+   "ranked": [
+    "sara-dance",
+    "studio-antara",
+    "execution-local-media"
    ]
   }
  ]

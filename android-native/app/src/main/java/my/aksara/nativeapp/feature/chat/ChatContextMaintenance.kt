@@ -158,8 +158,8 @@ internal class ChatContextMaintenance(
         val index=live.firstOrNull()?.let(rows::get)
         val records=if(index==null)emptyList() else {
             val source=archive[index]
-            val question=archive.getOrNull(index-1)?.takeIf{it.role=="user"&&!it.incomplete}?.text.orEmpty()
-            val extracted=extract(DreamingKnowledge.Turn(source,question,before.memoryNotes))?:return null
+            val asked=archive.getOrNull(index-1)?.takeIf{it.role=="user"&&!it.incomplete}
+            val extracted=extract(DreamingKnowledge.Turn(source,asked?.text.orEmpty(),before.memoryNotes,asked))?:return null
             if(!isCurrent()||savedContext!=before)return null
             extracted
         }

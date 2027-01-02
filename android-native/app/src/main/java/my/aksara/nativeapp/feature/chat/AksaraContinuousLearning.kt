@@ -83,10 +83,10 @@ internal object AksaraContinuousLearning {
             val again=now.map{it.substringBefore('@')}.toSet()
             return earlier.orEmpty().filterNot{it.substringBefore('@') in again}+now
         }
-        val new=refs(last?.added,learned+changed.filter{line->entries[line]?.let(MemoryBook::ref)?.substringBefore('@') in last?.added.orEmpty().map{it.substringBefore('@')}}).distinct().takeLast(LearningLedger.MAX_REFS)
+        val new=refs(last?.added,learned+changed.filter{line->entries[line]?.let(MemoryBook::ref)?.substringBefore('@') in last?.added.orEmpty().map{it.substringBefore('@')}}).distinct()
         val record=DreamRecord(now,read+(last?.read?:0),learned.size+(last?.learned?:0),changed.size+(last?.changed?:0),
-            new,refs(last?.revised,changed).distinct().filterNot{it in new}.takeLast(LearningLedger.MAX_REFS))
-        val dreams=((if(last==null)after.learning.dreams else after.learning.dreams.dropLast(1))+record).takeLast(LearningLedger.MAX_DREAMS)
+            new,refs(last?.revised,changed).distinct().filterNot{it in new})
+        val dreams=((if(last==null)after.learning.dreams else after.learning.dreams.dropLast(1))+record)
         return after.copy(learning=after.learning.copy(dreams=dreams))
     }
     private const val ONE_DREAM_MS=30L*60*1000
@@ -125,7 +125,7 @@ internal object AksaraContinuousLearning {
                 prior==null->{created++;SkillRecord(topic,lesson,updatedAt=now,origin=origin)}
                 prior.lesson==lesson->prior
                 else->{changes++;prior.copy(topic=topic,lesson=lesson,revision=prior.revision+1,
-                    uses=0,positive=0,negative=0,updatedAt=now,previous=(prior.previous+prior.lesson).takeLast(3),origin=origin)}
+                    uses=0,positive=0,negative=0,updatedAt=now,previous=prior.previous+prior.lesson,origin=origin)}
             }
         }
         val factKeys=NativeMemoryIntegrity.factKeys(s.memoryNotes)
@@ -147,7 +147,7 @@ internal object AksaraContinuousLearning {
             l.skills.count{it.updatedAt>0&&now-it.updatedAt>staleMs},s.memoryNotes.length,l.events.takeLast(8).reversed(),
             l.skills.map{SkillMetric(it.topic,it.revision,it.uses,it.positive,it.negative,it.updatedAt>0&&now-it.updatedAt>staleMs,it.retired)},
             l.samples.filter{it.at in (now-86_400_000L)..now},l.skillChecks,l.skillPasses,if(l.reviewDay==now/86_400_000L)l.dailyReviews else 0, evidenceLinks=l.evidenceLinks.takeLast(48), factStamps=l.factStamps,
-            pendingSources=l.pendingMemorySources.size+l.pendingDreamingAnswers.size,dreams=l.dreams,pendingMemory=l.pendingMemorySources)
+            pendingSources=l.pendingMemorySources.size+l.pendingDreamingAnswers.size,dreams=l.dreams,pendingMemory=l.pendingMemorySources,topics=l.topics)
     }
     fun canReview(s:SavedConversationContext,now:Long=System.currentTimeMillis()):Boolean =
         s.memoryEnabled && s.adaptiveDrafts.size<12 && (s.learning.lastAttemptAt==0L||now-s.learning.lastAttemptAt>=60_000L) &&
@@ -291,6 +291,7 @@ data class LearningSnapshot(
     val samples:List<LearningSample> = emptyList(),val skillChecks:Int=0,val skillPasses:Int=0,val dailyReviews:Int=0,
     val evidenceLinks:List<EvidenceLink> = emptyList(),val factStamps:List<FactStamp> = emptyList(),val pendingSources:Int=0,
     val dreams:List<DreamRecord> = emptyList(),
+    val topics:Map<String,String> = emptyMap(),
     /** Messages that nothing has been read from yet. */
     val pendingMemory:List<String> = emptyList()
 )

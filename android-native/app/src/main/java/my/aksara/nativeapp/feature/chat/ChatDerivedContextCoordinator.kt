@@ -200,9 +200,29 @@ internal class ChatDerivedContextCoordinator(
                     if(progress.remaining>0)return@withLock progress
                     indexedContextFingerprint=fingerprint
                 }
-                engine.prepareSemanticDreaming(notes,true){DreamingAvailability.idle&&NativeResourceGovernor.allowEmbeddingWork(app)}
+                val allowed={DreamingAvailability.idle&&NativeResourceGovernor.allowEmbeddingWork(app)}
+                val facts=engine.prepareSemanticDreaming(notes,true,allowed)
+                if(facts.remaining>0)return@withLock facts
+                val sources=stamps.filter{!it.forgotten&&it.sourceMessageId.isNotBlank()}.associate{NativeMemoryIntegrity.topicKey(it.topic) to it.sourceMessageId}
+                engine.prepareMeanings(notes,askedWords(archive),sources,allowed).let{it.copy(indexed=it.indexed+facts.indexed)}
             }
         }
+    }
+
+    /** What was asked, by the message it was asked in and by the answer to it. */
+    private fun askedWords(archive:List<Message>):Map<String,String> = buildMap{
+        archive.forEachIndexed{at,row->
+            if(row.role=="user")put(row.id,row.text)
+            else archive.getOrNull(at-1)?.takeIf{it.role=="user"}?.let{put(row.id,it.text)}
+        }
+    }
+
+    /** What the notes are about, and which are close in meaning. Null while that is still being worked out. */
+    suspend fun subjects(notes:String):Map<String,String>? = derivedIndexMutex.withLock{
+        if(unavailable())null else withContext(Dispatchers.Default){unifiedContextEngine?.subjects(notes)}
+    }
+    suspend fun closeNotes(notes:String):List<Triple<String,String,Float>> = derivedIndexMutex.withLock{
+        if(unavailable())emptyList() else withContext(Dispatchers.Default){unifiedContextEngine?.close(notes)}.orEmpty()
     }
 
     suspend fun extractDreamingKnowledge(source:DreamingKnowledge.Turn,isCurrent:()->Boolean):List<DreamingKnowledge.Entry>? {

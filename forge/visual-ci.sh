@@ -126,13 +126,13 @@ if [[ "$part" != capture ]]; then
   recording_pid="$(tr -d '\r' < "$out/screenrecord.pid")"
   [[ "$recording_pid" =~ ^[0-9]+$ ]] || { echo "Could not start Android screenrecord" >&2; exit 1; }
   sleep 2
-  suites=(VisualHostLifecycleTest LiquidGlassOpticalGateTest NativeSessionPersistenceTest VoiceDetectorDeviceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest InteractiveMotionTest feature.chat.ChatEdgeUiTest feature.sara.SaraOnScreenTest feature.voice.VoiceSessionDeviceTest feature.chat.SheetsOnScreenTest
+  suites=(VisualHostLifecycleTest LiquidGlassOpticalGateTest NativeSessionPersistenceTest VoiceDetectorDeviceTest KeptTypefacesTest StreamSavedStateDeviceTest UnifiedNotificationEngineTest WorkspaceTouchRegressionTest InteractiveMotionTest feature.chat.ChatEdgeUiTest feature.sara.SaraOnScreenTest feature.voice.VoiceSessionDeviceTest feature.voice.VoicePageLightTest feature.voice.VoicePageDarkAndGlassTest feature.chat.SheetsOnScreenTest
     PortalLayoutTest BisikBrandingDeviceTest ConcatAppearanceDeviceTest ChatJourneyTest feature.chat.AdaptiveProvidersUiTest CameraPermissionJourneyTest
     CortexComposerPositionTest VisualEffectsTest DashboardAppsOpenTest AndromedaAppearanceDeviceTest MochyAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdLightSetupTest AppearanceColdLightVerificationTest AppearanceColdDarkSetupTest AppearanceColdDarkVerificationTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest MusicNotificationTest feature.chat.MarkdownScrollTest SelectedTextTest feature.card.PoemCardTest
-    feature.backup.BackupRestoreTest RestoreRecoveryDeviceTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest)
-  # Two suites take half of the time. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
+    feature.backup.BackupRestoreTest RestoreRecoveryDeviceTest feature.library.BookListenTest feature.chat.DreamingMemoryUiTest feature.graph.GraphUiTest)
+  # The suites are divided by how long they take. Parts 2 and 3 name what they run; part 1 is everything else, so a new suite always runs.
   # The water is drawn on the CPU here, so it goes after a short suite: right after boot Android itself is still busy.
-  second=(MusicNotificationTest VisualEffectsTest)
+  second=(MusicNotificationTest VisualEffectsTest feature.graph.GraphUiTest)
   third=(DashboardAppsOpenTest AndromedaAppearanceDeviceTest MochyAppearanceDeviceTest AppearanceSnapshotContractTest AppearanceColdLightSetupTest AppearanceColdLightVerificationTest AppearanceColdDarkSetupTest AppearanceColdDarkVerificationTest AppearanceColdRestartSetupTest AppearanceColdRestartVerificationTest feature.chat.AdaptiveProvidersUiTest feature.chat.DreamingMemoryUiTest)
   case "$part" in
     suites-1)

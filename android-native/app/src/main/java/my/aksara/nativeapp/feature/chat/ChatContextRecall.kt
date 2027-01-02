@@ -18,6 +18,8 @@ internal class ChatContextRecall(private val host: ChatTurnHost) {
         val skillTopics: List<String> = emptyList(),
         val engine: UnifiedContextEngine? = null,
         val corpus: List<Message> = emptyList(),
+        /** See [UnifiedContextEngine.RetrievedContext.answerNotes]. */
+        val answerNotes: List<String>? = null,
     )
 
     private val state get() = host.state
@@ -57,7 +59,7 @@ internal class ChatContextRecall(private val host: ChatTurnHost) {
             state.update { it.copy(lastSemanticMatches = retrieval.semanticMatches.size, lastGraphMatches = retrieval.graphMatches.size) }
             Selection(ConversationTurns.withoutOpenQuestions(retrieval.history),
                 (retrieval.memoryTopics + ContextPolicy.semanticFactTopics(notes, retrieval.semanticMatches, savedContext.learning.factStamps)).distinct(),
-                retrieval.skillTopics, engine, corpus)
+                retrieval.skillTopics, engine, corpus, retrieval.answerNotes)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { host.derivedContext.resetEngine(); plain }
         catch (_: LinkageError) { host.derivedContext.resetEngine(); plain }

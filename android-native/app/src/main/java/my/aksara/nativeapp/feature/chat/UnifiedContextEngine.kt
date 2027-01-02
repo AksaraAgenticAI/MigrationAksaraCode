@@ -33,12 +33,20 @@ internal class UnifiedContextEngine(
         val graphMatches: List<Message> = emptyList(),
         val memoryTopics:List<String> = emptyList(),
         val skillTopics:List<String> = emptyList(),
+        /** Notes from earlier answers that are about the question, nearest first. Null when that could not be told. */
+        val answerNotes:List<String>? = null,
         val rankingPerformed:Boolean = true
     )
 
     // The same encrypted vector table and E5 runtime also serve canonical
     // note sources. A namespace prevents note matches crowding archive recall.
     private val canonicalNamespace="mem:"+hash(modelVersion)
+    private val meaningNamespace="meaning:"+hash(modelVersion)
+    private val subjectNamespace="subject:"+hash(modelVersion)
+    private val meaning=MemoryMeaning(embeddingRuntime,{vectorIndex.vector("subject:"+hash(it),subjectNamespace)},
+        {question,vector->vectorIndex.upsert("subject:"+hash(question),subjectNamespace,vector)})
+    /** The subject of every note that was read, empty when it has none. */
+    private val meaningsIndexed=mutableMapOf<String,String>()
     private val canonicalIndexed=mutableSetOf<String>()
     /** Hashes of the note rows on disk, null until read. A note is stored under the digest of its own words, so a
      * readable row of an earlier process is exactly the vector that would be made again. */
@@ -47,7 +55,11 @@ internal class UnifiedContextEngine(
     private val readableRows=mutableSetOf<String>()
     private val dreamingKnowledge by lazy { DreamingKnowledge.Extractor(embeddingRuntime) }
     suspend fun extractDreamingKnowledge(source:DreamingKnowledge.Turn,allowWork:()->Boolean):List<DreamingKnowledge.Entry> =
-        withContext(Dispatchers.IO){dreamingKnowledge.extract(source,allowWork)}
+        withContext(Dispatchers.IO){
+            // Without it an idea could not be told from a request, and the message is read only once.
+            if(source.asked!=null&&!meaning.prepare(allowWork))throw InterruptedException("Dreaming yielded to foreground work")
+            dreamingKnowledge.extract(source,allowWork)+source.asked?.let{DreamingKnowledge.ideas(it,meaning::isIdea)}.orEmpty()
+        }
     private val canonicalAssociated=mutableSetOf<String>()
     private data class Neighbor(val id:String,val score:Float)
     private val canonicalNeighbors=mutableMapOf<String,List<Neighbor>>()
@@ -170,7 +182,7 @@ internal class UnifiedContextEngine(
      */
     private fun missingFromIndex(pairs:List<Pair<Message,Message>>):List<Pair<Message,Message>>{
         val stored=vectorIndex.contents(modelVersion)
-        vectorIndex.retainModelVersions(setOf(modelVersion,canonicalNamespace))
+        vectorIndex.retainModelVersions(setOf(modelVersion,canonicalNamespace,meaningNamespace,subjectNamespace))
         if(stored.isEmpty()){
             readableRows.clear()
             graphStore?.clear()
@@ -212,6 +224,68 @@ internal class UnifiedContextEngine(
         DreamingProgress(index.indexed+associated.indexed,associated.remaining)
     }
 
+    /** Everything that is known, each with the message it came from: what the owner said and what earlier answers said. */
+    private data class Known(val id:String,val ref:String,val text:String,val source:String,val answer:Boolean)
+    private fun known(notes:String,sources:Map<String,String>)=MemoryBook.entries(notes).mapNotNull{entry->
+        val text=if(entry.dream!=null)entry.text else entry.line.substringAfter("] ")
+        val topic=NativeMemoryIntegrity.topicKey(entry.topic)
+        if(!NativeMemoryIntegrity.eligibleNote(text)||NativeSemanticRetrieval.blocksMemory(text))null
+        else Known("meaning:"+hash(entry.line.takeIf{entry.dream==null}?:(entry.dream!!.source+"\u0000"+text)),MemoryBook.subjectRef(entry),text,
+            entry.dream?.source?:sources[topic].orEmpty(),entry.dream!=null)
+    }
+
+    /** The meaning of each note, read together with the words it came from. [asked] has those words by message id: the
+     * question before an answer, or the owner's own message. [sources] has the message of each owner fact. */
+    suspend fun prepareMeanings(notes:String,asked:Map<String,String>,sources:Map<String,String> = emptyMap(),
+        allowWork:()->Boolean={true}):DreamingProgress=withContext(Dispatchers.IO){
+        val started=System.nanoTime()
+        fun time()=allowWork()&&System.nanoTime()-started<1_200_000_000L
+        if(!meaning.ready&&!meaning.prepare(::time))return@withContext DreamingProgress(1,1)
+        val entries=known(notes,sources)
+        val live=entries.associateBy{hash(it.id)}
+        meaningsIndexed.keys.retainAll(live.keys)
+        val stored=vectorIndex.contents(meaningNamespace).keys
+        // A note that was changed or forgotten leaves no vector behind.
+        stored.filterNot{it in live}.takeIf{it.isNotEmpty()}?.let(vectorIndex::deleteHashes)
+        var indexed=0
+        for((row,entry) in live){
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if(row in meaningsIndexed)continue
+            if(!time())break
+            val vector=(if(row in stored)vectorIndex.vector(entry.id,meaningNamespace) else null)
+                ?:meaning.of(entry.text,asked[entry.source].orEmpty()).also{vectorIndex.upsert(entry.id,meaningNamespace,it)}
+            meaningsIndexed[row]=meaning.subject(vector)?.id.orEmpty()
+            indexed++
+        }
+        DreamingProgress(indexed,live.keys.count{it !in meaningsIndexed})
+    }
+
+    /** What each note is plainly about, by its reference in [MemoryBook]. Null until every note was read; a note that is not
+     * plainly about one subject is not in it. */
+    fun subjects(notes:String):Map<String,String>?{
+        val entries=known(notes,emptyMap())
+        if(!meaning.ready||entries.any{hash(it.id) !in meaningsIndexed})return null
+        return entries.mapNotNull{entry->meaningsIndexed[hash(entry.id)]?.takeIf{it.isNotEmpty()}?.let{entry.ref to it}}.toMap()
+    }
+
+    /** Notes that are close in meaning, each pair once with how close. Nearness is no evidence that one follows from the other. */
+    suspend fun close(notes:String):List<Triple<String,String,Float>> {
+        val entries=known(notes,emptyMap()).mapNotNull{entry->vectorIndex.vector(entry.id,meaningNamespace)?.let{entry.ref to it}}
+        val context=kotlinx.coroutines.currentCoroutineContext()
+        return MemoryMeaning.close(entries,subjects(notes).orEmpty()){context.ensureActive()}
+    }
+
+    /** Null until the meanings are ready, so that the words alone decide meanwhile. */
+    private fun nearAnswerNotes(notes:String,questions:List<FloatArray>):List<String>?{
+        if(!meaning.ready||meaningsIndexed.isEmpty())return null
+        val entries=known(notes,emptyMap()).filter{it.answer}.associate{hash(it.id) to it.text}
+        if(entries.isEmpty())return emptyList()
+        val best=HashMap<String,Float>()
+        for(question in questions)vectorIndex.search(meaning.of(question),meaningNamespace,meaningsIndexed.size)
+            .filter{it.similarity.isFinite()&&it.similarity>=MemoryMeaning.ANSWERS}.forEach{best.merge(it.sourceIdHash,it.similarity,::maxOf)}
+        return best.entries.sortedWith(compareByDescending<Map.Entry<String,Float>>{it.value}.thenBy{it.key}).mapNotNull{entries[it.key]}
+    }
+
     // Must be called under the same derived-index mutex as a physical clear.
     internal fun invalidateCanonicalIndex(){
         canonicalIndexed.clear()
@@ -219,6 +293,7 @@ internal class UnifiedContextEngine(
         readableRows.clear()
         canonicalAssociated.clear()
         canonicalNeighbors.clear()
+        meaningsIndexed.clear()
         resetIdleArchive()
     }
 
@@ -362,7 +437,7 @@ internal class UnifiedContextEngine(
         // Empty or fully excluded history is normal for a fresh chat. No graph,
         // vector or encoder call can recover an eligible source when there are
         // no complete eligible pairs or canonical notes/skills.
-        if(pairsBySource.isEmpty()&&canonicalEntries(memoryNotes).isEmpty()){
+        if(pairsBySource.isEmpty()&&canonicalEntries(memoryNotes).isEmpty()&&meaningsIndexed.isEmpty()){
             return@withContext RetrievedContext(ContextPolicy.selectHistory(activeHistory,question,maxHistoryChars,maxHistoryTurns),
                 emptyList(),ContextPolicy.selectMemory(memoryNotes,question),rankingPerformed=false)
         }
@@ -380,6 +455,7 @@ internal class UnifiedContextEngine(
         val canonicalMatches=noteVectors.flatMap{canonicalTopics(memoryNotes,it,maxHistoryChars)}.distinct()
         val memoryTopics=canonicalMatches.filterNot{it.startsWith(skillTopicPrefix)}
         val skillTopics=canonicalMatches.filter{it.startsWith(skillTopicPrefix)}.map{it.removePrefix(skillTopicPrefix)}
+        val answers=nearAnswerNotes(memoryNotes,noteVectors)
         val matches=vectors.flatMap{vectorIndex.search(it,modelVersion,8)}
             .filter{it.similarity>=MIN_SEMANTIC_SIMILARITY}
             .sortedByDescending{it.similarity}.distinctBy{it.sourceIdHash}
@@ -519,7 +595,8 @@ internal class UnifiedContextEngine(
             selectedMemory = ContextPolicy.selectMemory(memoryNotes,question,semanticTopics=skillTopics,semanticFactTopics=relatedTopics),
             graphMatches = graph,
             memoryTopics=relatedTopics,
-            skillTopics=skillTopics
+            skillTopics=skillTopics,
+            answerNotes=answers
         )
     }
 

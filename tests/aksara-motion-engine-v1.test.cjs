@@ -224,7 +224,7 @@ test("every Bisik clip has its state, its entrance, the shared canvas and its le
  for(const name of Object.values(routes)) assert.ok(name==="Working"||name in frames,name);
  // What goes round has an entrance, so a tool is brought once and not in every round.
  for(const name of Object.values(routes)) if(name!=="Working"&&name!=="Idle"&&!reactions.includes(name)) assert.ok(name+"In" in frames,name);
- for(const name of ["Open","Typing","Close","IdleStretch","IdlePlay","Splash"]) assert.ok(name in frames,name);
+ for(const name of ["Open","Typing","Close","IdleStretch","IdlePlay","IdleNuzzle","IdleStartle","IdlePeek","IdleWave","Splash"]) assert.ok(name in frames,name);
  assert.deepEqual(fs.readdirSync(assets).filter(f=>f.endsWith(".webp")).sort(),Object.keys(frames).map(n=>n+".webp").sort());
  for(const [name,count] of Object.entries(frames)){
   const b=fs.readFileSync(path.join(assets,name+".webp"));

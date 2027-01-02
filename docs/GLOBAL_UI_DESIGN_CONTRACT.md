@@ -390,3 +390,17 @@ Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; 
 - The settings rise from the bar, as wide as it, and the bar stays. Sara's camera comes near so that her face is seen above them. One page: two female voices, Language, Thinking Mode, Volume, Voice Speed (0.80× to 1.20×, a mark at 1.00×), Captions, Audio Device. A slider shares one line with its name. Devices and Audio Diagnostics have pages of their own; Audio Diagnostics has no icon.
 - There is no End call button. Stop in the Dynamic Island ends the conversation, and on the voice page the island always shows the conversation.
 - **No chevron `>` in Voice Chat.** A row that opens something shows its value or nothing.
+
+## Graph (owner-approved 2027-01-02)
+
+- Graph is a full-width card in Core, under Persona and Dreaming Memory and above the four model rows. It opens inside Core with the Unified Header: back at the left, Bisik in the centre, Settings at the right, no title. The bottom navigation stays.
+- Three perspectives share one selector: Memory, Open Source, Explore. No caption or explanation stands under it.
+- Nodes use warm earth tones that differ in lightness as well: topic, fact, knowledge, idea (muted plum), project and person. A chat, a shared engine and a counted list are rings. A dashed ring marks memories that disagree. A solid link says where something came from or what uses what; a dashed link says close in meaning or shared. Close in meaning is never shown as a fact.
+- A selected node, the filters and a path open as one sheet inside the page, above the bottom navigation; the graph stays in view over it. Names never cover each other or a large node.
+- Labels, legend, timeline, slider, search and switches are the shared controls and typography of Aksara.
+
+## Movement of Sara and Bisik (owner-approved 2027-01-02)
+
+- Every earlier movement, look, step and clip stays and is still seen in ordinary use. What is new comes beside it.
+- Nothing suggestive: no lying down, no wide open knees, no view or movement about the body. The skirt covers her from every side the camera goes to, and the camera never looks up at her.
+- The camera moves round, above and along with her, not only nearer and farther. Her face stays in the picture. Small stages and removed animations keep it calm.

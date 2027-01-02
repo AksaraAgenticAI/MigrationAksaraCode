@@ -3,7 +3,7 @@ package my.aksara.nativeapp.feature.sara
 import kotlin.math.*
 
 /** What her feet do to a move of the dance. */
-internal enum class Steps { HOME, SWAY, POP, TOUCH, VINE, BOUNCE, TIPTOE, MARCH, KICK, HEEL, CROSS, LUNGE, FLICK, STOMP, HOP, GIVE, TWIST, SHY, STRIDE, SWING, TURN }
+internal enum class Steps { HOME, SWAY, POP, TOUCH, VINE, BOUNCE, TIPTOE, MARCH, KICK, HEEL, CROSS, LUNGE, FLICK, STOMP, HOP, GIVE, TWIST, SHY, STRIDE, SWING, TURN, WALK, SWEEP, ROCK, PRANCE, LED, BEND }
 
 /** Where her arms are in a stance: loose, one hand on the hip that carries her, both, joined before or behind her, or one that holds the other elbow. */
 internal enum class Arms { LOOSE, HIP, HIPS, LAP, BEHIND, ACROSS }
@@ -25,7 +25,10 @@ internal enum class Stance(val lean: Float, val dip: Float, val hip: Float, vara
     BEHIND(.95f, .026f, .6f, .035f, 0f, .06f, 0f, .03f, -.15f, .05f, .75f),
     /** A step towards somebody, and one away. */
     AHEAD(-.3f, .012f, .4f, .05f, -.05f, .18f, .20f, .06f, .14f, .08f, 0f),
-    BACK(.5f, .020f, .2f, .055f, -.12f, .12f, 0f, .07f, -.02f, .16f, 0f)
+    BACK(.5f, .020f, .2f, .055f, -.12f, .12f, 0f, .07f, -.02f, .16f, 0f),
+    /** Knees bent, to lean on them, and a bow with one foot behind the other. */
+    STOOP(0f, .085f, 0f, .065f, 0f, .06f, 0f, .065f, 0f, .06f, 0f),
+    CURTSY(.75f, .070f, .1f, .03f, .03f, .15f, 0f, -.02f, -.14f, .10f, .75f)
 }
 
 /**
@@ -51,10 +54,20 @@ internal class SaraSteps {
 
     /** What she does when [Steps.HOME] leaves her alone: a stance, and the side that carries her in it. */
     var stance = Stance.EVEN; var way = 1f
+    /** Where she is to stand at rest, in metres to her left, and where she stands now. Her dances are all about the middle. */
+    var goal = 0f; /** She turns or walks without a song: her weight goes over one foot before the other leaves the floor. */
+    var quiet = false; private var origin = 0f
+    val roams get() = abs(goal - origin) > .01f
+    /** How much she walks, 0 to 1, and which foot is in front: above zero the left one. */
+    var pace = 0f; private set
+    var stride = 0f; private set
+    private var second = false
     /** At rest: both heels up, the free foot drawing on the floor with its toes, and its toes tapping. */
     var high = 0f; var swivel = 0f; var tap = 0f
     /** The free foot is to come down hard once. */
     var stamp = false
+    /** Where a finger leads her, -1 to 1 to her left. */
+    var led = 0f
     private var carry = 0f; private var sag = 0f; private var still = true; private var calm = 1f
 
     private val want = FloatArray(5); private var lean = 0f; private var dip = 0f
@@ -102,6 +115,19 @@ internal class SaraSteps {
             Steps.STRIDE -> { lean = first * (if (even) .8f else .45f); dip = if (even) .045f else .015f; put(s * (.08f + .20f * g), turn = s * .35f) }
             // A foot swings across before the other leg.
             Steps.SWING -> { lean = first * (if (even) 1f else .6f); dip = if (even) .01f else .03f; if (even && first == -s) put(-s * .07f, .22f, -s * .2f, .35f, .06f) else put(s * .075f, turn = s * .1f) }
+            // A leg goes out to the side, low and straight, on the side that leads first, and the other one carries her.
+            Steps.SWEEP -> { lean = -a * first * (if (even) 1f else .5f); dip = if (even) .02f else .04f; if (even && s == a * first) put(s * (.14f + .12f * g), .08f, s * .30f, -.30f, .035f) else if (even) false else put(s * .065f, turn = s * .12f) }
+            // From her heels to her toes, and a little from foot to foot.
+            Steps.ROCK -> { lean = .45f * first; dip = if (even) .022f else -.022f; put(s * .10f, turn = s * .2f, heel = if (even) 0f else .34f) }
+            // A knee comes up before her, and the same heel behind her.
+            Steps.PRANCE -> { lean = first; dip = .010f; if (s == -first) (if (even) put(s * .07f, .05f, 0f, .4f, .12f) else put(s * .065f, -.20f, 0f, .9f, .14f)) else if (even) put(s * .068f) else false }
+            // After a finger: both feet go where it leads, a little at a time, and her weight is over the one that is ahead.
+            Steps.LED -> { val x = (led * 5).roundToInt() / 5f; val to = if (led < 0f) -1f else 1f; lean = if (abs(x) > .15f) to * (if (even) .85f else .6f) else first * .5f; dip = if (even) .032f else .010f
+                // The foot on the side of the finger goes first, the other one follows.
+                if (even == (s == to)) put((.05f + .15f * g) * x + s * .085f, turn = s * .15f, heel = if (!even && abs(x) > .5f) .4f else 0f) else false }
+            Steps.BEND -> { lean = 0f; dip = .075f; put((.04f + .13f * g) * led + s * .095f, .0f, s * .25f) }
+            // One foot past the other when she goes the way she faces; otherwise one to the side and the other beside it.
+            Steps.WALK -> { lean = 0f; dip = .010f; put(s * .038f, turn = s * .06f) }
             Steps.TURN -> { lean = 0f; dip = .012f; if (even == (s > 0)) put(s * .07f, turn = s * .1f) else false }
         }
     }
@@ -121,12 +147,14 @@ internal class SaraSteps {
         for (f in feet) {
             val p = round((u - f.start) / (f.end - f.start)); val up = sin(PI.toFloat() * p)
             for (i in 0..4) f.now[i] = f.from[i] + (f.to[i] - f.from[i]) * p
-            f.now[4] += up * f.arc; if (f.arc > 0 && leap == 0f) f.now[3] += up * .22f
+            // In a turn a foot goes round close to the floor and its heel stays lower, so that no knee lifts the skirt while it swings.
+            f.now[4] += up * f.arc; if (f.arc > 0 && leap == 0f) f.now[3] += up * (if (f.arc <= LOW) .05f else .22f)
+            f.now[3] = f.now[3].coerceAtMost(1.2f - .96f * abs(sin(spin / 2)))
             // A foot that stands while she turns goes round on its ball as far as a leg cannot twist.
             f.now[2] = spin + (f.now[2] - spin).coerceIn(-.75f, .75f)
         }
         // Hips that go over to the other leg sink between the two.
-        hips[2] -= sag * sin(PI.toFloat() * q); calm += ((if (still && kind == Steps.HOME) 1f else 0f) - calm) * .12f
+        hips[2] -= sag * sin(PI.toFloat() * q); pace += ((if (kind == Steps.WALK) 1f else 0f) - pace) * .06f; stride = ((feet[0].now[0] - feet[1].now[0]) * sin(spin) + (feet[0].now[1] - feet[1].now[1]) * cos(spin)) / STRIDE; calm += ((if (still && kind == Steps.HOME) 1f else 0f) - calm) * .12f
         if (leap > 0f) hips[2] += leap * sin(PI.toFloat() * round((u - LEAP_FROM) / (LEAP_TO - LEAP_FROM)))
     }
 
@@ -134,13 +162,26 @@ internal class SaraSteps {
         begin = if (step - end > 1) floor(step) else end
         // Turning takes small steps, two to a beat unless the song is fast.
         // A foot that is still in the air from the last step, or a pace that is still that of a song, needs the whole beat.
-        val length = if (kind == Steps.TURN && rate < 2.6 && feet.none { it.now[4] > .01f } || kind == Steps.HOME && rate < 1.2) .5 else 1.0
+        val length = if (kind == Steps.TURN && !quiet && rate < 2.6 && feet.none { it.now[4] > .01f } || kind == Steps.HOME && rate < 1.2) .5 else 1.0
         end = begin + length; while (end <= step) end += length
+        // After half a beat of turning or standing the next step lands on a beat again, not for ever between two.
+        if (length == 1.0 && !quiet && kind != Steps.HOME) { end = floor(end + .01); if (end - begin < .9 && (rate > 1.8 || feet.any { it.now[4] > .01f })) end += 1.0 }
         val k = if (length < 1) (end * 2).roundToInt() else end.roundToInt()
         hips.copyInto(hipFrom); val angle = ahead(end - step); val c = cos(angle); val n = sin(angle)
+        // Which foot goes, and how far that takes her.
+        val walks = kind == Steps.WALK; if (kind != Steps.HOME && kind != Steps.TURN && !walks) origin = 0f
+        val far = goal - origin; val along = abs(n) > .7f; var goer = 0f; var load = 0f
+        if (walks) { goer = if (along) (if (carry > 0f) -1f else 1f) else if (second) -sign(far) else sign(far)
+            // The foot that she stands on cannot go: first her weight over the other one.
+            val (l, r) = feet; val front = (l.now[0] - r.now[0]) * sign(far)
+            // And in a walk it is always the foot behind that goes.
+            if (abs(carry) < .3f || along && abs(front) > .05f && carry * front < 0f) { goer = 0f; load = if (front > 0f) 1f else -1f }
+            else if (!along && goer * carry > 0f) { goer = 0f; load = -sign(carry) }
+            else { if (along || !second) origin += far.coerceIn(-STRIDE / 2, STRIDE / 2); second = !along && !second } } else second = false
         for (f in feet) {
-            f.now.copyInto(f.from); f.start = .25f; f.end = 1f
-            if (plan(kind, k, f.s, a, g)) { f.to[0] = c * want[0] + n * want[1]; f.to[1] = c * want[1] - n * want[0]; f.to[2] = angle + want[2]; f.to[3] = want[3]; f.to[4] = want[4]
+            f.now.copyInto(f.from); f.start = .25f; f.end = 1f; if (quiet && f.from[4] < .002f) f.from[4] = 0f
+            if (walks && f.s != goer) { f.stay(); f.to[3] = if (along && roams) .38f else 0f; continue }
+            if (plan(kind, k, f.s, a, g)) { f.to[0] = origin + c * want[0] + n * want[1]; f.to[1] = c * want[1] - n * want[0]; f.to[2] = angle + want[2]; f.to[3] = want[3]; f.to[4] = want[4]
                 // A place as good as the one she stands on is no step.
                 if (!f.goes && !f.rises && f.from[4] < .01f) { f.to[0] = f.from[0]; f.to[1] = f.from[1] } } else f.stay()
         }
@@ -155,13 +196,18 @@ internal class SaraSteps {
                     // The one that carries her weight takes its place first.
                     stays.stay(); lean = stays.s * .8f }
             }
-            for (f in feet) f.arc = if (f.goes && !f.rises && !f.lands) (.02f + .16f * hypot(f.to[0] - f.from[0], f.to[1] - f.from[1])).coerceAtMost(.07f) else 0f
+            for (f in feet) f.arc = if (f.goes && !f.rises && !f.lands) (.02f + .16f * hypot(f.to[0] - f.from[0], f.to[1] - f.from[1])).coerceAtMost(if (kind == Steps.TURN && !quiet) LOW else .07f) else 0f
         }
+        if (kind == Steps.TURN && quiet) { val stays = if (l.goes == r.goes) null else if (l.goes) r else l; if (stays != null) { lean = stays.s * .9f; for (f in feet) if (f !== stays) f.start = .42f } }
         // Her hips go over the foot that carries her.
         val on = if (lean > 0) l else r; val much = abs(lean) * (if (rests) (if (still) .92f else 1.03f) else .8f); val air = l.rises != r.rises; val down = if (l.rises) r else l
-        for (i in 0..1) { val mid = if (air) (down.to[i] * .7f + on.to[i] * .3f) else (l.to[i] + r.to[i]) / 2; hipTo[i] = (mid + (on.to[i] - mid) * much) * (if (rests) 1f else if (i == 0) .42f + .58f * ((g - .15f) / .85f) else .8f) }
+        val on1 = if (load != 0f) .9f else .68f
+        for (i in 0..1) { val mid = if (air) (down.to[i] * .7f + on.to[i] * .3f) else (l.to[i] + r.to[i]) / 2; val o = if (i == 0) origin else 0f; 
+            // In a walk she is already on her way over the foot that comes down: it carries her next.
+            hipTo[i] = if (walks) (if (goer == l.s || load > 0f) l.to[i] * on1 + r.to[i] * (1 - on1) else r.to[i] * on1 + l.to[i] * (1 - on1)) else o + (mid + (on.to[i] - mid) * much - o) * (if (rests) 1f else if (i == 0) .42f + .58f * ((g - .15f) / .85f) else .8f) }
         hipTo[2] = -dip; if (rests && abs(lean - carry) > .5f) sag = .007f
-        carry = lean
+        carry = if (walks) (if (goer == 0f) load else goer) else lean
+        if (walks) { sag = -.010f; for (f in feet) if (f.arc > 0f) { f.arc = .035f; f.start = .2f } }
     }
     /** At rest a foot is free to go only when the other one carries her: first her weight, then the step. */
     private fun rest(l: Foot, r: Foot) {
@@ -193,5 +239,5 @@ internal class SaraSteps {
         }
         pose.shift += hips[0]; pose.ahead += hips[1]; pose.rise += hips[2] + .040f * high
     }
-    private companion object { const val HOME = .05f; const val BALL = .11f; const val HOP = .05f; const val LEAP_FROM = .3f; const val LEAP_TO = .95f }
+    private companion object { const val STRIDE = .24f; const val LOW = .010f; const val HOME = .05f; const val BALL = .11f; const val HOP = .05f; const val LEAP_FROM = .3f; const val LEAP_TO = .95f }
 }

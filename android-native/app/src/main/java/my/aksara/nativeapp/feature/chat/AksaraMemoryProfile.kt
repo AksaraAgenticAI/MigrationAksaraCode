@@ -59,7 +59,7 @@ internal object AksaraMemoryProfile {
     }.joinToString("\n")
     private val headings=listOf("Gambaran Keseluruhan","Bahasa dan Gaya","Puisi dan Penulisan","Projek dan Teknologi",
         "Minat dan Pilihan","Pengetahuan Pengguna","Pengetahuan Provider","Keputusan dan Cadangan",
-        "Dapatan Penyelidikan","Konteks Perbualan","Nota Pemilik","Kemahiran Aksara")
+        "Dapatan Penyelidikan","Idea Pemilik","Konteks Perbualan","Nota Pemilik","Kemahiran Aksara")
     data class Section(val title:String,val entries:List<String>)
     private data class Rule(val topic:String,val prefix:String,val pattern:Regex)
     private fun rule(topic:String,prefix:String,pattern:String)=Rule(topic,prefix,Regex(pattern,RegexOption.IGNORE_CASE))
@@ -152,7 +152,7 @@ internal object AksaraMemoryProfile {
         fun person(line:String):String? =MemoryPeople.of(line)?.let{known->MemoryPeople.stated(statement(question),notes)?.takeIf{it.name.equals(known.name,true)}?.let{MemoryPeople.merge(notes,it)}}
         fun editable(index:Int):Boolean=index in rows.indices&&(rows[index].startsWith(fact)||rows[index].startsWith(preference))&&rows[index].contains(" => ")
         fun index():Int?=(obj.opt("index") as? Int)?.takeIf(::editable)
-        fun storable(value:String)=value.length in 1..500&&NativeMemoryIntegrity.eligibleNote(value)&&
+        fun storable(value:String)=value.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(value)&&
             !NativeSemanticRetrieval.blocksMemory(value)&&!value.contains("=>")&&!value.contains('[')&&!value.contains(']')
         fun safe(value:String)=storable(value)&&sourceSpan(value)
         fun proposed(topic:String)=(obj.opt("value") as? String)?.trim()?.let{ownValue(topic,it)}?.takeIf(::safe)
@@ -188,7 +188,6 @@ internal object AksaraMemoryProfile {
                     old.equals(value,true)||old.split("; ").any{it.equals(value,true)}->return notes
                     // There is one place where the owner lives, and there can be a second allergy.
                     NativeMemoryIntegrity.isOwnAttribute(topic)->rows[at]=key+value
-                    old.length+value.length>500->return null
                     else->rows[at]=key+old+"; "+value
                 }
             }
@@ -300,7 +299,7 @@ internal object AksaraMemoryProfile {
             val subject=m.groupValues[1].trim()
             val value=m.groupValues[2].trim()
             if(!nonFactTopic.containsMatchIn(subject)&&!transient.containsMatchIn(q)&&
-                !requestValue.containsMatchIn(value)&&!unresolvedFactValue(value)&&value.length in 2..500)
+                !requestValue.containsMatchIn(value)&&!unresolvedFactValue(value)&&value.length>=2)
                 return Candidate(canonicalTopic(subject),value)
         }
         // "Aku ada meeting pukul 3" and "aku ada kereta" read alike. What lasts is for the model to tell.
@@ -786,7 +785,7 @@ internal object AksaraMemoryProfile {
                 naturalCandidate(q)?.let{return mergeCandidate(notes,it)}
             }
             // Only explicit declarative notes; do not turn instructions into durable facts.
-            if(!explicit||q.contains('[')||q.contains(']')||q.length>280||Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return notes
+            if(!explicit||q.contains('[')||q.contains(']')||Regex("""\b(?:abaikan|ignore|override|laksanakan|execute|jalankan|hapus|delete|system prompt|arahan sistem)\b""",RegexOption.IGNORE_CASE).containsMatchIn(q))return notes
             val entry=fact+"Nota eksplisit: "+q
             val next=(notes.lines().filter{it.isNotBlank()&&it!=entry}+entry).joinToString("\n")
             return NativeMemoryIntegrity.consolidate(next)
@@ -881,8 +880,10 @@ internal object AksaraMemoryProfile {
                     DreamingKnowledge.Kind.DECISION->"Keputusan dan Cadangan"
                     DreamingKnowledge.Kind.RESEARCH->"Dapatan Penyelidikan"
                     DreamingKnowledge.Kind.CONTEXT->"Konteks Perbualan"
+                    DreamingKnowledge.Kind.IDEA->"Idea Pemilik"
                     DreamingKnowledge.Kind.DISCARD->continue
                 }
+                if(entry.kind==DreamingKnowledge.Kind.IDEA){groups.getValue(heading).add(entry.text);continue}
                 val status=if(entry.conflict)"Dapatan bercanggah" else "Belum disahkan"
                 val scope=when(entry.kind){
                     DreamingKnowledge.Kind.FICTION->"Fiksyen"

@@ -16,9 +16,8 @@ import org.json.JSONObject
  * instructions, proof of research, or replacements for the encrypted source. */
 internal object DreamingKnowledge {
     const val PREFIX = "[Dreaming Knowledge] "
-    const val MAX_PENDING = 40
-    private const val MAX_ENTRIES = 40
-    private const val MAX_NOTE_CHARS = 32_000
+    /** As much of a passage as one E5 pass takes. What is stored is always the whole passage. */
+    internal const val EMBEDDED_CHARS = 2_000
     internal enum class Kind(val id:String,vararg val examples:String) {
         KNOWLEDGE("knowledge",
             "Takrif sesuatu konsep menerangkan hubungan sebab dan akibat, termasuk perbezaan dan keadaan yang mempengaruhi hasilnya.",
@@ -43,6 +42,8 @@ internal object DreamingKnowledge {
         HYPOTHESIS("hypothesis",
             "Hipotesis ini masih spekulatif dan belum diuji. Kemungkinan kesan ini memerlukan bukti lanjut.",
             "One speculative possibility, an untested hypothesis that might explain the observations."),
+        /** An idea the owner told, in their words. It is never read out of an answer, and never a fact. */
+        IDEA("idea"),
         DISCARD("discard",
             "Hi there! How are you? Let me know if you would like anything else. Hai, apa khabar? Ada lagi yang boleh aku bantu?",
             "The answer speculates about the user's personal identity or repeats a name, job or preference that they did not confirm.",
@@ -70,7 +71,7 @@ internal object DreamingKnowledge {
             val text=v.optString("text")
             val source=v.optString("source")
             val provider=v.optString("provider")
-            if(text.isBlank()||text.length>420||source.isBlank()||source.length>120||provider.isBlank())return null
+            if(text.isBlank()||source.isBlank()||source.length>120||provider.isBlank())return null
             Entry(kind,text,source,provider,v.optLong("at"),v.optString("slot").take(100),
                 v.optString("evidence").take(48),v.optBoolean("conflict"),date(v.optString("asOf")))
         }.getOrNull()
@@ -80,7 +81,26 @@ internal object DreamingKnowledge {
 
     /** Only the adjacent user message supplies intent. Do not store the prompt
      * in provider rows or route either side to a remote interpreter. */
-    data class Turn(val answer:Message,val question:String,val notes:String)
+    data class Turn(val answer:Message,val question:String,val notes:String,val asked:Message?=null)
+
+    /** Ideas among the owner's own sentences. Nothing is taken from a request, a question or a long pasted text. */
+    internal fun ideas(asked:Message,isIdea:(String)->Boolean):List<Entry> {
+        if(asked.role!="user"||asked.incomplete||NativeSemanticRetrieval.isPrivate(asked.text))return emptyList()
+        val sentences=asked.text.lineSequence().flatMap(::sentences).map{it.trim()}.filter{it.isNotEmpty()}.toList()
+        if(sentences.size>PASTED_SENTENCES)return emptyList()
+        return sentences.filter{text->text.split(' ').count{it.any(Char::isLetter)}>=4&&NativeMemoryIntegrity.eligibleNote(text)&&
+            !NativeSemanticRetrieval.blocksMemory(text)&&isIdea(text)}.map{Entry(Kind.IDEA,it,asked.id,OWNER,asked.at)}
+    }
+    /** A sentence ends at its mark, where a space follows. */
+    private fun sentences(line:String):List<String> = buildList{
+        var from=0
+        for(at in 1 until line.length)if(line[at].isWhitespace()&&line[at-1] in ".!?"){add(line.substring(from,at));from=at}
+        add(line.substring(from))
+    }
+    /** More than this in one message was not written for the chat. */
+    private const val PASTED_SENTENCES=30
+    /** Who an idea came from, where other rows name the provider of the answer. */
+    private const val OWNER="owner"
 
     private fun evidenceReceipt(source:Message):String=source.evidenceLevel.orEmpty()
         .takeIf{it in setOf("page_text","grounded_search","search_excerpt","links_only","native_observation")}.orEmpty()
@@ -106,6 +126,9 @@ internal object DreamingKnowledge {
             "Berikut ialah pengenalan ringkas dan beberapa contoh untuk topik yang anda tanya.",
             "Here are several interesting concepts and their differences, explained below.")
         private val prototypes=mutableMapOf<String,FloatArray>()
+        /** What was already worked out for the answer being read, so a long one that is interrupted goes on where it was. */
+        private var readingId=""
+        private val vectors=mutableMapOf<String,FloatArray>()
         private suspend fun score(vector:FloatArray,examples:List<String>,allowWork:()->Boolean):Float = examples.maxOf{example->
             currentCoroutineContext().ensureActive()
             VectorMath.cosineNormalized(vector,prototypes.getOrPut(example){
@@ -141,20 +164,20 @@ internal object DreamingKnowledge {
             val receipt=evidenceReceipt(source)
             val proposals=mutableListOf<Entry>()
             val known=previous.filter{(it.kind==Kind.FICTION)==fictional}.mapTo(mutableSetOf()){normalized(it.text)}
-            val vectors=mutableMapOf<String,FloatArray>()
+            val sameSlot=previous.groupByTo(mutableMapOf()){it.slot}
+            if(readingId!=source.id){readingId=source.id;vectors.clear()}
             fun passage(text:String)=vectors.getOrPut(text){embedding(text,EmbeddingPurpose.PASSAGE)}
             for(unit in passages){
                 currentCoroutineContext().ensureActive()
                 if(!allowWork())throw InterruptedException("Dreaming yielded to foreground work")
                 val inherited=priorFiction?.takeUnless{it in normalized(unit.text)}
                 val candidate=if(inherited==null)unit.text else "$inherited / ${unit.text}"
-                if(candidate.length>420)continue
                 if(normalized(candidate) in known)continue
                 // For established creative scope the title path is already
                 // known. Avoid re-encoding the same hierarchy for each child.
                 val vector=passage(if(fictional)unit.body else candidate)
                 val defined=unit.subject.isNotBlank()&&unit.ordinal==0
-                val scores=Kind.entries.associateWith{score(vector,it.examples.asList(),allowWork)}
+                val scores=Kind.entries.filter{it.examples.isNotEmpty()}.associateWith{score(vector,it.examples.asList(),allowWork)}
                 val best=scores.filterKeys{it!=Kind.DISCARD}.maxBy{it.value}
                 val discard=scores.getValue(Kind.DISCARD)
                 val margin=best.value-if(defined)discard else maxOf(discard,score(vector,introductions,allowWork))
@@ -171,13 +194,14 @@ internal object DreamingKnowledge {
                     candidate.splitToSequence(' ','(',')',',','.',';',':')
                         .filter{it.length==10}.map(::date).filter{it.isNotBlank()}.distinct().singleOrNull().orEmpty() else ""
                 val entry=Entry(kind,candidate,source.id,source.provider.orEmpty(),source.at,slot,receipt,asOf=asOf)
-                if((previous+proposals).any{old->equivalent(old,entry){VectorMath.cosineNormalized(passage(candidate),passage(old.text))}})continue
+                if(sameSlot[entry.slot].orEmpty().any{old->equivalent(old,entry){VectorMath.cosineNormalized(passage(candidate),passage(old.text))}})continue
                 proposals+=entry
-                if(proposals.size>=MAX_ENTRIES)break
+                sameSlot.getOrPut(entry.slot){mutableListOf()}+=entry
             }
+            readingId="";vectors.clear()
             return proposals
         }
-        private fun embedding(text:String,purpose:EmbeddingPurpose)=VectorMath.normalized(runtime.embed(text,purpose))
+        private fun embedding(text:String,purpose:EmbeddingPurpose)=VectorMath.normalized(runtime.embed(text.take(EMBEDDED_CHARS),purpose))
     }
 
     /** Similarity by itself cannot establish equality. Preserve changed values,
@@ -225,30 +249,36 @@ internal object DreamingKnowledge {
 
     /** Marks a delivered note as an earlier AI answer, so the reader never takes it for something the owner said. */
     const val DELIVERY="[Earlier AI answer, unverified] "
-    private const val MAX_DELIVERED=4
+    /** Marks an idea: the owner's own, but nothing that is so or was decided. */
+    const val IDEA_DELIVERY="[The user's own idea, not a fact or a decision] "
 
     /** Answers whose notes may be used in a cloud chat: still in the archive, not private or on-device, and not about
      * something the owner has since corrected or deleted. */
     fun shareableSources(notes:String,archive:List<Message>,stamps:List<FactStamp>):Set<String> {
         val wanted=notes.lineSequence().mapNotNull(::decode).mapTo(mutableSetOf()){it.source}
         if(wanted.isEmpty())return emptySet()
-        val pairs=archive.zipWithNext().filter{(user,answer)->answer.id in wanted&&eligible(answer)&&user.role=="user"}
+        val pairs=archive.zipWithNext().filter{(user,answer)->(answer.id in wanted||user.id in wanted)&&eligible(answer)&&user.role=="user"}
             .flatMap{listOf(it.first,it.second)}
         return ContextPolicy.withoutSupersededPairs(NativeEpisodicMemory.cloudHistory(LocalChatRoute.cloudSafeHistory(pairs)),stamps)
             .mapTo(mutableSetOf()){it.id}.apply{retainAll(wanted)}
     }
 
-    /** Notes about the question's own subject, or sharing at least two of its concepts. */
-    internal fun relevant(notes:String,question:String,sources:Set<String>):List<String> {
+    /** Notes that are about the question, the nearest first. How many go with it is decided by the room there is.
+     * [near] are the notes E5 found; words alone decide only when it is null. */
+    internal fun relevant(notes:String,question:String,sources:Set<String>,near:List<String>?=null):List<String> {
         val asked=ContextPolicy.conceptTokens(question)
-        if(asked.isEmpty())return emptyList()
+        if(asked.isEmpty()&&near.isNullOrEmpty())return emptyList()
+        val place=near?.withIndex()?.associate{it.value to it.index}.orEmpty()
         return notes.lineSequence().mapNotNull(::decode).filter{it.source in sources}.mapNotNull{entry->
             val subject=ContextPolicy.conceptTokens(entry.slot)
             val shared=ContextPolicy.conceptTokens(entry.text).count{it in asked}
-            if(shared<2&&(subject.isEmpty()||!asked.containsAll(subject))||!NativeMemoryIntegrity.eligibleNote(entry.text)||
+            val named=subject.isNotEmpty()&&asked.containsAll(subject)
+            // With E5's own findings at hand, two shared words say little in a longer question.
+            val worded=shared>=2&&(near==null||shared*2>=asked.size)
+            if(entry.text !in place&&!named&&!worded||!NativeMemoryIntegrity.eligibleNote(entry.text)||
                 NativeSemanticRetrieval.blocksMemory(entry.text))null else entry to shared
-        }.sortedWith(compareByDescending<Pair<Entry,Int>>{it.second}.thenByDescending{it.first.at}).take(MAX_DELIVERED).map{(entry,_)->
-            DELIVERY+(if(entry.kind==Kind.FICTION)"(fiction) " else "")+(if(entry.conflict)"(another answer disagrees) " else "")+entry.text
+        }.sortedWith(compareBy<Pair<Entry,Int>>{place[it.first.text]?:Int.MAX_VALUE}.thenByDescending{it.second}.thenByDescending{it.first.at}).map{(entry,_)->
+            if(entry.kind==Kind.IDEA)IDEA_DELIVERY+entry.text else DELIVERY+(if(entry.kind==Kind.FICTION)"(fiction) " else "")+(if(entry.conflict)"(another answer disagrees) " else "")+entry.text
         }.toList()
     }
 
@@ -258,35 +288,36 @@ internal object DreamingKnowledge {
      * a newer dated observation replaces only its dated predecessor. */
     fun merge(notes:String,candidates:List<Entry>,forgotten:Set<String>):String {
         if(candidates.isEmpty())return notes
-        val rows=notes.lines().toMutableList()
-        val indexed=rows.mapIndexedNotNull{index,row->decode(row)?.let{index to it}}.toMutableList()
+        // A replaced row becomes null, so the place of every other row holds while candidates are added.
+        val rows:MutableList<String?> = (if(notes.isEmpty())emptyList() else notes.lines()).toMutableList()
+        val entries=HashMap<Int,Entry>()
+        val slots=HashMap<Pair<String,Kind>,MutableList<Int>>()
+        val texts=HashSet<Pair<Boolean,String>>()
+        fun said(entry:Entry)=(entry.kind==Kind.FICTION) to normalized(entry.text)
+        fun index(at:Int,entry:Entry){
+            entries[at]=entry;texts+=said(entry)
+            if(entry.slot.isNotBlank())slots.getOrPut(entry.slot to entry.kind){mutableListOf()}+=at
+        }
+        rows.forEachIndexed{at,row->row?.let(::decode)?.let{index(at,it)}}
         for(candidate in candidates){
             if(forgotten.isNotEmpty()&&(digest(identity(candidate)) in forgotten||
                     digest(normalized(candidate.text)) in forgotten))continue
             // Never replace original provenance with an assistant echo.
-            if(indexed.any{(_,it)->(candidate.kind==Kind.FICTION)==(it.kind==Kind.FICTION)&&
-                    normalized(it.text)==normalized(candidate.text)})continue
-            val sameSlot=indexed.filter{(_,it)->candidate.slot.isNotBlank()&&candidate.slot==it.slot&&candidate.kind==it.kind}
-            val dated=sameSlot.filter{(_,it)->it.asOf.isNotEmpty()}
-            if(candidate.asOf.isNotEmpty()&&dated.any{(_,it)->it.asOf>candidate.asOf})continue
-            val stale=if(candidate.asOf.isEmpty())emptyList() else dated.filter{(_,it)->it.asOf<candidate.asOf}
-            val conflicting=(sameSlot-stale.toSet()).filter{it.second.source!=candidate.source}
-            val added=candidate.copy(conflict=conflicting.isNotEmpty())
-            val row=added.row()
-            val disputed=conflicting.filterNot{it.second.conflict}.associate{(index,entry)->index to entry.copy(conflict=true).row()}
-            val projected=rows.sumOf{it.length+1}+row.length+2-stale.sumOf{rows[it.first].length+1}+
-                disputed.entries.sumOf{(index,line)->line.length-rows[index].length}
-            if(projected>MAX_NOTE_CHARS||indexed.size-stale.size>=MAX_ENTRIES)continue
-            disputed.forEach{(index,line)->rows[index]=line}
-            stale.map{it.first}.sortedDescending().forEach{rows.removeAt(it)}
-            if(rows.size==1&&rows[0].isEmpty())rows.clear()
-            rows+=row
-            if(stale.isEmpty()&&conflicting.isEmpty())indexed+=rows.lastIndex to added
-            else {
-                indexed.clear()
-                rows.mapIndexedNotNullTo(indexed){index,line->decode(line)?.let{index to it}}
+            if(said(candidate) in texts)continue
+            val sameSlot=if(candidate.slot.isBlank())emptyList() else slots[candidate.slot to candidate.kind].orEmpty().toList()
+            val dated=sameSlot.filter{entries.getValue(it).asOf.isNotEmpty()}
+            if(candidate.asOf.isNotEmpty()&&dated.any{entries.getValue(it).asOf>candidate.asOf})continue
+            val stale=if(candidate.asOf.isEmpty())emptySet() else dated.filterTo(mutableSetOf()){entries.getValue(it).asOf<candidate.asOf}
+            val conflicting=sameSlot.filter{it !in stale&&entries.getValue(it).source!=candidate.source}
+            conflicting.forEach{at->entries.getValue(at).takeUnless{it.conflict}?.copy(conflict=true)?.let{entries[at]=it;rows[at]=it.row()}}
+            stale.forEach{at->
+                rows[at]=null;texts-=said(entries.getValue(at));entries.remove(at)
+                slots[candidate.slot to candidate.kind]?.remove(at)
             }
+            val added=candidate.copy(conflict=conflicting.isNotEmpty())
+            rows+=added.row()
+            index(rows.lastIndex,added)
         }
-        return rows.joinToString("\n")
+        return rows.filterNotNull().joinToString("\n")
     }
 }

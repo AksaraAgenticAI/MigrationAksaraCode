@@ -1,0 +1,20 @@
+A tab left before its first page opened returns as the start page, not as an empty one.
+
+diff --git a/app/src/main/java/acr/browser/lightning/browser/tab/bundle/DefaultBundleStore.kt b/app/src/main/java/acr/browser/lightning/browser/tab/bundle/DefaultBundleStore.kt
+index 11978c8..08db1c8 100644
+--- a/app/src/main/java/acr/browser/lightning/browser/tab/bundle/DefaultBundleStore.kt
++++ b/app/src/main/java/acr/browser/lightning/browser/tab/bundle/DefaultBundleStore.kt
+@@ -72,7 +72,12 @@ class DefaultBundleStore @Inject constructor(
+                     url.isHistoryUrl() -> historyPageInitializer
+                     else -> homePageInitializer
+                 }
+-            } ?: BundleInitializer(bundle)
++            } ?: if (bundle.isEmpty) {
++                // The tab was saved before its first page opened, so there is nothing to go back to.
++                homePageInitializer
++            } else {
++                BundleInitializer(bundle)
++            }
+ 
+             FreezableInitializer(
+                 bundle = bundle,

@@ -29,7 +29,9 @@ data class LearningLedger(
     // IDs and deletion fingerprints only. No answer text is queued here.
     val pendingDreamingAnswers:List<String> = emptyList(),
     val forgottenDreamingKnowledge:List<String> = emptyList(),
-    val dreams:List<DreamRecord> = emptyList()
+    val dreams:List<DreamRecord> = emptyList(),
+    /** The subject a note is plainly about, by the note's reference. An addition to the notes, which stay as they are. */
+    val topics:Map<String,String> = emptyMap()
 ) {
     fun encode():JSONObject=JSONObject().put("reviews",reviews).put("failures",failures)
         .put("attempts",attempts).put("proposals",proposals).put("lastAttemptAt",lastAttemptAt)
@@ -38,8 +40,9 @@ data class LearningLedger(
         .put("pendingMemorySources",JSONArray(pendingMemorySources.distinct()))
         .put("pendingDreamingAnswers",JSONArray(pendingDreamingAnswers.distinct()))
         .put("forgottenDreamingKnowledge",JSONArray(forgottenDreamingKnowledge.distinct()))
-        .put("dreams",JSONArray().apply{dreams.takeLast(MAX_DREAMS).forEach{put(JSONObject().put("at",it.at).put("read",it.read).put("learned",it.learned).put("changed",it.changed)
-            .apply{it.added?.let{refs->put("added",JSONArray(refs.take(MAX_REFS)))};it.revised?.let{refs->put("revised",JSONArray(refs.take(MAX_REFS)))}})}})
+        .put("topics",JSONObject(topics))
+        .put("dreams",JSONArray().apply{dreams.forEach{put(JSONObject().put("at",it.at).put("read",it.read).put("learned",it.learned).put("changed",it.changed)
+            .apply{it.added?.let{refs->put("added",JSONArray(refs))};it.revised?.let{refs->put("revised",JSONArray(refs))}})}})
         .put("factStamps",JSONArray().apply{factStamps.forEach{e->put(JSONObject().put("topic",e.topic).put("revision",e.revision).put("at",e.at).put("forgotten",e.forgotten).put("sourceMessageId",e.sourceMessageId)
             .put("previous",JSONArray().apply{if(!e.forgotten)e.previous.forEach{r->put(JSONObject()
                 .put("revision",r.revision).put("recordedAt",r.recordedAt)
@@ -51,14 +54,13 @@ data class LearningLedger(
             put(JSONObject().put("topic",s.topic).put("lesson",s.lesson).put("revision",s.revision)
                 .put("uses",s.uses).put("positive",s.positive).put("negative",s.negative)
                 .put("updatedAt",s.updatedAt).put("origin",s.origin).put("retired",s.retired)
-                .put("previous",JSONArray().apply{s.previous.takeLast(3).forEach{put(it.take(500))}}))
+                .put("previous",JSONArray().apply{s.previous.forEach{put(it.take(500))}}))
         }})
     companion object{
-        const val MAX_DREAMS=30
-        const val MAX_REFS=60
+        private val topicFormat=Regex("[a-z-]{2,40}")
         private val refFormat=Regex("""[0-9a-f]{16}(?:@[0-9]{1,10}(?:\.[0-9]{1,19})?)?""")
         /** Pointers to notes; null when none were recorded. */
-        fun refs(a:JSONArray?):List<String>? = a?.let{rows->strings(rows,MAX_REFS,64).filter(refFormat::matches).distinct()}
+        fun refs(a:JSONArray?):List<String>? = a?.let{rows->strings(rows,Int.MAX_VALUE,64).filter(refFormat::matches).distinct()}
         private fun strings(a:JSONArray?,max:Int,len:Int):List<String> =
             if(a==null)emptyList() else (0 until minOf(a.length(),max)).mapNotNull{i->(a.opt(i) as? String)?.take(len)}
         fun decode(o:JSONObject?):LearningLedger{
@@ -71,7 +73,7 @@ data class LearningLedger(
                     if(topic.isBlank()||lesson.isBlank())null else SkillRecord(topic,lesson,
                         s.optInt("revision",1).coerceAtLeast(1),s.optInt("uses").coerceAtLeast(0),
                         s.optInt("positive").coerceAtLeast(0),s.optInt("negative").coerceAtLeast(0),
-                        s.optLong("updatedAt"),strings(s.optJSONArray("previous"),3,500),s.optString("origin","owner").take(30),s.optBoolean("retired"))
+                        s.optLong("updatedAt"),strings(s.optJSONArray("previous"),Int.MAX_VALUE,500),s.optString("origin","owner").take(30),s.optBoolean("retired"))
                 }},
                 events=strings(o.optJSONArray("events"),60,180),reviews=o.optInt("reviews").coerceAtLeast(0),
                 failures=o.optInt("failures").coerceAtLeast(0),attempts=o.optInt("attempts").coerceAtLeast(0),
@@ -81,13 +83,14 @@ data class LearningLedger(
                 reviewDay=o.optLong("reviewDay"),dailyReviews=o.optInt("dailyReviews").coerceIn(0,12),semanticEnabled=o.optBoolean("semanticEnabled",true),
                 pendingMemorySources=(o.optJSONArray("pendingMemorySources")?:JSONArray()).let{rows->
                     (0 until rows.length()).mapNotNull{i->(rows.opt(i) as? String)?.takeIf{it.isNotBlank()&&it.length<=120}}.distinct()},
-                pendingDreamingAnswers=strings(o.optJSONArray("pendingDreamingAnswers"),40,120).distinct(),
+                pendingDreamingAnswers=strings(o.optJSONArray("pendingDreamingAnswers"),Int.MAX_VALUE,120).distinct(),
                 forgottenDreamingKnowledge=o.optJSONArray("forgottenDreamingKnowledge")?.let{rows->
                     (0 until rows.length()).mapNotNull{i->
                         (rows.opt(i) as? String)?.takeIf{it.length==64&&it.all{ch->ch in '0'..'9'||ch in 'a'..'f'}}
                     }.distinct()
                 }.orEmpty(),
-                dreams=(o.optJSONArray("dreams")?:JSONArray()).let{rows->(maxOf(0,rows.length()-MAX_DREAMS) until rows.length()).mapNotNull{i->
+                topics=o.optJSONObject("topics")?.let{rows->rows.keys().asSequence().filter(refFormat::matches).mapNotNull{key->(rows.opt(key) as? String)?.takeIf{topicFormat.matches(it)}?.let{key to it}}.toMap()}.orEmpty(),
+                dreams=(o.optJSONArray("dreams")?:JSONArray()).let{rows->(0 until rows.length()).mapNotNull{i->
                     rows.optJSONObject(i)?.let{DreamRecord(it.optLong("at"),it.optInt("read").coerceAtLeast(0),it.optInt("learned").coerceAtLeast(0),it.optInt("changed").coerceAtLeast(0),refs(it.optJSONArray("added")),refs(it.optJSONArray("revised")))}}},
                 factStamps=(o.optJSONArray("factStamps")?:JSONArray()).let{rows->(0 until rows.length()).mapNotNull{i->rows.optJSONObject(i)?.let{e->FactStamp(e.optString("topic"),e.optInt("revision",1).coerceAtLeast(1),e.optLong("at"),e.optBoolean("forgotten"),e.optString("sourceMessageId").take(120),
                     if(e.optBoolean("forgotten"))emptyList() else e.optJSONArray("previous")?.let{past->

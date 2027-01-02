@@ -29,6 +29,8 @@ internal class VrmPose {
     var lookLeft = 0f; var lookUp = 0f
     /** Red in her cheeks, and tears: how many, and how far the one on her left and the one on her right have run (1: gone). */
     var blush = 0f; var tears = 0f
+    /** How large the irises are; 1 as the file has them. */
+    var iris = 1f
     /** Cheeks full of air, for a pout. */
     var puff = 0f
     /** Brows and mouth stronger on her left (to 1) or her right (to -1), and the mouth pulled to that side. */
@@ -86,6 +88,8 @@ internal class VrmRig(val model: VrmModel) {
         g.skin >= 0 && d.indices.isNotEmpty() && model.skins[g.skin].joints.let { joints -> d.indices.all { v -> (0..3).sumOf { k -> if (joints[g.joints[v * 4 + k].toInt()] in eyes) g.weights[v * 4 + k].toDouble() else 0.0 } > .9 } } }.toSet() }
     /** Blush, tears, and how far the tear of each eye has run. */
     val mien = floatArrayOf(0f, 0f, 1f, 1f); var puff = 0f; private set; var twist = 0f; private set
+    /** Eyes whose iris can grow: the bone, and the middle of the iris as the bone sees it at rest. */
+    private val irises: List<Pair<Int, FloatArray>>
     val lean: VrmLean?
     private var span = 1f
 
@@ -97,6 +101,10 @@ internal class VrmRig(val model: VrmModel) {
         face = if (a == null || b == null || abs(a[0] - b[0]) < .01f) null else floatArrayOf((a[0] + b[0]) / 2, abs(a[0] - b[0]) / 2, (a[1] + b[1]) / 2, if (model.first) 1f else -1f)
         lean = face?.let { f -> VrmLean(f, IntArray(model.geometries.filter { it.mesh == faceMesh }.maxOf { it.moves.size }).also { groups ->
             for ((name, e) in model.expressions) { val group = if (name.startsWith("BRW_")) 1 else if (name.startsWith("MTH_") || name in SaraActor.VOWELS) 2 else 0; if (group > 0) for (s in e.shapes) if (s.mesh == faceMesh && s.target < groups.size) groups[s.target] = group } }) }
+        irises = if (face == null) emptyList() else listOf("leftEye" to a!!, "rightEye" to b!!).map { (name, at) -> val node = model.bones.getValue(name); val o = node * 16
+            node to floatArrayOf(at[0] - world[o + 12], at[1] - world[o + 13]) }
+            // Only an eye that stands straight in the file, as in most: a slanted one would be squeezed.
+            .filter { (node, _) -> world[node * 16] > .99f && world[node * 16 + 5] > .99f }
         hips = world[model.bones.getValue("hips") * 16 + 13]
         span = ((eyes - hips) / .62f).coerceIn(.2f, 4f)
     }
@@ -106,6 +114,12 @@ internal class VrmRig(val model: VrmModel) {
         for (g in model.geometries) if (g.skin >= 0 && g.mesh == faceMesh) { val joints = model.skins[g.skin].joints
             for (v in 0 until g.count) for (k in 0..3) if (g.weights[v * 4 + k] > .5f && joints[g.joints[v * 4 + k].toInt()] == node) for (i in 0..1) { val p = g.position[v * 3 + i]; low[i] = min(low[i], p); high[i] = max(high[i], p) } }
         return if (high[0] < low[0]) null else FloatArray(2) { (low[it] + high[it]) / 2 }
+    }
+    /** An iris grows round its own middle; the bone it hangs on lies deeper and nearer to the nose. */
+    private fun widen(much: Float) {
+        if (abs(much - 1) < 1e-3f) return
+        for ((node, c) in irises) { val o = node * 16
+            for (k in 0..2) { world[o + 12 + k] += (1 - much) * (world[o + k] * c[0] + world[o + 4 + k] * c[1]); world[o + k] *= much; world[o + 4 + k] *= much } }
     }
     /** How much larger the figure is than an ordinary one. */
     val scale get() = span
@@ -193,6 +207,7 @@ internal class VrmRig(val model: VrmModel) {
         }
         spread()
     }
+    private var spunTo = 0f; private val hipAt = FloatArray(3)
     private var sunk = 0f; private val folds = FloatArray(2); private val toes = arrayOfNulls<ArmPoint>(2)
     /** Where each foot is over the floor: across, ahead, and how high. */
     val soles = FloatArray(6)
@@ -283,8 +298,13 @@ internal class VrmRig(val model: VrmModel) {
         reach("left", pose.reachWeight[0])
         reach("right", pose.reachWeight[1])
         val time = seconds.coerceIn(0f, .1f)
+        val round = (pose.spin - spunTo).let { it - 2 * PI.toFloat() * round(it / (2 * PI.toFloat())) }; spunTo = pose.spin
+        val hip3 = bones[Bone.HIPS.ordinal] * 16 + 12; val part = abs(sin(pose.spin / 2)) * CARRY
+        if (rested && round != 0f) springs.forEach { it.carry(round, hipAt[0], hipAt[2], (world[hip3] - hipAt[0]) * part, (world[hip3 + 1] - hipAt[1]) * part, (world[hip3 + 2] - hipAt[2]) * part) }
+        for (k in 0..2) hipAt[k] = world[hip3 + k]
         if (!rested) { springs.forEach { it.rest() }; repeat(90) { step(1 / 60f) }; rested = true }
         else { var left = time; while (left > 1e-4f) { val part = min(left, 1 / 60f); step(part); left -= part } }
+        widen(pose.iris)
     }
     private fun step(seconds: Float) { felt += (gust - felt) * (1 - exp(-3 * seconds)); springs.forEach { it.step(seconds) } }
     /** After a long pause the hair hangs again instead of swinging from where it was. */
@@ -321,6 +341,8 @@ internal class VrmRig(val model: VrmModel) {
         const val FOLD = .32f
         /** How much of a thigh's movement a skirt takes over. */
         const val GIVE = .45f
+        /** How much of the way her hips go in a turn her skirt makes with them at once. */
+        const val CARRY = .7f
         val WINKS = listOf("blinkLeft" to "EYE_Joy_L", "blinkRight" to "EYE_Joy_R")
         val WHOLE = setOf("happy", "sad", "surprised", "relaxed", "angry")
     }
@@ -336,6 +358,8 @@ internal class VrmRig(val model: VrmModel) {
         private val dir = FloatArray(3)
         private val own = model.springs.indexOf(chain) * 1.7
         private val push = FloatArray(3)
+        /** Hair that is held back too much only follows; with less drag it comes late, goes past its place and hangs again. */
+        private val loose = if (chain.airy && model.fine) .62f else 1f
         /** Cloth that hangs on a thigh meets all of it, not only the part the file has in mind. */
         private val within = legs.filterNotNull().filter { leg -> hems.any { h -> var i = chain.joints.first().node; while (i >= 0 && i != h.node) i = model.parent[i]; i == h.node && h.thigh == leg.thigh } }
             .map { leg -> VrmCollider(leg.thigh, FloatArray(3), FloatArray(3) { model.place[leg.shin*3+it]*.9f }, .088f*span) }
@@ -366,13 +390,18 @@ internal class VrmRig(val model: VrmModel) {
             push[1] = force * .30f * sin(air * 2.2 + own * 1.3).toFloat()
             push[2] = force * .25f * sin(air * 1.7 + own * .7).toFloat()
         }
+        /** The skirt goes round with her in a turn: left behind it would open on the side it comes from. */
+        fun carry(way: Float, x: Float, z: Float, mx: Float, my: Float, mz: Float) {
+            if (within.isEmpty()) return; val c = cos(way); val s = sin(way)
+            for (a in listOf(now, before)) for (i in 0 until count) { val dx = a[i * 3] - x; val dz = a[i * 3 + 2] - z; a[i * 3] = x + c * dx + s * dz + mx; a[i * 3 + 1] += my; a[i * 3 + 2] = z - s * dx + c * dz + mz }
+        }
         fun step(seconds: Float) {
             feel()
             for (i in 0 until count) {
                 val j = chain.joints[i]; if (length[i] < 1e-6f) continue
                 turnBack(j.node); aim(i, j)
                 val x = world[j.node * 16 + 12]; val y = world[j.node * 16 + 13]; val z = world[j.node * 16 + 14]
-                for (k in 0..2) { val a = i * 3 + k; v[k] = now[a] + (now[a] - before[a]) * (1 - j.drag) + dir[k] * j.stiffness * seconds + (j.gravity[k] + push[k]) * seconds }
+                for (k in 0..2) { val a = i * 3 + k; v[k] = now[a] + (now[a] - before[a]) * (1 - j.drag * loose) + dir[k] * j.stiffness * seconds + (j.gravity[k] + push[k]) * seconds }
                 hold(x, y, z, length[i])
                 for (c in chain.colliders) keepOut(c, j.radius, x, y, z, length[i])
                 for (c in within) keepOut(c, j.radius, x, y, z, length[i])

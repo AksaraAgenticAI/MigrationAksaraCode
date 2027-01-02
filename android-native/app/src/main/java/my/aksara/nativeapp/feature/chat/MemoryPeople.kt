@@ -80,8 +80,8 @@ internal object MemoryPeople {
         val known=old.mapNotNull(::of)
         fun newest(read:(KnownPerson)->String)=read(person).ifBlank{known.map(read).lastOrNull{it.isNotBlank()}.orEmpty()}
         val next=row(KnownPerson(known.lastOrNull()?.name?:person.name,newest{it.relation},newest{it.age},newest{it.place},
-            (known.flatMap{it.more}+person.more).distinctBy(::key).takeLast(6)))
-        if(next.substringAfter(" => ").isBlank()||next.length>500||!NativeMemoryIntegrity.eligibleNote(next)||NativeSemanticRetrieval.blocksMemory(next))return notes
+            (known.flatMap{it.more}+person.more).distinctBy(::key)))
+        if(next.substringAfter(" => ").isBlank()||!NativeMemoryIntegrity.eligibleNote(next)||NativeSemanticRetrieval.blocksMemory(next))return notes
         return if(old.size==1&&old.single()==next)notes else (rows-old.toSet()+next).joinToString("\n")
     }
 

@@ -106,6 +106,8 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         onEmbeddingPrepare = { mutable.update { it.copy(responsePhase = "embedding_prepare") } },
         onClearFailure = { mutable.update { it.copy(error = "The memory index could not be deleted yet. Try turning memory off again.") } }
     )
+    /** Which notes are close in meaning, for the Graph. */
+    suspend fun closeNotes(notes:String)=derivedContext.closeNotes(notes)
     private suspend fun clearDerivedContext() = derivedContext.clearDerivedContext()
     private val sessionMutations = ChatSessionMutationCoordinator(
         store, contextStore, archiveMutex, contextMutex, mutable,
@@ -726,7 +728,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             completed,notes,passages,turn.input.documentText,turn.input.documentName,
             turn.attachment,skillTopics,context.engine!=null,
             limits,route.personalRoute,turn.nativeEligible,route.archiveRequest!=null,
-            route.archiveRequest?.cloud==true,route.recalled,turn.requestId,context.factTopics,knowledgeIds=brainKnowledgeIds,earlierQuestions=MemoryPeople.asked(turn.previous),
+            route.archiveRequest?.cloud==true,route.recalled,turn.requestId,context.factTopics,knowledgeIds=brainKnowledgeIds,earlierQuestions=MemoryPeople.asked(turn.previous),nearAnswers=context.answerNotes,
             actionOffer=SemanticNativeActions.Offer(personal=route.personalRoute!=null,personalMedia=offer.personalMedia,
                 publicSearch=turn.webSearch&&route.personalSession?.publicResearchAllowed==true,
                 attachment=turn.attachment!=null,mediaReference=referenceKind!=null,web=turn.webSearch,
@@ -1023,7 +1025,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     state.value.messages.any{it.id==assistant.id&&DreamingKnowledge.eligible(it)}){
                     val ledger=savedContext.learning
                     savedContext=savedContext.copy(learning=ledger.copy(pendingDreamingAnswers=
-                        (ledger.pendingDreamingAnswers+assistant.id).distinct().takeLast(DreamingKnowledge.MAX_PENDING)))
+                        (ledger.pendingDreamingAnswers+assistant.id).distinct()))
                 }
                 persistContext()
                 mutable.update{it.copy(learning=AksaraContinuousLearning.snapshot(savedContext))}
@@ -1088,6 +1090,17 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
                     if(!current())return@launch
                     if(!DreamingAvailability.idle)continue
                     if(semantic!=null&&semantic.indexed+semantic.checked>0&&semantic.remaining>0)continue
+                    if(semantic!=null&&semantic.remaining==0){
+                        val topics=derivedContext.subjects(snapshot.memoryNotes)
+                        if(!current())return@launch
+                        if(topics!=null&&topics!=snapshot.learning.topics){
+                            archiveMutation=true
+                            try{commitOwnerMemory(snapshot,snapshot.copy(learning=snapshot.learning.copy(topics=topics)))}
+                            catch(e:CancellationException){throw e}catch(_:Exception){return@launch}
+                            finally{archiveMutation=false}
+                            continue
+                        }
+                    }
                     // Optional source-grounded generative enrichment remains additive.
                     if(snapshot.learning.pendingMemorySources.isNotEmpty())onWork()
                     var reading:Triple<Message,Message,String>?=null

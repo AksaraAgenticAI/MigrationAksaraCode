@@ -59,7 +59,7 @@ internal fun coverLight(pixels: IntArray): FloatArray? {
             // She looks at a finger, wherever on the screen it is.
             val at = WorkspacePointerOrigin.at
             actor.fingerX = if (at == null) Float.NaN else ((at.x - place.left) / place.wide * 2 - 1).coerceIn(-1f, 1f)
-            actor.fingerY = if (at == null) Float.NaN else (SaraCamera.head(shot, actor.wide, actor.close) - (at.y - place.top) / place.high).times(2).coerceIn(-1f, 1f)
+            actor.fingerY = if (at == null) Float.NaN else (SaraCamera.head(shot, actor) - (at.y - place.top) / place.high).times(2).coerceIn(-1f, 1f)
             tell(actor)
         }) { if (made.failed) failed = true else drawn.longValue++ }
         made

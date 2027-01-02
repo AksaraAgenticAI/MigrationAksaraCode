@@ -21,14 +21,17 @@ import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.cortexDestinations
 import my.aksara.nativeapp.feature.chat.*
 import my.aksara.nativeapp.feature.dashboard.*
+import my.aksara.nativeapp.feature.graph.*
 import my.aksara.nativeapp.feature.writing.PersonaTypewriter
 
 /** Directory roots are lazy; module routes continue to use their existing owners. */
-@Composable internal fun WorkspaceDirectory(destination:WorkspaceDestination,state:ChatState=ChatState(),onRefresh:()->Unit={},onMode:(String)->Unit={}) {
+@Composable internal fun WorkspaceDirectory(destination:WorkspaceDestination,state:ChatState=ChatState(),onRefresh:()->Unit={},onMode:(String)->Unit={},
+    closeNotes:suspend (String)->List<Triple<String,String,Float>> = {emptyList()}) {
     val navigation=LocalWorkspaceNavigation.current
     val context=LocalContext.current
     val core=destination==WorkspaceDestination.CORE
     var persona by rememberSaveable{mutableStateOf(false)}
+    var graph by rememberSaveable{mutableStateOf(false)}
     // Provider details are a child of Core, not a Chat overlay. Leaving Core closes the detail.
     var modelPage by remember{mutableStateOf("")}
     fun backFromModel(){modelPage=AdaptiveMenuRoutes.parent(modelPage)}
@@ -73,7 +76,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         }
     }
     BackHandler(enabled=category==null&&openList==null&&!licences){
-        if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
+        if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else if(graph)graph=false else navigation?.select(WorkspaceDestination.CHAT)
     }
     // What opens over a directory has the focus of every other window: the directory itself, blurred, and the window sharp.
     val windowOpen=category!=null||openList!=null||licences
@@ -90,10 +93,10 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
                 onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh,byok))
         }else WorkspaceHeaderRow{
-            if(persona){
+            if(persona||graph){
                 // Absolute Unified Header (owner decision 2027-01-01): back left,
                 // Bisik centre (WorkspaceHeaderRow), Settings right, no title.
-                WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false})
+                WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false;graph=false})
                 Spacer(Modifier.weight(1f))
                 WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);navigation?.fromDirectory(destination,"settings")})
             }else{
@@ -109,6 +112,20 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             }
         }else if(persona){
             Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){PersonaTypewriter(onBack={persona=false})}
+        }else if(graph){
+            Box(Modifier.weight(1f).widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth()){
+                GraphScreen(state,closeNotes,GraphActions(
+                    memory={navigation?.fromDirectory(destination,"settings:core-memory")},licences={licences=true},list={openList=it},
+                    part={part->
+                        val module=dashboardModule(part.module)
+                        when{
+                            module!=null->openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
+                            part.route=="chat"->navigation?.select(WorkspaceDestination.CHAT)
+                            part.route=="cortex"->navigation?.linux()
+                            else->navigation?.fromDirectory(destination,part.route)
+                        }
+                    }))
+            }
         }else{
             if(!core)ExploreCategorySelector(cortex){next->cortex=next;category=null}
             val edgeRoom=remember{EdgeRoom()}
@@ -124,6 +141,12 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                         DashboardCard(item,heights[index],fit){
                             if(core){if(item.id=="persona")persona=true else navigation?.fromDirectory(destination,"settings:core-memory")}
                             else category=item.category
+                        }
+                    }
+                    if(core)item(key="graph",span={GridItemSpan(maxLineSpan)}){
+                        Box{
+                            DashboardCard(graphCard,heights[0],fit){graph=true}
+                            GraphCardPicture(Modifier.matchParentSize().padding(start=150.dp))
                         }
                     }
                     if(core)item(key="core-ai-models",span={GridItemSpan(maxLineSpan)}) {
@@ -147,6 +170,8 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         }
     }
 }
+
+private val graphCard=DashboardModule("graph","Graph","","graph",route="graph")
 
 /** Only this follows the focus frame by frame, not the directory with its grid. */
 @Composable private fun DirectoryWindows(scene:HazeState,focus:()->Float,windows:@Composable ()->Unit){

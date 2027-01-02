@@ -11,7 +11,6 @@ internal object MemoryBook {
     private const val SKILL="[Kemahiran Aksara] "
     private const val INTEREST="Minat: "
     private const val LIKES="Suka "
-    const val MAX_VALUE=300
 
     /** About Me. [always] fields reach the model in every chat that uses memory; the rest when a question is about them. */
     enum class Field(val topic:String,private val preferred:Boolean,val always:Boolean){
@@ -20,11 +19,14 @@ internal object MemoryBook {
         INTERESTS("Minat",true,false),OTHER("Tentang aku",false,false);
         val marker get()=if(preferred)PREFERENCE else FACT
     }
-    enum class Group{FACTS,PEOPLE,PROJECTS,KNOWLEDGE,DECISIONS,DISAGREE,SKILLS}
+    enum class Group{FACTS,PEOPLE,PROJECTS,KNOWLEDGE,DECISIONS,IDEAS,DISAGREE,SKILLS}
 
-    /** [dream] is set only for what came from an AI answer; everything else is the owner's. */
+    /** [dream] is set only for what came from a chat by itself: an AI answer, or an idea the owner told there. */
     data class Entry(val line:String,val topic:String,val text:String,val group:Group,val at:Long=0,val changes:Int=0,
-        val typed:Boolean=false,val dream:DreamingKnowledge.Entry?=null,val person:KnownPerson?=null,val revision:Int=0)
+        val typed:Boolean=false,val dream:DreamingKnowledge.Entry?=null,val person:KnownPerson?=null,val revision:Int=0){
+        /** The owner's own idea. */
+        val idea get()=dream?.kind==DreamingKnowledge.Kind.IDEA
+    }
 
     private fun rows(notes:String)=NativeMemoryIntegrity.consolidate(notes).lines().filter{it.isNotBlank()}
     private fun key(topic:String)=NativeMemoryIntegrity.topicKey(topic)
@@ -39,6 +41,7 @@ internal object MemoryBook {
                 val dream=DreamingKnowledge.decode(line)?:return@mapNotNull null
                 return@mapNotNull Entry(line,dream.slot,dream.text,when(dream.kind){
                     DreamingKnowledge.Kind.DECISION,DreamingKnowledge.Kind.RESEARCH->Group.DECISIONS
+                    DreamingKnowledge.Kind.IDEA->Group.IDEAS
                     else->Group.KNOWLEDGE
                 },dream.at,dream=dream)
             }
@@ -60,6 +63,8 @@ internal object MemoryBook {
      * marked with its revision and the time of it, so a later value, or the same subject told again after it was
      * forgotten, is never taken for the one that was used. An answer and a free note are found by their own words. */
     fun ref(entry:Entry)=subject(entry.line)+mark(entry)?.let{"@$it"}.orEmpty()
+    /** The same note whatever it says now. */
+    fun subjectRef(entry:Entry)=subject(entry.line)
     private fun mark(entry:Entry):String?=when{
         entry.dream!=null->null
         entry.group==Group.SKILLS->entry.text.hashCode().toUInt().toString()
@@ -90,15 +95,15 @@ internal object MemoryBook {
         val rows=rows(notes);val known=entries(notes,stamps).associate{subject(it.line) to ref(it)}
         val answers=rows.mapNotNull{line->DreamingKnowledge.decode(line)?.let{it.text to known[subject(line)]}}
         return delivered.lines().filter{it.isNotBlank()}.mapNotNull{line->
-            if(line.startsWith(DreamingKnowledge.DELIVERY))answers.firstOrNull{line.endsWith(it.first)}?.second
+            if(line.startsWith(DreamingKnowledge.DELIVERY)||line.startsWith(DreamingKnowledge.IDEA_DELIVERY))answers.firstOrNull{line.endsWith(it.first)}?.second
             else (if(topicOf(line)?.let(::key)=="umur")OwnerBirth.row(rows)?.let{known[subject(it)]} else null)?:known[subject(line)]
-        }.distinct().take(my.aksara.nativeapp.core.storage.LearningLedger.MAX_REFS)
+        }.distinct()
     }
 
     /** One line of plain text, or null when it may not be kept: a password, a private number, a link or an instruction. */
     fun clean(raw:String,line:(String)->String={FACT+"x => "+it}):String? {
         val text=raw.map{if(it.isISOControl())' ' else it}.joinToString("").replace("=>","→").replace('[','(').replace(']',')')
-            .split(' ').filter{it.isNotBlank()}.joinToString(" ").take(MAX_VALUE).trim()
+            .split(' ').filter{it.isNotBlank()}.joinToString(" ").trim()
         val row=line(text)
         return text.takeIf{it.isNotEmpty()&&NativeMemoryIntegrity.eligibleNote(it)&&
             (!NativeSemanticRetrieval.blocksMemory(it)||AksaraMemoryProfile.isLocalWebsiteNote(row))}
@@ -140,6 +145,7 @@ internal object MemoryBook {
         val at=rows.indexOf(entry.line)
         if(at<0)return null
         fun row(value:String)=when{
+            entry.dream?.kind==DreamingKnowledge.Kind.IDEA->entry.dream.copy(text=value).row()
             entry.dream!=null->FACT+(entry.topic.ifBlank{value.split(' ').take(6).joinToString(" ")}).let{clean(it)?:"nota"}.take(80)+" => "+value
             " => " in entry.line->entry.line.substringBefore(" => ")+" => "+value
             else->entry.line.removeSuffix(entry.text)+value
