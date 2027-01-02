@@ -32,6 +32,8 @@ internal object CortexArchive {
     /** tar still visits every file, and a large home takes minutes. This ends only a tar that hangs;
      * cancelling interrupts the wait at once. */
     internal const val MEASURE_TIMEOUT_MS=600_000L
+    /** How often, 10 ms apart, the messages of an ended tar are found empty before they count as complete. */
+    private const val QUIET=10
     /** Bytes that would be stored. GNU tar does not read the files when it writes to /dev/null. */
     fun measure(home:String,start:(List<String>)->Process,timeoutMs:Long=MEASURE_TIMEOUT_MS):Long {
         val began=System.nanoTime()
@@ -116,14 +118,19 @@ internal object CortexArchive {
                     line.reset()
                 }
                 // Only the direct child's output counts. Never await EOF from
-                // an inherited pipe after that child has exited.
+                // an inherited pipe after that child has exited. What it wrote last
+                // can arrive just after it is seen to have exited, while the runtime
+                // moves the rest of the pipe into memory: only a quiet pipe is at its end.
+                var quiet=0
                 while(true){
-                    val available=input.available()
+                    val alive=process.isAlive
+                    val available=try{input.available()}catch(e:IOException){if(alive)throw e else 0}
                     if(available==0){
-                        if(!process.isAlive)break
+                        if(!alive&&++quiet>=QUIET)break
                         Thread.sleep(10)
                         continue
                     }
+                    quiet=0
                     val n=input.read(chunk,0,minOf(chunk.size,available))
                     if(n<0)break
                     for(i in 0 until n){
