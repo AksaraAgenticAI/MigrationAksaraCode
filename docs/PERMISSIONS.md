@@ -62,6 +62,7 @@ Each asks for its own permissions, from its own screen, when its feature is used
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Cortex runtime |
 | `RECEIVE_BOOT_COMPLETED` | WorkManager and Mochy |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reading aloud |
+| `FOREGROUND_SERVICE_MICROPHONE` | A Voice Chat that goes on behind other apps and a locked screen, with a notification and Stop |
 
 ## Evidence
 

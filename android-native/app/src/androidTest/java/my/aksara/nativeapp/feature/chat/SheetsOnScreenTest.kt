@@ -3,16 +3,27 @@ package my.aksara.nativeapp.feature.chat
 import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import java.io.File
 import my.aksara.nativeapp.VisualTestActivity
+import my.aksara.nativeapp.core.design.AksaraAppearanceController
 import my.aksara.nativeapp.core.design.AksaraThemeState
+import my.aksara.nativeapp.core.design.LocalAksaraAppearance
+import my.aksara.nativeapp.core.design.LocalBackdrop
 import my.aksara.nativeapp.core.storage.Message
 import my.aksara.nativeapp.core.storage.SessionMarks
+import my.aksara.nativeapp.feature.core.WorkspaceDirectory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,6 +69,47 @@ class SheetsOnScreenTest {
             val pitch = attachment.zipWithNext { a, b -> b.top - a.top } + audio.zipWithNext { a, b -> b.top - a.top }
             assertTrue("$look $pitch", pitch.all { it >= 48.dp && it - pitch.first() < 1.dp && pitch.first() - it < 1.dp })
             for ((a, b) in attachment.zip(audio)) assertTrue("$look $a $b", kotlin.math.abs((a.left - b.left).value) < 1f && kotlin.math.abs((a.top - b.top).value) < 1f)
+        }
+    }
+
+    /** The hardest edge between neighbouring pixels above the menu, where the directory's first cards stand. */
+    private fun sharpness(): Int {
+        val seen = checkNotNull(phone.uiAutomation.takeScreenshot()) { "no screenshot" }.copy(Bitmap.Config.ARGB_8888, false)
+        val line = IntArray(seen.width)
+        return (seen.height * 12 / 100 until seen.height * 30 / 100).maxOf { y ->
+            seen.getPixels(line, 0, seen.width, 0, y, seen.width, 1)
+            (1 until line.size).maxOf { kotlin.math.abs(android.graphics.Color.green(line[it]) - android.graphics.Color.green(line[it - 1])) }
+        }
+    }
+
+    /** Owner, 2 January: the menu of an Explore card is in focus and everything behind it is blurred. */
+    @Test fun theMenuOfAnExploreCardStandsOverABlurredPage() {
+        for (look in listOf("light", "dark", "default")) {
+            lateinit var appearance: AksaraAppearanceController
+            phone.runOnMainSync { appearance = AksaraAppearanceController(phone.targetContext).apply { theme(look) } }
+            ActivityScenario.launch(VisualTestActivity::class.java).use { screen ->
+                screen.onActivity { it.setContent { CompositionLocalProvider(LocalAksaraAppearance provides appearance) {
+                    val scene = remember { HazeState() }
+                    Box(Modifier.fillMaxSize()) {
+                        ChatWallpaper(Modifier.fillMaxSize().hazeSource(scene))
+                        CompositionLocalProvider(LocalBackdrop provides scene) { WorkspaceDirectory(WorkspaceDestination.EXPLORE) }
+                    }
+                } } }
+                fun there(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+                compose.waitUntil(20_000L) { there("dashboard-module-today") }
+                SystemClock.sleep(3000)
+                val before = sharpness()
+                compose.onNodeWithTag("dashboard-module-today").performClick()
+                compose.waitUntil(10_000L) { there("explore-option-today") }
+                SystemClock.sleep(3000)
+                keep("explore-menu-$look")
+                val behind = sharpness()
+                assertTrue("$look: $before, then $behind behind the menu", behind * 3 < before)
+                compose.onNodeWithContentDescription("Back").performClick()
+                compose.waitUntil(10_000L) { !there("explore-option-today") }
+                SystemClock.sleep(3000)
+                assertTrue("$look: the page is sharp again", sharpness() * 2 > before)
+            }
         }
     }
 }

@@ -14,13 +14,11 @@ import dev.chrisbanes.haze.*
 import my.aksara.nativeapp.feature.voice.VoiceContent
 import my.aksara.nativeapp.feature.voice.VoiceScreen
 import my.aksara.engine.voice.VoiceState
-import my.aksara.engine.voice.VoiceContextTurn
 import my.aksara.nativeapp.feature.studio.StudioContent
 import my.aksara.nativeapp.feature.library.NovelContent
 
 @Composable fun AksaraOverlay(kind:String,state:ChatState,onClose:()->Unit,onNavigate:(String)->Unit,onRefresh:()->Unit,
     onMode:(String)->Unit,onAsk:(String)->Unit,onMemory:(Boolean,String)->Unit={_,_->},
-    onVoiceTurns:(List<VoiceContextTurn>)->Unit={},
     onExportSessions:()->Unit={},onImportSessions:()->Unit={},
     onExportSession:(String?)->Unit={},onDeleteSession:suspend(String)->Boolean={false},
     composerDraft:String="",
@@ -28,10 +26,9 @@ import my.aksara.nativeapp.feature.library.NovelContent
     onRemoveDraft:suspend(String)->Boolean={false},
     onUseDraft:(String)->Unit={},
     onEraseLocal:suspend()->Boolean={false},
-    onVoiceState:(String,Boolean)->Unit={_,_->},
     selectedAnswer:Message?=null,onAttachWorkspace:(android.net.Uri)->Unit={},onClearMemory:()->Unit={onMemory(false,"")}) {
-    if(kind in setOf("voice","voice-audio")){VoiceContent(onClose,state.mode,onMode,state.messages,state.memoryEnabled,if(state.memoryEnabled)NativeMemoryIntegrity.voiceNotes(state.memoryNotes,state.learning) else "",onVoiceTurns,onStatus=onVoiceState,initialRoutePicker=kind=="voice-audio",factStamps=state.learning.factStamps);return}
-    if(kind=="voice-fixture"){VoiceScreen(VoiceState(phase="preview"),onClose,preview=true);return}
+    if(kind in setOf("voice","voice-audio")){VoiceContent(onClose,state.mode,onMode,initialRoutePicker=kind=="voice-audio");return}
+    if(kind=="voice-fixture"){VoiceScreen(VoiceState(phase="preview"),preview=true);return}
     if(kind=="memory-session-manager") {
         AksaraSessionManager(state,onClose,onExportSessions=onExportSessions,
             onExportSession=onExportSession,onImportSessions=onImportSessions,

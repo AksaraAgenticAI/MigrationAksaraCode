@@ -4,7 +4,9 @@ package my.aksara.engine.voice
  * Browser Voice Core V3 equivalent for bounded, in-memory conversational context.
  * These are user/model DATA, never extra system instructions or persisted transcripts.
  */
-data class VoiceContextTurn(val role:String,val content:String,val provider:String?=null,val model:String?=null)
+data class VoiceContextTurn(val role:String,val content:String,val provider:String?=null,val model:String?=null,
+    /** An answer the user spoke over: what had been heard of [content] by then. Null when it was heard to its end. */
+    val heard:String?=null)
 
 object VoiceContextSync {
     /** Only completed transcript data can be handed back to the chat session. */

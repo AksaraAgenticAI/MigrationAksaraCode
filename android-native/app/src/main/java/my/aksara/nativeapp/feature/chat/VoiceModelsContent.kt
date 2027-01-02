@@ -40,7 +40,7 @@ import my.aksara.nativeapp.feature.voice.SpeechModelReadiness
     if(tab=="Speech"){
         AksaraSettingsCluster {
         // It hears that somebody speaks and writes no words, so it works beside the chosen engine and is no choice.
-        AksaraSettingsLine("Silero Engine","voice",null){}
+        AksaraSettingsLine("Silero Engine","mic",null){}
         SpeechEngineSelector("ILMU AI",true,speechEngine==SpeechEngine.ILMU,!chatBusy,"waveform"){
             BundledSpeech.select(app,SpeechEngine.ILMU);speechEngine=SpeechEngine.ILMU
         }

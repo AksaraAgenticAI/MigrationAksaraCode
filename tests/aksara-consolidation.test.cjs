@@ -147,7 +147,9 @@ test('Voice Chat: typed language selector, binary PCM and final transcript pipel
   const live = read(voice + 'LiveVoiceClient.kt');
   const transport = read(voice + 'IlmuVoiceTransport.kt');
   const content = read(app + 'feature/voice/VoiceContent.kt');
-  assert.match(content, /live.setSpokenLanguage\(ilmuVoiceLanguage\(spokenLanguage\)\)/);
+  const session = read(app + 'feature/voice/VoiceConversation.kt');
+  assert.match(content, /client.setSpokenLanguage\(ilmuVoiceLanguage\(spokenLanguage\)\)/);
+  assert.match(session, /client.setSpokenLanguage\(ilmuVoiceLanguage\(restoreVoiceSpokenLanguage\(saved\.getString\("spoken_language",null\)\)\)\)/);
   assert.match(transport, /addQueryParameter\("language",language/);
   assert.match(transport, /input_audio_transcription.completed/);
   assert.match(transport, /ws.send\(bytes.toByteString\(offset,count\)\)/);

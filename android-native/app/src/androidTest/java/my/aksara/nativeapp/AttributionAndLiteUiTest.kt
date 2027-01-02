@@ -249,25 +249,29 @@ class AttributionAndLiteUiTest {
         compose.setContent {
             AksaraScreen(ChatState(loaded=true),initialOverlay="voice-fixture")
         }
-        compose.onNode(hasContentDescription("End call") or hasContentDescription("Tamatkan sesi")).assertExists()
+        compose.onNode(hasContentDescription("Mute microphone") or hasContentDescription("Tutup mikrofon")).assertExists()
         compose.onNodeWithText("PTT").assertDoesNotExist()
         compose.onNodeWithText("PTT ON").assertDoesNotExist()
         compose.onNodeWithText("CC").assertDoesNotExist()
     }
 
-    @Test fun voiceLanguageOffersOnlyThreeChoicesWithoutPersonalitySelector() {
+    @Test fun voiceSettingsRiseFromTheBarWithTwoVoicesAndThreeLanguages() {
         compose.setContent { AksaraScreen(ChatState(loaded=true),initialOverlay="voice-fixture") }
+        compose.onNodeWithTag("voice-panel").assertDoesNotExist()
         compose.onNodeWithTag("voice-tune").performClick()
         compose.onNode(hasText("Personality") or hasText("Personaliti")).assertDoesNotExist()
-        compose.onNodeWithTag("voice-language").assertExists().performClick()
-        compose.onNode(hasText("Malay") or hasText("Bahasa Melayu")).assertExists()
-        compose.onNode(hasText("English") or hasText("Bahasa Inggeris")).assertExists()
+        for(tag in listOf("voice-choice","voice-language","voice-mode","voice-volume","voice-speed","voice-captions","voice-audio-device"))compose.onNodeWithTag(tag).assertExists()
+        compose.onNode(hasText("Voice 1") or hasText("Suara 1")).assertExists()
+        compose.onNode(hasText("Voice 2") or hasText("Suara 2")).assertExists()
+        compose.onNode(hasText("Voice 3") or hasText("Suara 3")).assertDoesNotExist()
+        compose.onNode(hasText("Malay") or hasText("Melayu")).assertExists()
+        compose.onNode(hasText("English") or hasText("Inggeris")).assertExists()
         compose.onNodeWithText("Mandarin").assertExists()
-        compose.onNode(hasText("Automatic") or hasText("Automatik")).assertDoesNotExist()
         compose.onNode(hasText("Indonesian") or hasText("Bahasa Indonesia")).assertDoesNotExist()
-        compose.onNode(hasText("Cantonese") or hasText("Kantonis")).assertDoesNotExist()
-        compose.onNodeWithText("Mandarin").performClick()
-        compose.onNodeWithTag("voice-language").assertExists()
+        // The bar stays: its button closes what it opened.
+        compose.onNodeWithTag("voice-mute").assertExists()
+        compose.onNodeWithTag("voice-tune").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("voice-panel").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun dashboardAndMemoryManagementRemainSeparate() {

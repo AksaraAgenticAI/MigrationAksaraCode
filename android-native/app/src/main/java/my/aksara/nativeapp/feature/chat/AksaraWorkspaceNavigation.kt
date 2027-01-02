@@ -294,11 +294,12 @@ internal fun activeWorkspaceOperations(chat:ChatState,runtime:NativeRuntimeBus.S
             "thinking"->ThoughtState.THINKING.label(english)
             "speaking"->"Speaking"
             "active"->if(english)"Voice session active" else "Sesi suara aktif"
+            "muted"->if(english)"Muted" else "Senyap"
             "paused"->if(english)"Voice paused" else "Suara dijeda"
             else->null
         }
         if(status!=null){
-            add(WorkspaceActivity("Voice",status,startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0},
+            add(WorkspaceActivity("Voice",status,page="voice",startedAtElapsedMs=voice.startedAtElapsedMs.takeIf{it>0},
                 thought=when(voice.status){"listening"->ThoughtState.LISTENING;"thinking"->ThoughtState.THINKING;else->null}))
         }
     }
@@ -352,7 +353,7 @@ private fun ThoughtState.shape()=when(this){
  * The same surface grows to show every activity and shrinks again; there is no second panel. A host that owns
  * the space around it passes [expandedByHost]; elsewhere the island keeps that state itself.
  */
-@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,clockNow:()->Long={AksaraMonotonicClock.nowMillis()},allowVoiceStop:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={},
+@Composable internal fun WorkspaceLiveActivity(linux:Boolean,chat:ChatState?=null,onStop:(()->Unit)?=null,extra:List<WorkspaceActivity> = emptyList(),forceVisible:Boolean=false,allowInteraction:Boolean=true,clockNow:()->Long={AksaraMonotonicClock.nowMillis()},allowVoiceStop:Boolean=false,allowVoiceOpen:Boolean=false,onReserveSpaceChange:(Boolean)->Unit={},
     expandedByHost:Boolean?=null,onCollapse:()->Unit={},onOpen:((WorkspaceActivity)->Unit)?=null,onBisikChange:((String?)->Unit)?=null) {
     if(!forceVisible&&!LocalWorkspaceInlineActivity.current)return
     val current=chat?:LocalWorkspaceChatState.current
@@ -392,7 +393,9 @@ private fun ThoughtState.shape()=when(this){
     val active=operations.isNotEmpty()||notice!=null||ambient!=null||recoveryLabel!=null
     val interactive=allowInteraction&&operations.isNotEmpty()
     var lastPrimary by remember { mutableStateOf<WorkspaceActivity?>(null) }
-    val primary=recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","Cortex")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
+    // Stop is the only end of a voice conversation on its page, so nothing else takes its place there.
+    val spoken=if(allowVoiceStop&&!allowVoiceOpen)operations.firstOrNull{it.label=="Voice"} else null
+    val primary=spoken ?: recoveryLabel?.let{WorkspaceActivity("Recovery",it)} ?: extra.firstOrNull() ?: (if(linux)operations.firstOrNull{it.label in setOf("Ubuntu","Linux","Cortex")} ?: operations.firstOrNull() else operations.firstOrNull()) ?: notice?.let{WorkspaceActivity("Notice",workspaceNoticeLabel(it))} ?: ambient?.let{WorkspaceActivity("Ambient",it)}
     SideEffect{
         if(primary!=null)lastPrimary=primary
         // Suppressed ambient has no exit frame to preserve. Clear its retained
@@ -422,6 +425,8 @@ private fun ThoughtState.shape()=when(this){
     val display=primary?:lastPrimary?:return@AnimatedVisibility
     val elapsedText=workspaceElapsedTimer(display.startedAtElapsedMs,active,clockNow)
     val open=expanded&&interactive&&active
+    // The conversation is one touch away, not a list first.
+    val toVoice=allowVoiceOpen&&active&&!open&&display.label=="Voice"&&onOpen!=null
     // Only the grown island and the details of a failure take the whole width. Everything else, a spoken
     // line included, is as wide as its words and wraps once it reaches the edge of the workspace.
     val widePresentation=open||recoveryDetails&&display.label=="Recovery"
@@ -452,7 +457,7 @@ private fun ThoughtState.shape()=when(this){
                 if(headline)Row(Modifier.islandSwipe(player!=null&&interactive&&active){right->
                     display.media?.let{media->player?.let{swipeMedia(media,it,right,AksaraMonotonicClock.nowMillis())}}
                 },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.weight(1f).aksaraBouncyClick(enabled=interactive||toVoice||display.label=="Recovery"&&allowInteraction&&recovery!=null) { if(toVoice)onOpen?.invoke(display) else if(display.label=="Recovery")recoveryDetails=!recoveryDetails else if(open)collapse() else expand() }.semantics{contentDescription="Aksara Dynamic Island"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         if(!showBisik || display.thought==null && display.label!="Ambient") WorkspaceActivityMark(display,if(display.thought!=null)24.dp else 20.dp)
                         val song=display.media
                         if(lyric!=null&&song!=null)SungLine(song,line,lyric,aksaraResolvedTextStyle(14f,14f*1.6f,550,uiExternalStatusTextColor(AksaraUnifiedGlass.primary)),1,Modifier.weight(1f).aksaraMotionChange(lyric))

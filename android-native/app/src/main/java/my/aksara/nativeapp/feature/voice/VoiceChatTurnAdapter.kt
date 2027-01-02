@@ -114,7 +114,9 @@ internal class VoiceChatTurnAdapter(private val context:Context) {
             val overlap=(minOf(saved.size,recentMessages.size) downTo 1).firstOrNull{n->
                 saved.takeLast(n).zip(recentMessages.take(n)).all{(a,b)->a.role==b.role&&a.text==b.text}
             }?:0
-            val completed=if(sharing)saved+recentMessages.drop(overlap)else emptyList()
+            // An answer the user spoke over ends for the model where it ended for the user, so that it can go on from there.
+            val cut=recent.mapNotNull{row->row.heard?.let{row.content to it}}.toMap()
+            val completed=if(sharing)(saved+recentMessages.drop(overlap)).map{if(it.role=="assistant")cut[it.text]?.let{heard->it.copy(text=heard)}?:it else it}else emptyList()
             val allowed=if(sharing&&ChatWebSearchPreference.enabled())VoicePublicTools.actions else
                 VoicePublicTools.actions.filterNot{it.startsWith("live.")}
             return ChatPayload.chatPayload(question,completed,mode,"",sharing&&memoryEnabled,if(sharing)memoryNotes else "",emptyList())

@@ -41,6 +41,16 @@ class TranscriptEvidenceTest {
         assertEquals(Verdict.Said("buka lampu"),judge("[kipas] buka lampu"))
         assertEquals("a mark that stays open",Verdict.Said("3 * 4 berapa"),judge("3 * 4 berapa"))
     }
+    @Test fun aCoughThatWasSpelledOutIsNotAQuestion() {
+        val noise=TranscriptEvidence.Verdict.Doubtful(TranscriptEvidence.Doubt.SOUND_LABEL)
+        for(text in listOf("cough cough","Cough, cough.","ahem","uhuk uhuk","Hmm.","cough"))assertEquals(text,noise,judge(text))
+        assertEquals(noise,judge("cough",language="en",answer="Petronas Towers are in Kuala Lumpur."))
+        assertEquals(noise,judge("咳咳",language="zh"))
+        // The word itself is an answer, and a sentence about it is a sentence.
+        for((text,language) in listOf("cough" to "en","batuk" to "ms","ubat cough" to "ms","um, apa itu batuk" to "ms"))
+            assertEquals(text,TranscriptEvidence.Verdict.Said(text),judge(text,language=language))
+    }
+
     @Test fun fastSpeechIsNotDoubted() {
         // 22 letters a second, faster than any of the 324 Malay FLEURS speakers.
         assertTrue(judge("a".repeat(66),3_000) is Verdict.Said)

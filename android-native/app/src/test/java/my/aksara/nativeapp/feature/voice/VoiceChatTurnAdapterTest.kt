@@ -38,6 +38,16 @@ class VoiceChatTurnAdapterTest {
         assertTrue(plan.getBoolean("equalProviderPool"))
         assertTrue(plan.getBoolean("contextFallback"))
     }
+    @Test fun anAnswerSpokenOverEndsWhereItWasHeard(){
+        val whole="Ada tiga cara. Pertama, tidur awal. Kedua, minum air."
+        val history=listOf(Message("1","user","macam mana nak segar"),Message("2","assistant",whole))
+        val recent=listOf(VoiceContextTurn("user","macam mana nak segar"),VoiceContextTurn("assistant",whole,heard="Ada tiga cara. Pertama…"))
+        for(saved in listOf(history,emptyList())){
+            val sent=VoiceChatTurnAdapter.payload("sambung tadi",saved,recent,"cahaya","ms",true,false,"",emptyList()).getJSONArray("history").toString()
+            // JSON writes the sign of a cut as an escape.
+            assertTrue(sent,sent.contains("Ada tiga cara. Pertama"));assertFalse(sent,sent.contains("minum air"))
+        }
+    }
     @Test fun unsavedLocalToolReceiptAndItsQuestionCannotLeakThroughRecentVoiceContext(){
         val recent=listOf(VoiceContextTurn("user","check local device status"),
             VoiceContextTurn("assistant","private local receipt","aksara_local","native-action-v1"))

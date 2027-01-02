@@ -1,6 +1,7 @@
 package my.aksara.nativeapp.feature.core
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.grid.*
@@ -13,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.first
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.cortexDestinations
@@ -72,7 +75,16 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     BackHandler(enabled=category==null&&openList==null&&!licences){
         if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else navigation?.select(WorkspaceDestination.CHAT)
     }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=margins.horizontal)
+    // What opens over a directory has the focus of every other window: the directory itself, blurred, and the window sharp.
+    val windowOpen=category!=null||openList!=null||licences
+    val focus=aksaraModalFocusProgress(windowOpen)
+    val clearing by remember{derivedStateOf{focus.value>.001f}}
+    val focusVisible=windowOpen||clearing
+    val flat=aksaraFlatTheme()
+    val flatScene=remember{HazeState()}
+    // A flat theme blurs the page on its plain ground. Over a wallpaper the page leaves and the wallpaper is blurred.
+    val behind=if(flat&&focusVisible)Modifier.hazeSource(flatScene).background(AksaraThemeState.background) else Modifier
+    Column(Modifier.fillMaxSize().then(behind).aksaraModalForeground(focusVisible&&!flat).safeDrawingPadding().imePadding().padding(horizontal=margins.horizontal)
         .padding(top=margins.top,bottom=margins.bottom),horizontalAlignment=Alignment.CenterHorizontally){
         if(modelPage.isNotBlank()) {
             AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
@@ -123,15 +135,26 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         }
         WorkspaceBottomNavigation(destination)
     }
-    openList?.let{OpenSourceListPage(it,{openList=null})}
-    if(licences)OpenSourceNoticesPage{licences=false}
-    category?.let { title->
-        ExploreMenu(title,modules,{category=null}){module->
-            launchCard=cards.firstOrNull{it.category==title}?.id
-            if(cortex)module.route?.let{navigation?.fromDirectory(destination,it,cortex=true)}
-            else openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
+    DirectoryWindows(if(flat)flatScene else LocalBackdrop.current,{focus.value}){
+        openList?.let{OpenSourceListPage(it,{openList=null})}
+        if(licences)OpenSourceNoticesPage{licences=false}
+        category?.let { title->
+            ExploreMenu(title,modules,{category=null}){module->
+                launchCard=cards.firstOrNull{it.category==title}?.id
+                if(cortex)module.route?.let{navigation?.fromDirectory(destination,it,cortex=true)}
+                else openModule(context,module){route->if(route=="today")navigation?.today() else navigation?.fromDirectory(destination,route)}
+            }
         }
     }
+}
+
+/** Only this follows the focus frame by frame, not the directory with its grid. */
+@Composable private fun DirectoryWindows(scene:HazeState,focus:()->Float,windows:@Composable ()->Unit){
+    val focused=AksaraModalFocusLayer(scene,focus,Modifier.fillMaxSize())
+    val visibleFocus=LocalWorkspaceVisibleFocus.current
+    SideEffect{visibleFocus?.value=focused}
+    DisposableEffect(visibleFocus){onDispose{visibleFocus?.value=null}}
+    CompositionLocalProvider(LocalBackdrop provides scene,LocalFocusedGlassBackdrop provides focused,content=windows)
 }
 
 /** Same measured title, icon slot, shape, height and padding as Core's cards. */

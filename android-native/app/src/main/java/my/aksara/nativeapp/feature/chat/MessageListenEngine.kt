@@ -254,8 +254,7 @@ internal class MessageListenEngine(context:Context,private val scope:CoroutineSc
     private suspend fun speakCloud(now:Reading,locale:Locale,token:Long):Boolean{
         val changes=Channel<Unit>(Channel.CONFLATED)
         grown={changes.trySend(Unit)}
-        val voice=app.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE).getString("ilmu_voice","voice_1")
-            ?.takeIf{it in IlmuVoiceTransport.VOICES}?:"voice_1"
+        val voice=my.aksara.nativeapp.feature.voice.selectedIlmuVoice(app)
         val language=locale.language.takeIf{it in setOf("ms","en","id","zh","yue")}
             ?:return speakLocal(now,locale,token)
         var index=piece

@@ -53,7 +53,7 @@ class VoiceTurnsTest {
         turns.transcript("b","kedua")
         assertEquals(emptyList<String>(),port.asked)
         turns.transcript("a","pertama")
-        assertEquals("one question, one inference",listOf("pertama\nkedua"),port.asked)
+        assertEquals("one question, one inference",listOf("pertama kedua"),port.asked)
     }
     @Test fun aFailedSentenceDoesNotLoseTheNextOne() {
         say();turns.committed("a");say();turns.committed("b")
@@ -66,7 +66,7 @@ class VoiceTurnsTest {
         turns.committed("a")
         assertEquals(2,port.done.count{it=="commit"})
         turns.committed("b");turns.transcript("a","satu");turns.transcript("b","dua")
-        assertEquals(listOf("satu\ndua"),port.asked)
+        assertEquals(listOf("satu dua"),port.asked)
     }
     @Test fun nothingIsAskedWhileTheUserIsStillSpeaking() {
         say();turns.committed("a")
@@ -74,7 +74,7 @@ class VoiceTurnsTest {
         assertEquals(emptyList<String>(),port.asked)
         assertFalse("a known sentence is not overdue",turns.overdue(60_000))
         turns.heard(GateEvent.Ended(good),30_000);turns.committed("b");turns.transcript("b","masak nasi")
-        assertEquals(listOf("macam mana nak\nmasak nasi"),port.asked)
+        assertEquals(listOf("macam mana nak masak nasi"),port.asked)
     }
     @Test fun aNoiseAfterTheSentenceOnlyDelaysItsQuestion() {
         say();turns.committed("a")
@@ -89,7 +89,7 @@ class VoiceTurnsTest {
         turns.heard(GateEvent.Sound(ByteArray(1_024)),3_100);turns.heard(GateEvent.Ended(good),3_200)
         assertEquals("the gateway would ignore it and never answer",2,port.done.count{it=="commit"})
         turns.committed("b");turns.transcript("a","satu");turns.transcript("b","dua tiga")
-        assertEquals(listOf("satu\ndua tiga"),port.asked);assertFalse(turns.busy)
+        assertEquals(listOf("satu dua tiga"),port.asked);assertFalse(turns.busy)
     }
     @Test fun aFailureWithoutAReceiptEndsTheWait() {
         say();turns.failed("a")

@@ -188,8 +188,9 @@ class InferenceRecoveryTest {
     }
     // 16 to 19: nothing was delivered, so another route may answer
     @Test fun aRouteThatCannotBeReachedIsRecovered(){
-        val refusing=ServerSocket(0,1,InetAddress.getLoopbackAddress()).use{it.localPort}
         ServerSocket(0,8,InetAddress.getLoopbackAddress()).use{closing->
+            // Taken while the other is open, or the system may hand it the freed port and nothing is refused.
+            val refusing=ServerSocket(0,1,InetAddress.getLoopbackAddress()).use{it.localPort}
             kotlin.concurrent.thread(isDaemon=true){runCatching{while(true)closing.accept().close()}}
             for((kind,address) in listOf("no such address" to "http://nowhere.invalid","refused" to "http://127.0.0.1:$refusing",
                 "failed secure handshake" to "https://localhost:${closing.localPort}","connect timeout" to "http://127.0.0.1:9")){

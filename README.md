@@ -61,7 +61,7 @@ Aksara keeps facts and preferences on the phone, across conversations and provid
 
 ### Voice
 
-Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference that is spoken from its first sentence, Malay (default), English and Mandarin language selection, and five catalogue voices, **Voice Notes**, **Listening Mode** and on-device translation between ten languages. ILMU AI is the default speech recognition and synthesis engine across speech input, Voice Notes, Voice Chat, Listening Mode, book narration and Live Translation; Android Speech and Sherpa remain offline/fallback options.
+Dictation, **ILMU Voice Chat** with real-time ASR, Adaptive inference that is spoken from its first sentence, Malay (default), English and Mandarin language selection, and two female voices, **Voice Notes**, **Listening Mode** and on-device translation between ten languages. ILMU AI is the default speech recognition and synthesis engine across speech input, Voice Notes, Voice Chat, Listening Mode, book narration and Live Translation; Android Speech and Sherpa remain offline/fallback options.
 
 **Sara**, a 3D character, gives the voice a face: her lips follow the sound, her face and body follow the mood, and she dances to Mochy's songs. Her model is "Victoria Rubin", a CC0 VRoid sample model by pixiv Inc.; the engine that moves, draws and films her is Aksara's own. [Origin, engine and what has been verified](docs/SARA_ENGINE.md).
 

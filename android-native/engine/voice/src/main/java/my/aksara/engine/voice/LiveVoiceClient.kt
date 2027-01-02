@@ -34,6 +34,8 @@ data class VoiceState(
     val volume: Float = 1f,
     val ready: Boolean = false,
     val reconnectAttempt: Int = 0,
+    /** Without microphone, sound and connection, because another app plays. */
+    val parked:Boolean=false,
     val lastHeard: String = "",
     val lastSpoken: String = "",
     val transcriptWarning: String = "",
@@ -140,6 +142,8 @@ class LiveVoiceClient(
     private fun asrTurnsOverdue():Boolean=asrTurns.overdue(clockMs())
     /** The answer waits while the user may be asking something else. */
     @Volatile private var held=false
+    /** The answer in the making or in the air, and how much of it was heard. */
+    private var answer:HeardAnswer?=null
     @Volatile private var answerHeard=false
     /** The chosen microphone is not in use yet: what is captured meanwhile comes from another one. */
     @Volatile private var routeSettling=false
@@ -200,6 +204,9 @@ class LiveVoiceClient(
         if(running.get()) reconfigure("Updating speech language…")
     }
     fun setVoice(voice:String){if(voice in IlmuVoiceTransport.VOICES)chosenVoice=voice}
+    @Volatile private var speed=1.0
+    /** How fast Aksara speaks, from the next part of an answer on. */
+    fun setVoiceSpeed(value:Double){if(value.isFinite())speed=value.coerceIn(IlmuVoiceTransport.SPEEDS)}
     private var connectJob: Job? = null
     private var retryJob: Job? = null
     private var microphoneJob: Job? = null
@@ -273,11 +280,31 @@ class LiveVoiceClient(
         openAsr(epoch.incrementAndGet())
     }
 
+    /** The conversation goes on without microphone, sound and connection until [resume]. */
+    @Synchronized fun park(why:String){
+        if(!running.get()||state.value.parked)return
+        epoch.incrementAndGet()
+        // The sound that was lent to a call is given up with the rest; nothing will give it back.
+        focusSuspended=false
+        retryJob?.cancel();retryJob=null
+        tearDownTransport()
+        enter(VoicePhase.PAUSED,why,"parked"){it.copy(parked=true,ready=false,talkHeld=false)}
+    }
+    /** Takes up a conversation that was parked, or one whose recogniser was given up. */
+    @Synchronized fun resume(){
+        if(!running.get()||focusSuspended)return
+        if(state.value.parked){attempts=0;authRetryUsed=false;connect()}
+        else if(state.value.phase=="paused"&&state.value.mic&&socket==null&&connectJob?.isActive!=true){
+            retryJob?.cancel();attempts=0;authRetryUsed=false;openAsr(epoch.get())
+        }
+    }
+
     private fun socketActive(id:Int,socketId:Int)=active(id)&&asrGeneration.get()==socketId
     private fun answering()=turnJob?.isActive==true||completedTurn||queuedPackets.get()>0
 
     @Synchronized private fun openAsr(id:Int){
         if(!active(id))return
+        if(state.value.parked)mutable.update{it.copy(parked=false)}
         val socketId=asrGeneration.incrementAndGet()
         asrTurns.disconnected()
         gateResets.incrementAndGet()
@@ -374,7 +401,32 @@ class LiveVoiceClient(
         }
     }
 
+    private fun remember(turns:List<VoiceContextTurn>){
+        turns.forEach{recentVoiceTurns.addLast(it)}
+        while(recentVoiceTurns.size>24)recentVoiceTurns.removeFirst()
+        if(turns.isNotEmpty())runCatching{onCompletedTurns(turns)}
+    }
+    /** An answer that was cut short stays in the conversation as far as it was heard, so that it can be taken up again. */
+    private fun keepHeard(){
+        val cut=answer?:return
+        answer=null
+        val head=runCatching{outputTrack?.playbackHeadPosition}.getOrNull()?.toLong()?.and(0xFFFFFFFFL)?:return
+        val heard=cut.until(head)?:return
+        val whole=cut.saved
+        if(whole==null){
+            if(heard.isNotBlank())remember(VoiceContextSync.completedTurns(cut.question,heard+HeardAnswer.CUT))
+            return
+        }
+        if(heard.length>=whole.trim().length)return
+        val last=recentVoiceTurns.lastOrNull()?.takeIf{it.role=="assistant"&&it.content==whole.trim()}?:return
+        recentVoiceTurns.removeLast()
+        recentVoiceTurns.addLast(last.copy(heard=heard+HeardAnswer.CUT))
+    }
+    /** Another chat was opened: what was said in the one before does not follow into it. */
+    @Synchronized fun forgetConversation(){recentVoiceTurns.clear();answer=null;asrTurns.answered()}
+
     @Synchronized private fun interruptTurn(){
+        keepHeard()
         ++turnGeneration
         turnJob?.cancel();turnJob=null
         drainJob?.cancel();drainJob=null
@@ -428,6 +480,8 @@ class LiveVoiceClient(
         // One language/voice snapshot for this admitted turn, even if the menu changes while GLM is working.
         val language=spokenLanguage
         val overlapAllowed=state.value.speaker&&state.value.volume>0f
+        val heard=HeardAnswer(question,writtenFrames.get(),language)
+        answer=heard
         enter(VoicePhase.THINKING,"Aksara is preparing the reply…","question"){it.copy(lastHeard=question,lastSpoken="",transcriptWarning="",latency=activeTiming.trace.snapshot())}
         turnJob=scope.launch{
             fun current()=active(id)&&turnGeneration==generation&&!focusSuspended&&captureConsent()
@@ -444,7 +498,8 @@ class LiveVoiceClient(
                                 ensureActive()
                                 if(!current()||!state.value.speaker||state.value.volume<=0f||playbackGeneration.get()!=audioGeneration)break
                                 observeTiming(activeTiming){ttsRequest(part.codePointCount(0,part.length))}
-                                transport.speak(part,voice,language,onMetrics={metrics->
+                                heard.part(part)
+                                transport.speak(part,voice,language,speed,onMetrics={metrics->
                                     observeTiming(activeTiming){gateway(metrics.admissionMs,metrics.upstreamFirstPcmMs,metrics.upstreamHeaderMs,metrics.completionMs)}
                                 }){bytes->
                                     var offset=0
@@ -460,10 +515,12 @@ class LiveVoiceClient(
                                         val count=queuedPackets
                                         count.incrementAndGet()
                                         try{queue.send(audioGeneration to packet)}catch(e:Exception){count.decrementAndGet();throw e}
+                                        heard.sound(packet.size)
                                         offset=end
                                         if(state.value.phase!="speaking"&&!held)synchronized(this@LiveVoiceClient){if(current()&&!held)enter(VoicePhase.SPEAKING,"Aksara tengah jawab…","first sound")}
                                     }
                                 }
+                                heard.partDone()
                             }
                             null
                         }catch(_:PlaybackMuted){null}
@@ -491,9 +548,8 @@ class LiveVoiceClient(
                                 val completed=VoiceContextSync.completedTurns(question,answer.text,answer.provider,answer.model)
                                 // It is in the history now, so a question that follows is not joined to it.
                                 asrTurns.answered()
-                                completed.forEach{recentVoiceTurns.addLast(it)}
-                                while(recentVoiceTurns.size>24)recentVoiceTurns.removeFirst()
-                                if(completed.isNotEmpty())runCatching{onCompletedTurns(completed)}
+                                remember(completed)
+                                heard.saved=answer.text
                             }
                         }
                         if(!speech.finish(answer.text)){
@@ -501,6 +557,7 @@ class LiveVoiceClient(
                             // is still authoritative; already-spoken audio is not manufactured again.
                             synthesis.cancelAndJoin()
                             synchronized(this@LiveVoiceClient){if(current()){
+                                this@LiveVoiceClient.answer=null
                                 invalidatePlayback()
                                 runCatching{outputTrack?.pause();outputTrack?.flush();if(!focusSuspended)outputTrack?.play()}
                                 writtenFrames.set(runCatching{outputTrack?.playbackHeadPosition}.getOrDefault(0)?.toLong()?.and(0xFFFFFFFFL)?:0L)
@@ -515,7 +572,7 @@ class LiveVoiceClient(
                                 localSpeaking=true
                                 mutable.update{it.copy(transcriptWarning="ILMU speech unavailable; using installed offline voice.")}
                                 try{
-                                    if(!OfflineVoicePlayback.speak(context,answer.text,language,state.value.volume){speaking->
+                                    if(!OfflineVoicePlayback.speak(context,answer.text,language,state.value.volume,speed){speaking->
                                         synchronized(this@LiveVoiceClient){if(current()){if(speaking)asrTurns.answered();enter(if(speaking)VoicePhase.SPEAKING else VoicePhase.THINKING,null,"offline voice"){it.copy(playbackWriting=speaking)}}}
                                     })throw failed
                                 }finally{localSpeaking=false}
@@ -566,6 +623,8 @@ class LiveVoiceClient(
                     }
                     completedTurn=false
                     correctionPending=false
+                    // Heard to its end. One that broke off is kept as far as it was spoken.
+                    if(answer?.saved==null)keepHeard() else answer=null
                     asrTurns.answered()
                     if(!focusSuspended&&state.value.phase!="paused"){
                         val done={it:VoiceState->it.copy(spokenTurns=it.spokenTurns+1)}
@@ -592,8 +651,8 @@ class LiveVoiceClient(
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attrs).setOnAudioFocusChangeListener { change ->
                 when(change) {
-                    AudioManager.AUDIOFOCUS_LOSS ->
-                        recover(id, "Android ended audio focus.", false)
+                    // Another app plays from now on. Its sound comes first; the conversation waits for its page.
+                    AudioManager.AUDIOFOCUS_LOSS -> if(active(id)) park("The sound belongs to another app.")
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if(active(id)) {
                         focusSuspended = true
@@ -1175,6 +1234,8 @@ class LiveVoiceClient(
     @Synchronized fun setSpeaker(enabled: Boolean) {
         mutable.update { it.copy(speaker=enabled,playbackWriting=enabled&&it.playbackWriting,playbackLevel=if(enabled)it.playbackLevel else 0f) }
         if (!enabled) {
+            // From here on the answer is read, not heard.
+            answer=null
             val wasLocal=localSpeaking
             if(wasLocal){turnJob?.cancel();localSpeaking=false;completedTurn=true}
             invalidatePlayback()
@@ -1211,7 +1272,7 @@ class LiveVoiceClient(
         recentVoiceTurns.clear()
         asrTurns.startOver()
         desiredRouteId = null
-        enter(VoicePhase.IDLE,"Sesi ditamatkan.","closed"){it.copy(startedAt = null, ready = false, reconnectAttempt = 0,
+        enter(VoicePhase.IDLE,"Sesi ditamatkan.","closed"){it.copy(startedAt = null, parked = false, ready = false, reconnectAttempt = 0,
             lastHeard = "", lastSpoken = "", transcriptWarning = "",
             microphoneDevice="Not verified",outputDevice="Not verified",routeWarning="",
             routes=emptyList(),selectedRouteId=null,talkHeld=false,micLevel=0f,

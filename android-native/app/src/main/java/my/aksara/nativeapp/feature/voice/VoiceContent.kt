@@ -13,12 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import my.aksara.nativeapp.BuildConfig
 import my.aksara.nativeapp.core.design.*
-import my.aksara.engine.voice.LiveVoiceClient
-import my.aksara.engine.voice.IlmuVoiceTransport
-import my.aksara.engine.voice.VoiceContextTurn
-import my.aksara.nativeapp.core.storage.Message
 
 internal val VoiceSpokenLanguages=listOf("ms-MY","en","zh")
 internal fun restoreVoiceSpokenLanguage(saved:String?):String = saved?.takeIf{it in VoiceSpokenLanguages} ?: "ms-MY"
@@ -29,73 +24,29 @@ internal fun ilmuVoiceLanguage(value:String):String=when(restoreVoiceSpokenLangu
     else->"ms"
 }
 internal fun selectedIlmuVoice(context:android.content.Context):String=
-    context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)
-        .getString("ilmu_voice",null)?.takeIf{it in IlmuVoiceTransport.VOICES}?: "voice_1"
+    VoicePreferences.voice(VoicePreferences.of(context).getString("ilmu_voice",null))
 
-@Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},
-    chatHistory:List<Message> = emptyList(), memoryEnabled:Boolean=false, memoryNotes:String="",
-    onCompletedTurns:(List<VoiceContextTurn>)->Unit = {},
-    onStatus:(String,Boolean)->Unit={_,_->},initialRoutePicker:Boolean=false,
-    factStamps:List<my.aksara.nativeapp.core.storage.FactStamp> = emptyList()) {
+/** The page of the voice conversation. [VoiceConversation] owns the microphone and the sound, and outlives it. */
+@Composable fun VoiceContent(onClose:()->Unit,mode:String="cahaya",onMode:(String)->Unit={},initialRoutePicker:Boolean=false) {
     val context=LocalContext.current
-    val preferences=remember(context){context.getSharedPreferences("aksara_voice",android.content.Context.MODE_PRIVATE)}
+    val preferences=remember(context){VoicePreferences.of(context)}
     // Persist only an explicit selection; absent preference follows the product default.
     var spokenLanguage by rememberSaveable {mutableStateOf(restoreVoiceSpokenLanguage(preferences.getString("spoken_language",null)))}
     var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
-    val startPtt=remember(context) {preferences.getBoolean("push_to_talk",false)}
     var selectedVoice by rememberSaveable{mutableStateOf(selectedIlmuVoice(context))}
-    // Current ChatState and mode are read at the start of each turn; a mode
-    // change does not interrupt an admitted model or reopen the next ASR socket.
-    val latestHistory by rememberUpdatedState(chatHistory)
-    val latestNotes by rememberUpdatedState(memoryNotes)
-    val latestMemoryEnabled by rememberUpdatedState(memoryEnabled)
-    val latestFactStamps by rememberUpdatedState(factStamps)
-    val latestMode by rememberUpdatedState(mode)
-    val currentCompletedTurns by rememberUpdatedState(onCompletedTurns)
-    val adapter=remember(context){VoiceChatTurnAdapter(context.applicationContext)}
-    val client=remember(context){
-        LiveVoiceClient(context,BuildConfig.API_ORIGIN,
-            my.aksara.nativeapp.core.network.SharedHttp.base,
-            my.aksara.nativeapp.core.network.InstallationToken::current,
-            my.aksara.nativeapp.core.network.InstallationToken::rejected) { currentCompletedTurns(it) }.also{live->
-            live.setCaptureConsent{IlmuVoiceConsent.allowed(context)}
-            live.setLocalFallbackAllowed{SpeechFallbackConsent.allowed(context)}
-            live.setTurnHandler{question,voiceHistory,turnLanguage,onText,onCommittedText->
-                adapter.answer(question,latestHistory,voiceHistory,latestMode,turnLanguage,
-                    latestMemoryEnabled,latestNotes,latestFactStamps,onText,onCommittedText)
-            }
-            live.setSpokenLanguage(ilmuVoiceLanguage(spokenLanguage))
-            live.setVoice(selectedVoice)
-            live.setPushToTalk(startPtt)
-        }
-    }
+    var speed by remember{mutableIntStateOf(VoicePreferences.speed(context))}
+    val client=remember(context){VoiceConversation.client(context)}
     LaunchedEffect(client,spokenLanguage){client.setSpokenLanguage(ilmuVoiceLanguage(spokenLanguage))}
     LaunchedEffect(client,selectedVoice){client.setVoice(selectedVoice)}
     val state by client.state.collectAsStateWithLifecycle()
     var permissionError by remember {mutableStateOf<String?>(null)}
-    val admission=remember(client){VoiceSessionLease(VoiceCaptureOwner.lease)}
-    fun closeLive(){client.close()}
-    fun startVoice():Boolean{
-        val ticket=admission.admit()
-        if(ticket==null){
-            if(admission.active)return true
-            permissionError="Microphone is in use";return false
-        }
-        return try{
-            if(client.state.value.phase=="idle")client.selectAudioDevice(VoiceAudioPreferences.resolve(context))
-            client.start{admission.release(ticket)}
-            client.state.value.phase!="error"
-        }catch(e:Exception){try{closeLive()}finally{admission.release(ticket)};permissionError="Could not start voice session";false}
-    }
-    LaunchedEffect(state.phase,state.ready) { onStatus(state.phase,state.ready) }
-    val islandPhase=voiceWorkspacePhase(state)
-    LaunchedEffect(islandPhase) {
-        my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live",islandPhase)
-    }
     var ended by remember(client){mutableStateOf(false)}
     val latestClose by rememberUpdatedState(onClose)
-    val endSession:()->Unit={if(!ended){ended=true;closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle");latestClose()}}
-    my.aksara.nativeapp.feature.chat.RegisterWorkspaceCancellation("Voice",!ended&&state.phase in setOf("connecting","reconnecting","listening","thinking","speaking","paused"),endSession)
+    // Stop in the island or the notification, and the limit of silence, close the page too.
+    LaunchedEffect(client){VoiceConversation.ended.collect{if(!ended){ended=true;latestClose()}}}
+    fun startVoice():Boolean = try{
+        VoiceConversation.start(context).also{if(!it)permissionError="Microphone is in use"}
+    }catch(_:Exception){permissionError="Could not start voice session";false}
     val microphone=rememberAksaraPermission(AksaraPermission.MICROPHONE)
     val bluetooth=rememberAksaraPermission(AksaraPermission.BLUETOOTH)
     fun requestVoice(explicit:Boolean) {
@@ -121,28 +72,24 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     }
     val owner=LocalLifecycleOwner.current
     DisposableEffect(owner,client){
+        val page=Any()
+        fun allowed()=context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
         val observer=LifecycleEventObserver{_,event->
             when(event){
-                Lifecycle.Event.ON_STOP -> {closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
-                Lifecycle.Event.ON_START -> if(!ended && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)startVoice()
-                Lifecycle.Event.ON_RESUME -> if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){closeLive();permissionError=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Microphone permission required.","Kebenaran mikrofon diperlukan.")}
+                Lifecycle.Event.ON_STOP -> VoiceConversation.visible(page,false)
+                Lifecycle.Event.ON_START -> {
+                    VoiceConversation.visible(page,true)
+                    if(!ended&&allowed())startVoice()
+                }
+                Lifecycle.Event.ON_RESUME -> if(!allowed())permissionError=my.aksara.nativeapp.core.design.backgroundUiLabel(context,"Microphone permission required.","Kebenaran mikrofon diperlukan.")
                 else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
-        onDispose{owner.lifecycle.removeObserver(observer);closeLive();my.aksara.nativeapp.feature.chat.NativeRuntimeBus.publish("voice.live","idle")}
-    }
-    // An app or a song that was asked for begins when the answer about it has been heard to its end. Speaking over the
-    // answer calls it off: the next question replaces it.
-    LaunchedEffect(state.spokenTurns){
-        val works=if(state.spokenTurns>0)adapter.takeAfterSpeech() else emptyList()
-        if(works.isNotEmpty()){
-            if(works.any{it.endsSession})endSession()
-            VoiceDeviceActions.start(context,works)
-        }
+        onDispose{owner.lifecycle.removeObserver(observer);VoiceConversation.visible(page,false)}
     }
     LaunchedEffect(client){if(!ended)requestVoice(false)}
-    VoiceScreen(state,onClose=endSession,actionableError=permissionError,onMic={if(microphone.granted)client.setMic(!state.mic) else requestVoice(true)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,
+    VoiceScreen(state,actionableError=permissionError,onMic={if(!microphone.granted||state.phase=="error")requestVoice(true) else if(state.parked||state.mic&&state.phase=="paused")startVoice() else client.setMic(!state.mic)},onSpeaker={client.setSpeaker(!state.speaker)},onVolume=client::setVolume,onAudioRoute={id->VoiceAudioPreferences.saveId(context,id);client.selectAudioDevice(id)},initialRoutePicker=initialRoutePicker,
         onPushToTalk={enabled->
             client.setPushToTalk(enabled)
             preferences.edit().putBoolean("push_to_talk",enabled).apply()
@@ -152,6 +99,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
             captionsVisible=enabled
             preferences.edit().putBoolean("captions_visible",enabled).apply()
         },mode=mode,onMode=onMode,
-        selectedVoice=selectedVoice,onVoice={next->if(next in IlmuVoiceTransport.VOICES){selectedVoice=next;preferences.edit().putString("ilmu_voice",next).apply()}},
+        selectedVoice=selectedVoice,onVoice={next->if(next in VoicePreferences.voices){selectedVoice=next;preferences.edit().putString("ilmu_voice",next).apply()}},
+        speed=speed,onSpeed={next->speed=VoicePreferences.speed(next);VoicePreferences.setSpeed(context,speed);client.setVoiceSpeed(speed/100.0)},
         spokenLanguage=spokenLanguage,onSpokenLanguage={next->if(next in VoiceSpokenLanguages){spokenLanguage=next;preferences.edit().putString("spoken_language",next).apply()}})
 }

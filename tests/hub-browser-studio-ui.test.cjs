@@ -13,6 +13,10 @@ test("the Browser card, Aksara's links and the terminal open one browser",()=>{
  assert.match(modules,/fun openInBrowser\(context:Context,url:String\)[\s\S]*?BROWSER_ACTIVITY\)\.setAction\(Intent\.ACTION_VIEW\)\.setData\(url\.toUri\(\)\)/);
  assert.match(read("main/java/my/aksara/nativeapp/feature/chat","GutenbergLibrary.kt"),/openInBrowser\(context,/);
  assert.match(read("cortex/java/my/aksara/nativeapp/core/linux","CortexDialogs.kt"),/openInBrowser\(context,url\)/);
+ // Owner, 2 January: View Repo and Source stay in Aksara. The page opens it, for an application context starts no activity.
+ const journal=read("main/java/my/aksara/nativeapp/feature/chat","OpenSourceNotices.kt");
+ assert.match(journal,/openInBrowser\(context,url\)/);assert.match(journal,/openInBrowser\(page,url\)/);
+ assert.doesNotMatch(journal,/ACTION_VIEW|openUri/);
  const manifest=fs.readFileSync(path.join(root,"main/AndroidManifest.xml"),"utf8");
  assert.doesNotMatch(manifest,/AksaraBrowserActivity|CortexBrowserActivity/);
  assert.equal(fs.existsSync(path.join(root,"main/java/my/aksara/nativeapp/feature/browser")),false);

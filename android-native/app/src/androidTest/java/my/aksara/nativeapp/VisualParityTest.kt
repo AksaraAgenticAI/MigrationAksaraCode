@@ -88,7 +88,7 @@ class VisualParityTest {
             compose.waitForIdle()
             if(name=="voice") {
                 compose.onNodeWithTag("voice-status-pill").assertDoesNotExist()
-                compose.onNodeWithTag("voice-end-session").assertIsDisplayed()
+                compose.onNodeWithTag("voice-mute").assertIsDisplayed()
                 compose.onNodeWithText("00:00").assertDoesNotExist()
             }
             if(name=="chat") {

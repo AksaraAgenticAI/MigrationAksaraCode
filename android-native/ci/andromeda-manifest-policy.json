@@ -15,6 +15,7 @@
     "android.permission.FOREGROUND_SERVICE": [null, "Visible initiated work"],
     "android.permission.WAKE_LOCK": [null, "Active work continuity"],
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK": [null, "Playback and reading"],
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE": [null, "Voice Chat the owner started, off screen until Stop"],
     "android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING": [null, "Media rendering"],
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC": [null, "Downloads and background transfer"],
     "android.permission.POST_NOTIFICATIONS": [null, "Feature activity notifications"],

@@ -69,7 +69,7 @@ class SaraOnScreenTest {
         val while3 = whole().coerceIn(3_000, 20_000)
         val quiet = VoiceState(phase = "listening", ready = true, mic = true, speaker = true, volume = 1f, capturingAudio = true)
         var state by mutableStateOf(quiet)
-        show({ VoiceScreen(state, onClose = {}) }) {
+        show({ VoiceScreen(state) }) {
             SystemClock.sleep(while3 * 2); shot("voice-quiet")
             phone.runOnMainSync { state = quiet.copy(phase = "speaking", playbackWriting = true) }
             SystemClock.sleep(while3 * 2); shot("voice-speaking")
