@@ -347,3 +347,37 @@ print(json.dumps({"typed": summary(typed), "pasted": summary(pasted)}))`;
   assert.equal(pasted.heredoc,true);
   assert.equal(typed.heredoc,true);
 });
+
+test('a program in the terminal starts with default signals, whatever the application ignores',()=>{
+  // The PTY library itself, built for this machine with the few JNI types it names, on a real pseudo-terminal.
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cortex-pty-'));
+  try{
+    fs.writeFileSync(path.join(dir,'jni.h'),`#pragma once
+#include <stddef.h>
+#define JNIEXPORT
+#define JNICALL
+typedef int jint,jsize;typedef void *jclass,*jobject,*jstring,*jobjectArray,*jintArray;typedef unsigned char jboolean;
+struct JNINativeInterface;typedef const struct JNINativeInterface *JNIEnv;
+struct JNINativeInterface{jclass(*FindClass)(JNIEnv*,const char*);jint(*ThrowNew)(JNIEnv*,jclass,const char*);jsize(*GetArrayLength)(JNIEnv*,void*);
+jobject(*GetObjectArrayElement)(JNIEnv*,jobjectArray,jsize);jboolean(*ExceptionCheck)(JNIEnv*);const char*(*GetStringUTFChars)(JNIEnv*,jstring,jboolean*);
+void(*ReleaseStringUTFChars)(JNIEnv*,jstring,const char*);void(*DeleteLocalRef)(JNIEnv*,jobject);void(*SetIntArrayRegion)(JNIEnv*,jintArray,jsize,jsize,const jint*);};`);
+    fs.writeFileSync(path.join(dir,'t.c'),`#define _GNU_SOURCE
+#include "${path.join(repo,'android-native/app/src/main/jni/termux/termux.c')}"
+#include <poll.h>
+int main(void){
+  signal(SIGHUP,SIG_IGN);signal(SIGPIPE,SIG_IGN);signal(SIGINT,SIG_IGN);
+  char*argv[]={"bash","--norc","-c","grep SigIgn /proc/self/status; stty size; trap 'echo hung up; exit 7' HUP; echo ready; read x",NULL};
+  char*env[]={"PATH=/usr/bin:/bin",NULL};
+  int pid=0,fd=create_subprocess(NULL,"/bin/bash","/",argv,env,&pid,33,101),n;
+  char b[4096];int sent=0;struct pollfd p={fd,POLLIN,0};
+  while(poll(&p,1,5000)>0&&(n=read(fd,b,sizeof b-1))>0){b[n]=0;fputs(b,stdout);if(!sent&&strstr(b,"ready")){sent=1;kill(pid,SIGHUP);}}
+  int exit=Java_com_termux_terminal_JNI_waitFor(NULL,NULL,pid);printf("exit %d\\n",exit);return 0;}`);
+    const built=spawnSync('gcc',['-w','-I',dir,path.join(dir,'t.c'),'-o',path.join(dir,'t')],{encoding:'utf8'});
+    assert.equal(built.status,0,built.stderr);
+    const ran=spawnSync(path.join(dir,'t'),[],{encoding:'utf8',timeout:30000});
+    const said=ran.stdout.replace(/\r/g,'');
+    assert.match(said,/SigIgn:\t0+\n/);
+    assert.match(said,/^33 101$/m);
+    assert.match(said,/hung up\nexit 7\n$/);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
