@@ -10,32 +10,44 @@ function setup(t){
  const open=Usage.openStore;Usage.openStore=()=>blobs;t.after(()=>{Usage.openStore=open;});return rows;
 }
 const env={};
-test("a finished week is published in round numbers, and what it was counted with is gone",async t=>{
+test("a finished week is published with exact counts, and what it was counted with is gone",async t=>{
  const rows=setup(t);
  for(let phone=0;phone<47;phone++)for(let i=0;i<3;i++)await Usage.record("answers","inst:"+phone,{now:MONDAY,env});
  await Usage.record("pictures","inst:1",{now:MONDAY,env});
  const open=JSON.stringify([...rows.values()]);
  assert.ok(!/inst:/.test(open),"no identifier is stored");
- assert.equal(await Usage.summary({now:MONDAY+1000,env}),null,"a running week is not shown");
+ const live=await Usage.summary({now:MONDAY+1000,env});
+ assert.equal(live.week.answers,141);assert.equal(live.week.pictures,1);
+ assert.ok(Math.abs(live.week.phones-47)<6);
  const shown=await Usage.summary({now:MONDAY+WEEK,env});
- assert.deepEqual(shown,{since:"2027-01-04",week:{start:"2027-01-04",answers:140,phones:shown.week.phones},total:{answers:140}});
- assert.ok([40,50].includes(shown.week.phones),"about 47 phones: "+shown.week.phones);
+ assert.deepEqual(shown.previous,live.week);
+ assert.deepEqual(shown.week,{start:"2027-01-11",answers:0,phones:0,speech:0,pictures:0});
+ assert.deepEqual(shown.total,{answers:141,pictures:1,speech:0});
  assert.deepEqual([...rows.keys()],["summary"]);assert.ok(!/salt|seen/.test(rows.get("summary").value));
  // Asked again, and by several instances at once, a week counts once.
  await Promise.all([1,2,3].map(()=>Usage.summary({now:MONDAY+WEEK,env})));
- assert.equal((await Usage.summary({now:MONDAY+WEEK,env})).total.answers,140);
+ assert.equal((await Usage.summary({now:MONDAY+WEEK,env})).total.answers,141);
 });
-test("a small group is never shown and not kept",async t=>{
+test("one phone, empty categories and skipped weeks remain accounted for",async t=>{
  const rows=setup(t);
- for(let phone=0;phone<Usage.MINIMUM-2;phone++)await Usage.record("answers","inst:"+phone,{now:MONDAY,amount:500,env});
- assert.equal(await Usage.summary({now:MONDAY+WEEK,env}),null);assert.deepEqual([...rows.keys()],[]);
+ assert.equal(await Usage.summary({now:MONDAY,env}),null);
+ await Usage.record("answers","inst:one",{now:MONDAY,env});
+ const live=await Usage.summary({now:MONDAY,env});
+ assert.deepEqual(live.week,{start:"2027-01-04",phones:1,answers:1,speech:0,pictures:0});
+ await Usage.record("speech","inst:one",{now:MONDAY+2*WEEK,env});
+ const later=await Usage.summary({now:MONDAY+2*WEEK,env});
+ assert.equal(later.previous.answers,0);
+ assert.deepEqual(later.total,{answers:1,speech:1,pictures:0});
+ assert.ok(!JSON.stringify(later).match(/salt|seen|inst:one/));
 });
-test("one phone cannot pass for a group, and the owner can switch counting off",async t=>{
+test("one phone counts once and the owner can switch counting off",async t=>{
  const rows=setup(t);
  for(let i=0;i<200;i++)await Usage.record("answers","inst:one",{now:MONDAY,env});
- assert.equal(await Usage.summary({now:MONDAY+WEEK,env}),null);
+ const shown=await Usage.summary({now:MONDAY,env});
+ assert.equal(shown.week.phones,1);assert.equal(shown.week.answers,200);
+ const before=JSON.stringify([...rows]);
  await Usage.record("answers","inst:one",{now:MONDAY,env:{AKSARA_PUBLIC_USAGE:"off"}});
- assert.equal(rows.size,0);assert.equal(await Usage.summary({env:{AKSARA_PUBLIC_USAGE:"off"}}),null);
+ assert.equal(JSON.stringify([...rows]),before);assert.equal(await Usage.summary({env:{AKSARA_PUBLIC_USAGE:"off"}}),null);
 });
 test("simultaneous answers are all counted, and a broken storage disturbs nobody",async t=>{
  const rows=setup(t);
@@ -48,9 +60,6 @@ test("the salt of a week is its own: the same phone sets another bit",async t=>{
  const rows=setup(t),bits=[];
  for(let i=0;i<6;i++){await Usage.record("answers","inst:same",{now:MONDAY+i*WEEK,env});bits.push(JSON.parse([...rows.values()].at(-1).value).seen);}
  assert.ok(new Set(bits).size>1);
-});
-test("numbers keep two digits at most",()=>{
- assert.deepEqual([19,20,47,149,1999,123456].map(Usage.coarse),[undefined,20,40,140,1900,120000]);
 });
 test("the stream counts a question's answer once and nothing else, and the public route needs no token",async t=>{
  setup(t);const counted=[],record=Usage.record;Usage.record=async(...args)=>{counted.push(args[0]);};t.after(()=>{Usage.record=record;});

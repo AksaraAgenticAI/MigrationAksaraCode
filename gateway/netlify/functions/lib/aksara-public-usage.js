@@ -5,13 +5,13 @@
  * During a week (Monday to Sunday, Malaysia time) there is one record: three counts and a bitmap that estimates how many different
  * phones were counted. A phone sets one of 4096 bits, chosen by a random salt of that week, so bits are shared and weeks cannot be
  * compared. When the week is over the salt and the bitmap are deleted and only the counts and the estimate remain.
- * A week with fewer than MINIMUM phones is deleted uncounted. What is published is a finished week and the sum of finished weeks,
- * rounded down to tens or two digits. No content, model, provider, cost, place, address or identifier is part of it.
+ * Publish current and previous calendar weeks and cumulative counts. Small cohorts can reveal activity.
+ * No content, model, provider, cost, place, address or identifier is part of it.
  * AKSARA_PUBLIC_USAGE=off stops counting and publishing.
  */
 const {createHmac,randomBytes}=require("node:crypto");
-const Ilmu=require("./aksara-ilmu");
-const STORE="aksara-public-usage-v1",SUMMARY="summary",BITS=4096,MINIMUM=20,KINDS=Object.freeze(["answers","speech","pictures"]);
+
+const STORE="aksara-public-usage-v1",SUMMARY="summary",BITS=4096,KINDS=Object.freeze(["answers","speech","pictures"]);
 const active=(env=process.env)=>String(env.AKSARA_PUBLIC_USAGE||"").trim().toLowerCase()!=="off";
 const local=now=>new Date(now+8*3600000),day=now=>local(now).toISOString().slice(0,10);
 const weekOf=now=>day(now-((local(now).getUTCDay()+6)%7)*86400000);
@@ -48,28 +48,33 @@ async function close(blobs,now){
  const current="week/"+weekOf(now),{blobs:rows}=await blobs.list({prefix:"week/"});
  for(const {key} of rows.filter(row=>row.key<current).sort((a,b)=>a.key<b.key?-1:1)){
   const row=(await blobs.getWithMetadata(key,{type:"json",consistency:"strong"}))?.data,start=key.slice(5);
-  if(row&&phones(row.seen)>=MINIMUM)await change(blobs,SUMMARY,known=>{
+  if(!row)continue;
+  await change(blobs,SUMMARY,known=>{
    if(known&&known.last>=start)return null;
    const total=known?.total||empty(),week={start,phones:phones(row.seen)};
    for(const kind of KINDS){week[kind]=row[kind];total[kind]+=row[kind];}
    return {since:known?.since||start,last:start,week,total};
   });
+  // A concurrent writer or exhausted CAS retries must never cost us an uncommitted week.
+  const saved=(await blobs.getWithMetadata(SUMMARY,{type:"json",consistency:"strong"}))?.data;
+  if(!saved||saved.last<start)throw Error("Usage rollover pending");
   await blobs.delete(key);
  }
 }
-/** Two digits at most and never finer than ten, rounded down; what is smaller than the group says nothing. */
-function coarse(value){
- if(!(value>=MINIMUM))return undefined;
- const unit=Math.max(10,10**(Math.floor(Math.log10(value))-1));return Math.floor(value/unit)*unit;
-}
-const shown=row=>Object.fromEntries(Object.entries(row).map(([name,value])=>[name,coarse(value)]).filter(([,value])=>value!==undefined));
-/** What everybody may see, or null while there is nothing to show. */
 async function summary({now=Date.now(),env=process.env}={}){
  if(!active(env))return null;
  const blobs=store();await close(blobs,now);
- const row=(await blobs.getWithMetadata(SUMMARY,{type:"json",consistency:"strong"}))?.data;
- if(!row)return null;
- const {start,...counts}=row.week;
- return {since:row.since,week:{start,...shown(counts)},total:shown(row.total)};
+ const read=async key=>(await blobs.getWithMetadata(key,{type:"json",consistency:"strong"}))?.data;
+ const start=weekOf(now),prior=weekOf(now-7*86400000);
+ const [saved,current]=await Promise.all([read(SUMMARY),read("week/"+start)]);
+ if(!saved&&!current)return null;
+ const week={start,phones:current?phones(current.seen):0},total=empty();
+ const previous={start:prior,phones:saved?.last===prior?saved.week.phones:0};
+ for(const kind of KINDS){
+  week[kind]=current?.[kind]??0;
+  previous[kind]=saved?.last===prior?saved.week[kind]:0;
+  total[kind]=(saved?.total[kind]??0)+week[kind];
+ }
+ return {since:saved?.since||start,week,previous,total};
 }
-module.exports={STORE,MINIMUM,record,summary,weekOf,coarse,phones,openStore:()=>Ilmu.ledger.open(STORE)};
+module.exports={STORE,record,summary,weekOf,phones,openStore:()=>require("./aksara-ilmu").ledger.open(STORE)};

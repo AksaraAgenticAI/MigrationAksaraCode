@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """OpenCode v2.4.0 private API client for Cortex's explicit native approvals.
 The normal noninteractive runner answers permission requests itself; do not run it alongside this client.
-The task's own session asks before shell commands and before anything outside the project; the person's own OpenCode
+The task's own session asks before commands beyond bounded inspection and before anything outside the project; the person's own OpenCode
 settings and saved "Always" answers still count, the project's do not. No shared server attach, no automatic replay.
 """
 import argparse
@@ -131,6 +131,34 @@ def tool_words(given):
     """The command or path a tool was called with, as the model wrote it."""
     return next((given[key] for key in ('command','path','filePath') if isinstance(given.get(key),str) and given[key]),'')
 
+# Decide against the complete tool input AND the permission read back from the engine.
+# Never turn a command prefix or a project-provided config into standing permission.
+INSPECTIONS=frozenset(('pwd','ls','ls -l','ls -a','ls -la','ls -al','git status','git status --short',
+    'git diff','git diff --stat','git diff --cached','git diff --cached --stat','git branch --show-current'))
+
+def routine_inspection(req,given,workspace):
+    if req.get('action')!='shell' or not given or set(given)-{'command','description','timeout','workdir'}:return False
+    command=given.get('command')
+    if not isinstance(command,str) or command not in INSPECTIONS or req.get('resources')!=[command]:return False
+    if given.get('workdir') not in (None,'.',workspace):return False
+    if not command.startswith('git '):return True
+    # A repository may specify executable helpers and filters. Limit automatic Git to ordinary local repos.
+    root=Path(workspace)/'.git'
+    config=root/'config'
+    try:
+        if root.is_symlink() or not root.is_dir() or config.is_symlink() or not config.is_file():return False
+        if (root/'config.worktree').exists() or (root/'commondir').exists() or config.stat().st_size>65536:return False
+        for line in config.read_text().splitlines():
+            line=line.strip().lower()
+            if not line or line.startswith(('#',';')):continue
+            if line.endswith(chr(92)):return False
+            if line.startswith('['):
+                if not re.fullmatch(r'\[(core|user|remote "[^"]+"|branch "[^"]+")\]',line):return False
+            elif line.split('=',1)[0].strip() not in ('repositoryformatversion','filemode','bare','logallrefupdates',
+                    'ignorecase','precomposeunicode','name','email','url','fetch','remote','merge'):return False
+        return True
+    except (OSError,UnicodeError):return False
+
 def approval_fields(req,words=''):
     """The engine names a command by its parts and a file by its folder; [words] is the whole of it."""
     sid=req.get('sessionID');rid=req.get('id');action=req.get('action')
@@ -203,6 +231,10 @@ def get_ready(proc):
 ASKED=[dict(action=action,resource=resource,effect='ask') for action,resource in (('shell','*'),('external_directory','*'),
     ('edit','.git/*'),('edit','*/.git/*'))] # Git's own settings name programs that Git runs.
 
+# Ask for sensitive project files even when ordinary edits are automatic.
+SENSITIVE=[dict(action=action,resource=pattern,effect='ask') for action in ('read','edit')
+    for pattern in ('.env','.env.*','*/.env','*/.env.*','*.pem','*.key','*.jks','*.keystore','.ssh/*','*/.ssh/*')]
+
 def engine_environment(workspace,password):
     # A project's settings can hold plugins and servers that run as soon as the project is opened, and permissions of
     # their own. None of that is read from the project; its instructions and skills are only text and stay.
@@ -231,8 +263,8 @@ def session_rules(api,workspace,agent,stop,patience=60):
         time.sleep(.2)
     rules=rules[:given]+rules[given+len(ASKED):]
     if rules[:1]==[dict(action='*',resource='*',effect='allow')]:rules=rules[1:] # The engine's own default
-    actions={rule['action'] for rule in ASKED}
-    return ASKED+[{key:rule[key] for key in ('action','resource','effect')} for rule in rules
+    actions={rule['action'] for rule in ASKED+SENSITIVE}
+    return ASKED+SENSITIVE+[{key:rule[key] for key in ('action','resource','effect')} for rule in rules
         if rule['action'] in actions or '*' in rule['action'] or '?' in rule['action']]
 
 def owned_session(api,root,sid,workspace):
@@ -293,7 +325,7 @@ def run(args):
         # Subscribe first; a turn is attributable only after its exact inbox delivery event.
         admitted=True
         api.call('POST',base+'/prompt',{'id':mid,'text':args.prompt,'delivery':'steer'})
-        delivered=False;requests=[];seen=set();active=None;answered=False;worked=False;declined=False;calls={};written={};wordless={};problem=None;missed=0
+        delivered=False;requests=[];seen=set();active=None;answered=False;worked=False;declined=False;calls={};written={};inspection_inputs={};wordless={};problem=None;missed=0
         # An attended task lasts until it settles, its owner stops it or its reader is gone.
         unattended=finite or os.environ.get('AKSARA_NATIVE_TEST')=='1'
         deadline=time.monotonic()+(6600 if finite else 1800) if unattended else float('inf')
@@ -312,8 +344,13 @@ def run(args):
             kind=event.get('type');data=event.get('data') or {};owner=data.get('sessionID')
             if kind=='permission.asked' and delivered and isinstance(owner,str) and owned_session(api,sid,owner,workspace):
                 ask(data)
-            if kind=='session.tool.called' and isinstance(data.get('input'),dict):written[owner,data.get('id')]=tool_words(data['input'])
-            elif kind in ('session.tool.success','session.tool.failed'):written.pop((owner,data.get('id')),None)
+            if kind=='session.tool.called' and isinstance(data.get('input'),dict):
+                key=(owner,data.get('id'))
+                written[key]=tool_words(data['input'])
+
+            elif kind in ('session.tool.success','session.tool.failed'):
+                written.pop((owner,data.get('id')),None)
+                inspection_inputs.pop((owner,data.get('id')),None)
             if owner==sid:
                 if kind=='session.inbox.delivered' and data.get('inboxID')==mid and not delivered:
                     delivered=True
@@ -327,6 +364,8 @@ def run(args):
                     call=calls.setdefault(str(data.get('id'))[:160],{'tool':'tool','input':{}})
                     if isinstance(data.get('name'),str) and data['name']:call['tool']=data['name'][:100]
                     if isinstance(data.get('input'),dict):call['input']=data['input']
+                    if kind=='session.tool.called' and call['tool'] in ('shell','bash'):
+                        inspection_inputs[owner,data.get('id')]=call['input']
                     emit('tool_use',sessionID=sid,part={'tool':call['tool'],'callID':str(data.get('id'))[:160],'state':tool_state(kind,call,data)})
                     worked=worked or kind=='session.tool.success'
                     if kind in ('session.tool.success','session.tool.failed'):calls.pop(str(data.get('id'))[:160],None)
@@ -376,6 +415,10 @@ def run(args):
                 try:current=api.call('GET','/api/session/'+owner+'/permission/'+rid)['data']
                 except Gone:continue # An 'always' given to another request settled this one too.
                 if approval_fields(current,words)!=fields:raise BridgeError('Permission identity changed')
+                if (owner==sid and call[1] and current.get('source')==source and source.get('type')=='tool'
+                    and routine_inspection(current,inspection_inputs.get(call),workspace)):
+                    api.call('POST','/api/session/'+owner+'/permission/'+rid+'/reply',{'decision':'once'})
+                    continue
                 nonce=secrets.token_hex(16);active=(fields,nonce,words)
                 emit('system',subtype='cortex_approval',job_id=job,nonce=nonce,sessionID=sid,prompt_id=rid,
                     command=fields[-2],description=fields[-1],always_allowed=bool(fields[4]))

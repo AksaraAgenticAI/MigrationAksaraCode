@@ -43,4 +43,25 @@ class LeftoverFilesTest {
         LeftoverFiles.eraseMadeInChat(File(folder.root, "files"), File(folder.root, "private"))
         assertEquals(sortedSetOf("files/studio-v2/history.json", "private/sessions-v2/index.enc", "elsewhere/kept.txt"), left())
     }
+
+    @Test fun deletedSessionRemovesOnlyOwnedTaskFiles() {
+        val id = java.util.UUID.randomUUID().toString()
+        val shared = java.util.UUID.randomUUID().toString()
+        val child = java.util.UUID.randomUUID().toString()
+        make("files/autonomous-artifacts/$id/output", started)
+        make("files/autonomous-artifacts/$child/result", started)
+        make("files/autonomous-artifacts/$shared/result", started)
+        make("files/autonomous-journal/$id.stage.bak", started)
+        make("files/autonomous-projects/$id/project.json", started)
+        File(folder.root,"files/autonomous-projects/$id/project.json").writeText(
+            """{"receipts":{"one":{"artifactId":"$child"},"two":{"artifactId":"$shared"}}}""")
+        make("private/research-project-$id-step.enc", started)
+        make("private/research-checkpoint-v1.enc", started)
+        make("saved/copy", started)
+        java.nio.file.Files.createSymbolicLink(File(folder.root,"files/autonomous-artifacts/$id/link").toPath(),File(folder.root,"saved").toPath())
+        repeat(2) {
+            LeftoverFiles.eraseSession(File(folder.root,"files"),File(folder.root,"private"),setOf(id,shared,"../saved"),setOf(shared))
+        }
+        assertEquals(sortedSetOf("files/autonomous-artifacts/$shared/result","private/research-checkpoint-v1.enc","saved/copy"),left())
+    }
 }

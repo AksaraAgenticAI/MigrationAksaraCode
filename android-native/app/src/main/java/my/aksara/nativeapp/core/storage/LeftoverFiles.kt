@@ -33,6 +33,53 @@ internal object LeftoverFiles {
         private.listFiles().orEmpty().filter { it.name.startsWith("research-checkpoint-") || it.name.startsWith("research-project-") }.forEach { remove(it.toPath()) }
     }
 
+    // Only app-private output names derived from canonical message IDs. Never interpret a path in chat text.
+    private val taskId = Regex("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
+    fun eraseSession(files: File, private: File, removed: Set<String>, retained: Set<String>) {
+        val owners = (removed - retained).filter(taskId::matches).toSet()
+        if (owners.isEmpty()) return
+        val projects = File(files, "autonomous-projects")
+        val artifacts = File(files, "autonomous-artifacts")
+        val journal = File(files, "autonomous-journal")
+        for (root in listOf(projects, artifacts, journal, private)) check(!Files.isSymbolicLink(root.toPath()))
+        // Project steps have their own IDs. A receipt in another project protects a shared result.
+        val protected = retained.toMutableSet()
+        val steps = mutableSetOf<String>()
+        if (projects.exists()) for (folder in checkNotNull(projects.listFiles())) {
+            if (!taskId.matches(folder.name) || Files.isSymbolicLink(folder.toPath()) || !folder.isDirectory) continue
+            for (name in listOf("project.json", "project.json.bak", "project.json.new")) {
+                val manifest = File(folder, name)
+                check(!Files.isSymbolicLink(manifest.toPath()))
+                if (!manifest.isFile) continue
+                check(manifest.length() <= 8L * 1024 * 1024)
+                val body = manifest.readText()
+                if (folder.name !in owners) {
+                    taskId.findAll(body).forEach { protected.add(it.value) }
+                } else {
+                    val receipts = org.json.JSONObject(body).optJSONObject("receipts") ?: continue
+                    for (key in receipts.keys()) {
+                        val id = receipts.optJSONObject(key)?.optString("artifactId") ?: continue
+                        if (taskId.matches(id)) steps.add(id)
+                    }
+                }
+            }
+        }
+        // A retained reference to a project protects its children too.
+        val exclusive = owners - protected
+        val outputs = if (exclusive == owners) (exclusive + steps) - protected else exclusive
+        for (id in outputs) {
+            remove(File(artifacts, id).toPath())
+            for (kind in listOf("json","stage","sections")) for (suffix in listOf("",".bak",".new"))
+                remove(File(journal, "$id.$kind$suffix").toPath())
+        }
+        for (id in exclusive) remove(File(projects, id).toPath())
+        val checkpoint = Regex("research-project-($taskId)-[a-z][a-z0-9_-]{0,31}[.]enc(?:[.](?:bak|new))?")
+        for (entry in private.listFiles().orEmpty()) {
+            val owner = checkpoint.matchEntire(entry.name)?.groupValues?.get(1) ?: continue
+            if (owner in exclusive) remove(entry.toPath())
+        }
+    }
+
     /** A link is removed as a link. What it points to belongs to somebody else. */
     private fun remove(path: Path) {
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return

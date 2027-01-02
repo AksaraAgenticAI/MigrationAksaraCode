@@ -20,19 +20,18 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
-/** How much everybody together used Aksara in the last finished week: counts the gateway has rounded down, and nobody in them. */
+/** How much everybody together used Aksara this week and last week. */
 internal data class PublicUsage(val start:LocalDate,val rows:List<Row>){
     internal enum class Kind(val key:String){PHONES("phones"),ANSWERS("answers"),SPEECH("speech"),PICTURES("pictures")}
     /** [total] is null for phones, which are never added up over weeks. */
-    data class Row(val kind:Kind,val week:Long,val total:Long?)
+    data class Row(val kind:Kind,val week:Long,val total:Long?,val previous:Long?=null)
 
     /** "28 Dec – 3 Jan" */
     fun days(language:String):String=
         DateTimeFormatter.ofPattern("d MMM",Locale.forLanguageTag(language)).let{it.format(start)+" – "+it.format(start.plusDays(6))}
 
     companion object{
-        /** The counts are rounded down, so each is "at least". */
-        fun count(value:Long):String=NumberFormat.getIntegerInstance(Locale.ENGLISH).format(value)+"+"
+        fun count(value:Long):String=NumberFormat.getIntegerInstance(Locale.ENGLISH).format(value)
         fun name(kind:Kind,text:(String,String)->String=::appText):String=when(kind){
             Kind.PHONES->text("Phones","Telefon")
             Kind.ANSWERS->text("Answers","Jawapan")
@@ -44,9 +43,10 @@ internal data class PublicUsage(val start:LocalDate,val rows:List<Row>){
             val summary=value?.takeIf{it.optInt("version")==1}?.optJSONObject("summary")?:return null
             val week=summary.optJSONObject("week")?:return null
             val start=runCatching{LocalDate.parse(week.optString("start"))}.getOrNull()?:return null
-            fun count(row:JSONObject?,kind:Kind)=row?.optLong(kind.key,0)?.takeIf{it>0}
+            fun count(row:JSONObject?,kind:Kind)=row?.optLong(kind.key,-1)?.takeIf{it>=0}
+            val previous=summary.optJSONObject("previous")?.takeIf{it.optString("start")==start.minusWeeks(1).toString()}
             val rows=Kind.entries.mapNotNull{kind->count(week,kind)?.let{
-                Row(kind,it,if(kind==Kind.PHONES)null else count(summary.optJSONObject("total"),kind))}}
+                Row(kind,it,if(kind==Kind.PHONES)null else count(summary.optJSONObject("total"),kind),count(previous,kind))}}
             return rows.takeIf{it.isNotEmpty()}?.let{PublicUsage(start,it)}
         }
         /** A plain read that carries nothing of this phone: not its registration, no question, no count. Null when it could not be read. */
@@ -67,7 +67,12 @@ internal data class PublicUsage(val start:LocalDate,val rows:List<Row>){
             UsagePair(uiLabel("All Aksara Users","Semua Pengguna Aksara"),usage.days(uiLabel("en","ms")),weight=650)
             usage.rows.forEach{row->
                 Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}){
-                    UsagePair(PublicUsage.name(row.kind),PublicUsage.count(row.week))
+                    val estimate=if(row.kind==PublicUsage.Kind.PHONES&&row.week>0)"≈ " else ""
+                    UsagePair(PublicUsage.name(row.kind),estimate+PublicUsage.count(row.week))
+                    row.previous?.let{prior->
+                        val last=(if(row.kind==PublicUsage.Kind.PHONES&&prior>0)"≈ " else "")+PublicUsage.count(prior)
+                        AksaraText(uiLabel("Last week · $last","Minggu lepas · $last"),size=12f,line=16f,color=AksaraUnifiedGlass.secondary)
+                    }
                     row.total?.let{val all=PublicUsage.count(it);AksaraText(uiLabel("$all in all","$all keseluruhan"),size=12f,line=16f,color=AksaraUnifiedGlass.secondary)}
                 }
             }

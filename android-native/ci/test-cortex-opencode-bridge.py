@@ -89,6 +89,8 @@ class Test(unittest.TestCase):
         return next(c[2]['permissions'] for c in api.calls if c[0]=='PATCH')
     def test_the_session_asks_first_and_keeps_what_the_person_set(self):
         asks=[dict(action=a,resource=r,effect='ask') for a,r in (('shell','*'),('external_directory','*'),('edit','.git/*'),('edit','*/.git/*'))]
+        self.assertIn(dict(action='read',resource='*/.env',effect='ask'),bridge.SENSITIVE)
+        asks+=bridge.SENSITIVE+[dict(action='read',resource='*.env',effect='ask')]
         api=API();api.absent=4
         self.assertEqual(self.scenario(api,'once')[0],0)
         self.assertEqual(self.permissions(api),asks)
@@ -107,6 +109,23 @@ class Test(unittest.TestCase):
         self.assertFalse({'OPENCODE_CONFIG_PROJECT_DISABLE','OPENCODE_SERVER_PASSWORD'}&set(env))
         self.assertEqual(json.loads(env['OPENCODE_CONFIG_CONTENT']),{'permissions':bridge.ASKED,'instructions':[str(inner/'CLAUDE.md'),str(project/'AGENTS.md')],
             'skills':[str(inner/'.opencode/skill'),str(project/'.agents/skills')]})
+    def test_only_complete_local_inspections_skip_the_card(self):
+        for command,card in [('ls',False),('pwd',False),('ls && make',True),('ls ../',True),('git push',True),('npm test',True)]:
+            api=API();api.req.update(resources=[command],source=dict(type='tool',id='c1',messageID='m'))
+            api.before=[('session.tool.input.started',dict(id='c1',name='shell')),('session.tool.called',dict(id='c1',input={'command':command}))]
+            rc,events=self.scenario(api,'once')
+            self.assertEqual(rc,0)
+            self.assertEqual(any(e.get('subtype')=='cortex_approval' for _,e in events),card,command)
+    def test_git_helpers_and_different_directories_require_review(self):
+        git=Path(self.tmp.name,'.git');git.mkdir()
+        req=dict(action='shell',resources=['git diff'])
+        inspect=lambda **kw:bridge.routine_inspection(req,dict(command='git diff',**kw),self.tmp.name)
+        (git/'config').write_text('[core]\n filemode = true')
+        self.assertTrue(inspect())
+        self.assertFalse(inspect(workdir='..'))
+        self.assertFalse(inspect(commandSuffix='other'))
+        (git/'config').write_text('[diff]\n external = helper')
+        self.assertFalse(inspect())
     def test_the_card_shows_the_whole_command_and_the_file_behind_a_folder(self):
         for action,given,resources,expected in (
                 ('shell',{'command':'make && ./run > log | cat'},['make','./run > log','cat'],'shell:\nmake && ./run > log | cat'),

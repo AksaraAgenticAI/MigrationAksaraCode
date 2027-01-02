@@ -115,7 +115,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
         archiveMutation = { archiveMutation }, setArchiveMutation = { archiveMutation = it },
         readContext = { savedContext }, writeContext = { savedContext = it },
         derivedContext = derivedContext, clearAttachment = { activeAttachment = null },
-        clearAnswerDiagnostics = ::clearAnswerDiagnostics
+        clearAnswerDiagnostics = ::clearAnswerDiagnostics,
+        eraseOutputs = { removed, retained ->
+            my.aksara.nativeapp.core.storage.LeftoverFiles.eraseSession(app.filesDir, app.noBackupFilesDir, removed, retained)
+        }
     )
     private val sessionMarks = ChatSessionMarksCoordinator(store, mutable)
     private val inferencePayload = ChatInferencePayloadBuilder(app, mutable) { savedContext }

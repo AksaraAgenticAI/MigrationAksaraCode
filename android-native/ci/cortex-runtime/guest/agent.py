@@ -70,6 +70,7 @@ class Model(BaseHTTPRequestHandler):
 
 
 COMMANDS = {
+    'TASK-LIST': 'ls',
     'TASK-FILE': 'git log --oneline | head -1 && cat marker.txt && echo made-by-agent > made.txt && uname -m',
     'TASK-REFUSED': 'echo refused > refused.txt',
     'TASK-EDIT': ('write', {'path': 'written.txt', 'content': 'by the editor'}),
@@ -143,6 +144,10 @@ def main():
         code, events, seconds = task(home, project, 'Say hello.')
         said = ''.join(e['part']['text'] for e in events if e.get('type') == 'text')
         check('agent_answers', code == 0 and said == 'AKSARA_OK', code, events, seconds)
+        code, events, seconds = task(home, project, 'TASK-LIST please', decide='deny')
+        said = ''.join(e['part']['text'] for e in events if e.get('type') == 'text')
+        check('agent_lists_without_card', code == 0 and 'marker.txt' in said and
+              not any(e.get('subtype') == 'cortex_approval' for e in events), code, events, seconds)
         code, events, seconds = task(home, project, 'TASK-FILE please', decide='once')
         said = ''.join(e['part']['text'] for e in events if e.get('type') == 'text')
         made = project / 'made.txt'

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import my.aksara.nativeapp.core.storage.*
+import my.aksara.nativeapp.core.design.appText
 
 /** Session transfer and deletion use the same canonical stores, mutation flag
  * and archive/context locks as chat persistence. */
@@ -23,7 +24,8 @@ internal class ChatSessionMutationCoordinator(
     private val writeContext: (SavedConversationContext) -> Unit,
     private val derivedContext: ChatDerivedContextCoordinator,
     private val clearAttachment: () -> Unit,
-    private val clearAnswerDiagnostics: (ChatState) -> ChatState
+    private val clearAnswerDiagnostics: (ChatState) -> ChatState,
+    private val eraseOutputs: (Set<String>, Set<String>) -> Unit = { _, _ -> }
 ) {
     private var savedContext: SavedConversationContext
         get() = readContext()
@@ -88,6 +90,17 @@ internal class ChatSessionMutationCoordinator(
                             error = null
                         )
                         if (activeRemoved) clearAnswerDiagnostics(updated) else updated
+                    }
+                    // The archive is now durable. Cleanup failure must never report that the original chat survived.
+                    withContext(Dispatchers.IO) {
+                        try {
+                            val keep = retained.messages.mapTo(mutableSetOf()) { it.id }
+                            val reference = Regex("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
+                            retained.messages.forEach { message -> reference.findAll(message.text).forEach { keep.add(it.value) } }
+                            eraseOutputs(plan.removedIds.toSet(), keep)
+                        } catch (_: Exception) {
+                            mutable.update { it.copy(error=appText("Chat deleted. Some task files remain.", "Sembang dipadam. Sebahagian fail tugasan masih ada.")) }
+                        }
                     }
                 }
                 true

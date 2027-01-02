@@ -22,6 +22,10 @@ function run(env,{file=path.join(__dirname,"../netlify/functions/lib/aksara-buil
    log.error("[aksara-auth] Set them in Netlify for the Production context (scopes Builds and Functions), then deploy again: docs/AKSARA_SENTINEL.md");
    return 1;
   }
+  if(String(env.AKSARA_AUTH_MODE||"observe").trim().toLowerCase()!=="enforce")
+   log.log("[aksara-auth] Verify enrollment and device-admin status before moving production to enforce. Mandatory cutoff 2027-05-01 MYT.");
+  else if(String(env.AKSARA_AUTH_LEGACY||"").trim().toLowerCase()!=="deny")
+   log.log("[aksara-auth] Verify legacy usage before retiring earlier tokens. Mandatory cutoff 2027-05-01 MYT.");
  }
  fs.writeFileSync(file,'"use strict";\n// Written by scripts/production-gate.cjs for this build.\nmodule.exports={context:'+JSON.stringify(context)+'};\n');
  log.log("[aksara-auth] build context: "+context);

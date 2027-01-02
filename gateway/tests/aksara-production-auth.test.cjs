@@ -21,6 +21,9 @@ test("a production build without working authentication stops before it is publi
   }
   assert.equal(run({CONTEXT:"production",AKSARA_AUTH_SECRET:secret}).status,0);
   assert.equal(require(file).context,"production");
+  assert.match(run({CONTEXT:"production",AKSARA_AUTH_SECRET:secret}).text,/Verify enrollment/);
+  assert.match(run({CONTEXT:"production",AKSARA_AUTH_SECRET:secret,AKSARA_AUTH_MODE:"enforce"}).text,/Verify legacy/);
+  assert.doesNotMatch(run({CONTEXT:"production",AKSARA_AUTH_SECRET:secret,AKSARA_AUTH_MODE:"enforce",AKSARA_AUTH_LEGACY:"deny"}).text,/Verify/);
   assert.equal(run({CONTEXT:"deploy-preview"}).status,0);delete require.cache[file];assert.equal(require(file).context,"deploy-preview");
  }finally{fs.rmSync(folder,{recursive:true,force:true});}
  const config=fs.readFileSync(path.join(__dirname,"../netlify.toml"),"utf8");

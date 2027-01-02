@@ -14,12 +14,15 @@ class PublicUsageTest {
 
     @Test fun onlyWhatWasCountedIsShown(){
         val usage=parse(week)!!
-        assertEquals(listOf("Phones 320+ null","Answers 4,100+ 52000","Pictures 90+ 90"),
+        assertEquals(listOf("Phones 320 null","Answers 4,100 52000","Pictures 90 90"),
             usage.rows.map{PublicUsage.name(it.kind){english,_->english}+" "+PublicUsage.count(it.week)+" "+it.total})
         assertEquals("28 Dec – 3 Jan",usage.days("en"))
         assertEquals("Telefon",PublicUsage.name(PublicUsage.Kind.PHONES){_,malay->malay})
     }
-    /** The part of the page does not exist then: no zero, no placeholder. */
+    @Test fun zerosAndPreviousWeekSurvive(){
+        val live=parse("""{"version":1,"summary":{"week":{"start":"2027-01-04","answers":0,"phones":1},"previous":{"start":"2026-12-28","answers":19},"total":{"answers":19}}}""")!!
+        assertEquals(PublicUsage.Row(PublicUsage.Kind.ANSWERS,0L,19L,19L),live.rows.last())
+    }
     @Test fun nothingToShowIsNothing(){
         for(json in listOf("{}","""{"version":1,"summary":null}""","""{"version":2,"summary":{"week":{"start":"2026-12-28","answers":40}}}""",
             """{"version":1,"summary":{"week":{"start":"2026-12-28"},"total":{}}}""","""{"version":1,"summary":{"week":{"start":"soon","answers":40}}}"""))assertNull(json,parse(json))
