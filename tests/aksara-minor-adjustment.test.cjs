@@ -134,7 +134,7 @@ test("Modal Focus covers workspace, Dashboard, Voice and native approval windows
   assert.match(screen,/val todayBackdrop=if\(flatTheme\) flatTodayBackdrop else workspaceBackdrop/);
   assert.match(screen,/aksaraModalForeground\(dashboardFocusVisible && !flatTheme\)/);
   assert.match(screen,/flatTheme && dashboardFocusVisible\) Modifier.hazeSource\(todayBackdrop/);
-  assert.match(screen,/AksaraNativeGlassDialog\(onDismissRequest = \{ vm.resolveMcpApproval\(proposal.id, false\)/);
+  assert.match(screen,/AksaraNativeGlassDialog\(onDismissRequest = \{ vm.resolveMcpApproval\(proposal.id, ApprovalChoice.DENY\)/);
   assert.match(screen,/AksaraNativeGlassDialog\(onDismissRequest=\{cancelPendingAttachments\(\)\}/);
   assert.match(screen,/remoteApproved=true/);
   assert.match(voice,/val voiceScene=if\(flatTheme\) flatVoiceScene else voiceBackdrop/);

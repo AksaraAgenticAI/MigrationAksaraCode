@@ -8,6 +8,22 @@ import my.aksara.nativeapp.core.linux.CortexAgentRuntime
 import my.aksara.nativeapp.core.linux.LinuxPublishOnce
 import org.json.JSONObject
 
+/** What the owner answered to a card. [ALWAYS] exists only where the engine offered a scope it can keep. */
+internal enum class ApprovalChoice(val wire:String) {
+    DENY("deny"),ONCE("once"),ALWAYS("always");
+    val allowed get()=this!=DENY
+}
+
+/** What the bridge says a card covers, in the language of the app. The bridge writes its heading in English; patterns stay exact. */
+internal fun approvalScope(said:String,english:Boolean):String {
+    val saved="Saved permission patterns:\n"
+    return when{
+        said.startsWith(saved)->(if(english)"Will be remembered:\n" else "Yang akan diingati:\n")+said.removePrefix(saved)
+        said=="One-time permission only"->if(english)"This time only" else "Untuk kali ini sahaja"
+        else->said
+    }
+}
+
 /** In-memory request-bound approval, never stored in history. */
 internal data class EngineeringApproval(val job:String,val nonce:String,val session:String,val promptId:String,val command:String,val description:String,val alwaysAllowed:Boolean,val agent:String){
     override fun toString()="[Private engineering approval]"

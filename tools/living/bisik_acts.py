@@ -435,6 +435,21 @@ def closing(t, c, T):
     for s in SIDES: paw(c, s, (-1 if s == 'L' else 1) * .36, -.58, .52, w=1 - gone)
 
 
+def web(t, c, T):
+    """In Graph he leaps from thread to thread: gathers himself, flies with everything spread, gives way and is glad. The app moves him."""
+    down, fly, glad = hold(t, .28, .40, .14, .1), hold(t, .60, .84, .16, .14), hold(t, 1.25, 1.75, .2, .25)
+    c['squash'] += .55 * down - .55 * fly + .6 * pulse(t, 1.06, .16); c['hp'] += 8 * down - 8 * fly; c['loose'] = .8
+    both(c, .80, -.50, 1.36, wrist=-28, spread=1, w=fly); both(c, .88, -.48, 1.42, wrist=-30, spread=1, w=glad)
+    c['footL'] += 30 * fly + 8 * glad; c['footR'] += 30 * fly + 8 * glad; c['toesL'] += 16 * fly; c['toesR'] += 16 * fly
+    fold(c, .7 * down - .2 * fly, .5 * down); ears(c, -10 * fly + 9 * glad, 24 * fly + 18 * glad); c['tailup'] = 16 * fly
+    c['open'] = .83 + .17 * max(fly, glad); c['wide'] = .5 * fly; c['happy'] = glad; c['blush'] = .5 * glad; c['wag'] = 5 + 9 * glad
+
+
+# One picture for Graph, twenty moments in rows of five: 0 rest, 1-3 a blink, 4-15 the leap, 16-19 glad.
+WEB = Act(web, 3, True, blinks=(2.5,), breaths=1)
+WEB_MOMENTS = (0, 79, 81, 84, *range(8, 44, 3), 44, 48, 52, 56)
+
+
 ACTS = dict(
     Idle=Act(idle, 12, True, gaze=((0, 0, 0), (1.0, -.55, .25), (3.0, 0, 0), (4.1, .9, .1), (5.3, .7, -.45), (6.3, 0, 0), (9.9, -.15, .1), (10.9, 0, 0)), weight=((0, 0), (1.3, -.8), (3.7, .9), (6.9, 0), (7.6, -.7), (10.2, 0)), blinks=(.5, 3.02, 4.08, 6.3, 9.95, 11.3)),
     IdleStretch=Act(stretch, 10, False, gaze=((0, 0, 0), (.5, .3, -.5), (1.5, 0, .3), (4.4, 0, 0), (7.0, -.35, .2), (9, 0, 0)), weight=((0, 0), (.6, .5), (2.1, 0), (6.8, -.8), (9, 0)), blinks=(.35, 4.7, 5.0, 6.6, 9.1), breaths=3),

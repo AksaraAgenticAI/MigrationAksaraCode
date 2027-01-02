@@ -414,9 +414,9 @@
    "note": "UNRESOLVED: a copyright licence is no trademark permission. Used to name the service only. Sources: THIRD_PARTY_NOTICES.md and assets/brand-notices.",
    "journal": {
     "group": "design",
-    "by": "LobeHub, Simple Icons",
-    "en": "Marks that name a provider or connector. They belong to their owners.",
-    "ms": "Tanda yang menamakan penyedia atau penyambung. Ia milik pemilik masing-masing.",
+    "by": "LobeHub, Simple Icons, cryptocurrency-icons",
+    "en": "Marks that name a provider, connector or coin. They belong to their owners.",
+    "ms": "Tanda yang menamakan penyedia, penyambung atau syiling. Ia milik pemilik masing-masing.",
     "name": "Provider marks"
    }
   },
@@ -546,7 +546,7 @@
    "component": "tessdata"
   },
   {
-   "path": "^assets/sara/sara\\.vrm$|^res:drawable/sara_in_the_mist$",
+   "path": "^assets/sara/sara\\.vrm$|^res:drawable/(sara_in_the_mist|portrait_sara)$",
    "component": "sara"
   },
   {
@@ -566,7 +566,7 @@
    "component": "licence-texts"
   },
   {
-   "path": "^res:[a-z]+/\\$?(aksara_|dashboard_|humanistic_|live_|rose_|a_parliament|a_|phone_wallpaper|autonomous_|automotive_|adaptive_|ic_fusion_core|ic_launcher|ic_voice_notes)|^assets/(aksara-(brain|code-)|ambient/|bisik/|cortex-foundation/|karya-|local-model-|novel-|philosophy-|voice-|workstation-)",
+   "path": "^res:[a-z]+/\\$?(aksara_|dashboard_|humanistic_|live_|rose_|a_parliament|a_|phone_wallpaper|autonomous_|automotive_|adaptive_|ic_fusion_core|ic_launcher|ic_voice_notes|portrait_(shaiful|jenna|lioness)$)|^assets/(aksara-(brain|code-)|ambient/|bisik/|cortex-foundation/|karya-|local-model-|novel-|philosophy-|voice-|workstation-)",
    "component": "aksara"
   }
  ],
@@ -699,13 +699,13 @@
    "inside": "Mochy",
    "name": "HPFloat",
    "licence": "LGPL-2.1-or-later",
-   "source": ""
+   "source": "https://www.nongnu.org/hpalib/"
   },
   {
    "inside": "Mochy",
    "name": "EEL2 and WDL",
    "licence": "Zlib-style",
-   "source": ""
+   "source": "https://github.com/justinfrankel/WDL"
   },
   {
    "inside": "Mochy",
@@ -717,7 +717,7 @@
    "inside": "Mochy",
    "name": "libsamplerate",
    "licence": "BSD-2-Clause",
-   "source": ""
+   "source": "https://github.com/libsndfile/libsamplerate"
   },
   {
    "inside": "Mochy",
@@ -747,7 +747,7 @@
    "inside": "Mochy",
    "name": "MIT KEMAR HRTF",
    "licence": "Free with attribution",
-   "source": ""
+   "source": "https://sound.media.mit.edu/resources/KEMAR/hrtfdoc.txt"
   },
   {
    "inside": "Mochy",

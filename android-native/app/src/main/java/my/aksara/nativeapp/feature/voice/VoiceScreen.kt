@@ -251,9 +251,9 @@ private fun voiceRise(shown:State<Float>):Modifier=Modifier.graphicsLayer{
 /** Ink on a picture: dark as in Aksara's mark, with a breath of light around it so that it is seen on a dark one too. */
 private val VoiceInkColour=Color(0xFF241A14)
 private val VoiceInkHalo=Color(0x2EFFF1DE)
-/** The end of what was said, from the start of a word. */
+/** The end of what was said, from the start of a word and without formatting marks, of which a pair may still be open. */
 internal fun voiceCaption(text:String,limit:Int):String {
-    val said=text.trim()
+    val said=plainMessagePreview(text).replace("**","").replace("`","")
     return if(said.length<=limit)said else said.takeLast(limit).let{it.substring(it.indexOf(' ')+1)}
 }
 

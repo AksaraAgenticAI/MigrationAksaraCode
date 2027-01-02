@@ -51,10 +51,13 @@ internal class ChatTurnHost(
     val commitOwnerMemory: suspend (SavedConversationContext, SavedConversationContext) -> Unit,
     val derivedContext: ChatDerivedContextCoordinator,
     val maintenance: ChatContextMaintenance,
-    val approve: suspend (McpChatTools.Approval) -> Boolean,
+    val decide: suspend (McpChatTools.Approval) -> ApprovalChoice,
     val checkpointConnectorWrite: suspend (requestId: String, answerId: String, receipt: String) -> Boolean,
     val productKnowledge: suspend (String, List<Message>) -> Pair<AksaraBrain, List<String>>,
 ) {
+    /** Yes or no to this one request; only a local agent's request can be remembered, see [decide]. */
+    suspend fun approve(approval: McpChatTools.Approval): Boolean = decide(approval).allowed
+
     var savedContext: SavedConversationContext
         get() = readContext()
         set(value) = writeContext(value)

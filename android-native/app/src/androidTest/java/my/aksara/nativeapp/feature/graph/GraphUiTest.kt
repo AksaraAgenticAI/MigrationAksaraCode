@@ -4,9 +4,21 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
@@ -56,10 +68,11 @@ class GraphUiTest {
     private fun graph(tab:String="Memory"){
         compose.onNodeWithTag("dashboard-module-graph").assertIsDisplayed().performClick()
         // "Explore" is also a page of the bar below, which carries a tag.
-        if(tab!="Memory")compose.onNode(hasText(tab) and hasClickAction() and hasTestTag("workspace-nav-explore").not()).performClick()
+        compose.onNode(hasText(tab) and hasClickAction() and hasTestTag("workspace-nav-explore").not()).performClick()
         compose.waitUntil(20_000){compose.onAllNodesWithTag("graph-canvas").fetchSemanticsNodes().isNotEmpty()}
         compose.waitForIdle()
     }
+    private fun nodes()=compose.onNodeWithTag("graph-canvas").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single().filter{it.isDigit()}.toInt()
     private fun find(word:String){
         compose.onNode(hasSetTextAction()).performTextInput(word);compose.waitForIdle()
         compose.onAllNodes(hasText(word,substring=true) and hasClickAction() and hasSetTextAction().not()).onFirst().performClick();compose.waitForIdle()
@@ -71,19 +84,46 @@ class GraphUiTest {
         File(dir,"graph-$name.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
     }
 
+    /** A name is first cut out of the web and then written: the cut must leave the letters as thin as they were. */
+    @Test fun aNameStaysReadableAfterItWasCutOutOfTheWeb(){
+        var alike:Boolean?=null
+        compose.setContent{
+            val measurer=rememberTextMeasurer(0)
+            SideEffect{
+                fun drawn(cut:Boolean):IntArray{
+                    val line=measurer.measure("Aksara",TextStyle(fontSize=12.sp));val picture=ImageBitmap(160,60)
+                    CanvasDrawScope().draw(Density(1f),LayoutDirection.Ltr,androidx.compose.ui.graphics.Canvas(picture),Size(160f,60f)){
+                        if(cut)cutWord(line,Offset(8f,8f),Stroke(6f));writeWord(line,Color.Black,Offset(8f,8f))}
+                    return picture.toPixelMap().buffer
+                }
+                val plain=drawn(false);alike=plain.any{it!=0}&&plain.contentEquals(drawn(true))
+            }
+        }
+        compose.waitForIdle();assertEquals(true,alike)
+    }
     @Test fun coreOpensTheMemoryGraphAndBackReturns(){
         open();keep("core");graph();keep("memory")
         compose.onNodeWithTag("graph-timeline").assertIsDisplayed()
-        for(word in listOf("Topic","Idea"))compose.onNodeWithText(word).assertIsDisplayed()
         compose.onAllNodesWithText("Sample",substring=true).assertCountEquals(0)
         compose.onNodeWithContentDescription("Back").performClick();compose.waitForIdle()
         compose.onNodeWithTag("dashboard-module-graph").assertIsDisplayed()
     }
+    @Test fun coreSaysWhatTheGraphHoldsAndTheJournalOpensInAWindow(){
+        open();val counted=MemoryBook.entries(notes).size.toString()
+        compose.waitUntil(20_000){compose.onAllNodesWithText(counted,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag("graph-totals",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithTag("explore-grid").performScrollToNode(hasTestTag("journal-more"))
+        // The grid runs on behind the bar below: pull the button clear of it before pressing.
+        compose.onNodeWithTag("explore-grid").performTouchInput{swipeUp()};compose.waitForIdle()
+        compose.onNodeWithTag("journal-more").performClick()
+        compose.waitUntil(20_000){compose.onAllNodesWithText("Integrated Apps").fetchSemanticsNodes().isNotEmpty()};keep("journal")
+        compose.onNode(hasSetTextAction()).performTextInput("Silero");compose.waitForIdle()
+        compose.onNodeWithText("Silero VAD").assertIsDisplayed();compose.onAllNodesWithText("Integrated Apps").assertCountEquals(0)
+    }
     @Test fun aMemoryOpensAndShowsHowItConnects(){
         open();graph();find("fingerpicking")
         compose.onNodeWithTag("graph-sheet").assertIsDisplayed();compose.onNodeWithText("Came from").assertIsDisplayed();keep("selected")
-        compose.onNodeWithText("3").performClick();compose.waitForIdle()
-        compose.onNodeWithText("Connect").performScrollTo().performClick();compose.waitForIdle()
+        compose.onNodeWithText("Connect").performClick();compose.waitForIdle()
         compose.onNodeWithText("Tap another memory").assertIsDisplayed()
         // Another node is drawn, not laid out: tap about the picture until one is met.
         val canvas=compose.onNodeWithTag("graph-canvas")
@@ -95,23 +135,30 @@ class GraphUiTest {
     }
     @Test fun filtersChangeWhatIsShown(){
         open();graph()
-        fun count()=compose.onNodeWithTag("graph-canvas").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single().filter{it.isDigit()}.toInt()
-        val all=count()
+        val all=nodes()
         compose.onNodeWithTag("graph-filters").performClick();compose.waitForIdle();keep("filters")
         compose.onNodeWithText("Facts").performClick();compose.waitForIdle()
-        assertTrue(count()<all)
+        assertTrue(nodes()<all)
         compose.onNodeWithText("Facts").performClick();compose.waitForIdle()
-        assertEquals(all,count())
+        assertEquals(all,nodes())
     }
     @Test fun openSourceShowsAWorkWithItsLicence(){
         open();graph("Open Source");keep("source")
-        compose.onNodeWithText("GPL family").assertIsDisplayed();compose.onNodeWithText("Type").performClick();compose.waitForIdle()
-        compose.onNodeWithText("Engine").assertIsDisplayed()
-        find("Mochy");compose.onNodeWithText("GPL-3.0-only").assertIsDisplayed();compose.onNodeWithText("View Repo").performScrollTo().assertIsDisplayed();keep("source-selected")
+        find("Mochy");compose.onNodeWithText("GPL-3.0-only").assertIsDisplayed();compose.onNodeWithText("View Repo").assertIsDisplayed()
+        // The pressed work becomes the middle of a web of its own, with its parts round it.
+        compose.waitUntil(20_000){nodes()<60};keep("source-selected")
+        compose.onNodeWithTag("graph-sheet-pull").performClick();compose.waitForIdle();compose.onNodeWithTag("graph-sheet-list").performScrollToNode(hasText("Metrolist"));keep("source-list")
+    }
+    @Test fun bisikAndSaraSayWhatWasMadeOfThem(){
+        open();graph("Open Source")
+        for((name,about) in listOf("Bisik" to "The mascot of Aksara.","Sara" to "Original model")){
+            val whole=nodes();find(name);compose.onAllNodesWithTag("bisik-header").assertCountEquals(0);compose.onNodeWithText(about).assertIsDisplayed();compose.waitUntil(20_000){nodes()<whole};keep("source-"+name.lowercase())
+            compose.onNodeWithContentDescription("Close").performClick();compose.waitUntil(20_000){nodes()==whole}
+        }
     }
     @Test fun exploreInDarkSaysHowVoiceChatWorks(){
         open("dark");graph("Explore");keep("dark-explore")
-        find("Voice Chat");compose.onNodeWithText("Direct").assertIsDisplayed();compose.onNodeWithText("Open Voice Chat").performScrollTo().assertIsDisplayed();keep("dark-voice-chat")
+        find("Voice Chat");compose.onNodeWithText("Direct").assertIsDisplayed();compose.onNodeWithText("Open Voice Chat").assertIsDisplayed();keep("dark-voice-chat")
     }
     @Test fun liquidGlassKeepsTheGraphReadable(){open("default");keep("glass-core");graph("Explore");keep("glass-explore")}
     @Test fun memoryInDark(){open("dark");graph();keep("dark-memory")}

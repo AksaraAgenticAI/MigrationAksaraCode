@@ -43,7 +43,7 @@ test("ILMU is the default, offline engines stay built-in, and system recovery st
  const model=fs.readFileSync(path.join(main,"java/my/aksara/nativeapp/feature/voice/BundledSpeech.kt"),"utf8");
  assert.match(model,/SpeechEngineSelection\.fromStored\(context\.getSharedPreferences/);
  assert.match(model,/"sherpa"->SpeechEngine\.SHERPA[\s\S]*"android"->SpeechEngine\.ANDROID[\s\S]*else->SpeechEngine\.ILMU/);
- assert.match(input,/BundledSpeech\.engine\(context\)==SpeechEngine\.ILMU\)\s*return startIlmu/);
+ assert.match(input,/BundledSpeech\.engine\(context\)==SpeechEngine\.ILMU\)\s*return if\(IlmuVoiceConsent\.allowed\(context\)\)startIlmu/);
  assert.match(input,/!capture\.audioSent&&!stopping/);
  assert.ok(!/whisper/i.test(model));
  assert.ok(input.includes("return startSherpa(purpose,onResult)"));

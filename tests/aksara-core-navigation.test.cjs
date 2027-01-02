@@ -150,7 +150,7 @@ test("BYOK refresh lives in both headers and reloads the local vault",()=>{
 test("Stage 5: Persona absolute header, Code Global Settings, IME exception",()=>{
  const core=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt");
  assert.doesNotMatch(core,/AksaraText\("Persona\.md"/);
- assert.match(core,/WorkspaceHeaderRow\{[\s\S]*?if\(persona\|\|graph\)\{[\s\S]*?"arrow-left"[\s\S]*?"settings","Settings"/);
+ assert.match(core,/WorkspaceHeaderRow\(bisik=!graph\)\{[\s\S]*?if\(persona\|\|graph\)\{[\s\S]*?"arrow-left"[\s\S]*?"settings","Settings"/);
  const code=read("android-native/app/src/cortex/java/my/aksara/nativeapp/core/linux/CortexPreviewScreen.kt");
  assert.match(code,/WorkspaceHeaderIcon\("settings","Settings",\{[^\n]*navigation\?\.fromDirectory\(WorkspaceDestination\.CODE,"settings"\)/);
  const nav=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/chat/AksaraWorkspaceNavigation.kt");

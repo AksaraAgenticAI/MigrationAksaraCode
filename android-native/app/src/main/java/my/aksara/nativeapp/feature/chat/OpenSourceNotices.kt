@@ -3,9 +3,9 @@ package my.aksara.nativeapp.feature.chat
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -127,7 +127,8 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
         // Rate-limit respect: honour a stored cooldown and a minimum manual interval.
         val now=System.currentTimeMillis()
         if(now<cache.optLong("rateLimitedUntil",0L))return@withContext false
-        if(now-cache.optLong("lastAttemptAt",0L)<60_000L)return@withContext false
+        // Asked again within the minute: what was found then still holds.
+        if(now-cache.optLong("lastAttemptAt",0L)<60_000L)return@withContext !cache.optBoolean("failed")
         val next=JSONObject()
         for(app in applications)cache.optJSONObject(app.name)?.let{next.put(app.name,it)}
         next.put("lastAttemptAt",now)
@@ -179,7 +180,7 @@ internal suspend fun refreshOpenSourceJournal(context:android.content.Context):B
                 // Persist only the attempt/cooldown metadata; attribution cache is untouched.
                 runCatching{
                     val meta=JSONObject(cache.toString())
-                    meta.put("lastAttemptAt",now)
+                    meta.put("lastAttemptAt",now).put("failed",true)
                     if(next.has("rateLimitedUntil"))meta.put("rateLimitedUntil",next.optLong("rateLimitedUntil"))
                     val tmp=File(context.filesDir,"open-source-journal-cache.json."+System.nanoTime()+".new")
                     tmp.writeText(meta.toString());check(tmp.renameTo(file))
@@ -224,6 +225,9 @@ internal class OpenSourceJournalState(private val page:android.content.Context,p
     var inventory by mutableStateOf<OpenSourceInventory?>(null);private set
     var latest by mutableStateOf<TodayCommit?>(null);private set
     var loaded by mutableStateOf(false);private set
+    /** What the window of the Journal looks for, and where it was left. */
+    var search by mutableStateOf("")
+    val place=LazyListState()
     private var refreshing=false
     suspend fun read(){inventory=OpenSourceInventory.load(context)}
     suspend fun readLatest(force:Boolean=false){TodayRepository(context).github(force).value?.let{latest=it};loaded=true}
@@ -251,87 +255,92 @@ private fun groupStatus(group:String)=when(group){
     "apps"->"Integrated" to "Diintegrasi";"models"->"Model" to "Model";"engines"->"Engine" to "Enjin"
     "design"->"Design" to "Reka Bentuk";else->"Tool" to "Alat"}
 
-/** Open Source Journal: everything inside Aksara, in Core below E5-Small. Each card is an item of its own, so only what is seen is drawn. */
-internal fun LazyGridScope.openSourceJournal(journal:OpenSourceJournalState,onLicences:()->Unit,onList:(OpenSourceList)->Unit){
-    fun line(key:String,type:String,content:@Composable ()->Unit)=item(key="journal-$key",span={GridItemSpan(maxLineSpan)},contentType="journal-$type"){content()}
-    line("title","title"){
-        Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-            AksaraText("Open Source Journal",Modifier.weight(1f),size=18f,weight=650)
-            WorkspaceHeaderIcon("refresh",uiLabel("Refresh","Muat Semula"),journal::refresh)
+/** Open Source Journal in Core, below E5-Small: one card with the latest change of Aksara, and a button for everything inside it.
+ * Pressing the card opens that change on GitHub. */
+@Composable internal fun OpenSourceJournalHome(journal:OpenSourceJournalState,onMore:()->Unit){
+    LaunchedEffect(journal){if(journal.latest==null)journal.readLatest()}
+    val change=journal.latest?.let{latestChange(it,BuildConfig.SOURCE_COMMIT_SHA)}
+    AksaraGlassSurface(Modifier.fillMaxWidth().testTag("journal-latest-change").aksaraMotionClick(onClick={journal.open(change?.url?:AKSARA_SOURCE)}).semantics(mergeDescendants=true){},
+        radius=20.dp,border=androidx.compose.ui.graphics.Color.Transparent,readable=true){
+        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            AksaraText("Open Source Journal",Modifier.semantics{heading()},size=16f,line=20f,weight=600)
+            JournalHead("Aksara",change?.let{uiLabel(it.status.first,it.status.second)}?:uiLabel("Latest on GitHub","Terkini di GitHub"))
+            AksaraText(change?.text?:if(journal.loaded)uiLabel("The latest change could not be read.","Perubahan terkini tidak dapat dibaca.") else uiLabel("Loading the latest change…","Memuatkan perubahan terkini…"),
+                size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
+            AksaraText("$AKSARA_AUTHOR · AGPL-3.0",size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
+            AksaraButton(uiLabel("View More","Lihat Lagi"),onMore,Modifier.fillMaxWidth().testTag("journal-more"),height=36.dp)
         }
-    }
-    line("aksara","card"){
-        LaunchedEffect(journal){if(journal.latest==null)journal.readLatest()}
-        val change=journal.latest?.let{latestChange(it,BuildConfig.SOURCE_COMMIT_SHA)}
-        Box(Modifier.testTag("journal-latest-change")){
-            JournalCard(
-                name="Aksara",
-                status=change?.let{uiLabel(it.status.first,it.status.second)}?:uiLabel("Latest on GitHub","Terkini di GitHub"),
-                description=change?.text?:if(journal.loaded)uiLabel("The latest change could not be read.","Perubahan terkini tidak dapat dibaca.") else uiLabel("Loading the latest change…","Memuatkan perubahan terkini…"),
-                credit="$AKSARA_AUTHOR · AGPL-3.0",
-                action="View Repo",
-                onOpen={journal.open(change?.url?:AKSARA_SOURCE)}
-            )
-        }
-    }
-    val inventory=journal.inventory
-    if(inventory!=null)inventoryCards(journal,inventory,onList)
-    // Always the last card, also before the inventory has been read: the GPL and AGPL want these notices within reach.
-    line("licences","card"){
-        JournalCard(
-            name=uiLabel("Licences & Notices","Lesen & Notis"),
-            status="AGPL-3.0",
-            description=uiLabel("The full licence texts, no warranty, and the source code of Aksara.","Teks penuh lesen, tiada jaminan, dan kod sumber Aksara."),
-            credit=AKSARA_AUTHOR,
-            action=uiLabel("Read","Baca"),
-            onOpen=onLicences
-        )
     }
 }
-private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventory:OpenSourceInventory,onList:(OpenSourceList)->Unit){
-    fun line(key:String,type:String,content:@Composable ()->Unit)=item(key="journal-$key",span={GridItemSpan(maxLineSpan)},contentType="journal-$type"){content()}
-    fun heading(key:String,title:Pair<String,String>)=line("heading-$key","heading"){
-        AksaraText(uiLabel(title.first,title.second),Modifier.padding(top=6.dp).semantics{heading()},size=18f,weight=650)
-    }
-    for(group in OpenSourceInventory.groups){
-        val components=inventory.group(group);if(components.isEmpty())continue
-        heading(group,groupTitle(group))
-        for(component in components)line("component-"+component.name,"card"){
-            val status=groupStatus(group)
-            JournalCard(
-                name=component.name,
-                status=uiLabel(status.first,status.second),
-                description=uiLabel(component.descriptionEn,component.descriptionMs),
-                credit=component.origin+" · "+component.license,
-                action=if(journalRepository(component.source)!=null)"View Repo" else uiLabel("Source","Sumber"),
-                onOpen={journal.open(component.source)}
-            )
-        }
-    }
-    heading("lists","Full Lists" to "Senarai Penuh")
-    for(list in OpenSourceList.entries)line("list-"+list.file,"card"){
-        JournalCard(
-            name=uiLabel(list.en,list.ms),
-            status=uiLabel("List","Senarai"),
-            description=uiLabel(list.aboutEn,list.aboutMs),
-            credit=list.asOf(inventory),
-            action=uiLabel("View List","Lihat Senarai"),
-            onOpen={onList(list)}
-        )
-    }
+
+/** One card of the Journal. */
+private class JournalEntry(val key:String,val name:String,val status:String,val description:String,val credit:String,val action:String,val onOpen:()->Unit)
+private class JournalGroup(val key:String,val title:String,val entries:List<JournalEntry>)
+
+/** Everything inside Aksara, in its groups. */
+@Composable private fun journalGroups(journal:OpenSourceJournalState,inventory:OpenSourceInventory,onList:(OpenSourceList)->Unit):List<JournalGroup> =
+    OpenSourceInventory.groups.map{group->
+        val title=groupTitle(group);val status=groupStatus(group)
+        JournalGroup(group,uiLabel(title.first,title.second),inventory.group(group).map{component->JournalEntry(
+            key="component-"+component.name,
+            name=component.name,
+            status=uiLabel(status.first,status.second),
+            description=uiLabel(component.descriptionEn,component.descriptionMs),
+            credit=component.origin+" · "+component.license,
+            action=if(journalRepository(component.source)!=null)"View Repo" else uiLabel("Source","Sumber"),
+            onOpen={journal.open(component.source)})})
+    }+JournalGroup("lists",uiLabel("Full Lists","Senarai Penuh"),OpenSourceList.entries.map{list->JournalEntry(
+        key="list-"+list.file,
+        name=uiLabel(list.en,list.ms),
+        status=uiLabel("List","Senarai"),
+        description=uiLabel(list.aboutEn,list.aboutMs),
+        credit=list.asOf(inventory),
+        action=uiLabel("View List","Lihat Senarai"),
+        onOpen={onList(list)})})+
     // External data is credited without suggesting that it is an integrated open-source work.
-    heading("references","Data Sources" to "Sumber Data")
-    for(reference in inventory.references)line("reference-"+reference.name,"card"){
-        JournalCard(
-            name=reference.name,
-            status=uiLabel("Reference","Rujukan"),
-            description=reference.description(),
-            credit=reference.origin,
-            action=uiLabel("Source","Sumber"),
-            onOpen={journal.open(reference.source)}
-        )
+    JournalGroup("references",uiLabel("Data Sources","Sumber Data"),inventory.references.map{reference->JournalEntry(
+        key="reference-"+reference.name,
+        name=reference.name,
+        status=uiLabel("Reference","Rujukan"),
+        description=reference.description(),
+        credit=reference.origin,
+        action=uiLabel("Source","Sumber"),
+        onOpen={journal.open(reference.source)})})
+
+/** The groups and the cards of the Journal that [search] finds. Each card is an item of its own, so only what is seen is drawn. */
+@Composable internal fun OpenSourceJournalCards(journal:OpenSourceJournalState,search:String,onLicences:()->Unit,onList:(OpenSourceList)->Unit,modifier:Modifier=Modifier){
+    val groups=journal.inventory?.let{journalGroups(journal,it,onList)}.orEmpty()
+    val asked=search.trim()
+    val notices=JournalEntry(
+        key="licences",
+        name=uiLabel("Licences & Notices","Lesen & Notis"),
+        status="AGPL-3.0",
+        description=uiLabel("The full licence texts, no warranty, and the source code of Aksara.","Teks penuh lesen, tiada jaminan, dan kod sumber Aksara."),
+        credit=AKSARA_AUTHOR,
+        action=uiLabel("Read","Baca"),
+        onOpen=onLicences)
+    fun JournalEntry.found()=asked.isEmpty()||listOf(name,status,description,credit).any{it.contains(asked,true)}
+    val shown=groups.map{it to it.entries.filter{entry->entry.found()}}.filter{it.second.isNotEmpty()}
+    LazyColumn(modifier.testTag("journal"),state=journal.place,contentPadding=PaddingValues(4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        for((group,entries) in shown){
+            item(key="heading-"+group.key,contentType="heading"){AksaraText(group.title,Modifier.padding(top=6.dp).semantics{heading()},size=18f,weight=650)}
+            items(entries,key={it.key},contentType={"card"}){JournalCard(it)}
+        }
+        // Always the last card, also before the inventory has been read: the GPL and AGPL want these notices within reach.
+        if(notices.found())item(key=notices.key,contentType="card"){JournalCard(notices)}
+        else if(shown.isEmpty())item(key="nothing"){AksaraText(uiLabel("Nothing found.","Tiada dijumpai."),size=11f,line=15f,color=AksaraUnifiedGlass.secondary)}
     }
 }
+
+/** The whole Journal in a window of its own. What was searched and where it was left stay while a list is open. */
+@Composable internal fun OpenSourceJournalPage(journal:OpenSourceJournalState,onClose:()->Unit,onLicences:()->Unit,onList:(OpenSourceList)->Unit)=
+    AksaraGlassModal(onClose=onClose,preferredHeight=640.dp,imeAware=true){
+        Column(Modifier.fillMaxSize().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            AksaraDialogHeader("Open Source Journal",onBack=onClose)
+            AksaraGlobalSearchField(journal.search,{journal.search=it},contentDescription=uiLabel("Search","Cari"))
+            OpenSourceJournalCards(journal,journal.search,onLicences,onList,Modifier.weight(1f).fillMaxWidth())
+        }
+    }
 
 /** The notices on a page of their own, over the Journal. */
 @Composable internal fun OpenSourceNoticesPage(onClose:()->Unit)=AksaraGlassModal(onClose=onClose,preferredHeight=640.dp){
@@ -370,18 +379,15 @@ private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventor
     }
 }
 
+@Composable private fun JournalCard(entry:JournalEntry)=JournalCard(entry.name,entry.status,entry.description,entry.credit,entry.action,entry.onOpen)
+
 /** Editorial content is local and read-only; use the existing shared surface and control tokens. */
 @Composable private fun JournalCard(
     name:String,status:String,description:String,credit:String,action:String,onOpen:()->Unit
 ){
     AksaraGlassSurface(Modifier.fillMaxWidth(),radius=20.dp,border=androidx.compose.ui.graphics.Color.Transparent,readable=true){
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            // Match ProviderRow's inline typography; keep the long reference name readable.
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                AksaraText(name,Modifier.weight(1f,fill=false).alignByBaseline(),size=15f,line=20f,weight=600)
-                AksaraText(status,Modifier.alignByBaseline(),size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,
-                    color=uiTextColor(AksaraUnifiedGlass.primary).copy(alpha=.7f))
-            }
+            JournalHead(name,status)
             AksaraText(description,size=12f,line=18f,color=AksaraUnifiedGlass.secondary)
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 AksaraText(credit,Modifier.weight(1f),size=11f,line=16f,color=AksaraUnifiedGlass.secondary)
@@ -390,3 +396,11 @@ private fun LazyGridScope.inventoryCards(journal:OpenSourceJournalState,inventor
         }
     }
 }
+
+/** Match ProviderRow's inline typography; keep the long reference name readable. */
+@Composable private fun JournalHead(name:String,status:String)=
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        AksaraText(name,Modifier.weight(1f,fill=false).alignByBaseline(),size=15f,line=20f,weight=600)
+        AksaraText(status,Modifier.alignByBaseline(),size=12f,line=17f,weight=AksaraTypeRole.STATUS.weight,
+            color=uiTextColor(AksaraUnifiedGlass.primary).copy(alpha=.7f))
+    }

@@ -10,9 +10,6 @@ class IlmuSpeechSelectionTest {
         assertEquals(SpeechEngine.ANDROID,SpeechEngineSelection.fromStored("android"))
         assertEquals(SpeechEngine.SHERPA,SpeechEngineSelection.fromStored("sherpa"))
     }
-    @Test fun cloudVoicePolicyIsAlwaysOn() {
-        assertTrue(SpeechEngineSelection.cloudAllowed)
-    }
 }
 
 class IlmuTranscriptOrderTest {

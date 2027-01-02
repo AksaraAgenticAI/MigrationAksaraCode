@@ -156,6 +156,7 @@ case "${1:-status}" in
       fi
     fi
     exec python3 /usr/local/bin/aksara-supervisor.py --workspace "$PWD" -- "$agent" "$@" ;;
+  saved-approvals) cortex_probe opencode || exit 69; shift; exec timeout --kill-after=5s 90 python3 /usr/local/bin/aksara_opencode_bridge.py --saved "$@" ;;
   probe) agent="${2:?agent required}"; valid "$agent"; [ ! -f "$state/install-pending-$agent" ] && cortex_probe "$agent" ;;
   health) agent="${2:?agent required}"; valid "$agent"; cortex_agent_state "$agent" "$state" ;;
   native-install)

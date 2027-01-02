@@ -422,7 +422,7 @@ class LiveVoiceClient(
         recentVoiceTurns.removeLast()
         recentVoiceTurns.addLast(last.copy(heard=heard+HeardAnswer.CUT))
     }
-    /** Another chat was opened: what was said in the one before does not follow into it. */
+    /** Something of the conversation was deleted: what is kept here could bring it back. */
     @Synchronized fun forgetConversation(){recentVoiceTurns.clear();answer=null;asrTurns.answered()}
 
     @Synchronized private fun interruptTurn(){
@@ -497,9 +497,12 @@ class LiveVoiceClient(
                                 val part=speech.next{queuedPackets.get()}?:break
                                 ensureActive()
                                 if(!current()||!state.value.speaker||state.value.volume<=0f||playbackGeneration.get()!=audioGeneration)break
-                                observeTiming(activeTiming){ttsRequest(part.codePointCount(0,part.length))}
+                                // The text keeps its emoji and marks; only the voice goes without them.
+                                val said=VoiceTtsText.live(part)
                                 heard.part(part)
-                                transport.speak(part,voice,language,speed,onMetrics={metrics->
+                                if(said.isEmpty()){heard.partDone();continue}
+                                observeTiming(activeTiming){ttsRequest(said.codePointCount(0,said.length))}
+                                transport.speak(said,voice,language,speed,onMetrics={metrics->
                                     observeTiming(activeTiming){gateway(metrics.admissionMs,metrics.upstreamFirstPcmMs,metrics.upstreamHeaderMs,metrics.completionMs)}
                                 }){bytes->
                                     var offset=0

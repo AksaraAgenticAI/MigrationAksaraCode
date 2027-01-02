@@ -130,11 +130,11 @@ internal val LocalWorkspaceBisik=staticCompositionLocalOf<State<String?>?>{null}
 }
 
 /** Fixed header geometry, independent of destination column spacing. */
-@Composable internal fun WorkspaceHeaderRow(modifier:Modifier=Modifier,content:@Composable RowScope.()->Unit) {
+@Composable internal fun WorkspaceHeaderRow(modifier:Modifier=Modifier,bisik:Boolean=true,content:@Composable RowScope.()->Unit) {
     Box(modifier.fillMaxWidth().height(WorkspaceHeaderHeight),contentAlignment=Alignment.Center) {
         Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp),content=content)
         // Independent of the width of either action, including unequal touch targets.
-        LocalWorkspaceBisik.current?.value?.let { state -> Bisik(state,aksaraMotionAllowed(),Modifier.align(Alignment.Center)) }
+        if(bisik)LocalWorkspaceBisik.current?.value?.let { state -> Bisik(state,aksaraMotionAllowed(),Modifier.align(Alignment.Center)) }
     }
 }
 

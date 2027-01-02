@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
@@ -682,14 +684,14 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     }
 
     pendingMcp?.let { proposal ->
-        AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, false) }) {
+        AksaraNativeGlassDialog(onDismissRequest = { vm.resolveMcpApproval(proposal.id, ApprovalChoice.DENY) }) {
                 AksaraGlassSurface(Modifier.fillMaxWidth(), radius = 28.dp,role=LiquidGlassRole.Modal,border=Color.Transparent) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AksaraText(if(proposal.memory)uiLabel("Change Memory","Ubah Memori") else if(proposal.save)uiLabel("Save to app","Simpan ke aplikasi") else if(proposal.disclosure)uiLabel("Data Disclosure","Perkongsian Data") else if(proposal.engineering)uiLabel("Agent Approval","Kelulusan Agent") else if(proposal.serverConfirmation)uiLabel("Server Confirmation","Pengesahan Server") else uiLabel("MCP Approval","Kelulusan MCP"), size = 16f, weight = 650)
                         if(!proposal.memory){
                             AksaraText(proposal.server, size = 13f, weight = 600)
                             if(proposal.endpoint.isNotBlank())AksaraText(proposal.endpoint, size = if(proposal.save)13f else 10f, color = AksaraUnifiedGlass.secondary)
-                            AksaraText(proposal.tool, size = 12f)
+                            AksaraText(if(proposal.engineering)approvalScope(proposal.tool,uiLabel("en","ms")=="en") else proposal.tool, size = 12f)
                         }
                         var showExactData by remember(proposal.id){mutableStateOf(false)}
                         if(proposal.disclosure&&proposal.disclosureSummary.isNotBlank()){
@@ -717,10 +719,14 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                                     }
                                 }else AksaraText(proposal.arguments, size = if(proposal.memory||proposal.save)14f else 11f, line = if(proposal.memory||proposal.save)20f else 16f)
                             }
-                        if(!proposal.memory)AksaraText(if(proposal.save)uiLabel("Stays on this phone. Nothing that is already there is deleted.","Kekal dalam telefon ini. Tiada apa yang sedia ada dipadam.") else if(proposal.engineering)uiLabel("Approve this exact command once with existing application permissions. No additional sandbox or permanent approval.","Benarkan arahan tepat ini sekali dengan izin aplikasi sedia ada. Tiada sandbox tambahan atau kelulusan kekal.") else if(proposal.requestDisclosure)uiLabel("Allow this request and its authorized connector results to use this named route until the request ends. No provider fallback. Verified reads for a single named Google service or the named GitHub repository may reuse this approval; other actions require separate approval.","Benarkan permintaan ini dan hasil Connector yang diluluskan menggunakan laluan ini sehingga permintaan tamat. Tiada fallback penyedia. Tindakan baca disahkan bagi satu servis Google atau repositori GitHub yang dinamakan boleh menggunakan kelulusan ini; tindakan lain memerlukan kelulusan berasingan.") else if(proposal.disclosure)uiLabel("Allow this exact data to be sent once through the named route. No provider fallback.","Benarkan data tepat ini dihantar sekali melalui laluan yang dinyatakan. Tiada fallback provider.") else uiLabel("Parameters are sent to this server. Private results follow your Data Sharing setting.","Parameter dihantar ke server ini. Hasil peribadi mengikut tetapan Perkongsian Data."), size = 11f, color = AksaraUnifiedGlass.secondary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, false) }, Modifier.weight(1f), height = 40.dp)
-                            AksaraButton(if(proposal.requestDisclosure)uiLabel("Allow Request","Benarkan Permintaan")else if(proposal.engineering||proposal.disclosure||proposal.serverConfirmation)uiLabel("Allow Once","Benarkan Sekali") else if(proposal.save)uiLabel("Save","Simpan") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, true) }, Modifier.weight(1f), height = 40.dp)
+                        if(!proposal.memory)AksaraText(if(proposal.save)uiLabel("Stays on this phone. Nothing that is already there is deleted.","Kekal dalam telefon ini. Tiada apa yang sedia ada dipadam.") else if(proposal.engineering)if(proposal.always)uiLabel("Runs with the permissions of this application. Always remembers only the patterns above, for this project folder, until you remove them in Cortex, OpenCode.","Berjalan dengan izin aplikasi ini. Sentiasa hanya mengingati corak di atas, untuk folder projek ini, sehingga dibuang di Cortex, OpenCode.") else uiLabel("Runs once with the permissions of this application.","Berjalan sekali dengan izin aplikasi ini.") else if(proposal.requestDisclosure)uiLabel("Allow this request and its authorized connector results to use this named route until the request ends. No provider fallback. Verified reads for a single named Google service or the named GitHub repository may reuse this approval; other actions require separate approval.","Benarkan permintaan ini dan hasil Connector yang diluluskan menggunakan laluan ini sehingga permintaan tamat. Tiada fallback penyedia. Tindakan baca disahkan bagi satu servis Google atau repositori GitHub yang dinamakan boleh menggunakan kelulusan ini; tindakan lain memerlukan kelulusan berasingan.") else if(proposal.disclosure)uiLabel("Allow this exact data to be sent once through the named route. No provider fallback.","Benarkan data tepat ini dihantar sekali melalui laluan yang dinyatakan. Tiada fallback provider.") else uiLabel("Parameters are sent to this server. Private results follow your Data Sharing setting.","Parameter dihantar ke server ini. Hasil peribadi mengikut tetapan Perkongsian Data."), size = 11f, color = AksaraUnifiedGlass.secondary)
+                        if(proposal.engineering)Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if(proposal.always)AksaraButton(uiLabel("Always Allow","Sentiasa Benarkan"), { vm.resolveMcpApproval(proposal.id, ApprovalChoice.ALWAYS) }, Modifier.fillMaxWidth(), height = 40.dp)
+                            AksaraButton(uiLabel("Allow Once","Benarkan Sekali"), { vm.resolveMcpApproval(proposal.id, ApprovalChoice.ONCE) }, Modifier.fillMaxWidth(), height = 40.dp)
+                            AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, ApprovalChoice.DENY) }, Modifier.fillMaxWidth(), height = 40.dp)
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AksaraButton(uiLabel("Deny","Tolak"), { vm.resolveMcpApproval(proposal.id, ApprovalChoice.DENY) }, Modifier.weight(1f), height = 40.dp)
+                            AksaraButton(if(proposal.requestDisclosure)uiLabel("Allow Request","Benarkan Permintaan")else if(proposal.disclosure||proposal.serverConfirmation)uiLabel("Allow Once","Benarkan Sekali") else if(proposal.save)uiLabel("Save","Simpan") else uiLabel("Approve","Benarkan"), { vm.resolveMcpApproval(proposal.id, ApprovalChoice.ONCE) }, Modifier.weight(1f), height = 40.dp)
                         }
                     }
                 }
@@ -810,6 +816,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
         }
     }
     val thinkingFocus=aksaraModalFocusProgress(composerThinkingOpen)
+    var composerBounds by remember{mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)}
     val pageScope=rememberCoroutineScope()
     val pages=remember{FluidPages(pageScope)}
     // Set by a page that closes, so that the page it uncovers does not arrive as a new one.
@@ -1041,9 +1048,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
-        val microphoneGranted=AksaraPermissions.granted(context,AksaraPermission.MICROPHONE)
-        val value=my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.route(requested,microphoneGranted,
-            my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.allowed(context))
+        val value=my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.route(requested,my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.allowed(context))
         returning[0]=false
         focus.clearFocus(); keyboard?.hide()
         if(value=="today"){
@@ -1286,7 +1291,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                 val composerStyle=AksaraTypography.style(16f,24f,color=uiTextColor(if(fluidity)AksaraUnifiedGlass.primary else AksaraColors.text))
                     .copy(fontFamily=if(fluidity) FluidityTypography.body else AksaraTypography.body)
                 AksaraGlassSurface(
-                    Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form"),
+                    Modifier.widthIn(max=WorkspaceContentMaxWidth).fillMaxWidth().heightIn(min=48.dp,max=164.dp).testTagCompat("composer-form").onGloballyPositioned{composerBounds=it.boundsInRoot()},
                     radius=composerRadius,blur=1.dp,role=LiquidGlassRole.Floating,border=Color.Transparent) {
                     if(voiceFoundation!=null) VoiceComposerFoundation(voiceFoundation!!,onCancel={cancelSpeech()},speech=speech,finalText=finalizedDictation,onDone={if(speech.owner=="dictation"){confirmDictationOnResult=true;speech.finish()} else if(finalizedDictation.isNotBlank()){appendSpeech(finalizedDictation);finalizedDictation="";voiceFoundation=null}else requestDictation()}) else AdaptiveComposerLayout(
                         draft=draft,style=composerStyle,animate=fluidity && aksaraMotionAllowed(),forceExpanded=composerExpanded,
@@ -1395,7 +1400,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         found=ChatFound(hit.messages.map{it.id}.ifEmpty{listOfNotNull(hit.target?.id)},hit.messages.lastIndex.coerceAtLeast(0),query).takeIf{it.ids.isNotEmpty()}
                         if(state.messages.none{it.id==found?.id}){cancelSpeech();stopListening();onRestoreSession(hit.session.startId)}
                     })
-                else if(overlay=="attachments") AttachmentsPopover(onDismiss={closeOverlay()},onPick=onPickAttachment,onCamera=onCamera,onSmartClipboard={open("smart-clipboard")},onSharedWorkspace={open("explorer")})
+                else if(overlay=="attachments") AttachmentsPopover(onDismiss={closeOverlay()},composer={composerBounds},onPick=onPickAttachment,onCamera=onCamera,onSmartClipboard={open("smart-clipboard")},onSharedWorkspace={open("explorer")})
                 else if(overlay=="web-search-info") WebSearchInfoDialog(onBack={dismissOverlay()})
                 else if(overlay=="smart-clipboard") {
                     var items by remember { mutableStateOf(my.aksara.nativeapp.core.linux.CortexClipboardHistory.read(context)) }
@@ -1414,7 +1419,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
                         }
                     }
                 }
-                else if(overlay=="voice-menu") VoicePopover(onDismiss={closeOverlay()},onSelect={kind->
+                else if(overlay=="voice-menu") VoicePopover(onDismiss={closeOverlay()},composer={composerBounds},onSelect={kind->
                     when(kind){
                         "voice"->open("voice-permission")
                         "microphone"->{closeOverlay();requestDictation()}

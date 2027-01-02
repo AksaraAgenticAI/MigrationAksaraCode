@@ -14,7 +14,7 @@ internal class ChatAutonomousTurn(private val host: ChatTurnHost, private val ob
         observe(turn.assistant.id)
         host.state.update { it.copy(responsePhase = "native_tool", executionTools = mapOf("autonomous.plan" to "queued")) }
         return ChatAutonomousTurnRunner.run(host.app, api, turn.assistant.id, turn.question, eligible, attachment, turn.input.documentText,
-            approve = if (mayAsk) { proposal -> turn.isCurrent && host.approve(proposal) } else null,
+            approve = if (mayAsk) { proposal -> if (turn.isCurrent) host.decide(proposal) else ApprovalChoice.DENY } else null,
             hasInlineMediaOrUploads = turn.input.hasMediaOrUploads,
             typedTask = task,
             progress = host.toolProgress(turn),

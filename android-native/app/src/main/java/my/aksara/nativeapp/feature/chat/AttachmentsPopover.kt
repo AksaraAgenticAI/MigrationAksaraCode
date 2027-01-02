@@ -1,9 +1,12 @@
 package my.aksara.nativeapp.feature.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -20,8 +23,8 @@ internal val attachmentMenuItems = listOf(
 )
 
 @Composable
-internal fun AttachmentsPopover(onDismiss:()->Unit,onPick:(String)->Unit,onCamera:()->Unit,onSmartClipboard:()->Unit={},onSharedWorkspace:()->Unit={}) {
-    AksaraInteractionSheet("Attachment",attachmentMenuItems,onDismiss) { item ->
+internal fun AttachmentsPopover(composer:()->Rect?={null},onDismiss:()->Unit,onPick:(String)->Unit,onCamera:()->Unit,onSmartClipboard:()->Unit={},onSharedWorkspace:()->Unit={}) {
+    AksaraInteractionMenu(attachmentMenuItems,AksaraMenuAnchor(uiLabel("Attachment","Lampiran"),composer,end=false),onDismiss) { item ->
         when(item.category) {
             "SmartClipboard" -> onSmartClipboard()
             "Camera" -> { onDismiss(); onCamera() }
@@ -40,8 +43,8 @@ internal val voiceMenuItems=listOf(
     AttachmentMenuItem("Live Translation","translation","live-translation")
 )
 
-@Composable internal fun VoicePopover(onDismiss:()->Unit,onSelect:(String)->Unit) {
-    AksaraInteractionSheet("Audio",voiceMenuItems,onDismiss) { onSelect(it.category) }
+@Composable internal fun VoicePopover(composer:()->Rect?={null},onDismiss:()->Unit,onSelect:(String)->Unit) {
+    AksaraInteractionMenu(voiceMenuItems,AksaraMenuAnchor("Audio",composer,end=true),onDismiss) { onSelect(it.category) }
 }
 
 /** Illustrated module artwork is distinct from the small action glyphs. */
@@ -59,14 +62,13 @@ internal val voiceMenuItems=listOf(
     else AksaraIcon(item.icon,modifier,AksaraUnifiedGlass.primary,navigationInk=true)
 }
 
-/** Attachment and Audio: one sheet, one kind of row, as tall as its rows. No drag handle or second blur owner. */
-@Composable private fun AksaraInteractionSheet(title:String,items:List<AttachmentMenuItem>,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
-    AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true){
-        AksaraModalPages(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            AksaraDialogHeader(title,onBack=onDismiss)
+/** Attachment and Audio: one small menu above the button that opened it, as tall as its rows. Its name is only spoken. */
+@Composable private fun AksaraInteractionMenu(items:List<AttachmentMenuItem>,above:AksaraMenuAnchor,onDismiss:()->Unit,onSelect:(AttachmentMenuItem)->Unit) {
+    AksaraGlassModal(onClose=onDismiss,preferredHeight=Dp.Unspecified,border=Color.Transparent,bottomAligned=true,above=above){
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=5.dp)){
             items.forEach{item->
                 Row(Modifier.fillMaxWidth().heightIn(min=48.dp).semantics{role=Role.Button}
-                    .aksaraBouncyClick{onSelect(item)}.padding(horizontal=5.dp),
+                    .aksaraBouncyClick{onSelect(item)}.padding(horizontal=19.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
                     AttachmentArtwork(item,Modifier.size(23.dp))
                     AksaraText(item.label,size=14f,weight=550)

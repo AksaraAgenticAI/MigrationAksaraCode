@@ -19,16 +19,16 @@ class ChatCoreBoundaryTest {
         val pending = async { owner.await(approval("a")) }
         runCurrent()
         assertEquals("a", owner.approval.value?.id)
-        owner.resolve("wrong", true)
+        owner.resolve("wrong", ApprovalChoice.ONCE)
         runCurrent()
         assertFalse(pending.isCompleted)
-        owner.resolve("a", true)
-        assertTrue(pending.await())
+        owner.resolve("a", ApprovalChoice.ONCE)
+        assertEquals(ApprovalChoice.ONCE, pending.await())
         assertNull(owner.approval.value)
         val denied = async { owner.await(approval("b")) }
         runCurrent()
-        owner.resolve("b", false)
-        assertFalse(denied.await())
+        owner.resolve("b", ApprovalChoice.DENY)
+        assertEquals(ApprovalChoice.DENY, denied.await())
         assertNull(owner.approval.value)
     }
 
@@ -37,7 +37,7 @@ class ChatCoreBoundaryTest {
         val timed = async { owner.await(approval("timeout")) }
         runCurrent()
         advanceTimeBy(101)
-        assertFalse(timed.await())
+        assertEquals(ApprovalChoice.DENY, timed.await())
         assertNull(owner.approval.value)
         val cancelled = async { owner.await(approval("cancel")) }
         runCurrent()
@@ -45,11 +45,11 @@ class ChatCoreBoundaryTest {
         assertNull(owner.approval.value)
         val next = async { owner.await(approval("next")) }
         runCurrent()
-        owner.resolve("cancel", true)
+        owner.resolve("cancel", ApprovalChoice.ONCE)
         runCurrent()
         assertFalse(next.isCompleted)
-        owner.resolve("next", true)
-        assertTrue(next.await())
+        owner.resolve("next", ApprovalChoice.ONCE)
+        assertEquals(ApprovalChoice.ONCE, next.await())
     }
 
     @Test fun fingerprintPreservesOrderedCanonicalIdentity() {

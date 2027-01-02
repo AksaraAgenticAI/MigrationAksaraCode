@@ -52,7 +52,7 @@ test('paid media and agent tasks keep their approval owner; location leaves only
   // Media still runs through the approval-owning autonomous runtime; a resolved asset reference rides along as the input.
   assert.match(handler, /autonomous\.run\(turn, api, eligible = true, attachment = input, task = AutonomousCore\.media\(request\)\)/);
   assert.match(handler, /AksaraPermissions\.request\([^\n]*AksaraPermission\.LOCATION/);
-  assert.match(read(chat + 'ChatAutonomousTurn.kt'), /turn\.isCurrent && host\.approve\(proposal\)/);
+  assert.match(read(chat + 'ChatAutonomousTurn.kt'), /if \(turn\.isCurrent\) host\.decide\(proposal\) else ApprovalChoice\.DENY/);
   assert.match(handler, /publicResearchAllowed/);
   assert.doesNotMatch(vm, /coarseLocation/);
 });

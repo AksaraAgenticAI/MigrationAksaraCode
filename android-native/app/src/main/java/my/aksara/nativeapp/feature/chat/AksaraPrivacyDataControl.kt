@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.mcp.ConnectorSharingPolicy
+import my.aksara.nativeapp.feature.voice.IlmuVoiceConsent
 import my.aksara.nativeapp.feature.voice.SpeechFallbackConsent
 
 /** Local controls only. Never imply control over remote provider retention or training. */
@@ -22,6 +23,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
     var erasing by remember{mutableStateOf(false)}
     var eraseResult by remember{mutableStateOf<Boolean?>(null)}
     var policyError by remember{mutableStateOf(false)}
+    var ilmuVoice by remember{mutableStateOf(IlmuVoiceConsent.allowed(context))}
     var details by remember{mutableStateOf(false)}
     val modes=ConnectorSharingPolicy.Mode.entries
     val labels=modes.map{mode->when(mode){
@@ -53,9 +55,11 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
         }
         AksaraSettingsCluster(readable=true){
             val ask=uiLabel("Ask","Tanya")
-            AksaraSettingsLine(uiLabel("ILMU Voice Data","Data Suara ILMU"),"waveform",
-                uiLabel("Active voice audio and selected reading text are sent to ILMU when used.","Audio suara aktif dan teks bacaan terpilih dihantar ke ILMU apabila digunakan.")){
-                AksaraText(on,size=12f,weight=550)
+            AksaraCompactSelector(uiLabel("ILMU Voice Data","Data Suara ILMU"),listOf(on,off),if(ilmuVoice)on else off,enabled=enabled,icon="waveform",
+                note=if(ilmuVoice)uiLabel("Active voice audio and selected reading text are sent to ILMU when used.","Audio suara aktif dan teks bacaan terpilih dihantar ke ILMU apabila digunakan.")
+                    else uiLabel("No audio or reading text is sent to ILMU.","Tiada audio atau teks bacaan dihantar ke ILMU.")){choice->
+                policyError=!IlmuVoiceConsent.set(context,choice==on)
+                ilmuVoice=IlmuVoiceConsent.allowed(context)
             }
             AksaraCompactSelector(uiLabel("Voice Data","Data Suara"),listOf(on,ask),if(fallback)on else ask,enabled=enabled,icon="microphone",
                 note=uiLabel("System speech recognition may use its own network.","Pengecaman pertuturan sistem mungkin menggunakan rangkaian sendiri.")){choice->
@@ -80,7 +84,7 @@ internal fun AksaraPrivacyDataControl(onErase:suspend()->Boolean,enabled:Boolean
                 PrivacyNote(uiLabel("When the app is open and quiet, Dreaming Memory reads finished chats and keeps what is useful. The memory is stored on this phone; relevant parts go to the AI provider you use.","Apabila aplikasi dibuka dan senyap, Dreaming Memory membaca chat yang sudah siap dan menyimpan yang berguna. Memori disimpan dalam telefon ini; bahagian berkaitan dihantar kepada penyedia AI yang anda gunakan."))
                 PrivacyNote(uiLabel("Aksara does not control provider training, retention or remote deletion. Review the terms of your selected service. Connector access does not authorize a different provider.","Aksara tidak mengawal latihan, retensi atau pemadaman awan penyedia. Semak terma servis yang dipilih. Akses Connector tidak membenarkan penyedia lain."))
                 PrivacyNote(uiLabel("When Data Sharing is on, subsequent exchanges and eligible read-only actions within one named GitHub repository reuse the approval. When it is off, local-only inference is not yet available for these requests.","Apabila Perkongsian Data hidup, pertukaran berikutnya dan tindakan baca sahaja yang layak dalam satu repositori GitHub dinamakan menggunakan kelulusan sama. Apabila ia mati, inferens setempat belum tersedia untuk permintaan ini."))
-                PrivacyNote(uiLabel("ILMU is the default voice engine. ILMU Voice Data is always on for ILMU features: active audio or selected reading text is sent only when you use them. Microphone permission and session controls still apply. Older saved recordings stay local unless you request transcription. Android speech fallback is on by default and the service may send audio online; choose Ask under Voice Data to be asked first.","ILMU ialah enjin suara lalai. Data Suara ILMU sentiasa hidup untuk ciri ILMU: audio aktif atau teks bacaan terpilih hanya dihantar apabila ciri digunakan. Izin mikrofon dan kawalan sesi masih terpakai. Rakaman lama kekal setempat melainkan transkripsi diminta. Sandaran pertuturan Android hidup secara lalai dan perkhidmatannya mungkin menghantar audio dalam talian; pilih Tanya di Data Suara untuk ditanya dahulu."))
+                PrivacyNote(uiLabel("ILMU is the default voice engine. ILMU Voice Data is on by default: active audio or selected reading text is sent only when you use an ILMU feature. When it is off, speech is recognized and read on this phone and Voice Chat does not start. Microphone permission and session controls still apply. Older saved recordings stay local unless you request transcription. Android speech fallback is on by default and the service may send audio online; choose Ask under Voice Data to be asked first.","ILMU ialah enjin suara lalai. Data Suara ILMU hidup secara lalai: audio aktif atau teks bacaan terpilih hanya dihantar apabila ciri ILMU digunakan. Apabila ia mati, pertuturan dikenal dan dibaca pada telefon ini dan Voice Chat tidak bermula. Izin mikrofon dan kawalan sesi masih terpakai. Rakaman lama kekal setempat melainkan transkripsi diminta. Sandaran pertuturan Android hidup secara lalai dan perkhidmatannya mungkin menghantar audio dalam talian; pilih Tanya di Data Suara untuk ditanya dahulu."))
                 PrivacyNote(uiLabel("Local account and session storage. JSON export contains plain-text session archives, not original attachments or memory. Remote retention and training are controlled by each provider.","Akaun dan sesi disimpan setempat. Eksport JSON mengandungi arkib sesi teks biasa, bukan lampiran asal atau memori. Retensi dan latihan awan dikawal penyedia masing-masing."))
                 AksaraText("OCR (Tesseract)",size=14f,weight=650)
                 PrivacyNote(uiLabel("Image OCR runs entirely on-device with a packaged open-source engine. It makes no network requests and sends no usage metrics.","OCR imej diproses sepenuhnya pada peranti dengan enjin sumber terbuka yang dibungkus. Tiada permintaan rangkaian dan tiada metrik penggunaan dihantar."))

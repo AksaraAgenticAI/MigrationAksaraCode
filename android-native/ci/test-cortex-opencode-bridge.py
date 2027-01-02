@@ -25,7 +25,7 @@ class API:
         self.sid='ses_test';self.req=dict(sessionID=self.sid,id='per_test',action='shell',
             resources=['python3 -c "print(42)"'],save=['python3 -c *'] if save is None else save)
         self.rules=[dict(action='*',resource='*',effect='allow'),dict(action='read',resource='*.env',effect='ask')];self.after_rules=bridge.ASKED;self.absent=0
-        self.calls=[];self.events=None;self.auth=auth;self.pending=False;self.after=[];self.before=[]
+        self.calls=[];self.events=None;self.auth=auth;self.pending=False;self.after=[];self.before=[];self.project='0a1b'
     def stream(self,events):
         self.events=events;events.put({'type':'server.connected','data':{}})
         threading.Event().wait(5) # The connection stays open while the task runs.
@@ -38,7 +38,7 @@ class API:
         if path.startswith('/api/agent?'):
             self.absent-=1
             return {'data':[] if self.absent>1 else [{'id':'plan','permissions':[]},{'id':'build','permissions':self.rules+([] if self.absent>=0 else self.after_rules)}]}
-        if path==base and method=='PATCH':return {}
+        if path==base:return {} if method=='PATCH' else {'data':{'id':self.sid,'projectID':self.project}}
         if path=='/api/session/active':return {'data':{}}
         if path=='/api/session':return {'data':{'id':self.sid,'location':{'directory':os.path.realpath(os.getcwd())}}}
         if path==base+'/inbox':return {'data':[]}
@@ -230,6 +230,34 @@ class Test(unittest.TestCase):
         api=API(save=[])
         with self.assertRaises(ValueError):self.scenario(api,'always')
         self.assertFalse(any(c[1].endswith('/reply') for c in api.calls))
+    def test_always_is_offered_only_for_a_scope_that_can_be_kept(self):
+        for project,save,offered in [('0a1b',['make *'],True),('global',['make *'],False),(None,['make *'],False),('0a1b',['*'],False),('0a1b',['make *','*'],False)]:
+            api=API(save=save);api.project=project
+            rc,events=self.scenario(api,'once')
+            shown=next(e for _,e in events if e.get('subtype')=='cortex_approval')
+            self.assertEqual((rc,shown['always_allowed']),(0,offered),(project,save))
+            self.assertEqual('One-time' in shown['description'],not offered)
+            if not offered:
+                api=API(save=save);api.project=project
+                with self.assertRaises(ValueError):self.scenario(api,'always')
+    def test_saved_answers_are_listed_with_their_folder_and_taken_back(self):
+        rows=[dict(id='psv_1',projectID='p',action='shell',resource='make *'),dict(id='psv_2',projectID='q',action='shell',resource='ls *')]
+        class Saved:
+            def call(self,method,path,body=None,authenticated=True):
+                if not authenticated:return 401
+                if method=='DELETE':rows[:]=[r for r in rows if path!='/api/permission/saved/'+r['id']];return {}
+                if path=='/api/project':return [dict(id='p',canonical='/work/app'),dict(id='q',worktree='/work/b')]
+                # The real engine answers for one project, and for its own folder when none is named.
+                return {'data':[r for r in rows if path=='/api/permission/saved?projectID='+r['projectID']]}
+        def listed(*forget):
+            events=[]
+            with patch.object(bridge.subprocess,'Popen',return_value=Process()),patch.object(bridge,'get_ready',return_value='http://127.0.0.1:1'),patch.object(bridge,'API',return_value=Saved()),patch.object(bridge,'emit',side_effect=lambda kind,**data:events.append((kind,data))):
+                self.assertEqual(bridge.saved_answers(*forget),0)
+            self.assertEqual(events.pop()[0],'saved_end')
+            return [(e['id'],e['folder']) for _,e in events]
+        self.assertEqual(listed(),[('psv_1','/work/app'),('psv_2','/work/b')])
+        self.assertEqual(listed('psv_1'),[('psv_2','/work/b')])
+        with self.assertRaises(ValueError):listed('../x')
     def test_no_auth_no_prompt(self):
         api=API(auth=200)
         with self.assertRaises(RuntimeError):self.scenario(api,'always')

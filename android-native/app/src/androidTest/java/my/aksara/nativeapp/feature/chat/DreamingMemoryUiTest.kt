@@ -154,8 +154,8 @@ class DreamingMemoryUiTest {
         compose.onNodeWithTag("dashboard-module-dreaming-memory").assertIsDisplayed()
         compose.onNodeWithText("AI Models").assertDoesNotExist()
         for(label in listOf("ILMU","Aksara","Askesis","E5-Small")){
-            // The first card of the Journal below is also named Aksara.
-            val row=hasText(label) and !hasAnyAncestor(hasTestTag("journal-latest-change"))
+            // The card of the Journal below also says Aksara, as a whole and inside.
+            val row=hasText(label) and !hasTestTag("journal-latest-change") and !hasAnyAncestor(hasTestTag("journal-latest-change"))
             grid.performScrollToNode(row)
             compose.onNode(row).assertIsDisplayed().assertHasClickAction()
         }

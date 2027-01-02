@@ -1,0 +1,11 @@
+<!-- Original AKSARA artwork for Cortex: the prompt of its terminal on AKSARA's shared tile. Not an upstream logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#6E3728" android:endColor="#9A5A44" />
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M12.5 14.5L22 24L12.5 33.5" />
+    <path android:strokeColor="#F08A66" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M25.5 34H35.5" />
+</vector>

@@ -14,10 +14,14 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-/** ILMU data policy is always on; choosing an offline speech engine still stays local.
- * This does not grant Android microphone permission or start a voice session. */
+/** The ILMU Voice Data switch, on by default. Off means that no audio and no reading text goes to ILMU: speech is
+ * recognised and read on this phone, and Voice Chat, which needs ILMU, asks to turn it on. An off choice of older
+ * versions is under another key and does not count. Neither value grants the microphone or starts a session. */
 internal object IlmuVoiceConsent {
-    fun allowed(@Suppress("UNUSED_PARAMETER") context:Context):Boolean = SpeechEngineSelection.cloudAllowed
+    private const val KEY="ilmu_voice_data_v2"
+    private fun store(context:Context)=context.applicationContext.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE)
+    fun allowed(context:Context):Boolean=store(context).getBoolean(KEY,true)
+    fun set(context:Context,allowed:Boolean):Boolean=store(context).edit().putBoolean(KEY,allowed).commit()
     fun selected(context: Context) = BundledSpeech.engine(context) == SpeechEngine.ILMU && allowed(context)
 }
 

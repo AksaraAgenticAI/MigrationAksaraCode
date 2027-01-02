@@ -154,6 +154,7 @@ Lulus pada telefon, disahkan pemilik pada 25 Disember 2026. Nombor Build pada E1
 | E6 | Download & Install; pusing telefon, tukar antara Main Chat dan Cortex, tekan Home | Muat turun terus berjalan; saiz, baki dan kelajuan betul; ada notifikasi | Bermula semula atau berhenti |
 | E7 | Tekan Cancel di tengah, kemudian Download & Install lagi | Berhenti serta-merta, kemudian bersambung dari tempat yang sama | Bermula dari kosong |
 | E8 | Tutup paksa Aksara di tengah muat turun; buka Update; tekan Download & Install | Keluaran masih ditunjukkan dan bersambung | Bermula dari kosong |
+| E9 | Core: tarik ke bawah di paling atas, kemudian tekan kad Open Source Journal, kembali, kemudian tekan View More, cari Silero, buka satu senarai dan tekan Back | Island menyebut Refreshing; kad membuka GitHub dalam Browser; tetingkap Journal kekal pada carian yang sama selepas Back | Back menutup semuanya, atau kad tidak boleh ditekan |
 | E9 | Pasang kali pertama tanpa kebenaran "install unknown apps" | Kebenaran ditanya hanya selepas pengesahan; selepas dibenarkan pemasangan bersambung, atau selepas buka semula Update jika Aksara dimulakan semula | Ditanya ketika menyemak, atau muat turun hilang |
 | E10 | Batalkan dialog pemasangan Android; cuba juga tekan di luar dialog | Boleh cuba lagi tanpa muat turun semula | Tersekat pada Installing |
 | E11 | Terima pemasangan | Aksara ditutup dan diganti; chat, tetapan, kunci API dan Ubuntu kekal; Update kemudian kata sudah terkini | "App not installed", atau data hilang |
@@ -236,3 +237,18 @@ Belum satu pun baris ini diuji pada telefon. Gateway baharu mesti sudah diterbit
 | S11 | Settings → Usage selepas aktiviti pertama, kemudian selepas pertukaran minggu MYT | Minggu ini, minggu lepas dan jumlah termasuk sifar. Telefon ialah anggaran. Benarkan cache sejam | Perlu 20 telefon, angka dibundarkan atau ID terdedah |
 | S12 | Studio: buat satu gambar; Voice Chat: bercakap seminit | Kedua-duanya berfungsi | Ralat pengesahan |
 | S13 | Buka APK lama (sebelum 07) dan tanya, selepas fasa `enforce` | Jawapan, atau mesej supaya kemas kini Aksara, dalam gaya ralat biasa | Aplikasi tertutup atau ralat tanpa maksud |
+
+## 08. Equilibrium
+
+Belum satu pun baris ini diuji pada telefon.
+
+| # | Buat | Patut jadi | Tanda gagal |
+|---|---|---|---|
+| E1 | Voice Chat: beritahu satu perkara, buka New Chat tanpa menamatkan suara, kemudian tanya semula perkara itu | Jawapan masih tahu; masa suara terus berjalan | Jawapan tidak tahu apa yang baru dicakap |
+| E2 | Sama seperti E1, tetapi padam chat yang pertama sebelum bertanya | Perkara daripada chat yang dipadam tidak disebut lagi | Kata yang dipadam kembali |
+| E3 | Core → Graph: biarkan seminit, cubit untuk besarkan, kemudian tekan Mochy, Sara dan Bisik | Bisik melompat dari benang ke benang dan pulang, muka sentiasa tegak; tiada Bisik di header; nod yang ditekan menjadi tengah sarangnya sendiri; kad boleh ditarik ke atas | Nama bertindih, Bisik tersekat, atau telefon panas |
+| E4 | Graph → Memory: tekan satu topik | Setiap ingatan dengan tarikh, masa dan chat asal | Ingatan hilang atau chat salah |
+| E5 | Hidupkan Reduce motion dalam Android dan buka Graph | Bisik duduk diam di tengah | Masih bergerak |
+| E6 | Settings → Privacy: tutup ILMU Voice Data, guna mikrofon, kemudian hidupkan semula | Ditutup: enjin telefon digunakan. Dihidupkan: ILMU terus digunakan tanpa kad permintaan | Kad permintaan muncul, atau suis kembali sendiri |
+| E7 | Tekan tambah, kemudian butang suara, di Main Chat | Menu kecil di atas butang; tekan di luar menutupnya | Menu keluar skrin atau terlindung papan kekunci |
+| E8 | Chat: minta kerja OpenCode yang perlu kelulusan, pilih Always Allow, ulang kerja sama, kemudian padam kelulusan itu dalam Cortex | Kali kedua tiada kad; selepas dipadam kad kembali. Projek lain tetap bertanya | Projek lain tidak bertanya, atau kelulusan tidak boleh dipadam |

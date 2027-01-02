@@ -56,7 +56,13 @@ class SheetsOnScreenTest {
         SystemClock.sleep(1500)
         keep("$overlay-$look")
         for (gone in if (overlay == "dashboard") listOf("Camera", "Tools") else listOf("Connector", "Web Search", "Microphone", "Voice & Audio")) compose.onNodeWithText(gone).assertDoesNotExist()
-        if (overlay == "voice-menu") compose.onNodeWithText("Audio").assertIsDisplayed()
+        if (overlay != "dashboard") {
+            for (gone in listOf("Attachment", "Audio")) compose.onNodeWithText(gone).assertDoesNotExist()
+            val menu = compose.onNodeWithTag("aksara-glass-modal").getUnclippedBoundsInRoot()
+            val composer = compose.onNodeWithTag("composer-form", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("$overlay $look $menu stands on $composer", menu.bottom <= composer.top && composer.top - menu.bottom < 24.dp && menu.right - menu.left < 220.dp)
+            assertTrue("$overlay $look $menu $composer", if (overlay == "attachments") menu.left - composer.left < 2.dp else composer.right - menu.right < 2.dp)
+        }
         labels.map { compose.onNodeWithText(it).assertIsDisplayed().getUnclippedBoundsInRoot() }
     }
 
@@ -68,7 +74,7 @@ class SheetsOnScreenTest {
             val audio = rows("voice-menu", look, listOf("Voice Chat", "Voice Notes", "Listening Mode", "Live Translation"))
             val pitch = attachment.zipWithNext { a, b -> b.top - a.top } + audio.zipWithNext { a, b -> b.top - a.top }
             assertTrue("$look $pitch", pitch.all { it >= 48.dp && it - pitch.first() < 1.dp && pitch.first() - it < 1.dp })
-            for ((a, b) in attachment.zip(audio)) assertTrue("$look $a $b", kotlin.math.abs((a.left - b.left).value) < 1f && kotlin.math.abs((a.top - b.top).value) < 1f)
+            for ((a, b) in attachment.zip(audio)) assertTrue("$look $a $b", a.left < b.left && kotlin.math.abs((a.top - b.top).value) < 1f)
         }
     }
 

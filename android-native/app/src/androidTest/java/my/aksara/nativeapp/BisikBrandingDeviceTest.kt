@@ -57,11 +57,16 @@ class BisikBrandingDeviceTest {
         // Open All Apps and use the exact non-predicted installed application icon.
         val label=context.packageManager.getApplicationLabel(context.applicationInfo).toString()
         val installed=By.text(label).desc(label)
-        if(app.find(installed)==null){
-            val w=app.device.displayWidth;val h=app.device.displayHeight
-            app.device.swipe(w/2,h*9/10,w/2,h/5,30)
+        // The launcher can miss a swipe while it is still coming forward. Each attempt starts from Home:
+        // a second swipe inside All Apps would scroll past the icon instead.
+        app.until("Aksara is in All Apps",60_000){
+            if(app.find(installed)==null){
+                app.device.pressHome();app.device.waitForIdle()
+                val w=app.device.displayWidth;val h=app.device.displayHeight
+                app.device.swipe(w/2,h*9/10,w/2,h/5,30)
+            }
+            app.device.wait(androidx.test.uiautomator.Until.hasObject(installed),5_000)
         }
-        app.see(installed,30_000)
         app.shot("bisik-launcher-icon")
         // A hierarchy dump invalidates UiObject2 snapshots; look it up again.
         app.see(installed,30_000).longClick()

@@ -2,8 +2,6 @@ package my.aksara.nativeapp.feature.chat
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -123,8 +121,8 @@ class AdaptiveProvidersUiTest {
     }
 
     /** Core owns provider pages over the wallpaper; all details return to the directory. */
-    /** A model row of Core: the first card of the Journal below is also named Aksara. */
-    private fun modelRow(name: String) = hasText(name) and !hasAnyAncestor(hasTestTag("journal-latest-change"))
+    /** A model row of Core: the card of the Journal below also says Aksara, as a whole and inside. */
+    private fun modelRow(name: String) = hasText(name) and !hasTestTag("journal-latest-change") and !hasAnyAncestor(hasTestTag("journal-latest-change"))
     @Test fun everyAdaptivePageFitsAndReturns() {
         scene("default") { WorkspaceDirectory(WorkspaceDestination.CORE,ChatState(loaded=true,memoryEnabled=true)) }
         val rows = AdaptiveMenuRoutes.groups.map { AdaptiveMenuRoutes.identity(it) }
@@ -168,13 +166,13 @@ class AdaptiveProvidersUiTest {
 
     @Test fun editorialJournalStatusFollowsTheNameInEveryThemeEvenInNarrowCards() {
         // Read before the scene: effects of this rule go on in the thread that read the file, not in the main thread as in the
-        // app, and a list that is written there while the grid is laid out never reaches it.
+        // app, and a list that is written there while the cards are laid out never reaches it.
         val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val inventory=kotlinx.coroutines.runBlocking { OpenSourceInventory.load(context) }
         lateinit var shown:OpenSourceJournalState
         scene("default") {
             val journal=rememberOpenSourceJournal();shown=journal
-            LazyVerticalGrid(GridCells.Fixed(1),Modifier.width(280.dp).testTag("journal")) { openSourceJournal(journal,{}) {} }
+            OpenSourceJournalCards(journal,"",{},{},Modifier.width(280.dp))
         }
         assertTrue("the build wrote every list",OpenSourceList.entries.all{(inventory.counts[it]?:0)>0})
         // The Journal asks for the same lists by itself, and its cards exist only after that.

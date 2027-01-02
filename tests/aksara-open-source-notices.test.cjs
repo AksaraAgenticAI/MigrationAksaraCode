@@ -20,10 +20,13 @@ test("the licence texts the page opens are packaged, and the combined work is st
  for(const file of files)assert.ok(fs.statSync(path.join(root,"android-native/app/src/main/assets/licenses",file)).size>500,file);
  assert.match(page,/GNU AGPL 3\.0/);assert.match(page,/no warranty/);
  // Owner, 1 January: the last card of the Journal opens that page, and no other way leads to it.
- const journal=page.slice(page.indexOf("internal fun LazyGridScope.openSourceJournal"));
- assert.match(journal,/inventoryCards\(journal,inventory,onList\)[\s\S]*?line\("licences","card"\)[\s\S]*?onOpen=onLicences\s*\)\s*\}\s*\}/);
+ const cards=page.slice(page.indexOf("internal fun OpenSourceJournalCards"),page.indexOf("internal fun OpenSourceJournalPage"));
+ assert.match(cards,/key="licences"[\s\S]*?onOpen=onLicences\)[\s\S]*?for\(\(group,entries\) in shown\)[\s\S]*?item\(key=notices\.key,contentType="card"\)\{JournalCard\(notices\)\}/);
  assert.match(page,/fun OpenSourceNoticesPage[\s\S]*?\{OpenSourceNotices\(\)\}/);
- assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt"),/if\(licences\)OpenSourceNoticesPage/);
+ const core=read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt");
+ assert.match(core,/if\(licences\)OpenSourceNoticesPage/);
+ // Owner, 2 January: Core keeps the card of Aksara and View More; the window shows everything else.
+ assert.match(core,/OpenSourceJournalHome\(journal\)\{works=true\}/);assert.match(core,/works&&journal!=null\)OpenSourceJournalPage\(journal,\{works=false\},\{licences=true\}\)\{openList=it\}/);
  for(const file of ["main/java/my/aksara/nativeapp/feature/chat/AksaraAboutContent.kt","main/java/my/aksara/nativeapp/feature/chat/AksaraSettings.kt","cortex/java/my/aksara/nativeapp/core/linux/CortexDialogs.kt"])
   assert.doesNotMatch(read("android-native/app/src/"+file),/Licences|OpenSourceNotices/,file);
 });
@@ -56,7 +59,7 @@ test("Journal refresh verifies licence and repository URL only, cache preserved 
  assert.match(page,/journalVerified\(app,htmlUrl,spdx\)/);
  assert.doesNotMatch(page,/stargazers|forks_count|watchers/);
  // Owner, 1 January: the heading of a group is as strong as the title of the Journal.
- assert.match(page,/AksaraText\("Open Source Journal",[^\n]*size=18f,weight=650\)/);
+ assert.match(page,/AksaraText\("Open Source Journal",[^\n]*size=16f,line=20f,weight=600\)/);
  assert.match(page,/semantics\{heading\(\)\},size=18f,weight=650\)/);
  // Owner, 1 January: the Journal shows no totals, neither beside a heading nor on a card or a list.
  assert.doesNotMatch(page,/\$count|counts\[|\.size\}|status=[^\n]*toString/);
@@ -68,16 +71,20 @@ test("Journal refresh verifies licence and repository URL only, cache preserved 
 });
 
 test("Journal is an editorial card directory separate from legal notices",()=>{
- const journal=page.slice(page.indexOf("internal fun LazyGridScope.openSourceJournal"));
- assert.match(journal,/AksaraText\("Open Source Journal",Modifier\.weight\(1f\),size=18f,weight=650\)\s*WorkspaceHeaderIcon\("refresh"/);
+ const journal=page.slice(page.indexOf("internal fun OpenSourceJournalHome"));
+ // Owner, 2 January: one card, no refresh icon; Core is pulled down as Today is.
+ assert.doesNotMatch(page,/WorkspaceHeaderIcon/);
+ assert.match(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/core/WorkspaceDirectory.kt"),/rememberPullRefresh\(core\)\{journal\?\.refresh\(\)\}[\s\S]*?\.pullToRefresh\(pull,core\)/);
  assert.match(journal,/credit=component\.origin\+" · "\+component\.license/);
  assert.match(journal,/"View Repo" else uiLabel\("Source","Sumber"\)/);
  assert.match(journal,/AksaraButton\(action,onOpen,Modifier\.width\(104\.dp\),height=36\.dp\)/);
  assert.match(journal,/AksaraGlassSurface\(Modifier\.fillMaxWidth\(\),radius=20\.dp/);
  assert.doesNotMatch(journal,/assets\.open\("licenses/);
  // The last change on GitHub comes first, under the name of its author.
- assert.ok(journal.indexOf('line("aksara"')<journal.indexOf("for(group in OpenSourceInventory.groups)"));
- assert.match(page,/AKSARA_AUTHOR="Shaiful Ridhwan"/);assert.match(journal,/credit="\$AKSARA_AUTHOR · AGPL-3\.0"/);
+ assert.ok(journal.indexOf('JournalHead("Aksara"')<journal.indexOf("OpenSourceInventory.groups.map"));
+ // Owner, 2 January: the card itself opens GitHub.
+ assert.match(journal,/aksaraMotionClick\(onClick=\{journal\.open\(change\?\.url\?:AKSARA_SOURCE\)\}\)/);
+ assert.match(page,/AKSARA_AUTHOR="Shaiful Ridhwan"/);assert.match(journal,/"\$AKSARA_AUTHOR · AGPL-3\.0"/);
  assert.doesNotMatch(read("android-native/app/src/main/java/my/aksara/nativeapp/feature/update/UpdatePage.kt"),/Latest on GitHub|TodayRepository/);
 });
 

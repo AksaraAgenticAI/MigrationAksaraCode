@@ -34,10 +34,10 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private val nativeBridge = AksaraNativeSystemBridge(app, api)
     private val mcpApprovals = ChatMcpApprovalCoordinator()
     internal val mcpApproval = mcpApprovals.approval
-    internal fun resolveMcpApproval(id: String, approved: Boolean) {
-        mcpApprovals.resolve(id,approved)
+    internal fun resolveMcpApproval(id: String, choice: ApprovalChoice) {
+        mcpApprovals.resolve(id,choice)
     }
-    internal suspend fun awaitMcpApproval(approval: McpChatTools.Approval): Boolean = mcpApprovals.await(approval)
+    internal suspend fun awaitMcpApproval(approval: McpChatTools.Approval): ApprovalChoice = mcpApprovals.await(approval)
     private val store = SessionStore(app)
     private val contextStore = SessionContextStore(app)
     private val pendingStore = PendingDraftStore(app)
@@ -145,7 +145,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     }
     private val turnHost = ChatTurnHost(app, api, nativeBridge, mutable, { savedContext }, { savedContext = it },
         { contextReadable }, { storageReadable }, ::persistContext, ::persistArchive, ::commitOwnerMemory, derivedContext, contextMaintenance,
-        approve = ::awaitMcpApproval, checkpointConnectorWrite = ::checkpointConnectorWrite, productKnowledge = ::productKnowledge)
+        decide = ::awaitMcpApproval, checkpointConnectorWrite = ::checkpointConnectorWrite, productKnowledge = ::productKnowledge)
     private val onDeviceTurn = ChatOnDeviceTurn(turnHost)
     private val calculatorTurn = ChatCalculatorTurn(turnHost)
     private val nativeTurn = ChatNativeTurn(turnHost, ProviderDiagnosticReport(turnHost, providerRefresh))
@@ -279,7 +279,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
     private suspend fun commitOwnerMemory(before:SavedConversationContext,next:SavedConversationContext) =
         persistence.commitOwnerMemory(before,next){savedContext=it}
     private suspend fun persistArchive() = persistence.persistArchive()
-    fun acceptVoiceTurns(turns: List<VoiceContextTurn>) {
+    fun acceptVoiceTurns(turns: List<VoiceContextTurn>, saved:(Set<String>)->Unit = {}) {
         // Voice callbacks arrive off the main thread. Never store raw audio or
         // unfinished fragments; completed transcript turns are ordinary session history.
         val epoch=eraseEpoch
@@ -301,6 +301,7 @@ class ChatViewModel internal constructor(app: Application, private val publicInf
             try { withContext(NonCancellable) { persistArchive() } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutable.update { it.copy(error = "The voice transcript was not saved yet. The text stays on screen.") };return@launch }
+            saved(messages.mapTo(mutableSetOf()){it.id})
             // Natural owner statements only; never assistant output or raw recording.
             if(epoch==eraseEpoch&&!archiveMutation&&contextReadable&&savedContext.memoryEnabled&&!state.value.busy){
                 val old=savedContext

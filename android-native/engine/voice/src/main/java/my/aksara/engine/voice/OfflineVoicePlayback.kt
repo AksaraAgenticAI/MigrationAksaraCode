@@ -31,7 +31,7 @@ internal object OfflineVoicePlayback {
                 tts.setSpeechRate(speed.toFloat())
                 tts.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                for(part in VoiceTtsText.parts(text,TextToSpeech.getMaxSpeechInputLength().coerceAtMost(10_000))){
+                for(part in VoiceTtsText.parts(VoiceTtsText.live(text),TextToSpeech.getMaxSpeechInputLength().coerceAtMost(10_000))){
                     currentCoroutineContext().ensureActive()
                     val id=UUID.randomUUID().toString()
                     val done=CompletableDeferred<Boolean>()

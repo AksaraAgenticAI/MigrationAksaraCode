@@ -256,7 +256,7 @@ Owner-approved 2026-12-26 (scroll edges, pull to refresh and the Crypto pages; p
 
 - Content that scrolls has no hard edge. One shared effect (`ScrollEdge`) lets it pass behind what lies above and below it, up to the edge of the screen or the card, while it blurs and dissolves. Main Chat uses it behind the header and behind the composer, both Dashboards behind the search pill and New Chat, and Crypto, Market, News, Weather and Today behind their header. No screen has an effect of its own. Nothing is darkened, a side with nothing beyond it is left as it is, and a touch behind a control does not reach the content. The first and the last item rest clear of the controls. Android 12 fades without the blur.
 - The line above New Chat is gone.
-- A pull down at the very top refreshes Today, Weather, Crypto, Market and News. The Dynamic Island says "Refreshing" while it runs and "Refresh failed" for a moment when nothing new came; what was shown stays. The page follows the finger a little. A gesture that has scrolled the page does not refresh. These pages have no refresh button; a screen reader finds Refresh as an action of the page. Browser has no pull to refresh.
+- A pull down at the very top refreshes Today, Weather, Crypto, Market and News, and since 2027-01-02 Core. The Dynamic Island says "Refreshing" while it runs and "Refresh failed" for a moment when nothing new came; what was shown stays. The page follows the finger a little. A gesture that has scrolled the page does not refresh. These pages have no refresh button; a screen reader finds Refresh as an action of the page. Browser has no pull to refresh.
 - Crypto shows Bitcoin, Market and News without a sentence under them. A tap on Market opens all coins, a tap on News opens all headlines, and a headline there opens in Browser. Both are pages of Crypto: they grow out of their card, follow the back gesture, and return to Crypto where it was. Each coin says Shariah-compliant or Not verified beside its symbol. The date of the check, CoinGecko and "Not investment advice" are in Core, Open Source Journal → Licences & Notices.
 - A change in price is white on a green or red tag, so that it can be read over any wallpaper.
 
@@ -342,8 +342,8 @@ The former header Chat | Code selector is replaced by a bottom destination bar: 
   Conditional ETag requests are sequential and unauthenticated; a rate limit
   or any failed check leaves the cached Journal exactly as shown, with the
   failure reported through the Dynamic Island. There is no auto-refresh.
-- The Journal header contains only “Open Source Journal” and the existing refresh icon on the same row. Cards begin directly underneath; no subtitle.
-- The menu of an Explore or Cortex card, the Journal's full lists and Licences & Notices stand in focus over the blurred page, header and navigation included (owner decision 2027-01-02).
+- The Journal has no refresh icon. A pull down at the top of Core refreshes it, with the same component as Today and Crypto (owner decision 2027-01-02).
+- The menu of an Explore or Cortex card, the Journal, its full lists and Licences & Notices stand in focus over the blurred page, header and navigation included (owner decision 2027-01-02).
 - Journal and Licences links open in Aksara's Browser (owner decision 2027-01-02). Repository links are labelled "View Repo";
   non-repository data sources keep the "Source" label.
 
@@ -355,9 +355,9 @@ Owner clarification (2027-01-01): the Core card label is **Persona**. The underl
 
 Web Search and, below it, Connector stand at the top of this Dashboard as two plain rows, an icon and a name, with a divider before Pinned; back from either returns to the Dashboard (owner decision 2027-01-01). They have no heading, card, badge, chevron or description, and are no longer in Attachment.
 
-### Attachment and Audio (owner decision 2027-01-01)
+### Attachment and Audio (owner decisions 2027-01-01 and 2027-01-02)
 
-Both are the same floating sheet with the same header and four equal rows, as tall as their content, without cards, row backgrounds, subtitles or inner dividers. Attachment: Camera, Photos, Documents, Smart Clipboard. Audio (previously Voice & Audio): Voice Chat with the waveform icon, Voice Notes, Listening Mode, Live Translation. Microphone is hidden from the sheet for now; dictation itself is unchanged, and holding the voice button still dictates.
+Both are the same small menu of four equal rows, 198 dp wide and as tall as its rows, in the one shared modal: Attachment above the plus, at the left end of the composer, and Audio above the voice button, at its right end. No title and no back button; a tap beside it or Back closes it, and the whole background is blurred as behind every modal. The [locked mockups](mockups/attachment-menu.webp) show both. They have no cards, row backgrounds, subtitles or inner dividers. Attachment: Camera, Photos, Documents, Smart Clipboard. Audio (previously Voice & Audio): Voice Chat with the waveform icon, Voice Notes, Listening Mode, Live Translation. Microphone is hidden from the sheet for now; dictation itself is unchanged, and holding the voice button still dictates.
 
 Open Source Journal is an owner-authored read-only editorial directory, not the legal notices page. Each project uses a shared rounded card with description, developer credit, licence and integration status; data sources are labelled Reference. Name and Integrated/Reference status share one baseline-aligned header row, matching ProviderRow inline size, weight, ink and spacing; the long name may wrap without clipping. View Repo and Source use identical control dimensions and alignment. Refresh only verifies the repository URL and licence; no social features or live statistics.
 
@@ -370,6 +370,7 @@ Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; 
 - A tap never lights up a sharp rectangle. In Aksara a tap uses the shared bouncy click; a layer that only closes something uses `aksaraQuietClick`. In Stream, Mochy, Browser, Editor and Warden the shared look module draws a soft highlight with round corners (`aksaraTouch`). Stream's dashed outlines are soft fills, and its icons and the chosen tab use the ink of the window.
 - The Dynamic Island in an integrated app never covers its title. Room is made from where the content really begins, also where Android keeps the page below the status bar by itself.
 - The Open Source Journal shows everything that Aksara is made of. First the latest change on GitHub, credited "Shaiful Ridhwan · AGPL-3.0" (Update has no GitHub card any more). Then the same cards in groups: apps, models, engines, character and fonts, Linux workstation. Long lists (parts, Android libraries, Go and Rust modules, Ubuntu and Node.js packages) open on their own and can be searched. Data sources follow. No heading, card or list shows a total (owner decision 2027-01-01). Every group heading has the size, weight and ink of the title "Open Source Journal". The last card, "Licences & Notices", opens the full licence texts and the warranty notice; About has no row for them any more.
+- Since 2027-01-02 Core holds one card: the title "Open Source Journal", the latest change of Aksara, and a **View More** button. Pressing the card opens that change on GitHub. View More opens one window with Search, then all the groups, lists, data sources and Licences & Notices, with the cards as they were. Back from a list returns to that window.
 - The build writes that inventory from `android-native/ci/license-rules.json`. No component is typed into the app.
 - Today shows no crypto; it has its own card in Explore. The weather card is larger: the temperature, the condition, four readings and the hours ahead.
 - In Light and Dark every selector has the same cream track, alone on a page or inside a group. In Glass it stays clear.
@@ -393,11 +394,21 @@ Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; 
 
 ## Graph (owner-approved 2027-01-02)
 
-- Graph is a full-width card in Core, under Persona and Dreaming Memory and above the four model rows. It opens inside Core with the Unified Header: back at the left, Bisik in the centre, Settings at the right, no title. The bottom navigation stays.
-- Three perspectives share one selector: Memory, Open Source, Explore. No caption or explanation stands under it.
-- Nodes use warm earth tones that differ in lightness as well: topic, fact, knowledge, idea (muted plum), project and person. A chat, a shared engine and a counted list are rings. A dashed ring marks memories that disagree. A solid link says where something came from or what uses what; a dashed link says close in meaning or shared. Close in meaning is never shown as a fact.
-- A selected node, the filters and a path open as one sheet inside the page, above the bottom navigation; the graph stays in view over it. Names never cover each other or a large node.
-- Labels, legend, timeline, slider, search and switches are the shared controls and typography of Aksara.
+- Graph is a full-width card in Core, under Persona and Dreaming Memory and above the four model rows. It is as high as they are. Its title and icon stand on the left; on the right three lines say how many Works, Parts and Memories it holds, the number before the name. No picture and no web on the card ([approved picture](mockups/core-graph-journal.webp), with an example number of memories). Graph opens inside Core with the Unified Header: back at the left, Settings at the right, no title. Bisik is not in this header, because he is on the web. The bottom navigation stays.
+- Three perspectives share one selector, in this order: Open Source, Explore, Memory. Open Source is first. Inside Graph no caption, legend, colour key, total, play button or full screen button.
+- Everything stands on one spider web that reaches the edges of the page. The left and the right mirror each other, a node is tied where threads cross, and its thread runs to what it belongs to. What belongs together is joined by a thread, not gathered in one cluster.
+- A node is a picture, an application tile, a line icon or an ink knot. No coloured dots. Works show their licence and developer. Claude, Codex and Muse.ai are names without a mark. Names never cover each other.
+- The middle is always Bisik; there is no spider. He sits, blinks, leaps from thread to thread and comes home, upright at all times. He takes no touches and sits still with Reduce motion. A pressed node gets a thread from him, he leaps there, and it becomes the middle of a web of its own.
+- A selected node, the filters and a path open as one sheet inside the page, above the bottom navigation; it can be pulled up to the full list, and the web stays in view over it.
+- Labels, timeline, slider, search and switches are the shared controls and typography of Aksara.
+
+## Approval of an agent's action (owner-approved 2027-01-02)
+
+The card names the agent, then what will be remembered, then the exact command. Three buttons below each other: Always Allow, Allow Once, Deny. Always Allow is there only when its scope can be shown and kept. The heading over the patterns follows the language of the app; the patterns are never translated or shortened.
+
+## Application tiles (owner-approved 2027-01-02)
+
+Every tile has the same dark background, without a layer of light over it. Cortex alone has a colour: terracotta with a coral cursor.
 
 ## Movement of Sara and Bisik (owner-approved 2027-01-02)
 

@@ -16,7 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.core.linux.cortexDestinations
 import my.aksara.nativeapp.feature.chat.*
@@ -37,6 +39,7 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
     fun backFromModel(){modelPage=AdaptiveMenuRoutes.parent(modelPage)}
     val journal=if(core)rememberOpenSourceJournal() else null
     var licences by remember{mutableStateOf(false)}
+    var works by remember{mutableStateOf(false)}
     var openList by remember{mutableStateOf<OpenSourceList?>(null)}
     val ilmu=remember{IlmuCheck()}
     val byok=remember{ByokCheck()}
@@ -75,11 +78,11 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
             returning=null
         }
     }
-    BackHandler(enabled=category==null&&openList==null&&!licences){
+    BackHandler(enabled=category==null&&openList==null&&!licences&&!works){
         if(modelPage.isNotBlank())backFromModel() else if(persona)persona=false else if(graph)graph=false else navigation?.select(WorkspaceDestination.CHAT)
     }
     // What opens over a directory has the focus of every other window: the directory itself, blurred, and the window sharp.
-    val windowOpen=category!=null||openList!=null||licences
+    val windowOpen=category!=null||openList!=null||licences||works
     val focus=aksaraModalFocusProgress(windowOpen)
     val clearing by remember{derivedStateOf{focus.value>.001f}}
     val focusVisible=windowOpen||clearing
@@ -92,10 +95,10 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
         if(modelPage.isNotBlank()) {
             AksaraDialogHeader(requireNotNull(AdaptiveMenuRoutes.title(modelPage)),onBack={backFromModel()},closeModal=false,
                 onRefresh=adaptiveRefresh(modelPage,state,ilmu,onRefresh,byok))
-        }else WorkspaceHeaderRow{
+        }else WorkspaceHeaderRow(bisik=!graph){
             if(persona||graph){
                 // Absolute Unified Header (owner decision 2027-01-01): back left,
-                // Bisik centre (WorkspaceHeaderRow), Settings right, no title.
+                // Bisik centre (WorkspaceHeaderRow), Settings right, no title. In Graph he is on the web instead.
                 WorkspaceHeaderIcon("arrow-left",uiLabel("Back","Kembali"),{persona=false;graph=false})
                 Spacer(Modifier.weight(1f))
                 WorkspaceHeaderIcon("settings","Settings",{AksaraFeedback.play(context,AksaraSound.DIALOG_OPEN);navigation?.fromDirectory(destination,"settings")})
@@ -135,7 +138,9 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                 val heights=dashboardCardHeights(cards,maxWidth,columns,fit)
                 val edge=rememberScrollEdge(edgeRoom,above=margins.top,below=margins.bottom,topSoft=14.dp,bottomSoft=18.dp,dissolve=52.dp)
                 val beyond=remember(grid){grid.beyond()}
-                LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().scrollEdge(edge,beyond).testTag("explore-grid"),state=grid,
+                // Core is refreshed as Today and Crypto are; Explore has nothing to read again.
+                val pull=rememberPullRefresh(core){journal?.refresh()}
+                LazyVerticalGrid(GridCells.Fixed(columns),modifier=Modifier.reachOut(edge.top,edge.bottom).fillMaxSize().pullToRefresh(pull,core){journal?.refresh()}.scrollEdge(edge,beyond).then(pull.moved).testTag("explore-grid"),state=grid,
                     contentPadding=PaddingValues(start=DashboardLayout.PADDING.dp,end=DashboardLayout.PADDING.dp,top=edge.top+DashboardLayout.PADDING.dp,bottom=edge.bottom+DashboardLayout.PADDING.dp),horizontalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp),verticalArrangement=Arrangement.spacedBy(DashboardLayout.GAP.dp)){
                     itemsIndexed(cards,key={_,item->item.id}){index,item->
                         DashboardCard(item,heights[index],fit){
@@ -146,21 +151,24 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
                     if(core)item(key="graph",span={GridItemSpan(maxLineSpan)}){
                         Box{
                             DashboardCard(graphCard,heights[0],fit){graph=true}
-                            GraphCardPicture(Modifier.matchParentSize().padding(start=150.dp))
+                            GraphTotals(state,journal?.inventory,Modifier.align(Alignment.CenterEnd).padding(horizontal=18.dp,vertical=DashboardLayout.CARD_PADDING.dp))
                         }
                     }
                     if(core)item(key="core-ai-models",span={GridItemSpan(maxLineSpan)}) {
                         AdaptiveMenuContent(state,showThinking=false,onOpen={modelPage=it})
                     }
-                    if(journal!=null)openSourceJournal(journal,{licences=true}){openList=it}
+                    if(journal!=null)item(key="journal",span={GridItemSpan(maxLineSpan)}){OpenSourceJournalHome(journal){works=true}}
                 }
             }
         }
         WorkspaceBottomNavigation(destination)
     }
     DirectoryWindows(if(flat)flatScene else LocalBackdrop.current,{focus.value}){
-        openList?.let{OpenSourceListPage(it,{openList=null})}
-        if(licences)OpenSourceNoticesPage{licences=false}
+        // One window at a time; Back from a list or the notices returns to the Journal that opened it.
+        val list=openList
+        if(list!=null)OpenSourceListPage(list,{openList=null})
+        else if(licences)OpenSourceNoticesPage{licences=false}
+        else if(works&&journal!=null)OpenSourceJournalPage(journal,{works=false},{licences=true}){openList=it}
         category?.let { title->
             ExploreMenu(title,modules,{category=null}){module->
                 launchCard=cards.firstOrNull{it.category==title}?.id
@@ -172,6 +180,18 @@ import my.aksara.nativeapp.feature.writing.PersonaTypewriter
 }
 
 private val graphCard=DashboardModule("graph","Graph","","graph",route="graph")
+
+/** What the three perspectives of Graph hold. No number is written before it has been counted. */
+@Composable private fun GraphTotals(state:ChatState,inventory:OpenSourceInventory?,modifier:Modifier){
+    val memories by produceState<Int?>(null,state.loaded,state.memoryEnabled,state.memoryNotes){
+        if(state.loaded)value=withContext(Dispatchers.Default){if(state.memoryEnabled)MemoryBook.entries(state.memoryNotes).size else 0}}
+    val totals=listOf(inventory?.components?.size to uiLabel("Works","Karya"),ExploreGraph.parts.count{it.kind!=GraphKind.SELF} to uiLabel("Parts","Bahagian"),memories to uiLabel("Memories","Ingatan"))
+    // Two columns, so that the names stand under each other however long a number is.
+    Row(modifier.testTag("graph-totals"),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(horizontalAlignment=Alignment.End){totals.forEach{AksaraText(it.first?.toString().orEmpty(),size=12f,line=18f,weight=650)}}
+        Column{totals.forEach{AksaraText(it.second,size=12f,line=18f,color=AksaraUnifiedGlass.secondary)}}
+    }
+}
 
 /** Only this follows the focus frame by frame, not the directory with its grid. */
 @Composable private fun DirectoryWindows(scene:HazeState,focus:()->Float,windows:@Composable ()->Unit){

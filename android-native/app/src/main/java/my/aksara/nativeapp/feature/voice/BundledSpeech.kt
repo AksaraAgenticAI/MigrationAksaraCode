@@ -21,7 +21,6 @@ internal object SpeechEngineSelection {
         "android"->SpeechEngine.ANDROID
         else->SpeechEngine.ILMU
     }
-    const val cloudAllowed = true
 }
 
 internal object BundledSpeech {

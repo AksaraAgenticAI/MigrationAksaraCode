@@ -7,14 +7,6 @@
                 <gradient android:type="linear" android:startX="6" android:startY="46" android:endX="42" android:endY="2" android:startColor="#141518" android:endColor="#4A4C52" />
             </aapt:attr>
         </path>
-        <path android:pathData="M15 1H33C42 1 47 6 47 15V33C47 42 42 47 33 47H15C6 47 1 42 1 33V15C1 6 6 1 15 1Z">
-            <aapt:attr name="android:fillColor">
-                <gradient android:type="radial" android:centerX="36" android:centerY="8" android:gradientRadius="26">
-                    <item android:offset="0" android:color="#66EFEFEF" />
-                    <item android:offset="1" android:color="#00EFEFEF" />
-                </gradient>
-            </aapt:attr>
-        </path>
         <path android:fillColor="#171717" android:fillAlpha="0.35" android:pathData="M24 43.4L8.2 35.4V20.6L24 28.4L39.8 20.6V35.4Z" />
         <path android:pathData="M24 41.6L8.6 33.8V18.4L24 26Z">
             <aapt:attr name="android:fillColor">

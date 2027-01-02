@@ -56,7 +56,7 @@ internal object VoiceDeviceActions {
         fun label(en:String,ms:String)=backgroundUiLabel(app,en,ms)
         return Prepared(spoken,when(action.action){
             "explore.open"->Work(false,false){ExploreActions.open(app,action,written,::label)}
-            "explore.save"->Work(false,true){ExploreActions.save(app,action,previous,::label){ChatRuntimeOwner.model(app as android.app.Application).awaitMcpApproval(it)}}
+            "explore.save"->Work(false,true){ExploreActions.save(app,action,previous,::label){ChatRuntimeOwner.model(app as android.app.Application).awaitMcpApproval(it).allowed}}
             else->Work(true,false){play(action,bridge)}
         })
     }

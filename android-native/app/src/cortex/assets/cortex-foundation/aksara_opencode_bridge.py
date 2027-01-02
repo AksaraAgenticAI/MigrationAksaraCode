@@ -27,6 +27,7 @@ from urllib.parse import urlencode, urlsplit
 JOB=re.compile(r'[a-f0-9]{32}')
 SID=re.compile(r'ses[A-Za-z0-9_.-]{1,156}')
 PID=re.compile(r'per[A-Za-z0-9_.-]{1,156}')
+SAVED=re.compile(r'psv_[A-Za-z0-9]{1,80}')
 LIMIT=2*1024*1024
 # One event can hold a whole written file. It is read here in full and passed on only as bounded evidence.
 EVENT_LIMIT=32*1024*1024
@@ -176,6 +177,12 @@ def approval_fields(req,words=''):
     if shown_length(command)>8000 or shown_length(description)>2000 or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c not in '\n\t' for c in command+description):
         raise ValueError('Permission cannot be displayed completely')
     return sid,rid,action,tuple(resources),tuple(save),command,description
+
+def can_remember(fields,project):
+    """"Always" is offered only for a scope that can be shown and kept: patterns that name something, in a project that
+    the engine tells apart. Repositories without a commit or a remote all share the project "global"."""
+    save=fields[4]
+    return bool(save) and isinstance(project,str) and project not in ('','global') and not any(set(x)<=set('*? /') for x in save)
 
 class API:
     def __init__(self,url,password):
@@ -422,14 +429,15 @@ def run(args):
                     and routine_inspection(current,inspection_inputs.get(call),workspace)):
                     api.call('POST','/api/session/'+owner+'/permission/'+rid+'/reply',{'decision':'once'})
                     continue
-                nonce=secrets.token_hex(16);active=(fields,nonce,words)
+                remember=can_remember(fields,api.call('GET',base)['data'].get('projectID'))
+                nonce=secrets.token_hex(16);active=(fields,nonce,words,remember)
                 emit('system',subtype='cortex_approval',job_id=job,nonce=nonce,sessionID=sid,prompt_id=rid,
-                    command=fields[-2],description=fields[-1],always_allowed=bool(fields[4]))
+                    command=fields[-2],description=fields[-1] if remember else 'One-time permission only',always_allowed=remember)
             if active:
-                fields,n,words=active;owner,rid,*_=fields
+                fields,n,words,remember=active;owner,rid,*_=fields
                 choice=read_decision(job,n)
                 if choice is not None:
-                    if choice=='always' and not fields[4]:raise ValueError('Persistent approval not offered')
+                    if choice=='always' and not remember:raise ValueError('Persistent approval not offered')
                     endpoint='/api/session/'+owner+'/permission/'+rid
                     try:
                         if approval_fields(api.call('GET',endpoint)['data'],words)!=fields:raise BridgeError('Permission changed')
@@ -451,7 +459,39 @@ def run(args):
         if sid:close_job(job)
         for sig,handler in previous.items():signal.signal(sig,handler)
 
+def saved_answers(forget=''):
+    """Lists the remembered "Always" answers of every project, or takes one back. Every running task reads them again at
+    its next request."""
+    password=secrets.token_urlsafe(32);home=str(Path.home())
+    proc=subprocess.Popen(['opencode','serve','--stdio','--hostname','127.0.0.1','--port','0'],cwd=home,
+        env=engine_environment(home,password),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    try:
+        api=API(get_ready(proc),password)
+        if api.call('GET','/api/session/active',authenticated=False) not in (401,403):
+            raise BridgeError('Private API authentication not enforced')
+        if forget:
+            if not SAVED.fullmatch(forget):raise ValueError('Invalid saved answer')
+            api.call('DELETE','/api/permission/saved/'+forget)
+        places=api.call('GET','/api/project')
+        places=places['data'] if isinstance(places,dict) else places
+        places={row['id']:row.get('canonical') or row.get('worktree') or '' for row in places}
+        # Without a project the engine answers only for the folder it runs in.
+        for project,folder in places.items():
+            for row in api.call('GET','/api/permission/saved?'+urlencode({'projectID':project}))['data']:
+                emit('saved',id=row['id'],action=row['action'],resource=row['resource'],folder=folder)
+        emit('saved_end')
+        return 0
+    finally:
+        proc.stdin.close()
+        try:proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:proc.kill();proc.wait()
+
 def main():
+    if sys.argv[1:2]==['--saved'] and len(sys.argv)<4:
+        try:return saved_answers(*sys.argv[2:])
+        except Exception as exc:
+            print('OpenCode native API: '+(str(exc) if isinstance(exc,BridgeError) else type(exc).__name__),file=sys.stderr,flush=True)
+            return 70
     parser=argparse.ArgumentParser()
     parser.add_argument('--format',choices=['json'],required=True)
     parser.add_argument('--agent',choices=['plan','build'],required=True)

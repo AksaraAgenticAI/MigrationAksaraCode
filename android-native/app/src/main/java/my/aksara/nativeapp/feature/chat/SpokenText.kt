@@ -48,11 +48,8 @@ internal object SpokenText {
         return found
     }
 
-    private val address=Regex("https?://(?:www\\.)?([^\\s/)>\\]]+)[^\\s)>\\]]*")
-    // Emoji and the joiners inside them: a voice would read out their names.
-    private val pictures=Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{FE0F}\\x{200D}\\x{20E3}]+")
     /** What the voice is given: no marks it would spell out, no line ends, and of a web address only its site. */
-    fun spoken(text:String):String=text.replace(address,"$1").replace(pictures," ").replace('_',' ').replace(Regex("-{2,}|\u2014")," \u2014 ").replace(Regex("\\s+")," ").trim()
+    fun spoken(text:String):String=my.aksara.engine.voice.VoiceTtsText.spoken(text)
 
     fun pieces(text:String,locale:Locale,block:Int=0,verse:Boolean=false,heading:Boolean=false,after:Long=if(heading)HEADING_PAUSE else PARAGRAPH_PAUSE):List<SpokenPiece> {
         val ranges=if(!verse)sentences(text,locale) else buildList{
