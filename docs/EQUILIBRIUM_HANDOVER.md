@@ -36,6 +36,7 @@ The owner asked for this redesign of the Graph for 08. The locked mockups are [O
 - Aksara in the middle is a web and the other nodes sit on its threads. A spider walks along the threads at random by itself. It must not take touches, and it stands still with Reduce motion.
 - More information and a source for every part: licence and developer under each work, purpose and links under each part. A pressed node becomes the middle of its own web, and its card lists what it holds with the source of each.
 - All lines of text stay visible at the ordinary zoom, as in the mockups. The owner zooms in to read the small ones.
+- The [Graph card in Core](mockups/graph-core-card.webp), also locked: the same size and the same icon on the left as now, with the web and the walking spider in place of the small graph. The spider moves only while the card is on the screen.
 - Four parts of Mochy have no source address in `android-native/ci/license-rules.json`: HPFloat, EEL2 and WDL, libsamplerate, MIT KEMAR HRTF. Find them before the list promises a source for every part.
 
 ## ILMU Voice Data gets a switch
