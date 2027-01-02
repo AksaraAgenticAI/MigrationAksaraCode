@@ -137,7 +137,7 @@ class IlmuVoiceTransport(
         onMetrics:(VoiceTtsMetrics)->Unit={},onAudio:suspend (ByteArray)->Unit) {
         require(text.isNotBlank()&&text.length<=10_000)
         require(voice in VOICES&&language in setOf("auto","ms","en","id","zh","yue"))
-        require(speed.isFinite()&&speed in 0.8..1.2)
+        require(speed.isFinite()&&speed in SPEEDS)
         val data=JSONObject().put("text",text).put("voice",voice).put("language",language).put("speed",speed)
         val req=request(endpoint.newBuilder().encodedPath("/api/aksara-voice-tts").build())
             .header("Accept","application/x-ndjson")
@@ -198,6 +198,8 @@ class IlmuVoiceTransport(
     companion object{
         const val OUTPUT_HZ=48_000
         val VOICES=listOf("voice_1","voice_2","voice_3","voice_4","voice_5")
+        /** What ILMU offers; the gateway refuses anything else. */
+        val SPEEDS=0.8..1.2
         internal fun parseAsr(text:String):IlmuAsrEvent? = parseAsr(JSONObject(text))
         private fun JSONObject.metric(key:String):Long?=(opt(key) as? Number)?.toDouble()?.takeIf{it.isFinite()&&it>=0&&it<=10_000_000&&it%1==0.0}?.toLong()
         private fun JSONObject.duration(key:String):Long?=metric(key)?.takeIf{it<=1_840_000}

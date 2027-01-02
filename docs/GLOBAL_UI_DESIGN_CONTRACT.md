@@ -386,6 +386,6 @@ Owner-approved 2027-01-01 (touch, Journal, Today, selectors and Sara's dancing; 
 ### Voice Chat bar and settings (owner decision 2027-01-02)
 
 - The bar has three controls: settings, the sound, and the microphone, which turns red while it is muted. The middle has no icon. Its bars are the real sound of the person or of Aksara; muted it is a row of small dots and no word.
-- The settings rise from the bar, as wide as it, and the bar stays. Sara's camera comes near so that her face is seen above them. One page: two female voices, Language, Thinking Mode, volume, Captions, Audio Device. Devices and Audio Diagnostics have pages of their own; Audio Diagnostics has no icon.
+- The settings rise from the bar, as wide as it, and the bar stays. Sara's camera comes near so that her face is seen above them. One page: two female voices, Language, Thinking Mode, Volume, Voice Speed (0.80× to 1.20×, a mark at 1.00×), Captions, Audio Device. A slider shares one line with its name. Devices and Audio Diagnostics have pages of their own; Audio Diagnostics has no icon.
 - There is no End call button. Stop in the Dynamic Island ends the conversation, and on the voice page the island always shows the conversation.
 - **No chevron `>` in Voice Chat.** A row that opens something shows its value or nothing.

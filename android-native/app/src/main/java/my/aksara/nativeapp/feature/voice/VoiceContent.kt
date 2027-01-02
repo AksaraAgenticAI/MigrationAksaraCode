@@ -34,6 +34,7 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
     var spokenLanguage by rememberSaveable {mutableStateOf(restoreVoiceSpokenLanguage(preferences.getString("spoken_language",null)))}
     var captionsVisible by rememberSaveable {mutableStateOf(preferences.getBoolean("captions_visible",false))}
     var selectedVoice by rememberSaveable{mutableStateOf(selectedIlmuVoice(context))}
+    var speed by remember{mutableIntStateOf(VoicePreferences.speed(context))}
     val client=remember(context){VoiceConversation.client(context)}
     LaunchedEffect(client,spokenLanguage){client.setSpokenLanguage(ilmuVoiceLanguage(spokenLanguage))}
     LaunchedEffect(client,selectedVoice){client.setVoice(selectedVoice)}
@@ -99,5 +100,6 @@ internal fun selectedIlmuVoice(context:android.content.Context):String=
             preferences.edit().putBoolean("captions_visible",enabled).apply()
         },mode=mode,onMode=onMode,
         selectedVoice=selectedVoice,onVoice={next->if(next in VoicePreferences.voices){selectedVoice=next;preferences.edit().putString("ilmu_voice",next).apply()}},
+        speed=speed,onSpeed={next->speed=VoicePreferences.speed(next);VoicePreferences.setSpeed(context,speed);client.setVoiceSpeed(speed/100.0)},
         spokenLanguage=spokenLanguage,onSpokenLanguage={next->if(next in VoiceSpokenLanguages){spokenLanguage=next;preferences.edit().putString("spoken_language",next).apply()}})
 }

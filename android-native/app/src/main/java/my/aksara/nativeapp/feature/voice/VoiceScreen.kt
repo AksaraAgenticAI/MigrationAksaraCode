@@ -34,7 +34,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
     onAudioRoute:(Int?)->Unit={},onPushToTalk:(Boolean)->Unit={},
     onTalkHeld:(Boolean)->Unit={},onCorrectCaption:(String)->Boolean={false},
     captionsEnabled:Boolean=false,onCaptions:(Boolean)->Unit={},preview:Boolean=false,initialRoutePicker:Boolean=false,actionableError:String?=null,
-    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={},selectedVoice:String="voice_1",onVoice:(String)->Unit={},mouth:((FloatArray)->Float)?=null){
+    spokenLanguage:String="ms-MY",onSpokenLanguage:(String)->Unit={},selectedVoice:String="voice_1",onVoice:(String)->Unit={},mouth:((FloatArray)->Float)?=null,speed:Int=100,onSpeed:(Int)->Unit={}){
     val margins=aksaraDeviceMargins()
     val voiceBackdrop=remember{HazeState()}
     val flatTheme=aksaraFlatTheme()
@@ -168,7 +168,7 @@ internal fun voiceWorkspacePhase(state:VoiceState):String = when(state.phase) {
             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(top=margins.top+48.dp,bottom=margins.bottom)){
                 // Beside the bar in a short, wide window; above it everywhere else.
                 Box(if(wide)Modifier.align(Alignment.CenterStart).fillMaxWidth(.5f).padding(start=side,end=side,bottom=9.dp) else Modifier.align(Alignment.BottomCenter).padding(start=side,end=side,bottom=95.dp)){
-                    VoiceSettingsPanel(panelPage,{panel=it},state,selectedVoice,onVoice,spokenLanguage,onSpokenLanguage,mode,onMode,onSpeaker,onVolume,captionsVisible,onCaptions,onAudioRoute,
+                    VoiceSettingsPanel(panelPage,{panel=it},state,selectedVoice,onVoice,spokenLanguage,onSpokenLanguage,mode,onMode,onSpeaker,onVolume,speed,onSpeed,captionsVisible,onCaptions,onAudioRoute,
                         Modifier.widthIn(max=420.dp).fillMaxWidth().onGloballyPositioned{panelPlace.value=it.boundsInRoot()}.then(risen).fluidityBackTransform())
                 }
             }

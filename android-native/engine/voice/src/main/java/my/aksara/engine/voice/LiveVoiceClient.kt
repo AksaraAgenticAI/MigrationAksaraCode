@@ -204,6 +204,9 @@ class LiveVoiceClient(
         if(running.get()) reconfigure("Updating speech language…")
     }
     fun setVoice(voice:String){if(voice in IlmuVoiceTransport.VOICES)chosenVoice=voice}
+    @Volatile private var speed=1.0
+    /** How fast Aksara speaks, from the next part of an answer on. */
+    fun setVoiceSpeed(value:Double){if(value.isFinite())speed=value.coerceIn(IlmuVoiceTransport.SPEEDS)}
     private var connectJob: Job? = null
     private var retryJob: Job? = null
     private var microphoneJob: Job? = null
@@ -496,7 +499,7 @@ class LiveVoiceClient(
                                 if(!current()||!state.value.speaker||state.value.volume<=0f||playbackGeneration.get()!=audioGeneration)break
                                 observeTiming(activeTiming){ttsRequest(part.codePointCount(0,part.length))}
                                 heard.part(part)
-                                transport.speak(part,voice,language,onMetrics={metrics->
+                                transport.speak(part,voice,language,speed,onMetrics={metrics->
                                     observeTiming(activeTiming){gateway(metrics.admissionMs,metrics.upstreamFirstPcmMs,metrics.upstreamHeaderMs,metrics.completionMs)}
                                 }){bytes->
                                     var offset=0
@@ -569,7 +572,7 @@ class LiveVoiceClient(
                                 localSpeaking=true
                                 mutable.update{it.copy(transcriptWarning="ILMU speech unavailable; using installed offline voice.")}
                                 try{
-                                    if(!OfflineVoicePlayback.speak(context,answer.text,language,state.value.volume){speaking->
+                                    if(!OfflineVoicePlayback.speak(context,answer.text,language,state.value.volume,speed){speaking->
                                         synchronized(this@LiveVoiceClient){if(current()){if(speaking)asrTurns.answered();enter(if(speaking)VoicePhase.SPEAKING else VoicePhase.THINKING,null,"offline voice"){it.copy(playbackWriting=speaking)}}}
                                     })throw failed
                                 }finally{localSpeaking=false}

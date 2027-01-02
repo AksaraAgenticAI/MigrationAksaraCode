@@ -87,7 +87,7 @@ internal fun AksaraConnectorsDialog(onClose: () -> Unit) {
     AksaraGlassModal(onClose = { back() }, preferredHeight = if(detail) 520.dp else androidx.compose.ui.unit.Dp.Unspecified) {
         Column(Modifier.fillMaxWidth().padding(AksaraSpacing.dialogPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AksaraDialogHeader(entry?.name ?: uiLabel("Connectors","Penyambung"), onBack = { back() })
+            AksaraDialogHeader(entry?.name ?: "Aksara MCP Engine", onBack = { back() })
             Column(Modifier.fillMaxWidth().then(if(detail) Modifier.weight(1f, fill = false) else Modifier).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val selected = entry

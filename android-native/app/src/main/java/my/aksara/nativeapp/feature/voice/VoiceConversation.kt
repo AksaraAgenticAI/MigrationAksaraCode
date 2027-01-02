@@ -29,6 +29,11 @@ internal object VoicePreferences {
     val voices=listOf("voice_1","voice_4")
     fun of(context:Context)=context.getSharedPreferences("aksara_voice",Context.MODE_PRIVATE)
     fun voice(saved:String?)=saved?.takeIf{it in voices}?:voices.first()
+    /** In hundredths and in steps of five, as far as ILMU goes: 80 to 120. */
+    val speeds=80..120
+    fun speed(saved:Int)=((saved.coerceIn(speeds)+2)/5)*5
+    fun speed(context:Context)=speed(of(context).getInt("voice_speed",100))
+    fun setSpeed(context:Context,percent:Int)=of(context).edit().putInt("voice_speed",speed(percent)).apply()
     fun endsInSilence(context:Context)=of(context).getBoolean("end_after_silence",false)
     fun setEndsInSilence(context:Context,on:Boolean)=of(context).edit().putBoolean("end_after_silence",on).apply()
 }
@@ -97,6 +102,7 @@ internal object VoiceConversation {
         val saved=VoicePreferences.of(app)
         client.setSpokenLanguage(ilmuVoiceLanguage(restoreVoiceSpokenLanguage(saved.getString("spoken_language",null))))
         client.setVoice(selectedIlmuVoice(app))
+        client.setVoiceSpeed(VoicePreferences.speed(app)/100.0)
         // Each conversation begins with an open microphone and a voice that is heard.
         client.setMic(true);client.setSpeaker(true)
         client.setPushToTalk(saved.getBoolean("push_to_talk",false))

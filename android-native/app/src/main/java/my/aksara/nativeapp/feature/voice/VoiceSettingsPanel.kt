@@ -3,7 +3,7 @@ package my.aksara.nativeapp.feature.voice
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import my.aksara.engine.voice.VoiceState
 import my.aksara.nativeapp.core.design.*
 import my.aksara.nativeapp.feature.chat.*
@@ -28,7 +29,7 @@ internal enum class VoicePanelPage { VOICE,DEVICE,DIAGNOSTICS }
 /** The settings of a voice conversation rise from its bar. One page; only the devices and the measurements have their own. */
 @Composable internal fun VoiceSettingsPanel(page:VoicePanelPage,onPage:(VoicePanelPage)->Unit,state:VoiceState,
     voice:String,onVoice:(String)->Unit,language:String,onLanguage:(String)->Unit,mode:String,onMode:(String)->Unit,
-    onSpeaker:()->Unit,onVolume:(Float)->Unit,captions:Boolean,onCaptions:(Boolean)->Unit,onRoute:(Int?)->Unit,modifier:Modifier=Modifier){
+    onSpeaker:()->Unit,onVolume:(Float)->Unit,speed:Int,onSpeed:(Int)->Unit,captions:Boolean,onCaptions:(Boolean)->Unit,onRoute:(Int?)->Unit,modifier:Modifier=Modifier){
     val automatic=uiLabel("Automatic","Automatik")
     val devices=state.routes.mapIndexed{index,device->
         val name=device.name.take(45)
@@ -58,7 +59,12 @@ internal enum class VoicePanelPage { VOICE,DEVICE,DIAGNOSTICS }
                         AksaraGlobalSelector(modeLabels,modeLabels[thinkingModeIds.indexOf(mode).takeIf{it>=0}?:1]){onMode(thinkingModeIds[modeLabels.indexOf(it)])}
                     }
                     Spacer(Modifier.height(4.dp))
-                    VolumeRow(state,onSpeaker,onVolume)
+                    SliderRow("speaker",uiLabel("Volume","Volum"),if(state.speaker)"${(state.volume*100).toInt()}%" else uiLabel("Off","Mati"),state.volume,
+                        uiLabel("Aksara voice volume","Volum suara Aksara"),"voice-volume",onVolume,dim=!state.speaker,
+                        iconLabel=if(state.speaker)uiLabel("Mute speaker","Senyapkan suara") else uiLabel("Unmute speaker","Buka suara"),onIcon=onSpeaker)
+                    val slowest=VoicePreferences.speeds.first;val reach=VoicePreferences.speeds.last-slowest
+                    SliderRow("gauge",uiLabel("Voice Speed","Kelajuan"),"${speed/100}.${(speed%100).toString().padStart(2,'0')}×",(speed-slowest)/reach.toFloat(),
+                        uiLabel("Aksara voice speed","Kelajuan suara Aksara"),"voice-speed",{onSpeed(VoicePreferences.speed(slowest+(it*reach).roundToInt()))},steps=reach/5-1,tick=(100-slowest)/reach.toFloat())
                     Box(Modifier.semantics{testTag="voice-captions"}){AksaraSettingsSwitch(uiLabel("Captions","Sari kata"),captions,onCaptions,icon="captions")}
                     AksaraSettingsLine(uiLabel("Audio Device","Peranti Audio"),"headphones",null,
                         Modifier.aksaraBouncyClick{onPage(VoicePanelPage.DEVICE)}.semantics(mergeDescendants=true){role=Role.Button;testTag="voice-audio-device"}){
@@ -98,26 +104,30 @@ internal enum class VoicePanelPage { VOICE,DEVICE,DIAGNOSTICS }
     choice()
 }
 
-@Composable private fun VolumeRow(state:VoiceState,onSpeaker:()->Unit,onVolume:(Float)->Unit){
-    val latestVolume by rememberUpdatedState(onVolume)
-    val speakerDescription=if(state.speaker)uiLabel("Mute speaker","Senyapkan suara") else uiLabel("Unmute speaker","Buka suara")
-    Row(Modifier.fillMaxWidth().height(50.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
-        Box(Modifier.width(22.dp).height(44.dp).aksaraBouncyClick(onClick=onSpeaker).semantics{contentDescription=speakerDescription},contentAlignment=Alignment.Center){
-            AksaraIcon("speaker",Modifier.size(21.dp),AksaraUnifiedGlass.primary.copy(alpha=if(state.speaker)1f else .4f),navigationInk=true)
+/** A measure on one line, so that the settings stay low enough to see who speaks. [tick] marks the ordinary value. */
+@Composable private fun SliderRow(icon:String,title:String,shown:String,value:Float,description:String,tag:String,onValue:(Float)->Unit,
+    steps:Int=0,tick:Float?=null,dim:Boolean=false,iconLabel:String="",onIcon:(()->Unit)?=null){
+    val latest by rememberUpdatedState(onValue)
+    val ink=uiAccent();val rest=AksaraUnifiedGlass.primary.copy(alpha=.22f);val mark=AksaraUnifiedGlass.primary.copy(alpha=.4f)
+    Row(Modifier.fillMaxWidth().height(48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
+        Box(Modifier.width(22.dp).height(44.dp).then(if(onIcon!=null)Modifier.aksaraBouncyClick(onClick=onIcon).semantics{contentDescription=iconLabel} else Modifier),contentAlignment=Alignment.Center){
+            AksaraIcon(icon,Modifier.size(21.dp),AksaraUnifiedGlass.primary.copy(alpha=if(dim).4f else 1f),navigationInk=true)
         }
-                val volumeAccent=uiAccent()
-                val volumeDescription=uiLabel("Aksara voice volume","Volum suara Aksara")
-                Canvas(Modifier.weight(1f).height(30.dp).semantics{contentDescription=volumeDescription;progressBarRangeInfo=ProgressBarRangeInfo(state.volume,0f..1f);setProgress{onVolume(it);true}}.pointerInput(Unit){detectTapGestures{if(size.width>0)latestVolume((it.x/size.width).coerceIn(0f,1f))}}.pointerInput(Unit){detectDragGestures(onDragStart={if(size.width>0)latestVolume((it.x/size.width).coerceIn(0f,1f))}){change,_->change.consume();if(size.width>0)latestVolume((change.position.x/size.width).coerceIn(0f,1f))}}){
-                    val cy=size.height/2
-                    val inset=8.dp.toPx().coerceAtMost(size.width/2)
-                    val end=size.width-inset
-                    val thumb=inset+(end-inset)*state.volume.coerceIn(0f,1f)
-                    drawLine(Color(180,185,189,90),Offset(inset,cy),Offset(end,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
-                    drawLine(volumeAccent,Offset(inset,cy),Offset(thumb,cy),strokeWidth=4.dp.toPx(),cap=StrokeCap.Round)
-                    drawCircle(volumeAccent.copy(alpha=.8f),inset,Offset(thumb,cy))
-                    drawCircle(volumeAccent,6.dp.toPx().coerceAtMost(inset),Offset(thumb,cy))
-                }
-        AksaraText(if(state.speaker)"${(state.volume*100).toInt()}%" else uiLabel("Off","Mati"),Modifier.width(42.dp),size=13f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.End)
+        AksaraText(title,Modifier.widthIn(min=88.dp),size=15f,line=20f,weight=550,color=AksaraUnifiedGlass.primary,maxLines=1,softWrap=false)
+        fun Float.along(width:Int,inset:Float)=((this-inset)/(width-2*inset).coerceAtLeast(1f)).coerceIn(0f,1f)
+        Canvas(Modifier.weight(1f).height(44.dp).semantics{
+            contentDescription=description;testTag=tag;stateDescription=shown
+            progressBarRangeInfo=ProgressBarRangeInfo(value.coerceIn(0f,1f),0f..1f,steps);setProgress{latest(it.coerceIn(0f,1f));true}
+        }.pointerInput(Unit){detectTapGestures{latest(it.x.along(size.width,8.dp.toPx()))}}
+            .pointerInput(Unit){detectHorizontalDragGestures(onDragStart={latest(it.x.along(size.width,8.dp.toPx()))}){change,_->change.consume();latest(change.position.x.along(size.width,8.dp.toPx()))}}){
+            val middle=size.height/2;val inset=8.dp.toPx().coerceAtMost(size.width/2);val end=size.width-inset;val thick=4.dp.toPx()
+            val thumb=inset+(end-inset)*value.coerceIn(0f,1f)
+            drawLine(rest,Offset(inset,middle),Offset(end,middle),thick,StrokeCap.Round)
+            if(tick!=null){val at=inset+(end-inset)*tick;drawLine(mark,Offset(at,middle-6.dp.toPx()),Offset(at,middle+6.dp.toPx()),2.dp.toPx(),StrokeCap.Round)}
+            drawLine(ink,Offset(inset,middle),Offset(thumb,middle),thick,StrokeCap.Round)
+            drawCircle(ink,inset,Offset(thumb,middle))
+        }
+        AksaraText(shown,Modifier.width(42.dp),size=13f,line=18f,color=AksaraUnifiedGlass.secondary,textAlign=TextAlign.End,maxLines=1,tabularNums=true)
     }
 }
 

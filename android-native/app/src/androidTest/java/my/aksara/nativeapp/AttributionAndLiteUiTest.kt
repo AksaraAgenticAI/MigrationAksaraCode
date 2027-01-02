@@ -260,7 +260,7 @@ class AttributionAndLiteUiTest {
         compose.onNodeWithTag("voice-panel").assertDoesNotExist()
         compose.onNodeWithTag("voice-tune").performClick()
         compose.onNode(hasText("Personality") or hasText("Personaliti")).assertDoesNotExist()
-        for(tag in listOf("voice-choice","voice-language","voice-mode","voice-captions","voice-audio-device"))compose.onNodeWithTag(tag).assertExists()
+        for(tag in listOf("voice-choice","voice-language","voice-mode","voice-volume","voice-speed","voice-captions","voice-audio-device"))compose.onNodeWithTag(tag).assertExists()
         compose.onNode(hasText("Voice 1") or hasText("Suara 1")).assertExists()
         compose.onNode(hasText("Voice 2") or hasText("Suara 2")).assertExists()
         compose.onNode(hasText("Voice 3") or hasText("Suara 3")).assertDoesNotExist()

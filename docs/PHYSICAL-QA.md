@@ -135,6 +135,7 @@ Belum diuji pada telefon. Buka Voice Chat → tetapan → Audio Device → Audio
 | V15 | Terima panggilan telefon ketika berbual, kemudian letak | Dijeda, kemudian disambung sendiri | Sesi mati, atau kau didengar dalam panggilan |
 | V16 | Minta lagu dengan suara, kemudian buka semula Voice Chat | Lagu bermain dan Voice Chat menunggu; disambung apabila dibuka | Lagu dan Sara bertindih |
 | V17 | Potong jawapan panjang, kemudian kata "sambung tadi" | Disambung dari tempat ia dipotong | Bermula semula atau bertanya "sambung apa" |
+| V18 | Tukar Voice Speed ke 0.80× dan 1.20× ketika Sara bercakap | Berkuat kuasa pada ayat berikut; bibir kekal kena dengan suara; kekal selepas aplikasi dibuka semula | Kelajuan tidak berubah, suara pecah, atau bibir lari |
 
 ## E. Update
 

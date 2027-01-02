@@ -31,6 +31,12 @@ class VoiceConversationTest {
         assertEquals("voice_4",VoicePreferences.voice("voice_4"))
         assertTrue(my.aksara.engine.voice.IlmuVoiceTransport.VOICES.containsAll(VoicePreferences.voices))
     }
+    @Test fun theSpeedKeepsToWhatIlmuOffersInStepsOfFive(){
+        assertEquals(100,VoicePreferences.speed(100))
+        assertEquals(80,VoicePreferences.speed(10));assertEquals(120,VoicePreferences.speed(300))
+        assertEquals(105,VoicePreferences.speed(104));assertEquals(100,VoicePreferences.speed(102))
+        for(one in VoicePreferences.speeds)assertTrue(VoicePreferences.speed(one)/100.0 in my.aksara.engine.voice.IlmuVoiceTransport.SPEEDS)
+    }
     @Test fun theBarShowsTheSoundOrSaysWhyThereIsNone(){
         assertNull(voiceBarWord(quiet))
         assertNull(voiceBarWord(quiet.copy(phase="speaking")))

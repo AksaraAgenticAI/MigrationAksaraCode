@@ -17,7 +17,7 @@ import java.util.UUID
 /** Only an installed offline Android voice, never a second cloud speech request.
  * Used only if ILMU TTS failed before emitting any audio for this answer. */
 internal object OfflineVoicePlayback {
-    suspend fun speak(context:Context,text:String,language:String,volume:Float,onSpeaking:(Boolean)->Unit):Boolean =
+    suspend fun speak(context:Context,text:String,language:String,volume:Float,speed:Double,onSpeaking:(Boolean)->Unit):Boolean =
         withContext(Dispatchers.Main.immediate){
             val ready=CompletableDeferred<Int>()
             val tts=TextToSpeech(context.applicationContext){ready.complete(it)}
@@ -28,6 +28,7 @@ internal object OfflineVoicePlayback {
                 val voice=tts.voices?.filter{!it.isNetworkConnectionRequired&&it.locale.language==locale.language}
                     ?.maxByOrNull{it.quality}?:return@withContext false
                 if(tts.setVoice(voice)!=TextToSpeech.SUCCESS)return@withContext false
+                tts.setSpeechRate(speed.toFloat())
                 tts.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 for(part in VoiceTtsText.parts(text,TextToSpeech.getMaxSpeechInputLength().coerceAtMost(10_000))){
