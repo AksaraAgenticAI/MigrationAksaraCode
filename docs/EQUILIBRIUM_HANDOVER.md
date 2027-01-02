@@ -27,15 +27,24 @@ To decide with it:
 
 Seen in a screenshot of the same release: a heading in an answer appears in the caption with its asterisks, as `**2. Voice context**`. Small. Not examined.
 
-## Graph as a web (owner request, mockup not locked yet)
+## Graph as a web (mockup version 3, locked by the owner)
 
-The owner asked for this redesign of the Graph for 08. The mockups are in the conversation; build only after the owner locks one.
+The owner asked for this redesign of the Graph for 08. The locked mockups are [Open Source](mockups/graph-open-source.webp), [Explore](mockups/graph-explore.webp), [a pressed work](mockups/graph-mochy.webp), [its card pulled up](mockups/graph-mochy-sources.webp) and [a pressed part](mockups/graph-voice-chat.webp). Memory follows the same form: topics and chats with their number of memories, and a pressed topic lists each memory with its date, time and chat.
 
 - Tabs in this order: Open Source, Explore, Memory.
 - Removed: "Colour by", the "Direct integration" and "Shared dependency" key, the small play button with its date, the full screen button and every play button. The bars of Memory stay.
 - Aksara in the middle is a web and the other nodes sit on its threads. A spider walks along the threads at random by itself. It must not take touches, and it stands still with Reduce motion.
 - More information and a source for every part: licence and developer under each work, purpose and links under each part. A pressed node becomes the middle of its own web, and its card lists what it holds with the source of each.
+- All lines of text stay visible at the ordinary zoom, as in the mockups. The owner zooms in to read the small ones.
 - Four parts of Mochy have no source address in `android-native/ci/license-rules.json`: HPFloat, EEL2 and WDL, libsamplerate, MIT KEMAR HRTF. Find them before the list promises a source for every part.
+
+## ILMU Voice Data gets a switch
+
+The row in Settings, Privacy shows the word "On" and cannot be changed, while the rows around it have controls. The owner wants the same switch as Context Sharing, on by default.
+
+- The switch must work. Off means that no audio and no reading text goes to ILMU. What dictation, Listening Mode, reading aloud, Live Translation and Voice Chat do then has to be decided for each; check first what each can do without ILMU.
+- Old versions stored an off choice that the app ignores since ILMU became the default. An update must not bring that old choice back.
+- It is fixed as always on in `tests/aksara-ilmu-secondary-voice.test.cjs`, `docs/PERMISSIONS.md`, `docs/android-rebuild/ILMU-VOICE-MIGRATION.md` and the privacy text of the app. Change them together with it.
 
 ## From Sentinel (07)
 
