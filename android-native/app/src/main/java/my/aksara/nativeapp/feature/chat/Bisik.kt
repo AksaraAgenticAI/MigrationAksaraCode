@@ -60,6 +60,9 @@ internal data class BisikStep(val clip: String, val loop: Boolean = false)
 
 private val REACTIONS = setOf("Ambient", "Greeting", "Completed", "Error", "Cancelled", "Remembering")
 
+/** What he does of his own accord between two rests. The two lists take turns, so the newer ones never crowd out the first. */
+internal val BISIK_PASTIMES = listOf(listOf("IdleStretch", "IdlePlay"), listOf("IdleNuzzle", "IdleStartle", "IdlePeek", "IdleWave"))
+
 /**
  * What Bisik plays for [clip], one after another. Work begins with an entrance and then goes round without coming back
  * to an empty pose; a reaction ends in the rest, and the rest itself is never the same for long. [laptop]: it is open now.
@@ -71,7 +74,12 @@ internal fun bisikPlan(clip: String, laptop: Boolean, greet: Boolean, random: Ra
         "Working" -> { yield(BisikStep("Open")); yield(BisikStep("Typing", true)) }
         "Idle", in REACTIONS -> {
             if (clip != "Idle") yield(BisikStep(clip)) else if (greet) yield(BisikStep("Greeting"))
-            while (true) { yield(BisikStep("Idle")); yield(BisikStep(if (random.nextBoolean()) "IdleStretch" else "IdlePlay")) }
+            val last = arrayOf("", ""); var turn = random.nextInt(2)
+            while (true) {
+                yield(BisikStep("Idle"))
+                // Nothing comes again before something else of its own list has been seen.
+                last[turn] = (BISIK_PASTIMES[turn] - last[turn]).random(random); yield(BisikStep(last[turn])); turn = 1 - turn
+            }
         }
         else -> { yield(BisikStep(clip + "In")); yield(BisikStep(clip, true)) }
     }
