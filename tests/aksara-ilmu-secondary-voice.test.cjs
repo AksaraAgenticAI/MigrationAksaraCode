@@ -9,6 +9,7 @@ test("ILMU is the default, its data switch is on by default and really stops it,
  assert.match(wire,/KEY="ilmu_voice_data_v2"/);
  assert.match(wire,/fun allowed\(context:Context\):Boolean=store\(context\)\.getBoolean\(KEY,true\)/);
  assert.match(wire,/fun selected\(context: Context\) = [^\n]*&& allowed\(context\)/);
+ assert.match(speech,/if\(IlmuVoiceConsent\.allowed\(context\)&&automatic&&SpeechFallbackConsent\.allowed\(context\)\)return startAndroid/);
  // The off choice of older versions does not come back.
  assert.doesNotMatch(wire,/ilmu_cloud_voice_allowed_v1/);
  assert.doesNotMatch(models,/IlmuVoiceConsent\.set/);
@@ -16,9 +17,9 @@ test("ILMU is the default, its data switch is on by default and really stops it,
  assert.match(privacy,/AksaraCompactSelector\(uiLabel\("ILMU Voice Data"[^\n]*listOf\(on,off\),if\(ilmuVoice\)on else off/);
  assert.match(privacy,/IlmuVoiceConsent\.set\(context,choice==on\)/);
  // Voice Chat cannot work without ILMU: the person turns it on with a button, never the screen by itself.
- assert.match(overlay,/if\(turnsOn\)my\.aksara\.nativeapp\.feature\.voice\.IlmuVoiceConsent\.set\(context,true\)/);
+ assert.match(overlay,/if\(!external\)my\.aksara\.nativeapp\.feature\.voice\.IlmuVoiceConsent\.set\(context,true\)/);
  assert.doesNotMatch(overlay,/Allow ILMU & Start|revoke ILMU Voice Data/);
- assert.match(overlay,/else uiLabel\("Start","Mula"\),\{/);
+ assert.match(overlay,/if\(external\)uiLabel\("Start","Mula"\)/);
  assert.ok(speech.indexOf("context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)")<speech.indexOf("startIlmu(purpose,language,onResult) else startLocal"));
  assert.match(speech,/BundledSpeech\.engine\(context\)==SpeechEngine\.ILMU\)\s*return if\(IlmuVoiceConsent\.allowed\(context\)\)startIlmu\(purpose,language,onResult\) else startLocal/);
  assert.match(speech,/!capture\.audioSent&&!stopping/);

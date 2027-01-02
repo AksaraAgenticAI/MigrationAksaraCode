@@ -403,8 +403,8 @@ test("Phase III keeps verified prayer dates and shared runtime samples; voice by
  assert.match(repo,/solat.my\/api\/monthly/);
  assert.doesNotMatch(repo,/indexed.singleOrNull/);
  const entry=read(main+"feature/voice/VoiceEntryPolicy.kt");
- assert.match(chat,/VoiceEntryPolicy\.route\(requested,microphoneGranted,/);
- assert.match(entry,/microphoneGranted && cloudGranted && requested == "voice-permission" -> "voice"/);
+ assert.match(chat,/VoiceEntryPolicy\.route\(requested,my\.aksara\.nativeapp\.feature\.voice\.IlmuVoiceConsent\.allowed\(context\)\)/);
+ assert.match(entry,/ cloudGranted && requested == "voice-permission" -> "voice"/);
  assert.match(entry,/requested == EXTERNAL_CONFIRM -> EXTERNAL_CONFIRM/);
  // The conversation belongs to the process (owner decision 2027-01-02): a page that goes away does not end it.
  const session=read(main+"feature/voice/VoiceConversation.kt"),service=read(main+"feature/voice/VoiceSessionService.kt");

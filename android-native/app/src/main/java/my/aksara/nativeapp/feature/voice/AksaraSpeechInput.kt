@@ -79,7 +79,8 @@ internal class AksaraSpeechInput(private val context:Context){
     val recoveryPurpose:String? get()=recovery?.purpose
     private fun offerSystemRecovery(purpose:String,language:String,onResult:(String)->Unit,automatic:Boolean=true):Boolean{
         if(purpose=="hold"||!runCatching{SpeechRecognizer.isRecognitionAvailable(context)}.getOrDefault(false))return false
-        if(automatic&&SpeechFallbackConsent.allowed(context))return startAndroid(purpose,language,true,onResult)
+        // The system service may use its own network: with ILMU Voice Data off it is never taken up without a question.
+        if(IlmuVoiceConsent.allowed(context)&&automatic&&SpeechFallbackConsent.allowed(context))return startAndroid(purpose,language,true,onResult)
         recovery=Recovery(purpose,language,onResult)
         return false
     }

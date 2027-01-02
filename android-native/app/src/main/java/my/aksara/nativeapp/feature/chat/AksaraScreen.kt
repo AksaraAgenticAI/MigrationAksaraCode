@@ -1044,9 +1044,7 @@ internal fun overlayPage(kind:String):Boolean = kind in setOf(
     fun open(requested: String) {
         if(speech.owner!=null||voiceFoundation!=null)cancelSpeech()
         composerThinkingOpen=false;composerThinkingClosing=false;composerThinkingPending=false
-        val microphoneGranted=AksaraPermissions.granted(context,AksaraPermission.MICROPHONE)
-        val value=my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.route(requested,microphoneGranted,
-            my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.allowed(context))
+        val value=my.aksara.nativeapp.feature.voice.VoiceEntryPolicy.route(requested,my.aksara.nativeapp.feature.voice.IlmuVoiceConsent.allowed(context))
         returning[0]=false
         focus.clearFocus(); keyboard?.hide()
         if(value=="today"){
