@@ -141,6 +141,11 @@ test("rotation moves a device to exactly one new key",async t=>{
  assert.equal((await renew(key,session)).code,"DEVICE_REVOKED");assert.equal((await renew(next,session)).status,200);
  assert.equal((await rotate(key,next,session)).status,200,"an answer that was lost can be asked for again");
  assert.equal((await rotate(key,pair(),session)).code,"DEVICE_REVOKED");
+ // Both keys sign: nobody takes over a phone with a new key alone, and nobody hands it to a key that did not agree.
+ const owner=await enroll(),taker=pair(),{challenge}=await post({action:"challenge"}),text=Device.statement("rotate",challenge,owner.key.id,taker.id,owner.session.id);
+ const ask=(old,next)=>post({action:"rotate",challenge,key:owner.key.encoded,nextKey:taker.encoded,session:owner.session.encoded,signature:sign(old,text),nextSignature:sign(next,text)});
+ assert.equal((await ask(taker,taker)).code,"DEVICE_PROOF_INVALID");assert.equal((await ask(owner.key,owner.key)).code,"DEVICE_PROOF_INVALID");
+ assert.equal((await renew(owner.key,owner.session)).status,200);
  // Two at the same time: one wins, and the other key is of no use.
  const both=await enroll(),a=pair(),b=pair(),results=await Promise.all([rotate(both.key,a,both.session),rotate(both.key,b,both.session)]);
  assert.deepEqual(results.map(r=>r.status).sort(),[200,403]);
@@ -199,6 +204,12 @@ test("the shared store refuses a proof that another instance has seen",async()=>
  assert.equal(await Guard.claim("device.nonce",240,{env:store,fetchImpl}),false);
  assert.equal(await Guard.claim("device.nonce",240,{env:store,fetchImpl:async()=>{throw Error("down");}}),true);
  assert.equal(await Guard.claim("device.nonce",240,{env:{}}),true);
+});
+
+test("a request asks the shared store too when the operator has one",async t=>{
+ setup(t);const {session,reply}=await enroll(),claim=Guard.claim;let asked=0;
+ t.after(()=>{Guard.claim=claim;});Guard.claim=async()=>{asked++;return false;};
+ assert.equal((await Auth.resolve(request(reply.token,session),env())).refusal,"DEVICE_PROOF_USED");assert.equal(asked,1);
 });
 
 test("the gateway and the phone sign the same texts",()=>{

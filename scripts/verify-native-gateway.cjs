@@ -60,8 +60,10 @@ function checkReply(data){
  assert.equal(health.installationAuth?.configured,true,"Installation authentication is not configured on the gateway");
  assert.ok(Array.isArray(health.freeModels?.models),"OpenRouter catalogue contract missing");
  assert.ok(Array.isArray(health.providers),"Provider health contract missing");
- if(contractOnly){console.log("Native gateway release contract verified");return;}
  await register();
+ // Shows that the deployed gateway accepts a proof over the address and body it really receives, which a unit test cannot.
+ if(device)assert.ok(JSON.parse((await post("aksara-native-chat",{nativeProtocol:1,nativePlan:plan("health"),providerStatus:true})).body).installationAuth?.recognised,"The gateway does not recognise a registered phone");
+ if(contractOnly){console.log("Native gateway release contract verified");return;}
  assert.ok(health.providers.some(p=>["ready","online"].includes(p.status)),"No configured provider");
  console.log("Native health: "+health.providers.map(p=>p.id+":"+p.status).join(", "));
  const payload={nativeProtocol:1,nativePlan:plan("chat"),question:"Balas tepat dengan teks AKSARA_NATIVE_OK sahaja.",history:[],memoryNotes:"",summary:"",thoughtMode:"cahaya",contextFallback:false};

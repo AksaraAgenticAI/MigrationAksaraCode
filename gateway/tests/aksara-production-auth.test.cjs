@@ -37,9 +37,9 @@ test("production without a usable secret refuses every protected route, whatever
  environment(t,{AKSARA_AUTH_MODE:"off",AKSARA_GATEWAY_CONTEXT:"test"});
  const ask=plan=>Chat.handler({httpMethod:"POST",headers:{},body:JSON.stringify({nativeProtocol:1,nativePlan:{purpose:plan,task:plan==="health"?"health":"general",effort:"low",providers:["gemini"]},...(plan==="health"?{providerStatus:true}:{question:"hai"})})});
  assert.equal((await ask("chat")).statusCode,503);
- const health=JSON.parse((await ask("health")).body);assert.deepEqual(health.installationAuth,{configured:false});
+ const health=JSON.parse((await ask("health")).body);assert.deepEqual(health.installationAuth,{configured:false,recognised:false});
  process.env.AKSARA_AUTH_SECRET=secret;
- assert.deepEqual(JSON.parse((await ask("health")).body).installationAuth,{configured:true});
+ assert.deepEqual(JSON.parse((await ask("health")).body).installationAuth,{configured:true,recognised:false});
 });
 test("only a preview build, or a local run that says so, may go without a secret",async t=>{
  t.after(()=>{Build.context=null;});

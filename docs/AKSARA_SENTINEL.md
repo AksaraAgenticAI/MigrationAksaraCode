@@ -92,7 +92,7 @@ An older app past its end shows the gateway's sentence as an ordinary error, wit
    Where the plan offers scopes, choose Builds and Functions. All scopes is fine too.
    If `AKSARA_AUTH_SECRET` already has a usable value, keep it: replacing it without step "Replace the secret" ends existing tokens.
 3. Deploy the gateway from `main`. Settings reach a deploy only when it is built, so every change needs a new deploy. A build that stops leaves the deploy before it online and names the variable, never its value.
-4. Check: `node scripts/verify-native-gateway.cjs --contract-only`, with `AKSARA_REQUIRE_NATIVE_REVISION` as described in [UNIFIED_BRAIN_AND_GATEWAY_AUTH.md](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md).
+4. Check, which also registers a key of its own and proves that the gateway accepts it: `node scripts/verify-native-gateway.cjs --contract-only`, with `AKSARA_REQUIRE_NATIVE_REVISION` as described in [UNIFIED_BRAIN_AND_GATEWAY_AUTH.md](UNIFIED_BRAIN_AND_GATEWAY_AUTH.md).
 5. Release the APK. Not before: a new app against the old gateway works, with the older token.
 6. Each week: `AKSARA_AUTH_OPERATOR_SECRET=... node gateway/scripts/device-admin.mjs status`. Change phases as above, each with a new deploy.
 
