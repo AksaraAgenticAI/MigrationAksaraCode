@@ -108,14 +108,14 @@ class AdaptiveProvidersUiTest {
         }
     }
 
-    /** The week of everybody, from a fixture: names and rounded counts only. */
+    /** The week of everybody, from a fixture: names and counts only, and a phone count is an estimate. */
     @Test fun theWeekOfEverybodyIsReadableInEveryTheme() {
         val usage = PublicUsage(java.time.LocalDate.parse("2026-12-28"), listOf(PublicUsage.Row(PublicUsage.Kind.PHONES, 320, null),
-            PublicUsage.Row(PublicUsage.Kind.ANSWERS, 4100, 52000), PublicUsage.Row(PublicUsage.Kind.PICTURES, 90, 90)))
+            PublicUsage.Row(PublicUsage.Kind.ANSWERS, 4100, 52000, 3900), PublicUsage.Row(PublicUsage.Kind.PICTURES, 90, 90)))
         scene("default") { Column(Modifier.fillMaxWidth().testTag("public-usage")) { PublicUsageCounts(usage) } }
         for (look in listOf("light", "dark", "default")) {
             compose.runOnUiThread { AksaraThemeState.set(look) }; compose.waitForIdle()
-            for (text in listOf("All Aksara Users", "28 Dec – 3 Jan", "Phones", "320+", "Answers", "4,100+", "52,000+ in all", "Pictures", "90+", "90+ in all"))
+            for (text in listOf("All Aksara Users", "28 Dec – 3 Jan", "Phones", "≈ 320", "Answers", "4,100", "Last week · 3,900", "52,000 in all", "Pictures", "90", "90 in all"))
                 compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
             compose.onNodeWithText("Speech", useUnmergedTree = true).assertDoesNotExist()
             keep("public-usage-$look", compose.onRoot().captureToImage().asAndroidBitmap())
